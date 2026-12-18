@@ -404,33 +404,18 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
   heads, so publication and the merge refuse past it until a complete pass concludes at the head then current or a
   stop names it.
 
-- _Note:_ Today's additional-pass readers are in `notes-review-orchestration-right-sizing.md` § Held for the
-  re-audit.
-
-    - Build `test-first` (one behavior at a time):
-        - a new choice in `review/decision` held by the change survives a fix commit and a new session
-        - it names the change's owner and reaches every head of it, as the stop does (Task 3.2.b)
-        - closure reads it at publication and the merge; where the pass can run only on the pull request, the merge
-          refuses and publication does not
-        - a head moving while the pass runs makes its read stale and the pass runs again
-        - a local result discharges the hold only once confirmed at its head after its receipt is written: the CLI
-          records the confirmation, a new choice in `review/decision`, from the attest's last head check
-          (`confirmTarget` after `publishAttestReceipt`) or from a replay at an unmoved head; a hosted completion is
-          confirmed by its sealed observations (Task 2.5.b)
-        - a stale result already recorded (`stale-target` with `receiptRecorded: true`) is retired as Task 3.1.a
-          retires a look at an old head and discharges nothing; tested on both stale branches, a restart before the
-          last check at an unmoved head and at a moved one, and a head moved after a confirmed result
-        - the held decision is named in the launch that runs its pass; only a complete pass concluded at the head then
-          current under that launch, or a stop naming it, discharges it, never a fix's read, a refused hosted
-          completion, a stale attempt or a cancelled dispatch
-        - a repeated decision for the same change, a retry and a reopen keep one hold
-        - a stop given in an ask that names it ends the hold
-        - it can be recorded after the lane has closed, by a stop too, and the merge then waits on its pass
-        - after a stop that retired a pending hosted request, the pass's request is concluded by that request's review
-          reported at or after it, or ends as a terminal failure, at that head and at a later head on the pull request
-          (`earlierRequestGenerationsSettled`); both outcomes are tested, and a stop past the failure is Task 5.5's
-        - under `incremental` routing a proved chain cannot close the lane past it; this replaces `reaches`
-          (`native-extra-pass-reach.ts`) and `invalidAdditionalPassReason` (`review-additional-pass.ts`) on those paths
+- _Outcome:_ The Owner's choice is a `held-additional-pass` choice in `review/decision`
+  (`decision/held-additional-pass.ts`), recorded through the existing additional-pass authorization with the basis it
+  follows: the latest standing producer, or the accepted stop that closed the lane with none after it, at zero passes
+  included. It binds the change's owner, so every head reads it, after a fix commit, a new session and a reopen; a
+  repeated choice coalesces into an outstanding hold, and after release a same-basis choice replays it and a newer basis
+  starts the next generation. A complete local or hosted launch names it, and only that launch's complete pass
+  concluded at the head then current discharges it (a local receipt confirmed at its head, a hosted completion's sealed
+  observations), or a stop naming it; a fix's read, another launch, a refused or failed hosted completion, a stale
+  attempt and a cancelled dispatch leave it. Closure refuses past it; a pull-request-only hold lets publication and the
+  Errand's push go and refuses the merge. Under `incremental` routing the driver takes a complete pass past a proved
+  chain, and after a stop retired a pending hosted request, only a review reported at or after the new request concludes
+  it. The basis rule is in the notes.
 
 ### `[ ]` **3.4 Criteria marks across a fix, a moved head and an amended design — D1.2, D1.13**
 
