@@ -3291,9 +3291,9 @@ the same. No code changes.
 
 > This is one read of a live unit's history, made only on a retry, and not one of the walks this section removes.
 
-**Depth and review.** Depth `low`: the wording now matches what the code and `main` do. Spec-review's coherence and
-grounding slices, with both reader checks, ran over the delta and its surrounding text. No independent pass, which the
-amendment procedure omits at `low`, and no reviewer reads the change after it.
+**Depth and review.** Depth `low`: the wording now matches what the code and `main` do. There are no revision tasks to
+audit. Each statement in the spec about history or former names was read again against `renameOrigin`, and none
+disagrees. No independent pass, which the amendment procedure omits at `low`, and no reviewer reads the change after it.
 
 **Sweep.**
 
