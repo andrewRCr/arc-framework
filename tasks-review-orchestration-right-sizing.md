@@ -538,7 +538,7 @@ Errand's close clears the unit's in-flight review state. The landing through the
           upgrades on a bare pre-publication, and a saved older replay stays until Task 4.2. `arc rename` refuses a unit
           with a recorded boundary, as it refused one with a Candidate.
 
-    - `[ ]` **4.1.d The checkpoint's refusals**
+    - `[x]` **4.1.d The checkpoint's refusals**
         - The checkpoint picks the vehicle first and reads no Candidate for a singleton on either route: closure answers
           a moved head or an unread fix, and a stale or older boundary names pre-publication. Its ready result and
           approval bind the head, the base, the credited look, the merge gate's tree and the closed Verification task,
