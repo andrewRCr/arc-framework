@@ -1961,7 +1961,19 @@ Phase 2 builds out of its listed order where a task needs a later one's record; 
   stop withdraws a code-fix set whole, a split is refused at offer and accept with that route as its remedy, and the
   stop is offered again naming the successor set, so the Owner's word in one ask records two things. Set aside: the stop
   authorizing A alone, which needs a narrower performance record no table row admits and weakens the check that a
-  performed fix is never narrower than its approval. The resumed build checks that route first and stops if it fails.
+  performed fix is never narrower than its approval. The resumed build checked the route first: re-disposing an
+  approved, unperformed set passed on a singleton and a full Errand, before a stop was offered and after one was
+  recorded, and a fresh stop naming the successor set was then offered and accepted on each. Its first red showed the
+  committed 3.2.a stop accepting a split and `review respond` then recording a performance of the withdrawn fix; the
+  refusal closes that before it reaches stored work (launch and stop records exist only on this branch).
+- **3.3 stopped on what a held pass follows.** The additional-pass input requires a preceding producer, but after a stop
+  at zero passes, or one that retired the only pending request, none exists, and the same input could not tell a fresh
+  choice after release from a replay at the same head and count. Settled as a derivation (D1.11 lets the Owner take
+  another pass after a stop; D1.12 stores it at the ask): the hold records the basis it follows, the latest standing
+  producer or the stop that closed the lane, through the existing authorization input. An outstanding hold coalesces a
+  repeated choice; otherwise the same basis replays the latest hold and a newer basis starts the next generation, and
+  a released hold is always followed by a newer basis. Set aside: a separate recording action for the stop case, a
+  second path to the same decision.
 - **3.1.a builds the local result's confirmation.** Closure retires a local result whose head moved before its last
   head check and keeps one confirmed at its head (D1.7), but today the last check (`confirmTarget` after
   `publishAttestReceipt`) changes only the command's result, so after a move both histories store the same receipt and
@@ -1998,10 +2010,11 @@ verification closes its task before the Candidate exists and the asks come after
 
 - **The rule** (Phase 3's preamble): in Phases 2 and 3 a behavior an ask shows is built as the fact the ask will show,
   stored or returned by its command and tested at the command's result; the ask shows it when its own task builds the
-  ask, which lists that content. The lookup's rows, each with its fact buildable now: 3.1.a's owed-read and retired
-  look in the ask and its bounded criteria read after sources are emptied (5.2.a, 5.1.b); 3.1.b's owed code pass in the
+  ask, which lists that content. The lookup's rows, each with its fact buildable now: 3.1.a's owed-read and retired look
+  in the ask and its bounded criteria read after sources are emptied (5.2.a, 5.1.b); 3.1.b's owed code pass in the
   publication ask (6.2.b); 3.1.c's resolve as the Errand's gate before its push (7.2); 3.2.a's fix answer and its stop
-  in the same ask; 3.2.c's withdrawal in the stop's ask and the later-findings disclosure (5.2.a, 6.2.b); 3.3's stop
+  in the same ask; 3.2.c's withdrawal in the stop's ask, where splitting an approved code-fix set carries its successor
+  disposition's approval and the stop naming that set, and the later-findings disclosure (5.2.a, 6.2.b); 3.3's stop
   ending a held pass in its ask; 3.4.a's no re-marking under a stop; 3.4.b's marks as the only check and the standing
   code pass's design text (5.1.a, 5.2.a, 6.2.b). 3.6's scenarios run through today's commands; its shipped sequence
   applies only where Task 8.1 splits the unit.
