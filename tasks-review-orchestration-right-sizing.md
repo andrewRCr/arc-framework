@@ -316,9 +316,6 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
   merge command, the CLI computes the comparison against the tip observed then and reads closure by one rule, so no
   act publishes or lands with a look unfinished or a difference unread, and a read it orders can run.
 
-- _Note:_ The readers of the earlier-review proof are in `notes-review-orchestration-right-sizing.md` § Held for
-  the re-audit.
-
     - `[x]` **3.1.a Closure by one rule**
         - One closure rule (`runtime/review-closure.ts`) reads only the looks a launch names; disclosure and pass
           numbering still read every stored attempt. It blocks a pending or unfinished look at any head, findings not
@@ -353,19 +350,14 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
           unchanged.
 
     - `[ ]` **3.1.d The read the comparison orders**
-        - A refusal with a read owed names local prepare as its remedy, and the reader is given Task 1.2's input;
-          which source runs it stays as today until Task 5.1.
-        - Build `test-first` (one behavior at a time):
-            - a read the comparison orders is given the two-tree difference with each conflicted path, and a complete
-              pass the whole change and that difference
-            - a base deletion at a fixed head reaches the reader as the whole two-tree difference
-            - the read's conclusion leaves Task 1.3.a's pair, and the refused act then passes
-            - a comparison that could not run gives a retry or the named repair, never a carry
-            - a criteria read's conclusion never becomes the code lane's starting point
-            - chunk sizing (`resolveReviewChunkingCommand`, `deriveNextPassFacts`) counts each conflicted path with
-              the two-tree difference and lists it among the paths a chunk plan covers, where today it sizes from the
-              diff base or the predecessor to the head: a threshold crossed by one conflicted path; the seam's
-              coverage check is `review-chunking`'s procedure, changed in Task 7.3.a
+        - A refusal with a code read owed names local prepare, which admits the comparison's order as its own
+          next-pass basis, bound to the observed pair and input in the local launch (`runtime/local-ordered-read.ts`,
+          `local-launch-admission.ts`), apart from a fix, a commit range or an open pass. The reader gets the
+          two-tree difference, the commit endpoints and every conflicted path, a complete pass the whole change too,
+          and pending and completed replay keep that input; a complete pass given neither is refused. A credited read
+          leaves its admitted pair, a criteria read never does, and a comparison that cannot run blocks with its
+          repair. Sizing and next-pass facts measure one union of changed and conflicted paths, a conflict-only path
+          counting as one file.
 
 ### `[ ]` **3.2 The Owner-accepted stop — D1.5, D1.11**
 
