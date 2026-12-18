@@ -498,7 +498,7 @@ hook at its time limit.
 
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence and § Phase 5 audit
 
-    - `[ ]` **5.6.a Rewrite the hidden `.git` file in place**
+    - `[x]` **5.6.a Rewrite the hidden `.git` file in place**
         - `rewriteRequiredPath` and `rewriteRootForms` replace the file's content through an `r+` handle, which
           Windows allows on the hidden `.git` file where a replacing write fails with `EPERM`. Proving runs
           `50346880006` and `50346892808` pass 17 of the cause's 26 cases on hosted Windows, in
