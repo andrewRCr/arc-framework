@@ -1949,6 +1949,19 @@ Phase 2 builds out of its listed order where a task needs a later one's record; 
   publication e2e), so its builder resumed it on 3.1.b's tree. Every remaining Phase 3 task changes the same closure,
   driver and resolve modules, so the rest run one at a time, each from the last committed tree: the delegation rule
   builds in parallel only parts that touch separate files.
+- **3.2.b built 5.5's hosted-failure bullet for the stop.** Under a head-bound stop that holds, a hosted request's
+  terminal failure no longer blocks resolve (`resolveReviewPolicy`) or status (`status-pass-failure.ts`), as D1.11 and
+  D2.8 state. 5.5 keeps the rest: a stop naming a held pass ending it there, and the adapter failing later requests.
+- **3.2.c stopped on a withdrawal that splits a set.** 3.2.a's stop takes withdrawals by finding, so it can cover fix A
+  and withdraw fix B of one approved code-fix set, but a code fix's response consumes the whole set's authorization
+  and its performance record is checked against that set (`fix-authorization.ts`, `evidence/performance.ts`): no
+  record can say A alone was performed. D1.11 lets the Owner withdraw fixes in the stop's ask without fixing the
+  granularity, and D1.16's table has no row for a performance narrower than its approval. The derivation, if
+  `review respond`'s supersession route re-disposes an approved, unperformed set on a singleton and a full Errand: a
+  stop withdraws a code-fix set whole, a split is refused at offer and accept with that route as its remedy, and the
+  stop is offered again naming the successor set, so the Owner's word in one ask records two things. Set aside: the stop
+  authorizing A alone, which needs a narrower performance record no table row admits and weakens the check that a
+  performed fix is never narrower than its approval. The resumed build checks that route first and stops if it fails.
 - **3.1.a builds the local result's confirmation.** Closure retires a local result whose head moved before its last
   head check and keeps one confirmed at its head (D1.7), but today the last check (`confirmTarget` after
   `publishAttestReceipt`) changes only the command's result, so after a move both histories store the same receipt and
