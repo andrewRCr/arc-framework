@@ -417,13 +417,18 @@ hook at its time limit.
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence and § Phase 5 audit
 
     - `[ ]` **5.2.a Compare resolved paths in assertions**
-        - Each assertion the trace selects moves to `toForwardSlash` (`src/lib/fs.ts`) or `registersCheckout`
-          (`__tests__/helpers/store/projection-retirement.ts`).
+        - The assertions the trace selects in the remaining areas compare through `toForwardSlash` or resolved paths.
+          Proving runs `50313005951`, `50313016323` and `50313027556` pass 43 cases, each failed on every nightly, and
+          their entries left the list. The rest no longer fail on spelling: `build-config` and `build-inputs` now reach
+          esbuild, which cannot resolve a temporary root on another drive than the checkout, and moved to `per-file`,
+          as did `integration-temp-root`'s Unix-only probe and the two skill-link copies; `config-validate.e2e`'s case
+          is ARC's own backslashed display (capture `00635ed8`), and `lifecycle-contribution`'s three are capture
+          `197a67e7`. `pre-push.e2e` now loads, and its nine cases fail under `restricted-path` until Task 5.4.
 
     - `[ ]` **5.2.b Make the worktree-listing negatives real**
-        - The files spec § 6 names, plus any the sweep finds; `test-cost-ref` compares the checkout's root instead of
-          the package directory `measureTestCostAtRef` (`src/lib/test-cost/ref.ts`) receives, and shows the root
-          listed while the capture runs.
+        - `resolvedWorktreePaths` (`helpers/resolved-worktree-paths.ts`) reads Git's NUL-delimited listing as
+          resolved roots, which 18 negatives in the files spec § 6 names and the sweep's `source-sweep.test.ts` compare
+          against; `test-cost-ref` checks the checkout's root, listed while the capture runs and absent after it.
 
     - `[x]` **5.2.c Write backing pointers single-quoted**
         - The store fixtures' 28 `storage.backing_repository` writes are single-quoted, as `writeBackingRepository`
