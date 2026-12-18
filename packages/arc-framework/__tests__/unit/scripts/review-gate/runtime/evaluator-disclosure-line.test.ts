@@ -1,4 +1,4 @@
-/** One line shows the Owner what reached a review's evaluator, recorded or stopped. */
+/** a recorded result shows the Owner only what needs weighing; a stop shows the whole account */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -8,43 +8,58 @@ import {
 import { acceptedDisclosure, answeredStatements, recordedDisclosure } from "../../../../fixtures/evaluator-disclosure.js";
 
 describe("the line for a recorded result", () => {
-  it("names each file and report with its origins, where the evaluator worked and the kinds it was given", () => {
-    expect(renderRecordedDisclosureLine(recordedDisclosure({
-      sessionFiles: [{ name: "AGENTS.md", origins: ["harness"] }, { name: "WORKING-MEMORY.md", origins: ["found"] }],
+  it.each<[string, Parameters<typeof recordedDisclosure>[0]]>([
+    ["loaded nothing", {}],
+    ["loaded instruction files, however they reached it", { sessionFiles: [
+      { name: "~/.codex/AGENTS.md (instructions)", origins: ["harness"] },
+      { name: "~/.codex/host/writing.md (instructions)", origins: ["found"] }] }],
+    ["listed project instructions without marking them", { sessionFiles: [{ name: "Global AGENTS.md", origins: ["harness"] },
+      { name: "C:\\work\\CLAUDE.md", origins: ["found"] }] }],
+    ["read only what the review assigned it", {
+      sessionFiles: [{ name: "AGENTS.md", origins: ["harness", "assigned"] }],
       otherReviews: [{ name: "chunk-a report", origins: ["assigned"], samePassRunId: "run-a" },
-        { name: "pass-1.md", origins: ["found", "assigned"] }],
-      workedIn: ["review-root", "/work/other"],
-      given: [{ kind: "method-text" }, { kind: "review-scope" }],
-    }))).toBe("independent. Session files: AGENTS.md (harness), WORKING-MEMORY.md (found). Other reviews: chunk-a "
-      + "report (assigned, run run-a), pass-1.md (found, assigned). Worked in: review-root, /work/other. "
-      + "Given: method-text, review-scope.");
+        { name: "pass-1.md", origins: ["found", "assigned"] }] }],
+    ["worked elsewhere and was given permitted material", { workedIn: ["review-root", "/work/other"],
+      given: [{ kind: "method-text" }, { kind: "review-scope" }] }],
+  ])("has nothing to show for a reviewer that %s", (_case, statements) => {
+    expect(renderRecordedDisclosureLine(recordedDisclosure(statements))).toBeNull();
   });
 
-  it("says where a statement named nothing", () => {
-    expect(renderRecordedDisclosureLine(recordedDisclosure())).toBe(
-      "independent. Session files: none. Other reviews: none. Worked in: review-root. Given: nothing.");
+  it.each<[string, Parameters<typeof recordedDisclosure>[0], string]>([
+    ["working memory its harness loaded", { sessionFiles: [{ name: "WORKING-MEMORY.md", origins: ["harness"] },
+      { name: "AGENTS.md (instructions)", origins: ["harness"] }] },
+    "The reviewer read WORKING-MEMORY.md, which may hold the author's notes."],
+    ["a file it did not mark as instructions", { sessionFiles: [{ name: "~/rules.md", origins: ["found"] },
+      { name: "notes.md", origins: ["found"] }] },
+    "The reviewer read ~/rules.md and notes.md, which may hold the author's notes."],
+    ["a review it found", { otherReviews: [{ name: "chunk-b report", origins: ["found"], samePassRunId: "run-b" },
+      { name: "chunk-a report", origins: ["assigned"], samePassRunId: "run-a" }] },
+    "The reviewer read a review it was not assigned (chunk-b report)."],
+    ["notes whose name only resembles an instruction file", { sessionFiles: [{ name: "NOTES-AGENTS.md", origins: ["found"] }] },
+      "The reviewer read NOTES-AGENTS.md, which may hold the author's notes."],
+    ["both", { sessionFiles: [{ name: "notes.md", origins: ["found"] }], otherReviews: [{ name: "one.md", origins: ["found"] },
+      { name: "two.md", origins: ["harness"] }] },
+    "The reviewer read notes.md, which may hold the author's notes, and read reviews it was not assigned (one.md and two.md)."],
+  ])("says in one sentence that the reviewer read %s", (_case, statements, sentence) => {
+    expect(renderRecordedDisclosureLine(recordedDisclosure(statements))).toBe(sentence);
   });
 
-  it("shows a separation failure's notes, its acceptor and when it was accepted", () => {
+  it("says what author reasoning an accepted separation failure carried, and who accepted it", () => {
     const disclosure = acceptedDisclosure();
     expect(renderRecordedDisclosureLine({ ...disclosure, statements: { ...disclosure.statements,
-      sessionFiles: [{ name: "notes.md", origins: ["caller"], note: "The session's plan for the fix." }] } }))
-      .toBe("separation-failure, accepted by owner-1 at 2026-12-10T18:00:00Z. Session files: notes.md (caller: "
-        + "\"The session's plan for the fix.\"). Other reviews: none. Worked in: review-root. "
-        + "Given: preferred-fixes (\"Keep the retry loop.\").");
+      sessionFiles: [{ name: "notes.md (instructions)", origins: ["caller"], note: "The session's plan for the fix." }] } }))
+      .toBe("The reviewer was directed to notes.md (instructions) by the session that launched it (\"The session's plan for "
+        + "the fix.\"), and was given the author's preferred fixes (\"Keep the retry loop.\"). "
+        + "owner-1 accepted this result at 2026-12-10T18:00:00Z.");
   });
 
-  it("shows each contributor's disclosure under its run", () => {
+  it("names the contributor that read something and leaves the ordinary ones out", () => {
     const { statements } = acceptedDisclosure();
     expect(renderRecordedDisclosureLine({ ...acceptedDisclosure(), statements: answeredStatements() as never,
       contributors: [{ reviewRunId: "chunk-1", statements: answeredStatements() as never },
-        { reviewRunId: "seam-1", statements }] })).toBe([
-      "separation-failure, accepted by owner-1 at 2026-12-10T18:00:00Z. Session files: none. Other reviews: none. "
-        + "Worked in: review-root. Given: nothing.",
-      "Contributor chunk-1: independent. Session files: none. Other reviews: none. Worked in: review-root. Given: nothing.",
-      "Contributor seam-1: separation-failure. Session files: none. Other reviews: none. Worked in: review-root. "
-        + "Given: preferred-fixes (\"Keep the retry loop.\").",
-    ].join("\n"));
+        { reviewRunId: "seam-1", statements }] })).toBe(
+      "Contributor seam-1 was given the author's preferred fixes (\"Keep the retry loop.\"). "
+        + "owner-1 accepted this result at 2026-12-10T18:00:00Z.");
   });
 
   it("says a receipt recorded without a disclosure has none", () => {
@@ -64,6 +79,15 @@ describe("the line for a stopped result", () => {
     expect(renderEvaluatorDisclosureLine({ statements: answeredStatements({ workedOnChange: true }) })).toBe(
       "author-run. Session files: none. Other reviews: none. Worked in: review-root. Given: nothing. "
         + "Worked on the change: yes.");
+  });
+
+  it("opens a separation failure with what reached the reviewer, then gives the whole account", () => {
+    expect(renderEvaluatorDisclosureLine({ statements: answeredStatements({
+      given: [{ kind: "author-conclusions", note: "The retry is safe." }, { kind: "method-text" }] }) }).split("\n")).toEqual([
+      "The reviewer was given the author's conclusions (\"The retry is safe.\").",
+      "separation-failure. Session files: none. Other reviews: none. Worked in: review-root. "
+        + "Given: author-conclusions (\"The retry is safe.\"), method-text.",
+    ]);
   });
 
   it("says a result with no disclosure has none", () => {

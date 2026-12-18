@@ -127,6 +127,17 @@ the Owner alone accepts a separation failure or directs a void.
 - A result is checked by the CLI that attests it, so a checkout still on an older build records results with no
   disclosure.
 
+### Amendments
+
+**Amendment (2026-12-18):** Decisions 3 and 8 show the Owner every recorded disclosure in full. In practice the files
+evaluators listed were instruction files, such as a global `AGENTS.md`, so the line at each findings ask gave the Owner
+nothing to weigh. Attest, resume and reduce now return one plain sentence when an evaluator read something it was not
+assigned that may hold the author's notes, or another review, and nothing otherwise. The evaluator marks each
+instruction file it lists, and an unmarked file is shown, so a missed mark shows too much and never too little. The
+receipt still keeps the whole disclosure for an Owner who asks, the stops in decision 4 still show it, an accepted
+separation failure still says what reached the evaluator and who accepted it, and a receipt without the member still
+renders "disclosure not recorded".
+
 ---
 
 [adr-029]: adr-029-right-size-review-authority.md

@@ -38,7 +38,7 @@ import {
 } from "../../../../../src/scripts/review-gate/runtime/reduce-command.js";
 import { createLocalReviewReceipt } from "../../../../../src/scripts/review-gate/runtime/local-attestation.js";
 import type { RecordedEvaluatorDisclosure } from "../../../../../src/scripts/review-gate/core/evaluator-disclosure.js";
-import { acceptedDisclosure } from "../../../../fixtures/evaluator-disclosure.js";
+import { acceptedDisclosure, recordedDisclosure } from "../../../../fixtures/evaluator-disclosure.js";
 
 const digest = (value: string): `sha256:${string}` => canonicalDigest({ value });
 const objectId = (character: string): string => character.repeat(40);
@@ -361,9 +361,9 @@ describe("review reduction command boundary", () => {
 describe("review reduction command: attested local", () => {
   it.each([
     ["recorded without a disclosure", undefined, "disclosure not recorded"],
-    ["recording an accepted separation failure", acceptedDisclosure(), "separation-failure, accepted by owner-1 at 2026-12-10T18:00:00Z."],
-  ])("maps clean, undispositioned findings, and completely dispositioned findings, %s", async (_case, disclosure, line) => {
-    const disclosureLine = expect.stringContaining(line);
+    ["recording an ordinary run", recordedDisclosure(), null],
+    ["recording an accepted separation failure", acceptedDisclosure(), expect.stringContaining("owner-1 accepted this result at 2026-12-10T18:00:00Z.")],
+  ])("maps clean, undispositioned findings, and completely dispositioned findings, %s", async (_case, disclosure, disclosureLine) => {
     const clean = localFixture("clean", disclosure);
     await expect(reduceReviewCommand({
       schemaVersion: 1,

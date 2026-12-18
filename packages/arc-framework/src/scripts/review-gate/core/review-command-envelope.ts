@@ -239,8 +239,8 @@ export const LocalPrepareEnvelopeSchema = z.union([
   ),
 ]);
 
-/** What reached a local result's evaluator, as its receipt records it; a local reduction always carries it. */
-const DisclosureLineSchema = z.string().min(1);
+/** what a local result's evaluator read that the Owner should weigh, null when nothing; a local reduction always carries it */
+const DisclosureLineSchema = z.string().min(1).nullable();
 
 const NotAttestableResultSchema = NormalizedLocalReviewResultSchema.refine(
   (result) => result.status !== "complete" || result.result === null,
