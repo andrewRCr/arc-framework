@@ -13,6 +13,7 @@ import type { RawGitExec } from "../../lib/git/exec.js";
 import type { InteractionContext } from "../../lib/command-input/interaction-context.js";
 import type { AgendaCliOptions } from "./input.js";
 import { parseAgendaInput, type AgendaRefusal } from "./parse.js";
+import type { AgendaStep } from "./schema.js";
 
 export type { AgendaCliOptions } from "./input.js";
 
@@ -52,12 +53,18 @@ export async function handleAgenda(
   }
   const compiled = outcome.result;
   if (!compiled.ok) { renderRefusal(compiled.refusal, options.json === true); return; }
-  // an agenda that ends in a command carries no orientation, and the next agenda's pull does not raise these again
-  if (compiled.agenda.steps.at(-1)?.type === "exec") writeWarningLines(unwrittenPullWarnings(context));
+  // the next agenda's pull does not raise these again
+  if (!showsStoreSync(compiled.agenda.steps)) writeWarningLines(unwrittenPullWarnings(context));
   if (options.json) { process.stdout.write(`${JSON.stringify(compiled.agenda)}\n`); return; }
   p.intro("arc agenda");
   p.note(JSON.stringify(compiled.agenda, null, 2), "Session Init");
   p.outro("Done.");
+}
+
+// a session shows no orientation from an agenda that runs a command or asks a question first
+function showsStoreSync(steps: readonly AgendaStep[]): boolean {
+  return steps.some(step => step.type === "note" && step.surface === "store-sync")
+    && !steps.some(step => step.type === "exec" || (step.type === "offer" && step.ask === "now"));
 }
 
 function renderRefusal(refusal: AgendaRefusal, json: boolean): void {

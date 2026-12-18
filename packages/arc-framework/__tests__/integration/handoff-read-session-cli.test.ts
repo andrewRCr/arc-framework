@@ -11,6 +11,8 @@ import { failOnSessionWrites } from "../helpers/store/read-only-session-handle.j
 import { readGitTrace, readSessionCli, readSessionFixture, tipListings } from "../helpers/store/read-session-cli.js";
 import { REF_PEER_PATH } from "../helpers/store/ref-remote.js";
 import { claimedCheckout } from "../helpers/store/session-review-fixture.js";
+import { SessionInitAgendaSchema } from "../../src/commands/agenda/schema.js";
+import { resolveWorktreeMarkerPath } from "../../src/lib/git/worktree-marker.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { createStore, type StoreHandle } from "../../src/lib/store/create.js";
 import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
@@ -275,10 +277,15 @@ it.each([
   }
 });
 
-it("prints a pull notice beside an agenda that ends in a command", async () => {
+// an unclean primary checkout has no usable role, so its agenda stops
+async function cleanPrimaryFixture() {
   const f = await readSessionFixture();
-  // the agenda offers the repair only from a clean primary checkout
   await appendFile(join(f.root, ".git", "info", "exclude"), "\n.arc-fixture/\n");
+  return f;
+}
+
+it("prints a pull notice beside an agenda that ends in a command", async () => {
+  const f = await cleanPrimaryFixture();
   const former = await seed(f, f.reference("work-item/meta", "former"), makeMetaFixture("former"));
   success(await f.store.write({ ...update(f, former, makeMetaFixture("renamed")), provenance: fixtureRenameProvenance,
     reference: RecordReferenceSchema.parse({ ...former.reference, owner: { ...former.reference.owner, name: "renamed" } }) }));
@@ -296,6 +303,42 @@ it("prints a pull notice beside an agenda that ends in a command", async () => {
   expect(next.exitCode, next.stderr).toBe(0);
   expect(`${next.stdout}${next.stderr}`).not.toContain(notice);
 });
+
+it("prints a pull notice beside an agenda that asks before it orients", async () => {
+  const f = await cleanPrimaryFixture();
+  await f.exec("git", ["commit", "--allow-empty", "-m", "Advance the branch on origin"]);
+  await f.exec("git", ["push", "--set-upstream", "origin", "main"]);
+  await f.exec("git", ["reset", "--hard", "HEAD~1"]);
+  const { name } = await publishEndAgainstLateWrite(f);
+  const { agenda, stderr } = await compileAgenda(f.root);
+  expect(agenda.steps).toContainEqual(expect.objectContaining({ type: "offer", id: "worktree:pull", ask: "now" }));
+  expect(stderr.split(`warning: Ended work item ${name}`)).toHaveLength(2);
+});
+
+it("prints a pull notice beside an agenda that stops without orienting", async () => {
+  const f = await readSessionFixture();
+  const entering = await claimedCheckout(f, "entering");
+  await writeFile(resolveWorktreeMarkerPath(entering.cwd), "{");
+  const { name } = await publishEndAgainstLateWrite(f);
+  const { agenda, stderr } = await compileAgenda(entering.cwd);
+  expect(agenda).toMatchObject({ orientation: { shape: "none" }, steps: [{ type: "render", surface: "locus" }, { type: "gate", kind: "stop" }] });
+  expect(stderr.split(`warning: Ended work item ${name}`)).toHaveLength(2);
+});
+
+it("leaves a pull notice to the orientation that shows it", async () => {
+  const f = await cleanPrimaryFixture();
+  const { name } = await publishEndAgainstLateWrite(f);
+  const notice = `Ended work item ${name}`;
+  const { agenda, stderr } = await compileAgenda(f.root);
+  expect(agenda.steps).toContainEqual(expect.objectContaining({ type: "note", surface: "store-sync", text: expect.stringContaining(notice) }));
+  expect(stderr).not.toContain(notice);
+});
+
+async function compileAgenda(cwd: string) {
+  const output = await readSessionCli(cwd, ["agenda", "session-init", "--json"]);
+  expect(output.exitCode, output.stderr).toBe(0);
+  return { agenda: SessionInitAgendaSchema.parse(JSON.parse(output.stdout)), stderr: output.stderr };
+}
 
 it("prints the pull notice once when composite fetch succeeds", async () => {
   const f = await readSessionFixture();
