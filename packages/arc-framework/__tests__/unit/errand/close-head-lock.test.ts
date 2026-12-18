@@ -119,7 +119,7 @@ describe("Errand close HEAD lock recovery", () => {
     const exec = scriptGitExec([
       { match: ["worktree", "list", "--porcelain", "-z"], responses: [{ stdout:
         `worktree ${CHECKOUT}\0HEAD ${"a".repeat(40)}\0branch refs/heads/main\0\0worktree ${otherCheckout}\0HEAD ${"a".repeat(40)}\0branch refs/heads/chore/done\0\0`, stderr: "" }] },
-      { match: ["rev-parse", "--git-path", "HEAD"], responses: [call => ({ stdout: `${call.options?.cwd}/.git/HEAD\n`, stderr: "" })] },
+      { match: ["rev-parse", "--git-path", "HEAD"], responses: [call => ({ stdout: `${join(call.options?.cwd ?? "", ".git", "HEAD")}\n`, stderr: "" })] },
     ]).exec;
     plant(runtime, { claimId: "a".repeat(32) });
     plant(runtime, { claimId: "b".repeat(32), checkoutPath: otherCheckout });
@@ -143,7 +143,7 @@ describe("Errand close HEAD lock recovery", () => {
       { match: ["rev-parse", "--git-path", "HEAD"], responses: [async (call) => {
         await access(call.options?.cwd ?? "");
         if (options.headFailure?.()) throw new Error("cannot read HEAD");
-        return { stdout: `${call.options?.cwd}/.git/HEAD\n`, stderr: "" };
+        return { stdout: `${join(call.options?.cwd ?? "", ".git", "HEAD")}\n`, stderr: "" };
       }] },
     ]).exec;
   }
