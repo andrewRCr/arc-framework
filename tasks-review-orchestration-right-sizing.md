@@ -319,7 +319,7 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
 - _Note:_ The readers of the earlier-review proof are in `notes-review-orchestration-right-sizing.md` § Held for
   the re-audit.
 
-    - `[ ]` **3.1.a Closure by one rule**
+    - `[x]` **3.1.a Closure by one rule**
         - One closure rule (`runtime/review-closure.ts`) reads only the looks a launch names; disclosure and pass
           numbering still read every stored attempt. It blocks a pending or unfinished look at any head, findings not
           disposed, an approved response not performed (a fix by its performance record, no fix at its approval), an
