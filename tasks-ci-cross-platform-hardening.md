@@ -397,7 +397,7 @@ _Exit criterion:_ The landing run at the branch's head is green under the check,
 shows no entry naming a shared fix, no failed prepared-copy removal after a time limit, and no prepared-copy teardown
 hook at its time limit.
 
-### `[ ]` **5.1 Fix `real-program`**
+### `[x]` **5.1 Fix `real-program`**
 
 - _Goal:_ `one-shot-script-entrypoints`, `root-test-forwarding`, `install-script-policy`, `review-gate-packaging` and
   `integration/validate-links.test.ts` start their real programs on Windows, and their entries leave the list.
