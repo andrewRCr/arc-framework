@@ -2315,6 +2315,16 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   command is not retried. Its brief has it keep a working report in `review-probes/` and give the finished report as its
   final message; if it stops early, the working copy is taken from there. Host calls, pushes and writes elsewhere are
   this session's. Build briefs do not change.
+- **Before Task 5.2 (from project-manager.ARC, 2026-12-18, 2:28 pm CT).** Two of `queue.ARC`'s Errands reach Phase 5. 4b
+  gives `arc review respond`'s report a required trigger class per finding and labels findings by their own IDs, which
+  overlaps Task 5.2.b's first bullet, and turns the disclosure line into one sentence shown only when the reviewer read
+  the author's notes or a review it was not assigned. `queue.ARC` tells this session when it merges: merge `main` then,
+  before 5.2 is built, and re-read 5.2.a and 5.2.b against it. 4c adds a command that renders planning and verification
+  reports, registered in `src/cli.ts`'s `reviewCmd` block, apart from this unit's lines.
+- **Open ask of the Owner: dropping the disclosure line (proposed as A2).** The Owner told project-manager.ARC at 2:27
+  pm CT "yes, agreed on both errands and the RORS change". `amend-design`'s gate matches step 4 (D2.9's settled text and
+  criterion 19 change), depth `low`, so its own stop puts the row to the Owner in this session; nothing is written to
+  the spec or the tasks before that answer.
 
 ## From the draft
 
