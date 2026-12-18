@@ -2296,6 +2296,20 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   files and `respond-errand-context` the branch starts 16,074 against the merge base's 16,317, and each case that failed
   twice is within 6% of its count on `main`. No macOS result from this branch covers the 12 of those 25 files that macOS
   had not reached.
+- **Phase 3's Windows result is closed: near-limit time-outs not caused by the branch.** Decided by the Owner
+  (2026-12-18, 2:08 pm CT: "let's get the PM's input, but if they agree, yes"); project-manager.ARC agreed at 2:09 pm CT
+  from the raw reports of both attempts and `main`'s last five nightlies. All 12 `pre-publication-delta` cases timed out
+  on `main` itself in nightly `49507402249` (2026-12-15), which this session confirmed; the verdict script reads only
+  the newest nightly, where the file ran fast. The 13th case passed on all five nights at 22.5 to 29.4 s. Against
+  nightly `50019012247` the file ran at 1.39 times where the run's median was 1.35, so the gap first seen against the
+  newer nightly is within its spread. Limits unchanged and no further rerun; `test-suite-contention-hardening` sizes
+  both files from the nightly samples.
+- **Not yet run on macOS from this branch, for the rerun after Task 4.3 and to be named in the phase report:** in
+  `__tests__/integration/`, `review-fan-out-lifecycle`, `review-status-base-movement`,
+  `review-status-errand-base-movement`, `review-status-errand-correction`, `review-status-errand-fallback`,
+  `review-status-native-defaults`, `spawn-rollback-ownership` and `store-lifecycle-storage`; in `__tests__/unit/`,
+  `handlers/lifecycle-collaboration`, `handlers/lifecycle-verbs`, `scripts/review-gate/status-composition` and
+  `work-unit/store-read-consumers`.
 
 ## From the draft
 
