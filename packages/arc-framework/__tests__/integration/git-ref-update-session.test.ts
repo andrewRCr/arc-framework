@@ -175,6 +175,23 @@ describe.each(["files", "reftable"])("Git ref update session (%s)", (format) => 
     expect(await starts()).toHaveLength(1);
   });
 
+  it("refuses a transaction canceled while the session replaces its process", async () => {
+    const { ports, options, first, second, tip, starts } = await repository(format);
+    await updateRefTransaction(ports, [{ ref, next: first, expected: null }], options);
+    const controller = new AbortController();
+    const { signal } = controller;
+    // the abort lands after the transaction's first check, before the process with other settings replaces the open one
+    Object.defineProperty(signal, "aborted", { configurable: true, get() {
+      Reflect.deleteProperty(signal, "aborted");
+      controller.abort();
+      return false;
+    } });
+    await expect(updateRefTransaction(ports, [{ ref, next: second, expected: first }], { ...options, lockWaitMs: 10, signal }))
+      .rejects.toMatchObject({ kind: "canceled" });
+    expect(await tip()).toBe(first);
+    expect(await starts()).toHaveLength(1);
+  });
+
   it("drains an admitted transaction and reaps Git before close returns", async () => {
     const { ports, options, first, second, tip, starts } = await repository(format);
     await updateRefTransaction(ports, [{ ref, next: first, expected: null }], options);

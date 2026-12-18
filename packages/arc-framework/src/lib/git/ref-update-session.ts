@@ -48,7 +48,11 @@ export class GitRefUpdateSession {
     const cwd = resolve(input.cwd ?? ".");
     const env = input.env ?? { ...process.env };
     const key = JSON.stringify([cwd, input.args, Object.entries(env).sort(([a], [b]) => a.localeCompare(b)), input.maxBuffer]);
-    if (this.process && this.process.key !== key) await this.closeProcess();
+    if (this.process && this.process.key !== key) {
+      await this.closeProcess();
+      // a cancellation during the close must stop the transaction before the replacement process receives it
+      assertGitNotCanceled(input.signal, { command: "git", args: input.args });
+    }
     const child = this.process ??= new RefUpdateProcess({ ...input, cwd, env }, key);
     try {
       return await child.transact(input);
