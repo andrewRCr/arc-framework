@@ -510,9 +510,9 @@ Errand's close clears the unit's in-flight review state. The landing through the
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
 
     - `[ ]` **4.1.a Inventory the Candidate-naming tests**
-        - Classify each test case and shared fixture naming Candidate state as a singleton or Errand path, a stack
-          member, or the record's own modules, then count the files that change; that count is the build's answer to
-          the design's open question.
+        - Classify each test case and shared fixture naming Candidate state, by the store it runs on as well, as a
+          singleton or Errand path, a stack member, or the record's own modules, then count the files that change;
+          that count is the build's answer to the design's open question.
         - Only the first class changes.
 
     - `[ ]` **4.1.b The applicability selections**
@@ -539,6 +539,11 @@ Errand's close clears the unit's in-flight review state. The landing through the
             - `arc review pre-publication` writes the new version's readiness for a singleton where it writes the
               Candidate's today (`persistPrePublicationOutcome` in
               `src/handlers/review-pre-publication-persistence.ts`), and publication claims it with nothing seeded
+            - the status projection (`subject-meta.ts`), which returns no boundary without a Candidate ID today, and
+              reopen's reader (`reopen-store.ts`) read the new version too
+            - one readiness derivation, shared by pre-publication, the claim, the store's write guard and the replay,
+              covers what closure and verification read: the launches, the stop, hold and confirmation decisions and
+              the selected evidence root included; a change to a decision alone or the root alone is tested
             - publication's replay runs closure and the comparison again before it returns, never the earlier
               boundary alone
             - a head move or a racing evidence write still invalidates the publication claim
@@ -555,15 +560,23 @@ Errand's close clears the unit's in-flight review state. The landing through the
               `candidate-publication-boundary-staged` go with the record for those vehicles
             - `candidate-unexplained-delta` becomes the comparison, and `candidate-convergence-pending` the fix's
               read and its checks
-            - the Errand merge's `bounded-review-residual` becomes the comparison, with no judgment asked
+            - the ready result, its rendered approval and its handle bind the head, the base, closure and
+              verification where the Candidate, its tail and its version guard were, on the direct and the reconciled
+              route; the lifecycle, hosted, host-check and merge-method guards stay
+            - the Errand merge's `bounded-review-residual` (state `applicability-judgment-required`) becomes the
+              comparison, with no judgment asked, and its `review-applicability-fresh` refusals go, on a reconcile's
+              result too
             - `hosted-reservation-pending` and `lifecycle-incomplete` stay, and the merge-time arms are unchanged
             - the private plan's refresh and the staged-boundary commit stay, tested apart from active publication,
-              published resume and a Shipped singleton's refresh (Task 4.1.c)
+              published resume and a Shipped singleton's refresh (Task 4.1.c), the staged commit on a real in-repo
+              store
 
     - `[ ]` **4.1.e A singleton's commands**
         - Build `test-first` (one behavior at a time):
             - a singleton's landing creates and reads no Candidate record: no `candidateId`, subject snapshot or
               digest, no `runAttest` (`src/lib/work-unit/verbs/attest.ts`) and no `refreshCandidateAuthorization`
+            - `arc attest` on a singleton refuses before it collects a Candidate subject, naming the route that
+              replaces it
             - `arc review pre-publication`'s Candidate composition and publish-ready mark do not apply to a singleton
             - a unit with a private delivery plan keeps both until the rebuild
         - The shipped workflows' `arc attest` and recovery's route through a Candidate (`src/lib/recover/audit.ts`)
@@ -582,8 +595,14 @@ Errand's close clears the unit's in-flight review state. The landing through the
               checkpoint and the merge, and a full Errand runs local review, `arc review resolve` and
               `arc errand merge`, with no access to `review/candidate` and no Candidate-only remedy, the delivery
               tests serving as controls
+            - the same landing runs with an older Candidate record still stored, which every command leaves unread,
+              status, hosted admission and the grant readers included
             - two acceptance cases run through those commands: base adopts and reverts reviewed content at an
-              unchanged head, and a hand-resolved conflict with a path absent from the difference's hunks
+              unchanged head, and a hand-resolved conflict with a path absent from the difference's hunks; each
+              asserts the blocked act, the reader's input with every conflicted path, the recorded result and the
+              approved retry, with closure asserted apart from the lane's bar (Task 5.4)
+            - two base moves in a row that carry keep the original look as the producer at status, the driver and
+              hosted admission
 
 ### `[ ]` **4.2 Older records read as history — D1.16**
 
@@ -595,7 +614,8 @@ Errand's close clears the unit's in-flight review state. The landing through the
         - Build `test-first` (one behavior at a time):
             - an older look is history on those vehicles: no starting point, no part of the bar, not read by closure
             - an older stop and an older additional-pass decision do not bind, and an older approval belongs to its
-              older look
+              older look; older stops, withdrawals, additional passes and approved fixes at the same owner, head and
+              pass count are tested through the commands that find them, automatically and by an explicit reference
             - an approved record written with no Errand (its binding null) needs no repair
             - a redo after the upgrade takes logical pass numbers above every older stored attempt (Task 2.3.c), and
               the outcome set's rules hold (`review.outcome.local-generation-gap`)
@@ -610,9 +630,11 @@ Errand's close clears the unit's in-flight review state. The landing through the
 
     - `[ ]` **4.2.c The changed shapes**
         - List every site that reads or writes `proposedVerification`, `approvedVerification` or a verified fix's
-          applicability, and every remedy that asks for the approved scope in prose
-          (`FIX_NOT_PERFORMED_INTERACTION_TEXT`, `recordedApprovalGuidance` in `respond-errand-context.ts`), eighteen
-          files today across `src/scripts/review-gate`, `src/lib/delivery`, `src/lib/evidence-applicability`,
+          applicability, every remedy that asks for the approved scope in prose (`FIX_NOT_PERFORMED_INTERACTION_TEXT`,
+          `recordedApprovalGuidance` in `respond-errand-context.ts`), every text that says a scope was approved
+          (`localCoverageInteractionText`) and every reader that takes an absent scope as full
+          (`evidence-applicability/compose.ts`), eighteen files for the first two today across
+          `src/scripts/review-gate`, `src/lib/delivery`, `src/lib/evidence-applicability`,
           `src/lib/work-unit/candidate-attestation.ts` and `src/handlers/delivery-execution.ts`, and class each as a
           singleton or Errand path, a stack member's or the Candidate's (Task 4.1); only the first class changes.
         - Build `test-first` (one behavior at a time):
@@ -635,6 +657,8 @@ Errand's close clears the unit's in-flight review state. The landing through the
         - Build `test-first` (one behavior at a time):
             - a stack member in the middle of settling a finding finishes as it would today, its disposition sets
               with a scope included
+            - a stored member record of the retired frontline lane still decodes with its original digest and is still
+              refused as live work
 
 ### `[ ]` **4.3 Readers that read each fact once — D1.17**
 
@@ -654,6 +678,8 @@ Errand's close clears the unit's in-flight review state. The landing through the
           each comparison, the head when a read is confirmed, and a hosted request's and completion's base tip,
           merge base and pull-request base.
         - Listings written straight to the store are covered by the same rule, not by port invalidation alone.
+        - A derived answer, the comparison's verdict among them, is keyed on every input it reads, path treatment
+          included, or is not reused.
         - Build `test-first` (one behavior at a time):
             - the counting test over every vehicle: one common-directory resolution per command, one read of each
               exact-head fact within a lock scope and between fetches, and a new read across a lock or a fetch
@@ -670,26 +696,36 @@ Errand's close clears the unit's in-flight review state. The landing through the
 - _Note:_ Each namespace and older shape a terminal act may remove is listed in
   `notes-review-orchestration-right-sizing.md` § Held for the re-audit.
 
+    - **The rule for every removal.** A terminal act removes a record only on proof, under the lock that admits to the
+      record: the exact owner, by project and UID from the act's own terminal proof and never by name, and the record's
+      ending, a durable outcome or, for an operation never admitted, no attempt under the admission lock. What is not
+      proved stays and is reported. A record several owners share is never edited for one of them: the receipt ledger,
+      whose references are positions, repository identity, and a source another review holds, which goes only once
+      every holder is proved ended, whatever the general sweep's expiry says. The removal runs in `runStoreTeardown`,
+      so abandon and decompose take it, and on both of a partial Errand's successful exits.
+
     - Build `test-first` (one behavior at a time):
         - the terminal act ends its own pending looks first, through Task 3.1.a's retirement, then removes their records
         - a local preparation interrupted after it published its execution and materialized its source and before it
           recorded its pending attempt (`core/local-prepare.ts`, `runtime/local-prepare.ts`) was never admitted: the
-          terminal act ends it under its exact owner and removes it, tested with no retry first and with a shared source
+          terminal act ends it under its exact owner, on proof that no attempt admitted it and with no outcome
+          written, and removes it, tested with no retry first and with a shared source
         - a physical record is removed only once its project, owner and operation are read and durable outcomes prove it
-          ended; one whose ownership or evidence cannot be read stays, and pins are checked before an execution record a
-          sweep needs goes
+          ended, or an operation was never admitted; one whose ownership or evidence cannot be read stays, and pins are
+          checked before an execution record a sweep needs goes
         - the terminal entry points with exact-owner authority are teardown, its replay after the branch is gone
           (`86e21c472a`), and an Errand's close and abandon, full and partial, each with what it may remove
-        - a partial Errand's successful exit sweeps archived owners' ended records across the repository, which its
-          path (`partial-settle-runtime.ts`) does not today, and a live owner of the same name keeps its records
+        - both of a partial Errand's successful exits sweep archived owners' ended records across the repository, which
+          its path (`partial-settle-runtime.ts`) does not today, and a live owner of the same name keeps its records
         - an archived owner's ended in-flight records are removed; its pending look is kept, an archived unit awaiting
           its merge included
         - a live owner's and an unreadable owner's records are kept, and a record a pinned source depends on is left to
           the sweep
         - a review source another live owner's unfinished review holds stays (`createNativeLocalSourceSweepRecords`)
         - the hosted-request owner index (`HostedRequestOwnerIndex`) deletes an exact owner's entry under the lock that
-          reserves it, a replacement entry stays, a cleanup that cleared one namespace finishes on retry, and a request
-          replayed after teardown is a new request
+          reserves it, a replacement entry stays, an entry whose original lock cannot be established stays, a cleanup
+          that cleared one namespace finishes on retry, and a request replayed after teardown is a new request,
+          admitted or refused by stored progress like any other
         - stored review records stay and archive with the unit
         - a crash before removal, or a teardown in another clone, leaves the state where it was
         - a late local attestation or hosted result during cleanup, a crash after ending an attempt and before removing
