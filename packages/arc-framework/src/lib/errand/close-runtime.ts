@@ -8,7 +8,7 @@ import { readCloseLandingCommit } from "./close-store-landing.js";
 import { guardCloseSubjectBranch } from "./close-subject-branch.js";
 import type { ProjectionRemovalSlots } from "../git/worktree-removal.js";
 import type { GitExec, GitExecInput } from "../git/exec.js";
-import { scanRegisteredWorktrees, type RegisteredWorktree } from "../git/worktree-roster.js";
+import { scanRegisteredWorktrees } from "../git/worktree-roster.js";
 import type { DerivedLocusFrame } from "../locus/derived-reader.js";
 import {
   createGhChangeRequestLifecyclePort,
@@ -369,22 +369,23 @@ export async function cleanupOrdinaryErrandRefs(
   target: CloseTarget,
   guard: CloseAuthorityGuard | null = null,
 ): Promise<CloseRefCleanupResult> {
+  const local = { deleteAuthorized: false };
   const result = await tearDownExactBranchGeneration(exec, {
     branch: target.record.branch,
     expectedHead: closeTargetHead(target),
     subject: "Errand",
     temporaryRefNamespace: "refs/arc/tmp/errand-close",
     // like git branch -d, the roster read just before the delete is the occupancy check; a
-    // checkout switching onto the branch after it is refused by the close's next authority check
+    // checkout switching onto the branch after it is reported when the close finishes
     authorizeLocalDelete: async () => {
       const roster = await scanRegisteredWorktrees(exec);
       if (!roster.ok) {
         return { kind: "refused" as const, message: `Local Errand branch occupancy cannot be proven: ${roster.message}` };
       }
       const occupied = findErrandBranchOccupant(roster.worktrees, target.record.branch);
-      return occupied === undefined
-        ? { kind: "authorized" as const }
-        : { kind: "refused" as const, message: describeErrandBranchOccupant(occupied) };
+      if (occupied !== undefined) return { kind: "refused" as const, message: describeErrandBranchOccupant(occupied) };
+      local.deleteAuthorized = true;
+      return { kind: "authorized" as const };
     },
     ...(guard === null ? {} : {
       authorizeDelete: async () => {
@@ -399,8 +400,10 @@ export async function cleanupOrdinaryErrandRefs(
   if (result.kind === "authorization-refused") {
     return { kind: "refused", reason: "role-conflict", message: result.message };
   }
-  return result.kind === "refused"
-    ? { kind: "refused", reason: "preservation-unproven", message: result.message }
+  if (result.kind === "refused") return { kind: "refused", reason: "preservation-unproven", message: result.message };
+  // an applied teardown runs its local delete right after that delete's authorization
+  return result.kind === "applied" && local.deleteAuthorized
+    ? { kind: "applied", deletedLocalHead: closeTargetHead(target) }
     : result;
 }
 
@@ -421,24 +424,12 @@ function createPostSettlementCloseGuard(
     const roster = await scanRegisteredWorktrees(exec);
     if (!roster.ok) return { kind: "error", message: roster.message };
     const occupied = findErrandBranchOccupant(roster.worktrees, target.record.branch);
-    return occupied === undefined
-      ? { kind: "valid" }
-      : {
-          kind: "refused",
-          reason: "role-conflict",
-          message: await describeCloseBranchOccupant(exec, target, occupied),
-        };
+    if (occupied === undefined) return { kind: "valid" };
+    const local = await resolveOptionalCommit(exec, `refs/heads/${target.record.branch}`);
+    if (local.kind === "error") return { kind: "error", message: local.message };
+    // with the local ref gone a refusal would keep nothing, so the close finishes and reports the checkout
+    if (local.kind === "absent") return { kind: "valid", displacedCheckout: occupied.path };
+    return { kind: "refused", reason: "role-conflict", message: describeErrandBranchOccupant(occupied) };
   };
   return { checkoutPath, revalidate };
-}
-
-/** name the occupant, and once the close has deleted the branch under it, the steps that let the close re-run */
-async function describeCloseBranchOccupant(exec: GitExec, target: CloseTarget, occupied: RegisteredWorktree): Promise<string> {
-  const occupant = describeErrandBranchOccupant(occupied);
-  const local = await resolveOptionalCommit(exec, `refs/heads/${target.record.branch}`);
-  if (local.kind !== "absent") return occupant;
-  const head = closeTargetHead(target);
-  return `${occupant} The close already deleted that branch at ${head}, so the checkout has no commit. `
-    + `Restore the branch with git branch ${target.record.branch} ${head}, switch that checkout to another branch, `
-    + `then retry arc errand close ${target.record.slug}.`;
 }

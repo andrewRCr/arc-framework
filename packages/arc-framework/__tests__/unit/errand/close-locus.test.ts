@@ -175,16 +175,17 @@ describe("closeOrdinaryErrand", () => {
     ]);
   });
 
-  it("refuses after deleting refs when a checkout took the branch, then finishes once it leaves", async () => {
+  it.each([
+    { deleted: "deleted it", deletedLocalHead: HEAD,
+      notice: `Checkout '/other' switched onto branch 'chore/done' as the close deleted it, so it has no commit. `
+        + `Run git branch chore/done ${HEAD} to put it back on the Errand's last commit; its edits stay as they are.` },
+    { deleted: "found it already gone", deletedLocalHead: undefined,
+      notice: "Checkout '/other' is on branch 'chore/done', which no longer exists." },
+  ])("finishes when a checkout is left on the branch after the cleanup $deleted, and names it", async ({ deletedLocalHead, notice }) => {
     let identity: OrdinaryErrandRecord | null = openRecord();
-    let refsPresent = true;
-    let occupied = true;
     const occupancy: CloseAuthorityGuard = {
       checkoutPath: "/repo",
-      revalidate: async () => occupied
-        ? { kind: "refused", reason: "role-conflict",
-            message: "Local Errand branch is checked out by registered worktree '/other'." }
-        : { kind: "valid" },
+      revalidate: async () => ({ kind: "valid", displacedCheckout: "/other" }),
     };
     const retire = vi.fn(async () => {
       identity = null;
@@ -199,28 +200,18 @@ describe("closeOrdinaryErrand", () => {
         settle: async () => ({ kind: "idempotent", guard: occupancy, parentCheckoutPath: null }),
       }),
       retainTarget: async (value) => {
-        if (value.record.state === "awaiting-merge") return { kind: "idempotent", target: value };
         identity = retainedRecord(value.record);
         return { kind: "applied", target: target(identity) };
       },
-      cleanupRefs: async () => {
-        const kind = refsPresent ? "applied" as const : "idempotent" as const;
-        refsPresent = false;
-        return { kind };
-      },
+      cleanupRefs: async () => deletedLocalHead === undefined ? { kind: "idempotent" } : { kind: "applied", deletedLocalHead },
       removeInbox: async () => ({ kind: "removed", nextOffer: null }),
       retire,
     };
 
-    await expect(closeOrdinaryErrand({ slug: "done", protection: "full", dependencies }))
-      .resolves.toMatchObject({ outcome: "refused", reason: "role-conflict" });
-    expect(refsPresent).toBe(false);
-    expect(identity?.state).toBe("awaiting-merge");
-    expect(retire).not.toHaveBeenCalled();
+    const result = await closeOrdinaryErrand({ slug: "done", protection: "full", dependencies });
 
-    occupied = false;
-    await expect(closeOrdinaryErrand({ slug: "done", protection: "full", dependencies }))
-      .resolves.toMatchObject({ outcome: "applied" });
+    expect(result).toMatchObject({ outcome: "applied", recommendedPromptText: expect.stringContaining(notice) });
+    expect(retire).toHaveBeenCalledTimes(1);
     expect(identity).toBeNull();
   });
 

@@ -44,7 +44,11 @@ export type CloseTargetResolution =
   | { kind: "error"; message: string };
 
 export type CloseRefCleanupResult =
-  | { kind: "applied" | "idempotent" }
+  | {
+      kind: "applied" | "idempotent";
+      /** head of the local Errand branch this cleanup deleted, when it deleted one */
+      deletedLocalHead?: string;
+    }
   | { kind: "refused"; reason: ErrandRefusalReason; message: string }
   | { kind: "error"; message: string };
 
@@ -69,7 +73,11 @@ type RetirementResult =
 
 /** renewable proof that a base-context close still occupies its authorized checkout state */
 export type CloseAuthorityResult =
-  | { kind: "valid" }
+  | {
+      kind: "valid";
+      /** a registered checkout still on the Errand branch after its local ref is gone */
+      displacedCheckout?: string;
+    }
   | { kind: "refused"; reason: ErrandRefusalReason; message: string }
   | { kind: "error"; message: string };
 
@@ -251,6 +259,7 @@ async function finalizeAuthorizedClose(input: {
   if (captureAuthority.kind === "error") {
     return failure("locus.errand-close.occupancy", captureAuthority.message);
   }
+  let displacedCheckout = captureAuthority.displacedCheckout;
 
   let inbox: CloseInboxResult;
   try {
@@ -274,6 +283,7 @@ async function finalizeAuthorizedClose(input: {
   if (retirementAuthority.kind === "error") {
     return failure("locus.errand-close.occupancy", retirementAuthority.message);
   }
+  displacedCheckout = retirementAuthority.displacedCheckout ?? displacedCheckout;
 
   let retired: RetirementResult;
   try {
@@ -295,10 +305,18 @@ async function finalizeAuthorizedClose(input: {
     operation: "errand-close",
     identity: projectLocusIdentity(record),
     nextOffer: inbox.nextOffer,
-    recommendedPromptText: target.kind === "unchanged-base"
+    recommendedPromptText: (target.kind === "unchanged-base"
       ? `Completed Errand '${slug}' without a tracked change and retired its identity.`
-      : `Finalized merged Errand '${slug}' and retired its identity.`,
+      : `Finalized merged Errand '${slug}' and retired its identity.`)
+      + (displacedCheckout === undefined ? "" : ` ${describeDisplacedCheckout(displacedCheckout, record.branch, refs.deletedLocalHead)}`),
   });
+}
+
+/** name a checkout left on the deleted Errand branch and, when this close deleted it, the command that puts it back */
+function describeDisplacedCheckout(path: string, branch: string, deletedHead: string | undefined): string {
+  if (deletedHead === undefined) return `Checkout '${path}' is on branch '${branch}', which no longer exists.`;
+  return `Checkout '${path}' switched onto branch '${branch}' as the close deleted it, so it has no commit. `
+    + `Run git branch ${branch} ${deletedHead} to put it back on the Errand's last commit; its edits stay as they are.`;
 }
 
 function sameRetainedTarget(previous: CloseTarget, retained: CloseTarget): boolean {

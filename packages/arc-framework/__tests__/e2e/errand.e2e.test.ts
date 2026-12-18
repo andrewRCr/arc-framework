@@ -1440,7 +1440,7 @@ describe("arc errand close", () => {
     { change: "a tracked change", slug: "merged-v3-switch-at-local-delete", tracked: true },
     { change: "no change", slug: "unchanged-switch-at-local-delete", tracked: false },
   ])(
-    "refuses when a linked checkout switches onto the branch at its local delete, then completes after the restore it names ($change)",
+    "finishes when a linked checkout switches onto the branch at its local delete, naming a restore that keeps its edits ($change)",
     async ({ slug, tracked }) => {
       const linkedBranch = "feat/local-delete-race";
       const linkedDir = `${tmpDir}-local-delete-race`;
@@ -1514,36 +1514,27 @@ describe("arc errand close", () => {
           timeout: 60_000,
         });
 
-        expect(result.exitCode, result.stdout + result.stderr).toBe(1);
+        expect(result.exitCode, result.stdout + result.stderr).toBe(0);
         expect(result.results.at(-1)).toMatchObject({
-          outcome: "refused",
+          outcome: "applied",
           operation: "errand-close",
-          reason: "role-conflict",
-          recommendedPromptText: expect.stringContaining(`git branch ${branch} ${head}`),
+          recommendedPromptText: expect.stringContaining(`Run git branch ${branch} ${head} to put it back`),
         });
         await expect(readFile(switchedPath, "utf-8")).resolves.toBe("");
         // the delete left the switched checkout on the branch name with no commit behind it
         expect((await git(linkedDir, ["symbolic-ref", "--short", "HEAD"])).trim()).toBe(branch);
         expect((await git(tmpDir, ["branch", "--list", branch])).trim()).toBe("");
         expect((await git(tmpDir, ["ls-remote", "--heads", "origin", `refs/heads/${branch}`])).trim()).toBe("");
-        expect((await readErrand(tmpDir, slug)).placement).toBe("active");
-
-        // the steps the refusal names: restore the branch, then move the checkout off it
-        await git(tmpDir, ["branch", branch, head]);
-        await git(linkedDir, ["switch", linkedBranch]);
-        // the refused attempt already settled the Errand's checkout, so its re-run confirms the generation it names
-        const generation = (result.results.at(-1) as { generation: string }).generation;
-        const retried = await runArcAnchoredSequence([
-          ["errand", "close", slug, "--confirm-foreign-generation", generation, "--json"],
-        ], tmpDir, { env: host.env, timeout: 60_000 });
-
-        expect(retried.exitCode, retried.stdout + retried.stderr).toBe(0);
-        expect(retried.results.at(-1)).toMatchObject({ outcome: "applied", operation: "errand-close" });
-        expect((await git(tmpDir, ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe("main");
-        expect((await git(linkedDir, ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe(linkedBranch);
-        expect((await git(linkedDir, ["status", "--porcelain"])).trim()).toBe("");
-        expect((await git(tmpDir, ["branch", "--list", branch])).trim()).toBe("");
         expect((await readErrand(tmpDir, slug)).placement).toBe("completed");
+
+        // an edit made in the displaced checkout survives the restore the close names
+        const notes = join(linkedDir, "notes.txt");
+        await writeFile(notes, `${await readFile(notes, "utf-8")}displaced edit\n`, "utf-8");
+        await git(tmpDir, ["branch", branch, head]);
+        expect((await git(linkedDir, ["rev-parse", "HEAD"])).trim()).toBe(head);
+        expect((await git(linkedDir, ["diff", "--cached", "--name-only"])).trim()).toBe("");
+        expect((await git(linkedDir, ["diff", "--name-only"])).trim()).toBe("notes.txt");
+        await expect(readFile(notes, "utf-8")).resolves.toMatch(/displaced edit\n$/u);
       } finally {
         await git(tmpDir, ["worktree", "remove", "--force", linkedDir]).catch(async () => {
           await cleanupTempDir(linkedDir);

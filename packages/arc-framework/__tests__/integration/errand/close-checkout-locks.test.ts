@@ -73,7 +73,7 @@ it("deletes the Errand branch without locking another checkout's HEAD", async ()
   let lockedDuringDelete: boolean | undefined;
   const exec = execWithBeforeDelete(() => { lockedDuringDelete = existsSync(otherHeadLock); });
 
-  await expect(cleanupOrdinaryErrandRefs(exec, target())).resolves.toEqual({ kind: "applied" });
+  await expect(cleanupOrdinaryErrandRefs(exec, target())).resolves.toEqual({ kind: "applied", deletedLocalHead: head });
 
   expect(lockedDuringDelete).toBe(false);
   expect(git(primary, ["branch", "--list", BRANCH])).toBe("");
@@ -83,7 +83,7 @@ it("deletes the Errand branch without locking another checkout's HEAD", async ()
 it("deletes the Errand branch while a Git operation holds another checkout's HEAD, leaving that lock alone", async () => {
   await writeFile(otherHeadLock, "ref: refs/heads/other\n");
 
-  await expect(cleanupOrdinaryErrandRefs(makeGitExec(primary), target())).resolves.toEqual({ kind: "applied" });
+  await expect(cleanupOrdinaryErrandRefs(makeGitExec(primary), target())).resolves.toEqual({ kind: "applied", deletedLocalHead: head });
 
   expect(git(primary, ["branch", "--list", BRANCH])).toBe("");
   await expect(readFile(otherHeadLock, "utf8")).resolves.toBe("ref: refs/heads/other\n");
@@ -92,7 +92,7 @@ it("deletes the Errand branch while a Git operation holds another checkout's HEA
 it("leaves a checkout that switches onto the branch mid-delete unborn, where the next occupancy read finds it", async () => {
   const exec = execWithBeforeDelete(() => { git(other, ["switch", "-q", BRANCH]); });
 
-  await expect(cleanupOrdinaryErrandRefs(exec, target())).resolves.toEqual({ kind: "applied" });
+  await expect(cleanupOrdinaryErrandRefs(exec, target())).resolves.toEqual({ kind: "applied", deletedLocalHead: head });
 
   expect(git(other, ["status", "--short", "--branch"])).toContain(`No commits yet on ${BRANCH}`);
   const occupied = await scanRegisteredWorktrees(makeGitExec(primary));

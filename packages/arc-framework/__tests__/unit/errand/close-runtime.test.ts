@@ -286,10 +286,14 @@ describe("closeOrdinaryErrandAtRuntime lock recovery", () => {
 });
 
 describe("cleanupOrdinaryErrandRefs", () => {
-  it("deletes exact local and remote heads and replays already-deleted refs", async () => {
+  it("deletes exact local and remote heads, names the local head it deleted, and replays already-deleted refs", async () => {
     const exact = fakeGit({ local: EXPECTED, remote: EXPECTED });
-    await expect(cleanupOrdinaryErrandRefs(exact.exec, target())).resolves.toEqual({ kind: "applied" });
+    await expect(cleanupOrdinaryErrandRefs(exact.exec, target())).resolves.toEqual({ kind: "applied", deletedLocalHead: EXPECTED });
     expect(exact.state).toEqual({ local: null, remote: null });
+
+    const remoteOnly = fakeGit({ local: null, remote: EXPECTED });
+    await expect(cleanupOrdinaryErrandRefs(remoteOnly.exec, target())).resolves.toEqual({ kind: "applied" });
+    expect(remoteOnly.state).toEqual({ local: null, remote: null });
 
     const absent = fakeGit({ local: null, remote: null });
     await expect(cleanupOrdinaryErrandRefs(absent.exec, target())).resolves.toEqual({ kind: "idempotent" });
