@@ -343,16 +343,14 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
           read as its continuation. The verdict is a command fact; no stored shape changed.
 
     - `[ ]` **3.1.c One order for both terminal paths**
-        - Build `test-first` (one behavior at a time):
-            - the work unit's checkpoint (`src/scripts/integration/checkpoint.ts`) and the Errand's merge
-              (`errand-merge.ts`) run a blocked plan, then the reconcile, then the comparison for a direct merge
-            - `mergeIntegration` and `mergeErrand` plan and compare again before they merge
-            - an Errand's `arc review resolve` states closure and the comparison's verdict at its head: the gate before
-              its push, until Task 6.2.a's verb runs them itself, and at its merge ask, before `mergeErrand` runs them
-              again
-            - the landing commands refuse a clone holding a replacement ref or a set `GIT_REPLACE_REF_BASE` at entry,
-              before any replay or ready result returns, and run once it is removed or unset
-        - What plans a base reconcile (`composeCheckpointMovementPlan`) does not change.
+        - The checkpoint and the Errand merge return a blocked plan, then the reconcile, and compare and read closure
+          only for a direct merge; `mergeIntegration` and `mergeErrand` plan again against the fetched base and
+          compare at that plan's head and base before releasing the lock, a difference returning the read with the
+          approval kept. An Errand's `arc review resolve` takes a typed `errandAct` (`push` or `merge`) and returns
+          closure and the comparison against a freshly fetched base (`runtime/errand-act-closure.ts`); a hosted-only
+          read defers at the push. Publication, the checkpoint and both merges refuse a replacement ref or a set
+          `GIT_REPLACE_REF_BASE` at entry with the remedy and an exact retry. `composeCheckpointMovementPlan` is
+          unchanged.
 
     - `[ ]` **3.1.d The read the comparison orders**
         - A refusal with a read owed names local prepare as its remedy, and the reader is given Task 1.2's input;
