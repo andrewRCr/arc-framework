@@ -552,13 +552,13 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
           false`.
 
     - `[ ]` **3.5.b The Errand's conflict continuation**
-        - `run-errand` stops on a conflict before it has a merged head; add the continuation there so an Errand's
-          resolution reaches the Owner before its commit and is read before its push.
-        - Build `test-first` (one behavior at a time):
-            - an Errand's conflict yields a continuation that resumes at the resolution's commit after the Owner's
-              answer
-            - where no local source can run, the merged head is pushed under the push interlock and gets a complete
-              hosted pass where its request is admitted, or else the disclosure ask offers an accepted stop
+        - An Errand's base conflict, at planning or in an ordinary reconcile, keeps Git's merge in progress and records
+          its exact heads and paths in the worktree's Git directory (`errand-base-reconcile.ts`); the standalone
+          `arc base merge` still aborts. The continue takes the commit made by hand once its parents are the Errand head
+          and the pinned base, refusing a premature or wrong-parent one with a retry, and compares it with the standing
+          pair (`errand-base-review.ts`): a clean carry owes no read, otherwise the local read is given the change, the
+          two-tree difference and every conflicted path. With no local reader it returns a push under the interlock, then
+          a complete hosted request where admitted, or an accepted-stop offer. The `run-errand` text is Task 7.2's.
 
 ### `[ ]` **3.6 The head-bound model on the shipped sequence** — validate exit criterion at segment scope
 
