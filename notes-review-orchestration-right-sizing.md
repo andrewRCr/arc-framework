@@ -2321,10 +2321,38 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   the author's notes or a review it was not assigned. `queue.ARC` tells this session when it merges: merge `main` then,
   before 5.2 is built, and re-read 5.2.a and 5.2.b against it. 4c adds a command that renders planning and verification
   reports, registered in `src/cli.ts`'s `reviewCmd` block, apart from this unit's lines.
-- **Open ask of the Owner: dropping the disclosure line (proposed as A2).** The Owner told project-manager.ARC at 2:27
-  pm CT "yes, agreed on both errands and the RORS change". `amend-design`'s gate matches step 4 (D2.9's settled text and
-  criterion 19 change), depth `low`, so its own stop puts the row to the Owner in this session; nothing is written to
-  the spec or the tasks before that answer.
+
+#### A2 — the landing asks show no disclosure line (2026-12-18)
+
+- **The decision.** The Owner, to project-manager.ARC at 2:27 pm CT: "yes, agreed on both errands and the RORS change";
+  then in this session, on the row and its consequence, at 2:30 pm CT: "yes". The line is noise at those asks: ARC
+  already stops where the author's reasoning was passed to the evaluator, and otherwise it leaves nothing to decide.
+- **The read.** Gate step 4: D2.9's settled text and criterion 19 change. Depth `low`, a removal, so no independent pass
+  is offered and no corrective parent is made. Criterion 3 still carries the refused run. Criterion 19 keeps its text in
+  the spec and the task list and is `[~]` at verification; the goals of Tasks 5.2 and 6.2 keep theirs, with a note each.
+- **The consequence the Owner accepted.** An evaluator that finds the author's notes by itself is labelled `independent`
+  (`deriveEvaluatorLabel` counts only what the caller passed), so attestation does not stop, and a clean look has no
+  ask. Nothing shows that case but its receipt.
+- **Superseded text, D2.9:**
+
+> **The disclosure line.** A design unit's publication ask and an Errand's landing ask, its merge ask, show the
+> disclosure line of the change's last local review, with the head it reviewed. Each ask reads the line itself, from the
+> receipt of the last local look in the change's head-bound review progress, since no command result carries it to those
+> stops. It is shown and stored nowhere.
+>
+> | What the ask found                                         | What it shows                         |
+> | ---------------------------------------------------------- | ------------------------------------- |
+> | A last local look, with a disclosure on its receipt        | The line, and the head it reviewed    |
+> | No disclosure to read: no receipt, or one that predates it | "disclosure not recorded"             |
+> | A history it could not read                                | That the history could not be read    |
+>
+> The read rests on the head-bound progress and on none of four paths that fail at those stops today. Commands that derive
+> their target from the checkout refuse a checkout holding a staged spec copy (`deriveFromCheckout`). `arc review
+> pre-publication` answers an unchanged ready Candidate from a saved boundary without composing
+> (`readAdvancedPrePublicationReentry`). `readLaneProgressAcrossLineage` returns only the current head's attempts. And
+> `inheritedCandidateOwner` drops a superseded Candidate's attempts whose outcome is `findings`, `partial` or
+> `ambiguous-delivery`. A criteria read leaves no receipt in that progress, so "not recorded" never says there was no
+> review.
 
 ## From the draft
 
