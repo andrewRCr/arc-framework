@@ -524,13 +524,13 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
             - the launch witnessing a re-marking checks the marks and requests no gate run
 
     - `[ ]` **3.4.b An amended design part at a fixed head**
-        - Build `test-first` (one behavior at a time):
-            - the marks and criteria-read results of each criterion new, changed, moved to another locus or
-              superseded are voided, a superseded criterion with unchanged text included, as derived from the artifact
-              versions the two launches bound
-            - a criteria read bounded to them runs at the same head under a new launch; where none can run, the
-              author's marks are the only check, and the ask says so
-            - the code pass stands, and the ask that follows the bounded read says it was given the earlier text
+        - A launch at the same head compares the task list and design parts it binds with those the latest prior launch
+          bound, by heading path, ordinal, locus and digest plus the amendment log's supersession references, and voids
+          the marks and criteria-read slices of each criterion new, changed, moved or superseded
+          (`review-launch-amendment.ts`); a missing version or an ambiguous reference refuses. A criteria read bounded to
+          that set runs under the new launch; where none can run, the result says the author's marks are the only
+          check and the recorder refuses a pass for the skipped read. The code pass and its findings stand, and the
+          result names the design versions it was given (`review-launch-earlier-code.ts`). No stored shape changed.
 
 ### `[ ]` **3.5 A hand-resolved base merge read before its push — D1.14**
 
