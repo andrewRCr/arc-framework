@@ -5059,6 +5059,21 @@
 - _Files:_ `packages/arc-framework/__tests__/integration/store-ref-inbox-cli.test.ts`.
 - _Captured during:_ `review-orchestration-right-sizing`'s deferred-review batch (Task 3.5.b's checks, 2026-12-17).
 
+### `[ ]` **Read every line of a dispatch's `portability_files`**
+
+- _Created:_ `2026-12-18`
+- _Id:_ `dab44015`
+
+- _Observation:_ `ci.yml`'s "Run named files only" step reads the input with `read -ra files <<< "$PORTABILITY_FILES"`,
+  which stops at the first newline, while setup's shard planner (`__tests__/helpers/portability-file-shards.ts`)
+  splits on any whitespace. A newline-separated list, the form `npx vitest list --filesOnly` prints, then runs only its
+  first file on both platforms with no warning, while setup reports every file planned, so the run reads as a result.
+  Seen in `ci-cross-platform-hardening`'s Phase 4 phase-close dispatch, run `50193244665`: 112 files given and
+  planned, and Windows and macOS ran only `attest.e2e`.
+- _Approach:_ Split the input on all whitespace in the step (for example `read -d '' -ra files <<< ... || true`), or
+  refuse when the step's file count differs from the planner's.
+- _Captured during:_ `ci-cross-platform-hardening`, Phase 4 close
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
