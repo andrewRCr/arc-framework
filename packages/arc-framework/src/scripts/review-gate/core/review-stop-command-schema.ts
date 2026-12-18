@@ -1,0 +1,26 @@
+/** typed requests and results for an Owner's accepted review stop */
+import { z } from "zod";
+import { AcceptedStopAnswerSchema, AcceptedStopOfferSchema, AcceptedStopTermsSchema } from
+  "../../../lib/store/kinds/review/decision/accepted-stop-schema.js";
+import { AcceptedStopDecisionSchema } from "../../../lib/store/kinds/review/decision/schema.js";
+import { RecordReferenceSchema, RecordVersionSchema } from "../../../lib/store/identity.js";
+import { ReviewCanonicalDigestSchema } from "./gate-contract-v2-schema.js";
+
+const exactOffer = { offer: AcceptedStopOfferSchema, offerId: ReviewCanonicalDigestSchema };
+
+export const ReviewStopRequestSchema = z.discriminatedUnion("action", [
+  z.strictObject({ schemaVersion: z.literal(1), action: z.literal("offer"), terms: AcceptedStopTermsSchema.optional() }),
+  z.strictObject({ schemaVersion: z.literal(1), action: z.literal("accept"), ...exactOffer,
+    judgment: AcceptedStopAnswerSchema.extend({ mode: z.literal("owner-accepted") }) }),
+]);
+export type ReviewStopRequest = z.infer<typeof ReviewStopRequestSchema>;
+
+const header = { schemaVersion: z.literal(1), mode: z.literal("review-stop"), diagnostics: z.tuple([]) };
+export const ReviewStopEnvelopeSchema = z.discriminatedUnion("state", [
+  z.strictObject({ ...header, state: z.literal("offered"), nextAction: z.literal("obtain-owner-acceptance"),
+    payload: z.strictObject(exactOffer) }),
+  z.strictObject({ ...header, state: z.literal("owner-accepted"), nextAction: z.literal("none"),
+    payload: z.strictObject({ reference: RecordReferenceSchema, version: RecordVersionSchema, decision: AcceptedStopDecisionSchema,
+      startingPoint: AcceptedStopOfferSchema.shape.pair }) }),
+]);
+export type ReviewStopEnvelope = z.infer<typeof ReviewStopEnvelopeSchema>;

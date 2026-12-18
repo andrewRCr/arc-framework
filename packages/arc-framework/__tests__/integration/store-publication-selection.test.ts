@@ -9,6 +9,7 @@ import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { acceptReviewStop } from "../helpers/accept-review-stop.js";
 import { runHandlerAt } from "../helpers/handler.js";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
@@ -52,6 +53,7 @@ it.each([[true, false], [false, false], [true, true]] as const)(
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/\n");
   await git("add", ".");
   await git("commit", "-m", "Configure review");
+  await git("update-ref", "refs/remotes/origin/main", await git("rev-parse", "HEAD"));
   await git("switch", "-c", branch);
   await writeFile(join(cwd, "implementation.ts"), "export const value = true;\n");
   await git("add", "implementation.ts");
@@ -69,10 +71,11 @@ it.each([[true, false], [false, false], [true, true]] as const)(
       subject: collected.target.subject, baseRevision: collected.target.revision, attestedBy: "test-user",
       attestedAt: "2026-10-14T00:00:00Z", verificationEvidenceRef: "test://publication-selection" }),
     transitions: [], lineageAttestations: [] });
+  await acceptReviewStop(cwd, { ...h.native, exec, workItem: primary.reference.owner });
   let reviewOutput = "";
   await handleReviewPrePublication("example", { selfReview: "settled", lanes: "lanes.json" }, {
     resolveRoot: () => cwd, write: text => { reviewOutput += text; }, setExitCode: () => undefined,
-    readText: async () => JSON.stringify({ standard: { terminus: { mode: "owner-accepted" } } }),
+    readText: async () => "{}",
   }, undefined, { ...h.native, exec, workItem: primary.reference.owner });
   expect(JSON.parse(reviewOutput), reviewOutput).toMatchObject({
     locus: "candidate-publish-ready", verificationTask: { id: "1.1", state: "open", projectedState: "closed",

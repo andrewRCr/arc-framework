@@ -6,6 +6,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
+import { acceptReviewStop } from "../helpers/accept-review-stop.js";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { handleReviewResolve } from "../../src/handlers/review.js";
 import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
@@ -43,6 +44,7 @@ async function fixture(sources = "[delegated-agent]", project = true) {
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/\n");
   await git("add", ".");
   await git("commit", "-m", "Configure policy context");
+  await git("update-ref", "refs/remotes/origin/main", await git("rev-parse", "HEAD"));
   await git("switch", "-c", "topic/opaque");
   await writeFile(join(cwd, "example.ts"), "export const value = true;\n");
   await git("add", "example.ts");
@@ -184,7 +186,7 @@ it("retains an already selected generation when its slug is reused beside an unl
 }, 30_000);
 
 it.each([false, true].flatMap(carried => [null, "recorded-owner"].map(author => ({ carried, author }))))(
-  "recomposes omitted native terminus authority with carry=$carried and author=$author", async ({ carried, author }) => {
+  "resolves only the typed singleton stop with a legacy decision at carry=$carried and author=$author", async ({ carried, author }) => {
   const h = await fixture(), produced = await producedContext(h, "runnable-standard");
   await h.git("switch", "-c", "topic/owner");
   const candidate = await readCandidateRecord(h.cwd, "example", { store: h.reference.store, owner: produced.primary.reference.owner });
@@ -205,11 +207,19 @@ it.each([false, true].flatMap(carried => [null, "recorded-owner"].map(author => 
     await writeSubmissionBoundary(h.cwd, recovered, null, { store: h.reference.store, owner: produced.primary.reference.owner });
   }
   await h.git("config", "arc.identity", "different-relayer");
+  const legacyVersion = lifecycleSuccess(await h.reference.store.version());
+  expect(await h.run(produced.request)).toMatchObject({ exits: [], value: { state: "ready" } });
+  expect(lifecycleSuccess(await h.reference.store.version())).toBe(legacyVersion);
+  await h.git("config", "arc.identity", "andrew");
+  const stop = await acceptReviewStop(h.cwd, { exec: h.exec, store: h.reference.store,
+    workItem: produced.primary.reference.owner });
+  await h.git("config", "arc.identity", "different-relayer");
   const before = lifecycleSuccess(await h.reference.store.version());
   const result = await h.run(produced.request);
   expect(result.exits, JSON.stringify(result.value)).toEqual([]);
   expect(result.value).toMatchObject({ state: "owner-accepted", payload: { terminus: {
-    schemaVersion: 2, semanticsVersion: "review-terminus/v2", decisionKey, acceptedBy: author, completedPasses: 2 } } });
+    schemaVersion: 2, semanticsVersion: "review-terminus/v2", decisionKey: stop.reference.key,
+    acceptedBy: "andrew", completedPasses: 0 } } });
   expect(lifecycleSuccess(await h.reference.store.version())).toBe(before);
   expect(await decisions.read(decisionKey)).toEqual(recorded);
 }, 30_000);

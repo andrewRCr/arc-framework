@@ -10,6 +10,10 @@ import { cleanupTempDir, createTempRepo, git, runArc, runArcWithStdin } from "./
 import { seedReviewBaseRemote } from "../helpers/review-base-remote.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
+import { RecordReferenceSchema } from "../../src/lib/store/identity.js";
+import { selectStore } from "../../src/lib/store/create.js";
+import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
+import { listReviewLaunches } from "../../src/lib/store/kinds/review/launch/access.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
 
@@ -125,8 +129,9 @@ async function prepareLocal(
   policyJudgment?: Record<string, unknown>,
   env?: Record<string, string>,
   launch?: Record<string, unknown>,
+  retryOfLaunchId?: string,
 ): Promise<PreparedLocalReview> {
-  const request = { ...localPrepareRequest(policyJudgment), ...(launch === undefined ? {} : { launch }) };
+  const request = { ...localPrepareRequest(policyJudgment), ...(launch === undefined ? {} : { launch }), retryOfLaunchId };
   let result = await invoke(root, ["review", "local", "prepare", "-"], request, env);
   if (result.state === "coverage-required") {
     const action = result.payload.coverageSelectionAction as {
@@ -187,6 +192,16 @@ function prePublication(root: string, env: Record<string, string>) {
   ], root, { env });
 }
 
+async function recordStop(root: string, env: Record<string, string>) {
+  const command = ["review", "stop", "-"];
+  const offer = await invoke(root, command, { schemaVersion: 1, action: "offer" }, env);
+  expect(offer.state).toBe("offered");
+  const recorded = await invoke(root, command, { schemaVersion: 1, action: "accept", ...offer.payload,
+    judgment: { mode: "owner-accepted", covers: "The remaining review.", reason: "Accept publication risk." } }, env);
+  expect(recorded.state).toBe("owner-accepted");
+  return RecordReferenceSchema.parse(recorded.payload.reference);
+}
+
 function publish(root: string, env: Record<string, string>) {
   return runArc([
     "publish", "example",
@@ -203,9 +218,12 @@ it("rechecks an unfinished criteria look before ready replay and publication", a
     ownership: "self", surfaceAuthority: "ordinary",
   }));
   await writeFile(join(root, ".git", "prepublication-lanes.json"), JSON.stringify({
-    standard: { scopeMode: "whole-target", terminus: { mode: "owner-accepted" } },
+    standard: { scopeMode: "whole-target" },
   }));
-  expect(JSON.parse((await prePublication(root, env)).stdout)).toMatchObject({ locus: "candidate-publish-ready" });
+  const reference = await recordStop(root, env);
+  expect(JSON.parse((await prePublication(root, env)).stdout)).toMatchObject({
+    locus: "candidate-publish-ready", terminus: reference.key,
+  });
   const [headSha, diffBaseSha] = await Promise.all([git(root, ["rev-parse", "HEAD"]), git(root, ["rev-parse", "main"])]);
   const sizing = await invoke(root, ["review", "changeset", "resolve", "-"], {
     schemaVersion: 1, forLaunch: true, target: { kind: "change-set", baseRef: "main", diffBaseSha, headSha },
@@ -229,6 +247,68 @@ it("rechecks an unfinished criteria look before ready replay and publication", a
   const repaired = await publish(root, env);
   expect(repaired.exitCode, repaired.stdout + repaired.stderr).toBe(0);
   expect(JSON.parse(repaired.stdout)).toMatchObject({ status: "published" });
+}, 120_000);
+
+it("blocks publication under a recorded stop when a same-head reviewer fails", async () => {
+  const root = await createReviewRepo(true, true);
+  onTestFinished(() => cleanupTempDir(root));
+  const env = await attachOriginWithoutPr(root);
+  await writeFile(join(root, ".git", "prepublication-change-set.json"), JSON.stringify({
+    changeSetState: "known", contentKind: "code-bearing", reviewRisk: "routine", changeDeterminacy: "ordinary",
+    ownership: "self", surfaceAuthority: "ordinary",
+  }));
+  await writeFile(join(root, ".git", "prepublication-lanes.json"), "{}");
+  const { owner } = await recordStop(root, env);
+  expect(JSON.parse((await prePublication(root, env)).stdout)).toMatchObject({ locus: "candidate-publish-ready" });
+  const launch = await localLaunch(root, env);
+  const prepared = await prepareLocal(root, undefined, env, launch);
+  const store = selectStore(createDefaultStorePorts({ checkoutRoot: root }), {});
+  const failedLaunch = (await listReviewLaunches(store, owner)).at(-1)?.value;
+  if (failedLaunch === undefined) throw new Error("Expected the launched review");
+  await invoke(root, ["review", "local", "attest", "-"], {
+    schemaVersion: 1, operationId: prepared.operationId, operationRef: prepared.operationRef,
+    result: { status: "failed", result: null, disclosure: evaluatorDisclosure(),
+      targetId: prepared.target.targetId, headSha: prepared.target.headSha, headTree: prepared.target.headTree,
+      rubricVersion: prepared.reviewerPayload.guidance.rubricVersion, rubricDigest: prepared.reviewerPayload.guidance.rubricDigest,
+      sourceDigest: prepared.reviewerPayload.sourceDigest, guidanceDigest: prepared.reviewerPayload.guidanceDigest,
+      evaluatorIdentity: prepared.request.evaluatorIdentity, reviewRunId: "failed-before-publication", applicabilityId: null, findings: [] },
+  }, env);
+  const refused = await publish(root, env);
+  expect(JSON.parse(refused.stdout), refused.stdout + refused.stderr).toMatchObject({ status: "rejected" });
+  expect(refused.exitCode).toBe(1);
+  const blocked = await prePublication(root, env);
+  expect(JSON.parse(blocked.stdout), blocked.stdout + blocked.stderr).toMatchObject({
+    locus: "candidate-review-pending", policy: { state: "blocked", payload: { outcome: "terminal-failure" } },
+  });
+  const retry = await prepareLocal(root, undefined, env, launch, failedLaunch.id);
+  await finishClean(root, retry, "successful-retry");
+  expect(JSON.parse((await prePublication(root, env)).stdout)).toMatchObject({ locus: "candidate-publish-ready" });
+  expect(JSON.parse((await publish(root, env)).stdout)).toMatchObject({ status: "published" });
+}, 120_000);
+
+it("publishes under a stop given after base removed content from a credited read", async () => {
+  const root = await createReviewRepo(true, true);
+  onTestFinished(() => cleanupTempDir(root));
+  const env = await attachOriginWithoutPr(root);
+  await writeFile(join(root, ".git", "prepublication-change-set.json"), JSON.stringify({
+    changeSetState: "known", contentKind: "code-bearing", reviewRisk: "routine", changeDeterminacy: "ordinary",
+    ownership: "self", surfaceAuthority: "ordinary",
+  }));
+  await writeFile(join(root, ".git", "prepublication-lanes.json"), JSON.stringify({ standard: { scopeMode: "whole-target" } }));
+  const prepared = await prepareLocal(root, undefined, env, await localLaunch(root, env));
+  await finishClean(root, prepared, "review-before-base-deletion");
+  const deletion = await git(root, ["commit-tree", "main^{tree}", "-p", prepared.target.headSha, "-m", "remove reviewed source"]);
+  await git(root, ["push", "review-base", `${deletion}:main`]);
+
+  const reference = await recordStop(root, env);
+  const ready = await prePublication(root, env);
+  expect(ready.exitCode, ready.stdout + ready.stderr).toBe(0);
+  expect(JSON.parse(ready.stdout)).toMatchObject({
+    locus: "candidate-publish-ready", terminus: reference.key, closure: { comparison: { kind: "carries" }, blockers: [] },
+  });
+  const published = await publish(root, env);
+  expect(published.exitCode, published.stdout + published.stderr).toBe(0);
+  expect(JSON.parse(published.stdout)).toMatchObject({ status: "published" });
 }, 120_000);
 
 it("publishes with the launched pull-request read still owed", async () => {
@@ -299,8 +379,9 @@ describe.each([
       surfaceAuthority: "ordinary",
     }));
     await writeFile(join(root, ".git", "prepublication-lanes.json"), JSON.stringify({
-      standard: { scopeMode: "whole-target", terminus: { mode: "owner-accepted" } },
+      standard: { scopeMode: "whole-target", ...(store ? {} : { terminus: { mode: "owner-accepted" } }) },
     }));
+    if (store) await recordStop(root, env);
 
     const ready = await prePublication(root, env);
     expect(ready.exitCode, JSON.stringify(ready)).toBe(0);

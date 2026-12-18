@@ -23,7 +23,7 @@ export const HELP_GROUPS: Readonly<Record<string, readonly (readonly [string, re
   ],
   review: [
     ["Choose review work:", ["pre-publication", "resolve", "changeset", "lane", "adversarial"]],
-    ["Run and respond:", ["launch", "hosted", "local", "respond", "reduce", "terminus"]],
+    ["Run and respond:", ["launch", "hosted", "local", "respond", "reduce", "stop", "terminus"]],
     ["Check readiness:", ["status", "readiness", "checks", "change-request", "merge-method"]],
   ],
   user: [
@@ -181,6 +181,7 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
   },
   "review changeset resolve": { summary: COMMAND_SUMMARIES["review changeset resolve"], notes: requestNotes },
   "review launch": { summary: COMMAND_SUMMARIES["review launch"], notes: requestNotes },
+  "review stop": { summary: COMMAND_SUMMARIES["review stop"], notes: requestNotes },
   "review hosted await": { summary: COMMAND_SUMMARIES["review hosted await"], notes: [...requestNotes, ["Timing:",
     "timeoutSeconds defaults to review.hosted_await_timeout_seconds and initialPollIntervalSeconds to "
     + "review.hosted_await_initial_poll_interval_seconds. A request above the 1800-second timeout or 60-second "

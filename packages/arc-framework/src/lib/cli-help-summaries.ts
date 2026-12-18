@@ -197,6 +197,7 @@ export const COMMAND_SUMMARIES: Readonly<Record<string, string>> = {
   "review hosted dismiss": "Dismiss a review service's settled change request",
   "review changeset resolve": "Resolve a target's changeset-size recommendation",
   "review launch": "Record the bound inputs of a review launch",
+  "review stop": "Offer or record an Owner-accepted review stop",
   "review changeset": "Assess changeset size for review",
   "review local": "Manage immutable-source local reviews",
   "review local prepare": "Prepare an immutable local review",

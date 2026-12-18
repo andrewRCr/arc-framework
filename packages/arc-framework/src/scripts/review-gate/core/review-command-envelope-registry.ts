@@ -6,6 +6,7 @@ import { ReviewLaneReadEnvelopeSchema } from "../lane-read-schema.js";
 import type { KernelRegistry } from "../../../lib/kernel/index.js";
 import { ReviewReadinessEnvelopeSchema } from "../readiness.js";
 import { ReviewResolveCommandEnvelopeSchema } from "../review-resolve-envelope.js";
+import { ReviewStopEnvelopeSchema } from "./review-stop-command-schema.js";
 import { PrePublicationReviewEnvelopeSchema } from "../policy/pre-publication-procedure.js";
 import { HostedRequestResultSchema } from "../hosted/request.js";
 import { HostedAwaitCommandResultSchema } from "../hosted/await.js";
@@ -24,6 +25,7 @@ export function registerReviewCommandEnvelopeSchemas(registry: KernelRegistry): 
     ["review-lane-read-envelope", ReviewLaneReadEnvelopeSchema],
     ["review-adversarial-record-envelope", ReviewAdversarialRecordEnvelopeSchema],
     ["review-resolve-envelope", ReviewResolveCommandEnvelopeSchema],
+    ["review-stop-envelope", ReviewStopEnvelopeSchema],
     ["review-chunking-resolve-envelope", ReviewChunkingResolveEnvelopeSchema],
     ["review-local-prepare-envelope", LocalPrepareEnvelopeSchema],
     ["review-local-attest-envelope", LocalAttestEnvelopeSchema],

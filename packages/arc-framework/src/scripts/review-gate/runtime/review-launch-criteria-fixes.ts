@@ -1,4 +1,5 @@
 /** bind a bounded criteria read and a performed fix to their approved criteria pass */
+import { isDeepStrictEqual } from "node:util";
 import type { Store } from "../../../lib/store/contract.js";
 import { recordReferences, type OwnerIdentity } from "../../../lib/store/identity.js";
 import { readReviewRecord } from "../../../lib/store/kinds/review/access-shared.js";
@@ -6,13 +7,16 @@ import { parseReviewAdversarialPass } from "../../../lib/store/kinds/review/adve
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import { readReviewLaunch } from "../../../lib/store/kinds/review/launch/access.js";
 import type { CriteriaFixWitness } from "../../../lib/store/kinds/review/launch/schema.js";
+import type { ReviewLaunchCriterion } from "../../../lib/store/kinds/review/launch/criteria.js";
+import { readAcceptedStop } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { ReviewLaunchBasis } from "../core/review-launch-basis.js";
 import type { ReviewLaunchRequest } from "../core/review-launch-command-schema.js";
 import { deriveLocalReviewTargetFromCoordinates } from "../hosts/local/repository-target.js";
 import type { ReviewInvocationInput } from "./invocation.js";
 
-async function readApprovedCriteriaFixes(store: Store, owner: OwnerIdentity, number: number) {
+/** read the approved fixes of a recorded criteria pass */
+export async function readApprovedCriteriaFixes(store: Store, owner: OwnerIdentity, number: number) {
   const reference = recordReferences["review/adversarial-pass"](owner, { activity: "criteria", number });
   const record = await readReviewRecord(store, reference);
   const pass = record === null ? null : parseReviewAdversarialPass(record.content);
@@ -59,4 +63,21 @@ export async function bindCriteriaFixWitness(request: ReviewLaunchRequest, basis
   await deriveLocalReviewTargetFromCoordinates({ ...input, repositoryId: target.repositoryId,
     coordinates: { kind: "change-set", baseRef: target.baseRef, diffBaseSha: read.diffBaseSha, headSha: target.headSha } });
   return { ...selection, readHeadSha: codeHead, baseTipSha: read.baseTipSha, diffBaseSha: read.diffBaseSha };
+}
+
+/** keep the marks of a criteria read whose approved fix is witnessed under an accepted stop */
+export async function readAcceptedCriteriaFixMarks(store: Store, basis: ReviewLaunchBasis, repositoryId: string,
+  witness: CriteriaFixWitness | undefined): Promise<ReviewLaunchCriterion[] | undefined> {
+  if (witness === undefined || basis.kind !== "singleton") return undefined;
+  const { owner } = basis;
+  const stop = await readAcceptedStop({ store, owner, repositoryId });
+  const fixes = stop?.value.choice.offer.fixes.filter(fix => fix.kind === "criteria" && fix.pass === witness.pass);
+  if (fixes === undefined || !witness.findingIds.every(id => fixes.some(fix => fix.findingIds.includes(id)))) return undefined;
+  const approved = await readApprovedCriteriaFixes(store, owner, witness.pass);
+  const original = approved === null ? undefined : (await readReviewLaunch(store, owner, approved.pass.launchId))?.value;
+  if (original === undefined || !("criteria" in original) || !isDeepStrictEqual(original.artifacts, basis.artifacts)) {
+    throw new ReviewOwnerSelectionError("invalid-input", "The criteria fix's earlier marks bind a different design or task list.",
+      { text: "Resolve the changed criteria through the review launch, then witness the approved fix against current marks." });
+  }
+  return original.criteria;
 }

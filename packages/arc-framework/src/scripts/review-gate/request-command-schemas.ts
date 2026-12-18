@@ -1,6 +1,7 @@
 /** Kernel registration for public review request schemas owned by their own command modules. */
 import { ReviewAdversarialRecordRequestSchema } from "./core/adversarial-record-schema.js";
 import { ReviewLaunchRequestSchema } from "./core/review-launch-command-schema.js";
+import { ReviewStopRequestSchema } from "./core/review-stop-command-schema.js";
 
 import { ReviewLaneReadRequestSchema } from "./lane-read-schema.js";
 import type { KernelRegistry } from "../../lib/kernel/index.js";
@@ -20,6 +21,7 @@ import { DeliveryReviewTerminusAcceptanceInputSchema } from "./policy/delivery-r
 
 export const REVIEW_ADVERSARIAL_RECORD_REQUEST_SCHEMA_ID = "review-adversarial-record-request";
 export const REVIEW_LAUNCH_REQUEST_SCHEMA_ID = "review-launch-request";
+export const REVIEW_STOP_REQUEST_SCHEMA_ID = "review-stop-request";
 export const REVIEW_RESOLVE_REQUEST_SCHEMA_ID = "review-resolve-request";
 export const REVIEW_HOSTED_AWAIT_REQUEST_SCHEMA_ID = "review-hosted-await-request";
 export const REVIEW_REDUCE_REQUEST_SCHEMA_ID = "review-reduce-request";
@@ -49,6 +51,7 @@ export function registerReviewRequestCommandSchemas(registry: KernelRegistry): K
   for (const [id, schema] of [
     [REVIEW_ADVERSARIAL_RECORD_REQUEST_SCHEMA_ID, ReviewAdversarialRecordRequestSchema],
     [REVIEW_LAUNCH_REQUEST_SCHEMA_ID, ReviewLaunchRequestSchema],
+    [REVIEW_STOP_REQUEST_SCHEMA_ID, ReviewStopRequestSchema],
     [REVIEW_RESOLVE_REQUEST_SCHEMA_ID, StandardReviewPolicyCommandRequestSchema],
     [REVIEW_HOSTED_AWAIT_REQUEST_SCHEMA_ID, HostedAwaitEnvelopeSchema],
     [REVIEW_REDUCE_REQUEST_SCHEMA_ID, ReduceRequestSchema],

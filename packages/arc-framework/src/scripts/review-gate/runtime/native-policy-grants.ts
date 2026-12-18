@@ -16,6 +16,7 @@ import type { ReviewPolicyCommandRequest, ReviewPolicyBoundRequest } from "../po
 import type { ReviewInvocationInput } from "./invocation.js";
 import { resolveNativeInvocationExtraPassJudgment } from "./native-extra-pass.js";
 import { nativeBoundaryTerminusReference, resolveNativeReviewTerminus } from "./native-terminus.js";
+import { hasDeliveryReviewPlan, readExactAcceptedStop } from "./accepted-stop-policy.js";
 import type { NativeExtraPassResolution } from "./native-extra-pass.js";
 import { requestedExtraPasses } from "./native-extra-pass-input.js";
 import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
@@ -84,9 +85,8 @@ export async function composeNativePolicyGrants(input: ReviewInvocationInput & {
   if (facts === undefined) throw new Error("Restore the selected native review facts and retry the policy request.");
   const listing = await facts.decisions.list();
   if (listing.status !== "complete") throw reviewFactListingError(listing);
-  const request = input.request;
-  const termini = request.lane === "standard" && listing.records.some(({ value }) => value.choice.kind === "terminus");
-  if (!termini && !carriesNativeJudgment(request, listing.records)) return request;
+  const { request, terminus, legacyTerminus } = await readPolicyTerminusContext(input, listing.records);
+  if (!legacyTerminus && !carriesNativeJudgment(request, listing.records)) return { ...request, terminus };
   const repositoryId = await facts.readProjectId();
   const target = await deriveLocalReviewTarget({ ...input, repositoryId, baseRef: input.baseBranch,
     observedBaseTipSha: await input.readObservedBaseTip?.() });
@@ -111,19 +111,38 @@ export async function composeNativePolicyGrants(input: ReviewInvocationInput & {
     terminalLogicalPass: launched?.terminal, refusedAfter: launched?.refusedAfter, policyTarget: request.target,
     ceilingOverride: request.ceilingOverride, additionalPassAuthorization: request.additionalPassAuthorization,
     subject: { lineage, headSha: target.headSha, subjectDigest: lineage.kind === "candidate" ? null : target.targetId } };
-  // The observed Candidate subject is read only to record a new decision or to bind a terminus to it.
-  const needsSubject = termini || requestedExtraPasses({ ...value, facts }).some(choice => choice.decisionKey === undefined);
+  // the observed Candidate subject is needed to authorize a new grant
+  const needsSubject = legacyTerminus || requestedExtraPasses({ ...value, facts }).some(choice => choice.decisionKey === undefined);
   const subject = needsSubject ? await readNativeDecisionSubject({ ...input, target, lineage, workUnit, candidate }) : value.subject;
   const resolved = await resolveNativeInvocationExtraPassJudgment(input, facts, { ...value, subject });
-  const terminus = await resolvePolicyTerminus(input, facts, subject, workUnit);
-  return { ...projectNativePolicyGrants(request, resolved, input.incremental), ...(terminus === undefined ? {} : { terminus }) };
+  const accepted = legacyTerminus ? await resolveDeliveryPolicyTerminus(input, facts, subject, workUnit) : terminus;
+  return { ...projectNativePolicyGrants(request, resolved, input.incremental),
+    ...(accepted === undefined ? {} : { terminus: accepted }) };
 }
 
+async function readPolicyTerminusContext(input: Parameters<typeof composeNativePolicyGrants>[0],
+  records: readonly { value: ReviewDecision }[]) {
+  const hasLegacyTerminus = records.some(({ value }) => value.choice.kind === "terminus");
+  const delivery = (hasLegacyTerminus || input.request.terminus !== undefined) && input.workItem !== undefined
+    && await hasDeliveryReviewPlan({ ...input, owner: input.workItem, baseRef: input.baseBranch.trim() });
+  if (delivery) return { request: input.request, legacyTerminus: hasLegacyTerminus, terminus: input.request.terminus };
+  const terminus = await resolvePolicyStop(input, records);
+  return { request: { ...input.request, terminus: undefined }, legacyTerminus: false, terminus };
+}
 
-async function resolvePolicyTerminus(input: Parameters<typeof composeNativePolicyGrants>[0],
+async function resolveDeliveryPolicyTerminus(input: Parameters<typeof composeNativePolicyGrants>[0],
   facts: NonNullable<ReviewInFlightPort["nativeFacts"]>, subject: ReviewDecision["subject"], workUnit?: string) {
-  if (input.request.lane !== "standard") return undefined;
   const boundary = subject.lineage.kind !== "candidate" || workUnit === undefined ? null
     : await readSubmissionBoundary(input.cwd, workUnit, { store: input.store, owner: input.workItem });
   return resolveNativeReviewTerminus({ facts, subject, ...nativeBoundaryTerminusReference(boundary, subject) });
+}
+
+async function resolvePolicyStop(input: Parameters<typeof composeNativePolicyGrants>[0], records: readonly { value: ReviewDecision }[]) {
+  if (input.request.lane !== "standard" || input.store === undefined || input.workItem === undefined
+    || input.request.standardReview.obligation === "exempt" || !records.some(({ value }) => value.choice.kind === "accepted-stop")) return undefined;
+  const { store, workItem: owner, request } = input;
+  const repositoryId = await input.operationStore.nativeFacts?.readProjectId();
+  if (repositoryId === undefined) return undefined;
+  return readExactAcceptedStop({ ...input, store, owner, repositoryId, headSha: request.target.headSha, baseRef: input.baseBranch,
+    readObservedBaseTip: input.readObservedBaseTip });
 }

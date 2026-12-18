@@ -11,7 +11,7 @@ import { ReviewLaunchCriterionSchema } from "./criteria.js";
 
 const ReviewLaunchReadSkipSchema = z.strictObject({
   read: z.enum(["criteria", "code"]),
-  reason: z.enum(["review-off", "no-reader"]),
+  reason: z.enum(["review-off", "no-reader", "owner-accepted"]),
 });
 export type ReviewLaunchReadSkip = z.infer<typeof ReviewLaunchReadSkipSchema>;
 

@@ -39,6 +39,7 @@ import { confirmReviewCorrectionLeg } from "../scripts/review-gate/policy/review
 import { readOwedReviewSources } from "../scripts/review-gate/runtime/review-launch-routing.js";
 import { readActReviewClosure, readReviewClosure } from "../scripts/review-gate/runtime/review-closure.js";
 import { compareSingletonReviewProducer } from "../scripts/review-gate/runtime/standing-review-comparison.js";
+import { hasDeliveryReviewPlan, readAcceptedStopFailure } from "../scripts/review-gate/runtime/accepted-stop-policy.js";
 import type { ReviewIntegrationBoundary } from "../lib/store/kinds/review/integration-boundary/schema.js";
 import type { ReviewClosure } from "../scripts/review-gate/review-closure-schema.js";
 import { ReviewResolveCommandEnvelopeSchema } from "../scripts/review-gate/review-resolve-envelope.js";
@@ -145,7 +146,7 @@ import {
 } from "../scripts/review-gate/policy/pre-publication-procedure.js";
 import { CandidateReviewResumeBoundaryV2Schema } from "../scripts/review-gate/policy/integration-boundary-locus-v2.js";
 import { bindPrePublicationCarriedTerminus } from "../scripts/review-gate/policy/pre-publication-carried-terminus.js";
-import { OwnerAcceptedReviewTerminusSchema } from "../scripts/review-gate/policy/review-terminus.js";
+import { handComposedReviewStopError, OwnerAcceptedReviewTerminusSchema } from "../scripts/review-gate/policy/review-terminus.js";
 import {
   CandidateReviewResumeBoundarySchema,
   IntegrationBoundaryLocusV2Schema,
@@ -451,6 +452,7 @@ const REVIEW_JSON_COMMAND_PATHS = [] as const;
 export const REVIEW_PUBLIC_REQUEST_SCHEMA_PATHS = [
   "review changeset resolve",
   "review launch",
+  "review stop",
   "review resolve",
   "review hosted await",
   "review reduce",
@@ -1486,6 +1488,11 @@ async function resolveConfiguredReviewPolicy(
 ): Promise<unknown> {
   const bound = await resolveReviewPolicyInvocation({ ...invocation, cwd: root, exec }, request);
   try {
+    if (request.terminus !== undefined && bound.store.capabilities.stateOffBranch) {
+      const { settings } = await readConfigSettings(root);
+      if (bound.workItem === undefined || !await hasDeliveryReviewPlan({ ...bound, owner: bound.workItem,
+        baseRef: settings["branch.base"].trim() })) throw handComposedReviewStopError();
+    }
     const closure = !bound.store.capabilities.stateOffBranch || bound.workItem === undefined ? undefined
       : await readReviewClosure({ cwd: root, exec, store: bound.store, owner: bound.workItem, repositoryId: await bound.projectId() });
     if (closure?.blockers.some(blocker => blocker.kind !== "code-reader-unavailable" && blocker.kind !== "code-fix-read-owed") === true) {
@@ -1546,7 +1553,16 @@ async function resolveBoundReviewPolicy(
   const owedSources = request.target.pullRequest === null || family.mode !== "stored" || bound.workItem === undefined
     ? undefined : await readOwedReviewSources({ ...bound, owner: bound.workItem, repositoryId: await bound.projectId(),
       outcomes: family.ports.outcomes });
-  const sources = owedSources ?? configuredSources;
+  const routedSources = owedSources ?? configuredSources;
+  const readObservedBaseTip = bindReviewBaseTip(() => readLocalReviewBaseTip({ exec, cwd: root, baseRef: settings["branch.base"] }));
+  const stoppedFailure = family.mode !== "stored" || bound.workItem === undefined ? undefined
+    : await readAcceptedStopFailure({ ...bound, cwd: root, exec, owner: bound.workItem, repositoryId: await bound.projectId(),
+      baseRef: settings["branch.base"], readObservedBaseTip }, request, routedSources);
+  // a terminal failure retains the order of its own source without admitting a fresh selection
+  const sources = stoppedFailure === undefined ? routedSources : [stoppedFailure.source.sourceId];
+  if (stoppedFailure !== undefined) request = { ...request,
+    ceilingOverride: undefined, additionalPassAuthorization: undefined, invocation: undefined,
+    attempts: [{ sourceId: stoppedFailure.source.sourceId, outcome: "terminal-failure" }] };
   const launchPosition = await readResolveLaunchPosition(request, family);
   const { launched, next } = launchPosition;
   request = launchPosition.request;
@@ -1555,7 +1571,6 @@ async function resolveBoundReviewPolicy(
     readLaneResponsePerformance(operationStore, predecessor);
   const resultReader = createRepositoryReviewResultReader(publisher, bound);
   const errandVehicle = await errandStandardVehicle(request, { ...bound, root, exec });
-  const readObservedBaseTip = bindReviewBaseTip(() => readLocalReviewBaseTip({ exec, cwd: root, baseRef: settings["branch.base"] }));
   const dependencies: EvidenceBoundReviewPolicyDependencies = {
     sources,
     maxPasses,
@@ -3862,7 +3877,7 @@ export interface ReviewPrePublicationHandlerDependencies extends PrePublicationP
   readVerificationTask(root: string, workUnit: string): ReturnType<typeof readNamedVerificationTask>;
   readBoundary(root: string, workUnit: string): Promise<VersionedSubmissionBoundary>;
   readClosure?(root: string, candidateId: CanonicalDigest, subjectDigest: CanonicalDigest,
-    boundary: ReviewIntegrationBoundary | null, ownerAccepted?: boolean, expectsCodeRead?: boolean): Promise<ReviewClosure | undefined>;
+    boundary: ReviewIntegrationBoundary | null, options?: { exactPublicationReplay?: boolean; expectsCodeRead?: boolean }): Promise<ReviewClosure | undefined>;
   compose(
     root: string,
     input: z.infer<typeof ReviewPrePublicationInputSchema>,
@@ -4020,12 +4035,12 @@ function defaultPrePublicationDependencies(
 
 function prePublicationClosureReader(exec: GitExec, selectedInvocationFor: (root: string) => ReviewInvocationContext):
 NonNullable<ReviewPrePublicationHandlerDependencies["readClosure"]> {
-  return async (root, candidateId, subjectDigest, boundary, ownerAccepted, expectsCodeRead) => {
+  return async (root, candidateId, subjectDigest, boundary, options) => {
     const selected = selectedInvocationFor(root);
     if (!selected.store.capabilities.stateOffBranch || selected.workItem === undefined
       || boundary?.reservation?.target.kind === "delivery") return undefined;
     return readActReviewClosure({ cwd: root, exec, store: selected.store, owner: selected.workItem,
-      repositoryId: await selected.projectId(), act: "publish", boundary, ownerAccepted, expectsCodeRead,
+      repositoryId: await selected.projectId(), act: "publish", boundary, ...options,
       subject: { lineage: { kind: "candidate", candidateId }, headSha: null, subjectDigest } });
   };
 }
@@ -4229,7 +4244,7 @@ export async function handleReviewPrePublication(
       if (reentry.status === "replay-refused") { emitAdvancedReplayRefusal(reentry.message, "plain-reentry"); return; }
       if (reentry.status === "continued") {
         if (beforeCompose.status === "current") closure = await dependencies.readClosure?.(root, beforeCompose.candidateId,
-          beforeCompose.subjectDigest, advancedBoundary);
+          beforeCompose.subjectDigest, advancedBoundary, { exactPublicationReplay: true });
         if (!refuseOpenClosure(closure)) dependencies.write(`${JSON.stringify({ ...reentry.envelope, closure })}\n`);
         return;
       }
@@ -4477,12 +4492,12 @@ export async function handleReviewPrePublication(
       envelope = bindPrePublicationProgress(envelope, progressBeforeCompose);
       projectSingletonClose = composition.request.reservationTarget.kind === "pinned-head";
       if (projectSingletonClose) closure = await dependencies.readClosure?.(root, beforeCompose.candidateId,
-        beforeCompose.subjectDigest, boundarySnapshot.boundary, composition.terminusDecision !== undefined);
+        beforeCompose.subjectDigest, boundarySnapshot.boundary);
       if (refuseOpenClosure(closure)) return;
     } else if (beforeCompose.status === "current" && composition.request.reservationTarget.kind === "pinned-head"
       && envelope.policy?.state === "ready" && envelope.policy.nextAction === "local-prepare") {
       closure = await dependencies.readClosure?.(root, beforeCompose.candidateId, beforeCompose.subjectDigest,
-        boundarySnapshot.boundary, false, true);
+        boundarySnapshot.boundary, { expectsCodeRead: true });
     }
     const persisted = await persistPrePublicationOutcome(dependencies, { root, envelope, currentHead: currentRootHead,
       recoveryVersion: orderingRecovery?.expectedBoundaryVersion, decision: composition.terminusDecision?.put });

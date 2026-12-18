@@ -10,10 +10,10 @@ import { resolveReviewInvocation, type ReviewInvocationInput } from "./invocatio
 import { readReviewLaunchHead, readReviewLaunchSource } from "./review-launch-source.js";
 import { bindReviewLaunchCriteria } from "./review-launch-criteria.js";
 import { prepareCriteriaAmendment, publishCriteriaAmendment } from "./review-launch-amendment.js";
-import { bindCriteriaFixRead, bindCriteriaFixWitness } from "./review-launch-criteria-fixes.js";
+import { bindCriteriaFixRead, bindCriteriaFixWitness, readAcceptedCriteriaFixMarks } from "./review-launch-criteria-fixes.js";
 import { readReviewLaunchRouting } from "./review-launch-routing.js";
 import { readLocalReviewBaseTip, resolveObservedReviewDiffBase } from "../hosts/local/repository-target.js";
-import type { ReviewLaunch, ReviewLaunchCodeRead } from "../../../lib/store/kinds/review/launch/schema.js";
+import type { ReviewLaunch, ReviewLaunchCodeRead, ReviewLaunchReadSkip } from "../../../lib/store/kinds/review/launch/schema.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { z } from "zod";
 
@@ -108,7 +108,7 @@ export async function prepareReviewLaunch(request: ReviewLaunchRequest, options:
       diagnostics: [{ code: "no-review-reads", message: "No review reads ran or are owed for this Errand." }] });
   }
   const launch = await composeReviewLaunch(source, { request, input, routing, target, admission, amendment });
-  const diagnostics = routing.skippedReads.length === 2 ? [
+  const diagnostics = launch.skippedReads?.length === 2 ? [
     { code: "no-review-reads", message: "No review reads ran. The launch records the criteria marks and both skip reasons." },
   ] : [];
   const publish = async (): Promise<z.infer<typeof ReviewLaunchEnvelopeSchema>> => {
@@ -129,28 +129,34 @@ async function composeReviewLaunch(source: LaunchSource, { request, input, routi
 }): Promise<ReviewLaunch> {
   const { owner } = source.basis;
   if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Launch owner has no work-item generation.");
-  const { skippedReads, owedCodeRead } = routing;
+  const { owedCodeRead } = routing;
   const { codeRead, supersedes } = admission ?? {};
   const observedTip = codeRead?.kind === "hosted" ? codeRead.admission.observation.baseTipSha : codeRead?.baseTipSha;
   const recordedAt = launchRecordedAt(amendment?.previousRecordedAt);
+  const criteriaFixWitness = await bindCriteriaFixWitness(request, source.basis, input, target);
+  const acceptedMarks = await readAcceptedCriteriaFixMarks(input.store, source.basis, target.repositoryId, criteriaFixWitness);
+  const skippedReads = acceptedCriteriaSkip(routing.skippedReads, acceptedMarks !== undefined);
   const header = { id: randomUUID(), schemaVersion: 1 as const, recordedAt, repositoryId: target.repositoryId,
     ...(skippedReads.length === 0 ? {} : { skippedReads }),
     ...(supersedes === undefined ? {} : { supersedes }),
     ...(codeRead !== undefined ? { codeRead } : owedCodeRead === undefined ? {} : { owedCodeRead }) };
   const fixRead = await bindCriteriaFixRead(request, source.basis, input.store);
-  const criteriaFixWitness = await bindCriteriaFixWitness(request, source.basis, input, target);
-  const readCriteria = request.criteriaReaderUnavailable !== true && amendment?.facts.affected.length !== 0;
+  const readCriteria = acceptedMarks === undefined && request.criteriaReaderUnavailable !== true && amendment?.facts.affected.length !== 0;
   return source.basis.kind === "singleton" ? {
     ...header,
     binding: { kind: "singleton" as const, singleton: { workUnit: owner.name, uid: owner.uid, headSha: target.headSha } },
     artifacts: source.basis.artifacts,
-    criteria: amendment?.criteria ?? bindReviewLaunchCriteria(source.taskList?.content ?? "", request.marks),
+    criteria: acceptedMarks ?? amendment?.criteria ?? bindReviewLaunchCriteria(source.taskList?.content ?? "", request.marks),
     ...(readCriteria ? {
       criteriaRead: { ...await observeCriteriaRead(input, target, observedTip), ...fixRead },
     } : {}),
     ...(criteriaFixWitness === undefined ? {} : { criteriaFixWitness }),
     ...(request.postPublicationFixes === undefined ? {} : { postPublicationFixes: request.postPublicationFixes }),
   } : { ...header, binding: { kind: "errand" as const, headSha: target.headSha } };
+}
+
+function acceptedCriteriaSkip(skips: ReviewLaunchReadSkip[], accepted: boolean): ReviewLaunchReadSkip[] {
+  return accepted ? [...skips.filter(skip => skip.read !== "criteria"), { read: "criteria", reason: "owner-accepted" }] : skips;
 }
 
 async function observeCriteriaRead(input: Pick<ReviewInvocationInput, "cwd" | "exec">,

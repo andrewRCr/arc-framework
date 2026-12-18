@@ -101,6 +101,7 @@ describe("packaged review CLI surfaces", () => {
     [["review", "local", "cancel"], "urn:arc:schema:review-local-cancel-request"],
     [["review", "local", "resume"], "urn:arc:schema:review-local-resume-request"],
     [["review", "terminus", "accept"], "urn:arc:schema:review-terminus-accept-request"],
+    [["review", "stop"], "urn:arc:schema:review-stop-request"],
   ] as const)("emits one self-contained public request schema at %s", async (
     command,
     rootId,

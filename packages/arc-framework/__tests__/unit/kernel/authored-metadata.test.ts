@@ -53,6 +53,7 @@ describe("authored schema metadata", () => {
       "review-reduce-request",
       "review-resolve-request",
       "review-respond-request",
+      "review-stop-request",
       "review-terminus-accept-request",
       "store-repair-review-roots-request",
     ]);

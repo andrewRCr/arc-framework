@@ -32,7 +32,7 @@ import {
 } from "../helpers/prepared-repository.js";
 import { inProcessReview, localReviewResult, type PreparedLocalReview } from "../helpers/in-process-review.js";
 import { createRawGitExec } from "../../src/lib/io-context.js";
-import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
+import { responsePolicyRequest, responsePolicyRequestFixture } from "../fixtures/review-response-policy.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { readErrandRoutedObligation } from "../../src/scripts/review-gate/status-errand.js";
 import { TransientIdentityRecordV3Schema, serializeTransientIdentityRecord } from "../../src/lib/errand/identity-record.js";
@@ -476,7 +476,7 @@ describe("arc review respond for an Errand", () => {
     return { schemaVersion: 1, sizing, purpose: "follow-up", marks: [] };
   }
 
-  async function errandWithReviewedFinding(launchRead = false) {
+  async function openReviewErrand() {
     if (initializedTemplate === undefined) throw new Error("initialized Errand template is unavailable");
     const repository = await copyPreparedRepository(initializedTemplate, initializedShape);
     dirs.push(repository);
@@ -491,7 +491,11 @@ describe("arc review respond for an Errand", () => {
     await writeFile(join(repository, "reviewed.txt"), "reviewed change\n", "utf8");
     await git(repository, ["add", "reviewed.txt"]);
     await commitFixture(repository, "add reviewed change");
+    return { repository, invocation };
+  }
 
+  async function errandWithReviewedFinding(launchRead = false) {
+    const { repository, invocation } = await openReviewErrand();
     const prepared = (await inProcessReview.prepare(repository, {
       schemaVersion: 1,
       evaluatorIdentity: "reviewer-1",
@@ -511,6 +515,61 @@ describe("arc review respond for an Errand", () => {
     }).responseSource;
     return { repository, prepared, source, invocation };
   }
+
+  it("uses the recorded zero-pass stop before selecting an unavailable source for a required Errand review", async () => {
+    const { repository } = await openReviewErrand();
+    const config = join(repository, ".arc", "system", "arc-config.yml");
+    const yaml = await readFile(config, "utf8");
+    await writeFile(config, yaml.replace("review.standard_sources: [delegated-agent]", "review.standard_sources: [codex-pr]"));
+    await git(repository, ["add", config]);
+    await commitFixture(repository, "Configure a pull-request review source");
+    const headSha = (await git(repository, ["rev-parse", "HEAD"])).trim();
+    const fixture = responsePolicyRequestFixture({ headSha });
+    const request = { ...fixture, standardReview: { ...fixture.standardReview, obligation: "required" },
+      attempts: [], completedPasses: 0 };
+    const resolve = () => invokeReview(repository, ["review", "resolve", "-"], request);
+    expect(await resolve()).toMatchObject({ state: "awaiting-change-request" });
+    const relayed = await runArcWithStdin(["review", "resolve", "-"], repository, JSON.stringify({ ...request,
+      terminus: { schemaVersion: 1, semanticsVersion: "review-terminus/v1", kind: "owner-accepted",
+        lane: "standard", acceptedBy: "test-user", completedPasses: 0 },
+    }));
+    expect(relayed.exitCode).toBe(1);
+    expect(JSON.parse(relayed.stdout)).toMatchObject({ error: { code: "invalid-input" },
+      remedy: { argv: ["arc", "review", "stop", "--schema"] } });
+    const stop = ["review", "stop", "-"];
+    const offer = await invokeReview(repository, stop, { schemaVersion: 1, action: "offer" });
+    const recorded = await invokeReview(repository, stop, { schemaVersion: 1, action: "accept", ...offer.payload,
+      judgment: { mode: "owner-accepted", reason: "Proceed before opening a pull request.", covers: "The first code pass." },
+    });
+    expect(await resolve()).toMatchObject({ state: "owner-accepted", nextAction: "none", payload: {
+      completedPasses: 0, consumedPass: false, attemptedSources: [],
+      terminus: { decisionKey: (recorded.payload.reference as { key: string }).key, completedPasses: 0 },
+    } });
+  }, 60_000);
+
+  it("keeps an attested failed run blocking under a stop while exempt and disabled routing still no-op", async () => {
+    const { repository, invocation } = await openReviewErrand();
+    const prepared = (await inProcessReview.prepare(repository, {
+      schemaVersion: 1, evaluatorIdentity: "reviewer-1", routingFacts: reviewRoutingFacts, launch: await errandReviewLaunch(repository),
+    }, invocation)).payload as unknown as PreparedLocalReview;
+    const stop = ["review", "stop", "-"];
+    const offer = await invokeReview(repository, stop, { schemaVersion: 1, action: "offer" });
+    await invokeReview(repository, stop, { schemaVersion: 1, action: "accept", ...offer.payload,
+      judgment: { mode: "owner-accepted", reason: "Proceed at the current head.", covers: "The first code pass." },
+    });
+    const completion = localReviewResult(prepared, "failed-run", []);
+    await inProcessReview.attest(repository, { ...completion, result: {
+      ...completion.result as object, status: "failed", result: null,
+    } }, invocation);
+    const request = { ...responsePolicyRequestFixture({ headSha: prepared.target.headSha }), attempts: [], completedPasses: 0 };
+    const resolve = (input = request) => invokeReview(repository, ["review", "resolve", "-"], input);
+    expect(await resolve()).toMatchObject({ state: "blocked", payload: { outcome: "terminal-failure", consumedPass: false } });
+    expect.soft(await resolve({ ...request, standardReview: { ...request.standardReview, obligation: "exempt" } }))
+      .toMatchObject({ state: "no-op", nextAction: "none" });
+    const config = join(repository, ".arc", "system", "arc-config.yml");
+    await writeFile(config, (await readFile(config, "utf8")).replace("review.standard_sources: [delegated-agent]", "review.standard_sources: []"));
+    expect(await resolve()).toMatchObject({ state: "no-op", nextAction: "none" });
+  }, 60_000);
 
   it("persists and idempotently replays a verified fix without Candidate lineage", async () => {
     const { repository, source } = await errandWithReviewedFinding();
@@ -549,6 +608,41 @@ describe("arc review respond for an Errand", () => {
       .resolves.toMatchObject({ state: "errand-advanced", nextAction: "continue-review" });
     await expect(invokeReview(repository, ["review", "respond", "-"], withReviewReport(verifiedRequest)))
       .resolves.toMatchObject({ state: "errand-current", nextAction: "continue-review" });
+  }, 60_000);
+
+  it("records the Owner's stop with an Errand fix and takes its head from performed review response", async () => {
+    const { repository, source, prepared, invocation } = await errandWithReviewedFinding(true);
+    const dispositions = approveDispositions(await inProcessReview.respond(repository, {
+      schemaVersion: 1, source, proposal: fixProposal,
+    }, invocation));
+    const terms = { fixes: [{ kind: "code", dispositionSetId: dispositions.dispositionSet.dispositionSetId,
+      findingIds: ["finding-1"] }], withdrawals: [] };
+    const command = ["review", "stop", "-"];
+    const offer = await invokeReview(repository, command, { schemaVersion: 1, action: "offer", terms });
+    expect(offer).toMatchObject({ state: "offered", payload: { offer: { vehicle: "errand", passCount: 1, ...terms } } });
+    const policyRequest = await responsePolicyRequest(repository, source);
+    await expect(inProcessReview.respond(repository, { schemaVersion: 1, source, policyRequest, dispositions }, invocation))
+      .resolves.toMatchObject({ state: "ready-to-fix" });
+    const request = { schemaVersion: 1, action: "accept", ...offer.payload, judgment: {
+      mode: "owner-accepted", covers: "The approved fix's code read.", reason: "Take the reviewed repair without a further pass.",
+    } };
+    const original = await invokeReview(repository, command, request);
+    expect(original).toMatchObject({ state: "owner-accepted", payload: { decision: { choice: { offer: terms } } } });
+    const { headSha } = prepared.target;
+    const diffBaseSha = (await git(repository, ["merge-base", "refs/remotes/origin/main", headSha])).trim();
+    await stageApprovedFix(repository);
+    await commitFixture(repository, "apply approved fix");
+    const fixedHead = (await git(repository, ["rev-parse", "HEAD"])).trim();
+    expect(await invokeReview(repository, command, request)).toMatchObject({ payload: {
+      startingPoint: { diffBaseSha, headSha },
+    } });
+    await expect(inProcessReview.respond(repository, { schemaVersion: 1, source, policyRequest, dispositions, verifiedFix }, invocation))
+      .resolves.toMatchObject({ state: "errand-advanced" });
+    await git(repository, ["commit", "--allow-empty", "--no-verify", "-m", "Unrelated head"]);
+    expect(await invokeReview(repository, command, request)).toMatchObject({ state: "owner-accepted", payload: {
+      reference: original.payload.reference, version: original.payload.version,
+      startingPoint: { diffBaseSha, headSha: fixedHead }, decision: original.payload.decision,
+    } });
   }, 60_000);
 
   it("settles the Errand through an incremental correction pass after its verified fix", async () => {

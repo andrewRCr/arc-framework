@@ -122,6 +122,8 @@ const reviewIdentities = [
   "review-severity",
   "review-suspension-state",
   "review-status-result",
+  "review-stop-envelope",
+  "review-stop-request",
   "review-target",
   "review-target-id-preimage",
   "review-terminus-accept-request",

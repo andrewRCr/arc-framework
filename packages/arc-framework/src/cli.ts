@@ -2036,6 +2036,16 @@ reviewCmd
     await (await import("./handlers/review.js")).handleReviewChecksAwait(options, {}, context);
   }));
 
+reviewCmd.command("stop")
+  .description("Offer or record an Owner-accepted review stop as JSON")
+  .usage("[file | -] [--schema]")
+  .argument("[input]", "Versioned JSON request file, or - for stdin")
+  .option("--schema", "Print the registered public request schema bundle")
+  .addOption(new Option("--json").hideHelp())
+  .hook("preAction", rejectUnsupportedReviewJson)
+  .action(withInteractionContext({ machineReadable: () => true }, reviewRequestAction("review-stop-request",
+    async (input, context) => (await import("./handlers/review-stop.js")).handleReviewStop(input, {}, context))));
+
 reviewCmd.command("launch")
   .description("Record the bound inputs of one review launch as JSON")
   .usage("[file | -] [--schema]")

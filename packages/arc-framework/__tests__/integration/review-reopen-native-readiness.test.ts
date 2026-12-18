@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
+import { acceptReviewStop } from "../helpers/accept-review-stop.js";
 import { handleReviewPrePublication } from "../../src/handlers/review.js";
 import { attestCandidateWithReviewBoundary } from "../../src/handlers/lifecycle-delivery-review.js";
 import { createRawGitExec, createUserIOContext } from "../../src/lib/io-context.js";
@@ -50,6 +51,7 @@ it.each([{ accepted: false, keepPr: false }, { accepted: false, keepPr: true },
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/\n");
   await git("add", ".");
   await git("commit", "-m", "Configure review");
+  await git("update-ref", "refs/remotes/origin/main", await git("rev-parse", "HEAD"));
   await git("switch", "-c", branch);
   await writeFile(join(cwd, "example.ts"), "export const value = 1;\n");
   await git("add", "example.ts");
@@ -60,7 +62,7 @@ it.each([{ accepted: false, keepPr: false }, { accepted: false, keepPr: true },
     branches: [{ repository: projectId, ref: branch, linkedAs: "adopted", excluded: [] }],
   });
   await h.reference.seed(recordReferences["work-item/task-list"](primary.reference.owner),
-    "# Task List: Example\n\n## **Phase 1:** Build\n\n### `[x]` **1.1 Build feature**\n");
+    "# Task List: Example\n\n## **Phase 1:** Verification\n\n### `[x]` **1.1 Verify feature**\n");
   const collected = await collectGitCandidateSubject({ cwd, name: "example", baseBranch: "main", exec });
   if (collected.status !== "collected") throw new Error(collected.detail);
   const candidate = { schemaVersion: 1 as const, semanticsVersion: "candidate-attestation/v1" as const,
@@ -69,8 +71,8 @@ it.each([{ accepted: false, keepPr: false }, { accepted: false, keepPr: true },
       attestedAt: "2026-10-20T12:00:00Z", verificationEvidenceRef: "test://verified" }), transitions: [], lineageAttestations: [] };
   await h.reference.seedCandidate(primary.reference.owner, candidate);
   const invocation = { ...h.native, exec, workItem: primary.reference.owner };
-  const lanes = { ...(accepted ? { standard: { terminus: { mode: "owner-accepted" } } } : {}) };
-  const review = async (judgments: unknown = lanes) => {
+  if (accepted) await acceptReviewStop(cwd, invocation);
+  const review = async (judgments: unknown = {}) => {
     let output = "";
     const exits: number[] = [];
     await handleReviewPrePublication("example", { selfReview: "settled", lanes: "lanes.json" }, {

@@ -10,10 +10,12 @@ import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/loc
 import { responsePolicyRequestFixture } from "../fixtures/review-response-policy.js";
 import { handleReviewChunkingResolve, handleReviewResolve } from "../../src/handlers/review.js";
 import { handleReviewLaunch } from "../../src/handlers/review-launch.js";
+import { handleReviewStop } from "../../src/handlers/review-stop.js";
 import { handleReviewAdversarialRecord } from "../../src/handlers/review-adversarial.js";
 import { writeMetaDesign } from "../../src/lib/store/kinds/meta/writers.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { createReviewLaunch, listReviewLaunches, readReviewLaunch } from "../../src/lib/store/kinds/review/launch/access.js";
+import { readLatestReviewStartingPoint } from "../../src/lib/store/kinds/review/launch/starting-point.js";
 import { RecordedReviewLaunchEnvelopeSchema as ReviewLaunchEnvelopeSchema, ReviewLaunchRequestSchema } from "../../src/scripts/review-gate/core/review-launch-command-schema.js";
 import { ReviewAdversarialRecordEnvelopeSchema } from "../../src/scripts/review-gate/core/adversarial-record-schema.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
@@ -283,15 +285,231 @@ function supersessionLog(reference: string) {
     `  _Supersedes:_ ${reference}. _Trigger:_ door. _Work:_ none. _Revalidated:_ pending → verify-design-unit.`, ""].join("\n");
 }
 
-async function resolveLaunchClosure(f: Awaited<ReturnType<typeof launchCheckout>>) {
+async function resolveLaunchClosure(f: Awaited<ReturnType<typeof launchCheckout>>, overrides = {}) {
   const { cwd } = f.h.native;
   const headSha = await f.git("rev-parse", "HEAD");
-  const request = { ...responsePolicyRequestFixture({ headSha }), completedPasses: 0, attempts: [] };
+  const request = { ...responsePolicyRequestFixture({ headSha }), completedPasses: 0, attempts: [], ...overrides };
   const output: string[] = [];
   await handleReviewResolve("-", { resolveRoot: () => cwd, readText: async () => JSON.stringify(request),
     write: value => output.push(value), setExitCode: () => {} }, undefined, f.h.native);
   return JSON.parse(output.join("")) as unknown;
 }
+
+async function runStop(f: Pick<Awaited<ReturnType<typeof launchCheckout>>, "h">, request: unknown) {
+  const { cwd } = f.h.native;
+  const output: string[] = [];
+  await handleReviewStop("-", { resolveRoot: () => cwd, readText: async () => JSON.stringify(request),
+    write: value => output.push(value), setExitCode: () => {} }, undefined, f.h.native);
+  return JSON.parse(output.join("")) as { state?: string; payload: { offer: unknown; offerId: string }; error?: unknown };
+}
+
+it("keeps both after-publication fix answers in the stop without another launch", async () => {
+  const f = await launchCheckout();
+  await f.git("config", "arc.identity", "test-user");
+  const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size()));
+  const approval = ReviewAdversarialRecordEnvelopeSchema.parse(await recordCriteria(f, launch.id, {
+    dispositions: [{ findingId: "F1", action: "fix", account: "Correct the source." }],
+  }));
+  const offered = await runStop(f, { schemaVersion: 1, action: "offer", terms: {
+    fixes: [{ kind: "criteria", pass: approval.payload.key.number, findingIds: ["F1"] }], withdrawals: [],
+  } });
+  expect(offered).toMatchObject({ state: "offered" });
+  const answers = [{ fixId: "F1", shippedOutcomeChanged: false, addsDeferral: true }];
+  const accept = { schemaVersion: 1, action: "accept", ...offered.payload, judgment: {
+    mode: "owner-accepted", reason: "Accept the deferred follow-up.", covers: "F1's read.", postPublicationFixes: answers,
+  } };
+  const recorded = await runStop(f, accept);
+  expect(recorded).toMatchObject({ state: "owner-accepted", payload: { decision: { choice: { postPublicationFixes: answers } } } });
+  expect(await runStop(f, accept)).toEqual(recorded);
+  expect(await listReviewLaunches(f.h.reference.store, f.owner)).toHaveLength(1);
+}, 30_000);
+
+it("offers a stop without a pull request only when the observed base merges cleanly", async () => {
+  const f = await launchCheckout();
+  await f.git("config", "arc.identity", "test-user");
+  const originalBase = await f.git("rev-parse", "refs/remotes/origin/main");
+  await writeFile(join(f.h.native.cwd, "overlap.txt"), "topic addition\n");
+  await f.git("add", "overlap.txt");
+  await f.git("commit", "-m", "Add topic content");
+  const headSha = await f.git("rev-parse", "HEAD");
+  const request = { schemaVersion: 1, action: "offer" };
+  expect(await runStop(f, request)).toMatchObject({ state: "offered", payload: {
+    offer: { baseTipSha: originalBase, pair: { headSha, diffBaseSha: originalBase }, passCount: 0 },
+  } });
+  await f.git("switch", "main");
+  await writeFile(join(f.h.native.cwd, "overlap.txt"), "base addition\n");
+  await f.git("add", "overlap.txt");
+  await f.git("commit", "-m", "Add conflicting base content");
+  const tip = await f.git("rev-parse", "HEAD");
+  await f.git("update-ref", "refs/remotes/origin/main", tip);
+  await f.git("switch", branch);
+  expect(await runStop(f, request)).toMatchObject({ error: { message: expect.stringContaining(`git merge ${tip}`) } });
+  expect(await createReviewDecisionPort(f.h.reference.store, f.owner).list()).toMatchObject({ records: [] });
+  await f.git("merge", "--strategy=ours", "--no-edit", tip);
+  expect(await runStop(f, request)).toMatchObject({ state: "offered", payload: {
+    offer: { baseTipSha: tip, pair: { headSha: await f.git("rev-parse", "HEAD"), diffBaseSha: tip } },
+  } });
+}, 30_000);
+
+it.each(["head", "base"] as const)("refuses a stop when its offered %s moves and allows a new offer", async moved => {
+  const f = await launchCheckout();
+  await f.git("config", "arc.identity", "test-user");
+  const offerRequest = { schemaVersion: 1, action: "offer" };
+  const offered = await runStop(f, offerRequest);
+  expect(offered.state).toBe("offered");
+  if (moved === "base") {
+    await f.git("switch", "main");
+    await f.git("commit", "--allow-empty", "-m", "Update base");
+    await f.git("update-ref", "refs/remotes/origin/main", await f.git("rev-parse", "HEAD"));
+    await f.git("switch", branch);
+  } else {
+    await f.git("commit", "--allow-empty", "-m", "Update topic");
+  }
+  const accept = { schemaVersion: 1, action: "accept", ...offered.payload,
+    judgment: { mode: "owner-accepted", covers: "First pass", reason: "Proceed with current evidence." } };
+  expect(await runStop(f, accept)).toMatchObject({ error: { code: "invalid-input" },
+    remedy: { text: expect.stringContaining("action offer") } });
+  expect(await createReviewDecisionPort(f.h.reference.store, f.owner).list()).toMatchObject({ records: [] });
+  const fresh = await runStop(f, offerRequest);
+  expect(fresh.payload.offerId).not.toBe(offered.payload.offerId);
+  expect(await runStop(f, { ...accept, ...fresh.payload })).toMatchObject({ state: "owner-accepted" });
+}, 30_000);
+
+it("refuses to offer a stop while a Git replacement ref is active", async () => {
+  const f = await launchCheckout();
+  await f.git("config", "arc.identity", "test-user");
+  const head = await f.git("rev-parse", "HEAD");
+  await f.git("replace", head, await f.git("rev-parse", "main"));
+  const request = { schemaVersion: 1, action: "offer" };
+  expect(await runStop(f, request)).toMatchObject({ error: { message: expect.stringMatching(/replac/i) } });
+  await f.git("replace", "-d", head);
+  expect(await runStop(f, request)).toMatchObject({ state: "offered" });
+}, 30_000);
+
+it("preserves the Owner's exact withdrawals and held-pass reference in the recorded stop", async () => {
+  const f = await launchCheckout();
+  await f.git("config", "arc.identity", "test-user");
+  const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size()));
+  const approved = ReviewAdversarialRecordEnvelopeSchema.parse(await recordCriteria(f, launch.id, {
+    dispositions: [{ findingId: "F1", action: "fix", account: "Correct the source." }],
+  }));
+  const headSha = await f.git("rev-parse", "HEAD");
+  const port = createReviewDecisionPort(f.h.reference.store, f.owner);
+  const hold = await port.create({ schemaVersion: 1, lane: "standard", decidedBy: "test-user", decidedAt: null, basis: null,
+    subject: { headSha, subjectDigest: null,
+      lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: f.owner.name, headSha } },
+    choice: { kind: "extra-pass", passCount: 0, precondition: { kind: "additional", precedingProducerId: "previous",
+      targetBinding: { kind: "call-target" } } } });
+  const terms = { fixes: [], withdrawals: [{ kind: "criteria", pass: approved.payload.key.number, findingIds: ["F1"] }],
+    heldPass: hold.reference.key };
+  const offer = await runStop(f, { schemaVersion: 1, action: "offer", terms });
+  expect(offer).toMatchObject({ state: "offered", payload: { offer: terms } });
+  const judgment = { mode: "owner-accepted", covers: "  First look and the follow-up.  ", reason: "Accept the risk as stated.\n" };
+  const accept = { schemaVersion: 1, action: "accept", ...offer.payload, judgment };
+  const recorded = await runStop(f, accept);
+  expect(recorded).toMatchObject({ state: "owner-accepted", payload: { decision: { choice: {
+    offer: terms, covers: judgment.covers, reason: judgment.reason,
+  } } } });
+  expect(await runStop(f, accept)).toEqual(recorded);
+}, 30_000);
+
+it("does not record a stop naming an unapproved fix", async () => {
+  const f = await launchCheckout();
+  await f.git("config", "arc.identity", "test-user");
+  const offer = await runStop(f, { schemaVersion: 1, action: "offer", terms: {
+    fixes: [{ kind: "criteria", pass: 1, findingIds: ["unknown-fix"] }], withdrawals: [],
+  } });
+  expect(offer).toMatchObject({ state: "offered" });
+  const result = await runStop(f, { schemaVersion: 1, action: "accept", ...offer.payload, judgment: {
+    mode: "owner-accepted", reason: "Proceed with the fix.", covers: "The approved fix's read.",
+  } });
+  expect(result).toMatchObject({ error: { code: "invalid-input", message: expect.stringMatching(/approved.*fix|fix.*approved/iu) } });
+  expect(await createReviewDecisionPort(f.h.reference.store, f.owner).list()).toMatchObject({ records: [] });
+}, 30_000);
+
+it("requires a single merge base for the stop offer and recovers after reconciling it", async () => {
+  const f = await launchCheckout();
+  await f.git("config", "arc.identity", "test-user");
+  const headSha = await f.git("rev-parse", "HEAD");
+  const root = await f.git("rev-parse", "refs/remotes/origin/main");
+  const tree = await f.git("rev-parse", "HEAD^{tree}");
+  const second = await f.git("commit-tree", tree, "-p", root, "-m", "Independent parent");
+  const crossed = await f.git("commit-tree", tree, "-p", second, "-p", headSha, "-m", "Merge on base");
+  const topic = await f.git("commit-tree", tree, "-p", headSha, "-p", second, "-m", "Merge on topic");
+  await f.git("reset", "--hard", topic);
+  await f.git("update-ref", "refs/remotes/origin/main", crossed);
+  const request = { schemaVersion: 1, action: "offer" };
+  expect(await runStop(f, request)).toMatchObject({ error: { message: expect.stringContaining(`git merge ${crossed}`) } });
+  await f.git("merge", "--no-edit", crossed);
+  expect(await runStop(f, request)).toMatchObject({ state: "offered", payload: { offer: { pair: { diffBaseSha: crossed } } } });
+}, 30_000);
+
+async function stopWithApprovedCriteriaFix() {
+  const f = await launchCheckout();
+  await f.git("config", "arc.identity", "test-user");
+  const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size()));
+  const approval = ReviewAdversarialRecordEnvelopeSchema.parse(await recordCriteria(f, launch.id, {
+    dispositions: [{ findingId: "F1", action: "fix", account: "Correct the source." }],
+  }));
+  const criteriaFixWitness = { pass: approval.payload.key.number, findingIds: ["F1"] };
+  const offer = await runStop(f, { schemaVersion: 1, action: "offer", terms: {
+    fixes: [{ kind: "criteria", ...criteriaFixWitness }], withdrawals: [],
+  } });
+  expect(offer).toMatchObject({ state: "offered" });
+  const accept = { schemaVersion: 1, action: "accept", ...offer.payload, judgment: {
+    mode: "owner-accepted", reason: "The criteria change is understood.", covers: "The unconfirmed criteria.",
+  } };
+  expect(await runStop(f, accept)).toMatchObject({ state: "owner-accepted" });
+  return { ...f, accept, criteriaFixWitness };
+}
+
+it("takes a criteria fix's head only from its witnessing launch and retains the offered diff base", async () => {
+  const f = await stopWithApprovedCriteriaFix();
+  const diffBaseSha = await f.git("rev-parse", "refs/remotes/origin/main");
+  const headSha = await f.git("rev-parse", "HEAD");
+  const { store } = f.h.reference;
+  const startingPoint = () => readLatestReviewStartingPoint({ ...f.h.native, store, owner: f.owner,
+    repositoryId: project, outcomes: createReviewOutcomePort(store, f.owner), includeAcceptedStop: true });
+  expect(await startingPoint()).toMatchObject({ startingPoint: { diffBaseSha, headSha } });
+  await writeFile(join(f.h.native.cwd, "fix.txt"), "criteria correction\n");
+  await f.git("add", "fix.txt");
+  await f.git("commit", "-m", "Make the criteria fix");
+  await f.git("update-ref", "refs/remotes/origin/main", headSha);
+  const fixedHead = await f.git("rev-parse", "HEAD");
+  expect(await startingPoint()).toMatchObject({ startingPoint: { diffBaseSha, headSha } });
+  expect(await f.launch(await f.size(), "follow-up", marks, undefined, undefined, {
+    criteriaReaderUnavailable: true, criteriaFixWitness: f.criteriaFixWitness,
+  })).toMatchObject({ state: "recorded" });
+  await f.git("commit", "--allow-empty", "-m", "Unrelated change after the witness");
+  expect(await startingPoint()).toMatchObject({ startingPoint: { diffBaseSha, headSha: fixedHead } });
+  expect(await runStop(f, f.accept)).toMatchObject({ payload: { startingPoint: { diffBaseSha, headSha: fixedHead } } });
+}, 30_000);
+
+it("resumes a committed criteria-only fix under a stop with the earlier marks unconfirmed", async () => {
+  const f = await stopWithApprovedCriteriaFix();
+  const directory = join(f.h.native.cwd, ".arc/system");
+  await mkdir(directory, { recursive: true });
+  await writeFile(join(directory, "arc-config.yml"), "branch.base: main\nreview.standard_sources: []\n");
+  const [record] = await listReviewLaunches(f.h.reference.store, f.owner);
+  if (record === undefined) throw new Error("Expected the criteria launch");
+  const { value: original } = record;
+  await writeFile(join(f.h.native.cwd, "criteria-fix.txt"), "criteria correction\n");
+  await f.git("add", "criteria-fix.txt");
+  await f.git("commit", "-m", "Apply the approved criteria fix");
+  const headSha = await f.git("rev-parse", "HEAD");
+  expect(await resolveLaunchClosure(f)).toMatchObject({ state: "closure-open", closure: {
+    blockers: [{ kind: "criteria-fix-unperformed", ...f.criteriaFixWitness }],
+  } });
+  const result = await f.launch(await f.size(), "follow-up", [], undefined, undefined, {
+    criteriaFixWitness: f.criteriaFixWitness,
+  });
+  expect(result).toMatchObject({ state: "recorded", payload: { launch: {
+    binding: { singleton: { headSha } }, criteria: "criteria" in original ? original.criteria : undefined,
+    skippedReads: expect.arrayContaining([{ read: "criteria", reason: "owner-accepted" }]),
+  } } });
+  expect(ReviewLaunchEnvelopeSchema.parse(result).payload.launch).not.toHaveProperty("criteriaRead");
+  expect(await resolveLaunchClosure(f)).toMatchObject({ state: "no-op", closure: { blockers: [], retired: [] } });
+}, 30_000);
 
 it("keeps a moved criteria read open until its pass is recorded at the launched head", async () => {
   const f = await launchCheckout();
@@ -905,15 +1123,33 @@ it("keeps the pull-request route owed while its launched local fallback is uncon
 }, 30_000);
 
 it("honors an accepted stop for a retained hosted route after sources are turned off", async () => {
-  const { h, owner, resolve } = await retainedHostedReview();
-  const target = await deriveLocalReviewTarget({ ...h.native, repositoryId: project, baseRef: "main" });
-  await createReviewDecisionPort(h.reference.store, owner).create({ schemaVersion: 1,
-    subject: { lineage: { kind: "head-bound", vehicleKind: "review-target", vehicleIdentity: target.targetId,
-      headSha: target.headSha }, headSha: target.headSha, subjectDigest: target.targetId },
-    lane: "standard", choice: { kind: "terminus" }, decidedBy: "andrew", decidedAt: new Date().toISOString(),
-    basis: { passCount: 0 },
-  });
-  expect(await resolve()).toMatchObject({ state: "owner-accepted", nextAction: "none" });
+  const f = await retainedHostedReview();
+  await recordStopWithoutFixes(f);
+  expect(await f.resolve()).toMatchObject({ state: "owner-accepted", nextAction: "none" });
+}, 30_000);
+
+async function recordStopWithoutFixes(f: Pick<Awaited<ReturnType<typeof launchCheckout>>, "h" | "git">) {
+  await f.git("config", "arc.identity", "test-user");
+  const offer = await runStop(f, { schemaVersion: 1, action: "offer" });
+  expect(offer).toMatchObject({ state: "offered" });
+  expect(await runStop(f, { schemaVersion: 1, action: "accept", ...offer.payload, judgment: {
+    mode: "owner-accepted", reason: "Proceed without the routed review.", covers: "The code pass.",
+  } })).toMatchObject({ state: "owner-accepted" });
+}
+
+it("refuses a relayed stop on resolve and directs the caller to the typed stop", async () => {
+  const f = await launchCheckout();
+  const config = join(f.h.native.cwd, ".arc/system/arc-config.yml");
+  await mkdir(dirname(config), { recursive: true });
+  await writeFile(config, "branch.base: main\nreview.standard_sources: [delegated-agent]\n");
+  await f.git("add", ".arc/system/arc-config.yml");
+  await f.git("commit", "-m", "Route standard review");
+  const result = await resolveLaunchClosure(f, { terminus: { schemaVersion: 1, semanticsVersion: "review-terminus/v1",
+    kind: "owner-accepted", lane: "standard", acceptedBy: "test-user", completedPasses: 0 } });
+  expect(result).toMatchObject({ error: { code: "invalid-input" },
+    remedy: { argv: ["arc", "review", "stop", "--schema"] } });
+  await recordStopWithoutFixes(f);
+  expect(await resolveLaunchClosure(f)).toMatchObject({ state: "owner-accepted" });
 }, 30_000);
 
 it("holds a routed review with no reader until its exact accepted stop is recorded", async () => {
@@ -937,6 +1173,9 @@ it("holds a routed review with no reader until its exact accepted stop is record
     lane: "standard", choice: { kind: "terminus" }, decidedBy: "andrew", decidedAt: new Date().toISOString(),
     basis: { passCount: 0 },
   });
+  expect(await resolveLaunchClosure(f)).toMatchObject({ state: "closure-open",
+    closure: { blockers: [{ kind: "code-reader-unavailable", launchId: launch.id }] } });
+  await recordStopWithoutFixes(f);
   expect(await resolveLaunchClosure(f)).toMatchObject({ state: "owner-accepted", closure: { blockers: [] } });
 }, 30_000);
 

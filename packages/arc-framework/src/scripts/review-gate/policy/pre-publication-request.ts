@@ -39,7 +39,7 @@ import {
   ReviewProducerScopeMismatchError,
 } from "./review-policy-evidence.js";
 import type { LanePolicyConfig } from "./lane-policy-config.js";
-import type { ResolvedOwnerAcceptedReviewTerminus } from "./review-terminus.js";
+import { handComposedReviewStopError, type ResolvedOwnerAcceptedReviewTerminus } from "./review-terminus.js";
 import { projectStandardReviewObligation } from "./standard-review-projection.js";
 import { resolveReviewRouting } from "./routing.js";
 import type { StandardReviewReservationV1 } from "./integration-boundary-locus.js";
@@ -610,6 +610,9 @@ async function readPrePublicationInputs(
         + lanes.error.issues.map(({ path, message }) => `${path.join(".")}: ${message}`).join("; "),
     };
   }
+
+  if (lanes.data.standard?.terminus !== undefined && targets.reservationTarget.kind === "pinned-head"
+    && dependencies.readHeadBoundStop !== undefined) throw handComposedReviewStopError();
 
   const ownerTerminusAuthority = lanes.data.standard?.terminus === undefined
     ? null

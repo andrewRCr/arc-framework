@@ -53,6 +53,10 @@ async function resolveLaneTerminus(
   subject: { lineage: LaneSubjectLineage; headSha: string; subjectDigest: CanonicalDigest | null },
   dependencies: PrePublicationCompositionDependencies,
 ): Promise<NativeOwnerAcceptedReviewTerminus | undefined> {
+  if (subject.lineage.kind !== "delivery-member" && dependencies.readHeadBoundStop !== undefined) {
+    const stop = await dependencies.readHeadBoundStop(subject.headSha);
+    if (stop !== undefined) return stop;
+  }
   if (dependencies.resolveNativeTerminus === undefined) return undefined;
   const own = await dependencies.resolveNativeTerminus({ subject });
   if (own !== undefined || subject.lineage.kind === "candidate") return own;

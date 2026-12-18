@@ -5,6 +5,7 @@ import { LaneSubjectLineageSchema } from "../../../../../scripts/review-gate/cor
 import { GitObjectIdSchema, ReviewCanonicalDigestSchema, ReviewIdentifierSchema } from
   "../../../../../scripts/review-gate/core/gate-contract-v2-schema.js";
 import { CompletedReviewPassCountSchema } from "../../../../../scripts/review-gate/core/review-pass.js";
+import { AcceptedStopChoiceSchema } from "./accepted-stop-schema.js";
 
 const OrdinaryTargetBindingSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("call-target") }),
@@ -22,6 +23,7 @@ const DecisionChoiceSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("extra-pass"), passCount: CompletedReviewPassCountSchema.max(Number.MAX_SAFE_INTEGER - 1),
     precondition: ExtraPassPreconditionSchema }),
   z.strictObject({ kind: z.literal("terminus") }),
+  AcceptedStopChoiceSchema,
   z.strictObject({ kind: z.literal("lane-skip") }),
   z.strictObject({ kind: z.literal("withdrawal"), decisionKey: ReviewCanonicalDigestSchema }),
   z.strictObject({ kind: z.literal("local-result-confirmed"), requestId: ReviewCanonicalDigestSchema,
@@ -37,9 +39,26 @@ const ReviewDecisionObjectSchema = z.strictObject({
   basis: z.strictObject({ passCount: CompletedReviewPassCountSchema }).nullable(),
 });
 export type ReviewDecision = z.infer<typeof ReviewDecisionObjectSchema>;
+const acceptedStopBasisMessage = "an accepted stop binds its exact head, pair, author and pass-count basis";
+export const AcceptedStopDecisionSchema = ReviewDecisionObjectSchema.extend({
+  lane: z.literal("standard"),
+  subject: z.strictObject({
+    lineage: z.strictObject({ kind: z.literal("head-bound"), vehicleKind: AcceptedStopChoiceSchema.shape.offer.shape.vehicle,
+      vehicleIdentity: ReviewIdentifierSchema, headSha: GitObjectIdSchema }),
+    headSha: GitObjectIdSchema, subjectDigest: z.null(),
+  }),
+  basis: ReviewDecisionObjectSchema.shape.basis.unwrap(),
+  decidedBy: ReviewIdentifierSchema,
+  decidedAt: ReviewDecisionObjectSchema.shape.decidedAt.unwrap(),
+  choice: AcceptedStopChoiceSchema,
+}).refine(value => bindsAcceptedStop(value, value.choice), acceptedStopBasisMessage);
 export const ReviewDecisionSchema = ReviewDecisionObjectSchema.superRefine((value, context) => {
   const fail = (message: string) => { context.addIssue({ code: "custom", message }); };
   const choice = value.choice;
+  if (choice.kind === "accepted-stop") {
+    if (!bindsAcceptedStop(value, choice)) fail(acceptedStopBasisMessage);
+    return;
+  }
   if ((choice.kind === "terminus") !== (value.basis !== null)) fail("only a terminus carries a pass-count basis");
   if (choice.kind === "terminus" && (value.lane !== "standard"
     || (value.subject.lineage.kind === "candidate" && value.subject.headSha !== null))) {
@@ -49,7 +68,11 @@ export const ReviewDecisionSchema = ReviewDecisionObjectSchema.superRefine((valu
   if (choice.kind === "local-result-confirmed" && (value.lane !== "standard" || value.subject.headSha === null
     || value.subject.lineage.kind === "delivery-member" || value.decidedBy !== null || value.decidedAt === null
     || value.subject.subjectDigest !== null)) fail("a local result confirmation binds an observed ordinary review head");
-  if (choice.kind !== "extra-pass") return;
+  if (choice.kind === "extra-pass") checkExtraPassBasis(value, choice, fail);
+});
+
+function checkExtraPassBasis(value: ReviewDecision, choice: Extract<ReviewDecision["choice"], { kind: "extra-pass" }>,
+  fail: (message: string) => void): void {
   const precondition = choice.precondition;
   if (precondition.kind === "additional" && value.lane !== "standard") fail("an additional pass belongs to the standard lane");
   if (precondition.kind === "approved-fix" && (value.decidedBy === null
@@ -57,4 +80,15 @@ export const ReviewDecisionSchema = ReviewDecisionObjectSchema.superRefine((valu
     || choice.passCount !== precondition.exhaustedPassCount)) {
     fail("an approved-fix decision must retain its authorizer, originating head, and logical pass without a subject digest");
   }
-});
+}
+
+function bindsAcceptedStop(value: ReviewDecision, choice: z.infer<typeof AcceptedStopChoiceSchema>): boolean {
+  const { lineage, headSha, subjectDigest } = value.subject;
+  return value.lane === "standard" && value.decidedBy !== null && value.decidedAt !== null
+    && lineage.kind === "head-bound" && lineage.vehicleKind === choice.offer.vehicle
+    && lineage.headSha === headSha && headSha === choice.offer.pair.headSha && subjectDigest === null
+    && choice.pair.headSha === headSha && choice.pair.diffBaseSha === choice.offer.pair.diffBaseSha
+    && value.basis?.passCount === choice.offer.passCount
+    && (choice.postPublicationFixes?.every(answer => choice.offer.fixes.flatMap(fix => fix.findingIds)
+      .filter(id => id === answer.fixId).length === 1) ?? true);
+}

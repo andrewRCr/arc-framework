@@ -131,6 +131,8 @@ export const PRODUCTION_SCHEMA_IDS = [
   "review-rubric-overlay-resolution",
   "review-severity",
   "review-status-result",
+  "review-stop-envelope",
+  "review-stop-request",
   "review-suspension-state",
   "review-target",
   "review-target-id-preimage",

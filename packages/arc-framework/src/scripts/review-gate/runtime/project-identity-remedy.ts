@@ -13,6 +13,7 @@ const COMMAND_PATHS: Record<Exclude<ReviewCommandMode, "review-pre-publication">
   "review-resolve": ["resolve"],
   "review-chunking-resolve": ["changeset", "resolve"],
   "review-launch": ["launch"],
+  "review-stop": ["stop"],
   "review-local-prepare": ["local", "prepare"],
   "review-local-attest": ["local", "attest"],
   "review-local-cancel": ["local", "cancel"],

@@ -78,6 +78,7 @@ import {
   resolveObservedReviewDiffBase,
 } from "../hosts/local/repository-target.js";
 import { createPrePublicationOwnerJudgments } from "./pre-publication-owner-judgments.js";
+import { readExactAcceptedStop } from "../runtime/accepted-stop-policy.js";
 import {
   readLaneProgressAcrossLineage,
   readCandidateInheritedLaneProgress,
@@ -622,6 +623,7 @@ function createPrivateMemberApplicability(input: {
 export function createPrePublicationCompositionDependencies(options: ReviewInvocationInput): PrePublicationCompositionDependencies {
   const input = { ...options, ...resolveReviewInvocation(options) };
   const reviewRecordStore = input.store;
+  const owner = input.workItem;
   const { publisher, operationStore: store, resultReader, dispositionStore } = createPrePublicationRecordAccess(input);
   let settingsPromise: ReturnType<typeof readConfigSettings> | null = null;
   const settings = async () => {
@@ -898,6 +900,11 @@ export function createPrePublicationCompositionDependencies(options: ReviewInvoc
     },
 
     ...createPrePublicationOwnerJudgments(input, store),
+    ...(reviewRecordStore.capabilities.stateOffBranch && owner !== undefined ? {
+      readHeadBoundStop: async (headSha: string) => readExactAcceptedStop({ ...input, store: reviewRecordStore,
+        owner, headSha, repositoryId: await repositoryId(), baseRef: (await settings())["branch.base"].trim(),
+        readObservedBaseTip: readBaseTip }),
+    } : {}),
 
     readLaneProgress: async (lane, headSha, lineageHeadShas, lineage, supersessionAncestors = []) => {
       const repository = await repositoryId();

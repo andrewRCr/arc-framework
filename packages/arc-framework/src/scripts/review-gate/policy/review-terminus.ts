@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 
+import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import { DeliveryReviewMemberVehicleSchema } from "../../../lib/delivery/review-vehicle.js";
 import { ReviewCanonicalDigestSchema, ReviewIdentifierSchema } from "../core/gate-contract-v2-schema.js";
 import { CompletedReviewPassCountSchema } from "../core/review-pass.js";
@@ -63,3 +64,11 @@ export const ResolvedDeliveryReviewMemberTerminusSchema = DeliveryReviewMemberTe
 }).readonly();
 /** An exact member and its authority-bound verdict, never a caller acceptance judgment. */
 export type ResolvedDeliveryReviewMemberTerminus = z.infer<typeof ResolvedDeliveryReviewMemberTerminusSchema>;
+
+/** direct a caller-supplied singleton or Errand judgment to the exact offer command */
+export function handComposedReviewStopError(): ReviewOwnerSelectionError {
+  return new ReviewOwnerSelectionError("invalid-input", "This review requires a recorded Owner-accepted stop.", {
+    text: "Obtain an offer and record the Owner's answer with arc review stop, then retry without the lane terminus.",
+    argv: ["arc", "review", "stop", "--schema"],
+  });
+}

@@ -14,6 +14,7 @@ import { createCandidateAttestation } from "../../src/lib/work-unit/candidate-at
 import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidate-subject.js";
 import { projectCandidateReviewBoundary } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { PrePublicationReviewEnvelopeSchema } from "../../src/scripts/review-gate/policy/pre-publication-procedure.js";
+import { acceptReviewStop } from "../helpers/accept-review-stop.js";
 import { runHandlerAt } from "../helpers/handler.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { setupMultiClone } from "../helpers/multi-clone.js";
@@ -59,7 +60,7 @@ async function stopFixture() {
   await seedStore(cwd, identity, [projectIdentityRecord(projectId)]);
   const { meta } = await seedWorkUnit(cwd, workUnit, {
     identity, branch, bind: cwd, meta: { owner: identity, workClass: "Light", taskList: "tasks-example.md" },
-    taskList: "# Task List: Example\n\n- [x] Implement example\n",
+    taskList: "# Task List: Example\n\n## **Phase 1:** Verification\n\n### `[x]` **1.1 Verify example**\n",
   });
   const owner = meta.reference.owner;
   const capture = await beginReviewRecordCapture(cwd, "owner-accepted-stop", `refs/arc/work/${seededWorkUnitSubject(meta).uid}`);
@@ -78,12 +79,13 @@ async function stopFixture() {
   ]);
   await capture.markSeeded();
   const store = createRefStore(createDefaultRefStorePorts({ checkoutRoot: cwd, backingRepository: async () => null }));
-  return { cwd, owner, store, capture, attestation };
+  return { cwd, owner, store, capture, attestation, exec };
 }
 
 it.each([undefined, "whole-target"] as const)("records a standard Owner-accepted stop with scope %s", async scopeMode => {
-  const { cwd, owner, store, capture, attestation } = await stopFixture();
-  const lanes = { standard: { scopeMode, terminus: { mode: "owner-accepted" } } };
+  const { cwd, owner, store, capture, exec } = await stopFixture();
+  const stop = await acceptReviewStop(cwd, { exec, store, workItem: owner });
+  const lanes = { standard: { scopeMode } };
   const stdin = vi.spyOn(process.stdin, Symbol.asyncIterator).mockImplementation(async function* () {
     yield Buffer.from(JSON.stringify(lanes));
     return undefined;
@@ -93,9 +95,9 @@ it.each([undefined, "whole-target"] as const)("records a standard Owner-accepted
   expect(result.exitCode, result.stdout + result.stderr).toBe(0);
   const decisions = await createReviewDecisionPort(store, owner).list();
   if (decisions.status !== "complete") throw new Error(decisions.reason);
-  expect(decisions.records.map(({ value }) => value)).toMatchObject([{ lane: "standard", choice: { kind: "terminus" },
-    decidedBy: identity, subject: { lineage: { kind: "candidate", candidateId: attestation.candidateId } } }]);
-  const terminus = reviewDecisionKey(decisions.records[0]!.value);
+  expect(decisions.records.map(({ value }) => value)).toMatchObject([{ lane: "standard", choice: { kind: "accepted-stop" },
+    decidedBy: identity, subject: { lineage: { kind: "head-bound", vehicleKind: "singleton" } } }]);
+  const terminus = reviewDecisionKey(stop.decision);
   const pending = PrePublicationReviewEnvelopeSchema.parse(JSON.parse(result.stdout));
   expect(pending).toMatchObject({ nextAction: { kind: "run-self-review" }, terminus });
   const resumed = await invoke(pending.nextAction.command.split(" ").slice(1));
