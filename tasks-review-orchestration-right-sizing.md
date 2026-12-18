@@ -329,7 +329,8 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
           where today's transition writes, by head mismatch for an ambiguous or index-only one), and a criteria read
           is unfinished until its pass record. A local result's confirmation is written by attest and resume after the
           last head check (`launch/local-confirmation.ts`); a head back at a look's commit makes it current again.
-          Settlement keeps its existing routes. Test fixtures now name the launches behind the looks they seed.
+          Settlement keeps its existing routes. Test fixtures now name the launches behind the looks they seed; the
+          hosted admission e2e's checkout fixture moved to a helper and its Errand conflict cases to their own file.
 
     - `[ ]` **3.1.b The comparison at publication and the merge**
         - On the singleton and Errand paths the comparison replaces only the review's carry and closure decisions:
