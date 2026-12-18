@@ -173,6 +173,9 @@ _Editable in place until activation, then frozen; changes after that append: `Am
 - **The review commands' reads** (`arc review local prepare`, `attest` and their movement checks).
 - **Delivery.** `deliveryPosition` keeps its own stores and movement checks. The one change in delivery code is the
   landing fetch's empty refmap (§ 2.3).
+
+  Amended 2026-12-18 — the landing fetch also takes `--no-recurse-submodules` (§ 2.3), a second change in delivery code
+  (A11) — the Candidate's standard review.
 - **The tracked-state guard's repeats.** The start hook's check (`findTrackedStateRefusal`), the check at each store a
   command composes (`selectStore`), and the fan-out's check in every current sibling (`visitTarget`) are unchanged.
 - **Test time limits.** This change raises no existing test time limit; store-suite limits are derived elsewhere from
@@ -490,7 +493,9 @@ replacement refs (`batch-read.ts` starts `cat-file` without `--no-replace-object
 which drops the configured mappings. Probed on 2026-12-09 on both ref formats with Git 2.55.0 on Linux and Git for
 Windows 2.53.0: with an empty refmap the fetch wrote no ref under `refs/replace/` or `refs/arc/` and still fetched the
 commit. A remote with `tagOpt = --tags` still has its tags updated, which no store read consults. Delivery execution
-calls the same function and takes the same argument.
+calls the same function and takes the same argument. The fetch also takes `--no-recurse-submodules`: with
+`fetch.recurseSubmodules` set it would fetch each populated submodule too, and one sharing the superproject's refs could
+write under `refs/arc/` or `refs/replace/` (A11).
 
 That fetch can also start Git's automatic maintenance, and the operation scope closes its object readers before any
 `fetch`, `maintenance` or `gc` (`RefOperationScope.invoke`). The scope sees only calls through its own executors, and
@@ -777,6 +782,13 @@ have a former name.
   (`terminalAliasRecords` in each file), and only then walks history. Both keep the listing and every refusal, so a
   damaged lineage record still stops them instead of reading as a missing unit, and look the name up in the same map,
   built from the listed records' `aliases`.
+- **A resumed rename's origin comes from the unit's own former names** (`renameOrigin`,
+  `lib/store/lifecycle-rename.ts`): the last of its `aliases`, less the one a promotion recorded. A promotion that
+  changes the Errand's name records the Errand's slug as the unit's first former name, and one that keeps it records
+  none, so the promotion receipt (`MetaPromotionReceiptSchema`) names the unit it promoted to,
+  `errand-v1/<slug>/<claim>/<name>`, in both promotion paths (`promotionMeta`, `metaOverrides`). The first alias is left
+  out only when it is the receipt's slug and the named unit differs from it. A receipt written before names no unit, and
+  keeps the earlier rule: a first alias equal to its slug is left out. (A10)
 
 **What binds an apply.** A transition record's version (`refRecordVersion`) covers only its own blob and format, and
 stays so: a checkout awaiting cleanup holds that version in its retirement stamp (`readRetiredOrigin`;
@@ -1065,9 +1077,10 @@ start's report scope with the supplied checkout observation; the pull's skip; th
 ### Compatibility
 
 ARC is before its first public release, so contracts change in place. The status envelope's user-reference slot changes
-its presence rule (§ 5), and `StoreRecordSchema` admits `aliases` on a transition record (§ 4). No stored format
-changes: the registry already holds former names, and the version keeper, the manifest and record versions are
-unchanged. The in-repository backend reads as today.
+its presence rule (§ 5), and `StoreRecordSchema` admits `aliases` on a transition record (§ 4). A promotion receipt
+gains an optional part, the unit it promoted to (§ 4) (A10). No other stored format changes: the registry already holds
+former names, and the version keeper, the manifest and record versions are unchanged. The in-repository backend reads as
+today.
 
 ### Platforms
 
@@ -1116,8 +1129,8 @@ condition 4).
   and `history` read the snapshot; an entry in the module-level lookup capture from before a fetch is not served; with
   an object behind the name index or a kept manifest removed, the open session answers and a new one refuses; delivery's
   fetch closes and reopens the reader and keeps the capture; the landing fetch writes no ref under `refs/replace/` or
-  `refs/arc/`; session start re-reads no acquired record, and `arc user reconcile-references` still does, in its preview
-  too.
+  `refs/arc/` and fetches no submodule (A11); session start re-reads no acquired record, and
+  `arc user reconcile-references` still does, in its preview too.
 - **`store-moved`:** from each layout, a store directory placed and one removed under an open session each refuse before
   the version is retained, and each refuse at the check at the end when the move comes after retention, and before a
   write or a pull that ends the session reaches the live store; a move found inside a probe stops the whole command, and
@@ -1138,7 +1151,9 @@ condition 4).
   ended units with different final names both held, which each consumer decides at its own point: a name a live unit
   holds now resolves to that unit, a query that names a UID is unaffected, and the rest are refused or reported
   ambiguous as today; `terminalAliasRecord` and `terminalPrerequisiteRecord` resolve through the registry, and each
-  still refuses an incomplete listing and a conflicted transition record.
+  still refuses an incomplete listing and a conflicted transition record. A rename stopped after its records moved
+  resumes from its origin after a promotion that kept the Errand's name and after one that changed it, a unit promoted
+  under a new name refuses a rename to its own name, and a receipt that names no unit resumes as before (A10).
 - **Session start's report scope:** no user-reference slot in a linked checkout holding a unit; a slot in the primary
   with and without a unit; none where the identity is unknown; the slot in `runSessionInitStatus`' result on a failed
   checkout-identity probe; none on a failed worktree probe, which publishes no identity; the schema's presence rule.
@@ -1195,6 +1210,9 @@ bounds are set from the fixture once the build lands.
 15. **SC15.** The command timing cases fail on a median over bound on Linux and Windows. On macOS they report each
     median beside its bound and pass, and the run's log names each median over its bound. The ten-file fan-out case
     fails on a median over bound on all three, and both timing jobs run a Linux leg. (A4)
+16. **SC16.** A rename stopped after its records moved resumes from the name it renamed from, whether the unit's
+    promotion kept the Errand's name or changed it. A unit promoted under a new name and never renamed refuses a rename
+    to its own name, and a receipt that names no unit resumes as before. (A10)
 
 ## Open Questions
 
@@ -1221,3 +1239,7 @@ the bounds table's rows are keyed in code, and the fixture builder's internal sh
   directory. _Supersedes:_ § 2.6, Detection. _Trigger:_ 7.1 terminal. _Work:_ none. _Revalidated:_ 7.1.
 - **A9** — 2026-12-17 — task: pull notices on each stop, a promoted unit's rename retry, the locus case and the landing
   fetch meet the spec. _Supersedes:_ none. _Trigger:_ 7.1 terminal. _Work:_ 6.R6. _Revalidated:_ 7.1.
+- **A10** — 2026-12-18 — design: a promotion receipt names the unit it promoted to, so a rename resumes after either
+  promotion. _Supersedes:_ § Compatibility ¶1. _Trigger:_ agg-F11 review. _Work:_ review-fix. _Revalidated:_ review-fix.
+- **A11** — 2026-12-18 — design: SC15 supersedes SC6 under A4, and the landing fetch also skips submodules.
+  _Supersedes:_ SC6; § Non-Goals ¶7. _Trigger:_ agg-F13, agg-F14 review. _Work:_ review-fix. _Revalidated:_ review-fix.
