@@ -464,8 +464,9 @@ hook at its time limit.
   shell tools' `msys-*.dll`, and, started from a link, finds `git-receive-pack` only on `PATH`. Its own test starts
   every linked program and pushes to a local repository with only the returned directory on `PATH`. Proving runs
   `50307525950` and `50346348063` showed the hosted Git missing its libraries, then `git-receive-pack`; in
-  `50351290238` 47 of the cause's 48 cases pass, `pre-push.e2e`'s nine among them, and leave the list. `hook-manager-push`'s declared missing-CLI case now
-  fails on a native path its assertion expects in the hook's output, outside the trace, and moved to `per-file`.
+  `50351290238` 47 of the cause's 48 cases pass, `pre-push.e2e`'s nine among them, and leave the list.
+  `hook-manager-push`'s declared missing-CLI case now fails on a native path its assertion expects in the hook's
+  output, outside the trace, and moved to `per-file`.
 
 ### `[ ]` **5.5 Fix `unreadable-acl` — D4**
 
