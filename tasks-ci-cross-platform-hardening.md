@@ -426,8 +426,10 @@ hook at its time limit.
           listed while the capture runs.
 
     - `[ ]` **5.2.c Write backing pointers single-quoted**
-        - Fixtures write `storage.backing_repository` as `writeBackingRepository` (`src/lib/config/status-reader.ts`)
-          does; the tests parsing the double-quoted form, such as `prepared-repository.test.ts`, move with them.
+        - The store fixtures' 28 `storage.backing_repository` writes are single-quoted, as `writeBackingRepository`
+          writes them, and `prepared-repository.test.ts` parses that form. With the store area's spelling assertions
+          (5.2.a), proving runs `50309893313`, `50309902381`, `50309912827` and `50309922683` pass 37 `path-spelling`
+          and 27 `per-file` cases, each failed on every nightly, and their entries left the list.
 
     - The two `store-ref-push-listing` cases failing on a lock refusal go to `per-file`.
 
