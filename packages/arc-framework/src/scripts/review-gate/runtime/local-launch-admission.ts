@@ -12,6 +12,7 @@ import { createLocalReviewAdmission, type LocalReviewAdmission, type LocalReview
 import type { ReviewLaunchRequest } from "../core/review-launch-command-schema.js";
 import { allocateFreshReviewPass, pendingReviewPassBlocker, type ReviewPassClaim } from "../core/review-pass-allocation.js";
 import { recordReviewLaunch } from "./review-launch-command.js";
+import { readPriorLaunchMarks } from "./review-launch-marks.js";
 import type { ReviewInvocationInput } from "./invocation.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { LaneProgressState } from "../core/operation-state-schema.js";
@@ -51,10 +52,12 @@ async function publishCodeOnlyLaunch(input: LaunchContext, target: ReviewTarget,
   }
   const recordedAt = new Date(Math.max(Date.now(), previous === undefined ? 0 : Date.parse(previous.recordedAt) + 1)).toISOString();
   const header = { schemaVersion: 1 as const, id: randomUUID(), repositoryId: target.repositoryId, recordedAt, codeRead };
+  const prior = basis.kind === "singleton" ? await readPriorLaunchMarks(input.store, basis, target.repositoryId) : undefined;
+  const moved = prior !== undefined && prior.binding.singleton.headSha !== headSha;
   await createReviewLaunch(input.store, basis.owner, basis.kind === "errand"
     ? { ...header, binding: { kind: "errand", headSha } }
     : { ...header, binding: { kind: "singleton", singleton: { headSha, workUnit: basis.owner.name, uid: basis.owner.uid } },
-      artifacts: basis.artifacts, criteria: [] }, observed);
+      artifacts: basis.artifacts, criteria: prior?.criteria ?? [], ...(moved ? { criteriaMarking: "re-mark-after-read" } : {}) }, observed);
 }
 
 /** open the launch writer and readers over the same invocation as the local operation */

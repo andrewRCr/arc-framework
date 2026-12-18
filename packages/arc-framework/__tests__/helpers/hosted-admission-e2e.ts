@@ -221,7 +221,8 @@ export async function seedHostedErrand(cwd: string, retainedHead?: string) {
 export async function seedHostedSingleton(cwd: string, exec: ReturnType<typeof makeGitExec>, headSha: string, mergeBase: string) {
   const [meta] = await seedStore(cwd, identity, [{
     reference: recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name: slug })),
-    content: makeMetaFixture(slug, { owner: identity, branch: null, design: [`spec-${slug}.md`], taskList: `tasks-${slug}.md` }),
+    content: makeMetaFixture(slug, { owner: identity, branch: null, workClass: "Light",
+      design: [`spec-${slug}.md`], taskList: `tasks-${slug}.md` }),
     placement: { kind: "active" },
     links: { branches: [{ repository: repositoryId, ref: branch, linkedAs: "adopted", excluded: [] }] },
   }, projectIdentityRecord(repositoryId)]);
@@ -249,6 +250,10 @@ export async function seedHostedSingleton(cwd: string, exec: ReturnType<typeof m
 ## Success Criteria
 
 - [x] The change declares a default.
+
+## **Phase 1:** Verification
+
+### \`[x]\` **1.1 Verification complete**
 ` },
     { reference: recordReferences["review/candidate"](owner), content: serializeCandidateManagedRecord({
       schemaVersion: 1, semanticsVersion: "candidate-attestation/v1", subject, attestation, transitions: [], lineageAttestations: [],

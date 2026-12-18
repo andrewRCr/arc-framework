@@ -108,7 +108,7 @@ async function requireCriteriaLaunch(input: ReturnType<typeof resolveReviewInvoc
     throw new AdversarialRecordError("invalid-input", "The criteria launch does not belong to this design unit generation.",
       { text: "Supply the launch that began this design unit's criteria read, then retry." });
   }
-  if (launch.skippedReads?.some(skip => skip.read === "criteria") === true) {
+  if (launch.criteriaRead === undefined || launch.skippedReads?.some(skip => skip.read === "criteria") === true) {
     throw new AdversarialRecordError("invalid-input", "This launch did not admit a criteria read.",
       { text: "Use the recorded author marks, or launch a fresh criteria read when a reader can run." });
   }

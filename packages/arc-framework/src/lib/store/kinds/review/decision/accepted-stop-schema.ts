@@ -58,6 +58,7 @@ export const AcceptedReviewRiskSchema = AcceptedStopDisclosureSchema.extend({
   fixes: AcceptedStopTermsSchema.shape.fixes,
   withdrawals: AcceptedStopTermsSchema.shape.withdrawals,
   unconfirmedCriteria: AcceptedStopChoiceSchema.shape.unconfirmedCriteria,
+  criteriaMarks: z.literal("accepted-unconfirmed").optional(),
 });
 export type AcceptedReviewRisk = z.infer<typeof AcceptedReviewRiskSchema>;
 
@@ -68,6 +69,7 @@ export function describeAcceptedReviewRisk(risk: AcceptedReviewRisk): string {
   const withdrawn = risk.withdrawals.flatMap(({ findingIds }) => findingIds);
   return [
     `Owner accepted review risk after ${risk.acceptedPassCount} completed ${passes}. ${risk.reason}`,
+    ...(risk.criteriaMarks !== undefined && criteria.length === 0 ? ["Criteria marks are retained as accepted unconfirmed."] : []),
     ...(criteria.length === 0 ? [] : [`Criteria accepted unconfirmed — ${criteria.join(", ")}.`]),
     ...(withdrawn.length === 0 ? [] : [`Withdrawn fixes — ${withdrawn.join(", ")}.`]),
     "Later hosted findings stay on the pull request, outside this review. Another complete pass is available.",

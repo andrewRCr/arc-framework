@@ -437,7 +437,7 @@ Promise<Omit<ReviewClosure, "retired">> {
       remedy: "Run the owed pull-request review on its recorded sources or obtain an Owner-accepted stop, then retry.",
     }] };
   }
-  const latest = launches.at(-1);
+  const latest = launches.filter(launch => !("criteriaMarking" in launch) || launch.criteriaMarking !== "re-marked").at(-1);
   if (latest?.skippedReads?.some(skip => skip.read === "code" && skip.reason === "no-reader") !== true) return { blockers: [] };
   const headSha = latest.binding.kind === "errand" ? latest.binding.headSha : latest.binding.singleton.headSha;
   return { blockers: [{ launchId: latest.id, headSha, kind: "code-reader-unavailable",

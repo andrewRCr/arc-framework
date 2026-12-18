@@ -29,6 +29,7 @@ export function projectAcceptedReviewRisk(value: Stop): AcceptedReviewRisk {
   const { offer, covers, reason, unconfirmedCriteria } = value.choice;
   return AcceptedReviewRiskSchema.parse({ outcome: "accepted-risk", decisionKey: reviewDecisionKey(value),
     acceptedPassCount: offer.passCount, covers, reason, fixes: offer.fixes, withdrawals: offer.withdrawals,
+    ...(offer.vehicle === "singleton" && offer.fixes.length > 0 ? { criteriaMarks: "accepted-unconfirmed" } : {}),
     unconfirmedCriteria, ...acceptedStopDisclosure });
 }
 

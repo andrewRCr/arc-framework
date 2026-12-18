@@ -67,10 +67,13 @@ const CriteriaFixWitnessSchema = z.strictObject({
 });
 export type CriteriaFixWitness = z.infer<typeof CriteriaFixWitnessSchema>;
 
+export const ReviewLaunchCriteriaMarkingSchema = z.enum(["carried", "re-mark-after-read", "re-mark-required", "re-marked", "accepted-unconfirmed"]);
+
 export const ReviewLaunchSchema = z.union([
   z.strictObject({ ...header, binding: errand }),
   z.strictObject({ ...header, binding: singleton, artifacts: ReviewLaunchArtifactsSchema,
     criteria: z.array(ReviewLaunchCriterionSchema), postPublicationFixes: ReviewLaunchPostPublicationFixesSchema.optional(),
+    criteriaMarking: ReviewLaunchCriteriaMarkingSchema.optional(),
     criteriaRead: CriteriaReadSchema.optional(), criteriaFixWitness: CriteriaFixWitnessSchema.optional() }),
 ]);
 export type ReviewLaunch = z.infer<typeof ReviewLaunchSchema>;

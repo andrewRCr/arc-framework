@@ -83,7 +83,7 @@ async function launchCheckout(options: { layered?: boolean; criteria?: string; a
     return JSON.parse(output.join("")) as unknown;
   }
   async function launch(sizing: unknown, purpose = "criteria-walk", suppliedMarks = marks, postPublicationFixes?: unknown,
-    criteriaFixesOf?: number, options: { criteriaFixWitness?: unknown; criteriaReaderUnavailable?: true;
+    criteriaFixesOf?: number, options: { criteriaFixWitness?: unknown; criteriaReaderUnavailable?: true; previousSizing?: unknown;
       localCodeReaderUnavailable?: true; codeSource?: "codex-pr"; store?: Store } = {}) {
     const output: string[] = [];
     const { store = h.reference.store, ...routing } = options;
@@ -111,7 +111,7 @@ it("returns the committed head and exact artifact versions for the criteria walk
   });
 }, 30_000);
 
-it.each([["criteria-walk", /re-mark/iu], ["follow-up", /size|changeset resolve/iu]])(
+it.each([["criteria-walk", /re-mark.*marks-only/iu], ["follow-up", /size|changeset resolve/iu]])(
   "refuses moved-head %s sizing with the matching remedy", async (purpose, remedy) => {
     const f = await launchCheckout();
     const sizing = await f.size();
@@ -120,6 +120,16 @@ it.each([["criteria-walk", /re-mark/iu], ["follow-up", /size|changeset resolve/i
     expect(JSON.stringify(result)).toMatch(/head.*(moved|changed)/iu);
     expect(JSON.stringify(result)).toMatch(remedy);
     if (purpose === "follow-up") expect(JSON.stringify(result)).not.toMatch(/re-mark/iu);
+    expect(await listReviewLaunches(f.h.reference.store, f.owner)).toHaveLength(0);
+    if (purpose === "criteria-walk") {
+      const current = await f.size();
+      const renewed = [{ ...marks[0]!, evidence: "test:current-head" }];
+      const witness = await f.launch(current, "marks-only", renewed, undefined, undefined, { previousSizing: sizing });
+      expect(witness).toMatchObject({ state: "recorded", payload: { criteriaMarks: "re-marked", launch: { criteria: renewed } } });
+      expect(await f.launch(current, "criteria-walk", [])).toMatchObject({
+        state: "recorded", payload: { launch: { criteria: renewed, criteriaRead: expect.any(Object) } },
+      });
+    }
   }, 30_000);
 
 it("records a launch under the linked design unit with the sized head and artifact versions", async () => {
@@ -233,6 +243,133 @@ it.each(["same", "new"] as const)("writes another launch for unchanged marks at 
   expect(second.binding).toMatchObject({ singleton: { headSha: await f.git("rev-parse", "HEAD") } });
   expect(await listReviewLaunches(f.h.reference.store, f.owner)).toHaveLength(2);
 }, 30_000);
+
+it("carries the recorded marks without opening another read when the landing tree carries to a new head", async () => {
+  const f = await launchCheckout();
+  await configureLaunchReaders(f, "[delegated-agent]");
+  const original = await launchWithConcludedCodeRead(f);
+  expect(await recordCriteria(f, original.id)).toMatchObject({ state: "recorded" });
+  await f.git("commit", "--allow-empty", "-m", "Keep the reviewed tree");
+  const result = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size(), "follow-up", []));
+  expect(result.payload).toMatchObject({ criteriaMarks: "carried", launch: {
+    criteriaMarking: "carried", criteria: "criteria" in original ? original.criteria : undefined,
+    binding: { singleton: { headSha: await f.git("rev-parse", "HEAD") } },
+  } });
+  expect(result.payload.launch).not.toHaveProperty("criteriaRead");
+  expect(result.payload.launch).not.toHaveProperty("codeRead");
+}, 30_000);
+
+async function configureLaunchReaders(f: Awaited<ReturnType<typeof launchCheckout>>, sources: string) {
+  const directory = join(f.h.native.cwd, ".arc/system");
+  await mkdir(directory, { recursive: true });
+  await writeFile(join(directory, "arc-config.yml"), `branch.base: main\nreview.standard_sources: ${sources}\n`);
+}
+
+async function launchWithConcludedCodeRead(f: Awaited<ReturnType<typeof launchCheckout>>, supplied = marks) {
+  const { store } = f.h.reference;
+  const sizing = ReviewChunkingResolveEnvelopeSchema.parse(await f.size());
+  const { target } = sizing.payload;
+  const outcome = ReviewOutcomeSchema.parse(localOutcome({ target }));
+  const requestId = reviewOutcomeLaunchRequestId(outcome);
+  if (requestId === null) throw new Error("Expected a local code request");
+  const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(await recordReviewLaunch({
+    schemaVersion: 1, sizing, purpose: "criteria-walk", marks: supplied,
+  }, f.h.native, { target, codeRead: { kind: "local", orderedRead: null, requestId,
+    logicalPass: outcome.logicalPass, retryGeneration: 0, baseTipSha: target.diffBaseSha } }));
+  await createReviewOutcomePort(store, f.owner).create(outcome);
+  await recordLocalResultConfirmation(store, f.owner, outcome, outcome.endedAt);
+  return launch;
+}
+
+it("keeps the bounded criteria fix read when code carries and calls for re-marking every criterion", async () => {
+  const f = await launchCheckout({ criteria: `${criteria}- [x] Retain the separate report.\n` });
+  await configureLaunchReaders(f, "[delegated-agent]");
+  const unrelated = { ...marks[0]!, locus: "Success Criteria > 2", evidence: "test:report" };
+  const original = await launchWithConcludedCodeRead(f, [...marks, unrelated]);
+  const { payload: { key: { number: pass } } } = ReviewAdversarialRecordEnvelopeSchema.parse(await recordCriteria(f, original.id, {
+    dispositions: [{ findingId: "F1", action: "fix", account: "Correct the default." }],
+  }));
+  await f.git("switch", "main");
+  await writeFile(join(f.h.native.cwd, "fix.txt"), "correction\n");
+  await f.git("add", "fix.txt");
+  await f.git("commit", "-m", "Base supplies the correction");
+  const baseTip = await f.git("rev-parse", "HEAD");
+  await f.git("update-ref", "refs/remotes/origin/main", baseTip);
+  await f.git("switch", branch);
+  await f.git("cherry-pick", baseTip);
+  const result = await f.launch(await f.size(), "follow-up", [], undefined, pass, {
+    criteriaFixWitness: { pass, findingIds: ["F1"] },
+  });
+  expect(result).toMatchObject({ state: "recorded", payload: {
+    criteriaMarks: "re-mark-after-read",
+    launch: { criteria: [...marks, unrelated], criteriaRead: { fixesOf: pass, baseTipSha: baseTip } },
+  } });
+  const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(result);
+  expect(launch).not.toHaveProperty("codeRead");
+  const fresh = [{ ...marks[0]!, evidence: "test:default" }, { ...unrelated, evidence: "test:unrelated-confirmed", deviation: "Alternate report" }];
+  expect(await f.launch(await f.size(), "marks-only", fresh)).toMatchObject({
+    error: { message: expect.stringMatching(/record.*criteria.*pass/iu) },
+  });
+  expect(await recordCriteria(f, launch.id)).toMatchObject({ state: "recorded" });
+  expect(await f.launch(await f.size(), "marks-only", fresh.slice(0, 1))).toMatchObject({
+    error: { message: expect.stringMatching(/every criterion exactly once/iu) },
+  });
+  const witnessed = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size(), "marks-only", fresh));
+  expect(witnessed.payload).toMatchObject({ criteriaMarks: "re-marked", launch: { criteria: fresh } });
+  expect(witnessed.payload.launch.id).not.toBe(launch.id);
+  expect(await f.launch(await f.size(), "marks-only", fresh)).toEqual(witnessed);
+}, 30_000);
+
+it("preserves the earlier marks while a local difference read is admitted at the moved head", async () => {
+  const f = await launchCheckout();
+  await configureLaunchReaders(f, "[delegated-agent]");
+  const original = await launchWithConcludedCodeRead(f);
+  await recordCriteria(f, original.id);
+  await writeFile(join(f.h.native.cwd, "correction.txt"), "A changed landing tree.\n");
+  await f.git("add", "correction.txt");
+  await f.git("commit", "-m", "Make a reviewable change");
+  const sizing = ReviewChunkingResolveEnvelopeSchema.parse(await f.size());
+  const { target, reviewDifference } = sizing.payload;
+  if (reviewDifference === undefined) throw new Error("Expected a difference between landing trees");
+  const outcome = ReviewOutcomeSchema.parse(localOutcome({ target, logicalPass: 2 }));
+  const requestId = reviewOutcomeLaunchRequestId(outcome);
+  if (requestId === null) throw new Error("Expected a local code request");
+  const result = await recordReviewLaunch({ schemaVersion: 1, sizing, purpose: "follow-up", marks: [] }, f.h.native, {
+    target, codeRead: { kind: "local", requestId, logicalPass: 2, retryGeneration: 0, baseTipSha: target.diffBaseSha,
+      orderedRead: { startingPoint: { diffBaseSha: target.diffBaseSha, headSha: reviewDifference.commits[0] },
+        input: { wholeChange: [target.diffBaseSha, target.headSha], difference: reviewDifference } } },
+  });
+  expect(result).toMatchObject({ state: "recorded", payload: {
+    criteriaMarks: "re-mark-after-read", launch: {
+      criteria: "criteria" in original ? original.criteria : undefined, codeRead: { kind: "local" },
+    },
+  } });
+  if (result.state !== "recorded") throw new Error("Expected a recorded launch");
+  expect(result.payload.launch).not.toHaveProperty("criteriaRead");
+}, 30_000);
+
+it.each([["[]", "review-off"], ["[delegated-agent]", "no-reader"]])(
+  "calls for every mark at the moved head when neither reader runs (%s)", async (sources, codeSkip) => {
+    const f = await launchCheckout();
+    await configureLaunchReaders(f, sources);
+    const original = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size(), "criteria-walk", marks,
+      undefined, undefined, { criteriaReaderUnavailable: true, localCodeReaderUnavailable: true })).payload.launch;
+    await f.git("commit", "--allow-empty", "-m", "Move the head with no readers");
+    const result = await f.launch(await f.size(), "follow-up", [], undefined, undefined, {
+      criteriaReaderUnavailable: true, localCodeReaderUnavailable: true,
+    });
+    expect(result).toMatchObject({ state: "recorded", payload: {
+      criteriaMarks: "re-mark-required",
+      launch: {
+        criteriaMarking: "re-mark-required", criteria: "criteria" in original ? original.criteria : undefined,
+        binding: { singleton: { headSha: await f.git("rev-parse", "HEAD") } },
+        skippedReads: [{ read: "criteria", reason: "no-reader" }, { read: "code", reason: codeSkip }],
+      },
+    } });
+    const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(result);
+    expect(launch).not.toHaveProperty("criteriaRead");
+    expect(launch).not.toHaveProperty("codeRead");
+  }, 30_000);
 
 it("finds the archived design-unit generation by its branch link when launching", async () => {
   const f = await launchCheckout({ archived: true });
@@ -567,17 +704,20 @@ it("resumes a committed criteria-only fix under a stop with the earlier marks un
   const result = await f.launch(await f.size(), "follow-up", [], undefined, undefined, {
     criteriaFixWitness: f.criteriaFixWitness,
   });
-  expect(result).toMatchObject({ state: "recorded", payload: { launch: {
+  expect(result).toMatchObject({ state: "recorded", payload: { criteriaMarks: "accepted-unconfirmed", launch: {
     binding: { singleton: { headSha } }, criteria: "criteria" in original ? original.criteria : undefined,
+    criteriaMarking: "accepted-unconfirmed",
     skippedReads: expect.arrayContaining([{ read: "criteria", reason: "owner-accepted" }]),
   } } });
   expect(ReviewLaunchEnvelopeSchema.parse(result).payload.launch).not.toHaveProperty("criteriaRead");
   expect(await resolveLaunchClosure(f)).toMatchObject({ state: "owner-accepted", closure: {
-    acceptedStop: { kind: "holds" }, comparison: { kind: "carries" }, blockers: [], retired: [],
+    acceptedStop: { kind: "holds", risk: { criteriaMarks: "accepted-unconfirmed" } },
+    comparison: { kind: "carries" }, blockers: [], retired: [],
   } });
   if (!("criteria" in original)) throw new Error("Expected a singleton criteria launch");
   const unconfirmedCriteria = original.criteria.map(({ locus, headingPath, ordinal, digest }) => ({ locus, headingPath, ordinal, digest }));
-  expect(f.recorded).toMatchObject({ payload: { decision: { choice: { unconfirmedCriteria } } } });
+  expect(f.recorded).toMatchObject({ payload: { acceptedRisk: { criteriaMarks: "accepted-unconfirmed" },
+    decision: { choice: { unconfirmedCriteria } } } });
   expect(await runStop(f, f.accept)).toMatchObject({ payload: { decision: { choice: { unconfirmedCriteria } } } });
 }, 30_000);
 
