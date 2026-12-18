@@ -5102,9 +5102,11 @@
 
 - _Observation:_ A `portability_files` dispatch's shard planner undercounts the selected files' hosted durations, so a
   selection it places in one shard can reach the 60-minute job limit. In `ci-cross-platform-hardening`, Phase 4's
-  phase-close dispatch (run `50295990402`-era selection) hit it and had to be split by hand into five groups, and every
-  later proving dispatch was split defensively. The phase-close rule in `DEV-RULES.PROJECT` § Platform feedback at
-  phase close assumes the planner places the selection safely.
+  phase-close dispatch, run `50199936918`, planned one shard per platform at an estimate of about 10.5 minutes; both
+  reached the limit and were cancelled before uploading a report, so the selection was split by hand into five groups.
+  Task 4.4's proving run `50138555967` reached the limit the same way, and later proving dispatches were split
+  defensively. The phase-close rule in `DEV-RULES.PROJECT` § Platform feedback at phase close assumes the planner places
+  the selection safely.
 - _Approach:_ Feed the planner the hosted per-file durations the nightly records already hold, or split the selection
   across more shards when its estimate is near the limit.
 - _Captured during:_ `ci-cross-platform-hardening` Phase 5 deferred-review batch (friction, captured unattended).
