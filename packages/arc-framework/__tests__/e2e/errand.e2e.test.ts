@@ -2010,7 +2010,7 @@ describe("arc errand promote", () => {
     expect(ownerUid(meta.reference.owner)).toBe(uid);
     expect(meta.placement?.kind).toBe("active");
     const changes = stored(await store.changes({ from, to }));
-    const receipt = `errand-v1/${slug}/${openedClaimId(opened.results[0])}/growth`;
+    const receipt = `errand-v1/${slug}/${openedClaimId(opened.results[0])}`;
     expect(changes).toContainEqual(expect.objectContaining({
       reference: meta.reference,
       content: expect.stringContaining(`- **Promotion Receipt:** \`${receipt}\``),

@@ -15,8 +15,6 @@ import {
   MetaPrioritySchema,
   MetaPromotionReceiptSchema,
   MetaWorkClassSchema,
-  readPromotionReceipt,
-  renderPromotionReceipt,
 } from "../active/meta-schema.js";
 import { atomicCreateFile } from "../fs.js";
 import type { GitExec, GitExecInput } from "../git/exec.js";
@@ -132,7 +130,7 @@ async function replaceLocalFrame(
 ): Promise<PromotionFrameResult> {
   const branch = promotionBranch(options);
   const metaPath = promotionMetaPath(options.name);
-  const expectedMeta = renderMetaFile(options.name, metaOverrides(options, branch, renderPromotionReceipt(record, options.name)));
+  const expectedMeta = renderMetaFile(options.name, metaOverrides(options, branch, record));
   try {
     await options.exec("git", ["check-ref-format", "--branch", branch]);
   } catch {
@@ -345,8 +343,7 @@ async function recoverPromotedFrame(
     );
   }
   const promotionSource = { slug: receiptSlug, claimId };
-  // the meta keeps the receipt it was written with, whichever form that build wrote
-  const expectedMeta = renderMetaFile(options.name, metaOverrides(options, branch, parsedReceipt.data));
+  const expectedMeta = renderMetaFile(options.name, metaOverrides(options, branch, promotionSource));
   const inspected = await inspectCheckout(options.exec, row.checkout.path, branch, branch, metaPath, expectedMeta);
   if (inspected.kind !== "ready") return inspected;
   if (!carriesPromotedEvidence(inspected, branch) || !inspected.metaCommitted) {
@@ -355,7 +352,7 @@ async function recoverPromotedFrame(
   return {
     kind: "idempotent",
     subject: promotionSource,
-    generation: readPromotionReceipt(parsedReceipt.data).generation,
+    generation: parsedReceipt.data,
     branch,
     metaPath,
     checkoutPath: row.checkout.path,
@@ -568,13 +565,13 @@ function promotionMetaPath(name: string): string {
 function metaOverrides(
   options: Pick<PromoteOrdinaryErrandRuntimeOptions, "owner" | "priority" | "class" | "floor">,
   branch: string,
-  promotionReceipt: string,
+  promotionSource: { slug: string; claimId: string },
 ): MetaRenderOverrides {
   const overrides: MetaRenderOverrides = {
     owner: options.owner,
     branch,
     lastCompleted: "Errand promoted to work unit",
-    promotionReceipt,
+    promotionReceipt: `errand-v1/${promotionSource.slug}/${promotionSource.claimId}`,
   };
   if (options.priority !== undefined) overrides.priority = MetaPrioritySchema.parse(options.priority);
   if (options.class !== undefined) overrides.workClass = MetaWorkClassSchema.parse(options.class);

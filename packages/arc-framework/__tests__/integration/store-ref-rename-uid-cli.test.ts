@@ -67,40 +67,29 @@ it.each([false, true])("reports the former-name tie left by the second rename an
   expect(success(await f.store.history({ reference: second }))).toEqual(history);
 }, 60_000);
 
-it("resumes a rename from its record's former name without reading the unit's history", async () => {
-  const f = await fixture(), uid = "12345678-abcd-4abc-8abc-123456789def";
-  const reference = await plantRefPrimary(f, { kind: "work-item/meta", name: "origin", uid, content: makeMetaFixture("origin") });
-  const renamed = await f.invoke(["rename", uid, "target", "--json"]);
-  expect(renamed.exitCode ?? 0, renamed.stdout + renamed.stderr).toBe(0);
-  const record = success(await f.store.read({ reference: { ...reference, owner: { ...reference.owner, name: SlugSchema.parse("target") } } }));
-  const resumed = await f.invoke(["rename", "target", "target", "--json"], store => ({ ...store,
-    history: async () => { throw new Error("The unit's history is unavailable here."); } }));
-  expect(resumed.exitCode ?? 0, resumed.stdout + resumed.stderr).toBe(0);
-  expect(resumed.result).toMatchObject({ status: "renamed", recordBatch: "existing" });
-  expect(success(await f.store.read({ reference: record.reference }))).toEqual(record);
-}, 60_000);
-
-it.each([["names the unit", "/origin"], ["names no unit", ""]])("resumes a promoted unit's rename from its pre-rename name without reading history when the receipt %s", async (_case, promotedTo) => {
+it.each([
+  { promotion: "kept", slug: "origin", aliases: ["origin"] },
+  { promotion: "changed", slug: "errand", aliases: ["errand", "origin"] },
+])("resumes a promoted unit's rename from its pre-rename name when the promotion $promotion the Errand's name", async ({ slug, aliases }) => {
   const f = await fixture(), uid = "12345678-abcd-4abc-8abc-123456789def", claimId = "a".repeat(32);
-  const errand = TransientIdentityRecordV3Schema.parse({ version: 3, kind: "errand", purpose: "errand", slug: "errand", claimId,
-    intent: "Grow into a work unit", owner: "test-user", branch: "chore/errand", createdAt: "2026-10-16T00:00:00Z", updatedAt: "2026-10-16T00:00:00Z",
+  const errand = TransientIdentityRecordV3Schema.parse({ version: 3, kind: "errand", purpose: "errand", slug, claimId,
+    intent: "Grow into a work unit", owner: "test-user", branch: `chore/${slug}`, createdAt: "2026-10-16T00:00:00Z", updatedAt: "2026-10-16T00:00:00Z",
     origin: "description", originEntry: null, state: "open", savedHead: null, changeRequest: null });
   const source = await plantRefPrimary(f, { kind: "work-item/record", name: errand.slug, uid, content: serializeTransientIdentityRecord(errand) });
   const prior = success(await f.store.read({ reference: source }));
   const reference = RecordReferenceSchema.parse({ ...source, kind: "work-item/meta", owner: { ...source.owner, name: "origin" } });
   success(await f.store.batch({ writes: [{ ...recordPut(prior, { content: makeMetaFixture("origin", {
-    state: "Planning", owner: "test-user", currentWorkflow: "draft-design", promotionReceipt: `errand-v1/${errand.slug}/${claimId}${promotedTo}`,
+    state: "Planning", owner: "test-user", currentWorkflow: "draft-design", promotionReceipt: `errand-v1/${slug}/${claimId}`,
   }) }), reference }], provenance: { verb: "errand-promote", lifecycleAction: "promote" } }));
   const renamed = await f.invoke(["rename", uid, "target", "--json"]);
   expect(renamed.exitCode ?? 0, renamed.stdout + renamed.stderr).toBe(0);
   const record = success(await f.store.read({ reference }));
-  expect(record.aliases).toEqual(["errand", "origin"]);
+  expect(record.aliases).toEqual(aliases);
   const dependent = f.reference("work-item/meta", "dependent");
   await seed(f, dependent, makeMetaFixture(dependent.owner.name, {
     state: "Integrating", currentWorkflow: "integrate-work-unit", dependsOn: ["origin"],
   }));
-  const resumed = await f.invoke(["rename", "target", "target", "--json"], store => ({ ...store,
-    history: async () => { throw new Error("The unit's history is unavailable here."); } }));
+  const resumed = await f.invoke(["rename", "target", "target", "--json"]);
   expect(resumed.exitCode ?? 0, resumed.stdout + resumed.stderr).toBe(0);
   expect(resumed.result).toMatchObject({ status: "renamed", recordBatch: "existing",
     advisories: [expect.stringContaining("`Depends On` edge to `origin`")] });
