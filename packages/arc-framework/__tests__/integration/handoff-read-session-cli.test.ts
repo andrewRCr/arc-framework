@@ -1,5 +1,5 @@
 /** handoff status composes its envelope from one command-owned store capture */
-import { writeFile } from "node:fs/promises";
+import { appendFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, it, vi } from "vitest";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
@@ -15,12 +15,12 @@ import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { createStore, type StoreHandle } from "../../src/lib/store/create.js";
 import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
 import { decodeChannel, type DecodeEvent } from "../../src/lib/store/diagnostics.js";
-import { recordReferences } from "../../src/lib/store/identity.js";
+import { RecordReferenceSchema, recordReferences } from "../../src/lib/store/identity.js";
 import { LineageRecordSchema } from "../../src/lib/store/kinds/lineage/index.js";
 import { writeMetaStateAtHandoff } from "../../src/lib/store/kinds/meta/bullet-writers.js";
 import { bindStoreSyncPort } from "../../src/lib/store/operational-sync.js";
 import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
-import { seed, success, update } from "../helpers/store/suite-tools.js";
+import { fixtureRenameProvenance, seed, success, update } from "../helpers/store/suite-tools.js";
 
 const readOnlyHandle = failOnSessionWrites();
 
@@ -273,6 +273,28 @@ it.each([
         expect.stringContaining(`warning: ${notice}`), expect.stringContaining("Error [store-moved]"),
       ]);
   }
+});
+
+it("prints a pull notice beside an agenda that ends in a command", async () => {
+  const f = await readSessionFixture();
+  // the agenda offers the repair only from a clean primary checkout
+  await appendFile(join(f.root, ".git", "info", "exclude"), "\n.arc-fixture/\n");
+  const former = await seed(f, f.reference("work-item/meta", "former"), makeMetaFixture("former"));
+  success(await f.store.write({ ...update(f, former, makeMetaFixture("renamed")), provenance: fixtureRenameProvenance,
+    reference: RecordReferenceSchema.parse({ ...former.reference, owner: { ...former.reference.owner, name: "renamed" } }) }));
+  await seed(f, f.reference("personal/inbox"),
+    `# User Inbox\n\n## Work Unit\n\n### **Follow up**\n\n- _WU_Target:_ \`${boundWorkUnitSubject(former).name}\`\n- _Id:_ \`12345678\`\n`);
+  const { name } = await publishEndAgainstLateWrite(f);
+  const notice = `Ended work item ${name}`, agenda = ["agenda", "session-init", "--json"];
+  const output = await readSessionCli(f.root, agenda);
+  expect(output.exitCode, output.stderr).toBe(0);
+  expect(JSON.parse(output.stdout).steps.at(-1)).toMatchObject({ type: "exec", id: "user-references:apply" });
+  expectOnePullNotice(output, notice);
+  expect(output.stderr).toContain(`warning: ${notice}`);
+  // the pull raises it once, so the agenda that follows the command has nothing left to print
+  const next = await readSessionCli(f.root, agenda);
+  expect(next.exitCode, next.stderr).toBe(0);
+  expect(`${next.stdout}${next.stderr}`).not.toContain(notice);
 });
 
 it("prints the pull notice once when composite fetch succeeds", async () => {

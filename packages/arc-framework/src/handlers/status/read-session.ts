@@ -44,16 +44,17 @@ export async function finishStoreRead<T>(context: StoreReadContext, read: () => 
   const outcome = await Promise.resolve().then(read).then(result => ({ result }), (error: unknown) => ({ error }));
   try {
     const moved = await context.closeStore?.();
-    if (moved) return { moved, warnings: stoppedPullWarnings(context) };
+    if (moved) return { moved, warnings: unwrittenPullWarnings(context) };
     if ("error" in outcome) throw outcome.error;
     return outcome;
   } catch (error) {
-    writeWarningLines(stoppedPullWarnings(context));
+    writeWarningLines(unwrittenPullWarnings(context));
     throw "error" in outcome ? outcome.error : error;
   }
 }
 
-function stoppedPullWarnings(context: StoreReadContext): string[] {
+/** render the applied pulls whose notices no consumer has written */
+export function unwrittenPullWarnings(context: StoreReadContext): string[] {
   return (context.unwrittenPulls?.() ?? []).flatMap(pull => renderStorePullWarnings(pull).map(warning => warning.rendered));
 }
 

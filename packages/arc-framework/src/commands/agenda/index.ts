@@ -5,7 +5,7 @@ import { compileSessionInitAgenda } from "./compile.js";
 import { createAgendaReadPort } from "./compile-input.js";
 import { composeSessionInitStatus } from "../../handlers/status.js";
 import { createSessionStatusContext, readUserInboxFromStore } from "../../handlers/status/session-context.js";
-import { finishStoreRead } from "../../handlers/status/read-session.js";
+import { finishStoreRead, unwrittenPullWarnings } from "../../handlers/status/read-session.js";
 import { writeWarningLines } from "../../handlers/status/refusal.js";
 import { requireArcProjectRoot } from "../../handlers/shared.js";
 import { createGitExec, createRawGitExec } from "../../lib/io-context.js";
@@ -52,6 +52,8 @@ export async function handleAgenda(
   }
   const compiled = outcome.result;
   if (!compiled.ok) { renderRefusal(compiled.refusal, options.json === true); return; }
+  // an agenda that ends in a command carries no orientation, and the next agenda's pull does not raise these again
+  if (compiled.agenda.steps.at(-1)?.type === "exec") writeWarningLines(unwrittenPullWarnings(context));
   if (options.json) { process.stdout.write(`${JSON.stringify(compiled.agenda)}\n`); return; }
   p.intro("arc agenda");
   p.note(JSON.stringify(compiled.agenda, null, 2), "Session Init");
