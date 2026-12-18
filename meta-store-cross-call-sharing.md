@@ -12,12 +12,12 @@
 - **Task List:** `tasks-store-cross-call-sharing.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `process-task-loop`
+- **Current Workflow:** `prepare-work-unit`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Start Task 7.1 — Complete verification (load and follow verify-design-unit.md)
+- **Next Action:** Run or resume the typed pre-publication review procedure.
 
 - **State at Handoff:** `c27c04897e379c88a0b4f41c0c3a0a93cabefdd2`
 - **Commit at Handoff:** `f3c90ab073cacd65b27f98f960bc7d6a4351b3c6`
