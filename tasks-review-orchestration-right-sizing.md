@@ -480,7 +480,7 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
   once closure cleared, a Candidate check did: the claim's readiness refresh, and under `full-final` the complete pass
   today's bar takes after a read of the difference (the notes hold the first run's red, read as no amendment, and the
   `incremental` case). `arc check segment`: 10 passed, 5 reused, 8 not selected, beside Phase 2's `arc check pre-push`:
-  9 passed, 9 reused, 2 not selected. Chunk 1A's build is the closing commit, CLOSING_SHA.
+  9 passed, 9 reused, 2 not selected. Chunk 1A's build is the closing commit, `4a30f834c5`.
 
 ## **Phase 4:** The Candidate leaves the singleton and Errand paths
 
