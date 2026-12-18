@@ -5066,6 +5066,23 @@
   refuse when the step's file count differs from the planner's.
 - _Captured during:_ `ci-cross-platform-hardening`, Phase 4 close
 
+### `[ ]` **Show each finding's trigger and class in the disposition report's worked examples**
+
+- _Created:_ `2026-12-18`
+- _Id:_ `1976f511`
+
+- _Observation:_ `review-triage.md` now asks each valid finding's `recommendation` for its trigger and class, but the
+  worked examples in `disposition-report.md`, which sessions follow when composing a findings ask, show actions without
+  them. Raised by the standard review of Errand `finding-trigger-class` (pass 2) and deferred because the file is
+  outside the files that Errand names.
+
+- _Approach:_ give each confirmed finding's action in the examples its trigger and class, in the package source and the
+  `.arc/` copy.
+
+- _Files:_ `packages/arc-framework/arc/system/methods/disposition-report.md` and its `.arc/` copy.
+
+- _Captured during:_ Errand `finding-trigger-class`, standard review pass 2, 2026-12-18.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
