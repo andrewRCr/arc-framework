@@ -1907,6 +1907,16 @@ Phase 2 builds out of its listed order where a task needs a later one's record; 
   and macOS dispatch (`portability_files`, run `50205788667`) took 240 files: `vitest list --changed` selected 2,122 of
   about 3,100, so it names the phase's changed test files, the tests of its changed modules and the tests importing its
   changed helpers and fixtures, leaving the whole suite to `main`'s nightly run.
+- **Phase 2's platform dispatch (run `50205788667`).** macOS: 3 of 3,922 cases timed out at 30 s in both attempts. Two,
+  in `candidate-lineage-settlement.e2e`, time out the same way in `main`'s nightly (`50019012247`); the third,
+  `integrate-base-movement.e2e`'s re-root case, passed natively on the m4 mini in 16.2 s (arc-offload run
+  `4ec18bd04f3a426d8ae16cab165f8504`), so it reads as contention in the one 240-file shard. Windows: the job was
+  cancelled at the 60-minute shard limit in both attempts. Most failing files fail the same way in `main`'s nightly
+  (ENOENT fixture paths, EBUSY cleanup, timeouts, `gh pr: nonzero-exit`; the latent Windows failures recorded under
+  `0d976dd5`). Three fail only on the branch (`review-hosted-admission.e2e`, `candidate-lineage-currentness.e2e`,
+  `pre-publication-policy-replay`), and a desktop Windows run gives them the fake `gh` on the fixture's path not
+  resolving there (`'gh' is not recognized`), which the hosted request's new `gh pr` observation reaches in more tests.
+  Run `50223867473` dispatches the 214 files not already failing in `main`'s nightly.
 - **Phase 3's lanes.** 3.1.a and 3.5.a build in parallel from `0fc70063ba`; 3.5.a keeps to the local-read readers.
 - **3.1.a builds the local result's confirmation.** Closure retires a local result whose head moved before its last
   head check and keeps one confirmed at its head (D1.7), but today the last check (`confirmTarget` after
