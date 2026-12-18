@@ -222,25 +222,4 @@ Under `archive.cadence: with-integration` a unit's record reaches `completed` wh
 before the merge. Until the merge, `arc status` reports `shipped: true` beside `stage: integration`, and `Depends On`
 counts its dependents unblocked. Treat a dependency as landed only once its pull request shows merged into `main`.
 
-**When disposing of review findings, name each finding's trigger and how likely it is in real use, and recommend Accept
-for contrived cases:**
-_Remove when: `review-triage.md` carries the trigger classes and the capture test (personal § Errand `5678ae88`), or
-the Owner withdraws it._
-_Id:_ `790a158d`
-
-In every findings ask, give each valid finding its trigger (what must happen in real use for it to bite) and a class:
-seen (it happened, or stored data holds the shape), normal use, unusual (a hand edit, an odd configuration, a crash at a
-bad moment) or contrived (another process acting inside one command's window, an input shape ARC never writes and
-nothing stores, several unusual conditions at once). Recommend by class: seen or normal use, fix; unusual, fix smaller
-(refuse with a remedy) or accept, unless the fix is a line or two; contrived, Accept (a `reject` whose recommendation
-starts `Accept:` and names the case, its likelihood and the loss). Only severe harm overrides a contrived trigger: lost
-saved work or commits, a durable record silently wrong, or authority passing to someone who did not already have it (a
-process that can already write the checkout gains nothing); then recommend the smallest fix that fails closed. A fix
-that adds a rule, state or guard layer needs a seen or normal-use trigger. When unsure about an unusual or contrived
-trigger, say what is uncertain and recommend Accept; this replaces `review-triage.md`'s "recommend the fix" there. A
-finding becomes an inbox capture only when it names an observed failure, stored data that holds it, or lost work;
-otherwise it is accepted, not deferred. The Owner still decides every finding. (Owner, 2026-12-17, 3:20 pm CT, "yes,
-agreed as proposed", after code reviews from 12-10 accepted about 7% of findings and deferred 16%, and two Errands ran
-five and seven review rounds on contrived cases.)
-
 ---
