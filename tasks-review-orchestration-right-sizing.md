@@ -528,7 +528,7 @@ Errand's close clears the unit's in-flight review state. The landing through the
               refused for a singleton or an Errand before any Candidate read, write or staging; an exact stack member's
               request succeeds, and a member-shaped request for the wrong vehicle is refused
 
-    - `[ ]` **4.1.c A singleton's publication boundary without a Candidate**
+    - `[x]` **4.1.c A singleton's publication boundary without a Candidate**
         - A singleton's boundary takes version three (`integration-boundary/singleton.ts`), told apart by content: the
           owner, the head and one readiness digest, at `review-pending`, `publication-ready` or `publication-claimed`.
           Pre-publication writes it (`review-pre-publication-singleton.ts`); publication claims and replays it after
