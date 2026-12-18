@@ -337,8 +337,8 @@ landing run.
   `50138555967` reached the shard limit) and the tenfold retry `50160953535` removed 82 entries whose cases had failed
   every nightly; cases that pass only some nights keep theirs, and all 24 `delivery-position.test.ts` cases pass. Four
   `candidate-lineage` cases fail as they do on `main`, before any fake ran, and moved to `per-file`. Review-fix publish's
-  Windows `evidence-unavailable` is product capture `197a67e7`. `delivery-position.e2e`'s "…after terminal rebind" still
-  fails reading its fake host's request and stays `fake-program` until traced on Windows.
+  Windows `evidence-unavailable` is product capture `197a67e7`. `delivery-position.e2e`'s "…after terminal rebind"
+  passed three times in its own tenfold retry, `50194973773`, with its fake unchanged, and left the list too.
 
 ### `[x]` **4.5 Move the first list's own fakes and `PATH`s onto it**
 
