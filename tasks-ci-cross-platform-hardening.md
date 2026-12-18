@@ -409,14 +409,14 @@ hook at its time limit.
   `one-shot-script-entrypoints`' refusal asserting `exitCode`. In proving run `50306611162` all 39 `real-program`
   cases pass on hosted Windows, with macOS unchanged, and the cause has no entry left.
 
-### `[ ]` **5.2 Fix `path-spelling`**
+### `[x]` **5.2 Fix `path-spelling`**
 
 - _Goal:_ No assertion compares paths by spelling, no negative assertion over raw worktree listings passes vacuously,
   and no fixture writes a backing pointer that reads back with doubled backslashes.
 
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence and § Phase 5 audit
 
-    - `[ ]` **5.2.a Compare resolved paths in assertions**
+    - `[x]` **5.2.a Compare resolved paths in assertions**
         - The assertions the trace selects in the remaining areas compare through `toForwardSlash` or resolved paths.
           Proving runs `50313005951`, `50313016323` and `50313027556` pass 43 cases, each failed on every nightly, and
           their entries left the list. The rest no longer fail on spelling: `build-config` and `build-inputs` now reach
@@ -425,7 +425,7 @@ hook at its time limit.
           is ARC's own backslashed display (capture `00635ed8`), and `lifecycle-contribution`'s three are capture
           `197a67e7`. `pre-push.e2e` now loads, and its nine cases fail under `restricted-path` until Task 5.4.
 
-    - `[ ]` **5.2.b Make the worktree-listing negatives real**
+    - `[x]` **5.2.b Make the worktree-listing negatives real**
         - `resolvedWorktreePaths` (`helpers/resolved-worktree-paths.ts`) reads Git's NUL-delimited listing as
           resolved roots, which 18 negatives in the files spec § 6 names and the sweep's `source-sweep.test.ts` compare
           against; `test-cost-ref` checks the checkout's root, listed while the capture runs and absent after it.
