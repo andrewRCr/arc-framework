@@ -332,7 +332,7 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
           Settlement keeps its existing routes. Test fixtures now name the launches behind the looks they seed; the
           hosted admission e2e's checkout fixture moved to a helper and its Errand conflict cases to their own file.
 
-    - `[ ]` **3.1.b The comparison at publication and the merge**
+    - `[x]` **3.1.b The comparison at publication and the merge**
         - On the singleton and Errand paths the comparison (`runtime/standing-review-comparison.ts`, over the credited
           outcome `launch/starting-point.ts` now returns) decides carry and closure where the review proof and
           same-head base overlap did: pre-publication, publication, the checkpoint and merge, earlier-hosted retention,
