@@ -63,7 +63,9 @@ it("seeds the same volume of dependency names and current-unit words at both siz
     const currentRecords = (await records(store, { family: "work-item" }))
       .filter(record => sameOwner(record.reference.owner, current.reference.owner));
     const words = new Set(currentRecords.flatMap(record => record.content.match(/\b[a-z0-9]+(?:-[a-z0-9]+)+\b/gu) ?? []));
-    expect.soft(words.size).toBeGreaterThanOrEqual(reducedCounts.workload.slugWords);
+    // the generated terms alone carry the requested volume, so a repeated or truncated term list fails
+    const terms = new Set(currentRecords.flatMap(record => record.content.match(/\btiming-term-\d{4}\b/gu) ?? []));
+    expect.soft(terms.size).toBe(reducedCounts.workload.slugWords);
     expect.soft([...formerNames].filter(name => words.has(name)).length).toBeGreaterThanOrEqual(2);
     expect.soft([...endedNames].filter(name => words.has(name)).length).toBeGreaterThanOrEqual(2);
     expect(currentRecords.map(record => record.reference.kind)).toEqual(expect.arrayContaining(["work-item/task-list", "work-item/notes"]));
