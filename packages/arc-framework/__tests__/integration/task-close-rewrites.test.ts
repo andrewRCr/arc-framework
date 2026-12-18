@@ -137,12 +137,13 @@ it("uncapture matches the SHA a link stores, and HEAD's rewritten copy is recapt
   expect(await runTaskClose(ctx, { ids: ["1.1.a"], commits: [copy] })).toMatchObject({ status: "closed", captured: [copy] });
   expect((await links()).branches?.[0]?.excluded).toEqual([]);
 });
-it("uncapture keeps the original when only its reapplied copy is named", async () => {
+it("a reapplied commit brings no notice about its original's holder, and uncapture of it keeps the original", async () => {
   const original = await commit("applied\n");
   await git(["revert", "--no-edit", original]); await git(["cherry-pick", original]); const reapplied = await git(["rev-parse", "HEAD"]);
   expect((await capture(reapplied)).copyKey).toBe((await capture(original)).copyKey);
-  expect((await runTaskClose(ctx, { ids: ["1.1.a"], commits: [original, reapplied] })).status).toBe("closed");
-  expect(await runTaskClose(ctx, { ids: ["1.1.b"], commits: [reapplied] })).toMatchObject({ status: "closed", shared: [{ sha: reapplied, holders: ["1.1.a"] }] });
+  expect((await runTaskClose(ctx, { ids: ["1.1.a"], commits: [original] })).status).toBe("closed");
+  expect(await runTaskClose(ctx, { ids: ["1.1.b"], commits: [reapplied] })).toMatchObject({ status: "closed", shared: [] });
+  expect(await runTaskClose(ctx, { ids: ["1.1.a"], commits: [reapplied] })).toMatchObject({ status: "closed", shared: [{ sha: reapplied, holders: ["1.1.b"] }] });
   expect(await runTaskUncapture(ctx, { ids: ["1.1.a"], commits: [reapplied] })).toEqual({ status: "uncaptured", removed: [{ task: "1.1.a", sha: reapplied }], excluded: [] });
   expect((await links()).taskCaptures?.["1.1.a"]?.map((item) => item.sha)).toEqual([original]);
 });
