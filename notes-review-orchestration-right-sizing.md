@@ -1925,11 +1925,25 @@ Phase 2 builds out of its listed order where a task needs a later one's record; 
   with the next case reading the stalled one's state. That case failed twice, so it goes to the Owner at Task 3.6's
   review, with the limit unchanged.
 - **Phase 3's lanes.** 3.1.a and 3.5.a build in parallel from `0fc70063ba`; 3.5.a keeps to the local-read readers.
-- **3.1.a's patch merged by hand.** Built from the tree before 3.4.b and 3.5.b, its patch conflicted in two test files
-  only: `review-hosted-admission.e2e` (3.4.b added `recordAdversarial` beside 3.1.a's widened `prepareLocal`) and
-  `review-launch.test.ts` (3.4.b's helpers and 3.1.a's closure helper inserted at one line). Each was two insertions at
-  one spot, kept as a union, instead of a two-hour rebuild from the new head; the full unit, e2e and integration tiers
-  run on the merged tree before its commit. Lanes 3.1.b and 3.2.a start from that merged tree.
+- **3.1.a's patch merged by hand.** Built from the tree before 3.4.b and 3.5.b, its patch conflicted in two test files:
+  `review-hosted-admission.e2e` and `review-launch.test.ts`, each with two insertions at one spot, kept as a union
+  instead of a rebuild from the new head. The checks on the merged tree then failed: Git's three-way apply had also kept
+  three imports both sides added, and the two tasks' additions together took the e2e file to 1,622 counted lines, over
+  the test-file limit of 1,500, which neither build saw. Fixed in the commit (`07a649d233`): the duplicates removed, the
+  e2e file's checkout fixture moved to `__tests__/helpers/hosted-admission-e2e.ts` and its Errand conflict cases to
+  `errand-base-conflict.e2e.test.ts`; all three tiers then passed. A later lane whose patch no longer applies is resumed
+  by its builder on the new head, not merged by hand.
+- **3.2.a's stop, settled by the design.** The first run stopped at a singleton's saved publication boundaries (ready or
+  pending) written under the older stop: their replay bypasses lane composition, and neither the older stop nor a new
+  one changes the readiness digest. D1.11 says the stop is a typed command and never a hand-composed lane judgment, and
+  D1.16 says an older stop holds no pair and does not bind, which Task 4.2.a builds (4.2.b ends a unit mid-review in
+  place). So on a singleton and a full Errand a hand-composed stop judgment is refused with `arc review stop` as its
+  remedy; a stack member keeps today's stop (the vehicle table); a boundary already saved under an older stop keeps its
+  exact replay until Task 4.2, with no migration here; a boundary composed under the new stop names its decision
+  reference, and closure is read on its replay. Task 4.2 owns ending that saved replay.
+- **Lanes resumed on `07a649d233`.** 3.1.b was stopped after about 30 minutes, since its base held the oversized e2e
+  file; 3.2.a stopped on its question above. Each lane's draft was carried onto the committed 3.1.a (one import conflict
+  in 3.1.b's, resolved to its own imports) and resumed from its first report.
 - **3.1.a builds the local result's confirmation.** Closure retires a local result whose head moved before its last
   head check and keeps one confirmed at its head (D1.7), but today the last check (`confirmTarget` after
   `publishAttestReceipt`) changes only the command's result, so after a move both histories store the same receipt and
