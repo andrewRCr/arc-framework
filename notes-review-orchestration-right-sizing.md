@@ -1202,6 +1202,12 @@ The draft holds each decision, by subject. Settled so far:
   does not: an accepted or left-to-the-build finding is a `reject` whose action says which, and D2.13's origin counts
   are the session's reading. `review-triage` and `planning-review` now carry the findings rule, so Task 7.3.b leaves
   their text standing.
+- **#1561 (merged 2026-12-18, 10:50 am CT, `fc3ff6405b`).** The finding-trigger rule landed in `review-triage`'s
+  "Before proposing a valid finding's disposition" block and its narrative's `recommendation` bullet, and in
+  `planning-review` § Findings and pass record. Task 7.3.b edits other parts of `review-triage`: merge this text from
+  `main` and leave it standing. Its rule names a contrived finding's `reject` "Won't fix:", meaning never, and a valid
+  finding outside the change is deferred to its home rather than marked won't fix (project-manager.ARC, on the Owner's
+  word at 7:25 and 7:42 am CT).
 
 #### Held for the re-audit
 
@@ -1985,6 +1991,17 @@ Phase 2 builds out of its listed order where a task needs a later one's record; 
   today's continuation to the act: pre-publication again and, under `full-final`, the offered complete pass. The first
   run's brief had added "the refused act then passes"; the criterion does not say it. Until Task 5.4, a `full-final`
   change whose base removes reviewed content at an unchanged head takes a complete pass before it publishes or lands.
+- **3.6's resumed run, for the Phase 4 and 5 re-checks.** Closure cleared on both vehicles once each look or read
+  concluded. On the singleton the act then still took the Candidate's readiness refresh, and under `full-final` the
+  complete pass the lane's bar asks for today. An Errand's asks and merge needed no complete pass after the ordered
+  read. Under `incremental` routing, after the ordered read the singleton's pre-publication still returned
+  `coverage-required` while local prepare returned `pass-complete`, and publication went through only on an
+  additional-pass choice, an Owner decision. D2.7's bar (the latest complete pass and the reads concluded since) meets
+  it under either routing; check at Task 5.4's start that its bullets reach the `incremental` case, which they name only
+  for fix reads. At the fix head the singleton's checkpoint and merge refuse on the Candidate's stale publication and
+  the approval's head before closure is read, which Task 4.1.d's removals change; the hold still shows at
+  pre-publication and publication there. The bare `arc review pre-publication <unit>` remedy that publication returns
+  refuses for want of the change-set facts, as before this unit: Task 6.1's continuations cover it.
 - **3.1.a builds the local result's confirmation.** Closure retires a local result whose head moved before its last
   head check and keeps one confirmed at its head (D1.7), but today the last check (`confirmTarget` after
   `publishAttestReceipt`) changes only the command's result, so after a move both histories store the same receipt and
