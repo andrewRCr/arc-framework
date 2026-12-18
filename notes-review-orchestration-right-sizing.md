@@ -2277,6 +2277,14 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   `errand-review-comparison`, `review-accepted-stop` and `publication-post-ready-pass` that stopped at their 60 s or 120
   s limits ran on one overloaded hosted shard. Once 4.3 closes, run these files on Windows again and give any case still
   past its limit a measured one, since they are this unit's own tests.
+- **The checkpoint's handle keeps its contents.** The combined 4.1.c and 4.1.d build stopped on 4.1.d's line that the
+  handle binds the base, closure and verification: its stored composition holds none of them, and it never held the
+  Candidate's version, which is a guard read before it is written. The Owner approved the ready result binding them; the
+  handle was added in folding that into the task, and the line is corrected to what was approved. Nothing is lost: the
+  merge reads closure again at the live base, and the handle already pins the head and the lifecycle version, which the
+  merge gate's evidence and the closed verification task belong to. Set aside: a new member on the composition record,
+  or a proof in the handle's syntax, which the merge would compare with nothing, and which a base-only move that keeps
+  the approval (Task 3.1.b) would contradict. The design holds (gate step 1).
 
 ## From the draft
 
