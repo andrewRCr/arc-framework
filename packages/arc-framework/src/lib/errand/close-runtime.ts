@@ -83,6 +83,7 @@ export async function closeOrdinaryErrandAtRuntime(
   const runtimeOptions = { ...options, exec };
   const identityIO = { exec, execInput, identity: options.identity };
   let removalNotice: string | undefined;
+  let lockNotice: string | undefined;
   const occupancyIO = createTerminalOccupancyIO(exec, { restorePrimaryTo: options.base,
     onRemovalNotice: (text) => { removalNotice = text; } });
   const lifecyclePort = createGhChangeRequestLifecyclePort(exec, undefined, options.store?.capabilities.stateOffBranch);
@@ -125,7 +126,10 @@ export async function closeOrdinaryErrandAtRuntime(
       const landing = await readCloseLandingCommit({ ...options, exec }, target, lifecycle);
       if (landing.kind === "refused") return landing;
       const result = await transitionRuntimeErrand(options, identityIO, transition, `arc: finalize errand ${options.slug}`, remote, landing.capture);
-      if (result.kind === "applied" || result.kind === "idempotent") return { kind: result.kind };
+      if (result.kind === "applied" || result.kind === "idempotent") {
+        lockNotice = await recoverRetiredCloseHeadLock(exec, options.slug, target.record.claimId);
+        return { kind: result.kind };
+      }
       if (result.kind === "error") writeDebugErrorStack(result.error);
       return result.kind === "refused"
         ? { kind: "refused", reason: result.reason }
@@ -137,8 +141,28 @@ export async function closeOrdinaryErrandAtRuntime(
     protection: options.protection,
     dependencies,
   });
-  return removalNotice === undefined ? result
-    : { ...result, recommendedPromptText: `${result.recommendedPromptText} ${removalNotice}` };
+  const notices = [removalNotice, lockNotice].filter((notice) => notice !== undefined);
+  return notices.length === 0 ? result
+    : { ...result, recommendedPromptText: [result.recommendedPromptText, ...notices].join(" ") };
+}
+
+/**
+ * remove lock receipts an earlier-build close of this Errand left when interrupted before it
+ * retired the identity; once this close has retired it, they are as finalized as the receipts the
+ * entry path recovers when it finds the identity gone
+ */
+async function recoverRetiredCloseHeadLock(exec: GitExec, slug: string, claimId: string): Promise<string | undefined> {
+  let recovery: Awaited<ReturnType<typeof recoverFinalizedErrandCloseHeadLock>>;
+  try {
+    recovery = await recoverFinalizedErrandCloseHeadLock({ exec, slug, claimId });
+  } catch (error) {
+    recovery = { kind: "error", message: error instanceof Error ? error.message : String(error) };
+  }
+  if (recovery.kind === "blocked" || recovery.kind === "error") {
+    return `A HEAD lock an interrupted earlier close of this Errand left behind remains: ${recovery.message} `
+      + "Running the close again retries its removal.";
+  }
+  return recovery.kind === "recovered" ? "Removed the HEAD locks an interrupted earlier close of this Errand left behind." : undefined;
 }
 
 async function retainCloseTarget(

@@ -419,6 +419,28 @@ it("a finalized UID retry clears its own HEAD receipt and preserves the other sa
   } finally { await rm(ownPath, { force: true }); await rm(otherPath, { force: true }); }
 }, 60_000);
 
+it("a close that retires its identity clears a receipt an interrupted earlier close left, and preserves the other same-slug Errand's lock", async () => {
+  const f = await fixture(), selected = await errand(f, uidA, "fix"), other = await errand(f, uidB);
+  const headPath = async (cwd: string) => {
+    const raw = (await f.exec("git", ["rev-parse", "--git-path", "HEAD"], { cwd })).stdout.trim();
+    return `${resolve(cwd, raw)}.lock`;
+  };
+  const ownPath = await headPath(f.root), otherPath = await headPath(other.holder);
+  const receipt = closeHeadLockReceipt({ slug: "shared", claimId: other.claimId, checkoutPath: other.holder });
+  // an earlier build's close of this Errand was interrupted after locking, before it retired the identity
+  await writeFile(ownPath, closeHeadLockReceipt({ slug: "shared", claimId: selected.claimId, checkoutPath: f.root }));
+  await writeFile(otherPath, receipt);
+  try {
+    const result = await invoke(f, selected.holder, ["errand", "close", uidA, "--json"]);
+    expect(result, JSON.stringify(result)).toMatchObject({
+      result: { outcome: "applied", recommendedPromptText: expect.stringContaining("Removed the HEAD locks") },
+    });
+    expect(await readFile(ownPath, "utf8").catch(error => (error as NodeJS.ErrnoException).code)).toBe("ENOENT");
+    expect(await readFile(otherPath, "utf8")).toBe(receipt);
+    expect(success(await f.store.read({ reference: other.reference })).placement?.kind).toBe("active");
+  } finally { await rm(ownPath, { force: true }); await rm(otherPath, { force: true }); }
+}, 60_000);
+
 const promoteArgs = (slug: string, name: string) => ["errand", "promote", slug, "--name", name, "--type", "feat", "--floor", "derivation", "--class", "Light", "--json"];
 it("qualifies a promotion-only alias by the missing prior work-unit rename", async () => {
   const f = await fixture(), selected = await errand(f, uidA);
