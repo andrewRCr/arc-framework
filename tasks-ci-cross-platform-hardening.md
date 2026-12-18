@@ -390,7 +390,7 @@ hook at its time limit.
 - _Goal:_ `one-shot-script-entrypoints`, `root-test-forwarding`, `install-script-policy`, `review-gate-packaging` and
   `integration/validate-links.test.ts` start their real programs on Windows, and their entries leave the list.
 
-- **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence
+- **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence and § Phase 5 audit
 
     - Run `validate-links.sh` through `bash`, as `integration/scripts/validate-links.test.ts` does; launch `npm` through
       execa, which resolves and quotes `npm.cmd`, in place of passing `npm.cmd` or a bare `npm` to `execFile`. Where a
@@ -402,7 +402,7 @@ hook at its time limit.
 - _Goal:_ No assertion compares paths by spelling, no negative assertion over raw worktree listings passes vacuously,
   and no fixture writes a backing pointer that reads back with doubled backslashes.
 
-- **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence
+- **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence and § Phase 5 audit
 
     - `[ ]` **5.2.a Compare resolved paths in assertions**
         - Each assertion the trace selects moves to `toForwardSlash` (`src/lib/fs.ts`) or `registersCheckout`
@@ -447,7 +447,7 @@ hook at its time limit.
 - _Goal:_ A test that makes a path unreadable denies reads on Windows as on POSIX and restores it afterward, so
   ARC's unreadable-record handling runs on Windows.
 
-- **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence
+- **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence and § Phase 5 audit
 
     - `[ ]` **5.5.a Write the deny-and-restore helper**
         - POSIX `chmod` as today; Windows `icacls` with the forms spec § 6 gives for a file, a directory and the
@@ -470,7 +470,7 @@ hook at its time limit.
 - _Goal:_ Prepared copies' pointer rewrites succeed on Windows, their removals do not fail after a time limit, and no
   teardown hides one root's failed removal behind another's.
 
-- **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence
+- **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence and § Phase 5 audit
 
     - `[ ]` **5.6.a Rewrite the hidden `.git` file in place**
         - `rewriteRequiredPath` and `rewriteRootForms` (`__tests__/helpers/prepared-repository.ts`) open the file
@@ -501,7 +501,7 @@ hook at its time limit.
 - _Goal:_ The branch's head has a whole-suite pair run green under the check with both timing jobs passing, on a list
   whose every cause is `per-file` or a capture.
 
-- **Additional Context:** `notes-ci-cross-platform-hardening.md` § Landing run
+- **Additional Context:** `notes-ci-cross-platform-hardening.md` § Landing run and § Phase 5 audit
 
     - `[ ]` **5.7.a Dispatch and read the run**
         - `gh workflow run ci.yml --ref <branch> -f run_full_portability_pair=true`, read through its check job as
@@ -533,11 +533,15 @@ hook at its time limit.
 - _Note:_ Every later commit moves the head, the review copy that verification adds and integration removes included,
   so the head that merges takes one more run, read as `notes-ci-cross-platform-hardening.md` § Landing run says.
 
+- **Additional Context:** `notes-ci-cross-platform-hardening.md` § Landing run and § Phase 5 audit
+
     - The phase report names the run as Phase 5's platform feedback, in place of the named-file dispatch.
 
 ## **Phase 6:** Verification
 
 ### `[ ]` **6.1 Complete verification** — load and follow `verify-design-unit.md`
+
+- **Additional Context:** `notes-ci-cross-platform-hardening.md` § Phase 5 audit, for Criterion 12 and § 4
 
 ---
 
