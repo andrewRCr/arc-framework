@@ -5083,6 +5083,19 @@
 
 - _Captured during:_ Errand `finding-trigger-class`, standard review pass 2, 2026-12-18.
 
+### `[ ]` **Let a zero-change Errand close resume after its branch is gone**
+
+- _Created:_ `2026-12-18`
+- _Id:_ `9e7d4271`
+
+- _Observation:_ A close of an Errand with no change takes the unchanged-base route, which never records its close target in the identity (the merged route moves it to `awaiting-merge` with the change request before deleting anything). So when anything stops a zero-change close after it deletes the Errand branch and before it retires the identity, a re-run refuses with "The Errand branch is absent locally, so its merged head cannot be proven." and the Errand stays open. Ways in: an inbox or store error at that step, a crash, or, since `close-head-lock` dropped the cross-checkout HEAD locks, another checkout switching onto the branch within the delete. Seen in `close-head-lock`'s end-to-end test of that switch race with a zero-change Errand (12-18); the other ways in are read from `resolveCloseChangeRequest` in `close-runtime.ts`. Trigger class: unusual. Loss: none to work, but the Errand needs a by-hand repair: recreate the branch at the base head and re-run the close, or abandon it.
+
+- _Approach:_ Record the unchanged-base target (the head the branch carried) in the identity before the delete, as the merged route's retain does, so a re-run resolves from the record; or let a re-run accept an absent branch when the recorded generation proves the head was the base's.
+
+- _Evidence:_ `~/dev/agents/arc-framework/runs/inbox/zero-change-close-replay-2026-12-18/` (the failing run's log).
+
+- _Captured during:_ Errand `close-head-lock` (`3dc20f42`), approved by the Owner 8:10 am 12-18.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
