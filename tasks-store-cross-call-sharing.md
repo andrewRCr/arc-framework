@@ -897,7 +897,7 @@ pass their bounds on Linux, macOS and Windows.
 
 ## **Phase 7:** Verification
 
-### `[ ]` **7.1 Complete verification** — load and follow `verify-design-unit.md`
+### `[x]` **7.1 Complete verification** — load and follow `verify-design-unit.md`
 
 - _Goal:_ Every success criterion below has evidence at the verified head, hosted Linux's run of the timing job among
   it, and the quality gates pass there.
