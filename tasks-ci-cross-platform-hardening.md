@@ -515,7 +515,7 @@ hook at its time limit.
         - _Note:_ A grandchild process left running in the copy was the desktop probe's suspect, and it removed the
           copy cleanly; the diagnosis is open.
 
-    - `[ ]` **5.6.c Report every root's failed removal**
+    - `[x]` **5.6.c Report every root's failed removal**
         - `removeGitBackedDirs` waits for every removal and throws one failure as it is and several as an
           `AggregateError`. The teardowns removing several roots, where one can be a prepared copy, go through it, the
           sweep's 35 or so files beside the named sites. `portability-record.test.ts` shows Vitest records each error
