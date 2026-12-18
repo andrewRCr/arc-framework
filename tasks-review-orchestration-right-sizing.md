@@ -470,18 +470,17 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
 
 - _Goal:_ The exit criterion is shown on this phase's build through the commands it names.
 
-    - Run scripted scenarios through a singleton's publication, checkpoint and merge commands and a full Errand's
-      `arc review resolve` and `arc errand merge`: closure blocking an unfinished look and passing once it concludes;
-      the comparison carrying a clean base move and ordering a read of a base deletion at a fixed head, given as Task
-      3.1.d gives it; an accepted stop given with a fix through a clean base move and then a move that removes accepted
-      content; and an additional complete pass across a fix commit and a new session.
-
-    - Request `arc check segment` and record its result beside the push checks Phase 2's commits took at the push that
-      closed Phase 2 (`arc check pre-push`), since that push narrows the segment check to Phase 3's commits.
-
-    - Record this phase's closing commit in the task's outcome as chunk 1A's build. Where chunk 2's review later splits
-      the unit (Task 8.1), a singleton and a full Errand run the shipped sequence end to end on that commit, and chunk
-      1A lands ahead only where both run.
+- _Outcome:_ Shown on both vehicles (`singleton-review-closure.e2e.test.ts`, `errand-review-closure.e2e.test.ts`)
+  through a singleton's pre-publication, active and resumed publish, checkpoint and merge, and a full Errand's
+  `arc review resolve` (`push`, `merge`) and `arc errand merge`, each act with a positive control and each scenario with
+  a falsifying control: closure blocks a pending look and clears once it concludes; a clean base move carries and a base
+  deletion at a fixed head orders a read given the two-tree difference holding it; a stop given with a fix holds through
+  it and a clean move as accepted risk and ends on the deletion; a held complete pass survives a fix commit and a fresh
+  process until its pass concludes; a changed Candidate still refuses publication. Where a singleton's act still refused
+  once closure cleared, a Candidate check did: the claim's readiness refresh, and under `full-final` the complete pass
+  today's bar takes after a read of the difference (the notes hold the first run's red, read as no amendment, and the
+  `incremental` case). `arc check segment`: 10 passed, 5 reused, 8 not selected, beside Phase 2's `arc check pre-push`:
+  9 passed, 9 reused, 2 not selected. Chunk 1A's build is the closing commit, CLOSING_SHA.
 
 ## **Phase 4:** The Candidate leaves the singleton and Errand paths
 
