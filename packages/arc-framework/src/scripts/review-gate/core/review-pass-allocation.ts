@@ -10,6 +10,7 @@ export interface ReviewPassClaim {
   pendingOperationId?: string;
   pendingLocalRequestId?: string;
   hostedReservation?: string;
+  hostedIntent?: string;
 }
 
 /** accounting and logical identities of one launched terminal producer */

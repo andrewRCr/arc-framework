@@ -9,6 +9,7 @@ import { readLocalReviewLiveContext } from "../scripts/review-gate/hosts/local/l
 import { resolveRepositoryIdentity } from "../scripts/review-gate/hosts/local/git-common-state.js";
 import { deriveLocalReviewTarget } from "../scripts/review-gate/hosts/local/repository-target.js";
 import { countCompleteLogicalPasses, readLaneProgressOwner, readCandidateInheritedLaneProgress, readLaneResponsePerformance } from "../scripts/review-gate/lane-progress.js";
+import type { LaunchedReviewPassProgress } from "../scripts/review-gate/core/review-pass-allocation.js";
 import type { LaneProgressState } from "../scripts/review-gate/core/operation-state-schema.js";
 import type { ReviewTarget } from "../scripts/review-gate/core/gate-contract-v2-schema.js";
 import type { StandardReviewObligationProjection } from "../scripts/review-gate/policy/standard-review-projection-schema.js";
@@ -101,6 +102,7 @@ export async function readHostedErrandNextPassContext(input: {
   readonly exec: GitExec;
   readonly configuredSources: readonly string[];
   readonly progress: LaneProgressState | null;
+  readonly launchedProgress?: LaunchedReviewPassProgress;
   readonly target: ReviewTarget;
   readonly lineage: LaneSubjectLineage;
   readonly standardReview: StandardReviewObligationProjection;
@@ -112,8 +114,10 @@ export async function readHostedErrandNextPassContext(input: {
     && attempt.outcome !== "pending") ?? [];
   const earlier = selectErrandCorrectionPredecessor(input.progress?.attempts ?? [], input.target.headSha);
   requireSettledErrandPredecessor(input.lineage, earlier);
-  return deriveReviewNextPassContextFromAttempts({ attempts: attempts.map(projectReviewPolicyAttempt), completedPasses: input.progress?.completedPasses ?? 0,
-    completePasses: countCompleteLogicalPasses(input.progress?.attempts ?? []),
+  return deriveReviewNextPassContextFromAttempts({ attempts: attempts.map(projectReviewPolicyAttempt),
+    completedPasses: input.launchedProgress?.completedPasses ?? input.progress?.completedPasses ?? 0,
+    completePasses: input.launchedProgress?.completePasses ?? countCompleteLogicalPasses(input.progress?.attempts ?? []),
+    predecessorLogicalPass: input.launchedProgress?.terminal,
     rangeProof: { cwd: input.cwd, exec: input.exec },
     deltaAdmission: { sources: input.configuredSources, surface: "open-pr-errand" },
     predecessorOperationId: earlier?.attemptId, currentTarget: input.target, currentLineage: input.lineage,

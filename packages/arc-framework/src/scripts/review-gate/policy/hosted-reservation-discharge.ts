@@ -613,6 +613,7 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
   observedBaseTipSha?: string;
   delivery?: DeliveryDischargeTargetLookup;
   host?: Pick<DeliveryHostPort, "readRequest">;
+  selectLaunchOwner?: NonNullable<Parameters<typeof readLaneProgressAcrossLineage>[1]["selectOwner"]>;
 }): HostedReservationDischargeReader {
   const context = createReviewCompositionContext(options);
   const input = { ...options, ...context };
@@ -744,9 +745,10 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
     };
     const nextPassInputs = {
       readLaunchedPassProgress: store.nativeFacts?.readLaunchedPassProgress,
-      readPassCounts: (currentLineage: LaneSubjectLineage) => readStandardPassCounts({ ...input, store,
-        reviewRecordStore: input.store, workItem: input.workItem,
-        repositoryId: currentRepositoryId, headSha: approvedHead, lineage: currentLineage, candidate }),
+      readPassCounts: async (currentLineage: LaneSubjectLineage) => vehicle === undefined && input.selectLaunchOwner !== undefined
+        ? await store.nativeFacts?.readLaunchedPassProgress?.() ?? { completePasses: 0, completedPasses: 0 }
+        : readStandardPassCounts({ ...input, store, reviewRecordStore: input.store, workItem: input.workItem,
+          repositoryId: currentRepositoryId, headSha: approvedHead, lineage: currentLineage, candidate }),
       target: currentTarget, lineage, standardReview: reservation.obligation,
       configuredSources: reservation.sources,
       evidence: { resultReader, dispositionStore: dispositions, readResponsePerformance, confirmIncrementalApplicability },
@@ -760,7 +762,8 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
     const readProgress = (headSha: string) => {
       let progress = progressByHead.get(headSha);
       progress ??= readLaneProgressAcrossLineage(store, { lane: "standard", repositoryId: currentRepositoryId,
-        headSha, lineageHeadShas: [], ...(lineage === undefined ? {} : { lineage }) });
+        headSha, lineageHeadShas: [], ...(lineage === undefined ? {} : { lineage }),
+        selectOwner: vehicle === undefined ? input.selectLaunchOwner : undefined });
       progressByHead.set(headSha, progress);
       return progress;
     };

@@ -1,11 +1,12 @@
 /** bind an ordinary hosted admission to the launch's immutable request ID */
 import { canonicalize } from "../../../lib/kernel/index.js";
 import type { AdmittedHostedReviewRequest } from "../../../lib/git/hosted-review-starting-point.js";
-import { listReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
-import { reviewLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
+import { listReviewLaunches, reviewLaunchRequestIds } from "../../../lib/store/kinds/review/launch/access.js";
+import { reviewAttemptLaunchRequestId, reviewLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import { requireReviewWorkItem } from "../../../lib/store/kinds/review/access-shared.js";
 import type { ReviewLaunchCodeRead } from "../../../lib/store/kinds/review/launch/schema.js";
 import type { HostedAdmission } from "../hosted/request.js";
+import type { LaneProgressState } from "../core/operation-state-schema.js";
 import type { ReviewPassClaim } from "../core/review-pass-allocation.js";
 import type { HostedRequestOwnerIndexRecord } from "../hosts/local/hosted-request-owner-index.js";
 import type { ReviewCompositionContext } from "./composition-context.js";
@@ -56,9 +57,9 @@ function hostedLaunchRequestId(admission: HostedAdmission) {
     logicalPass: admission.logicalPass, retryGeneration: 0 });
 }
 
-/** validate the launch, reserve the runtime admission, then publish the launch before pending state */
+/** publish the launch before reserving its request so an interruption leaves a retry reference */
 export function hostedLaunchWriter(input: ReviewInvocationInput, requested: HostedLaunchInput,
-  replay: HostedLaunchRead | undefined, observe: () => AdmittedHostedReviewRequest | undefined, reserve: (admission: HostedAdmission) => Promise<void>,
+  replay: HostedLaunchRead | undefined, observe: () => AdmittedHostedReviewRequest | undefined, reserve: (admission: HostedAdmission, requestId: HostedLaunchRead["requestId"]) => Promise<void>,
 ) {
   let published: string | undefined;
   return async (admission: HostedAdmission) => {
@@ -74,21 +75,37 @@ export function hostedLaunchWriter(input: ReviewInvocationInput, requested: Host
     const write = requested.launch === undefined || published === requestId ? undefined
       : await prepareReviewLaunch(requested.launch, input, { target: admission.reviewTarget,
         codeRead: { kind: "hosted", logicalPass: admission.logicalPass, retryGeneration: 0, requestId, admission: observed } });
-    await reserve(admission);
     if (write !== undefined) {
       await write();
       published = requestId;
     }
+    await reserve(admission, requestId);
   };
 }
 
-/** a resumed launch can reuse its pass while only its own terms reservation holds the slot */
+/** a resumed launch can reuse its pass while only its own intent and reservation hold the slot */
 export function assertHostedLaunchPass(launch: HostedLaunchRead | undefined,
   reserved: HostedRequestOwnerIndexRecord | null, claims: readonly ReviewPassClaim[]): void {
   if (launch === undefined) return;
   const occupied = claims.some(claim => claim.lineage.kind !== "delivery-member" && claim.logicalPass === launch.logicalPass
-    && claim.pendingOperationId === undefined && (reserved?.phase !== "reserved" || claim.hostedReservation !== reserved.fingerprint));
+    && claim.pendingOperationId === undefined && claim.hostedIntent !== launch.requestId
+    && (reserved?.phase !== "reserved" || claim.hostedReservation !== reserved.fingerprint));
   if (occupied) {
     throw new HostedLaunchError("The hosted launch's pass is already held. Use the admitted request or size and launch the current change.");
   }
+}
+
+/** read the owner's exact current launch request identities */
+export async function readHostedLaunchRequestIds(input: Pick<ReviewCompositionContext, "workItem" | "store">):
+Promise<ReadonlySet<string>> {
+  const launches = await listReviewLaunches(input.store, requireReviewWorkItem(input.workItem, "A hosted launch"));
+  return reviewLaunchRequestIds(launches.map(({ value }) => value));
+}
+
+/** admit a fresh pass with earlier launched producers and any requests still holding the lane */
+export function selectHostedLaunchPolicyProgress(progress: LaneProgressState, ids: ReadonlySet<string>): LaneProgressState {
+  const attempts = progress.attempts.filter(attempt => ids.has(reviewAttemptLaunchRequestId(attempt) ?? "")
+    && (attempt.terminalProducer || attempt.outcome === "pending" || attempt.outcome === "ambiguous-delivery"));
+  const completedPasses = new Set(attempts.filter(attempt => attempt.terminalProducer).map(attempt => attempt.logicalPass)).size;
+  return { ...progress, attempts, completedPasses };
 }

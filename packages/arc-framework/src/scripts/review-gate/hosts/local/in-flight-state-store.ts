@@ -91,13 +91,14 @@ export class NativeReviewInFlightStateStore implements ReviewInFlightPort {
     return listing.records.map(record => record.value);
   }
 
-  /** read the work item's occupied pass numbers from durable and pending review facts */
-  async readReviewPassClaims(): Promise<readonly ReviewPassClaim[]> {
+  /** read the work item's occupied pass numbers, including identities named before reservation */
+  async readReviewPassClaims(launches?: readonly ReviewLaunch[]): Promise<readonly ReviewPassClaim[]> {
     const reservations = await new HostedRequestOwnerIndex(this.input.publisher)
       .listForOwner(await this.input.projectId(), this.input.workItem);
-    const claims: ReviewPassClaim[] = reservations.map(record => ({
+    const claims = hostedLaunchIntents(launches ?? await this.input.readLaunches?.() ?? []);
+    claims.push(...reservations.map(record => ({
       lineage: record.lineage, logicalPass: record.logicalPass, retryGeneration: 0, hostedReservation: record.fingerprint,
-    }));
+    })));
     for (const entry of await this.input.publisher.snapshot(location)) {
       if (!entry.name.startsWith(this.prefix)) continue;
       if (entry.kind !== "file") throw malformedNativeInFlightRecord(entry.name, "expected a file");
@@ -122,7 +123,7 @@ export class NativeReviewInFlightStateStore implements ReviewInFlightPort {
     if (launches === undefined || launches.length === 0) return undefined;
     const counts = countLaunchedProducerPasses(launches, await this.outcomes(), producerId);
     if (counts === undefined) return undefined;
-    const { logicalPass: next } = allocateFreshReviewPass(await this.readReviewPassClaims());
+    const { logicalPass: next } = allocateFreshReviewPass(await this.readReviewPassClaims(launches));
     return { ...counts, next };
   }
 
@@ -203,4 +204,12 @@ export class NativeReviewInFlightStateStore implements ReviewInFlightPort {
       return { kind: "write", content: `${JSON.stringify(record)}\n`, result: { version: record.version } };
     });
   }
+}
+
+function hostedLaunchIntents(launches: readonly ReviewLaunch[]): ReviewPassClaim[] {
+  return launches.flatMap(({ codeRead }) => codeRead?.kind !== "hosted" ? [] : [{
+    lineage: { kind: "head-bound", vehicleKind: "review-target", vehicleIdentity: codeRead.requestId,
+      headSha: codeRead.admission.headSha },
+    logicalPass: codeRead.logicalPass, retryGeneration: codeRead.retryGeneration, hostedIntent: codeRead.requestId,
+  }]);
 }

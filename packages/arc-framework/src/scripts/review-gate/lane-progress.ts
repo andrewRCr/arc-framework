@@ -921,6 +921,7 @@ export async function readLaneProgressAcrossLineage(
     headSha: string;
     lineageHeadShas: readonly string[];
     lineage?: LaneSubjectLineage;
+    selectOwner?: (owner: LaneProgressState) => LaneProgressState;
   },
 ): Promise<LaneProgressProjection> {
   if (input.lane !== "standard") return { status: "unrecorded" };
@@ -932,6 +933,8 @@ export async function readLaneProgressAcrossLineage(
       headSha: input.headSha,
       lineage: input.lineage,
     });
+  if (input.selectOwner !== undefined) return owner === null ? { status: "unrecorded" }
+    : projectLaneOwnerAtHead(input.selectOwner(owner), input.headSha);
   const heads = [...new Set([...input.lineageHeadShas, input.headSha])];
   const records = await Promise.all(heads.map(async (headSha) => ({
     headSha,
@@ -941,19 +944,7 @@ export async function readLaneProgressAcrossLineage(
       headSha,
     }),
   })));
-  if (owner !== null) {
-    const currentAttempts = owner.attempts.filter((attempt) => attempt.headSha === input.headSha);
-    const historicalAttempt = selectHistoricalOwnerAttempt(
-      owner.attempts, input.headSha, currentAttempts.length,
-    );
-    return {
-      status: "recorded",
-      completedPasses: owner.completedPasses,
-      completePasses: countCompleteLogicalPasses(owner.attempts),
-      ...(historicalAttempt === undefined ? {} : { historicalAttempt }),
-      attempts: projectLocalRetryAttempts(owner.attempts).filter((attempt) => attempt.headSha === input.headSha),
-    };
-  }
+  if (owner !== null) return projectLaneOwnerAtHead(owner, input.headSha);
   const current = records.find(({ headSha }) => headSha === input.headSha)?.progress;
   const completedPasses = records.reduce((total, { progress }) => (
     total + (progress.status === "recorded" ? progress.completedPasses : 0)
@@ -979,5 +970,17 @@ export async function readLaneProgressAcrossLineage(
               .map((attempt) => ({ ...attempt, headSha }))
             : []).sort((left, right) => right.logicalPass - left.logicalPass)[0],
         }),
+  };
+}
+
+function projectLaneOwnerAtHead(owner: LaneProgressState, headSha: string): LaneProgressProjection {
+  const currentAttempts = owner.attempts.filter(attempt => attempt.headSha === headSha);
+  const historicalAttempt = selectHistoricalOwnerAttempt(owner.attempts, headSha, currentAttempts.length);
+  return {
+    status: "recorded",
+    completedPasses: owner.completedPasses,
+    completePasses: countCompleteLogicalPasses(owner.attempts),
+    ...(historicalAttempt === undefined ? {} : { historicalAttempt }),
+    attempts: projectLocalRetryAttempts(owner.attempts).filter(attempt => attempt.headSha === headSha),
   };
 }

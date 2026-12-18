@@ -16,6 +16,9 @@ import type { ReviewPolicyCommandRequest } from "../policy/review-policy-driver.
 type StandardGrantRequest = Pick<ReviewPolicyCommandRequest, "target" | "ceilingOverride" | "additionalPassAuthorization">
   & { coverage?: "complete" | "incremental" };
 
+type HostedLaunchCapacity = Pick<LaunchedReviewPassProgress, "completedPasses" | "next">
+  & Partial<Pick<LaunchedReviewPassProgress, "terminal" | "refusedAfter">>;
+
 interface HostedPassJudgmentContext extends ReviewInvocationInput {
   operationStore: ReviewOperationStateStore;
   repositoryId: string;
@@ -34,7 +37,7 @@ export async function createHostedPassJudgmentContext(input: HostedPassJudgmentC
   });
   return { supersessionAncestors, inheritedProgress,
     resolveGrants: <Request extends StandardGrantRequest>(request: Request, progress: LaneProgressState | null,
-      launched?: LaunchedReviewPassProgress) => composeHostedGrants(input, request,
+      launched?: HostedLaunchCapacity) => composeHostedGrants(input, request,
       launched?.completedPasses ?? (progress?.completedPasses ?? 0) + inheritedProgress.inheritedCompletedPasses, launched) };
 }
 
@@ -48,7 +51,7 @@ async function readHostedSupersessionAncestors(input: HostedPassJudgmentContext)
 }
 
 async function composeHostedGrants<Request extends StandardGrantRequest>(input: HostedPassJudgmentContext, request: Request,
-  completedPasses: number, launched?: LaunchedReviewPassProgress): Promise<Request> {
+  completedPasses: number, launched?: HostedLaunchCapacity): Promise<Request> {
   if (input.operationStore.stateOffBranch !== true) return request;
   const facts = input.operationStore.nativeFacts;
   if (facts === undefined) throw new Error("Restore the selected native review facts and retry the hosted request.");

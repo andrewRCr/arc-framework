@@ -383,6 +383,7 @@ Promise<HostedRequestAdmissionDecision> {
     headSha: input.request.target.headSha,
     lineage: input.lineage,
   });
+  let launchLogicalPass = input.launchLogicalPass;
   for (let writeAttempt = 0; writeAttempt < REVIEW_VERSION_RETRY_ATTEMPTS; writeAttempt += 1) {
     const { version, state } = await store.readOperation(operationId);
     const existing = state !== null && state.kind === "lane-progress"
@@ -397,7 +398,7 @@ Promise<HostedRequestAdmissionDecision> {
     assertHostedLaneAvailable(existing, input, claims);
     await input.confirmObservation?.();
     const logicalPass = claims === undefined ? inheritedCompletedPasses + (existing?.completedPasses ?? 0) + 1
-      : input.launchLogicalPass ?? allocateFreshReviewPass(claims).logicalPass;
+      : (launchLogicalPass ??= allocateFreshReviewPass(claims).logicalPass);
     const admittedReplay = admittedHostedReplay(existing, input, logicalPass);
     if (admittedReplay !== undefined) {
       const result = replayHostedRequestResult(input.request, admittedReplay);

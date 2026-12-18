@@ -83,8 +83,8 @@ export class HostedRequestOwnerIndex {
     return reservations;
   }
 
-  async read(repositoryId: string, request: HostedRequestEnvelope): Promise<HostedRequestOwnerIndexRecord | null> {
-    const digest = fingerprint(repositoryId, request);
+  async read(repositoryId: string, request: HostedRequestEnvelope, requestId?: CanonicalDigest): Promise<HostedRequestOwnerIndexRecord | null> {
+    const digest = requestId ?? fingerprint(repositoryId, request);
     const raw = await this.publisher.read(indexLocation, name(digest));
     if (raw === null) return null;
     const record = IndexRecordSchema.parse(JSON.parse(raw) as unknown);
@@ -100,13 +100,14 @@ export class HostedRequestOwnerIndex {
     repositoryId: string;
     workItem?: OwnerIdentity;
     request: HostedRequestEnvelope;
+    requestId?: CanonicalDigest;
     lineage: LaneSubjectLineage;
     logicalPass: number;
     completedPassesAtAdmission: number;
     oldAdmissionAbsent(existing: HostedRequestOwnerIndexRecord): Promise<boolean>;
     oldPassCompleted(existing: HostedRequestOwnerIndexRecord): Promise<boolean>;
   }): Promise<"reserved" | "existing" | "collision"> {
-    const digest = fingerprint(input.repositoryId, input.request);
+    const digest = input.requestId ?? fingerprint(input.repositoryId, input.request);
     const record = IndexRecordSchema.parse({
       schemaVersion: 1,
       semanticsVersion: "hosted-request-owner-index/v1",
@@ -129,6 +130,12 @@ export class HostedRequestOwnerIndex {
       }
       if (existing.operationId !== expectedOperationId(input.repositoryId, input.request, existing.lineage)) {
         throw new Error("Hosted request owner index does not match its keyed owner.");
+      }
+      if (input.requestId !== undefined) {
+        const sameRequest = existing.logicalPass === record.logicalPass && existing.operationId === record.operationId
+          && existing.workItem !== undefined && record.workItem !== undefined && sameOwner(existing.workItem, record.workItem)
+          && canonicalize(existing.lineage) === canonicalize(record.lineage);
+        return { kind: "keep", result: sameRequest ? "existing" as const : "collision" as const };
       }
       // An owned reservation replaces an entry written before the flip, which names no owner.
       if (record.workItem !== undefined && existing.workItem === undefined) {
@@ -154,10 +161,11 @@ export class HostedRequestOwnerIndex {
   async markAdmitted(input: {
     repositoryId: string;
     request: HostedRequestEnvelope;
+    requestId?: CanonicalDigest;
     lineage: LaneSubjectLineage;
     logicalPass: number;
   }): Promise<void> {
-    const digest = fingerprint(input.repositoryId, input.request);
+    const digest = input.requestId ?? fingerprint(input.repositoryId, input.request);
     const operationId = expectedOperationId(input.repositoryId, input.request, input.lineage);
     await this.publisher.update(indexLocation, name(digest), (raw) => {
       if (raw === null) throw new Error("Hosted request admission has no reserved owner index.");
