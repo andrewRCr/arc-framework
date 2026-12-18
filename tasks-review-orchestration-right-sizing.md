@@ -398,7 +398,7 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
           stop, resolve, status, publication, the checkpoint and both merges report accepted risk with the Owner's
           reason and pass count, that a later hosted finding is not taken in, and that another pass can be taken.
 
-### `[ ]` **3.3 An additional complete pass held by the change — D1.12**
+### `[x]` **3.3 An additional complete pass held by the change — D1.12**
 
 - _Goal:_ The Owner's choice of another complete pass is stored at the ask that takes it and held by the change across
   heads, so publication and the merge refuse past it until a complete pass concludes at the head then current or a
