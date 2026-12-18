@@ -529,50 +529,23 @@ Errand's close clears the unit's in-flight review state. The landing through the
               request succeeds, and a member-shaped request for the wrong vehicle is refused
 
     - `[ ]` **4.1.c A singleton's publication boundary without a Candidate**
-        - Build `test-first` (one behavior at a time):
-            - a singleton's integration boundary takes a new version beside its two: one content-discriminated contract,
-              built before the removals of Tasks 4.1.d to 4.1.g, naming the owner, head and readiness facts that replace
-              Candidate authority, read by status, the publication claim and its replay, the checkpoint, reopen and
-              recovery
-            - publication (`inspectPublication` and `readPublicationCandidate` in
-              `src/lib/work-unit/verbs/publish-store.ts`) and its claim (`integration-boundary/publication.ts`) take
-              the new version and read no Candidate; the boundary's write guard and the publication replay writer
-              accept it
-            - `arc review pre-publication` writes the new version's readiness for a singleton where it writes the
-              Candidate's today (`persistPrePublicationOutcome` in
-              `src/handlers/review-pre-publication-persistence.ts`), and publication claims it with nothing seeded
-            - the status projection (`subject-meta.ts`), which returns no boundary without a Candidate ID today, and
-              reopen's reader (`reopen-store.ts`) read the new version too
-            - one readiness derivation, shared by pre-publication, the claim, the store's write guard and the replay,
-              covers what closure and verification read: the launches, the stop, hold and confirmation decisions and
-              the selected evidence root included; a change to a decision alone or the root alone is tested
-            - publication's replay runs closure and the comparison again before it returns, never the earlier
-              boundary alone
-            - a head move or a racing evidence write still invalidates the publication claim
-            - a singleton's looks move here from the Candidate's lane lineage to the unit's head-bound lineage
-              (`resolveLineage` in `local-review-subject.ts`), with the boundary's new version, and its fixes' writes
-              move from the Candidate response path to the singleton binding; the launch, the stop, the hold and the
-              confirmation already name the unit (Task 2.3.a)
-            - a Shipped singleton's refresh of a stale publication (`e107a84629`) runs on the new version, tested
-              apart from a unit with a private delivery plan, which keeps its Candidate path
+        - A singleton's boundary takes version three (`integration-boundary/singleton.ts`), told apart by content: the
+          owner, the head and one readiness digest, at `review-pending`, `publication-ready` or `publication-claimed`.
+          Pre-publication writes it (`review-pre-publication-singleton.ts`); publication claims and replays it after
+          closure and the comparison; the store's write guard derives the same digest (`readiness.ts`) from the
+          launches, outcomes, evidence, its selected root, decisions and criteria passes; status, recovery and reopen
+          read it. Looks and fixes use the unit's head-bound lineage and binding. An older published or Shipped boundary
+          upgrades on a bare pre-publication, and a saved older replay stays until Task 4.2. `arc rename` refuses a unit
+          with a recorded boundary, as it refused one with a Candidate.
 
     - `[ ]` **4.1.d The checkpoint's refusals**
-        - Build `test-first` (one behavior at a time):
-            - `candidate-missing`, `candidate-record-moved`, `candidate-publication-stale` and
-              `candidate-publication-boundary-staged` go with the record for those vehicles
-            - `candidate-unexplained-delta` becomes the comparison, and `candidate-convergence-pending` the fix's
-              read and its checks
-            - the ready result and its rendered approval bind the head, the base, closure and verification where the
-              Candidate and its tail were, on the direct and the reconciled route; the handle keeps its contents and is
-              issued only after a last guard reads that evidence again, where the Candidate's version was; the
-              lifecycle, hosted, host-check and merge-method guards stay
-            - the Errand merge's `bounded-review-residual` (state `applicability-judgment-required`) becomes the
-              comparison, with no judgment asked, and its `review-applicability-fresh` refusals go, on a reconcile's
-              result too
-            - `hosted-reservation-pending` and `lifecycle-incomplete` stay, and the merge-time arms are unchanged
-            - the private plan's refresh and the staged-boundary commit stay, tested apart from active publication,
-              published resume and a Shipped singleton's refresh (Task 4.1.c), the staged commit on a real in-repo
-              store
+        - The checkpoint picks the vehicle first and reads no Candidate for a singleton on either route: closure answers
+          a moved head or an unread fix, and a stale or older boundary names pre-publication. Its ready result and
+          approval bind the head, the base, the credited look, the merge gate's tree and the closed Verification task,
+          and the handle, its contents unchanged, is issued only after the boundary's version and the readiness digest
+          are read again under the admission lock. Settlement composes from the responses to the looks the unit's
+          launches name. The Errand merge decides on closure and the comparison alone, its judgment and fresh-approval
+          results gone. A private plan's refresh and the in-repo staged commit are tested as they were.
 
     - `[ ]` **4.1.e A singleton's commands**
         - Build `test-first` (one behavior at a time):
