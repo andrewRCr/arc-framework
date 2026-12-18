@@ -5052,6 +5052,14 @@
 - _Approach:_ Find why the close's HEAD lock lands in a checkout other than the Errand's own (a locus lookup resolving to the wrong checkout, or a lock taken across checkouts), and lock only the Errand's checkout.
 - _Captured during:_ `ci-cross-platform-hardening` Task 4.5.e's commit
 
+### `[ ]` **Have `portability:verdict` name a whole-suite dispatch for what it is**
+- _Created:_ `2026-12-17`
+- _Id:_ `91ec0d21`
+
+- _Observation:_ `npm run -s portability:verdict -- 50097737815`, a `ci.yml` dispatch with the whole-suite portability pair ("Measure full portability" and "Check full portability" jobs), refuses: "Dispatch 50097737815 has no named-files reports. The dispatch predates the per-case report or lost it. Merge main and dispatch again with portability_files." The run is current and lost nothing; the script reads only `portability_files` reports, so its remedy sends the reader to merge `main` and re-dispatch for nothing.
+- _Approach:_ Refuse by the run's kind, saying the script reads only `portability_files` dispatches and that a whole-suite run's verdict is its "Check full portability" job summary; or read the whole-suite pair's reports too.
+- _Captured during:_ `ci-cross-platform-hardening` Phase 3–4 platform feedback
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
