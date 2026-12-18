@@ -5046,6 +5046,19 @@
   `.arc/system/arc-checks.yml`.
 - _Captured during:_ `review-orchestration-right-sizing`'s deferred-review batch (Phase 2's close, 2026-12-17).
 
+### `[ ]` **Compute the inbox CLI test's expected age by the local date, as the command does**
+- _Created:_ `2026-12-17`
+- _Id:_ `ca6058c8`
+
+- _Observation:_ `store-ref-inbox-cli.test.ts`'s "lists a work unit's inbound entries with their pending count and
+  oldest age" computes the expected age from the UTC date (`new Date().toISOString().slice(0, 10)`), while the command
+  counts by the local date, so on a runner in a US time zone it fails each evening once UTC has passed midnight: an
+  arc-offload run at 11:30 pm CT on 2026-12-17 returned 350 against an expected 351. Hosted CI runs in UTC and never
+  sees it.
+- _Approach:_ derive the expected age from the local calendar date, or pin the clock in the test.
+- _Files:_ `packages/arc-framework/__tests__/integration/store-ref-inbox-cli.test.ts`.
+- _Captured during:_ `review-orchestration-right-sizing`'s deferred-review batch (Task 3.5.b's checks, 2026-12-17).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
