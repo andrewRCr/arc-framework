@@ -319,7 +319,7 @@ async function writeHostedBoundary(bin: string, headSha: string, baseSha: string
     base: { ...pull.base, sha: completion?.nextTip ?? baseSha, ref: completion?.baseAfterReceipt ?? baseRef } };
   const receiptSeen = join(bin, "receipt-seen");
   const dispatched = join(bin, "dispatched");
-  await writeFile(join(bin, "gh"), `#!/usr/bin/env node
+  const host = `#!/usr/bin/env node
 const args = process.argv.slice(2);
 if (args[0] === "pr" && args[1] === "list") console.log(${JSON.stringify(JSON.stringify([candidate]))});
 else if (args[0] === "pr" && args[1] === "view" && args[2] === ${JSON.stringify(candidate.url)}) {
@@ -358,7 +358,13 @@ else if (args[1] === ${JSON.stringify(`${issue}?per_page=100`)}) {
 }
 `}
 else { console.error("Unexpected gh arguments:", ...args); process.exitCode = 1; }
-`, { mode: 0o755 });
+`;
+  await writeFile(join(bin, "gh"), host, { mode: 0o755 });
+  // windows runs no shebang script; the command shim it resolves from PATH runs the same script
+  if (process.platform === "win32") {
+    await writeFile(join(bin, "gh.cjs"), host);
+    await writeFile(join(bin, "gh.cmd"), `@"${process.execPath}" "%~dp0gh.cjs" %*\r\n`);
+  }
 }
 
 it("observes the remote base after the provider receipt", async () => {
