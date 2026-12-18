@@ -379,23 +379,16 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
   `notes-review-orchestration-right-sizing.md` § Held for the re-audit.
 
     - `[ ]` **3.2.a The command and its record**
-        - Build `test-first` (one behavior at a time):
-            - a new choice in `review/decision` holds the pair, the exact offer, the merge base observed for it, the
-              approved fix IDs it was given with, any withdrawals, any held pass it names, the head and pass count it
-              was given at, what it covers, and the Owner's reason as given
-            - given with fixes after publication, it records whether they change a shipped outcome or add a deferral,
-              as the ask answered
-            - it needs no open pull request, and is offered only at a head with one merge base that merges cleanly
-              into the observed tip
-            - it can be given in the ask that approves fixes, on an Errand too
-            - given with criteria fixes, it takes the head holding them from the launch that witnesses them (Task
-              2.3.c), never from the session
-            - a criteria-only fix approved with a stop and interrupted after its commit launches at the new head with
-              the earlier marks, which the stop accepts unconfirmed; closure is read before and after that launch
-            - it can be given at zero passes at any obligation level, `required` included; an Errand whose first
-              source cannot run takes it through the driver's stop check, which `resolveReviewPolicy` reaches before
-              source selection when no attempt exists, and no other route skips that review
-            - an attested failed run still blocks it at that head, and an exempt or switched-off review is unchanged
+        - `arc review stop` offers the stop and records the Owner's answer as one create-only `accepted-stop` choice
+          in `review/decision` (`decision/accepted-stop*.ts`, `runtime/review-stop-command.ts`). The offer binds the
+          owner generation, vehicle, branch, observed base tip and its one clean merge base, the head and pass count,
+          and the terms (fixes, withdrawals, a held pass); the answer adds what it covers and the reason verbatim and
+          any after-publication fix answers. Its pair keeps the offered base and takes its head from a performed
+          response or a criteria fix's witnessing launch. It releases review at zero passes through the driver; an
+          attested failure at its head still blocks, and exempt or switched-off review is unchanged. On a singleton and
+          a full Errand a hand-composed stop is refused with `arc review stop` as its remedy; a stack member keeps
+          today's stop, and a boundary saved under an older stop keeps its exact replay. Closure reads the stop at its
+          offered coordinates.
 
     - `[ ]` **3.2.b What it survives and what ends it**
         - Build `test-first` (one behavior at a time):
