@@ -2248,12 +2248,17 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   alone.
 - **Covered as written:** G1 (4.1.b), I4 (4.3.b), minor 2 (4.2.a, 4.4). § Proposed answers' answer for 4.1.f is
   supported. P4 T2 is settled at 4.2.c's entry. Each Phase 4 builder gets the re-check report.
-- **The Windows near-limit case** (`pre-publication-policy-replay`'s design-authority case, ref store). Measured alone
-  on the desktop's Windows side with the limit lifted: 26.6 s at the merge base `9882ddf83e`, 26.1 s at `4a30f834c5`,
-  against a 30 s limit; Linux takes 1.7 s at both. The branch adds about 13 Git calls and no `gh` call, with no
-  measurable cost, so it did not cause the two time-outs. The limit is unchanged here. Its home is asked of
-  project-manager.ARC (the Owner, 2026-12-18, 12:29 pm CT: "ask the PM if they agree; if so, yes - but note TSCH is
-  already in-flight/build; may or may not be able to absorb").
+- **The Windows near-limit case: no change here and nothing routed.** The two time-outs of
+  `pre-publication-policy-replay`'s design-authority case were different cases, and neither is the branch's. In hosted
+  run `50223867473` the in-repo case timed out (31.0 s; `main` takes 13.2 s) while both ref cases passed at about 22 s;
+  cases beside it in files this branch does not change slowed over the same stretch, so a slow runner is the suspected
+  cause. On the desktop's Windows side the ref case timed out. That one sits near its 30 s limit on either tree:
+  measured alone with the limit lifted, 26.6 s at the merge base `9882ddf83e` and 26.1 s at `4a30f834c5`; Linux takes
+  1.7 s at both. The branch adds about 13 Git calls and no `gh` call, with no measurable cost. project-manager.ARC,
+  asked on the Owner's word (2026-12-18, 12:29 pm CT), answered that `test-suite-contention-hardening` already sizes
+  every case's limit from `main`'s nightly samples with a Windows factor (its Task 5.5), this file's included, so it
+  needs no entry. The case stays tight on Windows until those limits land, and a time-out there in a later dispatch is
+  read against this.
 
 ## From the draft
 
