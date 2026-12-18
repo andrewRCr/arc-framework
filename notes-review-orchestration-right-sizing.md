@@ -1902,11 +1902,11 @@ Phase 2 builds out of its listed order where a task needs a later one's record; 
   commit that changes review or landing behavior, and before Phase 2's push.
 - **Phase 2's close (2026-12-17, 8:00 pm CT).** A whole `test:unit` run before the push found two inventory tests that
   read source as text, which no changed-file selection reaches, failing since Tasks 2.3.b and 2.5.a: fixed in
-  `f466e15a05` and `5232b8b212`, captured as inbox entry `4aac5d71`. Pushed `dd8c2e5fbb..0fc70063ba`; its
-  `arc check pre-push` passed 9 checks, reused 9 and did not select 2 (`lint:md:underwrap`,
-  `test:retirement-release`). The Windows and macOS dispatch (`portability_files`, run `50205788667`) took 240 files: `vitest list --changed`
-  selected 2,122 of about 3,100, so it names the phase's changed test files, the tests of its changed modules and the
-  tests importing its changed helpers and fixtures, leaving the whole suite to `main`'s nightly run.
+  `f466e15a05` and `5232b8b212`, captured as inbox entry `4aac5d71`. Pushed `dd8c2e5fbb..0fc70063ba`; its `arc check
+  pre-push` passed 9 checks, reused 9 and did not select 2 (`lint:md:underwrap`, `test:retirement-release`). The Windows
+  and macOS dispatch (`portability_files`, run `50205788667`) took 240 files: `vitest list --changed` selected 2,122 of
+  about 3,100, so it names the phase's changed test files, the tests of its changed modules and the tests importing its
+  changed helpers and fixtures, leaving the whole suite to `main`'s nightly run.
 - **Phase 3's lanes.** 3.1.a and 3.5.a build in parallel from `0fc70063ba`; 3.5.a keeps to the local-read readers.
 
 #### Asks built after the facts they show (2026-12-17)
