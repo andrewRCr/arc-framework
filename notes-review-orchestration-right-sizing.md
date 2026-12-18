@@ -2290,7 +2290,7 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   holds. Before that, macOS finished 90 files with two failing cases and Windows 23 files with 94, most of them failing
   in `main`'s nightly too (`50019012247`, `50264924094`) or new cases at their limits. The second ran the files that had
   not run, less 25 already failing on `main`'s Windows nightly: macOS passed all of them. On Windows both attempts
-  failed only on the 30 s limit, 12 cases both times: 11 in `pre-publication-delta` and one in
+  failed only on the 30 s limit, 13 cases both times: 12 in `pre-publication-delta` and one in
   `store-lifecycle-consumers-differential`. `main`'s nightly takes 18 to 31 s for the same cases. The verdict script
   calls ten the branch's because they passed on `main`; the count of Git processes does not support that. Over those two
   files and `respond-errand-context` the branch starts 16,074 against the merge base's 16,317, and each case that failed
