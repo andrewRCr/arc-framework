@@ -2321,6 +2321,16 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   the author's notes or a review it was not assigned. `queue.ARC` tells this session when it merges: merge `main` then,
   before 5.2 is built, and re-read 5.2.a and 5.2.b against it. 4c adds a command that renders planning and verification
   reports, registered in `src/cli.ts`'s `reviewCmd` block, apart from this unit's lines.
+- **A rename after pre-publication, fixed in the combined 4.1.c and 4.1.d commit.** `arc rename` refused a unit once a
+  Candidate was stored. A singleton has none now, so the rename would have passed and left a boundary naming the former
+  slug, which no command can read. `checkRenamePublication` refuses on a recorded boundary too, whatever its version:
+  today's refusal kept, no new rule. The in-repo command already checked both records.
+- **Task 4.1.b's refusal does not cover the in-repo store.** That store keeps its Candidate (§ Non-Goals, State kept on
+  the branch), so its checkpoint still needs `arc attest` and the selections, and refusing either would strand it. The
+  same holds for 4.1.e and 4.1.f. No task text changes.
+- **Tasks 4.1.b, 4.1.e and 4.1.f are one build run with a snapshot each,** committed one by one. 4.1.f also ends an
+  off-branch Errand's older carry proof (`readLegacyCarryProof`), which D1.15 replaces with the comparison. 4.1.g
+  follows as a run of its own, since it tests what the three leave.
 
 #### A2 — the landing asks show no disclosure line (2026-12-18)
 
