@@ -1,6 +1,6 @@
 /** Exercise raised package claims against committed ARC installations. */
 
-import { chmod, rename } from "node:fs/promises";
+import { rename } from "node:fs/promises";
 import { expect, it, onTestFinished } from "vitest";
 
 import { runReconfigure } from "../../src/commands/reconfigure.js";
@@ -8,8 +8,9 @@ import { buildUpdateSummary, runUpdate, type UpdateOptions } from "../../src/com
 import { literalClaims } from "../helpers/claims-table.js";
 import {
   cleanupTempDir, commitAll, createTemplateDir, createTempRepo, dirname, join, makeIOContext, manifestPath, mkdir, pristineStorePath,
-  readFile, readManifestFile, readPristineStore, rm, setupInitialState, sha256, stat, writeFile,
+  readFile, readManifestFile, readPristineStore, rm, setupInitialState, sha256, writeFile,
 } from "../helpers/integration.js";
+import { denyRead } from "../helpers/deny-read.js";
 import type { Classification } from "../../src/lib/types.js";
 
 const outputPath = "reference/example.md";
@@ -166,17 +167,17 @@ async function expectReadRefusal(options: UpdateOptions, errno: string) {
   expect(await readState()).toEqual(before);
 }
 
-it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+// a mode does not deny root its reads
+it.skipIf(process.getuid?.() === 0)(
   "refuses an unreadable raised copy and completes once access is restored",
   async () => {
     const { options, copyPath } = await readFailureFixture();
     await commitAll(options.cwd);
-    const originalMode = (await stat(copyPath)).mode & 0o777;
-    await chmod(copyPath, 0o000);
+    const restore = await denyRead(copyPath);
     try {
-      await expectReadRefusal(options, "EACCES");
+      await expectReadRefusal(options, process.platform === "win32" ? "EPERM" : "EACCES");
     } finally {
-      await chmod(copyPath, originalMode);
+      await restore();
     }
     expect(await readFile(copyPath, "utf-8")).toBe(installedRender);
 

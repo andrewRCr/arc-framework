@@ -1,4 +1,4 @@
-import { chmod, mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -25,6 +25,7 @@ import {
 } from "../fixtures/delivery-plan.js";
 import { deliveryStateFixture } from "../fixtures/delivery-state.js";
 import { cleanupTempDir, createTempRepo, makeCommit, makeGitExec } from "../helpers/integration.js";
+import { denyRead } from "../helpers/deny-read.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import type { Store } from "../../src/lib/store/contract.js";
 
@@ -404,12 +405,12 @@ describe("repository delivery member lookup", () => {
     const unreadable = await repository();
     await publishPlan(unreadable.cwd, plan);
     await publish(unreadable.cwd, deliveryStateFixture(plan));
-    await chmod(stateDirectory(unreadable.cwd), 0o000);
+    const restoreUnreadable = await denyRead(stateDirectory(unreadable.cwd));
     try {
       await expect(unreadable.lookup.resolveMemberByIdentity(identity))
         .resolves.toEqual({ status: "unavailable" });
     } finally {
-      await chmod(stateDirectory(unreadable.cwd), 0o700);
+      await restoreUnreadable();
     }
 
     const bare = await mkdtemp(join(tmpdir(), "arc-review-delivery-identity-bare-"));
@@ -613,23 +614,23 @@ describe("repository delivery member lookup", () => {
   it("reports an unreadable state directory as unavailable", async () => {
     const { cwd, lookup } = await repository();
     await publish(cwd, state());
-    await chmod(stateDirectory(cwd), 0o000);
+    const restoreState = await denyRead(stateDirectory(cwd));
     try {
       await expect(lookup.resolveMemberByHead(FIRST_HEAD)).resolves.toEqual({ status: "unavailable" });
     } finally {
-      await chmod(stateDirectory(cwd), 0o700);
+      await restoreState();
     }
 
     const reservation = await repository();
     const plan = deliveryPlanFixture();
     await publishPlan(reservation.cwd, plan);
     await publish(reservation.cwd, deliveryStateFixture(plan));
-    await chmod(stateDirectory(reservation.cwd), 0o000);
+    const restoreReservation = await denyRead(stateDirectory(reservation.cwd));
     try {
       await expect(reservation.lookup.resolveReservationRecords(plan.workUnitId, authority))
         .resolves.toEqual({ status: "unavailable" });
     } finally {
-      await chmod(stateDirectory(reservation.cwd), 0o700);
+      await restoreReservation();
     }
   });
 
