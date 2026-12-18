@@ -1,5 +1,6 @@
 /** a command's store handle goes on after a pull only when the capture taken after it shows the ended session's state */
 import { expect, it } from "vitest";
+import type { StoreHandle } from "../../../../src/lib/store/create.js";
 import { createCommandStore, type CommandReadSession } from "../../../../src/lib/store/handle-sessions.js";
 import type { Store } from "../../../../src/lib/store/index.js";
 import { consumePull, pullHistoryForRetry } from "../../../../src/lib/store/pull-consumption.js";
@@ -15,18 +16,19 @@ const moved: StoreMovedRefusal = { code: "store-moved", class: "recoverable", st
   condition: "The store state moved while the command was running.", remedy: { text: "Run the command again." } };
 
 /** a session over the live store with controlled outcomes at the capture boundary */
-async function commandStore(options: { recapture: "fails" | "matches" | "moves"; pull?: Store["pull"] }) {
+async function commandStore(options: { recapture: "fails" | "matches" | "moves"; pull?: Store["pull"];
+  maintain?: Store["maintain"]; close?: () => Promise<void> }) {
   const h = createLifecycleHarness();
   const meta = await h.seedMeta("current");
   const live: Store = { capabilities: h.store.capabilities, read: input => h.store.read(input),
     write: input => h.store.write(input), list: input => h.store.list(input), batch: input => h.store.batch(input),
     version: () => h.store.version(), history: input => h.store.history(input), changes: input => h.store.changes(input),
-    lookup: input => h.store.lookup(input), push: input => h.store.push(input), maintain: () => h.store.maintain(),
+    lookup: input => h.store.lookup(input), push: input => h.store.push(input), maintain: options.maintain ?? (() => h.store.maintain()),
     pull: options.pull ?? (input => h.store.pull(input)) };
   const openSession = async (prior?: CommandReadSession): Promise<CommandReadSession> => {
     if (prior && options.recapture === "fails") throw tipListing;
     if (prior && options.recapture === "moves") throw new StoreRefusalError(moved, true);
-    return { store: live, close: async () => {}, checkLocation: async () => {}, wrapExec: exec => exec,
+    return { store: live, close: options.close ?? (async () => {}), checkLocation: async () => {}, wrapExec: exec => exec,
       location: { commonDir: "/repository/.git", gitDir: null }, tipsWithHistory: new Map() };
   };
   const handle = createCommandStore(live, openSession);
@@ -101,4 +103,23 @@ it("leaves out the notice already written by a history retry on the handle's sto
   await expect(handle.close()).resolves.toBeUndefined();
   const unwritten = handle.unwrittenPulls().flatMap(pull => consumePull(pull).notices);
   expect([...written, ...unwritten]).toEqual([renderedNotice]);
+});
+
+const handleChanges = {
+  "store maintenance": (handle: StoreHandle) => handle.store.maintain(),
+  "sync maintenance": (handle: StoreHandle) => handle.sync.maintain(),
+  "store pull": (handle: StoreHandle) => handle.store.pull(),
+  "sync pull": (handle: StoreHandle) => handle.sync.pull(),
+};
+
+it.each(Object.keys(handleChanges) as (keyof typeof handleChanges)[])("closes the ended session's reader before %s starts", async name => {
+  const events: string[] = [];
+  const close = async () => { await new Promise(resolve => setTimeout(resolve, 5)); events.push("reader closed"); };
+  const maintain: Store["maintain"] = async () => { events.push("operation"); return { status: "ok", result: { measurements: null } }; };
+  const pull: Store["pull"] = async input => { events.push("operation"); return appliedPull(input); };
+  const { handle, meta } = await commandStore({ recapture: "matches", pull, maintain, close });
+  lifecycleSuccess(await handle.store.read({ reference: meta.reference }));
+  await handleChanges[name](handle);
+  expect(events).toEqual(["reader closed", "operation"]);
+  await expect(handle.close()).resolves.toBeUndefined();
 });

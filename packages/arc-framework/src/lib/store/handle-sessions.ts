@@ -34,7 +34,7 @@ export function createCommandStore(live: Store, openSession?: OpenSession): Stor
   const sessions = new CommandStoreSessions(live, openSession);
   const wrapSync = (sync: StoreSyncPort): StoreSyncPort => ({
     pull: refs => sessions.change(() => sync.pull(refs), result => result),
-    maintain: () => sync.maintain(),
+    maintain: () => sessions.change(() => sync.maintain()),
     historyRefs: refusal => sync.historyRefs(refusal),
   });
   return {
@@ -50,7 +50,7 @@ export function createCommandStore(live: Store, openSession?: OpenSession): Stor
       batch: input => sessions.storeChange(() => live.batch(input)),
       pull: input => sessions.storeChange(() => live.pull(input), result =>
         result.status === "ok" ? projectPull(result.result) : undefined),
-      maintain: () => live.maintain(),
+      maintain: () => sessions.storeChange(() => live.maintain()),
       push: () => { throw new Error("The store handle cannot push."); },
     },
     close: () => sessions.close(),
@@ -123,6 +123,8 @@ class CommandStoreSessions {
 
     const ready = this.barrier.then(() => this.endBeforeChange(ended));
     const result = ready.then(async () => {
+      // the live store drains its own readers before maintenance, so the ended session's reader must exit first
+      await settled(cleanup);
       const value = await operation();
       const applied = pull?.(value);
       if (applied !== undefined) this.pulls.push(applied);
