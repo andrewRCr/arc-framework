@@ -509,7 +509,7 @@ Errand's close clears the unit's in-flight review state. The landing through the
 - _Note:_ Holds a proposed answer to check against the code before building on it:
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
 
-    - `[ ]` **4.1.a Inventory the Candidate-naming tests**
+    - `[x]` **4.1.a Inventory the Candidate-naming tests**
         - 352 test files and fixtures name Candidate state at `4a30f834c5`. 106 hold singleton or Errand cases, 90
           mainly and 16 in part; 57 test a stack member or a private delivery plan, 36 the record's own modules, and
           163 name it in passing. Six test shared projections that name no vehicle, and the task that reaches each
