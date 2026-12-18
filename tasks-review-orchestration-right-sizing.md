@@ -246,7 +246,7 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
           local review names its request and the attest and cancel exits. The unrelated-base remedy moved to
           `src/scripts/integration/spine-refusal.ts`.
 
-    - `[ ]` **2.5.b The completion's observation**
+    - `[x]` **2.5.b The completion's observation**
         - After the receipt, `arc review hosted await` reads the pull request's live head and base and the base's
           remote-tracking tip under the lane owner's admission lock, and checks them with `completeHostedReview`
           against the admitted request its launch holds (`hosted-completion-observation.ts`). The observations are
