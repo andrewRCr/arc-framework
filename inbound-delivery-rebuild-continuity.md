@@ -469,3 +469,23 @@
   (Owner, 2026-12-15, 3:21 pm CT), checked by `project-manager.ARC`. Fold it into `7e76ab20` when the unit takes it up.
 - _Captured during:_ `frontline-lane-removal`'s pre-publication standard review
 
+### `[ ]` **Resolve an archived unit's delivery plan by its UID when a live unit has reused its name**
+- _Shapes:_ `§ Stored formats, the authoring unit's generation on delivery plans and authoring maps; criterion 27`
+- _Created:_ `2026-12-18`
+- _Id:_ `63677e36`
+
+- _Observation:_ the same defect as entry `64e10f25`, reached another way, with no rename. A slug is free again once its
+  holder is archived (`checkCreationAdmission`), which under `archive.cadence: with-integration` is before that unit's
+  pull request merges. If a live unit reuses the name and authors a private delivery plan, the archived unit reads as
+  having that plan. Reproduced on 2026-12-18 with a temporary integration case, since removed: a checkout marked for a
+  completed unit with no plan, beside a live namesake with a private one. `arc candidate applicability resolve` from
+  that checkout reached a Candidate read that a unit with no plan never makes.
+- _Approach:_ match the UID at one more lookup. `readSingletonPublicationOwner`
+  (`src/scripts/review-gate/runtime/singleton-publication.ts`, from commit `9ad3cf837b` on
+  `feat/review-orchestration-right-sizing`, not yet on `main`) reads the exact archived owner, then finds its plan by
+  slug alone through `RepositoryDeliveryMemberLookup.resolveReservationRecords`. Local review, pre-publication,
+  publication and the integration checkpoint choose the Candidate route or the head-bound one by its answer, and the
+  selection command will too. That unit adds no rule, stored field or test for this case.
+- _Captured during:_ Task 4.1.b of `review-orchestration-right-sizing` (the Owner, 2026-12-18, 5:00 pm CT: covered by
+  `64e10f25`, not "Won't fix").
+
