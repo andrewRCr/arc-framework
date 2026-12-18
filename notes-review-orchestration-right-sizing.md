@@ -1924,6 +1924,12 @@ Phase 2 builds out of its listed order where a task needs a later one's record; 
   replays it without dispatching. `stale-target` is written only where today's transition can. If the head returns to
   that exact commit the look is current again and keeps closure open, which fails closed; a retirement record would add
   a stored field beyond D1.16's table. Reported at Task 3.6's review.
+- **A head back at a look's commit makes the look current again.** 3.1.a's third run stopped on a local receipt whose
+  last check saw another head, replayed once the head is back at its commit. D1.12's resume rule confirms it there, so
+  it is credited for the tree it read; the phase audit's G5 asked for the retirement to survive, and it was left to the
+  build at low likelihood. One rule now covers every such case, the ambiguous hosted look and a reservation with no lane
+  admission included: no record of an observed move is stored, which would be a field beyond D1.16's table. Reported at
+  Task 3.6's review.
 - **A host action's exactness stays as built.** 3.5.a's first run stopped on the brief, which named settlement among
   the host actions needing the branch's live head: settlement checks the pull request's reported head, with local
   ancestry for registration lag (`hosted/settle.ts`). The task asks only that a head accepted locally confers no host
