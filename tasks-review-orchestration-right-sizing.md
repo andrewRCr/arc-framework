@@ -417,13 +417,13 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
   chain, and after a stop retired a pending hosted request, only a review reported at or after the new request concludes
   it. The basis rule is in the notes.
 
-### `[ ]` **3.4 Criteria marks across a fix, a moved head and an amended design — D1.2, D1.13**
+### `[x]` **3.4 Criteria marks across a fix, a moved head and an amended design — D1.2, D1.13**
 
 - _Goal:_ The author re-marks every criterion, each a mark, one evidence pointer and any named deviation, exactly where
   the design calls for it, each re-marking witnessed by a new launch, and an amended design part at a fixed head voids
   exactly the marks and criteria-read results that read its old text.
 
-    - `[ ]` **3.4.a Re-marking at a moved head**
+    - `[x]` **3.4.a Re-marking at a moved head**
         - A launch at a moved head returns and records how the marks stand (`criteriaMarking`), every criterion or
           none: where the comparison carries and no fix's read runs, the marks carry and the gates run at the new head;
           a read of the difference, local or hosted, or a criteria-only fix's bounded read under a code carry binds the
