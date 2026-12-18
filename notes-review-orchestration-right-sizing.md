@@ -1925,6 +1925,11 @@ Phase 2 builds out of its listed order where a task needs a later one's record; 
   with the next case reading the stalled one's state. That case failed twice, so it goes to the Owner at Task 3.6's
   review, with the limit unchanged.
 - **Phase 3's lanes.** 3.1.a and 3.5.a build in parallel from `0fc70063ba`; 3.5.a keeps to the local-read readers.
+- **3.1.a's patch merged by hand.** Built from the tree before 3.4.b and 3.5.b, its patch conflicted in two test files
+  only: `review-hosted-admission.e2e` (3.4.b added `recordAdversarial` beside 3.1.a's widened `prepareLocal`) and
+  `review-launch.test.ts` (3.4.b's helpers and 3.1.a's closure helper inserted at one line). Each was two insertions at
+  one spot, kept as a union, instead of a two-hour rebuild from the new head; the full unit, e2e and integration tiers
+  run on the merged tree before its commit. Lanes 3.1.b and 3.2.a start from that merged tree.
 - **3.1.a builds the local result's confirmation.** Closure retires a local result whose head moved before its last
   head check and keeps one confirmed at its head (D1.7), but today the last check (`confirmTarget` after
   `publishAttestReceipt`) changes only the command's result, so after a move both histories store the same receipt and
