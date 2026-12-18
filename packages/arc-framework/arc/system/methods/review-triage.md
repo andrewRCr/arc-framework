@@ -80,20 +80,34 @@ Disposition records the approved action:
 - `reject` — leave the target unchanged because the finding is invalid, conflicts with governing standards, or is
   real but not worth fixing.
 
-Before proposing a valid finding's disposition, weigh how likely its case is in real use, how bad it would be where it
-would really land, whether it is worse than before the change, and what the fix adds. Then recommend one response:
+Before proposing a valid finding's disposition, name its trigger, what must happen in real use for the case to occur,
+and class it:
 
-- **fix** — a `fix` that handles the case.
-- **fix smaller** — a `fix` that stops with a clear error, or removes what makes the case possible, instead of
-  handling it.
-- **accept** — a `reject` for a finding that is real and not worth fixing. Its `recommendation` starts `Accept:` and
-  names the case, its likelihood, and the loss; it makes no capture.
-- **defer** — a `defer` for a finding worth doing that is not this change's, naming its home.
+- **seen** — it happened, or stored data already holds the shape.
+- **normal use** — ordinary use reaches it.
+- **unusual** — it needs one hand edit, odd configuration, or crash at a bad moment.
+- **contrived** — it needs another process acting inside one command's window, an input shape the project's own code
+  never writes and no stored data holds, or several unusual conditions at once.
 
-Real severe harm — lost work, wrong authority, a silently wrong result — is never accepted for being rare. A finding
-worth doing is never rejected for being outside the change, and a minor finding worth fixing is fixed in the change,
-not deferred. Accepting never drops behavior the work's purpose names, and a shorter review is never the reason. When
-unsure, say so and recommend the fix.
+When a trigger fits more than one class, take the first that fits. Then weigh how bad it would be where it would really
+land, whether it is worse than before the change, and what the fix adds, and recommend one response:
+
+- **fix** — a `fix` that handles the case. Recommend it for a seen or normal-use trigger.
+- **fix smaller** — a `fix` that refuses the case with a clear error and its remedy, or removes what makes the case
+  possible, instead of handling it. For an unusual trigger, recommend it or won't fix, unless the full fix is a line or
+  two.
+- **won't fix** — a `reject` for a finding that is real and not worth fixing. Its `recommendation` starts `Won't fix:`
+  and names the case, its likelihood, and the loss; it makes no capture. Recommend it for a contrived trigger.
+- **defer** — a `defer` for a finding outside the change, naming its home: the design unit that owns it, or else an
+  inbox. A finding outside the change gets won't fix only where it would get won't fix inside it.
+
+Only severe harm overrides an unusual or contrived trigger: lost saved work or commits, a durable record silently wrong,
+or authority passing to someone who did not already have it, which a process that can already write the checkout never
+gains. For such harm, recommend the smallest fix that fails closed. A fix that adds a rule, state, or guard layer needs
+a seen or normal-use trigger, severe harm, or behavior the work's purpose names. A minor finding in the change worth
+fixing is fixed in it, not deferred. A won't fix never drops behavior the work's purpose names, and a shorter review is
+never the reason. When unsure of an unusual or contrived trigger, say what is uncertain and recommend won't fix;
+otherwise, when unsure, say so and recommend the fix.
 
 `reportedNit` and `verifiedNit` are legal only with their respective `minor` grades. Neither is a severity or a
 disposition. A verified nit is always record-only. Other verified minor findings follow `minorGating: blocking |
@@ -129,7 +143,7 @@ Author each finding's narrative so the report stands without the raw review:
 
 - `title` — the issue in a phrase; it names the finding in the decision table and heads its section.
 - `issue` — the reviewer's claim in plain words, before any judgment of it: what is wrong and why it matters.
-- `recommendation` — the proposed action and its boundaries.
+- `recommendation` — the proposed action and its boundaries, and for a valid finding its trigger and class.
 - `rationale` — how the finding was verified: the source check, probe, or search behind the verdict.
 - `openQuestions` — what remains for the approver, when anything does.
 

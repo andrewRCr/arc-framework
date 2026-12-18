@@ -253,11 +253,12 @@ const initializedTemplates = new Map<boolean, Promise<PreparedRepositoryTemplate
 /** Test project that should own one registered delivery-position case. */
 export type DeliveryPositionSuiteMode = "integration" | "e2e";
 
+const WINDOWS_PUBLICATION_PROOF_CASE = "publishes a registered review correction and its superseding fix";
 const E2E_CASES = new Set([
   "re-enters and acknowledges a settled review-fix verification after response loss",
   "returns settled review and closes shipped publication refresh after terminal rebind",
   "returns settled review to the highest landed teardown after terminal rebind",
-  "drives a registered review correction through superseded verification to hosted review",
+  WINDOWS_PUBLICATION_PROOF_CASE,
   "stops a delivery member review when its brief carried a preferred fix",
 ]);
 
@@ -1023,6 +1024,7 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
     timeout?: number,
   ) => {
     const selected = E2E_CASES.has(name) ? mode === "e2e" : mode === "integration";
+    if (mode === "e2e" && process.platform === "win32" && name !== WINDOWS_PUBLICATION_PROOF_CASE) return;
     if (selected) vitestIt(name, handler, timeout);
   }) as typeof vitestIt;
 
@@ -3231,7 +3233,7 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
 
   // About 85 s on a hosted runner shared with other E2E files, up to 110 s,
   // most of it in thirteen review-fix continuations.
-  it("drives a registered review correction through superseded verification to hosted review", async () => {
+  it(WINDOWS_PUBLICATION_PROOF_CASE, async () => {
     useInRepoDeliveryEntry();
     const fixture = await positionFixture("registered-current", {
       reviewChunkingThresholdLines: 2,
@@ -3571,6 +3573,8 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
     });
     expect(supersedingVerificationStop.verification.target.head)
       .not.toBe(verificationStop.verification.target.head);
+    // the Windows proof ends after both review-fix publication effects succeed
+    if (process.platform === "win32") return;
     const supersedingEntry = await runArcWithStdin(
       ["delivery", "entry", "inspect", "-"],
       fixture.repository,

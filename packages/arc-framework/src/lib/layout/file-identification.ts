@@ -1,5 +1,5 @@
 /** Invert file addresses without assigning directory paths a fabricated owner. */
-import { identifyWorkUnitArtifactPath, identifyWorkUnitFileAddress, type ActiveLayoutContext } from "./identification.js";
+import { identifyCompletedErrandPath, identifyWorkUnitArtifactPath, identifyWorkUnitFileAddress, type ActiveLayoutContext } from "./identification.js";
 import { ArcLayoutAddressSchema, type ArcLayoutAddress } from "./schema.js";
 import { inFlightItemOfGroup, resolveArcPath } from "./projection.js";
 /** Caller-established work-item ownership and the checkout's own active coordinates. */
@@ -18,7 +18,9 @@ export function identifyArcFileAddress(path: string, context: FileAddressContext
   if (container !== null) return identifyWorkUnitFileAddress(path, container);
   const artifact = identifyWorkUnitArtifactPath(path, active);
   if (artifact !== null) return { kind: "work-unit-artifact", ...artifact };
-  const guesses = [...internalFiles(path), ...userFiles(path), ...cohortFiles(path), ...completedErrands(path)];
+  const errand = identifyCompletedErrandPath(path);
+  if (errand !== null) return errand;
+  const guesses = [...internalFiles(path), ...userFiles(path), ...cohortFiles(path)];
   if (path === ".arc/backlog/INBOX.PROJECT.md") guesses.push({ kind: "inbox", scope: { kind: "project" } });
   if (path === ".arc/backlog/ROADMAP.md") guesses.push({ kind: "project-document", document: "roadmap" });
   for (const guess of guesses) {
@@ -53,10 +55,6 @@ function activeContainer(path: string, active?: ActiveLayoutContext): Extract<Ar
   return null;
 }
 
-function completedErrands(path: string): unknown[] {
-  const match = /^\.arc\/completed\/([^/]+)\/errand-([^/]+)\.md$/u.exec(path);
-  return match === null ? [] : [{ kind: "errand-description", slug: match[2], placement: { kind: "completed", quarter: match[1] } }];
-}
 function internalFiles(path: string): unknown[] {
   const guesses: unknown[] = [];
   const boundary = /^\.arc\/system\/\.internal\/candidates\/(.+)\.boundary\.json$/u.exec(path);

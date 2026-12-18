@@ -1,5 +1,5 @@
 /** Validate the semantic address of an indexed capsule without rebinding its exact owner generation. */
-import { identifyArcFileAddress, identifyWorkUnitArtifactPath } from "../../layout/index.js";
+import { identifyArcFileAddress, identifyWorkUnitArtifactPath, isLegacyCompletedErrandPath } from "../../layout/index.js";
 import { sameOwner, type RecordReference } from "../identity.js";
 import { classifyStoreAddress, type ClassifiedStoreTarget } from "../target-classification.js";
 import type { ProjectionAdmission } from "../projection-admission.js";
@@ -7,6 +7,9 @@ import { projectionCandidateContainers } from "./container-ownership.js";
 
 /** Require a projected kind/key while permitting stale public-name hints on exact indexed UIDs. */
 export function matchesIndexedProjectionAddress(local: ProjectionAdmission["local"], reference: RecordReference): boolean {
+  // Only an existing exact index basis can carry an edit from the old layout through migration.
+  if (reference.kind === "work-item/description" && reference.owner.type === "work-item"
+    && isLegacyCompletedErrandPath(local.path, reference.owner.name)) return true;
   const direct = identifyArcFileAddress(local.path, { active: { claim: local.claim, layoutActive: local.layoutActive } });
   const artifact = identifyWorkUnitArtifactPath(local.path, { claim: local.claim, layoutActive: local.layoutActive });
   const hinted = reference.owner.type === "work-item" ? identifyArcFileAddress(local.path,

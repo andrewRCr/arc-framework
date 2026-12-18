@@ -1,13 +1,13 @@
 /**
- * Resolver wrapper for the release-mode keys.
+ * resolver wrapper for the release-mode keys.
  *
- * Composes {@link readConfigSettings} (yaml-only) with per-key
+ * composes {@link readConfigSettings} (yaml-only) with per-key
  * {@link resolveGitConfigOverride} calls so callers needing the resolved
- * surface read a single function. Each release-mode key returns a
+ * surface read a single function. each release-mode key returns a
  * `{ value, source }` pair so diagnostic surfaces (orchestrator `--json`
  * envelope, audit logs) carry provenance alongside the value.
  *
- * **Key surface.** Four per-developer-only keys with `git config arc.* →
+ * **key surface.** four per-developer-only keys with `git config arc.* →
  * default` precedence — autonomy / interaction-cadence preferences and the
  * release-wrappers opt-in flag are personal-by-design:
  *
@@ -16,15 +16,15 @@
  * - `arc.syncInterlock`
  * - `arc.releaseOptedIn`
  *
- * Each per-key resolver passes its git-config validator to
- * {@link resolveGitConfigOverride}. The YAML reader supplies the
+ * each per-key resolver passes its git-config validator to
+ * {@link resolveGitConfigOverride}. the YAML reader supplies the
  * separate agent-consumable settings.
  *
- * **Spawn cost.** Four `git config --get` calls fire concurrently via
+ * **spawn cost.** four `git config --get` calls fire concurrently via
  * `Promise.all`, alongside the yaml read — roughly one round-trip latency.
- * Add caching only if profiling shows it.
+ * add caching only if profiling shows it.
  *
- * **Direct primitive access.** Constants and type guards are exported so
+ * **direct primitive access.** constants and type guards are exported so
  * downstream consumers (interlock-release wrappers per
  * `plan-interlock-release-wrappers.md`) can call
  * {@link resolveGitConfigOverride} per key without going through the
@@ -41,10 +41,10 @@ import { readConfigSettings } from "./status-reader.js";
 import type { ConfigSettings } from "./schema.js";
 import type { GitExec } from "../git/index.js";
 
-// --- Per-key constants and type guards ---
+// --- per-key constants and type guards ---
 
 /**
- * Valid commit-interlock policy values. Permissiveness ladder (ascending):
+ * valid commit-interlock policy values. permissiveness ladder (ascending):
  * `manual` (no agent autofire) < `on-task-approval` (agent fires on approved
  * task work) < `on-workflow` (agent fires on any workflow-mediated event,
  * including ceremony commits).
@@ -64,7 +64,7 @@ function isCommitInterlock(value: string): value is CommitInterlock {
 }
 
 /**
- * Valid push-interlock policy values. Permissiveness ladder (ascending):
+ * valid push-interlock policy values. permissiveness ladder (ascending):
  * `manual` (no agent autofire) < `on-sync` (agent fires push leg from sync) <
  * `on-workflow` (agent fires push from any workflow-mediated path, including
  * ceremony pushes via `arc release push`).
@@ -84,10 +84,10 @@ function isPushInterlock(value: string): value is PushInterlock {
 }
 
 /**
- * Valid sync-interlock policy values. Permissiveness ladder (ascending):
+ * valid sync-interlock policy values. permissiveness ladder (ascending):
  * `manual` (no agent autofire) < `on-handoff` (agent fires sync at handoff) <
  * `on-workflow` (agent fires sync at handoff or any other workflow-mediated
- * event). Today `on-workflow` is behaviorally equivalent to `on-handoff` (no
+ * event). today `on-workflow` is behaviorally equivalent to `on-handoff` (no
  * other workflow fires sync); reserved for forward-compatibility with future
  * workflows that need to fire sync.
  */
@@ -106,7 +106,7 @@ function isSyncInterlock(value: string): value is SyncInterlock {
 }
 
 /**
- * Valid release-wrappers opt-in flag values. String-typed for resolver
+ * valid release-wrappers opt-in flag values. string-typed for resolver
  * consistency with the other release-mode keys; consumers convert to
  * boolean (`value === "true"`) at the application boundary.
  */
@@ -120,11 +120,11 @@ function isReleaseOptedIn(value: string): value is ReleaseOptedIn {
   return (RELEASE_OPTED_IN_VALUES as readonly string[]).includes(value);
 }
 
-// --- Per-key resolver helpers ---
+// --- per-key resolver helpers ---
 
 /**
- * Shared options for the per-key resolver helpers — covers the I/O surface
- * each helper threads into `resolveGitConfigOverride`.
+ * shared options for the per-key resolver helpers — covers the I/O surface
+ * each helper threads into `resolveGitConfigOverride`
  */
 export interface ResolveSingleKeyOptions {
   exec: GitExec;
@@ -132,7 +132,7 @@ export interface ResolveSingleKeyOptions {
   warn?: (message: string) => void;
 }
 
-/** Resolve `arc.commitInterlock` → default. */
+/** resolve `arc.commitInterlock` → default */
 export async function resolveCommitInterlock(
   opts: ResolveSingleKeyOptions,
 ): Promise<ResolvedConfigOverride<CommitInterlock>> {
@@ -145,7 +145,7 @@ export async function resolveCommitInterlock(
   });
 }
 
-/** Resolve `arc.pushInterlock` → default. */
+/** resolve `arc.pushInterlock` → default */
 export async function resolvePushInterlock(
   opts: ResolveSingleKeyOptions,
 ): Promise<ResolvedConfigOverride<PushInterlock>> {
@@ -158,7 +158,7 @@ export async function resolvePushInterlock(
   });
 }
 
-/** Resolve `arc.syncInterlock` → default. */
+/** resolve `arc.syncInterlock` → default */
 export async function resolveSyncInterlock(
   opts: ResolveSingleKeyOptions,
 ): Promise<ResolvedConfigOverride<SyncInterlock>> {
@@ -171,7 +171,7 @@ export async function resolveSyncInterlock(
   });
 }
 
-/** Resolve `arc.releaseOptedIn` → default. */
+/** resolve `arc.releaseOptedIn` → default */
 export async function resolveReleaseOptedIn(
   opts: ResolveSingleKeyOptions,
 ): Promise<ResolvedConfigOverride<ReleaseOptedIn>> {
@@ -184,9 +184,9 @@ export async function resolveReleaseOptedIn(
   });
 }
 
-// --- Composite wrapper ---
+// --- composite wrapper ---
 
-/** Per-key `{value, source}` pairs for the release-mode keys. */
+/** per-key `{value, source}` pairs for the release-mode keys */
 export interface ResolvedReleaseModeSettings {
   commitInterlock: ResolvedConfigOverride<CommitInterlock>;
   pushInterlock: ResolvedConfigOverride<PushInterlock>;
@@ -196,20 +196,20 @@ export interface ResolvedReleaseModeSettings {
 
 export interface ResolvedSettingsResult {
   /**
-   * Full agent-consumable settings from `readConfigSettings`. The
+   * full agent-consumable settings from `readConfigSettings`. the
    * per-developer release-mode values are available in `resolved`.
    */
   settings: ConfigSettings;
-  /** Per-key `{value, source}` provenance for the release-mode keys. */
+  /** per-key `{value, source}` provenance for the release-mode keys */
   resolved: ResolvedReleaseModeSettings;
   /**
-   * Keys absent from `arc-config.yml` that received documented defaults.
+   * keys absent from `arc-config.yml` that received documented defaults
    */
   defaultsApplied: string[];
   /**
-   * Combined non-fatal diagnostics: yaml-read failures from
+   * combined non-fatal diagnostics: yaml-read failures from
    * `readConfigSettings` plus invalid-value warnings from each per-key
-   * git-config resolver.
+   * git-config resolver
    */
   warnings: string[];
 }
@@ -218,7 +218,7 @@ export interface ResolveAllSettingsOptions {
   cwd: string;
   exec: GitExec;
   /**
-   * Invoked once per accumulated warning after resolution completes. Fires
+   * invoked once per accumulated warning after resolution completes. fires
    * for every entry in the returned `warnings` array; callers wanting only
    * the array can omit this.
    */
@@ -226,10 +226,10 @@ export interface ResolveAllSettingsOptions {
 }
 
 /**
- * Resolve the full release-mode key surface plus other agent-consumable
+ * resolve the full release-mode key surface plus other agent-consumable
  * settings.
  *
- * The yaml read and four git-config lookups run concurrently. `resolved`
+ * the yaml read and four git-config lookups run concurrently. `resolved`
  * carries the typed `{value, source}` pair for each release-mode key.
  */
 export async function resolveAllSettings(
