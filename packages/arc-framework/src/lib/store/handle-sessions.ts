@@ -24,6 +24,13 @@ export interface CommandReadSession {
 type OpenSession = (prior?: CommandReadSession) => Promise<CommandReadSession | undefined>;
 type AppliedPull<T> = (result: T) => PullResult | undefined;
 
+/** what a change does beyond a write */
+interface ChangeEffects<T> {
+  /** it runs Git's maintenance, or a fetch that can start it, so no ended session may still hold a reader open */
+  readonly maintains: true;
+  readonly pull?: AppliedPull<T>;
+}
+
 interface SessionSlot {
   opened?: Promise<CommandReadSession | undefined>;
   operations: Set<Promise<unknown>>;
@@ -33,8 +40,8 @@ interface SessionSlot {
 export function createCommandStore(live: Store, openSession?: OpenSession): StoreHandle {
   const sessions = new CommandStoreSessions(live, openSession);
   const wrapSync = (sync: StoreSyncPort): StoreSyncPort => ({
-    pull: refs => sessions.change(() => sync.pull(refs), result => result),
-    maintain: () => sessions.change(() => sync.maintain()),
+    pull: refs => sessions.change(() => sync.pull(refs), { maintains: true, pull: result => result }),
+    maintain: () => sessions.change(() => sync.maintain(), { maintains: true }),
     historyRefs: refusal => sync.historyRefs(refusal),
   });
   return {
@@ -48,9 +55,9 @@ export function createCommandStore(live: Store, openSession?: OpenSession): Stor
       lookup: input => sessions.read(store => store.lookup(input)),
       write: input => sessions.storeChange(() => live.write(input)),
       batch: input => sessions.storeChange(() => live.batch(input)),
-      pull: input => sessions.storeChange(() => live.pull(input), result =>
-        result.status === "ok" ? projectPull(result.result) : undefined),
-      maintain: () => sessions.storeChange(() => live.maintain()),
+      pull: input => sessions.storeChange(() => live.pull(input), { maintains: true,
+        pull: result => result.status === "ok" ? projectPull(result.result) : undefined }),
+      maintain: () => sessions.storeChange(() => live.maintain(), { maintains: true }),
       push: () => { throw new Error("The store handle cannot push."); },
     },
     close: () => sessions.close(),
@@ -108,29 +115,30 @@ class CommandStoreSessions {
     };
   }
 
-  storeChange<T>(operation: () => Promise<StoreResult<T>>, pull?: AppliedPull<StoreResult<T>>): Promise<StoreResult<T>> {
-    return this.refuseMoved(this.change(operation, pull));
+  storeChange<T>(operation: () => Promise<StoreResult<T>>, effects?: ChangeEffects<StoreResult<T>>): Promise<StoreResult<T>> {
+    return this.refuseMoved(this.change(operation, effects));
   }
 
-  change<T>(operation: () => Promise<T>, pull?: AppliedPull<T>): Promise<T> {
+  change<T>(operation: () => Promise<T>, effects?: ChangeEffects<T>): Promise<T> {
     if (this.closing) return Promise.reject(new Error("The store handle is closed."));
     const ended = this.current;
     const cleanup = closeSlot(ended);
     this.retired.push(cleanup);
     void cleanup.catch(() => undefined);
+    // taken now, since a session that a later change ends can itself wait for this one. a write waits for no reader.
+    const readersClosed = effects?.maintains ? Promise.allSettled(this.retired) : undefined;
     const next: SessionSlot = { operations: new Set() };
     this.current = next;
 
-    const ready = this.barrier.then(() => this.endBeforeChange(ended));
+    // the checks come after the wait, since a read it waits for can find that the store moved
+    const ready = this.barrier.then(() => readersClosed).then(() => this.endBeforeChange(ended));
     const result = ready.then(async () => {
-      // the live store drains its own readers before maintenance, so the ended session's reader must exit first
-      await settled(cleanup);
       const value = await operation();
-      const applied = pull?.(value);
+      const applied = effects?.pull?.(value);
       if (applied !== undefined) this.pulls.push(applied);
       return value;
     });
-    const completed = pull && ended.opened ? this.recaptureAfterPull(next, ready, result) : result;
+    const completed = effects?.pull && ended.opened ? this.recaptureAfterPull(next, ready, result) : result;
     const observed = this.rememberThrownMove(completed);
     this.barrier = settled(observed);
     return observed;

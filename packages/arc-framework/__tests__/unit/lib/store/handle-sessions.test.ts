@@ -17,19 +17,19 @@ const moved: StoreMovedRefusal = { code: "store-moved", class: "recoverable", st
 
 /** a session over the live store with controlled outcomes at the capture boundary */
 async function commandStore(options: { recapture: "fails" | "matches" | "moves"; pull?: Store["pull"];
-  maintain?: Store["maintain"]; close?: () => Promise<void> }) {
+  maintain?: Store["maintain"]; history?: Store["history"]; close?: () => Promise<void>; checkLocation?: () => Promise<void> }) {
   const h = createLifecycleHarness();
   const meta = await h.seedMeta("current");
   const live: Store = { capabilities: h.store.capabilities, read: input => h.store.read(input),
     write: input => h.store.write(input), list: input => h.store.list(input), batch: input => h.store.batch(input),
-    version: () => h.store.version(), history: input => h.store.history(input), changes: input => h.store.changes(input),
+    version: () => h.store.version(), history: options.history ?? (input => h.store.history(input)), changes: input => h.store.changes(input),
     lookup: input => h.store.lookup(input), push: input => h.store.push(input), maintain: options.maintain ?? (() => h.store.maintain()),
     pull: options.pull ?? (input => h.store.pull(input)) };
   const openSession = async (prior?: CommandReadSession): Promise<CommandReadSession> => {
     if (prior && options.recapture === "fails") throw tipListing;
     if (prior && options.recapture === "moves") throw new StoreRefusalError(moved, true);
-    return { store: live, close: options.close ?? (async () => {}), checkLocation: async () => {}, wrapExec: exec => exec,
-      location: { commonDir: "/repository/.git", gitDir: null }, tipsWithHistory: new Map() };
+    return { store: live, close: options.close ?? (async () => {}),
+      checkLocation: options.checkLocation ?? (async () => {}), wrapExec: exec => exec, location: { commonDir: "/repository/.git", gitDir: null }, tipsWithHistory: new Map() };
   };
   const handle = createCommandStore(live, openSession);
   const rewrite = { action: "put" as const, reference: meta.reference, expected: meta.version, content: `${meta.content}\nEdited.\n`,
@@ -105,21 +105,92 @@ it("leaves out the notice already written by a history retry on the handle's sto
   expect([...written, ...unwritten]).toEqual([renderedNotice]);
 });
 
-const handleChanges = {
+const maintainingChanges = {
   "store maintenance": (handle: StoreHandle) => handle.store.maintain(),
   "sync maintenance": (handle: StoreHandle) => handle.sync.maintain(),
   "store pull": (handle: StoreHandle) => handle.store.pull(),
   "sync pull": (handle: StoreHandle) => handle.sync.pull(),
 };
+const maintainingNames = Object.keys(maintainingChanges) as (keyof typeof maintainingChanges)[];
 
-it.each(Object.keys(handleChanges) as (keyof typeof handleChanges)[])("closes the ended session's reader before %s starts", async name => {
+function gate() {
+  let open!: () => void;
+  const opened = new Promise<void>(resolve => { open = resolve; });
+  return { open, opened };
+}
+
+/** a handle whose history read stays in flight until it is released, recording when its reader closes and live work starts */
+async function storeWithHeldRead(result?: Awaited<ReturnType<Store["history"]>>) {
   const events: string[] = [];
-  const close = async () => { await new Promise(resolve => setTimeout(resolve, 5)); events.push("reader closed"); };
-  const maintain: Store["maintain"] = async () => { events.push("operation"); return { status: "ok", result: { measurements: null } }; };
-  const pull: Store["pull"] = async input => { events.push("operation"); return appliedPull(input); };
-  const { handle, meta } = await commandStore({ recapture: "matches", pull, maintain, close });
-  lifecycleSuccess(await handle.store.read({ reference: meta.reference }));
-  await handleChanges[name](handle);
+  const started = gate(), release = gate();
+  const f = await commandStore({
+    recapture: "matches",
+    history: async () => { started.open(); await release.opened; return result ?? { status: "ok", result: [] }; },
+    close: async () => { events.push("reader closed"); },
+    checkLocation: async () => { events.push("location checked"); },
+    maintain: async () => { events.push("operation"); return { status: "ok", result: { measurements: null } }; },
+    pull: async input => { events.push("operation"); return appliedPull(input); },
+  });
+  const reading = f.handle.store.history({ reference: f.meta.reference });
+  await started.opened;
+  return { ...f, events, reading, release: release.open };
+}
+
+const settleQueue = () => new Promise(resolve => setTimeout(resolve, 5));
+
+it.each(maintainingNames)("closes the ended session's reader, then checks the location, before %s starts", async name => {
+  const { handle, events, reading, release } = await storeWithHeldRead();
+  const change = maintainingChanges[name](handle);
+  await settleQueue();
+  expect(events).toEqual([]);
+  release();
+  await Promise.all([reading, change]);
+  expect(events).toEqual(["reader closed", "location checked", "operation"]);
+  await expect(handle.close()).resolves.toBeUndefined();
+});
+
+it.each(["write", "batch"] as const)("finishes a %s while a read of the ended session is in flight", async name => {
+  const { handle, events, reading, release, rewrite } = await storeWithHeldRead();
+  const { provenance, ...mutation } = rewrite;
+  if (name === "write") lifecycleSuccess(await handle.store.write(rewrite));
+  else lifecycleSuccess(await handle.store.batch({ writes: [mutation], provenance }));
+  expect(events).toEqual(["location checked"]);
+  release();
+  await reading;
+  await expect(handle.close()).resolves.toBeUndefined();
+});
+
+it.each(maintainingNames)("waits for the reader an earlier write left open before %s starts", async name => {
+  const { handle, events, reading, release, rewrite } = await storeWithHeldRead();
+  lifecycleSuccess(await handle.store.write(rewrite));
+  events.length = 0;
+  const change = maintainingChanges[name](handle);
+  await settleQueue();
+  expect(events).toEqual([]);
+  release();
+  await Promise.all([reading, change]);
   expect(events).toEqual(["reader closed", "operation"]);
+  await expect(handle.close()).resolves.toBeUndefined();
+});
+
+it.each(maintainingNames)("keeps %s from starting when a read it waits for finds the store moved", async name => {
+  const { handle, events, reading, release } = await storeWithHeldRead({ status: "refused", refusal: moved });
+  const change = maintainingChanges[name](handle).then(result => result, (error: unknown) => error);
+  await settleQueue();
+  release();
+  await expect(reading).resolves.toEqual({ status: "refused", refusal: moved });
+  const result = await change;
+  if (name.startsWith("store")) expect(result).toEqual({ status: "refused", refusal: moved });
+  else expect(result).toBeInstanceOf(StoreRefusalError);
+  expect(events).not.toContain("operation");
+  await expect(handle.close()).resolves.toEqual(moved);
+});
+
+it("starts a pull without waiting for the session a later change ends", async () => {
+  const { handle, meta, rewrite } = await commandStore({ recapture: "matches", pull: appliedPull });
+  lifecycleSuccess(await handle.store.read({ reference: meta.reference }));
+  const [pulled, written] = await Promise.all([handle.store.pull(), handle.store.write(rewrite)]);
+  lifecycleSuccess(pulled);
+  lifecycleSuccess(written);
   await expect(handle.close()).resolves.toBeUndefined();
 });
