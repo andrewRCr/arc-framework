@@ -378,7 +378,7 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
 - _Note:_ How stored native termination reaches and withdraws today is recorded in
   `notes-review-orchestration-right-sizing.md` § Held for the re-audit.
 
-    - `[ ]` **3.2.a The command and its record**
+    - `[x]` **3.2.a The command and its record**
         - `arc review stop` offers the stop and records the Owner's answer as one create-only `accepted-stop` choice
           in `review/decision` (`decision/accepted-stop*.ts`, `runtime/review-stop-command.ts`). The offer binds the
           owner generation, vehicle, branch, observed base tip and its one clean merge base, the head and pass count,
