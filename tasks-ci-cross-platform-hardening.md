@@ -387,6 +387,10 @@ landing run.
     - The fake, and the test's check of the status call's arguments, read each argument through `fixturePath` as
       Task 4.1's fakes do. The cases' current failure is the one `posix-keyed-fake`'s trace selects, so under spec § 6
       they are that landed fix's to clear.
+    - Two more files listed under `path-spelling` fail the same way and join it: `access.test.ts`
+      (`unit/lib/store/kinds/review/candidate`), whose in-memory file system is keyed `/unavailable/…` and throws
+      "Absent", and `task-list/cursor.test.ts`, whose `realpath` fake refuses a native key. Their fakes key through
+      `fixturePath` too.
 
 ## **Phase 5:** The remaining shared fixes and the landing run
 
