@@ -2268,6 +2268,15 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
 - **The Errand merge's removed results and the shipped text.** `run-errand`'s passage on
   `applicability-judgment-required` and the tests that read it stay until Task 7.2, which owns that text; from 4.1.d no
   command returns the state, so the passage is never reached.
+- **For Task 4.3: what one local prepare reads, and the branch's own Windows limits.** `errand-base-conflict.e2e`'s
+  "compares the committed resolution and supplies its conflicted paths before any push" fails on Windows in both a
+  hosted run (`50349971013`) and a desktop run: one CLI call passes the test helper's 20 s limit. It is slow, not hung.
+  On Linux that call, `arc review local prepare` with complete coverage, takes about 1 s and starts 215 Git processes,
+  among them 67 `cat-file`, 39 `for-each-ref`, 37 `rev-parse` and 30 `config`; the prepare before it, refused for a
+  coverage choice, starts 130. 4.3.b's counting test covers this command. The new e2e cases of `errand-review-closure`,
+  `errand-review-comparison`, `review-accepted-stop` and `publication-post-ready-pass` that stopped at their 60 s or 120
+  s limits ran on one overloaded hosted shard. Once 4.3 closes, run these files on Windows again and give any case still
+  past its limit a measured one, since they are this unit's own tests.
 
 ## From the draft
 
