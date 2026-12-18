@@ -2328,9 +2328,26 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
 - **Task 4.1.b's refusal does not cover the in-repo store.** That store keeps its Candidate (§ Non-Goals, State kept on
   the branch), so its checkpoint still needs `arc attest` and the selections, and refusing either would strand it. The
   same holds for 4.1.e and 4.1.f. No task text changes.
-- **Tasks 4.1.b, 4.1.e and 4.1.f are one build run with a snapshot each,** committed one by one. 4.1.f also ends an
-  off-branch Errand's older carry proof (`readLegacyCarryProof`), which D1.15 replaces with the comparison. 4.1.g
-  follows as a run of its own, since it tests what the three leave.
+- **Tasks 4.1.b, 4.1.e and 4.1.f are one build and one commit.** First briefed as three snapshots; the builder stopped
+  after 29 minutes, since each depends on the others. 4.1.f also ends an off-branch Errand's older carry proof
+  (`readLegacyCarryProof`), which D1.15 replaces with the comparison. 4.1.g follows as a run of its own, since it tests
+  what the three leave.
+- **A singleton's saved Candidate-era replay ends in 4.1.e, not in Task 4.2.** § Phase 2's build order left it to 4.2.
+  Kept past 4.1.e it contradicts both of these tasks: its continuation can offer the selection 4.1.b refuses, and its
+  convergence step runs the scoped `arc attest` 4.1.e refuses. 4.1.e's text already has a singleton's landing read no
+  Candidate record, and D1.16 has a unit in the middle of its review redo it. So any older boundary on a singleton, with
+  or without its saved token, composes the fresh route, and nothing it carries binds the new review. Task 4.2 keeps the
+  rest: which older looks, stops and approvals count, and what the first ask says about them. Build order only; no task
+  text, criterion or design statement changes.
+- **A test misclassified in 4.1.a's inventory:** the first case of `store-ref-candidate-slug-reuse.test.ts` (listed C)
+  runs the selection command on completed units with no delivery plan, so it is a singleton case and takes the new
+  refusal.
+- **For the Owner, not blocking: a delivery plan is found by name, not by UID.** Found by the 4.1.b build, which
+  reproduced it. `DeliveryPlanV1Schema` stores `workUnitId` as a slug, and a slug is free again once its holder is
+  archived (`checkCreationAdmission`), so an archived unit not yet merged, whose name a live unit with a private plan
+  has reused, reads as having that plan and takes the Candidate route. It lands as it does today, the older way. The gap
+  predates this unit. Class: contrived (a reused name, before the first unit merges, with a private plan on the second).
+  Recommended: won't fix.
 
 #### A2 — the landing asks show no disclosure line (2026-12-18)
 
