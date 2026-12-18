@@ -1927,9 +1927,9 @@ Phase 2 builds out of its listed order where a task needs a later one's record; 
   `review-hosted-admission.e2e`, the branch's own file, whose fake `gh` Windows could not run, so the runner's real `gh`
   answered (fixed in `d12267242f` with the `.cmd` shim the hosted checkpoint tests use; all 53 cases then passed on the
   desktop's Windows side); one time-out in `candidate-lineage-currentness.e2e`; and `pre-publication-policy-replay`'s
-  design-authority case, which times out at 30 s on Windows in both a hosted and a desktop run where `main` takes 23 s,
-  with the next case reading the stalled one's state. That case failed twice, so it goes to the Owner at Task 3.6's
-  review, with the limit unchanged.
+  in-repo design-authority case, with the next case reading the stalled one's state. The same test's ref case timed out
+  in a desktop Windows run. Read at first as one case failing twice; they are two cases (§ Phase 4's entry re-check, the
+  near-limit case).
 - **Phase 3's lanes.** 3.1.a and 3.5.a build in parallel from `0fc70063ba`; 3.5.a keeps to the local-read readers.
 - **3.1.a's patch merged by hand.** Built from the tree before 3.4.b and 3.5.b, its patch conflicted in two test files:
   `review-hosted-admission.e2e` and `review-launch.test.ts`, each with two insertions at one spot, kept as a union
