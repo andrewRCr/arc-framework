@@ -1916,6 +1916,14 @@ Phase 2 builds out of its listed order where a task needs a later one's record; 
   attest's last check, a replay at an unmoved head) and the resume that finds none, and 3.3 reads it for the hold.
   Building 3.3 first fails, since the hold is read through closure, and leaving the case to 3.3 leaves closure unable
   to tell the histories apart.
+- **A look ended ambiguous is retired by its head, with no write.** 3.1.a's second run stopped because a hosted send
+  that ends `ambiguous-delivery` already holds the admission's create-only outcome, so today's `stale-target` transition
+  and the store both refuse it (`lane-progress.ts`, `outcome/set-rules.ts`). Closure treats a launched look ended
+  ambiguous at a head the change moved off as retired: it holds nothing open, its read is owed again where the
+  comparison calls for one, and the driver already reads only the current target's attempts; an exact retry still
+  replays it without dispatching. `stale-target` is written only where today's transition can. If the head returns to
+  that exact commit the look is current again and keeps closure open, which fails closed; a retirement record would add
+  a stored field beyond D1.16's table. Reported at Task 3.6's review.
 - **A host action's exactness stays as built.** 3.5.a's first run stopped on the brief, which named settlement among
   the host actions needing the branch's live head: settlement checks the pull request's reported head, with local
   ancestry for registration lag (`hosted/settle.ts`). The task asks only that a head accepted locally confers no host
