@@ -247,26 +247,15 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
           `src/scripts/integration/spine-refusal.ts`.
 
     - `[ ]` **2.5.b The completion's observation**
-        - Build `test-first` (one behavior at a time):
-            - the completion's observations are made after the receipt is observed, not by the head check that runs
-              before polling (`observeHostedReview` in `src/scripts/review-gate/hosted/await.ts`)
-            - they are sealed with the result as an optional member of `HostedSealedResultSchema`, part of the sealed
-              result's identity, and a replay uses the sealed facts (`readHostedAwaitReplay`); a result of today's
-              shape replays unchanged; the observations include the pull request's live head observed after the
-              receipt, added to the completion's input here and never by reopening Task 1.4
-            - readers take a completion's verdict from its sealed observations through `completeHostedReview`; a
-              refused completion is charged to the ceiling once, after a reload too, where the ceiling counts
-              complete-coverage passes today (`ceilingPassCount` reads `completePasses`), and is credited to no
-              coverage, bar or discharge, whose readers take the refusal from its sealed observations; no stored field
-              beyond those observations
-            - a head move or a retarget between the check before polling and the receipt, a missing or ambiguous
-              merge base at completion, and a base edit removing earlier coverage at completion each refuse the
-              completion, with provider calls and pass accounting asserted
-            - a refused completion is a completed look: it keeps its findings for disposal, consumes exactly one pass
-              (`consumedPass` in `recordHostedAwaitAttempt`), and makes no new pair; the earlier pair and any held
-              pass still stand
-            - a completion not observed keeps its request, and a retry that only awaits requests nothing and takes
-              what it finds then
+        - After the receipt, `arc review hosted await` reads the pull request's live head and base and the base's
+          remote-tracking tip under the lane owner's admission lock, and checks them with `completeHostedReview`
+          against the admitted request its launch holds (`hosted-completion-observation.ts`). The observations are
+          sealed as the optional `completion` member of `HostedSealedResultSchema`, part of its identity, and a replay
+          takes them; a result of today's shape, or a look with no launch, completes as before. A refused completion
+          keeps its findings for disposal, spends exactly one pass and is charged to the ceiling once after a reload
+          (`launch/access.ts`, `outcome/counts.ts`, `lane-progress.ts`), with null effective coverage, so no
+          coverage, bar, discharge or new pair; the earlier pair and a held pass stand. One not observed keeps its
+          request for an await-only retry. A credited hosted pair joins the starting-point reader.
 
     - `[ ]` **2.5.c The owner index keys on the launch's request ID**
         - Build `test-first` (one behavior at a time):
