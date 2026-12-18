@@ -466,7 +466,7 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
           two-tree difference and every conflicted path. With no local reader it returns a push under the interlock, then
           a complete hosted request where admitted, or an accepted-stop offer. The `run-errand` text is Task 7.2's.
 
-### `[ ]` **3.6 The head-bound model on the shipped sequence** — validate exit criterion at segment scope
+### `[x]` **3.6 The head-bound model on the shipped sequence** — validate exit criterion at segment scope
 
 - _Goal:_ The exit criterion is shown on this phase's build through the commands it names.
 
