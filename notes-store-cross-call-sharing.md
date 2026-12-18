@@ -3228,8 +3228,8 @@ read infers a rename from aliases, which a promotion also writes, and it drew a 
 back out. (b) Keep A10 and state the gap for older receipts as a limit.
 
 **Decision** (approved 2026-12-18, option (a)). `renameOrigin` reads the unit's history, and the receipt keeps
-`errand-v1/<slug>/<claim>`. `lifecycle-rename.ts`, `meta-schema.ts`, `promote-runtime.ts` and `promote-store.ts` return to
-the merge base's text. No receipt with a fourth part is stored in this project, whose one receipt has three.
+`errand-v1/<slug>/<claim>`. `lifecycle-rename.ts`, `meta-schema.ts`, `promote-runtime.ts` and `promote-store.ts` return
+to the merge base's text. No receipt with a fourth part is stored in this project, whose one receipt has three.
 
 **Superseded text** (§ 4 ¶3, its second sentence, before A12):
 
