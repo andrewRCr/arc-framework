@@ -15,7 +15,7 @@ import { CommitShaSchema, type BranchLink, type CommitCapture, type Links } from
 import { workBranchName } from "../../store/lifecycle-branch.js";
 import { readWorkUnitTaskList, usesOffBranchState, readWorkUnit, recordPut, batchLifecycleWrites, mergeLifecycleLinks } from "../../store/lifecycle-write.js";
 import { prepareTaskTargets, refuseTask, type PreparedTaskTargets, type TaskRefusal } from "../task-targets.js";
-import { planTaskCaptures, sameCapture, type TaskAttribution } from "../task-attribution.js";
+import { planTaskCaptures, type TaskAttribution } from "../task-attribution.js";
 import { taskMarkStep } from "../../store/pre-flip-steps.js";
 
 /** Store, clone identity, and bounded Git boundaries for the work unit holding this checkout. */
@@ -91,21 +91,20 @@ export async function runTaskClose(ctx: TaskVerbContext, params: TaskCloseParams
       { verb: "task-close", lifecycleAction: "close" });
     if (result.status === "refused") return taskStoreRefusal(result.refusal);
   }
-  const explicit = (params.commits?.length ?? 0) > 0 ? commits.map((commit) => ({ repository: prepared.repository, sha: commit.sha,
-    ...(commit.copyKey === undefined ? {} : { copyKey: commit.copyKey }) })) : [];
+  const explicit = (params.commits?.length ?? 0) > 0 ? commits : [];
   return { status: "closed", ids: prepared.targets.ids, changed, captured: commits.map((commit) => commit.sha), attributions: plan.attributions,
     uncapturedTasks: plan.uncapturedTasks, warnings: prepared.snapshot?.warnings ?? [],
     earlier,
-    shared: explicit.flatMap((commit) => {
-      const holders = holdersOf(prepared.meta.links, commit).filter((task) => !prepared.targets.ids.includes(task));
-      return holders.length === 0 ? [] : [{ sha: commit.sha, holders }];
+    shared: explicit.flatMap(({ sha }) => {
+      const holders = holdersOf(prepared.meta.links, prepared.repository, sha).filter((task) => !prepared.targets.ids.includes(task));
+      return holders.length === 0 ? [] : [{ sha, holders }];
     }) };
 }
 
 /** remove capture links from named tasks; a commit no task holds afterwards joins the branch's exclusions
  * @param ctx - work-unit checkout and operational boundaries
  * @param params - named tasks and the commits to remove from each
- * @returns removed links and newly excluded commits, as the caller named them, or a refusal with no write
+ * @returns removed links and newly excluded commits, or a refusal with no write
  */
 export async function runTaskUncapture(ctx: TaskVerbContext, params: TaskUncaptureParams): Promise<TaskUncaptureResult> {
   const basis = await readMetaBasis(ctx, "uncapture");
@@ -113,21 +112,21 @@ export async function runTaskUncapture(ctx: TaskVerbContext, params: TaskUncaptu
   const linked = await linkedBranch(ctx, basis.meta, "uncapture");
   if (linked.status === "refused") return linked;
   const { repository, link } = linked;
-  const requested = await requestedCaptures(ctx, repository, params.commits);
-  if (!Array.isArray(requested)) return requested;
-  const plan = planUncapture(basis.meta.links, params.ids, requested);
+  const shas = [...new Set(params.commits)];
+  const invalid = shas.find((sha) => !CommitShaSchema.safeParse(sha).success);
+  if (invalid !== undefined) return refuseTask(`Invalid commit SHA ${invalid}.`, "Name the full commit SHA the task's capture records.");
+  const plan = planUncapture(basis.meta.links, repository, params.ids, shas);
   if ("status" in plan) return plan;
   const remaining = Object.values({ ...basis.meta.links?.taskCaptures, ...plan.next }).flat();
-  // a rewritten commit has two SHAs, so the exclusions keep the removed link's and the one the caller named
-  const evidence = [...plan.dropped, ...requested];
-  const orphaned = evidence.map((commit) => withStoredKey(commit, evidence)).filter((commit) => !remaining.some((capture) => sameCapture(capture, commit)));
+  // two links to one commit can differ in whether they record its copy key
+  const orphaned = shas.filter((sha) => !remaining.some((capture) => capture.repository === repository && capture.sha === sha))
+    .map((sha) => plan.dropped.find((capture) => capture.sha === sha && capture.copyKey !== undefined) ?? { repository, sha });
   const excluded = [...new Map([...link.excluded, ...orphaned].map((commit) => [JSON.stringify([commit.repository, commit.sha]), commit])).values()];
   const links = mergeLifecycleLinks(basis.meta.links, { taskCaptures: Object.fromEntries(Object.entries(plan.next).filter(([, held]) => held.length > 0)),
     branches: [{ ...link, excluded }] }, { taskCaptures: Object.entries(plan.next).filter(([, held]) => held.length === 0).map(([task]) => task) });
   const result = await batchLifecycleWrites(basis.store, [recordPut(basis.meta, { links })], { verb: "task-uncapture", lifecycleAction: "uncapture" });
   if (result.status === "refused") return taskStoreRefusal(result.refusal);
-  return { status: "uncaptured", removed: plan.removed,
-    excluded: requested.filter((commit) => orphaned.some((capture) => capture.sha === commit.sha)).map((commit) => commit.sha) };
+  return { status: "uncaptured", removed: plan.removed, excluded: orphaned.map((capture) => capture.sha) };
 }
 
 /** Defer an open task and its open subtasks, resolving parent markers in the same batch.
@@ -173,14 +172,6 @@ async function readMetaBasis(ctx: TaskVerbContext, operation: "close" | "defer" 
   return inventory ?? { status: "prepared", store, meta: meta.result };
 }
 
-async function requestedCaptures(ctx: TaskVerbContext, repository: string, requested: readonly string[]): Promise<CommitCapture[] | TaskRefusal> {
-  const commits = [...new Set(requested)];
-  const invalid = commits.find((sha) => !CommitShaSchema.safeParse(sha).success);
-  if (invalid !== undefined) return refuseTask(`Invalid commit SHA ${invalid}.`, "Name the full commit SHA the task's capture records.");
-  const keys = await computeCopyKeys({ cwd: ctx.cwd, commits, execRaw: ctx.execRaw });
-  return commits.map((sha) => ({ repository, sha, ...(keys.get(sha)?.copyKey === undefined ? {} : { copyKey: keys.get(sha)?.copyKey }) }));
-}
-
 async function linkedBranch(ctx: TaskVerbContext, meta: StoreRecord, operation: "close" | "uncapture"): Promise<{ status: "linked"; repository: string; link: BranchLink } | TaskRefusal> {
   const project = await resolveProjectIdentity(ctx.projectId);
   if (project.status === "unavailable") return { status: "refused", code: project.refusal?.code ?? "project-identity-unavailable",
@@ -190,34 +181,30 @@ async function linkedBranch(ctx: TaskVerbContext, meta: StoreRecord, operation: 
     : unlinkedTaskRefusal(meta, relation, ctx.slug, project.id, operation);
 }
 
-function planUncapture(links: Links | undefined, ids: readonly string[], requested: readonly CommitCapture[]): TaskRefusal
+function planUncapture(links: Links | undefined, repository: string, ids: readonly string[], shas: readonly string[]): TaskRefusal
   | { next: Record<string, CommitCapture[]>; removed: { task: string; sha: string }[]; dropped: CommitCapture[] } {
   const next: Record<string, CommitCapture[]> = {};
   const removed: { task: string; sha: string }[] = [], dropped: CommitCapture[] = [];
   for (const task of new Set(ids)) {
     const held = links?.taskCaptures?.[task] ?? [];
-    const missing = requested.find((commit) => !held.some((capture) => sameCapture(capture, commit)));
-    if (missing !== undefined) return notHeldRefusal(task, missing, links);
-    const matches = held.filter((capture) => requested.some((commit) => sameCapture(capture, commit)));
+    const matches = held.filter((capture) => capture.repository === repository && shas.includes(capture.sha));
+    const missing = shas.find((sha) => !matches.some((capture) => capture.sha === sha));
+    if (missing !== undefined) return notHeldRefusal(links, repository, task, missing);
     next[task] = held.filter((capture) => !matches.includes(capture));
     removed.push(...matches.map((capture) => ({ task, sha: capture.sha }))); dropped.push(...matches);
   }
   return { next, removed, dropped };
 }
 
-// this clone may lack the object a key is computed from, while a link still records the key
-function withStoredKey(commit: CommitCapture, stored: readonly CommitCapture[]): CommitCapture {
-  return commit.copyKey === undefined ? stored.find((capture) => capture.copyKey !== undefined && sameCapture(capture, commit)) ?? commit : commit;
+function holdersOf(links: Links | undefined, repository: string, sha: string): string[] {
+  return Object.entries(links?.taskCaptures ?? {}).filter(([, held]) => held.some((capture) => capture.repository === repository && capture.sha === sha)).map(([task]) => task);
 }
 
-function holdersOf(links: Links | undefined, commit: CommitCapture): string[] {
-  return Object.entries(links?.taskCaptures ?? {}).filter(([, held]) => held.some((capture) => sameCapture(capture, commit))).map(([task]) => task);
-}
-
-function notHeldRefusal(task: string, commit: CommitCapture, links: Links | undefined): TaskRefusal {
-  const holders = holdersOf(links, commit);
-  return refuseTask(`Task ${task} does not hold commit ${commit.sha}.`, holders.length === 0
-    ? `No task holds ${commit.sha}; check the SHA against the close's report and retry.`
+function notHeldRefusal(links: Links | undefined, repository: string, task: string, sha: string): TaskRefusal {
+  const holders = holdersOf(links, repository, sha);
+  const held = (links?.taskCaptures?.[task] ?? []).filter((capture) => capture.repository === repository).map((capture) => capture.sha);
+  return refuseTask(`Task ${task} does not hold commit ${sha}.`, holders.length === 0
+    ? `No task holds it. A link keeps its old SHA after an amend or rebase; Task ${task} holds ${held.length === 0 ? "no commits" : held.join(", ")}.`
     : `Nothing was removed. Tasks holding it: ${holders.join(", ")}. Rerun arc task uncapture with only the tasks whose link is wrong.`,
   "capture-not-held");
 }

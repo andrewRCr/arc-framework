@@ -328,6 +328,14 @@ it.each([["1.1.a", "1.1.b"], ["1.1.b", "1.1.a"]])("uncapture from %s then %s kee
   expect(await runTaskUncapture(h.ctx, { ids, commits: [first] })).toMatchObject({ status: "uncaptured", excluded: [first] });
   expect((await h.readMeta()).links?.branches?.[0]?.excluded).toEqual([keyed]);
 });
+it.each<{ links: NonNullable<Links["taskCaptures"]>; holds: string }>([
+  { links: { "1.1.a": [held(second)] }, holds: second },
+  { links: {}, holds: "no commits" },
+])("uncapture of a commit no task holds says the named task holds $holds", async ({ links, holds }) => {
+  const h = await harness(tasks("x", "x", "x"), { branches: [branch()], taskCaptures: links });
+  expect(await runTaskUncapture(h.ctx, { ids: ["1.1.a"], commits: [first] })).toMatchObject({ status: "refused", code: "capture-not-held",
+    remedy: { text: `No task holds it. A link keeps its old SHA after an amend or rebase; Task 1.1.a holds ${holds}.` } });
+});
 it("uncapture refuses an abbreviated SHA before any record changes", async () => {
   const h = await harness(tasks(), { branches: [branch()], taskCaptures: { "1.1.a": [held(first)] } });
   const before = await h.readMeta();
