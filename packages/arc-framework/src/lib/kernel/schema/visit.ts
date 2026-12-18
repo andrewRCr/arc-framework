@@ -1,4 +1,4 @@
-/** Traverse JSON Schema positions while leaving instance-valued metadata intact. */
+/** traverse JSON Schema positions while leaving instance-valued metadata intact */
 import type { KernelJSONSchema } from "./registry.js";
 
 const schemaMapKeywords = new Set(["$defs", "properties", "patternProperties", "dependentSchemas"]);
@@ -7,7 +7,7 @@ const schemaValueKeywords = new Set([
   "unevaluatedProperties", "propertyNames", "if", "then", "else", "allOf", "anyOf", "oneOf", "not", "contentSchema",
 ]);
 
-/** Visit each schema object once; defaults, examples, enums and constants remain instance data. */
+/** visit each schema object once; defaults, examples, enums and constants remain instance data */
 export function visitJsonSchemas(value: unknown, visit: (schema: KernelJSONSchema) => void): void {
   const seen = new Set<object>();
   function walk(nested: unknown): void {

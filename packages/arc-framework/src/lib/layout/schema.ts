@@ -127,9 +127,11 @@ const CompletedPlacementSchema = z.strictObject({
   quarter: ArchiveQuarterSchema,
   sequence: ArchiveSequenceSchema,
 });
+/** A punctuation-safe UTC timestamp that sorts in close order. */
+export const ErrandCloseOrderSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{9}Z$/u);
 const ErrandPlacementSchema = z.discriminatedUnion("kind", [
   ActivePlacementSchema,
-  z.strictObject({ kind: z.literal("completed"), quarter: ArchiveQuarterSchema }),
+  z.strictObject({ kind: z.literal("completed"), quarter: ArchiveQuarterSchema, closeOrder: ErrandCloseOrderSchema }),
 ]);
 
 /** Runtime authority for caller-selected physical work-unit placement. */

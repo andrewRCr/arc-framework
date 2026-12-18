@@ -266,8 +266,12 @@ async function sweepWithoutIndex(
 async function returnWithoutIndex(input: SweepInput, location: string, named: AsideFile): Promise<boolean> {
   const at = { copy: join(input.checkout, location), path: join(input.checkout, named.path) };
   const isFile = (await readStat(at.copy))?.type === "file";
-  if (isFile && await readStat(at.path) === null && await retriedMoves(input).linkOnto(at.copy, at.path)
-    && await removeReturnedAsideFile(input.checkout, location, named.path, input.checkpoint) !== "retained") return true;
+  if (isFile && await readStat(at.path) === null) {
+    const linked = await retriedMoves(input).linkProjectionPath(at.copy, input.checkout, named.path);
+    if (linked.kind === "blocked") return false;
+    if (linked.kind === "linked"
+      && await removeReturnedAsideFile(input.checkout, location, named.path, input.checkpoint) !== "retained") return true;
+  }
   return deleteIfUnedited(input, location, named);
 }
 
@@ -314,9 +318,12 @@ async function sweepCopy(input: SweepInput, path: string, entry: RecordEntry, re
     // An absent path waits for the next refresh to rebuild it.
     return { kind: "deleted", entry: holding.kind === "absent" ? { ...deleted, pending: true } : deleted };
   }
-  if (stat.type === "file" && holding.kind === "absent" && !hasPathMovedOn(record, holding)
-    && await retriedMoves(input).linkOnto(at.copy, at.path)) {
-    return { kind: "linked-back", entry: { ...restoreCopyRendering(entry, record), pending: true } };
+  if (stat.type === "file" && holding.kind === "absent" && !hasPathMovedOn(record, holding)) {
+    const linked = await retriedMoves(input).linkProjectionPath(at.copy, checkout, path);
+    if (linked.kind === "linked") return { kind: "linked-back", entry: { ...restoreCopyRendering(entry, record), pending: true } };
+    if (linked.kind === "blocked") {
+      return { kind: "not-a-file", path, copy: record.name, entry, remedy: linked.remedy };
+    }
   }
   // Every other copy, and one whose path reappeared before its link, is settled as any aside copy is.
   const { format, takeIn, writer, fs, retrySleep, gate } = input;

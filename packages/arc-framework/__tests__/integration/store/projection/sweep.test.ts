@@ -1,6 +1,6 @@
 /** The sweep over a seeded projection: the copies and staged files a stopped or exited writer left, taken over. */
 import { readProjectionConfiguration } from "../../../../src/lib/store/projection/configuration.js";
-import { copyFile, lstat, mkdir, readFile, realpath, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { copyFile, lstat, mkdir, readFile, realpath, rename, rm, rmdir, symlink, utimes, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { landingCopies, prepareSwap, SWAP_PATH, SWAP_WRITER, type PrepareSwapOptions } from "../../../helpers/store/projection/swap-fixture.js";
@@ -110,6 +110,45 @@ it("prunes empty scaffolding while preserving recovery names, foreign bytes, and
 });
 
 describe("the sweep", () => {
+  it.each(["recorded", "no-index"] as const)("restores a %s copy after its parent disappears", async mode => {
+    const h = await leftBy("afterMove"), entry = await entryOnDisk(h.location, h.path);
+    const [copy] = entry.copies;
+    if (copy === undefined) throw new Error("No stopped swap copy");
+    const aside = join(h.checkout, copy.name);
+    const bytes = `${await readFile(aside, "utf8")}\nLate saved prose.\n`;
+    await writeFile(aside, bytes);
+    await rmdir(dirname(h.file));
+
+    const swept = await h.sweep(unreached, mode === "no-index" ? { index: null } : {});
+
+    expect(swept.left).toEqual([]);
+    expect(await readFile(h.file, "utf8")).toBe(bytes);
+    expect(await readStat(aside)).toBeNull();
+  });
+
+  it.each(["recorded", "no-index"] as const)("keeps a %s copy when a regular file occupies a destination ancestor", async mode => {
+    const h = await leftBy("afterMove"), entry = await entryOnDisk(h.location, h.path);
+    const [copy] = entry.copies;
+    if (copy === undefined) throw new Error("No stopped swap copy");
+    const aside = join(h.checkout, copy.name);
+    const bytes = `${await readFile(aside, "utf8")}\nLate saved prose.\n`;
+    await writeFile(aside, bytes);
+    const parent = dirname(h.file), blocked = dirname(parent);
+    await rmdir(parent);
+    await rmdir(blocked);
+    await writeFile(blocked, "Keep the file that occupies this path.\n");
+    const options = mode === "no-index" ? { index: null } : {};
+
+    await h.sweep(unreached, options);
+
+    expect(await readFile(blocked, "utf8")).toBe("Keep the file that occupies this path.\n");
+    expect(await readFile(aside, "utf8")).toBe(bytes);
+    await rm(blocked);
+    await h.sweep(unreached, options);
+    expect(await readFile(h.file, "utf8")).toBe(bytes);
+    expect(await readStat(aside)).toBeNull();
+  });
+
   it.each(["recorded", "unrecorded", "no-index"])("keeps a %s copy outside a linked destination and permits recovery after repair", async mode => {
     const h = await leftBy("afterMove"), index = await indexOnDisk(h.location);
     const entry = index.entries[h.path];

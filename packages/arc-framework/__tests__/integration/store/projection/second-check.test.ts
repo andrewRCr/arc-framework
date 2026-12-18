@@ -1,6 +1,6 @@
 /** The second check over swapped files: each aside copy checked again at the command's end, and settled. */
-import { link, open, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { link, open, readFile, rename, rm, rmdir, symlink, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createEditorHandles } from "../../../helpers/store/projection/editor-handles.js";
 import {
@@ -120,6 +120,84 @@ describe("a copy whose edit the take-in refuses", () => {
     const [made] = swapped.result.copies;
     if (made === undefined) throw new Error("expected the swap's aside copy");
     expect(await readStat(join(swapped.seeded.checkout, made.copy))).toBeNull();
+  });
+
+  it("restores a refused copy when its parent disappears just before put-back", async () => {
+    const swapped = await swappedWithHandle();
+    await swapped.writeThroughHandle("# Cohort: one\n\nA late refused save.\n");
+    const checked = await swapped.secondCheck(async request => {
+      await rm(swapped.file);
+      await rmdir(dirname(swapped.file));
+      return refusing(request);
+    });
+    expect(checked.settled.map(each => each.settlement)).toMatchObject([{ kind: "returned", how: "linked-back" }]);
+    expect(await readFile(swapped.file, "utf8")).toContain("A late refused save.");
+  });
+
+  it.each(["during take-in", "before rename"] as const)("keeps a refused copy aside if its parent becomes a link %s", async timing => {
+    const swapped = await swappedWithHandle();
+    await swapped.writeThroughHandle("# Cohort: one\n\nA late refused save.\n");
+    const parent = dirname(swapped.file);
+    const alternate = join(swapped.seeded.checkout, "alternate");
+    const replacement = await readFile(swapped.file, "utf8");
+    const replaceParent = async (): Promise<void> => {
+      await rename(parent, alternate);
+      await symlink(alternate, parent, "dir");
+    };
+    let replaceAtCheckpoint = false;
+    const checked = await swapped.secondCheck(async request => {
+      if (timing === "during take-in") await replaceParent();
+      else replaceAtCheckpoint = true;
+      return refusing(request);
+    }, { checkpoint: async () => {
+      if (!replaceAtCheckpoint) return;
+      replaceAtCheckpoint = false;
+      await replaceParent();
+    } });
+    expect(checked.settled.map(each => each.settlement.kind)).toEqual(["held-aside"]);
+    expect(await readFile(swapped.file, "utf8")).toBe(replacement);
+    const [copy] = swapped.result.copies;
+    if (copy === undefined) throw new Error("Missing aside copy");
+    expect(await readFile(join(swapped.seeded.checkout, copy.copy), "utf8")).toContain("A late refused save.");
+  });
+
+  it("keeps a refused copy aside when its parent is replaced by a regular file", async () => {
+    const swapped = await swappedWithHandle();
+    await swapped.writeThroughHandle("# Cohort: one\n\nA late refused save.\n");
+    const parent = dirname(swapped.file);
+    const checked = await swapped.secondCheck(async request => {
+      await rm(swapped.file);
+      await rmdir(parent);
+      await writeFile(parent, "Keep this obstruction.\n");
+      return refusing(request);
+    });
+    expect(checked.settled.map(each => each.settlement.kind)).toEqual(["held-aside"]);
+    expect(await readFile(parent, "utf8")).toBe("Keep this obstruction.\n");
+    const [copy] = swapped.result.copies;
+    if (copy === undefined) throw new Error("Missing aside copy");
+    expect(await readFile(join(swapped.seeded.checkout, copy.copy), "utf8")).toContain("A late refused save.");
+  });
+
+  it.each(["missing", "obstructed"] as const)("holds the edit when the parent is %s just before rename", async condition => {
+    const swapped = await swappedWithHandle();
+    await swapped.writeThroughHandle("# Cohort: one\n\nA late refused save.\n");
+    const parent = dirname(swapped.file);
+    let changeParent = false;
+    const checked = await swapped.secondCheck(async request => {
+      changeParent = true;
+      return refusing(request);
+    }, { checkpoint: async () => {
+      if (!changeParent) return;
+      changeParent = false;
+      await rename(parent, join(swapped.seeded.checkout, "former-folder"));
+      if (condition === "obstructed") await writeFile(parent, "Keep this obstruction.\n");
+    } });
+    expect(checked.settled.map(each => each.settlement.kind)).toEqual(["held-aside"]);
+    const [copy] = swapped.result.copies;
+    if (copy === undefined) throw new Error("Missing aside copy");
+    expect(await readFile(join(swapped.seeded.checkout, copy.copy), "utf8")).toContain("A late refused save.");
+    if (condition === "obstructed") await expect(readFile(parent, "utf8")).resolves.toBe("Keep this obstruction.\n");
+    else expect(await readStat(parent)).toBeNull();
   });
 
   it("keeps a refused copy whose path was saved over aside, reported with its path, and no later sweep sends it", async () => {

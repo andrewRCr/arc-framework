@@ -43,7 +43,8 @@ it("returns the capture and retires the failed claim after actual Git provisioni
   const returned = await cliRows(f, "project");
   expect(returned).toHaveLength(1);
   expect(returned[0]).toMatchObject({ id: original[0]?.id, title: original[0]?.title, fields: { Created: "2026-01-01" } });
-  expect(returned[0]?.raw).toBe(original[0]?.raw);
+  // the return writes the capture's fields again, which sets them a blank line below the heading
+  expect(returned[0]?.raw).toBe(original[0]?.raw.replace("### **Concern**\n", "### **Concern**\n\n"));
   expect(returned[0]?.survivor).toBeUndefined();
   expect((await repairCli(f, ["errand", "queue", "--json"])).result).toMatchObject({ state: "listed", members: [] });
   const receipts = await readRoutingReceipts(f.h.context);

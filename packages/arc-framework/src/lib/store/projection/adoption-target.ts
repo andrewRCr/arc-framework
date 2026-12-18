@@ -10,6 +10,7 @@ import { readAdoptionClaim } from "./adoption-claim.js";
 import { resolveCohortAdoption } from "./cohort-adoption.js";
 import { resolveProjectInboxAdoption } from "./project-adoption.js";
 import { resolveErrandAdoption } from "./errand-adoption.js";
+import { legacyCompletedErrandMark } from "./errand-layout.js";
 import { ungroupedInFlightMark } from "./ungrouped-in-flight.js";
 
 /**
@@ -21,8 +22,8 @@ export type AdoptionReference = { kind: "reference"; reference: RecordReference 
 
 /** Resolve this checkout's own folder through its marker claim, preserving refusal diagnostics. */
 export async function resolveLocatedAdoption(root: ProjectionSelectionContext, index: BacklogOwnershipInput["index"], path: string): Promise<AdoptionReference> {
-  const ungrouped = ungroupedInFlightMark(path);
-  if (ungrouped !== null) return { kind: "refused", mark: ungrouped };
+  const legacy = ungroupedInFlightMark(path) ?? legacyCompletedErrandMark(path);
+  if (legacy !== null) return { kind: "refused", mark: legacy };
   const address = identifyArcFileAddress(path, { active: { claim: root.claim, layoutActive: root.layoutActive } });
   if (address?.kind === "cohort-copy" || address?.kind === "cohort-document") return resolveCohortAdoption(root, path, address);
   const target = address === null ? null : classifyStoreAddress(address);

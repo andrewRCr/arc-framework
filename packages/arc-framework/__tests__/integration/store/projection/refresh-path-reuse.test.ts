@@ -1,6 +1,6 @@
 /** A new owner arriving at a canonical path vacated by an earlier generation. */
-import { readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { createAdoptionFixture } from "../../../helpers/store/projection/adoption-fixture.js";
 import { cohortDoc } from "../../../helpers/store/cohort-rule-input.js";
@@ -204,6 +204,7 @@ it("retries a pending departure when a later primary arrival occupies its old pl
     await rm(join(h.f.root, copy.name));
   }
   expect(await h.f.store.read({ reference: h.first.reference })).toMatchObject({ status: "ok", result: { content: leaving.content } });
+  await mkdir(dirname(join(h.f.root, h.path)), { recursive: true });
   await writeFile(join(h.f.root, h.path), rendered);
   await h.receive();
   const version = success(await h.f.store.version());

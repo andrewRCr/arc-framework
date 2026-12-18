@@ -100,9 +100,11 @@ function projectAddress(address: ArcLayoutAddress): string {
     case "work-unit-inbound":
       return `${projectContainer(address.placement, address.slug)}/inbound-${address.slug}.md`;
     case "errand-description": {
-      const directory = address.placement.kind === "completed" ? `.arc/completed/${address.placement.quarter}`
-        : projectActive(address.placement.scope, address.slug);
-      return `${directory}/errand-${address.slug}.md`;
+      const { placement, slug } = address;
+      if (placement.kind === "completed") {
+        return `.arc/completed/${placement.quarter}/errands/${placement.closeOrder}_errand-${slug}.md`;
+      }
+      return `${projectActive(placement.scope, slug)}/errand-${slug}.md`;
     }
     case "cohort-document":
       return projectCohort(address);

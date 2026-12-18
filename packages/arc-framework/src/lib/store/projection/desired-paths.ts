@@ -1,5 +1,6 @@
 /** Choose canonical checkout paths from stored records and the target's active coordinates. */
 import { deserializeTransientIdentityRecord } from "../../errand/identity-record.js";
+import { completedErrandAddress } from "./errand-layout.js";
 import { cohortDocumentPath } from "../lifecycle-record-path.js";
 import { addCurrentCohortCopies } from "./desired-cohorts.js";
 import { SlugSchema, type Slug } from "../../kernel/index.js";
@@ -160,12 +161,16 @@ function isErrand(record: StoreRecord): boolean {
 
 function errandPath(root: ProjectionRootState, record: StoreRecord, primary: StoreRecord, own: OwnerIdentity | null): string | null {
   const logical = ErrandReadPlacementSchema.parse(primary.placement);
+  if (logical.kind === "completed") {
+    const address = completedErrandAddress(primary);
+    return record.reference.kind === "work-item/description" && address !== null ? resolveArcPath(address) : null;
+  }
   const owned = own !== null && sameOwner(primary.reference.owner, own);
-  const placement = logical.kind === "completed" ? logical : { kind: "active" as const, scope: { kind: "project" as const,
+  const placement = { kind: "active" as const, scope: { kind: "project" as const,
     location: owned ? { kind: "own" as const, claim: primary.reference.owner.name, layoutActive: root.layoutActive }
       : { kind: "another" as const, item: "errand" as const } } };
   if (record.reference.kind === "work-item/description") return resolveArcPath({ kind: "errand-description", slug: primary.reference.owner.name, placement });
-  return placement.kind === "active" && record.reference.kind === "work-item/inbound"
+  return record.reference.kind === "work-item/inbound"
     ? resolveArcPath({ kind: "work-unit-inbound", slug: primary.reference.owner.name, placement }) : null;
 }
 

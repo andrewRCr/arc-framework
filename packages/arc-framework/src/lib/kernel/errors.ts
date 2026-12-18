@@ -1,5 +1,5 @@
 /**
- * Extensible machine-readable error base, safe boundary adaptation, and the exhaustiveness guard.
+ * extensible machine-readable error base, safe boundary adaptation, and the exhaustiveness guard
  */
 
 type LegacyArcErrorCode =
@@ -19,10 +19,10 @@ type LegacyArcErrorCode =
   | "MANIFEST_VERSION_UNSUPPORTED"
   | "ROLE_FORBIDDEN";
 
-/** Legacy CLI codes plus lowercase dotted domain extensions. */
+/** legacy CLI codes plus lowercase dotted domain extensions */
 export type ArcErrorCode = LegacyArcErrorCode | `${Lowercase<string>}.${Lowercase<string>}`;
 
-/** Base error carrying a stable machine-readable code. */
+/** base error carrying a stable machine-readable code */
 export class ArcError extends Error {
   readonly code: ArcErrorCode;
 
@@ -39,11 +39,11 @@ interface ArcErrorFallback {
 }
 
 /**
- * Convert an unknown thrown value to a stable ArcError without leaking unsafe details.
+ * convert an unknown thrown value to a stable ArcError without leaking unsafe details
  *
- * @param value - Unknown boundary failure.
- * @param fallback - Stable caller-owned code and message.
- * @returns An existing ArcError by identity or a new safe fallback.
+ * @param value - unknown boundary failure
+ * @param fallback - stable caller-owned code and message
+ * @returns an existing ArcError by identity or a new safe fallback
  */
 export function toArcError(value: unknown, fallback: ArcErrorFallback): ArcError {
   if (value instanceof ArcError) return value;
@@ -54,7 +54,7 @@ export function toArcError(value: unknown, fallback: ArcErrorFallback): ArcError
 
 function describeUnhandled(value: unknown): string {
   try {
-    // `JSON.stringify` yields undefined for undefined, functions, and symbols, which its declared type omits.
+    // `JSON.stringify` yields undefined for undefined, functions, and symbols, which its declared type omits
     const json = JSON.stringify(value) as string | undefined;
     return json ?? String(value);
   } catch {
@@ -63,14 +63,14 @@ function describeUnhandled(value: unknown): string {
 }
 
 /**
- * Close a `switch` or branch chain whose cases exhaust a union.
+ * close a `switch` or branch chain whose cases exhaust a union.
  *
- * Passing the narrowed subject makes a missing case a type error at the call site; a value that still arrives at
+ * passing the narrowed subject makes a missing case a type error at the call site; a value that still arrives at
  * runtime — data that bypassed its type — fails loudly instead of flowing on.
  *
- * @param value - The subject, narrowed to `never` by the cases before this call.
- * @returns Never; it always throws.
- * @throws {@link Error} naming the unhandled value.
+ * @param value - the subject, narrowed to `never` by the cases before this call
+ * @returns never; it always throws
+ * @throws {@link Error} naming the unhandled value
  */
 export function assertNever(value: never): never {
   throw new Error(`Unhandled variant: ${describeUnhandled(value)}`);
