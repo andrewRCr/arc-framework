@@ -232,6 +232,16 @@ branch is committed, pushed, dispatched and deleted without a stop, and the work
 for its phase-close dispatch. Step 4's raised-limit retry still stops for approval, as do a product-at-fault capture,
 a newly failing case that is not a mechanical fix, and a gate failure with no in-scope fix. It ends with Phase 4.
 
+**Phase 5's standing approval** (Owner, 2026-12-18, 7:17 am CT). Task 4.R and Tasks 5.1 to 5.6 run as one
+deferred-review batch after a merge of `main`, a commit per task and, in Tasks 5.2 and 5.6, per area batch. Proving
+snapshots, step 4's raised-limit retries and a move under an existing capture run without a stop. A new product
+capture, a newly failing case that is not a mechanical fix, and a gate failure with no in-scope fix still stop. The
+batch ends after Task 5.6 with the work branch pushed, before Task 5.7.
+
+**A hang at landing** (Owner, the same approval). A shared fix's case that reaches its raised limit in step 4's retry
+moves to `per-file` at landing, its `text` taken from its last failure on an ordinary `main` nightly, so no entry
+names a shared fix.
+
 ### Landing run
 
 - **Which head.** Success Criterion 1 is shown twice, as spec § 1 says. Task 5.7's run settles the list and closes
