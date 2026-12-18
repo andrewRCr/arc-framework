@@ -522,10 +522,11 @@ hook at its time limit.
           on the task, so an entry naming the first root leaves the prepared copy's failure red.
 
 - _Outcome:_ Proving runs `50363348838`, `50363353554` and `50363358334` hold no failed removal, no teardown hook at
-  its limit and no file-level error on either platform, through 40 hosted Windows time limits. The cause's last nine
-  cases pass, so no entry names a shared fix. The supersession E2E case leaves the list too: its `EBUSY` was this
-  removal, and it passes with raised limits (`50346360881`). A test that follows one cut at its limit can still fail on
-  what the abandoned operation does; capture `615ef867` holds that.
+  its limit and no file-level error on either platform, through 33 hosted Windows time limits. The cause's last nine
+  cases pass and leave the list; the one entry still naming a shared fix is `fake-program`'s `errand.e2e` case, which
+  passes most nights and Task 5.7.b settles. The supersession E2E case leaves too: its `EBUSY` was this removal, and it
+  passes with raised limits (`50346360881`). A test that follows one cut at its limit can still fail on what the
+  abandoned operation does; capture `615ef867` holds that.
 
 ### `[ ]` **5.7 Land the whole-suite run at the head — D1**
 
