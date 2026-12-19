@@ -518,15 +518,11 @@ Errand's close clears the unit's in-flight review state. The landing through the
           unclassed, and the build that meets one classifies it first.
 
     - `[ ]` **4.1.b The applicability selections**
-        - Build `test-first` (one behavior at a time):
-            - `arc candidate applicability resolve` refuses a singleton and an Errand at the request and the vehicle,
-              and serves a stack member's selection
-            - `resolveReviewApplicability`, `resolveReviewApplicabilityBatch` and `resolveCandidateApplicability` no
-              longer record `covered`, `review-required`, `targeted-check` or `changed` for those vehicles
-            - nobody is asked whether a review covers a moved head on a singleton or an Errand
-            - both of the command's request families, a contribution offer and a Candidate-version selection, are
-              refused for a singleton or an Errand before any Candidate read, write or staging; an exact stack member's
-              request succeeds, and a member-shaped request for the wrong vehicle is refused
+        - `arc candidate applicability resolve` refuses a singleton and an Errand before any Candidate read
+          (`checkApplicabilityVehicle` in `src/handlers/candidate.ts`): both request families, an owned or a completed
+          unit, a reused name, a replay, and a batch with one wrong member, each tested with Candidate reads trapped and
+          each remedy run. Status on a singleton shows the comparison and pre-publication where it offered the choices.
+          Stack members, units with a private plan and the in-repo store keep the command and its offers.
 
     - `[x]` **4.1.c A singleton's publication boundary without a Candidate**
         - A singleton's boundary takes version three (`integration-boundary/singleton.ts`), told apart by content: the
@@ -548,22 +544,21 @@ Errand's close clears the unit's in-flight review state. The landing through the
           results gone. A private plan's refresh and the in-repo staged commit are tested as they were.
 
     - `[ ]` **4.1.e A singleton's commands**
-        - Build `test-first` (one behavior at a time):
-            - a singleton's landing creates and reads no Candidate record: no `candidateId`, subject snapshot or
-              digest, no `runAttest` (`src/lib/work-unit/verbs/attest.ts`) and no `refreshCandidateAuthorization`
-            - `arc attest` on a singleton refuses before it collects a Candidate subject, naming the route that
-              replaces it
-            - `arc review pre-publication`'s Candidate composition and publish-ready mark do not apply to a singleton
-            - a unit with a private delivery plan keeps both until the rebuild
-        - The shipped workflows' `arc attest` and recovery's route through a Candidate (`src/lib/recover/audit.ts`)
-          change in Tasks 6.4 and 7.1; until then the scripted landing of Task 4.1.g is the singleton's route.
+        - `arc attest` on a singleton refuses, in all three forms, before it collects a subject, and names
+          pre-publication; only a private plan's unit and the in-repo store reach `runAttest`. A singleton's saved
+          Candidate-era replay ends here: an older boundary, with or without its token, composes the fresh route,
+          nothing it carries binds the new review, and every other command on one names pre-publication. A redo is
+          driven through to the merge with the older records still readable. `arc attest` also staged a singleton's
+          design review copy, which Task 6.2.a's publication takes over. The shipped workflows still name `arc attest`
+          until Tasks 6.4 and 7.1.
 
     - `[ ]` **4.1.f The Candidate proof leaves both paths**
-        - Build `test-first` (one behavior at a time):
-            - singleton and Errand paths no longer call `projectGitCandidateApplicability`
-              (`src/lib/work-unit/git-candidate-applicability.ts`); a stack member still does
-        - Describe the Errand's carry proof (Task 3.1.b) in the outcome apart from the stored selections, since no
-          Errand selection writer exists.
+        - `projectGitCandidateApplicability` has two callers left, the selection command and
+          `git-candidate-effective-target.ts`, and only a private plan's unit, a stack member or the in-repo store
+          reaches either. An Errand's carry is separate from the stored selections, and no Errand ever wrote one:
+          off-branch its status, the driver and hosted admission carry by Task 3.1.b's standing comparison, crediting
+          the original look at its own head, and an older look with no such comparison does not carry. The older diff
+          and overlap proof (`readLegacyCarryProof`) serves the in-repo store alone.
 
     - `[ ]` **4.1.g The scripted landing with no Candidate**
         - Build `test-first` (one behavior at a time):
@@ -579,6 +574,8 @@ Errand's close clears the unit's in-flight review state. The landing through the
               approved retry, with closure asserted apart from the lane's bar (Task 5.4)
             - two base moves in a row that carry keep the original look as the producer at status, the driver and
               hosted admission
+            - a singleton whose look found only findings declined or deferred lands at its unchanged head with no further
+              pass, and a clean look at the pass ceiling publishes with none
 
 ### `[ ]` **4.2 Older records read as history — D1.16**
 
