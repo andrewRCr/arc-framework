@@ -354,6 +354,27 @@ failures, 3 macOS timeouts) each end at a limit the source declares before and a
 least one of the four nightlies before it. The run's passing Windows cases took a median 5 to 14% longer than those five
 nightlies', so cases near their limits tipped over.
 
+`50407519430`, 2026-12-18 at 5:07 pm CT: all six Linux shard reports, the burst files alone in shards 1 to 3 (3, 5 and
+5 minutes), the other three shards 31, 30 and 52 minutes, 3,078 Linux files with no failure. `meta` and `location`
+stand on the same row counts as in `50179838413`.
+
+Windows and macOS failed 1,312 cases. `main`'s nightly `50264924094`, at a commit the branch does not have, also fails
+1,256 of them; `50019012247`, at the branch's base, also fails 1,219. No case shared with either records a different
+limit. Of the 56 the newer nightly does not fail, 54 are Windows timeouts; 44 failed in at least one of the five
+nightlies before it, and the other 12 are all Windows timeouts. The two that are not timeouts also fail on `main`:
+`markdown-indexed-configuration.test.ts`'s `EBUSY` cleanup error on Windows, on three of those nights, and macOS
+`store-ref-processes.test.ts`, "retains four writers' 25 writes across 1 surfaces" in the separate layout, where one
+write did not return `ok`, in `49092206196` at the same assertion. The 13 `local-vitest-related.test.ts` cases failed
+on Windows with the recorded texts.
+
+Both branch runs used one shard plan: every file sat in the same shard on every platform, where two of `main`'s
+nightlies share about 8 to 10% of files on Windows. `full-portability.yml` restores the newest
+`arc-test-durations-Linux-` cache, and a branch's own caches come before `main`'s, so both runs restored the one this
+branch's Phase 2 dispatch `50142161681` saved. Any `ci.yml` run on the branch can save another. Neighbors change
+durations: `errand-promote-store-cli.test.ts` took 383 and 378 s on Windows in the two branch runs and 322 s in
+`49254464210`, the three runs where it ran beside `local-vitest-related.test.ts`, and 117 to 184 s in the other five
+nightlies.
+
 ## Known Windows timeouts in the branch's runs, 2026-12-17
 
 Owner, 4:04 pm CT, after Phase 2's platform dispatch `50142161681` failed them on both attempts: the 13
