@@ -543,7 +543,7 @@ Errand's close clears the unit's in-flight review state. The landing through the
           launches name. The Errand merge decides on closure and the comparison alone, its judgment and fresh-approval
           results gone. A private plan's refresh and the in-repo staged commit are tested as they were.
 
-    - `[ ]` **4.1.e A singleton's commands**
+    - `[x]` **4.1.e A singleton's commands**
         - `arc attest` on a singleton refuses, in all three forms, before it collects a subject, and names
           pre-publication; only a private plan's unit and the in-repo store reach `runAttest`. A singleton's saved
           Candidate-era replay ends here: an older boundary, with or without its token, composes the fresh route,
