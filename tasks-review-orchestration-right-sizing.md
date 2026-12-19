@@ -552,7 +552,7 @@ Errand's close clears the unit's in-flight review state. The landing through the
           design review copy, which Task 6.2.a's publication takes over. The shipped workflows still name `arc attest`
           until Tasks 6.4 and 7.1.
 
-    - `[ ]` **4.1.f The Candidate proof leaves both paths**
+    - `[x]` **4.1.f The Candidate proof leaves both paths**
         - `projectGitCandidateApplicability` has two callers left, the selection command and
           `git-candidate-effective-target.ts`, and only a private plan's unit, a stack member or the in-repo store
           reaches either. An Errand's carry is separate from the stored selections, and no Errand ever wrote one:
