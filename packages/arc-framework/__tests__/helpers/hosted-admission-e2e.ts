@@ -30,6 +30,7 @@ import { runCli, type RunCliResult } from "./run-cli.js";
 import { makeMetaFixture } from "./meta-fixture.js";
 import { seedStore } from "./store/seed-store.js";
 import { localPrepareRequest } from "./review-protocol.js";
+import { watchCandidate } from "./review-closure-e2e.js";
 
 export const slug = SlugSchema.parse("hosted-admission");
 export const identity = SlugSchema.parse("review-author");
@@ -59,6 +60,23 @@ export interface ReceiptChanges {
   findingHead?: string;
   withoutClean?: boolean;
   ambiguousRequest?: boolean;
+}
+
+function hostedCommands(cwd: string, bin: string) {
+  let guard: Awaited<ReturnType<typeof watchCandidate>> | undefined;
+  const run = async (args: string[], env?: NodeJS.ProcessEnv) => {
+    const result = await runCli(args, {
+      cwd, timeout: cliTimeout, env: { PATH: `${bin}${delimiter}${process.env.PATH}`, ...env, ...guard?.env },
+    });
+    return guard ? guard.check(args, result) : result;
+  };
+  const cli = (args: string[], env?: NodeJS.ProcessEnv) => run(["review", ...args], env);
+  const invoke = async (command: string[], input: unknown, interruption?: HostedWriteInterruption) => {
+    const requestFile = join(bin, "request.json");
+    await writeFile(requestFile, JSON.stringify(input));
+    return cli([...command, requestFile], interruption === undefined ? undefined : await interruptHostedWrite(bin, interruption));
+  };
+  return { run, cli, invoke, watchCandidate: async () => { guard = await watchCandidate(bin); } };
 }
 
 export async function hostedCheckout(history?: History, ceiling = maxPasses, vehicle: "errand" | "awaiting-errand" | "singleton" = "errand",
@@ -99,14 +117,7 @@ export async function hostedCheckout(history?: History, ceiling = maxPasses, veh
   const bin = await mkdtemp(join(tmpdir(), "arc-hosted-admission-gh-"));
   onTestFinished(() => rm(bin, { recursive: true, force: true }));
   await writeHostedBoundary(bin, headSha, baseTipSha);
-  const cli = (args: string[], env?: NodeJS.ProcessEnv) => runCli(["review", ...args], {
-    cwd, timeout: cliTimeout, env: { PATH: `${bin}${delimiter}${process.env.PATH}`, ...env },
-  });
-  const invoke = async (command: string[], input: unknown, interruption?: HostedWriteInterruption) => {
-    const requestFile = join(bin, "request.json");
-    await writeFile(requestFile, JSON.stringify(input));
-    return cli([...command, requestFile], interruption === undefined ? undefined : await interruptHostedWrite(bin, interruption));
-  };
+  const { run, cli, invoke, watchCandidate: watch } = hostedCommands(cwd, bin);
   const { store, family, publisher } = createReviewCompositionContext({ ...resolveReviewInvocation({ cwd, exec }), cwd, exec, workItem });
   if (family.mode !== "stored") throw new Error("Expected stored Errand review facts");
   const { inFlight, outcomes } = family.ports;
@@ -145,13 +156,12 @@ export async function hostedCheckout(history?: History, ceiling = maxPasses, veh
     deliverReceipt: (changes: ReceiptChanges, head = headSha, base = baseTipSha) =>
       writeHostedBoundary(bin, head, base, "main", { cwd, ...changes }),
     receiptReads: () => readFile(join(bin, "receipt-seen"), "utf8").catch(() => ""),
-    git, cwd, exec, ambiguousTip,
-    errandMerge: async (input: unknown) => {
+    git, cwd, origin, exec, ambiguousTip, run,
+    watchCandidate: watch,
+    errandMerge: async (input: unknown, env?: NodeJS.ProcessEnv) => {
       const requestFile = join(bin, "errand-merge.json");
       await writeFile(requestFile, JSON.stringify(input));
-      return runCli(["errand", "merge", slug, requestFile, "--json"], {
-        cwd, timeout: cliTimeout, env: { PATH: `${bin}${delimiter}${process.env.PATH}` },
-      });
+      return run(["errand", "merge", slug, requestFile, "--json"], env);
     },
     request: (extra = {}, interruption?: HostedWriteInterruption) => invoke(["hosted", "request"], { ...action, ...extra }, interruption),
     status: (...flags: string[]) => cli(["status", "--target", JSON.stringify({ repository, headRef: branch, headSha }), ...flags]),
@@ -302,13 +312,13 @@ export async function createCrisscross(git: (...args: string[]) => Promise<strin
 }
 
 export async function writeHostedBoundary(bin: string, headSha: string, baseSha: string, baseRef = "main",
-  completion?: ReceiptChanges & { cwd: string }) {
+  completion?: ReceiptChanges & { cwd: string }, headRef = branch) {
   const endpoint = `repos/${repository}/pulls/${pullRequest}`;
   const issue = `repos/${repository}/issues/${pullRequest}/comments`;
   const candidate = { number: pullRequest, url: `https://github.com/${repository}/pull/${pullRequest}`, state: "OPEN",
-    baseRefName: baseRef, headRefName: branch, headRefOid: headSha };
+    baseRefName: baseRef, headRefName: headRef, headRefOid: headSha };
   const pull = { number: pullRequest, state: "open", merged: false, draft: false,
-    head: { ref: branch, sha: headSha, repo: { full_name: repository } },
+    head: { ref: headRef, sha: headSha, repo: { full_name: repository } },
     base: { ref: baseRef, sha: baseSha, repo: { full_name: repository } } };
   const requestTime = completion?.requestTime ?? timestamp;
   const receiptTime = completion?.receiptTime ?? requestTime;
@@ -340,6 +350,7 @@ export async function writeHostedBoundary(bin: string, headSha: string, baseSha:
   const host = `#!/usr/bin/env node
 const args = process.argv.slice(2);
 if (args[0] === "pr" && args[1] === "list") console.log(${JSON.stringify(JSON.stringify([candidate]))});
+else if (args[0] === "repo" && args[1] === "view") console.log(${JSON.stringify(JSON.stringify({ nameWithOwner: repository, defaultBranchRef: { name: baseRef } }))});
 else if (args[0] === "pr" && args[1] === "view" && args[2] === ${JSON.stringify(candidate.url)}) {
   console.log(${JSON.stringify(JSON.stringify({ ...candidate, isCrossRepository: false }))});
 }

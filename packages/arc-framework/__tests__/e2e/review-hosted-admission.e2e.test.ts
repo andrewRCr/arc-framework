@@ -28,6 +28,8 @@ import { resolveEvidenceBoundReviewPolicy } from "../../src/scripts/review-gate/
 import { createReviewStatusPort } from "../../src/scripts/review-gate/status-composition.js";
 import { continuation } from "../helpers/review-protocol.js";
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
+import { olderCandidate } from "../helpers/review-closure-e2e.js";
+import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import {
   slug, identity, branch, claimId, repositoryId, repository, pullRequest, timestamp, testTimeout, maxPasses,
   interruptedExit, type ReceiptChanges, hostedCheckout, requestResult, seedConcludedLocalRead
@@ -435,8 +437,13 @@ it("releases the held pass on the hosted launch's sealed current-head completion
   expect(await resolve()).toMatchObject({ closure: { blockers: [] } });
 }, testTimeout);
 
-it("admits a singleton's held pass after its hosted reservation has discharged at the ceiling", async () => {
+it("admits a singleton's held hosted pass at the ceiling with its older Candidate stored", async () => {
   const fixture = await hostedCheckout(undefined, 1, "singleton");
+  const { reference, content } = olderCandidate(fixture.workItem, identity, fixture.headSha);
+  await seedStore(fixture.cwd, identity, [{ reference, content }]);
+  const before = await readStoreRecord(fixture.cwd, identity, reference);
+  await fixture.watchCandidate();
+  expect((await fixture.run(["status", "--json"])).exitCode).toBe(0);
   const launch = { ...await fixture.launchInput(), criteriaReaderUnavailable: true };
   const first = requestResult(await fixture.request({ launch }));
   await fixture.deliverReceipt({});
@@ -455,6 +462,7 @@ it("admits a singleton's held pass after its hosted reservation has discharged a
   const next = requestResult(await fixture.request({ ...action, launch }));
   expect(next.handle.admission.logicalPass).toBe(2);
   expect((await fixture.launches()).at(-1)?.value.codeRead).toMatchObject({ heldPass: expect.any(String) });
+  expect((await readStoreRecord(fixture.cwd, identity, reference)).content).toBe(before.content);
 }, testTimeout);
 
 it("keeps an additional complete pass held after its hosted receipt is refused", async () => {

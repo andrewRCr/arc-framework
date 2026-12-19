@@ -1,25 +1,29 @@
 /** exercise review closure at the full Errand's push ask, merge ask and merge */
 import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
 import { listReviewLaunches } from "../../src/lib/store/kinds/review/launch/access.js";
+import { recordReferences } from "../../src/lib/store/identity.js";
 import { readLatestReviewStartingPoint } from "../../src/lib/store/kinds/review/launch/starting-point.js";
 import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { localOutcome } from "../fixtures/review-outcome.js";
-import { branch, claimId, createCrisscross, identity, pullRequest, repository, repositoryId, seedHostedErrand, slug } from "../helpers/hosted-admission-e2e.js";
+import { branch, claimId, createCrisscross, identity, pullRequest, repository, repositoryId, seedHostedErrand, slug,
+  writeHostedBoundary } from "../helpers/hosted-admission-e2e.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { setupWorktreeSiblings } from "../helpers/multi-clone.js";
 import { additionalRead, approveScenarioFix, attestRead, installReviewScenarioHost, moveReviewBase, prepareRead,
-  readResult, stopReason, stopWithFix } from "../helpers/review-closure-e2e.js";
+  olderCandidate, readResult, revertAdoptedReview, stopReason, stopWithFix, watchCandidate } from "../helpers/review-closure-e2e.js";
 import { localPrepareRequest } from "../helpers/review-protocol.js";
+import { seedStore } from "../helpers/store/seed-store.js";
 import { runArc, runArcWithStdin } from "./helpers.js";
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 
 const scenarioTimeout = 120_000;
+const adoptionTimeout = 180_000;
 const reviewedPath = "change.ts";
 const reviewRequest = { ...localPrepareRequest(), routingFacts: { ...localPrepareRequest().routingFacts, reviewRisk: "sensitive" } };
 const standardReview = { obligation: "required", reasons: ["sensitive-change-set"], count: 1, retrigger: "full-final",
@@ -27,7 +31,7 @@ const standardReview = { obligation: "required", reasons: ["sensitive-change-set
 const resolveArgv = ["review", "resolve", "-"];
 const mergeArgv = ["errand", "merge", slug, "-", "--json"];
 
-async function errand(withPriorReview = true) {
+async function errand(withPriorReview = true, candidateHistory?: "absent" | "retained") {
   const { sibling: cwd, primary, origin, cleanup } = await setupWorktreeSiblings({ siblingBranch: branch });
   onTestFinished(cleanup);
   const exec = makeGitExec(cwd);
@@ -37,8 +41,9 @@ async function errand(withPriorReview = true) {
   await git("config", `url.${origin}.insteadOf`, url);
   await git("remote", "set-url", "origin", url);
   await mkdir(join(cwd, ".arc", "system"), { recursive: true });
+  const sources = candidateHistory === "retained" ? "delegated-agent, codex-pr" : "delegated-agent";
   await writeFile(join(cwd, ".arc", "system", "arc-config.yml"),
-    "branch.base: main\nbranch.protection: full\nreview.standard_sources: [delegated-agent]\nreview.standard_max_passes: 8\n");
+    `branch.base: main\nbranch.protection: full\nreview.standard_sources: [${sources}]\nreview.standard_max_passes: 8\n`);
   await mkdir(join(cwd, ".arc", "user"), { recursive: true });
   await writeFile(join(cwd, ".arc", "user", ".npmignore"), "*\n");
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/*\n!.arc/user/.npmignore\n");
@@ -71,17 +76,26 @@ async function errand(withPriorReview = true) {
   const host = await installReviewScenarioHost({ directory: join(primary, ".git", "scenario-host"),
     origin, branch, repository, pull: pullRequest });
   await host.open();
-  const cli = (args: string[], stdin?: unknown, extraEnv?: NodeJS.ProcessEnv) => {
-    const options = { timeout: 25_000, env: { ...host.env, ...extraEnv } };
-    return stdin === undefined ? runArc(args, cwd, options)
-      : runArcWithStdin(args, cwd, `${JSON.stringify(stdin)}\n`, options);
+  const candidate = recordReferences["review/candidate"](owner);
+  if (candidateHistory === "retained") {
+    const { reference, content } = olderCandidate(owner, identity, head);
+    await seedStore(cwd, identity, [{ reference, content }]);
+  }
+  const guard = candidateHistory === undefined ? undefined : await watchCandidate(join(primary, ".git"));
+  const cli = async (args: string[], stdin?: unknown, extraEnv?: NodeJS.ProcessEnv) => {
+    const options = { timeout: 25_000, env: { ...host.env, ...extraEnv, ...guard?.env } };
+    const result = await (stdin === undefined ? runArc(args, cwd, options)
+      : runArcWithStdin(args, cwd, `${JSON.stringify(stdin)}\n`, options));
+    return guard ? guard.check(args, result) : result;
   };
-  return { cwd, git, branch, base, head, adopted, prior, host, cli,
+  return { cwd, git, branch, base, head, adopted, prior, host, cli, hostedBin: join(primary, ".git", "hosted-review"),
     review: (args: string[], input: unknown) => cli(["review", ...args, "-"], input),
     point: () => readLatestReviewStartingPoint({ cwd, exec, store, owner, repositoryId, outcomes: family.ports.outcomes }),
+    outcome: (id: string) => family.ports.outcomes.read(id),
     decisions: () => createReviewDecisionPort(store, owner).list(),
     dispositions: () => family.ports.dispositions.list(),
     launches: () => listReviewLaunches(store, owner),
+    candidate: () => store.read({ reference: candidate }),
   };
 }
 
@@ -135,6 +149,42 @@ async function checkReady(f: Fixture, approved: Approved, closure: object = { bl
 async function finishMerge(f: Fixture, approved: Approved, facts: object = {}) {
   expect(readResult(await merge(f, approved), 0)).toMatchObject({ state: "merged", ...facts });
   expect(await f.host.merges()).toHaveLength(1);
+}
+
+async function reviewErrandHead(f: Fixture) {
+  const sizing = readResult(await f.review(["changeset", "resolve"], {
+    schemaVersion: 1, forLaunch: true, target: { kind: "change-set", baseRef: "main", diffBaseSha: f.base, headSha: f.head },
+  }), 0);
+  const prepared = await prepareRead(f.review, { ...reviewRequest,
+    launch: { schemaVersion: 1, sizing, purpose: "follow-up", marks: [] },
+  }, "complete");
+  await attestRead(f.review, prepared, "errand-before-base-adoption");
+  expect(await f.point()).toEqual({ kind: "read", startingPoint: { diffBaseSha: f.base, headSha: f.head } });
+  return prepared;
+}
+
+async function completeErrandHostedPass(f: Fixture, producerId: string) {
+  expect((await f.cli(["status", "--json"])).exitCode).toBe(0);
+  const target = { repository, pullRequest, headSha: f.head };
+  const statusArgs = ["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha: f.head })];
+  expect(readResult(await f.cli(statusArgs), 0)).toMatchObject({ currentBaseOid: f.base });
+  const grant = { target, lane: "standard", completedPasses: 1, nextPass: 2, basis: { kind: "producer", producerId } };
+  const granted = readResult(await f.cli([...statusArgs, "--source", "codex-pr", "--additional-pass", JSON.stringify(grant)]), 0);
+  expect(granted).toMatchObject({ routedObligation: { state: "review-required", action: {
+    additionalPassAuthorization: { ...grant, decisionKey: expect.any(String) },
+  } } });
+  const sizing = readResult(await f.review(["changeset", "resolve"], {
+    schemaVersion: 1, forLaunch: true, target: { kind: "change-set", baseRef: "main", diffBaseSha: f.base, headSha: f.head },
+  }), 0);
+  await mkdir(f.hostedBin);
+  await writeHostedBoundary(f.hostedBin, f.head, f.base);
+  const env = { PATH: `${f.hostedBin}${delimiter}${f.host.env.PATH}` };
+  const request = readResult(await f.cli(["review", "hosted", "request", "-"], { ...granted.routedObligation.action,
+    launch: { schemaVersion: 1, sizing, purpose: "follow-up", marks: [] },
+  }, env), 0);
+  expect(request).toMatchObject({ state: "requested", handle: { admission: { logicalPass: 2, reviewTarget: { headSha: f.head } } } });
+  await writeHostedBoundary(f.hostedBin, f.head, f.base, "main", { cwd: f.cwd });
+  expect(readResult(await f.cli(["review", "hosted", "await", "-"], request.action, env), 0)).toMatchObject({ state: "clean" });
 }
 
 it.each([false, true])("merges without an earlier look after disjoint base movement (during host merge: %s)",
@@ -215,10 +265,17 @@ it("blocks both Errand asks and the approved merge until a pending look conclude
   await finishMerge(f, approved);
 }, scenarioTimeout);
 
-it.each(["none", "before merge", "during merge"] as const)(
-  "carries a clean Errand base advance (later fixed-head deletion: %s)",
-  async deletion => {
-    const f = await errand();
+it.each([
+  { deletion: "none", history: "absent" }, { deletion: "none", history: "retained" },
+  { deletion: "before merge", history: "absent" }, { deletion: "during merge", history: "absent" },
+] as const)(
+  "carries a clean Errand base advance (fixed-head deletion: $deletion, Candidate history: $history)",
+  async ({ deletion, history }) => {
+    const f = await errand(false, history);
+    const candidate = await f.candidate();
+    expect(candidate).toMatchObject(history === "retained" ? { status: "ok" } : { status: "refused", refusal: { code: "not-found" } });
+    const prepared = await reviewErrandHead(f);
+    if (history === "retained") await completeErrandHostedPass(f, prepared.operationId);
     const approved = await approval(f);
     await checkReady(f, approved);
     const before = await records(f);
@@ -228,10 +285,13 @@ it.each(["none", "before merge", "during merge"] as const)(
     expect(await records(f)).toEqual(before);
     if (deletion === "none") {
       await finishMerge(f, approved);
+      const after = await f.candidate();
+      if (candidate.status === "ok") expect(after).toMatchObject({ status: "ok", result: { content: candidate.result.content } });
+      else expect(after).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
       return;
     }
     const duringHostMerge = deletion === "during merge";
-    const tip = await moveReviewBase(f, advanced, reviewedPath, duringHostMerge ? "next-base" : "main");
+    const tip = await revertAdoptedReview(f, advanced, f.adopted, duringHostMerge ? "next-base" : "main");
     const attempts = await f.host.attempts();
     const observed = duringHostMerge ? await f.cli(mergeArgv, approved, { ARC_TEST_HOST_ADVANCE_BASE: tip }) : undefined;
     const closure = { comparison: { kind: "difference", startingHeadSha: f.head, currentHeadSha: f.head },
@@ -242,17 +302,18 @@ it.each(["none", "before merge", "during merge"] as const)(
     expect(await f.git("rev-parse", "HEAD")).toBe(f.head);
     await checkAsks(f, f.head, closure, true);
     expect(await records(f)).toEqual(before);
-    const prepared = await prepareRead(f.review, reviewRequest, "incremental");
+    const ordered = await prepareRead(f.review, reviewRequest, "incremental");
     const trees = blocked.closure.comparison.trees as [string, string];
     const input = { trees, commits: [f.head, f.head], conflictedPaths: [] };
-    expect(prepared.reviewerPayload.readInput).toEqual(input);
+    expect(ordered.reviewerPayload.readInput).toEqual(input);
     expect(await f.git("diff", "--name-status", ...trees)).toBe(`D\t${reviewedPath}`);
     expect(await f.git("diff", ...trees, "--", reviewedPath)).toContain("-export const value = true;");
     const launch = (await f.launches()).at(-1)?.value;
     expect(launch).toMatchObject({ codeRead: { kind: "local", orderedRead: {
       input, startingPoint: { diffBaseSha: f.base, headSha: f.head },
     } } });
-    await attestRead(f.review, prepared, "errand-deletion");
+    await attestRead(f.review, ordered, "errand-deletion");
+    expect(await f.outcome(ordered.operationId)).toMatchObject({ value: { outcome: "clean", target: { headSha: f.head } } });
     expect(await f.point()).toEqual({ kind: "read", startingPoint: { diffBaseSha: f.adopted, headSha: f.head } });
     expect(await f.decisions()).toMatchObject({ status: "complete", records: expect.arrayContaining([
       expect.objectContaining({ value: expect.objectContaining({ choice: expect.objectContaining({
@@ -260,8 +321,10 @@ it.each(["none", "before merge", "during merge"] as const)(
       }) }) }),
     ]) });
     await checkAsks(f, f.head, { blockers: [] }, false);
-    await finishMerge(f, approved);
-  }, scenarioTimeout,
+    const retry = blocked.continuation.remedy;
+    expect(readResult(await f.cli(retry.argv.slice(1), retry.stdin), 0)).toMatchObject({ state: "merged" });
+    expect(await f.host.merges()).toHaveLength(1);
+  }, adoptionTimeout,
 );
 
 const fixedPath = "retained.ts";

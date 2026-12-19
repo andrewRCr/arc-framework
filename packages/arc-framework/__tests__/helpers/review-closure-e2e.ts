@@ -1,13 +1,27 @@
 /** Shared protocol and GitHub fixtures for review closure through the packaged CLI */
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { expect } from "vitest";
+import { recordReferences, type OwnerIdentity } from "../../src/lib/store/identity.js";
+import { createCandidateAttestation, createCandidateSubjectSnapshot, serializeCandidateManagedRecord } from
+  "../../src/lib/work-unit/candidate-attestation.js";
 import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
 import { RespondEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { continuation, localPrepareRequest, type LocalPreparePayload } from "./review-protocol.js";
+
+/** construct historical Candidate bytes for the exact stored owner */
+export function olderCandidate(owner: OwnerIdentity, attestedBy: string, baseRevision: string) {
+  const subject = createCandidateSubjectSnapshot([]);
+  const attestation = createCandidateAttestation({ workUnit: owner.name, subject, baseRevision, attestedBy,
+    attestedAt: "2026-10-01T12:00:00Z", verificationEvidenceRef: "test://verified" });
+  const reference = recordReferences["review/candidate"](owner);
+  const content = serializeCandidateManagedRecord({ schemaVersion: 1, semanticsVersion: "candidate-attestation/v1",
+    subject, attestation, transitions: [], lineageAttestations: [] });
+  return { reference, content, candidateId: attestation.candidateId, candidateSubjectDigest: subject.subjectDigest };
+}
 
 /** Install a GitHub double whose pull request and merge read real remote refs. */
 export async function installReviewScenarioHost(input: {
@@ -78,6 +92,64 @@ else { console.error("Unexpected host invocation:", ...args); process.exitCode =
 type Result = { exitCode: number; stdout: string; stderr: string };
 type Review = (args: string[], request: unknown) => Promise<Result>;
 
+/** observe typed Candidate operations on the real ref backend in a subprocess */
+export async function watchCandidate(directory: string) {
+  const preload = join(directory, "watch-candidate.cjs");
+  const log = join(directory, "candidate-access.log");
+  const loadedMarker = join(directory, "candidate-observer-loaded");
+  await writeFile(log, "");
+  await writeFile(preload, `
+const { registerHooks } = require("node:module");
+const { writeFileSync } = require("node:fs");
+const log = ${JSON.stringify(log)};
+const target = "function createRefBackend(ports) {";
+function wrap(store, log) {
+  const { appendFileSync } = process.getBuiltinModule("node:fs");
+  for (const method of ["read", "readMany", "list", "history", "changes", "write", "batch"]) {
+    const operation = store[method];
+    store[method] = async input => {
+      const addresses = [input, input?.reference, ...input?.references ?? [],
+        ...(input?.writes ?? []).map(write => write.reference),
+        ...(input?.observations ?? []).map(observation => observation.reference)];
+      if (addresses.some(address => address?.kind === "review/candidate")
+        || (method === "list" && input?.family === "review" && input.kind === undefined)) {
+        appendFileSync(log, method + " review/candidate\\n");
+      }
+      const result = await operation(input);
+      if (method === "list" && result.result?.records?.some(record => record.reference.kind === "review/candidate")) {
+        appendFileSync(log, "list returned review/candidate\\n");
+      }
+      return result;
+    };
+  }
+  return store;
+}
+registerHooks({
+  load(url, context, next) {
+    const loaded = next(url, context);
+    if (!url.endsWith("/dist/cli.js")) return loaded;
+    const source = Buffer.from(loaded.source).toString("utf8");
+    if (source.split(target).length !== 2) throw new Error("Cannot observe the bundled ref backend");
+    writeFileSync(${JSON.stringify(loadedMarker)}, "loaded");
+    return { ...loaded, source: source.replace(target, () =>
+      "function createRefBackend(ports) { return (" + wrap.toString() + ")(createObservedRefBackend(ports), " + JSON.stringify(log) + "); }\\n"
+        + "function createObservedRefBackend(ports) {") };
+  },
+});
+`);
+  return {
+    env: { NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require=${JSON.stringify(preload)}` },
+    check: async (argv: readonly string[], result: Result) => {
+      expect(await readFile(loadedMarker, "utf8").catch(() => ""), result.stdout + result.stderr).toBe("loaded");
+      await rm(loadedMarker);
+      expect(await readFile(log, "utf8"), `arc ${argv.slice(0, 3).join(" ")} accessed review/candidate`).toBe("");
+      expect(`${result.stdout}\n${result.stderr}`, `arc ${argv.slice(0, 3).join(" ")} printed a Candidate remedy`)
+        .not.toMatch(/arc attest\b|arc candidate applicability resolve\b|"arc",\s*"attest"|"arc",\s*"candidate",\s*"applicability",\s*"resolve"|--(?:scope|new-root)(?![\w-])/u);
+      return result;
+    },
+  };
+}
+
 export type OrderedInput = { trees: [string, string]; commits: [string, string]; conflictedPaths: string[] };
 export type PreparedRead = LocalPreparePayload & { reviewerPayload: { readInput?: OrderedInput } };
 
@@ -133,6 +205,18 @@ export function additionalRead(headSha: string, precedingProducerId: string) {
 
 /** Approve the local finding and return the request used to record its performance. */
 export async function approveScenarioFix(fixture: { cwd: string; review: Review }, prepared: PreparedRead, path: string, approvedBy: string) {
+  const { request, dispositions, response } = await approveScenarioFinding(fixture, prepared, path, approvedBy, "fix");
+  expect(response).toMatchObject({ state: "ready-to-fix" });
+  return {
+    term: { kind: "code", dispositionSetId: dispositions.dispositionSet.dispositionSetId, findingIds: ["fix-value"] },
+    perform: () => fixture.review(["respond"], withReviewReport({ ...request,
+      verifiedFix: { applicability: "focused", verificationEvidenceRefs: ["check:fix-passed"] } })),
+  };
+}
+
+/** record the Owner's disposition of the scenario's verified local finding */
+export async function approveScenarioFinding(fixture: { cwd: string; review: Review }, prepared: PreparedRead,
+  path: string, approvedBy: string, disposition: "fix" | "reject" | "defer") {
   const { cwd, review } = fixture;
   const reduced = readResult(await review(["reduce"], { schemaVersion: 1, ...continuation(prepared) }), 0);
   expect(reduced, JSON.stringify(reduced)).toMatchObject({ state: "findings" });
@@ -141,7 +225,7 @@ export async function approveScenarioFix(fixture: { cwd: string; review: Review 
     schemaVersion: 1, source, proposal: { proposedVerification: "focused",
       severityGatingPolicy: { minorGating: "record-only" },
       findings: [{ findingId: "fix-value", sourceVerification: "verified", verifiedSeverity: "major",
-        verificationRefs: [path], disposition: "fix", title: "Correct the default",
+        verificationRefs: [path], disposition, title: "Correct the default",
         issue: "The value should be false.", rationale: "The checked source confirms the wrong default.",
         recommendation: "Set the default to false.", openQuestions: [] }],
     },
@@ -152,12 +236,8 @@ export async function approveScenarioFix(fixture: { cwd: string; review: Review 
   });
   const policyRequest = await responsePolicyRequest(cwd, source);
   const request = { schemaVersion: 1, source, dispositions, policyRequest };
-  expect(readResult(await review(["respond"], withReviewReport(request)), 0)).toMatchObject({ state: "ready-to-fix" });
-  return {
-    term: { kind: "code", dispositionSetId: dispositions.dispositionSet.dispositionSetId, findingIds: ["fix-value"] },
-    perform: () => review(["respond"], withReviewReport({ ...request,
-      verifiedFix: { applicability: "focused", verificationEvidenceRefs: ["check:fix-passed"] } })),
-  };
+  const response = readResult(await review(["respond"], withReviewReport(request)), 0);
+  return { request, dispositions, response };
 }
 
 export const stopReason = "Take the verified fix and accept the remaining review risk.";
@@ -190,6 +270,18 @@ export async function moveReviewBase(fixture: {
     await git("rm", remove);
     await git("commit", "-m", "Remove adopted reviewed content");
   }
+  const tip = await git("rev-parse", "HEAD");
+  await git("push", "origin", `${tip}:refs/heads/${destination}`);
+  await git("switch", branch);
+  return tip;
+}
+
+/** revert a reviewed commit that was adopted into the base */
+export async function revertAdoptedReview(fixture: Parameters<typeof moveReviewBase>[0], base: string,
+  adopted: string, destination = "main") {
+  const { git, branch } = fixture;
+  await git("switch", "--detach", base);
+  await git("revert", "--no-edit", adopted);
   const tip = await git("rev-parse", "HEAD");
   await git("push", "origin", `${tip}:refs/heads/${destination}`);
   await git("switch", branch);

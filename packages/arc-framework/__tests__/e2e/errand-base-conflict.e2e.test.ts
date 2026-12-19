@@ -2,6 +2,8 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { continuation } from "../helpers/review-protocol.js";
+import { attestRead, installReviewScenarioHost, readResult } from "../helpers/review-closure-e2e.js";
+import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
 import { acceptReviewStop } from "../helpers/accept-review-stop.js";
 import {
   slug, branch, claimId, repository, pullRequest, testTimeout, maxPasses, type History, hostedCheckout,
@@ -197,20 +199,54 @@ it("orders no read when the resolution lands the earlier reviewed change unchang
   expect(await fixture.dispatches()).toBe("");
 }, testTimeout);
 
-it("names a binary conflict even where the resolution leaves no difference hunk", async () => {
-  const fixture = await conflictFixture("binary-conflict", "delegated-agent");
+it("reads a binary conflict without a difference hunk before retrying the push and landing", async () => {
+  const fixture = await conflictFixture("binary-conflict", "delegated-agent", "errand");
+  await fixture.watchCandidate();
   await seedConcludedLocalRead(fixture);
   const resume = await beginConflict(fixture);
   const { git } = fixture;
   await git("checkout", "--theirs", "change.ts");
   await git("add", "change.ts");
   await git("commit", "-m", "Keep the base's binary content");
+  const headSha = await git("rev-parse", "HEAD");
   const tree = await git("rev-parse", "HEAD^{tree}");
   const result = await fixture.errandMerge(resume);
-  expect(result.exitCode, result.stderr || result.stdout).toBe(0);
-  expect(JSON.parse(result.stdout)).toMatchObject({ review: { kind: "local-read", input: {
-    difference: { trees: [tree, tree], conflictedPaths: ["change.ts"] },
-  } } });
+  const resumed = readResult(result, 0);
+  const input = { wholeChange: [fixture.expectedBase, headSha], difference: {
+    trees: [tree, tree], commits: [fixture.headSha, headSha], conflictedPaths: ["change.ts"],
+  } };
+  expect(resumed).toMatchObject({ review: { kind: "local-read", input } });
+  expect(await git("diff", "--name-only", ...input.difference.trees)).toBe("");
+  const request = { schemaVersion: 1, lane: "standard", errandAct: "push",
+    target: { repository, pullRequest, headSha }, completedPasses: 0, attempts: [],
+    standardReview: { obligation: "required", reasons: ["sensitive-change-set"], count: 1, retrigger: "full-final",
+      rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest },
+  };
+  const blocked = readResult(await fixture.resolve(request), 0);
+  expect(blocked).toMatchObject({ state: "closure-open", closure: { blockers: [{ kind: "code-read-owed" }] },
+    continuation: { argv: ["arc", "review", "resolve", "-"], stdin: request } });
+  const prepared = readResult(await fixture.prepareLocal({ coverageAdmission: { requestedCoverage: "complete" } }), 0);
+  expect(prepared).toMatchObject({ state: "ready", payload: { reviewerPayload: { readInput: input } } });
+  const launch = (await fixture.launches()).at(-1)?.value;
+  expect(launch).toMatchObject({ codeRead: { kind: "local", orderedRead: { input } } });
+  await attestRead((_args, value) => fixture.attestLocal(value), prepared.payload, "errand-hand-resolution");
+  expect(await fixture.outcomes.read(prepared.payload.operationId)).toMatchObject({
+    value: { outcome: "clean", target: { headSha } },
+  });
+  expect(await git("ls-remote", "--heads", "origin", `refs/heads/${branch}`)).toBe(`${fixture.headSha}\trefs/heads/${branch}`);
+  expect(readResult(await fixture.resolve(blocked.continuation.stdin), 0)).toMatchObject({
+    state: "act-ready", nextAction: "push", closure: { blockers: [], creditedLook: { producerId: prepared.payload.operationId, headSha } },
+  });
+  await git("push", "origin", "HEAD");
+  const host = await installReviewScenarioHost({ directory: `${fixture.origin}-merge-host`,
+    origin: fixture.origin, repository, branch, pull: pullRequest });
+  await host.open();
+  const method = readResult(await fixture.run(["review", "merge-method", "resolve"], host.env), 0);
+  const approved = { ...fixture.mergeRequest, approvedTarget: { ...fixture.mergeRequest.approvedTarget, headSha },
+    mergeMethod: { method: method.method, policyFingerprint: method.policyFingerprint } };
+  const landed = readResult(await fixture.errandMerge(approved, host.env), 0);
+  expect(landed, JSON.stringify(landed)).toMatchObject({ state: "merged" });
+  expect(await host.merges()).toHaveLength(1);
 }, testTimeout);
 
 it("crosses the chunk threshold when a conflict-only path joins the tree difference", async () => {

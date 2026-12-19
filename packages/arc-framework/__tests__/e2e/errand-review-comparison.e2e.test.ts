@@ -7,7 +7,7 @@ import { serializeTransientIdentityRecord, TransientIdentityRecordV3Schema } fro
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { listReviewLaunches } from "../../src/lib/store/kinds/review/launch/access.js";
 import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
-import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
+import { ReviewOutcomeSchema, type ReviewOutcome } from "../../src/lib/store/kinds/review/outcome/schema.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { projectIdentityRecord } from "../../src/lib/store/project-identity.js";
 import { SlugSchema } from "../../src/lib/kernel/schema/slug.js";
@@ -335,12 +335,41 @@ it("records and replays a complete pass after each accepted stop at the same hea
     closure: { blockers: [{ kind: "additional-pass-owed" }] } });
 }, testTimeout);
 
-it.each(["moved", "returned"] as const)("uses the latest carried producer after the head %s", async (history) => {
-  const fixture = await reviewedErrand();
+type CarriedErrand = Awaited<ReturnType<typeof reviewedErrand>>;
+
+async function advanceCarriedBase(f: CarriedErrand, base: string) {
+  const tip = await f.git("commit-tree", `${base}^{tree}`, "-p", base, "-m", "Advance the base");
+  await f.git("push", "origin", `${tip}:main`);
+  await f.git("merge", "--no-edit", tip);
+  await f.git("push", "origin", "HEAD");
+  return tip;
+}
+
+async function inspectCarry(f: CarriedErrand, base: string, prior: ReviewOutcome) {
+  const headSha = await f.git("rev-parse", "HEAD");
+  await f.reportHead(headSha);
+  const target = { repository, pullRequest, headSha };
+  const status = await f.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha })]);
+  expect(status.exitCode, status.stdout + status.stderr).toBe(0);
+  expect(JSON.parse(status.stdout)).toMatchObject({ currentBaseOid: base, routedObligation: {
+    state: "settled", comparison: { kind: "carries" }, detail: expect.stringContaining(prior.target.headSha),
+  } });
+  const closure = await f.invoke(["review", "resolve"], {
+    schemaVersion: 1, lane: "standard", target, standardReview, completedPasses: 0, attempts: [], errandAct: "merge",
+  });
+  expect(closure.exitCode, closure.stdout + closure.stderr).toBe(0);
+  expect(JSON.parse(closure.stdout)).toMatchObject({ state: "act-ready", closure: {
+    blockers: [], creditedLook: { producerId: prior.attemptId, headSha: prior.target.headSha },
+  } });
+}
+
+it.each(["one base move", "two base moves", "returned head"] as const)("uses the original carried producer after %s", async (history) => {
+  const fixture = await reviewedErrand(false, "clean", "codex-pr", history === "returned head");
   let prior = fixture.prior;
-  await fixture.git("commit", "--allow-empty", "-m", "Advance without changing the landing tree");
-  const advanced = await fixture.git("rev-parse", "HEAD");
-  if (history === "returned") {
+  let base = fixture.base;
+  if (history === "returned head") {
+    await fixture.git("commit", "--allow-empty", "-m", "Advance without changing the landing tree");
+    const advanced = await fixture.git("rev-parse", "HEAD");
     const target = await fixture.deriveTarget();
     const lineage = { kind: "head-bound" as const, vehicleKind: "errand", vehicleIdentity: claimId, headSha: advanced };
     const newer = localOutcome({ target, lineage, logicalPass: 2,
@@ -349,7 +378,19 @@ it.each(["moved", "returned"] as const)("uses the latest carried producer after 
     await fixture.outcomes.create(prior);
     await seedLocalReviewLaunch(fixture.store, fixture.workItem, prior);
     await fixture.git("reset", "--hard", fixture.prior.target.headSha);
-  } else await fixture.git("push", "origin", "HEAD");
+  } else {
+    prior = ReviewOutcomeSchema.parse({ ...prior, local: { ...prior.local, rubricIdentity: STANDARD_REVIEW_RUBRIC_IDENTITY } });
+    await fixture.outcomes.create(prior);
+    await seedLocalReviewLaunch(fixture.store, fixture.workItem, prior);
+    const launches = await listReviewLaunches(fixture.store, fixture.workItem);
+    const outcomes = await fixture.outcomes.list();
+    for (let move = 0; move < (history === "two base moves" ? 2 : 1); move++) {
+      base = await advanceCarriedBase(fixture, base);
+      await inspectCarry(fixture, base, prior);
+      expect(await listReviewLaunches(fixture.store, fixture.workItem)).toEqual(launches);
+      expect(await fixture.outcomes.list()).toEqual(outcomes);
+    }
+  }
   const headSha = await fixture.git("rev-parse", "HEAD");
   await fixture.reportHead(headSha);
   const target = { repository, pullRequest, headSha };
@@ -362,8 +403,17 @@ it.each(["moved", "returned"] as const)("uses the latest carried producer after 
   expect(JSON.parse(resolved.stdout), resolved.stdout + resolved.stderr).toMatchObject({
     state: "ready", nextAction: "hosted-request", payload: { attemptedSources: [], pass: prior.logicalPass + 1 },
   });
+  if (history !== "returned head") {
+    const status = await fixture.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha }),
+      "--additional-pass", JSON.stringify(additionalPassAuthorization)]);
+    expect(status.exitCode, status.stdout + status.stderr).toBe(0);
+    expect(JSON.parse(status.stdout)).toMatchObject({ routedObligation: { state: "review-required", action: {
+      additionalPassAuthorization: { completedPasses: prior.logicalPass, nextPass: prior.logicalPass + 1,
+        basis: { kind: "producer", producerId: prior.attemptId } },
+    } } });
+  }
   const sized = await fixture.invoke(["review", "changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
-    target: { kind: "change-set", baseRef: "main", diffBaseSha: fixture.base, headSha } });
+    target: { kind: "change-set", baseRef: "main", diffBaseSha: base, headSha } });
   expect(sized.exitCode, sized.stdout + sized.stderr).toBe(0);
   const requested = await fixture.invoke(["review", "hosted", "request"],
     { schemaVersion: 1, target, provider: "codex-pr", coverage: "complete", vehicle: { kind: "errand", standardReview },

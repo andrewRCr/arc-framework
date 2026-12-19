@@ -18,8 +18,8 @@ import { verificationTaskList } from "../fixtures/verification-task.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { localPrepareRequest } from "../helpers/review-protocol.js";
-import { additionalRead, approveScenarioFix, attestRead, installReviewScenarioHost, moveReviewBase,
-  prepareRead, readResult, stopReason, stopWithFix, type OrderedInput } from "../helpers/review-closure-e2e.js";
+import { additionalRead, approveScenarioFinding, approveScenarioFix, attestRead, installReviewScenarioHost, moveReviewBase,
+  prepareRead, readResult, revertAdoptedReview, stopReason, stopWithFix, watchCandidate, type OrderedInput } from "../helpers/review-closure-e2e.js";
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
@@ -30,9 +30,10 @@ const branch = `feat/${slug}`;
 const repository = "owner/repo";
 const pull = 42;
 const testTimeout = 120_000;
+const adoptionTimeout = 240_000;
 const reviewedPath = "src/reviewed.ts";
 
-async function singleton(options: { adopt?: boolean; seed?: boolean; incremental?: boolean } = {}) {
+async function singleton(options: { adopt?: boolean; seed?: boolean; incremental?: boolean; watch?: boolean; binary?: boolean } = {}) {
   const cwd = await createTempRepo("arc-singleton-closure-");
   onTestFinished(() => cleanupTempDir(cwd));
   const runGit = (...args: string[]) => git(cwd, args);
@@ -64,7 +65,7 @@ async function singleton(options: { adopt?: boolean; seed?: boolean; incremental
     taskList: verificationTaskList("x").replace("## **Phase", "## Success Criteria\n\n- [x] Keep the separate contribution.\n\n## **Phase"), records: [{ kind: "work-item/spec", content: "# Reviewed unit\n" }],
   });
   await mkdir(join(cwd, "src"));
-  await writeFile(join(cwd, reviewedPath), "export const reviewed = true;\n");
+  await writeFile(join(cwd, reviewedPath), options.binary ? "branch\0" : "export const reviewed = true;\n");
   await runGit("add", reviewedPath);
   await runGit("commit", "-m", "Add the reviewed content");
   const adopted = await runGit("rev-parse", "HEAD");
@@ -78,9 +79,15 @@ async function singleton(options: { adopt?: boolean; seed?: boolean; incremental
   const lanes = join(cwd, ".git", "lanes.json");
   await writeFile(changeSet, JSON.stringify({ changeSetState: "known", ...routing }));
   await writeFile(lanes, JSON.stringify({ standard: { scopeMode: "whole-target" } }));
-  const cli = (args: string[], env?: NodeJS.ProcessEnv) => runArc(args, cwd, { env: { ...host.env, ...env } });
-  const withInput = (args: string[], request: unknown) => runArcWithStdin(args, cwd,
-    `${JSON.stringify(request)}\n`, { env: host.env });
+  const guard = options.watch ? await watchCandidate(join(cwd, ".git")) : undefined;
+  const cli = async (args: string[], env?: NodeJS.ProcessEnv) => {
+    const result = await runArc(args, cwd, { env: { ...host.env, ...env, ...guard?.env } });
+    return guard ? guard.check(args, result) : result;
+  };
+  const withInput = async (args: string[], request: unknown) => {
+    const result = await runArcWithStdin(args, cwd, `${JSON.stringify(request)}\n`, { env: { ...host.env, ...guard?.env } });
+    return guard ? guard.check(args, result) : result;
+  };
   const review = (args: string[], request: unknown) => withInput(["review", ...args, "-"], request);
   const exec = makeGitExec(cwd);
   const { family, store, projectId } = createReviewCompositionContext({ cwd, exec, workItem: owner });
@@ -104,6 +111,7 @@ async function singleton(options: { adopt?: boolean; seed?: boolean; incremental
   return { cwd, branch, git: runGit, cli, review, host, base, adopted, prior, changeSet, lanes, routing, head: target.headSha, store, owner, exec, repositoryId,
     open: async () => { await runGit("push", "-u", "origin", branch); await host.open(); },
     point: () => readLatestReviewStartingPoint({ cwd, exec, store, owner, repositoryId, outcomes: family.ports.outcomes }),
+    outcome: (id: string) => family.ports.outcomes.read(id),
     launches: () => listReviewLaunches(store, owner), decisions: () => createReviewDecisionPort(store, owner).list(),
   };
 }
@@ -251,6 +259,7 @@ async function assertOrderedRead(f: Fixture, trees: [string, string]) {
   expect(launch).toMatchObject({ binding: { singleton: { headSha: f.head } }, codeRead: { kind: "local",
     orderedRead: { input, startingPoint: { diffBaseSha: f.base, headSha: f.head } } } });
   await attestRead(f.review, prepared, "read-base-deletion");
+  expect(await f.outcome(prepared.operationId)).toMatchObject({ value: { outcome: "clean", target: { headSha: f.head } } });
   expect(await f.point()).toEqual({ kind: "read", startingPoint: { diffBaseSha: f.adopted, headSha: f.head } });
   expect(await f.decisions()).toMatchObject({ status: "complete", records: expect.arrayContaining([
     { reference: expect.any(Object), version: expect.any(String), value: expect.objectContaining({
@@ -287,7 +296,7 @@ it.each([false, true])("blocks publication and landing on a pending look (resume
 it.each([
   { resumed: false, incremental: false }, { resumed: true, incremental: false }, { resumed: true, incremental: true },
 ])("carries a clean move and orders a fixed-head base deletion ($resumed resumed, $incremental incremental)", async options => {
-  const f = await singleton(options);
+  const f = await singleton({ ...options, watch: true });
   const handle = await startPublication(f, options.resumed);
   const before = await reviewRecords(f);
   const checked = await candidate(f);
@@ -299,7 +308,7 @@ it.each([
     expect(replay, JSON.stringify(replay)).toMatchObject({ locus: "publication-ready" });
   }
   expect(await reviewRecords(f)).toEqual(before);
-  await moveReviewBase(f, advanced, reviewedPath);
+  await revertAdoptedReview(f, advanced, f.adopted);
   const reply = await publish(f);
   const refusal = readResult(reply);
   expect.soft(reply.exitCode, reply.stdout + reply.stderr).toBe(1);
@@ -310,6 +319,7 @@ it.each([
   await expectAskBlocked(f, closure);
   if (handle !== undefined) await expectLandingBlocked(f, handle, closure);
   expect(await reviewRecords(f)).toEqual(before);
+  expect(await f.git("rev-parse", "HEAD")).toBe(f.head);
   expect(await candidate(f)).toEqual(checked);
   if (options.resumed) expect(await boundary(f)).toEqual(claim);
   const producer = await assertOrderedRead(f, refusal.closure.comparison.trees);
@@ -319,7 +329,7 @@ it.each([
   } finally {
     if (handle !== undefined) await expectLandingSuccess(f, handle);
   }
-}, testTimeout);
+}, adoptionTimeout);
 
 const retainedPath = "src/retained.ts";
 
@@ -328,6 +338,63 @@ async function approvedSingletonFix(f: Fixture) {
   await attestRead(f.review, look, "singleton-finding", retainedPath);
   return approveScenarioFix(f, look, retainedPath, "test-user");
 }
+
+async function pushConflictingBase(f: Fixture) {
+  await f.git("switch", "--detach", f.base);
+  await mkdir(join(f.cwd, "src"), { recursive: true });
+  await writeFile(join(f.cwd, reviewedPath), "base\0");
+  await writeFile(join(f.cwd, retainedPath), "export const retained = null;\n");
+  await f.git("add", "src");
+  await f.git("commit", "-m", "Add competing versions on base");
+  const base = await f.git("rev-parse", "HEAD");
+  await f.git("push", "origin", "HEAD:main");
+  await f.git("switch", f.branch);
+  return base;
+}
+
+it("reviews a hand-resolved singleton conflict before pushing the resolved head", async () => {
+  const f = await singleton({ adopt: false, binary: true, watch: true });
+  const approved = await startPublication(f, true);
+  if (!approved) throw new Error("Missing original checkpoint");
+  const base = await pushConflictingBase(f);
+  const paths = [retainedPath, reviewedPath];
+  const blocked = readResult(await checkpoint(f), 0);
+  expect(blocked).toMatchObject({ state: "blocked", reason: "conflict", payload: { paths },
+    remedy: { argv: ["arc", "base", "drift", "--json"] } });
+  expect(readResult(await f.cli(blocked.remedy.argv.slice(1)), 0)).toMatchObject({ baseOid: base });
+  await expect(f.git("merge", "--no-edit", base)).rejects.toThrow();
+  expect((await f.git("diff", "--name-only", "--diff-filter=U")).split("\n")).toEqual(paths);
+  await f.git("checkout", "--theirs", reviewedPath);
+  await writeFile(join(f.cwd, retainedPath), "export const retained = Boolean(process.env.VALUE);\n");
+  await f.git("add", ...paths);
+  await f.git("commit", "-m", "Resolve both conflicts");
+  const head = await f.git("rev-parse", "HEAD");
+  expect(await f.git("rev-list", "--parents", "-n", "1", "HEAD")).toBe(`${head} ${f.head} ${base}`);
+  const refused = readResult(await publish(f), 1);
+  expect(refused).toMatchObject({ status: "rejected", reason: "Review closure remains open.",
+    closure: { comparison: { kind: "conflicted-reapplication", startingHeadSha: f.head, currentHeadSha: head, conflictedPaths: paths },
+      blockers: [{ kind: "code-read-owed", remedy: expect.stringContaining("arc review local prepare") }] },
+  });
+  const trees = refused.closure.comparison.trees as [string, string];
+  expect(trees[1]).toBe(await f.git("rev-parse", "HEAD^{tree}"));
+  expect(await f.git("diff", "--name-only", ...trees)).toBe(retainedPath);
+  const input = { wholeChange: [base, head], difference: { trees, commits: [f.head, head], conflictedPaths: paths } };
+  const prepared = await prepareRead(f.review, { ...request(f), launch: await followUpLaunch(f) }, "complete");
+  expect(prepared.reviewerPayload.readInput).toEqual(input);
+  const launch = (await f.launches()).at(-1)?.value;
+  expect(launch).toMatchObject({ codeRead: { kind: "local", orderedRead: { input } } });
+  await attestRead(f.review, prepared, "singleton-hand-resolution");
+  expect(await f.outcome(prepared.operationId)).toMatchObject({ value: { outcome: "clean", target: { headSha: head } } });
+  expect(await f.point()).toEqual({ kind: "read", startingPoint: { diffBaseSha: base, headSha: head } });
+  expect(await f.git("rev-parse", `origin/${branch}`)).toBe(f.head);
+  expect(readResult(await readiness(f), 0)).toMatchObject({
+    locus: "publication-claimed", closure: { blockers: [], creditedLook: { producerId: prepared.operationId, headSha: head } },
+  });
+  await f.open();
+  expect(readResult(await publish(f), 0)).toMatchObject({ status: "unchanged" });
+  expect(readResult(await merge(f, approved), 0)).toMatchObject({ state: "invalidated", reason: "head-mismatch" });
+  await expectLandingSuccess(f, await checkpointHandle(f));
+}, testTimeout);
 
 async function applySingletonFix(f: Fixture) {
   await writeFile(join(f.cwd, retainedPath), "export const retained = false;\n");
@@ -486,8 +553,22 @@ it.each([false, true])("carries a disjoint base advance through publication and 
   if (handle !== undefined) await expectLandingSuccess(f, handle);
 }, testTimeout);
 
-it("checks and merges a singleton fix after its fresh read", async () => {
-  const f = await singleton({ adopt: false, seed: false, incremental: true });
+it.each(["reject", "defer", "fix"] as const)("lands a singleton after the Owner disposition: %s", async disposition => {
+  const f = await singleton({ adopt: false, seed: false, incremental: true, watch: true });
+  if (disposition !== "fix") {
+    const look = await prepareRead(f.review, { ...request(f), launch: await followUpLaunch(f) }, "complete");
+    await attestRead(f.review, look, "singleton-no-fix", retainedPath);
+    const { response } = await approveScenarioFinding(f, look, retainedPath, "test-user", disposition);
+    expect(response).toMatchObject({ state: "settled" });
+    const launches = await f.launches();
+    expect(launches).toHaveLength(1);
+    const handle = await startPublication(f, true);
+    if (!handle) throw new Error("Missing checkpoint handle");
+    await expectLandingSuccess(f, handle);
+    expect(await f.git("rev-parse", "HEAD")).toBe(f.head);
+    expect(await f.launches()).toEqual(launches);
+    return;
+  }
   const fix = await approvedSingletonFix(f);
   const head = await applySingletonFix(f);
   expect(readResult(await fix.perform(), 0)).toMatchObject({ state: "singleton-advanced" });
