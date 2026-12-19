@@ -2400,8 +2400,8 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   refuses with the CLI update as the remedy. A new decision choice or a singleton's evidence also stops it, at
   `arc review local prepare` and pre-publication, but the listing (`fact-access.ts`) says "Repair the stored entry at …,
   then retry" and never names the update, so D1.16's sentence and Task 4.2.c's expectation are wrong there. It takes a
-  unit that has new records and is then run on an older build: contrived. Proposed to the Owner as won't fix, with the
-  sentence corrected (A4).
+  unit that has new records and is then run on an older build: contrived. Won't fix, with the sentence corrected (A4;
+  the Owner, 8:58 pm CT: "yes, agreed").
 - **The scripts are kept for the repeat** over Phase 5's shapes. Not covered here: a hosted completion's observations
   and a criteria pass record's launch, which the repeat adds.
 - **The PM's notice at this unit's merge** asks each live session, before it merges `main`, to finish or cancel pending
@@ -2472,6 +2472,14 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
 >     - its first ask shows the review terms before any fix read relies on them
 >     - an upgrade fixture with an older hosted thread still unanswered and an approved fix not yet made: the
 >       first ask names both, with the review terms
+
+#### A4 — an older build's advice on a new decision or evidence (2026-12-18)
+
+- **The read.** Gate step 4: a sentence of D1.16 described the older build wrongly, as Task 4.2.c's run showed. Depth
+  `low`, so no independent pass is offered and no corrective parent is made. The decision and its reason are in § Phase
+  4's entry re-check.
+- **Superseded text, D1.16:** "An older checkout holding that change stops on a newer build's published integration or
+  new decision choices with updating its CLI as the remedy; one without it reads the restore remedy alone."
 
 ## From the draft
 
