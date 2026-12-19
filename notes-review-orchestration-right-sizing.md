@@ -2321,6 +2321,15 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   the author's notes or a review it was not assigned. `queue.ARC` tells this session when it merges: merge `main` then,
   before 5.2 is built, and re-read 5.2.a and 5.2.b against it. 4c adds a command that renders planning and verification
   reports, registered in `src/cli.ts`'s `reviewCmd` block, apart from this unit's lines.
+- **4b landed (#1564, `cdb4fe860e`; from queue.ARC, 2026-12-18, 8:23 pm CT).** `main` is merged here once Phase 4 closes
+  and before Phase 5 builds. What it changes for 5.2 and for this branch's tests: `arc review respond`'s first call
+  requires `report.triggers`, one `{ findingId, class }` for each finding verified at source and none for another, with
+  class `seen`, `normal-use`, `unusual` or `contrived`, and stores none of it; a finding's label is the number ending
+  its own ID, and the whole set falls back to the reported order where one has none or two share one; the
+  `awaiting-approval` payload gains a required `showReportWhole`; `disclosureLine` is null unless the evaluator read
+  something that may hold the author's notes or a review it was not assigned, with the receipt unchanged; an instruction
+  file an evaluator lists ends in ` (instructions)`. 5.2.b's labels are therefore partly built: re-read it against that,
+  with 5.2.a.
 - **A rename after pre-publication, fixed in the combined 4.1.c and 4.1.d commit.** `arc rename` refused a unit once a
   Candidate was stored. A singleton has none now, so the rename would have passed and left a boundary naming the former
   slug, which no command can read. `checkRenamePublication` refuses on a recorded boundary too, whatever its version:
