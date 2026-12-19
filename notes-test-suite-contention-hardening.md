@@ -363,7 +363,7 @@ Windows and macOS failed 1,312 cases. `main`'s nightly `50264924094`, at a commi
 limit. Of the 56 the newer nightly does not fail, 54 are Windows timeouts; 44 failed in at least one of the five
 nightlies before it, and the other 12 are all Windows timeouts. The two that are not timeouts also fail on `main`:
 `markdown-indexed-configuration.test.ts`'s `EBUSY` cleanup error on Windows, on three of those nights, and macOS
-`store-ref-processes.test.ts`, "retains four writers' 25 writes across 1 surfaces" in the separate layout, where one
+`store-ref-processes.test.ts`, "retains four writers' 25 writes across 1 surfaces" in the separate layout, where a
 write did not return `ok`, in `49092206196` at the same assertion. The 13 `local-vitest-related.test.ts` cases failed
 on Windows with the recorded texts.
 
