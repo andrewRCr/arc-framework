@@ -536,22 +536,25 @@ hook at its time limit.
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Landing run and § Phase 5 audit
 
     - `[ ]` **5.7.a Dispatch and read the run**
-        - `gh workflow run ci.yml --ref <branch> -f run_full_portability_pair=true`, read through its check job as
-          `notes-ci-cross-platform-hardening.md` § Reading a hosted run says. On this run the two timing jobs are
-          `ci.yml`'s `Portability timing (windows-latest)` and `Portability timing (macos-latest)`.
+        - Run `50371818918` at `d937880c7f` was red on 16 errors no entry held, with all 23 shards reporting and both
+          timing jobs passing. No prepared-copy removal failed and no prepared-copy hook reached its limit. Causes:
+          § Landing findings in the notes.
 
     - `[ ]` **5.7.b Settle every red error and every shared-fix entry**
-        - Join suite errors and a file's later errors from the record under § 6's rules (§ 7); extend a fix whose entry
-          still matches its trace, else move the entry to `per-file` with `text` from the landing run's record (A1);
-          apply § 2's one-more-run rule, read as `notes-ci-cross-platform-hardening.md` § Fix evidence step 4 reads it,
-          to a listed case that timed out in its proving run; confirm no failed prepared-copy removal follows a time
-          limit and no prepared-copy teardown hook reaches its limit.
-        - For each file that creates or removes a prepared copy in a hook, read every error its tasks record in the
-          landing records, not only the summary: a hook time limit at any position counts, one after a listed ordinary
-          error included. A test's hook limit is told apart by the hook's line in the stack its shard's JSON report
-          prints; a suite's or file's hook, which that report does not hold, is read against its source; one that
-          cannot be told apart holds the landing as a teardown limit.
-        - Remove the shared-fix slugs from the list's accepted causes, retiring Task 2.1's allowance.
+        - Ten errors came from tests cut at their limit that ran on into the next test. `runHandlerAt` now waits for
+          the previous call, four store suites assert through each test's own `expect`, `candidate-lineage` ties its
+          store override to the test, `store-selection-tracked-state` ends its commit's process tree at the limit,
+          `markdown-fix.e2e` leaves its linked `node_modules` out of `git add`, and `delivery-field-runs` removes its
+          roots through the shared helper.
+        - The other six were single causes: `store-ref-timing-isolation`'s fixture lacked the two new setup files (two
+          errors), `review-gate-packaging`'s npm cache setting, the macOS watcher in
+          `store-session-personal-reconcile.e2e`, a new `subject-meta-projection` case listed beside its 22 neighbors,
+          and a refused write in `store-ref-processes`, which now names its refusal and stays unlisted.
+        - The last shared-fix entry, `errand.e2e`'s, passed and left the list. The list accepts only `per-file` and
+          capture causes, each with `text`, and ADR-050 says so.
+        - Proving runs `50409385969`, `50409389472`, `50409393745`, `50409397386`, `50409400894` and `50427113799`
+          leave no failure outside the list but time limits. The npm cause shows only under `npm run`, so its evidence
+          is the desktop's Windows.
 
     - `[ ]` **5.7.c Run again at the new head**
         - Repeat until a run at the head is green and both timing jobs pass on it; a timing miss gets the one free
