@@ -500,15 +500,6 @@ Errand's close clears the unit's in-flight review state. The landing through the
   the Candidate, run no `arc attest` or Candidate pre-publication composition, and use the comparison where the
   Candidate proof was, while a stack member keeps every one of them.
 
-- _Note:_ At this phase's entry, re-check its findings from Task 2.1.b's re-audit against the code
-  (`notes-review-orchestration-right-sizing.md` § Task 2.1.b's re-audit and the sections after it).
-
-- _Rationale:_ Each behavior removed here takes the tests asserting it in the same commit, rewritten against the
-  head-bound records or deleted with it, so the commit gate passes at every step.
-
-- _Note:_ Holds a proposed answer to check against the code before building on it:
-  `notes-review-orchestration-right-sizing.md` § Proposed answers.
-
     - `[x]` **4.1.a Inventory the Candidate-naming tests**
         - 352 test files and fixtures name Candidate state at `4a30f834c5`. 106 hold singleton or Errand cases, 90
           mainly and 16 in part; 57 test a stack member or a private delivery plan, 36 the record's own modules, and
@@ -561,21 +552,17 @@ Errand's close clears the unit's in-flight review state. The landing through the
           and overlap proof (`readLegacyCarryProof`) serves the in-repo store alone.
 
     - `[ ]` **4.1.g The scripted landing with no Candidate**
-        - Build `test-first` (one behavior at a time):
-            - with no Candidate present, a singleton runs local review, pre-publication, publish and resume, the
-              checkpoint and the merge, and a full Errand runs local review, `arc review resolve` and
-              `arc errand merge`, with no access to `review/candidate` and no Candidate-only remedy, the delivery
-              tests serving as controls
-            - the same landing runs with an older Candidate record still stored, which every command leaves unread,
-              status, hosted admission and the grant readers included
-            - two acceptance cases run through those commands: base adopts and reverts reviewed content at an
-              unchanged head, and a hand-resolved conflict with a path absent from the difference's hunks; each
-              asserts the blocked act, the reader's input with every conflicted path, the recorded result and the
-              approved retry, with closure asserted apart from the lane's bar (Task 5.4)
-            - two base moves in a row that carry keep the original look as the producer at status, the driver and
-              hosted admission
-            - a singleton whose look found only findings declined or deferred lands at its unchanged head with no further
-              pass, and a clean look at the pass ceiling publishes with none
+        - A singleton and a full Errand land through the built CLI from local review to the merge, once with no
+          Candidate stored and once with an older one, and an older boundary on the singleton, left byte-identical. A
+          watcher in each command's process (`watchCandidate` in `__tests__/helpers/review-closure-e2e.ts`) fails the
+          test on any store request for a Candidate or any Candidate-only remedy printed. The same scripts drive base
+          adopting and reverting reviewed content at an unchanged head, a hand-resolved conflict with a path outside the
+          hunks, two carries in a row, findings all declined or deferred, and a clean look at the ceiling. They needed
+          no source change.
+
+- _Outcome:_ On a singleton and an Errand no command asks the store for a Candidate, prints a remedy that needs one or
+  runs `arc attest`; a stack member, a unit with a private plan and the in-repo store keep it whole. The store's general
+  listings still load every record they pass over, an older Candidate included, before they narrow by kind.
 
 ### `[ ]` **4.2 Older records read as history — D1.16**
 
