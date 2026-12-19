@@ -2366,6 +2366,17 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   has no ask of its own. Set aside: a stored mark that the Owner was shown it, which D1.16's table does not hold. Task
   5.2.d reuses the terms.
 - **Tasks 4.2.a and 4.2.b are one build, 4.2.c and 4.2.d the next.** P4 T2 is put to the Owner before 4.2.c starts.
+- **P4 T2, approved by the Owner (8:00 pm CT, "yes, agreed", with "see dev-rules.project wrt pre-release status").** One
+  run of `main`'s own build against records this branch writes, one new kind at a time, with the results recorded here:
+  no product code and no permanent test. It is rerun if a stored format changes before the landing.
+- **That pointer, applied to 4.2.b: a cut proposed to the Owner, not yet answered.** `DEV-RULES.PROJECT` § Engineering
+  Standards adds no migration aids before the public release, and ADR-047 asks only that work in progress and history
+  stay readable. 4.2.b's list in the next ask is a migration aid used once per unit. Without it nothing strands: a fresh
+  local review already stops on a leftover pending one with "finish or cancel it" (`pendingReviewPassBlocker`), a fresh
+  hosted one takes a later pass, and ADR-047 already has live sessions asked at this unit's merge to finish or cancel
+  pending reviews. Holders of code-review records on 2026-12-18: `store-cross-call-sharing` and two open Errands (#1560,
+  #1564). 4.2.a stays, since an older approval or stop must not let a change land unread.
+- **The brief for 4.2.a and 4.2.b is held until that answer.**
 
 #### A2 — the landing asks show no disclosure line (2026-12-18)
 
