@@ -263,11 +263,12 @@ names a shared fix.
   check is red for the missing shard, and the shard is no evidence that a case hung (spec § 9).
 - **Its timing jobs** are `ci.yml`'s `Portability timing` pair, not `full-portability.yml`'s `Full portability timing`
   jobs.
-- **A hook's time limit.** The record keeps an error's name and message, so a `beforeEach` that creates a prepared
-  copy and an `afterEach` that removes it record the same "Hook timed out" on the same test. The check excuses a hook
-  limit that is a task's first error, so Task 5.7.b reads every error such a file's tasks record; since A1 a limit
-  after a listed ordinary error is red, as its own entry's `text` never covers it. It tells a test's hooks apart by the hook's line in the stack the shard's JSON report prints,
-  reads a suite's or file's hook against its source, and holds the landing on one it cannot tell apart.
+- **A hook's time limit.** The record keeps an error's name and message, so a `beforeEach` that creates a prepared copy
+  and an `afterEach` that removes it record the same "Hook timed out" on the same test. The check excuses a hook limit
+  that is a task's first error, so Task 5.7.b reads every error such a file's tasks record; since A1 a limit after a
+  listed ordinary error is red, as its own entry's `text` never covers it. It tells a test's hooks apart by the hook's
+  line in the stack the shard's JSON report prints, reads a suite's or file's hook against its source, and holds the
+  landing on one it cannot tell apart.
 - **The verifier records** the run's ID, head and attempts, the check's totals, both timing jobs' results, and how
   each hook time limit in a file with a prepared copy in a hook was read.
 
