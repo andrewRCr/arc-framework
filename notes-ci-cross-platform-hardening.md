@@ -405,12 +405,14 @@ passing. No prepared-copy removal failed, and no prepared-copy hook reached its 
 `markdown-file-lint`'s `beforeAll`, which makes no prepared copy.
 
 - **A test cut at its time limit runs on in the same worker.** Vitest stops waiting for the body but cannot stop it, so
-  it goes on disturbing what follows, in three ways. A late failure through the global `expect.soft` is recorded on
+  it goes on disturbing what follows, in four ways. A late failure through the global `expect.soft` is recorded on
   whichever test is running; a test that uses its own context's `expect` keeps it. `runHandlerAt` captures the
-  process's output, exit code, environment and working directory, so an abandoned call and the next test's mix. And
-  its processes keep its folders in use, which the removal sweep waits 60 seconds for before failing the file. Ten of
-  the 16 errors came this way, and the five kept nightlies show it in 12 Windows files. The error changes from night
-  to night, so these are fixed, not listed.
+  process's output, exit code, environment and working directory, so an abandoned call and the next test's mix. An
+  environment setting tied to the body, such as `withInRepoStore` around a whole test, holds into the next test and
+  then goes partway through it; `useInRepoStore` ties it to the test, which ends at the limit. And its processes keep
+  its folders in use, which the removal sweep waits 60 seconds for before failing the file. Ten of the 16 errors came
+  from the first, second and fourth, and the five kept nightlies show them in 12 Windows files; the third showed in
+  `candidate-lineage` once the second was fixed. The error changes from night to night, so these are fixed, not listed.
 - **`store-selection-tracked-state` reaches its limit on one command:** `git commit` of a fresh install through ARC's
   own pre-commit hook took 299 seconds on the desktop's Windows, where the hook starts several processes for every
   committed file. The test hands its `signal` to that commit and push through ARC's Git executor, which ends their
