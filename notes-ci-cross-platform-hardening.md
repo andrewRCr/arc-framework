@@ -424,6 +424,23 @@ passing. No prepared-copy removal failed, and no prepared-copy hook reached its 
   `npm_config_cache`. The named-file step starts Node without `npm run`, so a proving run cannot show this; a
   whole-suite run or the desktop's `npm run test:file` does.
 
+The second landing run (`50431218301`, 2026-12-18, head `24f00a3484`) was red on two errors, both on Windows and both
+after a test cut at its limit. The first run's 16 are settled.
+
+- **`teardown.e2e`'s "reports a dirty preflight refusal…"** could not create its branch: `demo.lock` existed in its own
+  repository. The case before it was cut while building its fixture, ran on, and wrote that lock through the file's
+  shared `tmpDir`, which by then named the next test's repository. With the two cases held in that order the same error
+  comes 3 times in 3, and 0 in 3 when each test keeps its folders in variables of its own.
+- **`candidate-lineage-settlement.e2e` failed to remove a prepared copy:** the removal sweep's 60 seconds ran out with
+  the copy still in use. Its last two cases are cut at 30 seconds on every Windows run. They take 20 to 30 seconds on
+  macOS, where a sibling case that takes 106 seconds or more on Windows takes 29 to 74, so the abandoned bodies most
+  likely outlast the sweep. Not reproduced.
+- **The Windows timing job missed one bound:** the separate layout's write took 1,723 ms against 1,500. The free rerun
+  at the same head (`50442149047`) passed on both platforms with 765 ms; the first landing run measured 600.
+- **Exposure:** 299 tests were cut in this run, in 72 files, and 97 tests that were not cut started straight after one.
+  A setup-file prototype that refuses a cut test's later process starts removes the shared-variable and late-assertion
+  routes, but a test cut while it builds a template its file shares then breaks every later test in the file.
+
 ## Amendments
 
 ### A1
