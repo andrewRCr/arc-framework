@@ -2386,6 +2386,24 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   one. (3) D2.6's promotion list of approved fixes not yet made is permanent and stays; Task 5.3.c already builds it.
   (4) The amendment is a CUT that names who holds such records and what they lose (ADR-047 rule 5); it also supersedes §
   Rollout's sentence on the review terms and the matching clause of Task 4.2's goal.
+- **Task 4.2.c's run (2026-12-18).** `main` at `cdb4fe860e` read records written through the real commands by this
+  branch with Task 4.1.g applied (tree `a165b3b9f9`). One scratch repository per case, each with a second checkout
+  holding a unit of its own, and every result compared with a control that stored nothing new. The cases: a launch with
+  its look pending, a confirmed local result, a singleton's first approval evidence, an accepted stop, a held additional
+  pass, and a boundary ready and published.
+- **Another unit's older checkout is unaffected in every case:** session start, `arc status` with and without
+  `--project`, save, sync, the Errand list, its own `arc attest` and its own local review. Only `arc status <slug>`
+  naming the unit with a new boundary refuses, with updating the CLI as the remedy.
+- **The sweep reads the new in-flight record.** With an unknown field put into that record the older build refuses; as
+  written, it reads it, leaves it unchanged, and this branch's build then attests the look.
+- **The unit's own checkout put back on the older build.** A launch is read and the projection is ready. A new boundary
+  refuses with the CLI update as the remedy. A new decision choice or a singleton's evidence also stops it, at
+  `arc review local prepare` and pre-publication, but the listing (`fact-access.ts`) says "Repair the stored entry at …,
+  then retry" and never names the update, so D1.16's sentence and Task 4.2.c's expectation are wrong there. It takes a
+  unit that has new records and is then run on an older build: contrived. Proposed to the Owner as won't fix, with the
+  sentence corrected (A4).
+- **The scripts are kept for the repeat** over Phase 5's shapes. Not covered here: a hosted completion's observations
+  and a criteria pass record's launch, which the repeat adds.
 - **The PM's notice at this unit's merge** asks each live session, before it merges `main`, to finish or cancel pending
   reviews, settle findings already shown, make approved fixes and answer open hosted threads, and carries the review
   terms for units past the gate that shows them. This unit sends the PM those terms, as shipped, before its merge ask.
