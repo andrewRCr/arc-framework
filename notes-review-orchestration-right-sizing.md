@@ -2350,6 +2350,15 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   `delivery-rebuild-continuity` owns (its draft § Stored formats and criterion 27, the authoring unit's UID on plans).
   Routed there as `63677e36` on the Owner's approval in this session (5:01 pm CT), naming the lookup this unit adds
   (`readSingletonPublicationOwner`). This unit adds no rule, second selector, stored field or test for it.
+- **Between Tasks 4.1.e and 6.2.a nothing stages a singleton's review copy.** Under `storage.track_design_docs: specs`,
+  `arc attest` exported and staged it (`exportWorkUnitSpec`). 6.2.a already has publication export and commit it before
+  the push. Phase 4's commits never ship alone, so the gap is inside this branch.
+- **Added to 4.1.g's list (gate step 2, a derivation gap; no row).** Eight off-branch cases of `publication-spine.e2e`
+  ended with the Candidate route, and their in-repo halves stay. Two of the behaviors they covered still hold on a
+  singleton and no singleton test drives them: findings all declined or deferred need no further pass, and a clean look
+  at the ceiling publishes. 4.1.g drives both.
+- **For Task 4.4:** the build did not run `arc abandon` or `arc teardown` on a singleton whose stored boundary is an
+  older version. 4.4's fixtures include one.
 
 #### A2 — the landing asks show no disclosure line (2026-12-18)
 
