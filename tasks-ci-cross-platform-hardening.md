@@ -540,7 +540,7 @@ hook at its time limit.
           timing jobs passing. No prepared-copy removal failed and no prepared-copy hook reached its limit. Causes:
           § Landing findings in the notes.
 
-    - `[ ]` **5.7.b Settle every red error and every shared-fix entry**
+    - `[x]` **5.7.b Settle every red error and every shared-fix entry**
         - Ten errors came from tests cut at their limit that ran on into the next one. Calls through `runHandlerAt` now
           wait for the previous call, and the affected suites tie their assertions, store override and processes to the
           test instead of its body. The other six had single causes, each fixed; a new `subject-meta-projection` case
