@@ -596,14 +596,13 @@ Errand's close clears the unit's in-flight review state. The landing through the
               existing retirement's locks, with nothing listed (A3)
 
     - `[ ]` **4.2.c The changed shapes read by an older build**
-        - One run of `main`'s own build against records this branch writes, in a scratch repository, one new kind or
-          choice at a time, with the results and both commits recorded in the notes (the Owner, 2026-12-18). It adds no
-          product code and no permanent test.
-        - It has to show: a launch is read and the projection succeeds with no other new shape present; a singleton's
-          published boundary and each new decision choice stop the build with updating its CLI among the remedies; and
-          its sweep reads a singleton's new in-flight record, since nothing is added to one.
-        - The run is repeated over the shapes Phase 5 adds (Task 5.5), and over any other stored shape that changes
-          before the landing.
+        - `main`'s build at `cdb4fe860e` read each new shape, written through the real commands. Another unit's older
+          checkout is unaffected, its sweep reads a singleton's new in-flight record and leaves it alone, and a launch
+          is read with the projection ready. A new boundary refuses with updating the CLI as the remedy. A new decision
+          choice or a singleton's evidence stops the unit's own review commands with advice to repair the entry, which
+          stays (A4). Method and results: `notes-review-orchestration-right-sizing.md` § Phase 4's entry re-check. Task
+          5.5 repeats the run over Phase 5's shapes, a hosted completion's observations and a criteria pass record's
+          launch.
 
     - `[ ]` **4.2.d A stack member across the upgrade**
         - Build `test-first` (one behavior at a time):
@@ -937,7 +936,8 @@ with the CLI carrying every step between asks.
         - an attestation and a cancel racing in either order, and a replacement cancelled twice that cannot reuse the
           original approval
         - an older build's sweep reads a cancelled look's outcome as it reads a failed run's; Task 4.2.c's run of `main`'s
-          build is repeated over this phase's stored shapes
+          build is repeated over this phase's stored shapes, a hosted completion's observations and a criteria pass
+          record's launch
         - the approval stays good for one replacement that keeps every term `conditional-retry-contract.ts` compares;
           changing any is a new ask
         - an attested `failed` run still blocks another source and a stop at that head
