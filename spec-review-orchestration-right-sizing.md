@@ -1171,11 +1171,17 @@ refusal names only restoring a valid version (`decodeStoredReviewRecord`). An ol
 on a newer build's published integration or new decision choices with updating its CLI as the remedy; one without it
 reads the restore remedy alone. The window is stated and not measured.
 
-**A unit in the middle of its review redoes it,** with its older records in place. A review still pending is ended by
-the next review command, in place, and named in the next ask, as one whose head moved off is (D1.7). That ask also lists
-any older look left with findings not disposed or an approved fix not made, so nothing the Owner was shown is dropped
-unseen. A reply still owed on a hosted thread is made by hand. Its review terms were shown at a gate it has already
-passed, so its first ask after the upgrade shows them, before any fix read relies on them (D2.5).
+**A unit in the middle of its review starts it over** (A3), with its older records in place and readable. ARC does not
+end an older pending look by itself, and no ask lists what the older review left open or shows its unit the review terms
+again: before the public release the project adds no migration aid. A pending older look stops a new one until a command
+that exists today ends it: a local one is cancelled, and a hosted one is awaited, which ends it once the reviewer
+answers or the pull request's head moves. A review an older build cancelled carries no mark (D2.8), and it blocks
+neither a new look nor an accepted stop at its head, since no launch names it.
+
+The holders are the design units and Errands of this repository in review when this lands. They lose ARC's reminder of
+findings shown and not disposed, approved fixes not made and replies owed on hosted threads, and, past the gate that
+shows them, the review terms (D2.5). The notice that goes out at this unit's merge (ADR-047) replaces both: it asks each
+session to settle those things before it merges `main`, and it carries the terms.
 
 **A stack member changes nothing.** Every shape it reads and writes today stays, its disposition sets with a scope
 included, so a member in the middle of settling a finding finishes as it would today. That is tested across the upgrade.
@@ -1911,17 +1917,18 @@ Each gets a test of the refusal and a test of the continuation after it.
 - **A stack member does not change.** Its tests pass unmodified, its applicability stop and `arc candidate applicability
   resolve` included. A member mid-settlement keeps its records across the upgrade (D1.16).
 - **Records from an older build.** On a singleton and an Errand, an older pass, stop, approval and additional-pass
-  decision each count for nothing; a pending older review is ended and named; and older findings not disposed are listed
-  in the next ask. Today's in-flight parser reads a singleton's new in-flight record. A checkout with the launch's kind
-  registered admits a launch it did not write. A teardown clears an archived owner's ended in-flight records and leaves
-  a pending look's, an archived unit's awaiting its merge included, and a live and an unreadable owner's. An Errand's
-  abandon ends its own pending look and clears it. A cancel interrupted between its writes finishes when run again, a
-  failed attestation arriving in that gap is refused, an older build's attestation there reads as cancelled where it
-  records no receipt and as attested where it does (A1), and an older build's sweep reads a cancelled look's outcome. A
-  redo's passes take logical pass numbers after the stored ones, local and hosted, and the outcome set's rules hold; a
-  hosted redo at the same head and terms after an ended request is admitted fresh, and a retry of the original still
-  replays it; a request from an older build replays as a new one. A criteria read interrupted before its ask runs again,
-  and two criteria launches at one head stay apart.
+  decision each count for nothing. A review an older build cancelled blocks neither a new look, from the same source or
+  another, nor an accepted stop at its head, and an older look still pending, local or hosted, is ended by the command
+  its refusal names, after which a new look is admitted (A3). Today's in-flight parser reads a singleton's new in-flight
+  record. A checkout with the launch's kind registered admits a launch it did not write. A teardown clears an archived
+  owner's ended in-flight records and leaves a pending look's, an archived unit's awaiting its merge included, and a
+  live and an unreadable owner's. An Errand's abandon ends its own pending look and clears it. A cancel interrupted
+  between its writes finishes when run again, a failed attestation arriving in that gap is refused, an older build's
+  attestation there reads as cancelled where it records no receipt and as attested where it does (A1), and an older
+  build's sweep reads a cancelled look's outcome. A redo's passes take logical pass numbers after the stored ones, local
+  and hosted, and the outcome set's rules hold; a hosted redo at the same head and terms after an ended request is
+  admitted fresh, and a retry of the original still replays it; a request from an older build replays as a new one. A
+  criteria read interrupted before its ask runs again, and two criteria launches at one head stay apart.
 - **Cases the design names.** A design amended at a fixed head: which marks are voided, a superseded criterion with
   unchanged text included, and that the code pass's result stands with the ask saying what text it was given. A
   disposition set with no verification scope read through the ordinary reader, beside a stack member's with one. A
@@ -1950,7 +1957,7 @@ Each gets a test of the refusal and a test of the continuation after it.
   (Boundary and build shape).
 - **Stored records.** Older records stay readable, with no migration and no raised format. The launch's kind is
   registered in `main` before anything writes one (D1.16). A unit in the middle of its code review when this lands
-  redoes that review, and is shown the review terms at its first ask.
+  starts that review over (A3).
 - **Two models until the stack is rebuilt** (Delivery boundary).
 - **A changed default.** `storage.track_design_docs` ships as `none`. A project that set `specs` keeps it. This
   repository sets `specs` explicitly today and changes to `none` in this unit's change.
@@ -2225,5 +2232,7 @@ through its amendment route.
   _Supersedes:_ D1.16, the one-window bullet. _Trigger:_ 2.1.b door. _Work:_ 5.R. _Revalidated:_ pending → 7.6.
 - **A2** — 2026-12-18 — design: the landing asks show no disclosure line; a look's ask shows only what its report does.
   _Supersedes:_ D2.9, The disclosure line; criterion 19. _Trigger:_ door. _Work:_ none. _Revalidated:_ pending → 7.6.
+- **A3** — 2026-12-18 — design: CUT, ARC no longer lists what a review begun on an older build left open.
+  _Supersedes:_ D1.16, a unit mid-review; Rollout. _Trigger:_ 4.2.b door. _Work:_ none. _Revalidated:_ pending → 7.6.
 
 ---
