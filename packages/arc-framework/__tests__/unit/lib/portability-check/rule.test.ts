@@ -7,7 +7,8 @@ import { parsePortabilityRecord, type PortabilityError,
   type PortabilityTask } from "../../../../src/lib/portability-record.js";
 
 const file = "__tests__/unit/example.test.ts";
-const listed = { platform: "windows", file, kind: "test", name: "known failure", cause: "posix-root" } as const;
+const listed = { platform: "windows", file, kind: "test", name: "known failure", cause: "per-file",
+  text: "Permission denied" } as const;
 const subject = { ...listed, name: "subject" };
 
 function error(message: string, name = "Error", causes: PortabilityError["causes"] = []): PortabilityError {
@@ -85,7 +86,6 @@ const errorRows = [false, true].flatMap(firstIsLimit => {
     const commonText = firstIsLimit || later === laterLimit ? " " : bothText;
     return [
       { label: "unlisted", entries: [], matching: [] },
-      { label: "without text", entries: [subject], matching: errors },
       { label: "neither", entries: [{ ...subject, text: "First missing" }], matching: [] },
       { label: "first", entries: [{ ...subject, text: firstText }], matching: [first] },
       { label: "later", entries: [{ ...subject, text: laterText }], matching: later === undefined ? [] : [later] },
@@ -114,15 +114,14 @@ describe("decidePortability", () => {
         : [knownStatus, { entry, status: matching.length > 0 ? "matched" : "unmatched" }]);
     });
 
-  it.each([false, true])("judges a failed test with no recorded error, listed without text=%s", covered => {
+  it.each([false, true])("turns red for a failed test with no recorded error, listed=%s", isListed => {
     const task = testTask("subject", subject.name);
-    const result = decidePortability(makeInput([task], covered ? [subject] : []));
-    const expected = taskOutcome(task, error("", ""), covered ? "covered" : "red",
-      covered ? subject : undefined, { synthetic: true });
-    expect(result.verdict).toBe(covered ? "green" : "red");
+    const result = decidePortability(makeInput([task], isListed ? [subject] : []));
+    const expected = taskOutcome(task, error("", ""), "red", undefined, { synthetic: true });
+    expect(result.verdict).toBe("red");
     expect(result.errors).toEqual([knownOutcome, expected]);
-    expect(result.redItems).toEqual(covered ? [] : [expected]);
-    expect(result.entries).toEqual(covered ? [knownStatus, { entry: subject, status: "matched" }] : [knownStatus]);
+    expect(result.redItems).toEqual([expected]);
+    expect(result.entries).toEqual(isListed ? [knownStatus, { entry: subject, status: "unmatched" }] : [knownStatus]);
   });
 
   it("turns red for an empty afterAll failure even when all tests in its file passed", () => {
@@ -140,7 +139,7 @@ describe("decidePortability", () => {
   it.each([true, false])("uses parent ids for colliding names when the suite child fails=%s", childFails => {
     const suite = { ...testTask("suite", "a"), kind: "suite" } as const;
     const listedSuite = { ...testTask("listed-suite", "listed"), kind: "suite" } as const;
-    const entry = { ...listed, name: "listed child" };
+    const entry = { ...listed, name: "listed child", text: ordinary.message };
     const child = testTask("listed-child", entry.name, [ordinary], { parentId: listedSuite.id });
     const top = testTask("top", "a b", childFails ? [] : [limit],
       { state: childFails ? "passed" : "failed" });
@@ -255,7 +254,7 @@ describe("decidePortability", () => {
 
   it("turns red for an unlisted failure in an earlier attempt even after that test passed", () => {
     const failure = testTask("subject", subject.name, [ordinary]);
-    const formerEntry = { ...listed, name: "vanished" };
+    const formerEntry = { ...listed, name: "vanished", text: ordinary.message };
     const vanished = testTask("vanished", formerEntry.name, [ordinary]);
     const first = shardRecord("Windows", 1, 1, { tasks: [fileTask(), failure, vanished] });
     const current = shardRecord("Windows", 1, 1, {

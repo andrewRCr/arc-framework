@@ -117,17 +117,15 @@ function isTimeLimit(error: PortabilityError): boolean {
     || error.causes.some(cause => cause.name === "TestTimeLimitError");
 }
 
-function matches(entry: KnownFailureEntry, error: PortabilityError): boolean {
-  const { text } = entry;
-  return text === undefined || error.message.includes(text) || error.causes.some(cause => cause.message.includes(text));
+function matches({ text }: KnownFailureEntry, error: PortabilityError): boolean {
+  return error.message.includes(text) || error.causes.some(cause => cause.message.includes(text));
 }
 
 function observedStatus(entry: KnownFailureEntry, state: PortabilityTask["state"],
   matched: ReadonlySet<KnownFailureEntry>): EntryStatus | undefined {
   if (state !== "passed" && state !== "failed") return undefined;
   if (matched.has(entry)) return "matched";
-  if (state === "passed") return "passed";
-  return entry.text === undefined ? undefined : "unmatched";
+  return state === "passed" ? "passed" : "unmatched";
 }
 
 // a duplicate name can produce several observations for one entry
@@ -152,7 +150,7 @@ function recordTask(location: TaskLocation, task: PortabilityTask, entries: read
   const timeLimited = firstError !== undefined && isTimeLimit(firstError);
   if (timeLimited) findings.timeLimits.push({ task: location, firstError, laterErrors });
   for (const error of errors) {
-    const matching = entries.filter(entry => synthetic ? entry.kind === "test" && entry.text === undefined : matches(entry, error));
+    const matching = entries.filter(entry => matches(entry, error));
     for (const entry of matching) matched.add(entry);
     const [entry] = matching;
     const details = { task: location, error, synthetic };

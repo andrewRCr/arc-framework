@@ -51,10 +51,8 @@ its commit has a failure the list does not hold, and the nightly will turn red w
    platform: the platform, the test file, the task Vitest records the error on (a test, a `describe` block or a file),
    its name, its cause, and a piece of the error's message that stays the same from run to run and names what failed.
    A cause is `per-file`, a failure waiting on a fix in its own file, or a capture's ID, a defect in the product or the
-   tooling listed until it is fixed; a change that builds a shared fix may name that fix as the cause of the entries it
-   will clear, and none remains once it merges. Only such an entry may leave out the message piece. Every listed test
-   has a name of its own in its file. A unit test keeps the file well formed and sorted, and refuses a `per-file` or
-   capture entry without its piece of message. Linux has no list.
+   tooling listed until it is fixed. Every listed test has a name of its own in its file. A unit test keeps the file
+   well formed and sorted, and refuses an entry without its piece of message. Linux has no list.
 2. **The record.** Each shard's test runner writes, as its last act, a record of every error any level of the run
    threw: each test's, each `describe` block's, each file's, and the run's own. Nothing a test starts can write one.
 3. **The check.** A job in the same run reads every attempt's records against the list at the run's head commit. The
@@ -110,8 +108,7 @@ its commit has a failure the list does not hold, and the nightly will turn red w
 - A time limit never turns the run red. A new one, and an error a test records after one, show only in the summary,
   and a time limit can hide another failure in the same case.
 - An entry's text excuses any error of its case that contains it, so a second failure inside a matching message, or a
-  new failure that happens to share the text, is excused until the entry goes. Until the shared fixes land, an entry
-  waiting on one has no text and excuses every error its test records.
+  new failure that happens to share the text, is excused until the entry goes.
 - A cleanup red turns the nightly red with no new failure, and stays red each night until someone removes the entries
   it names.
 - A rerun or unreadable nightly delays cleanup until three readable single-attempt nights in a row form again; a case

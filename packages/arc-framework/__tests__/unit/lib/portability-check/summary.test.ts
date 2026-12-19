@@ -68,20 +68,18 @@ describe("portability summary", () => {
 
   it("counts each fully covered failed case once under its first error's cause", () => {
     const capture = { ...known, name: "reads a capture", cause: "1a2b3c4d", text: "Capture failed" } as const;
-    const shared = { platform: "windows", file, kind: "test", name: "reads a shared fix", cause: "posix-root" } as const;
     const partial = { ...known, name: "reads partly", text: "Known part" } as const;
-    const synthetic = { ...shared, name: "fails silently" } as const;
+    const synthetic = { ...known, name: "fails silently" } as const;
     const output = summary({
       windows: [fileTask(), testTask("known", known.name, [error("Permission denied"), error("Permission denied again")]),
         testTask("capture", capture.name, [error("Capture failed")]),
-        testTask("shared", shared.name, [error("Anything at all")]),
         testTask("partial", partial.name, [error("Known part"), error("Unknown part")]),
         testTask("silent", synthetic.name),
         testTask("limit", "opens a worktree", [limit])],
-      entries: [synthetic, known, capture, shared, partial],
+      entries: [synthetic, known, capture, partial],
     });
-    expect(output.split("\n")[0]).toBe(`# Run 101 at ${"a".repeat(40)} — red · excused 4 failed cases`
-      + " (per-file 1, captures 1, shared fixes 2) · time limits 1 (previous scheduled nightly not read)");
+    expect(output.split("\n")[0]).toBe(`# Run 101 at ${"a".repeat(40)} — red · excused 2 failed cases`
+      + " (per-file 1, captures 1) · time limits 1 (previous scheduled nightly not read)");
   });
 
   it("names every time-limit case, including two suites with the same hook error", () => {
@@ -167,7 +165,7 @@ describe("portability summary", () => {
       "  Fix the task failure. An error with no message line cannot be listed.",
       "- windows (shard 1, attempt 1) · run error (unhandled) — Worker connection closed",
       "  Fix the run error at its source.",
-      "- Failed tasks without a recorded error: 2 (0 covered by an entry, 2 red)",
+      "- Failed tasks without a recorded error, each red: 2",
     ]));
     expect(output).not.toContain("Add to portability-known-failures.json");
   });

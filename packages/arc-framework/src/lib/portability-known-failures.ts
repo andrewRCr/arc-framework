@@ -4,17 +4,7 @@ import { z } from "zod";
 /** the list's file name, relative to the package root */
 export const KNOWN_FAILURES_FILE = "portability-known-failures.json";
 
-/** slugs of the shared fixes a known failure may wait on */
-export const SHARED_FIX_CAUSES = [
-  "posix-keyed-fake", "posix-root", "fake-program", "real-program", "path-spelling", "repository-file-parent",
-  "restricted-path", "unreadable-acl", "linked-git-file",
-] as const;
-
 const CAPTURE_ID = /^[0-9a-f]{8}$/u;
-
-function isSharedFix(cause: string): boolean {
-  return (SHARED_FIX_CAUSES as readonly string[]).includes(cause);
-}
 
 const fileSchema = z.string().refine((file) => !file.includes("\\") && !/^[A-Za-z]:/u.test(file)
   && file.split("/").every((segment) => segment !== "" && segment !== "." && segment !== ".."),
@@ -25,12 +15,10 @@ const entrySchema = z.strictObject({
   file: fileSchema,
   kind: z.enum(["test", "suite", "file"]),
   name: z.string(),
-  cause: z.union([z.literal("per-file"), z.string().regex(CAPTURE_ID), z.enum(SHARED_FIX_CAUSES)]),
-  text: z.string().min(1).optional(),
+  cause: z.union([z.literal("per-file"), z.string().regex(CAPTURE_ID)]),
+  text: z.string().min(1),
 }).refine(({ kind, name }) => kind === "file" ? name === "" : name !== "",
-  { message: "a file's name is empty and a test's or suite's is not", path: ["name"] })
-  .refine(({ kind, cause, text }) => text !== undefined || (kind === "test" && isSharedFix(cause)),
-    { message: "text is required on every entry but a test's waiting on a shared fix", path: ["text"] });
+  { message: "a file's name is empty and a test's or suite's is not", path: ["name"] });
 
 /** one known failure on one platform */
 export type KnownFailureEntry = z.infer<typeof entrySchema>;
@@ -58,12 +46,12 @@ export function readKnownFailures(text: string): KnownFailuresReading {
     else problems.push(`entry ${String(index + 1)}: ${issues(entry.error)}`);
   });
   if (problems.length === 0) {
-    problems.push(...orderProblems(entries), ...repeatProblems(entries), ...sharedTaskProblems(entries));
+    problems.push(...orderProblems(entries), ...repeatProblems(entries));
   }
   return problems.length > 0 ? { ok: false, problems } : { ok: true, entries };
 }
 
-/** the list is sorted by platform, file, kind, name and text, in code-unit order, an entry without text first */
+/** the list is sorted by platform, file, kind, name and text, in code-unit order */
 function orderProblems(entries: readonly KnownFailureEntry[]): string[] {
   return entries.flatMap((entry, index) => {
     const previous = entries[index - 1];
@@ -94,19 +82,7 @@ function compareEntries(left: KnownFailureEntry, right: KnownFailureEntry): numb
 }
 
 function sortKey({ platform, file, kind, name, text }: KnownFailureEntry): string[] {
-  return [platform, file, kind, name, text ?? ""];
-}
-
-/** entries naming one test, suite or file tell their errors apart by text, so each of them needs one */
-function sharedTaskProblems(entries: readonly KnownFailureEntry[]): string[] {
-  const counts = new Map<string, number>();
-  for (const entry of entries) counts.set(taskKey(entry), (counts.get(taskKey(entry)) ?? 0) + 1);
-  return entries.flatMap((entry, index) => entry.text === undefined && (counts.get(taskKey(entry)) ?? 0) > 1
-    ? [`entry ${String(index + 1)}: text is required when several entries name the same ${entry.kind}`] : []);
-}
-
-function taskKey({ platform, file, kind, name }: KnownFailureEntry): string {
-  return JSON.stringify([platform, file, kind, name]);
+  return [platform, file, kind, name, text];
 }
 
 function issues(error: z.ZodError): string {

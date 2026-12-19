@@ -1,5 +1,5 @@
 /** render the evidence and verdict for a whole-suite portability run */
-import { KNOWN_FAILURES_FILE, SHARED_FIX_CAUSES, type KnownFailureEntry } from "../portability-known-failures.js";
+import { KNOWN_FAILURES_FILE, type KnownFailureEntry } from "../portability-known-failures.js";
 import type { PortabilityCheckResult, PortabilityResult } from "./rule.js";
 
 type TaskLocation = PortabilityResult["timeLimits"][number]["task"];
@@ -7,7 +7,7 @@ type TaskIdentity = Pick<KnownFailureEntry, "platform" | "file" | "kind" | "name
 type RedItem = PortabilityResult["redItems"][number];
 type Cleanup = Extract<RedItem, { reason: "listed-case-passed" }>;
 type SummaryInput = PortabilityResult & Partial<Pick<PortabilityCheckResult, "history">>;
-type CauseGroup = "per-file" | "captures" | "shared fixes";
+type CauseGroup = "per-file" | "captures";
 
 function firstLine(message: string): string {
   return message.split(/[\r\n]/u, 1)[0] ?? "";
@@ -28,16 +28,15 @@ function section(title: string, lines: readonly string[]): string[] {
 
 function formatTotals(result: PortabilityResult): string[] {
   const recorded = { covered: 0, "time-limit": 0, red: 0 };
-  const withoutRecord = { covered: 0, "time-limit": 0, red: 0 };
+  let missingErrors = 0;
   for (const item of result.errors) {
-    const counts = "synthetic" in item && item.synthetic ? withoutRecord : recorded;
-    counts[item.outcome]++;
+    if ("synthetic" in item && item.synthetic) missingErrors++;
+    else recorded[item.outcome]++;
   }
 
   const statuses = { matched: 0, passed: 0, unmatched: 0, gone: 0, "no status": 0 };
   for (const { status } of result.entries) statuses[status ?? "no status"]++;
   const entryCounts = Object.entries(statuses).map(([status, count]) => `${count} ${status}`).join(", ");
-  const missingErrors = withoutRecord.covered + withoutRecord.red;
   const attempts = Array.from({ length: result.latestAttempt }, (_, index) => index + 1);
   return [
     "",
@@ -46,7 +45,7 @@ function formatTotals(result: PortabilityResult): string[] {
     `- Recorded errors: ${result.errors.length - missingErrors} (${recorded.covered} covered by an entry, ${recorded["time-limit"]} in time-limit cases, ${recorded.red} red)`,
     `- Time-limit cases: ${result.timeLimits.length}`,
     `- Entries: ${result.entries.length} (${entryCounts})`,
-    `- Failed tasks without a recorded error: ${missingErrors} (${withoutRecord.covered} covered by an entry, ${withoutRecord.red} red)`,
+    `- Failed tasks without a recorded error, each red: ${missingErrors}`,
     `- Attempts read: ${attempts.join(", ")}`,
     ...Object.entries(result.coverage).map(([os, { recorded, counts }]) =>
       `- ${os}: ${recorded}/${counts.join(" or ") || "?"} shards`),
@@ -103,10 +102,7 @@ function formatEntryStatuses(entries: PortabilityResult["entries"]): string[] {
   const labels = { passed: "Passed", unmatched: "Unmatched", gone: "Gone" };
   return Object.entries(labels).flatMap(([status, label]) => entries
     .filter(item => item.status === status)
-    .map(({ entry }) => {
-      const text = entry.text === undefined ? "" : ` · text ${JSON.stringify(entry.text)}`;
-      return `- ${label} · ${identityLabel(entry)}${text}`;
-    }));
+    .map(({ entry }) => `- ${label} · ${identityLabel(entry)} · text ${JSON.stringify(entry.text)}`));
 }
 
 const pathStart = String.raw`(?:file:\/\/\/?(?:[a-z]:[\\/])?|[a-z]:[\\/]|[\\/]{1,2}|[\p{L}\p{N}_.@~+-]+[\\/])`;
@@ -152,8 +148,7 @@ function formatLaterErrors(cases: PortabilityResult["timeLimits"]): string[] {
 }
 
 function causeGroup(cause: string): CauseGroup {
-  if (cause === "per-file") return "per-file";
-  return (SHARED_FIX_CAUSES as readonly string[]).includes(cause) ? "shared fixes" : "captures";
+  return cause === "per-file" ? "per-file" : "captures";
 }
 
 /** each failed case in its shard's last attempt, with the entry covering its first error and whether all are covered */
@@ -174,7 +169,7 @@ function lastAttemptCases(result: PortabilityResult): Iterable<{ entry: KnownFai
 
 /** each failed case whose errors are all covered, once, under the cause of the entry covering its first error */
 function excusedCases(result: PortabilityResult): Record<CauseGroup, number> {
-  const counts: Record<CauseGroup, number> = { "per-file": 0, captures: 0, "shared fixes": 0 };
+  const counts: Record<CauseGroup, number> = { "per-file": 0, captures: 0 };
   for (const { entry, covered } of lastAttemptCases(result)) {
     if (covered && entry !== undefined) counts[causeGroup(entry.cause)]++;
   }
@@ -192,10 +187,9 @@ function verdictPart(result: PortabilityResult, cleanup: readonly Cleanup[]): st
 
 function excusedPart(result: PortabilityResult): string {
   const counts = excusedCases(result);
-  const sharedRemain = result.entries.some(({ entry }) => causeGroup(entry.cause) === "shared fixes");
-  const groups: CauseGroup[] = ["per-file", "captures", ...(sharedRemain ? ["shared fixes" as const] : [])];
-  const total = groups.reduce((sum, group) => sum + counts[group], 0);
-  return `excused ${total} failed ${total === 1 ? "case" : "cases"} (${groups.map(group => `${group} ${counts[group]}`).join(", ")})`;
+  const total = counts["per-file"] + counts.captures;
+  return `excused ${total} failed ${total === 1 ? "case" : "cases"}`
+    + ` (per-file ${counts["per-file"]}, captures ${counts.captures})`;
 }
 
 function timeLimitPart(result: SummaryInput): string {

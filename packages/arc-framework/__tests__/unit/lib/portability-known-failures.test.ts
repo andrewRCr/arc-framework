@@ -25,15 +25,10 @@ describe("readKnownFailures", () => {
       { platform: "macos", file: "__tests__/e2e/z.e2e.test.ts", kind: "file", name: "", cause: "per-file",
         text: "Hook timed out" },
       { ...failingTest, cause: "1a2b3c4d", text: "Executable `/bin/bash` not found" },
-      { ...failingTest, cause: "fake-program", text: "spawn ENOENT" },
+      { ...failingTest, text: "spawn ENOENT" },
       { ...failingTest, file: "__tests__/unit/b.test.ts", kind: "suite", name: "suite", text: "EBUSY" },
       { ...failingTest, file: "__tests__/unit/b.test.ts" },
     ];
-    expect(readKnownFailures(list(...entries))).toEqual({ ok: true, entries });
-  });
-
-  it("accepts a test's entry without text while it waits on a shared fix", () => {
-    const entries = [{ ...task, cause: "posix-root" }];
     expect(readKnownFailures(list(...entries))).toEqual({ ok: true, entries });
   });
 
@@ -67,6 +62,7 @@ describe("readKnownFailures", () => {
     ["a suite with an empty name", { kind: "suite", name: "", text: "x" }],
     ["a file with a name", { kind: "file", name: "suite", text: "x" }],
     ["an unknown cause", { cause: "flaky" }],
+    ["a fix named as the cause", { cause: "posix-root" }],
     ["a capture ID that is not eight hex digits", { cause: "1A2B3C4D", text: "x" }],
     ["an empty text", { text: "" }],
     ["a text that is not a string", { text: 1 }],
@@ -79,8 +75,8 @@ describe("readKnownFailures", () => {
   it.each<[string, object]>([
     ["a per-file test's entry", { cause: "per-file" }],
     ["a capture's entry", { cause: "1a2b3c4d" }],
-    ["a suite's entry waiting on a shared fix", { kind: "suite", name: "suite", cause: "posix-root" }],
-    ["a file's entry waiting on a shared fix", { kind: "file", name: "", cause: "posix-root" }],
+    ["a suite's entry", { kind: "suite", name: "suite", cause: "per-file" }],
+    ["a file's entry", { kind: "file", name: "", cause: "per-file" }],
   ])("refuses %s without text", (_label, change) => {
     expect(readKnownFailures(list({ ...task, ...change }))).toEqual({ ok: false,
       problems: [expect.stringMatching(/^entry 1: .*text/u)] });
@@ -92,21 +88,14 @@ describe("readKnownFailures", () => {
     ["kind", { kind: "test" }, { kind: "suite", text: "x" }],
     ["name", { name: "suite case b" }, { name: "suite case a" }],
     ["text", { text: "b" }, { text: "a" }],
-    ["text, an entry without one last", { cause: "posix-root", text: "a" }, { cause: "posix-root", text: undefined }],
   ])("refuses entries out of order by %s", (_label, first, second) => {
     expect(readKnownFailures(list({ ...failingTest, ...first }, { ...failingTest, ...second }))).toEqual({ ok: false,
       problems: expect.arrayContaining([expect.stringMatching(/^entry 2: .*order/u)]) });
   });
 
   it("refuses a repeated entry", () => {
-    const entry = { ...failingTest, cause: "fake-program", text: "spawn ENOENT" };
+    const entry = { ...failingTest, cause: "1a2b3c4d" };
     expect(readKnownFailures(list(entry, { ...entry, cause: "per-file" }))).toEqual({ ok: false,
       problems: [expect.stringMatching(/^entry 2: .*repeats entry 1/u)] });
-  });
-
-  it("refuses an entry without text beside another entry on the same test", () => {
-    const waiting = { ...task, cause: "posix-root" };
-    expect(readKnownFailures(list(waiting, { ...waiting, text: "spawn ENOENT" }))).toEqual({ ok: false,
-      problems: [expect.stringMatching(/^entry 1: .*text/u)] });
   });
 });
