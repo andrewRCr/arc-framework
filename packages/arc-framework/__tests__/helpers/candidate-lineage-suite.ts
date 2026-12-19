@@ -144,7 +144,7 @@ import { createReviewCompositionContext } from "../../src/scripts/review-gate/ru
 import { ARC_CONFIG_SUFFIX } from "../../src/lib/constants.js";
 import { resolveArcPath } from "../../src/lib/layout/index.js";
 import { reviewInFlight } from "../fixtures/review-response-policy.js";
-import { withInRepoStore } from "./in-repo-store-override.js";
+import { useInRepoStore } from "./in-repo-store-override.js";
 import { readStoreRecord, removeStoreRecord, seedStore } from "./store/seed-store.js";
 import { seedWorkUnit } from "./store/seed-work-unit.js";
 
@@ -2771,7 +2771,7 @@ export function registerCandidateLineageSuite(mode: CandidateLineageSuiteMode, p
     timeout?: number,
   ) => {
     const selected = selectsCandidateLineageCase(mode, name, partition);
-    if (selected) vitestIt(name, IN_REPO_SUBJECTS.has(name) ? async () => withInRepoStore(async () => handler()) : handler,
+    if (selected) vitestIt(name, IN_REPO_SUBJECTS.has(name) ? async () => { useInRepoStore(); await handler(); } : handler,
       timeout);
   }) as typeof vitestIt;
   registerReviewFixCandidateLineage(it);

@@ -1,5 +1,5 @@
 /** Explicit endings retain the historical report owned by a recorded nonpublishing successor. */
-import { expect, it } from "vitest";
+import { it } from "vitest";
 import { followAccountFixture, interruptFollowAccount, advanceFollowAccount, followAccountRemoteRefs, followAccountAdvisory } from "../helpers/store/follow-account.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
@@ -7,7 +7,7 @@ import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 const pending = "refs/arc/tmp/migrate/pending-copy/";
 const choices = (["read", "off"] as const).flatMap(answer => (["confirmed", "unknown"] as const).map(outcome => ({ answer, outcome })));
 
-it.each(choices)("retains $outcome history when explicitly ending a recorded $answer successor", async ({ answer, outcome }) => {
+it.for(choices)("retains $outcome history when explicitly ending a recorded $answer successor", { timeout: 30_000 }, async ({ answer, outcome }, { expect }) => {
   const f = await followAccountFixture(); await interruptFollowAccount(f, outcome);
   const current = await advanceFollowAccount(f);
   const before = await followAccountRemoteRefs(f, current), source = await followAccountRemoteRefs(f, f.h.origin);
@@ -26,4 +26,4 @@ it.each(choices)("retains $outcome history when explicitly ending a recorded $an
   expect(await followAccountRemoteRefs(f, f.h.origin)).toBe(source);
   expect((await f.original.exec("git", ["for-each-ref", "--format=%(refname)", pending, "refs/arc/tmp/migrate/move"], { cwd: f.root })).stdout).toBe("");
   expect((await invokeStoreRemote(["backing", answer, "--json"], { cwd: f.root, ports: f.ports })).result).toMatchObject({ status: "ok" });
-}, 30_000);
+});

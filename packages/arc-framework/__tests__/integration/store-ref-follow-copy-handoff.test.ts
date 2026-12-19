@@ -1,5 +1,5 @@
 /** A fresh accepted follow can account an earlier unrecorded copy without reusing its publication license. */
-import { beforeAll, expect, it } from "vitest";
+import { beforeAll, it } from "vitest";
 import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { lateFollowFixture, prepareLateFollowFixture } from "../helpers/store/follow.js";
@@ -22,8 +22,8 @@ const cases = (["push", "read", "off"] as const).flatMap(answer =>
     (source === "original" ? ["confirmed", "accepted", "unlanded", "unread", "handoff"] as const : source === "withdrawn" && answer === "push" ? ["confirmed", "migrate", "migrate-blocked", "migrate-handoff"] as const : ["confirmed"] as const)
       .map(boundary => ({ answer, source, boundary }))));
 
-it.each(cases.map((testCase, index) => ({ ...testCase, buildFixture: index === 0 })))(
-  "hands a $boundary old copy to a fresh $answer answer after the source is $source", async ({ answer, source, boundary, buildFixture }) => {
+it.for(cases.map((testCase, index) => ({ ...testCase, buildFixture: index === 0 })))(
+  "hands a $boundary old copy to a fresh $answer answer after the source is $source", { timeout: 30_000 }, async ({ answer, source, boundary, buildFixture }, { expect }) => {
   const h = await (buildFixture ? lateFollowFixture() : restore()), original = h.follower.ports, root = h.follower.root;
   const registry = createKindRegistry(PRODUCTION_REGISTRATIONS);
   const advisory = { condition: "Inspect the follower's combined documents.", remedy: { text: "Save their combined text." } };
@@ -136,4 +136,4 @@ it.each(cases.map((testCase, index) => ({ ...testCase, buildFixture: index === 0
     expect.soft((await original.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/accounted-copy/"], { cwd: root })).stdout).toContain("/tips/");
   }
   expect.soft(resumed.result.remotes).toContainEqual(expect.objectContaining({ name: "backing", role: answer, url: current }));
-}, 30_000);
+});

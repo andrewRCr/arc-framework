@@ -14,18 +14,39 @@ export interface HandlerRunOptions {
   env?: Readonly<Record<string, string>>;
 }
 
+let lastCall: Promise<void> = Promise.resolve();
+
 /**
- * Run one CLI handler at an isolated repository locus and capture its process-facing result.
+ * run one CLI handler at an isolated repository locus and capture its process-facing result
  *
- * @param cwd - Repository directory the handler should resolve as its ambient locus.
- * @param handler - Handler invocation using CLI-parsed inputs.
- * @param options - Optional process environment visible only during this invocation.
- * @returns Captured standard output, standard error, and normalized exit code.
+ * a test cut at its time limit leaves its handler running, and two calls would share one process's output, exit code,
+ * environment and working directory, so each call starts only once the one before it has ended.
+ *
+ * @param cwd - repository directory the handler should resolve as its ambient locus
+ * @param handler - handler invocation using CLI-parsed inputs
+ * @param options - optional process environment visible only during this invocation
+ * @returns captured standard output, standard error, and normalized exit code
  */
 export async function runHandlerAt(
   cwd: string,
   handler: () => Promise<void>,
   options: HandlerRunOptions = {},
+): Promise<HandlerRunResult> {
+  const previous = lastCall;
+  let end = (): void => {};
+  lastCall = new Promise((resolve) => { end = resolve; });
+  await previous;
+  try {
+    return await captureHandler(cwd, handler, options);
+  } finally {
+    end();
+  }
+}
+
+async function captureHandler(
+  cwd: string,
+  handler: () => Promise<void>,
+  options: HandlerRunOptions,
 ): Promise<HandlerRunResult> {
   const originalCwd = process.cwd();
   const originalExitCode = process.exitCode;
