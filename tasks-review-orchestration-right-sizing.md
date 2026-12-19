@@ -564,20 +564,20 @@ Errand's close clears the unit's in-flight review state. The landing through the
   runs `arc attest`; a stack member, a unit with a private plan and the in-repo store keep it whole. The store's general
   listings still load every record they pass over, an older Candidate included, before they narrow by kind.
 
-### `[ ]` **4.2 Older records read as history — D1.16**
+### `[x]` **4.2 Older records read as history — D1.16**
 
 - _Goal:_ On a singleton and an Errand only looks a launch names count, older passes, stops, approvals and
   additional-pass decisions bind nothing, a unit mid-review redoes its review with nothing it was shown dropped
   unseen, and a stack member reads and writes every shape it does today.
 
-    - `[ ]` **4.2.a A look counts only where a launch names it**
+    - `[x]` **4.2.a A look counts only where a launch names it**
         - One gate, `usesLaunchedReviewAuthority`, says whether a change takes its review authority from launches: a
           singleton and a full Errand do, a stack member and an in-repository store don't. Behind it an older
           additional-pass decision no longer sets the next pass, by lookup or by key; `respond` and hosted settlement
           refuse an older approval and name a fresh review; a stop offer names only a current held pass; and an older
           hosted failure no longer blocks status.
 
-    - `[ ]` **4.2.b A unit mid-review when this lands**
+    - `[x]` **4.2.b A unit mid-review when this lands**
         - An older cancelled look blocks nothing, and nothing needed ending in place. The refusal for a pending look now
           gives the command that ends it and its input: for a local one the attest, or the cancel with its exact
           operation; for a hosted one the await.
@@ -591,7 +591,7 @@ Errand's close clears the unit's in-flight review state. The landing through the
           5.5 repeats the run over Phase 5's shapes, a hosted completion's observations and a criteria pass record's
           launch.
 
-    - `[ ]` **4.2.d A stack member across the upgrade**
+    - `[x]` **4.2.d A stack member across the upgrade**
         - No change was needed. The scoped settlement, the retired frontline record's original digest and its refusal as
           live work were already tested; the normal response is now refused on that record too.
 
