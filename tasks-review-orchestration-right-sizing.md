@@ -595,7 +595,7 @@ Errand's close clears the unit's in-flight review state. The landing through the
             - where one of these cannot be ended by the command named, the smallest fix ends it in place under the
               existing retirement's locks, with nothing listed (A3)
 
-    - `[ ]` **4.2.c The changed shapes read by an older build**
+    - `[x]` **4.2.c The changed shapes read by an older build**
         - `main`'s build at `cdb4fe860e` read each new shape, written through the real commands. Another unit's older
           checkout is unaffected, its sweep reads a singleton's new in-flight record and leaves it alone, and a launch
           is read with the projection ready. A new boundary refuses with updating the CLI as the remedy. A new decision
