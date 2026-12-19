@@ -112,8 +112,7 @@ export async function commitState(root: string, message: string): Promise<void> 
   else await git(root, ["commit", "-m", message]);
 }
 
-/** A verified work unit on its branch, its reviewed change committed and its Candidate attested. The store holds the
- * work unit bound in place; the in-repo store tracks its meta and task list on the branch. */
+/** seed a verified work unit on its branch and enter its store's review route */
 export async function seedReviewWorkUnit(root: string, withIntermediateCommit = false): Promise<void> {
   const initialized = await runArc(["init", "--yes", "--name", "review-protocol"], root);
   expect(initialized.exitCode, initialized.stderr || initialized.stdout).toBe(0);
@@ -140,9 +139,11 @@ export async function seedReviewWorkUnit(root: string, withIntermediateCommit = 
   await writeFile(join(root, "reviewed.txt"), "reviewed change\n", "utf8");
   await git(root, ["add", "reviewed.txt"]);
   await git(root, ["commit", "-m", "add reviewed change"]);
-  const attested = await runArc(["attest", "review-protocol", "--json"], root);
-  expect(attested.exitCode, attested.stderr || attested.stdout).toBe(0);
-  await commitState(root, "record verified Candidate");
+  if (!onStore()) {
+    const attested = await runArc(["attest", "review-protocol", "--json"], root);
+    expect(attested.exitCode, attested.stderr || attested.stdout).toBe(0);
+  }
+  await commitState(root, "record verification");
   expect(await git(root, ["status", "--porcelain"])).toBe("");
 }
 

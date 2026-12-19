@@ -2,7 +2,7 @@
 import { projectAdditionalPassBasis } from "../policy/review-additional-pass.js";
 import { createRawGitExec } from "../../../lib/io-context.js";
 import { readSubmissionBoundary } from "../../../lib/store/kinds/review/integration-boundary/access.js";
-import { readSingletonPublicationLineage, type SingletonPublicationLineage } from "./singleton-publication.js";
+import { readSingletonPublicationLineage, requireCandidateReviewVehicle, requireCurrentReviewPublication, type SingletonPublicationLineage } from "./singleton-publication.js";
 import { readCandidateRecord } from "../../../lib/store/kinds/review/candidate/access.js";
 import { readRepositoryCandidateSupersessionChain } from "../../../lib/store/kinds/review/candidate/history.js";
 import { projectGitCandidateEffectiveTarget } from "../../../lib/work-unit/git-candidate-effective-target.js";
@@ -45,6 +45,7 @@ export async function readNativeDecisionSubject(input: ReviewInvocationInput & {
 }): Promise<ReviewDecision["subject"]> {
   if (input.lineage.kind !== "candidate") return { lineage: input.lineage,
     headSha: input.target.headSha, subjectDigest: input.target.targetId };
+  await requireCandidateReviewVehicle(input, input.baseBranch);
   const name = input.workUnit ?? input.workItem?.name;
   const candidate = input.candidate ?? (name === undefined ? null : await readCandidateRecord(input.cwd, name,
     { ...input, owner: input.workItem }));
@@ -96,13 +97,15 @@ export async function composeNativePolicyGrants(input: ReviewInvocationInput & {
   if (target.headSha !== request.target.headSha) throw new Error("Restore the requested review head in the owning checkout and retry.");
   const live = await readLocalReviewLiveContext(input);
   input = { ...input, workItem: corroborateLocalReviewOwner(input.workItem, live) };
-  const workUnit = live.context.workUnit?.identity ?? input.workItem?.name;
+  const { errand } = live.context;
   const singletonLineage = await readPolicySingletonLineage(input, target, live.context);
-  const candidate = workUnit === undefined || singletonLineage !== undefined ? null : await readCandidateRecord(input.cwd, workUnit, { ...input, owner: input.workItem });
+  const { workUnit, candidate } = await readPolicyCandidate(input, live.context, singletonLineage);
   const terminal = request.attempts.at(-1);
   const result = terminal?.outcome === "clean" || terminal?.outcome === "findings"
     ? await input.resultReader.readResult(terminal.reviewOperationId) : null;
-  const lineage = result?.admission.lineage ?? singletonLineage ?? fallbackLineage(candidate, live.context.errand, target);
+  const lineage = errand === null
+    ? singletonLineage ?? result?.admission.lineage ?? fallbackLineage(candidate, null, target)
+    : fallbackLineage(null, errand, target);
   const progress = await readLaneProgress(input.operationStore, { lane: request.lane, repositoryId, headSha: target.headSha, lineage });
   const ancestors = candidate === null || workUnit === undefined ? [] : await readRepositoryCandidateSupersessionChain({
     ...input, workUnit, record: candidate });
@@ -124,6 +127,14 @@ export async function composeNativePolicyGrants(input: ReviewInvocationInput & {
     ...(accepted === undefined ? {} : { terminus: accepted }) };
 }
 
+async function readPolicyCandidate(input: ReviewInvocationInput,
+  context: Awaited<ReturnType<typeof readLocalReviewLiveContext>>["context"], singletonLineage?: SingletonPublicationLineage) {
+  const workUnit = context.errand === null ? context.workUnit?.identity ?? input.workItem?.name : undefined;
+  const candidate = workUnit === undefined || singletonLineage !== undefined ? null
+    : await readCandidateRecord(input.cwd, workUnit, { ...input, owner: input.workItem });
+  return { workUnit, candidate };
+}
+
 async function readPolicySingletonLineage(input: Parameters<typeof composeNativePolicyGrants>[0],
   target: Parameters<typeof readSingletonPublicationLineage>[1], context: Awaited<ReturnType<typeof readLocalReviewLiveContext>>["context"]) {
   if (input.singletonLineage !== undefined || context.workUnit === null || context.errand !== null) return input.singletonLineage;
@@ -137,6 +148,9 @@ function requiresExactGrantSubject(input: Parameters<typeof requestedExtraPasses
 
 async function readPolicyTerminusContext(input: Parameters<typeof composeNativePolicyGrants>[0],
   records: readonly { value: ReviewDecision }[]) {
+  if (input.singletonLineage === undefined) {
+    await requireCurrentReviewPublication({ ...input, ...resolveReviewInvocation(input) }, input.baseBranch);
+  }
   const hasLegacyTerminus = records.some(({ value }) => value.choice.kind === "terminus");
   const delivery = (hasLegacyTerminus || input.request.terminus !== undefined) && input.workItem !== undefined
     && await hasDeliveryReviewPlan({ ...input, owner: input.workItem, baseRef: input.baseBranch.trim() });

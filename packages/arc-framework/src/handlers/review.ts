@@ -2,14 +2,15 @@
 import { projectVerificationTask, readNamedVerificationTask } from "../lib/work-unit/verification-task.js";
 import { requireReviewWorkItem } from "../lib/store/kinds/review/access-shared.js";
 import { reviewSingletonPrePublication } from "./review-pre-publication-singleton.js";
-import { readSingletonPublicationOwner, singletonPublicationLineage, type SingletonPublicationLineage } from "../scripts/review-gate/runtime/singleton-publication.js";
+import { readSingletonPublicationOwner, refuseOlderSingletonBoundary, requireCandidateReviewVehicle, requireCurrentReviewPublication, singletonPublicationLineage, type SingletonPublicationLineage } from "../scripts/review-gate/runtime/singleton-publication.js";
+import { readMarkedDeliveryWorkItem } from "../lib/store/delivery-review-fix-input.js";
 import { persistPrePublicationOutcome, type PrePublicationPersistenceAccess } from "./review-pre-publication-persistence.js";
 import { readReviewReadinessBinding } from "../scripts/review-gate/runtime/readiness-binding.js";
 import { readPrePublicationProgress, bindPrePublicationProgress, readAdvancedPrePublicationReentry,
   type PrePublicationProgress } from "./review-pre-publication-progress.js";
 import { defaultReviewHandlerBoundary, executeReviewHandler, requireReviewRepository, ReviewCommandInputSchema, reviewCommandInputSchema, type ReviewHandlerBoundary } from "./review-handler.js";
 import { reviewCommandError, type ReviewHandlerErrorPhase } from "./review-handler-errors.js";
-import { rethrowNativeRefusal } from "../lib/store/native-refusal.js";
+import { nativeRefusalReport, rethrowNativeRefusal } from "../lib/store/native-refusal.js";
 export { ReviewCommandInputSchema } from "./review-handler.js";
 import { ProjectIdentityError } from "../lib/store/project-identity.js";
 import { requireNativeReviewDecisionReferences } from "../scripts/review-gate/policy/review-grant-references.js";
@@ -839,6 +840,8 @@ function emitReviewStatusProjectFailure(
 function reviewStatusFailureRemedy(error: unknown, retryArgv: string[]) {
   if (error instanceof ProjectIdentityError) return projectIdentitySpineRemedy(error, retryArgv);
   if (error instanceof FrontlineReviewWorkError) return { invariant: error.message, text: error.remedy.text, argv: retryArgv };
+  const native = nativeRefusalReport(error);
+  if (native?.remedy.argv !== undefined) return spineRemedy(native.condition, native.remedy.text, native.remedy.argv);
   return error instanceof ReviewStatusWrongRouteError
     ? spineRemedy(
       "The --work-unit route requires a current delivery status action.",
@@ -1443,6 +1446,9 @@ function createResolveContributionConfirmation(input: ReviewInvocationOptions & 
 }): NonNullable<EvidenceBoundReviewPolicyDependencies["confirmIncrementalApplicability"]> {
   const { root, exec, request, dispositionStore, readResponsePerformance } = input;
   return async (predecessor, current) => {
+    if (current.admission.lineage.kind === "candidate") {
+      await requireCandidateReviewVehicle({ ...input, cwd: root }, input.baseRef);
+    }
     const active = await resolveReviewActiveWu({ cwd: root, exec, store: input.store, projectId: input.projectId });
     const candidate = current.admission.lineage.kind === "candidate"
       && active.status === "resolved" && active.name !== ""
@@ -1501,6 +1507,7 @@ async function resolveConfiguredReviewPolicy(
 ): Promise<unknown> {
   const bound = await resolveReviewPolicyInvocation({ ...invocation, cwd: root, exec }, request);
   try {
+    await requireCurrentReviewPublication(bound);
     if (request.terminus !== undefined && bound.store.capabilities.stateOffBranch) {
       const { settings } = await readConfigSettings(root);
       if (bound.workItem === undefined || !await hasDeliveryReviewPlan({ ...bound, owner: bound.workItem,
@@ -2253,6 +2260,7 @@ async function resolveHostedProgressContext(input: ReviewInvocationOptions & {
   const reviewRecordStore = bound.store;
   const boundary = (await readStoredSubmissionBoundaryVersioned(input.root, workUnitId,
     { store: reviewRecordStore, owner: bound.workItem })).boundary;
+  await refuseOlderSingletonBoundary({ ...bound, cwd: input.root, exec: input.exec }, workUnitId, baseRef, boundary);
   if (boundary?.reservation === null || boundary?.reservation === undefined) {
     throw new Error("Hosted review progress requires the carried standard-review reservation.");
   }
@@ -2730,6 +2738,7 @@ function defaultRespondDependencies(context: InteractionContext, invocation: Rev
       const reference = source.kind === "hosted" ? source.attemptRef : source.receiptRef;
       const selected = await resolveReviewSourceInvocation({ ...invocationFor(root), exec, cwd: root }, reference, source.kind);
       try {
+        await requireCurrentReviewPublication({ ...selected.invocation, ...resolveReviewInvocation(selected.invocation) });
         return await respondToReviewCommand(request, createRespondDependencies({ ...selected.invocation, rawGit: invocation.rawGit }));
       } catch (error) {
         if (error instanceof FrontlineReviewWorkError) {
@@ -3031,6 +3040,7 @@ async function readHostedRequestContext(input: ReviewInvocationInput & {
     ? await input.index.read(input.repositoryId, input.request) : null;
   const selected = await resolveHostedRequestInvocation(input, input.request, legacy);
   const context = createReviewCompositionContext(selected);
+  await requireCurrentReviewPublication({ ...selected, ...context });
   if (input.request.vehicle?.kind !== "delivery-member") {
     await requireHeldHostedLaunch(context, input.repositoryId, input.launchInput);
   }
@@ -4007,12 +4017,13 @@ function canComposeSingletonPrePublication(overrides: Partial<ReviewPrePublicati
 function singletonPrePublicationReader(exec: GitExec, invocationFor: (root: string) => ReviewInvocationContext):
 NonNullable<ReviewPrePublicationHandlerDependencies["singleton"]> {
   return async (root, name, judgment) => {
-    const bound = await resolveNamedReviewWorkUnitInvocation({ ...invocationFor(root), cwd: root, exec }, name);
+    const invocation = invocationFor(root);
+    const workItem = invocation.workItem ?? (invocation.store.capabilities.stateOffBranch
+      ? await readMarkedDeliveryWorkItem(invocation.store, root, name) : undefined);
+    const bound = await resolveNamedReviewWorkUnitInvocation({ ...invocation, cwd: root, exec, workItem }, name);
     const { settings } = await readConfigSettings(root);
     const owner = await readSingletonPublicationOwner(bound, name, settings["branch.base"]);
     if (owner === null || bound.workItem === undefined) return null;
-    const { boundary: stored } = await readStoredSubmissionBoundaryVersioned(root, name, { store: bound.store, owner: bound.workItem });
-    if (stored !== null && "postAttestContinuation" in stored && stored.postAttestContinuation !== undefined) return null;
     return reviewSingletonPrePublication({ ...bound, judgment, owner: bound.workItem, ownerUid: owner.uid,
       resolvePolicy: (request, lineage) => resolveBoundReviewPolicy(request, root, exec, bound, lineage) });
   };
@@ -4201,12 +4212,15 @@ export async function handleReviewPrePublication(
     return;
   }
 
-  const call = await readPrePublicationCall(input.data, dependencies);
+  const trySingleton = canComposeSingletonPrePublication(overrides);
+  const call = await readPrePublicationCall(input.data, dependencies, trySingleton);
   if (call.status === "failed") { emitFailure(call.error, call.stage); return; }
   const { root, schemaVersion: replaySchemaVersion } = call;
-  if (canComposeSingletonPrePublication(overrides) && call.replay?.candidateId === undefined) {
+  if (trySingleton) {
     try {
-      const singleton = await dependencies.singleton?.(root, input.data.name, call.judgment);
+      const judgment = call.replay?.candidateId === undefined ? call.judgment
+        : { selfReview: undefined, changeSet: undefined, lanes: undefined };
+      const singleton = await dependencies.singleton?.(root, input.data.name, judgment);
       if (singleton !== null && singleton !== undefined) {
         dependencies.write(`${JSON.stringify(singleton.envelope)}\n`);
         if (singleton.status === "refused") dependencies.setExitCode(1);
@@ -4214,6 +4228,7 @@ export async function handleReviewPrePublication(
       }
     } catch (error) { emitFailure(error, "execution"); return; }
   }
+  if (call.candidateReplayFailure !== undefined) { emitFailure(call.candidateReplayFailure.error, "request"); return; }
   let replayInput = call.replay;
   let judgment = call.judgment;
 

@@ -585,7 +585,8 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
     if (!reviewRecordStore.capabilities.stateOffBranch) return null;
     const baseBranch = (await settings()).settings["branch.base"];
     if (await readSingletonPublicationOwner(input, workUnit, baseBranch) === null) return null;
-    return { readBoundary: async (headSha) => {
+    const { boundary: observed } = await singletonSnapshot(workUnit);
+    return { olderBoundary: observed !== null && observed.schemaVersion !== 3, readBoundary: async (headSha) => {
       const { boundary, version } = await singletonSnapshot(workUnit);
       if (boundary?.schemaVersion !== 3 || boundary.locus !== "publication-claimed"
         || boundary.headSha !== headSha || version === null) return null;

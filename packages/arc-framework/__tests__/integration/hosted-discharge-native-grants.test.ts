@@ -9,24 +9,28 @@ import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { bindNativeReviewPorts } from "../helpers/store/native-review-ports.js";
-import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidate-subject.js";
-import { createCandidateAttestation } from "../../src/lib/work-unit/candidate-attestation.js";
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
 import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
 import { createReviewRequirement, createReviewTarget } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
 import { acknowledgeHostedRequest, recordHostedAwaitAttempt, recordHostedRequestAdmission }
   from "../../src/scripts/review-gate/lane-progress.js";
 import { hostedLaneAttemptId } from "../../src/scripts/review-gate/hosted/request.js";
-import { createStandardReviewReservation } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
+import { createSingletonStandardReviewReservation } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { createHostedReservationDischargeReader } from "../../src/scripts/review-gate/policy/hosted-reservation-discharge.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
 import { resolveNativeExtraPassJudgment } from "../../src/scripts/review-gate/runtime/native-extra-pass.js";
+import { SingletonPublicationBoundarySchema } from "../../src/lib/store/kinds/review/integration-boundary/singleton.js";
+import { writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
+import { recordReferences } from "../../src/lib/store/identity.js";
+import { singletonReadinessFixture } from "../helpers/store/publication-fixture.js";
+import { verificationTaskList } from "../fixtures/verification-task.js";
+import { readHeadBoundSingletonStatus } from "../../src/scripts/review-gate/status-singleton.js";
+import { singletonPublicationLineage } from "../../src/scripts/review-gate/runtime/singleton-publication.js";
 import { readNativeDecisionSubject } from "../../src/scripts/review-gate/runtime/native-policy-grants.js";
-import { composeNativePublishedStatusGrants } from "../../src/scripts/review-gate/runtime/native-published-status-grants.js";
 import { handleReviewHostedAwait } from "../../src/handlers/review.js";
 import type { HostedProcessRunner } from "../../src/scripts/review-gate/hosted/gh-process.js";
 
-// Admit and acknowledge one hosted request for a work unit's Candidate, configured to one standard pass.
+// use an exact published head so the grants belong to the singleton and its launched look
 async function hostedReview(launched = false) {
   const h = await createReviewRepositoryHarness();
   onTestFinished(h.cleanup);
@@ -46,20 +50,17 @@ async function hostedReview(launched = false) {
   await writeFile(join(cwd, "example.ts"), "export const value = 1;\n");
   await git("commit", "-am", "Implement example");
   const headSha = await git("rev-parse", "HEAD");
-  const collected = await collectGitCandidateSubject({ cwd, name, baseBranch: "main", exec });
-  if (collected.status !== "collected") throw new Error(collected.detail);
-  const candidate = { schemaVersion: 1 as const, semanticsVersion: "candidate-attestation/v1" as const,
-    subject: collected.target.subject, attestation: createCandidateAttestation({ workUnit: name,
-      subject: collected.target.subject, baseRevision: collected.target.revision, attestedBy: "andrew",
-      attestedAt: "2026-10-30T15:00:00Z", verificationEvidenceRef: "test://verified" }), transitions: [], lineageAttestations: [] };
-  const primary = await h.reference.seedMeta(name, { owner: "andrew", branch: null }, { kind: "active" }, {
+  const primary = await h.reference.seedMeta(name, { owner: "andrew", branch: null, state: "Integrating",
+    currentWorkflow: "integrate-work-unit", taskList: "tasks-example.md" }, { kind: "active" }, {
     branches: [{ repository: projectId, ref: branch, linkedAs: "adopted", excluded: [] }],
   });
-  await h.reference.seedCandidate(primary.reference.owner, candidate);
-  const owner = primary.reference.owner;
+  const { owner } = primary.reference;
+  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected the native owner generation");
+  await h.reference.seed(recordReferences["work-item/task-list"](owner), verificationTaskList("x"));
+  const ownerUid = owner.uid;
   const ports = bindNativeReviewPorts({ store, owner, publisher: new RepositoryGitCommonStatePublisher(exec, cwd),
     projectId: h.reference.projectId });
-  const lineage = { kind: "candidate" as const, candidateId: candidate.attestation.candidateId };
+  const lineage = singletonPublicationLineage(ownerUid, headSha);
   const target = { repository: "owner/repository", pullRequest: 42, headSha };
   const reviewTarget = createReviewTarget({ schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "change-set",
     repositoryId: projectId, baseRef: "main", diffBaseSha: baseRevision,
@@ -70,6 +71,13 @@ async function hostedReview(launched = false) {
   const requirement = createReviewRequirement({ target: reviewTarget, projection: obligation,
     acceptableSources: [{ sourceKind: "hosted", qualifier: "codex-pr" }], initialAdmission: "automatic" });
   if (requirement === null) throw new Error("Expected a review requirement");
+  const reservation = createSingletonStandardReviewReservation({ ownerUid, sourceId: "codex-pr",
+    sources: ["codex-pr"], repository: target.repository, headSha, obligation });
+  const readinessBinding = await singletonReadinessFixture({ cwd, exec, store, owner, repositoryId: projectId });
+  const boundary = SingletonPublicationBoundarySchema.parse({ schemaVersion: 3, mode: "integration-boundary",
+    locus: "publication-claimed", workUnit: name, ownerUid, headSha, readinessBinding, reservation,
+    nextAction: { kind: "continue-publication", command: `git push -u origin ${branch}`, interactionText: "Continue publication." } });
+  await writeSubmissionBoundary(cwd, boundary, null, { store, owner });
   if (launched) await ports.outcomes.create(ReviewOutcomeSchema.parse(localOutcome({
     target: reviewTarget, lineage, outcome: "terminal-failure",
   })));
@@ -79,7 +87,6 @@ async function hostedReview(launched = false) {
     actorIdentity: "test-reviewer", authorizeCapacity: async () => undefined, now: "2026-10-30T15:01:00.000Z" });
   if (admitted.state !== "admitted") throw new Error(JSON.stringify(admitted));
   {
-    if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected the native owner generation");
     const { admission } = admitted;
     await createReviewLaunch(store, owner, { schemaVersion: 1, id: randomUUID(), repositoryId: projectId,
       binding: { kind: "singleton", singleton: { workUnit: owner.name, uid: owner.uid, headSha } },
@@ -95,21 +102,18 @@ async function hostedReview(launched = false) {
     artifact: { kind: "issue-comment" as const, id: "request-1", url: "https://example.test/request-1",
       createdAt: "2026-10-30T15:01:00.000Z" } };
   await acknowledgeHostedRequest(ports.inFlight, { admission: admitted.admission, handle, now: handle.artifact.createdAt });
-  const reservation = createStandardReviewReservation({ candidateId: lineage.candidateId, sourceId: "codex-pr",
-    sources: ["codex-pr"], repository: target.repository, headSha, obligation });
-  const reader = createHostedReservationDischargeReader({ ...h.native, workItem: owner });
+  const invocation = { ...h.native, workItem: owner };
+  const reader = createHostedReservationDischargeReader({ ...invocation, observedBaseTipSha: baseRevision });
   const discharge = () => reader({ reservation, approvedHead: headSha, baseRevision,
-    changeRequest: { repository: target.repository, pullRequest: target.pullRequest }, candidate });
-  const observe = (observed: typeof reviewTarget) => readNativeDecisionSubject({ ...h.native, workItem: owner, target: observed,
-    lineage, baseBranch: "main", workUnit: name, candidate });
-  const subject = await observe(reviewTarget);
+    changeRequest: { repository: target.repository, pullRequest: target.pullRequest }, singletonOwnerUid: ownerUid });
+  const subject = await readNativeDecisionSubject({ ...invocation, target: reviewTarget, lineage, baseBranch: "main" });
   const grant = (extra: Pick<Parameters<typeof resolveNativeExtraPassJudgment>[0], "additionalPassAuthorization">) =>
     resolveNativeExtraPassJudgment({ facts: { decisions: createReviewDecisionPort(store, owner), readProjectId: h.reference.projectId },
       repositoryId: projectId, subject, lane: "standard", policyTarget: target,
       completedPasses: 1, ...(launched ? { nextLogicalPass: 3 } : {}), actor: "andrew", now: "2026-10-30T15:03:00Z", ...extra });
-  const statusGrants = () => composeNativePublishedStatusGrants({ ...h.native, workItem: owner, target, baseRevision,
-    record: candidate, candidateSubjectDigest: subject.subjectDigest ?? undefined });
-  return { h, ports, projectId, branch, baseRevision, headSha, target, handle, discharge, grant, git, observe, reviewTarget, statusGrants };
+  const status = () => readHeadBoundSingletonStatus({ ...invocation, boundary, target, baseTipSha: baseRevision,
+    statusRoute: { kind: "target", target: { repository: target.repository, headRef: branch, headSha } } });
+  return { h, ports, projectId, branch, baseRevision, headSha, target, handle, discharge, grant, status };
 }
 
 it("discharges a clean terminal pass at the ceiling, then admits another pass once its owner stores an additional-pass "
@@ -155,23 +159,8 @@ it("follows the pending await a native discharge emits, from a checkout naming n
     expect(await discharge()).toMatchObject({ discharged: true, nextSource: null });
   }, 40_000);
 
-it("refuses an extra-pass subject the Candidate does not attest, naming arc attest, and observes it at the attested head",
-  async () => {
-    const { h, git, observe, headSha, reviewTarget } = await hostedReview();
-    await writeFile(join(h.native.cwd, "example.ts"), "export const value = 2;\n");
-    await git("commit", "-am", "Change example");
-    const moved = await git("rev-parse", "HEAD");
-    const { targetId: ignored, ...coordinates } = reviewTarget;
-    void ignored;
-    await expect(observe(createReviewTarget({ ...coordinates, headSha: moved, headTree: await git("rev-parse", `${moved}^{tree}`) })))
-      .rejects.toThrow(`The Candidate does not attest the review head ${moved}. Attest it with \`arc attest example\`, `
-        + "then retry the extra-pass judgment.");
-    await git("reset", "--hard", headSha);
-    await expect(observe(reviewTarget)).resolves.toMatchObject({ headSha });
-  }, 40_000);
-
 it("discharges an exact hosted producer at logical two and keeps an additional grant at completed count one", async () => {
-  const { ports, projectId, target, handle, discharge, grant, statusGrants } = await hostedReview(true);
+  const { ports, projectId, target, handle, discharge, grant, status } = await hostedReview(true);
   expect(handle.admission.logicalPass).toBe(2);
   await recordHostedAwaitAttempt(ports.inFlight, { repositoryId: projectId, now: "2026-10-30T15:02:00.000Z",
     result: { schemaVersion: 1, mode: "review-hosted-await", handle, state: "clean", nextAction: "complete",
@@ -179,7 +168,9 @@ it("discharges an exact hosted producer at logical two and keeps an additional g
   expect(await discharge()).toMatchObject({ discharged: true, nextSource: null });
   await grant({ additionalPassAuthorization: { target, lane: "standard", precedingProducerId: hostedLaneAttemptId(handle),
     completedPasses: 1, nextPass: 3 } });
-  expect(await statusGrants()).toMatchObject({ additionalPassAuthorization: { completedPasses: 1, nextPass: 3 } });
+  expect(await status()).toMatchObject({ state: "review-required", action: {
+    additionalPassAuthorization: { completedPasses: 1, nextPass: 3 },
+  } });
   expect(await discharge()).toMatchObject({ discharged: false, nextSource: "codex-pr", terminalPolicyState: "ready",
     completedPasses: 1, terminalAttempt: { reviewOperationId: hostedLaneAttemptId(handle) } });
 }, 40_000);

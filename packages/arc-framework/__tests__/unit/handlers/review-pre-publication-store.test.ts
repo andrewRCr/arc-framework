@@ -1,14 +1,14 @@
 /** Native pre-publication defaults retain the named primary before accessing review facts. */
 import { expect, it, onTestFinished, vi } from "vitest";
-import { randomUUID } from "node:crypto";
+
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { handleReviewPrePublication } from "../../../src/handlers/review.js";
 import { CandidateManagedRecordV1Schema, createCandidateAttestation, createCandidateSubjectSnapshot, createCandidateReviewResponseEvidence } from "../../../src/lib/work-unit/candidate-attestation.js";
-import { replayTokenFromAction, decodePrePublicationReplay, decodePrePublicationReplayV2, encodePrePublicationReplayV2 } from "../../../src/scripts/review-gate/policy/pre-publication-replay.js";
-import { FrontlineReviewWorkError } from "../../../src/lib/store/kinds/review/stored-frontline.js";
-import { RecordVersionSchema, recordReferences } from "../../../src/lib/store/identity.js";
-import { bothLanesReplayV1, bothLanesReplayV2, frontlineResolverBoundaryV2, frontlineRespondBoundaryV2 } from "../../fixtures/stored-frontline/boundaries-and-replay.js";
+import { replayTokenFromAction, decodePrePublicationReplay, decodePrePublicationReplayV2, encodePrePublicationReplay, encodePrePublicationReplayV2 } from "../../../src/scripts/review-gate/policy/pre-publication-replay.js";
+import { recordReferences } from "../../../src/lib/store/identity.js";
+import { bothLanesReplayV1, bothLanesReplayV2, frontlineResolverBoundaryV1, frontlineResolverBoundaryV2, frontlineRespondBoundaryV2 } from "../../fixtures/stored-frontline/boundaries-and-replay.js";
+import { recordKey } from "../../helpers/store/model.js";
 import { canonicalDigest, type CanonicalDigest } from "../../../src/lib/kernel/index.js";
 import type { OwnerIdentity } from "../../../src/lib/store/identity.js";
 import { IntegrationBoundaryLocusV2Schema } from "../../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
@@ -24,30 +24,17 @@ import { writeSubmissionBoundary, readSubmissionBoundaryVersioned, readStoredSub
 
 import { createReviewCompositionContext } from "../../../src/scripts/review-gate/runtime/composition-context.js";
 import { readReviewReadinessBinding, readSingletonPublicationReadiness } from "../../../src/scripts/review-gate/runtime/readiness-binding.js";
-import { readCandidateRecord, readCandidateRecordVersioned, writeCandidateRecord } from "../../../src/lib/store/kinds/review/candidate/access.js";
+import { readCandidateRecord } from "../../../src/lib/store/kinds/review/candidate/access.js";
 import { composePrePublicationReviewRequest } from "../../../src/scripts/review-gate/policy/pre-publication-request.js";
 import { createPrePublicationCompositionDependencies } from "../../../src/scripts/review-gate/policy/pre-publication-composition.js";
 import { PrePublicationReviewEnvelopeSchema } from "../../../src/scripts/review-gate/policy/pre-publication-procedure.js";
 import { readPrePublicationProgress } from "../../../src/handlers/review-pre-publication-progress.js";
 
 import { createReviewDecisionPort } from "../../../src/lib/store/kinds/review/decision/access.js";
-import { createReviewOutcomePort } from "../../../src/lib/store/kinds/review/outcome/access.js";
-import { ReviewOutcomeSchema, type ReviewOutcome } from "../../../src/lib/store/kinds/review/outcome/schema.js";
-import { createReviewLaunch } from "../../../src/lib/store/kinds/review/launch/access.js";
-import { recordLocalResultConfirmation } from "../../../src/lib/store/kinds/review/launch/local-confirmation.js";
-import { reviewOutcomeLaunchRequestId } from "../../../src/lib/store/kinds/review/launch/request-id.js";
-import { localOutcome } from "../../fixtures/review-outcome.js";
-import { createHostedHandleFixture } from "../../fixtures/hosted-review.js";
+
 import { reviewDecisionKey } from "../../../src/lib/store/kinds/review/decision/key.js";
 import { buildPrePublicationResumeCommand, prePublicationCompositionInput } from "../../../src/handlers/review-pre-publication-replay.js";
-import { resolveNativeExtraPassJudgment } from "../../../src/scripts/review-gate/runtime/native-extra-pass.js";
-import { createReviewEvidencePort } from "../../../src/lib/store/kinds/review/evidence/access.js";
-import { performedEvidenceFixture } from "../../fixtures/review-evidence.js";
-import { composeReviewDispositionRecord } from "../../../src/lib/store/kinds/review/evidence/composed-record.js";
-import { publishNativeReviewApproval } from "../../../src/scripts/review-gate/runtime/native-review-approval.js";
-import { publishNativeConditionalPass } from "../../../src/scripts/review-gate/runtime/native-conditional-pass.js";
-import { publishNativeReviewPerformance } from "../../../src/scripts/review-gate/runtime/native-review-performance.js";
-import { createReviewResponsePort } from "../../../src/lib/store/kinds/review/evidence-root-selection/responses.js";
+
 import type { RawGitExec } from "../../../src/lib/git/exec.js";
 import { scriptRawGitExec } from "../../helpers/git-exec-fake.js";
 
@@ -186,11 +173,6 @@ it("reaches self-review through the native default without an injected owner or 
 const sensitiveChangeSet = { changeSetState: "known", contentKind: "code-bearing", reviewRisk: "sensitive",
   changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary" };
 
-function runWithFreshJudgment(h: Awaited<ReturnType<typeof fixture>>) {
-  return h.invoke({ changeSet: "change-set.json", lanes: "lanes.json", selfReview: "settled" }, {},
-    { readText: async source => JSON.stringify(source === "change-set.json" ? sensitiveChangeSet : {}) });
-}
-
 async function advancedReplayFixture() {
   const h = await fixture();
   const owner = await h.seedCandidate(true);
@@ -200,25 +182,6 @@ async function advancedReplayFixture() {
   if (response?.transitionKind !== "review-response") throw new Error("expected a verified response");
   return { h, owner, response };
 }
-
-it("retains author judgment after a verified response advances the Candidate", async () => {
-  const { h, response } = await advancedReplayFixture();
-  const lanes = { frontline: { scopeMode: "whole-target", invocation: { mode: "skip" } },
-    standard: { scopeMode: "whole-target", ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 } } };
-  const resume = encodePrePublicationReplayV2({ candidateId: response.candidateId,
-    candidateSubjectDigest: response.oldTarget.subject.subjectDigest, changeSet: sensitiveChangeSet,
-    selfReview: "settled", lanes, frontlineCeilingHeadSha: response.oldTarget.revision });
-  const result = await h.run(false, {}, resume);
-  expect(result, JSON.stringify(result)).toMatchObject({ locus: "candidate-convergence-verification-pending",
-    candidateSubjectDigest: response.newTarget.subject.subjectDigest,
-    reservation: { obligation: { reasons: ["sensitive-change-set"] } } });
-  const envelope = PrePublicationReviewEnvelopeSchema.parse(result);
-  if (envelope.nextAction.kind !== "run-convergence-verification") throw new Error("expected convergence");
-  const next = decodePrePublicationReplayV2(replayTokenFromAction(envelope.nextAction.postAttestContinuation.nextAction.command, "example"));
-  expect(next).toEqual({ candidateId: response.candidateId, candidateSubjectDigest: response.newTarget.subject.subjectDigest,
-    changeSet: sensitiveChangeSet, selfReview: "settled",
-    lanes: { standard: { scopeMode: "whole-target" } } });
-});
 
 it.each(["examined", "no longer examined"] as const)("checks a carried scope confirmation when its target is %s", async state => {
   const { h, owner, response } = await advancedReplayFixture();
@@ -296,34 +259,6 @@ async function seedLegacyStop(h: Awaited<ReturnType<typeof fixture>>, owner: Own
     choice: { kind: "terminus" }, decidedBy: "test-user", decidedAt: null, basis: { passCount: 0 } });
 }
 
-it.each(["same", "scope", "invocation"] as const)("compares native post-attest call inputs with a %s judgment", async changed => {
-  const h = await fixture(), owner = await h.seedCandidate();
-  await seedLegacyStop(h, owner);
-  const lanes = { standard: { scopeMode: "whole-target" as const,
-    ceilingOverride: { exhaustedPassCount: 0, nextPass: 1 } } };
-  expect(await startSavedLegacyReview(h, owner, lanes)).toMatchObject({ locus: "candidate-publish-ready" });
-  const recorded = await createReviewDecisionPort(h.store, owner).list();
-  if (recorded.status !== "complete") throw new Error(recorded.reason);
-  expect(recorded.records).toEqual(expect.arrayContaining([expect.objectContaining({ value: expect.objectContaining({
-    choice: { kind: "extra-pass", passCount: 0, precondition: { kind: "ceiling", targetBinding: { kind: "call-target" } } },
-  }) })]));
-  const snapshot = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });
-  const ready = snapshot.boundary;
-  if (ready?.schemaVersion !== 2 || ready.candidateSubjectDigest === null) throw new Error("Expected native readiness");
-  const token = encodePrePublicationReplayV2({ candidateId: ready.candidateId, candidateSubjectDigest: ready.candidateSubjectDigest,
-    selfReview: "settled", lanes: { standard: { scopeMode: lanes.standard.scopeMode } } });
-  await writeSubmissionBoundary(h.cwd, projectCandidateReviewResumeBoundary({ workUnit: "example", candidateId: ready.candidateId,
-    candidateSubjectDigest: ready.candidateSubjectDigest, reservation: null, terminus: ready.terminus, postAttestContinuation: {
-      reviewedHead: "a".repeat(40), nextAction: { kind: "continue-pre-publication-review",
-        command: `arc review pre-publication example --resume ${token}`, interactionText: "Resume review." } } }, 2), snapshot.version,
-  { store: h.store, owner });
-  const supplied = changed === "scope" ? { standard: { ...lanes.standard, scopeMode: "chunked" } }
-    : changed === "invocation" ? { standard: { ...lanes.standard, invocation: { mode: "force", sourceId: "delegated-agent" } } } : lanes;
-  const result = await h.run(true, supplied);
-  expect(result, JSON.stringify(result)).toMatchObject(changed === "same" ? { locus: "candidate-publish-ready" }
-    : { error: { code: "post-attest-judgment-mismatch" } });
-});
-
 it("records native readiness over the design unit's accepted stop and complete facts", async () => {
   const h = await fixture(), owner = await h.seedSingleton();
   await seedSingletonStop(h, owner);
@@ -356,88 +291,49 @@ const savedFrontlineActions = [
 ] as const;
 
 it.each(savedFrontlineActions.flatMap(([action, nextAction]) =>
-  (["reviewed head", "changed head"] as const).map(entry => ({ action, nextAction, entry }))))(
-  "preserves a saved frontline $action when pre-publication re-enters at the $entry", async ({ nextAction, entry }) => {
+  (["bare command", "oldest Candidate token", "Candidate token"] as const).map(entry => ({ action, nextAction, entry }))))(
+  "starts fresh from a saved frontline $action with the $entry", async ({ nextAction, entry }) => {
     const h = await fixture(), owner = await h.seedCandidate();
     const access = { store: h.store, owner };
     const initial = await readSubmissionBoundaryVersioned(h.cwd, "example", access);
     const { boundary } = initial;
     if (boundary?.schemaVersion !== 2 || boundary.candidateSubjectDigest === null) throw new Error("Expected native Candidate");
-    const reviewedHead = entry === "reviewed head" ? h.head : "b".repeat(40);
-    const pending = IntegrationBoundaryLocusV2Schema.parse({
+    const { candidateId, candidateSubjectDigest } = boundary;
+    const reviewedHead = "b".repeat(40);
+    await writeSubmissionBoundary(h.cwd, IntegrationBoundaryLocusV2Schema.parse({
       ...boundary,
       locus: "candidate-review-pending",
       nextAction: { kind: "continue-pre-publication-review", command: "arc review pre-publication example",
         interactionText: "Resume review." },
       postAttestContinuation: { reviewedHead, nextAction },
-    });
-    await writeSubmissionBoundary(h.cwd, pending, initial.version, access);
-    const reference = recordReferences["review/integration-boundary"](owner);
+    }), initial.version, access);
+    const reference = recordReferences["review/candidate"](owner);
     const stored = lifecycleSuccess(await h.store.read({ reference }));
-    const result = await h.run();
-    const error = new FrontlineReviewWorkError("unit");
-    expect.soft(result).toMatchObject({ error: { code: "invalid-input", message: error.message },
-      remedy: { text: error.remedy.text } });
-    expect(lifecycleSuccess(await h.store.read({ reference })).content).toBe(stored.content);
+    const subject = { candidateId, candidateSubjectDigest, selfReview: "settled" };
+    const resume = entry === "bare command" ? undefined
+      : entry === "oldest Candidate token" ? encodePrePublicationReplay({
+        ...subject, lanes: { standard: { terminus: { mode: "owner-accepted" } } },
+      }) : encodePrePublicationReplayV2({
+        ...subject, lanes: { standard: { ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 } } },
+      });
+    const result = await h.run(false, undefined, resume);
+    expect(result).toMatchObject({ schemaVersion: 3, locus: "review-pending", headSha: h.head,
+      nextAction: { kind: "continue-review", command: expect.stringContaining("--resume") } });
+    expect((await readStoredSubmissionBoundaryVersioned(h.cwd, "example", access)).boundary)
+      .toMatchObject({ schemaVersion: 3, locus: "review-pending" });
+    expect(lifecycleSuccess(await h.store.read({ reference }))).toEqual(stored);
   });
 
-it.each(savedFrontlineActions)("preserves a saved frontline %s when attestation-ordering recovery resumes", async (_action, nextAction) => {
+it("starts a new singleton review beside a Candidate boundary written by the older store", async () => {
   const h = await fixture(), owner = await h.seedCandidate();
   const access = { store: h.store, owner };
-  const initial = await readSubmissionBoundaryVersioned(h.cwd, "example", access);
-  const { boundary } = initial;
-  if (boundary?.schemaVersion !== 2 || boundary.candidateSubjectDigest === null) throw new Error("Expected native Candidate");
-  const { candidateId, candidateSubjectDigest } = boundary;
-  const reviewedHead = "b".repeat(40);
-  await writeSubmissionBoundary(h.cwd, IntegrationBoundaryLocusV2Schema.parse({
-    ...boundary,
-    locus: "candidate-review-pending",
-    nextAction: { kind: "continue-pre-publication-review", command: "arc review pre-publication example",
-      interactionText: "Resume review." },
-    postAttestContinuation: { reviewedHead, nextAction },
-  }), initial.version, access);
-  const pending = await readSubmissionBoundaryVersioned(h.cwd, "example", access);
-  if (pending.version === null) throw new Error("Expected a stored boundary version");
-  const reference = recordReferences["review/integration-boundary"](owner);
-  const stored = lifecycleSuccess(await h.store.read({ reference }));
-  const resume = encodePrePublicationReplayV2({ candidateId, candidateSubjectDigest, selfReview: "settled",
-    attestationOrderingRecovery: { candidateId, candidateSubjectDigest, reviewedHead, currentHead: h.head,
-      expectedBoundaryVersion: pending.version } });
-  const error = new FrontlineReviewWorkError("unit");
-  expect(await h.run(false, undefined, resume)).toMatchObject({ error: { code: "invalid-input", message: error.message },
-    remedy: { text: error.remedy.text } });
-  expect(lifecycleSuccess(await h.store.read({ reference })).content).toBe(stored.content);
-});
-
-it("recovers native attestation ordering against its stored version and records the live readiness binding", async () => {
-  const h = await fixture(), owner = await h.seedCandidate();
-  await seedLegacyStop(h, owner);
-  const lanes = {};
-  expect(await startSavedLegacyReview(h, owner, lanes)).toMatchObject({ locus: "candidate-publish-ready" });
-  const ready = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });
-  if (ready.boundary?.schemaVersion !== 2 || ready.boundary.locus !== "candidate-publish-ready"
-    || ready.boundary.candidateSubjectDigest === null) throw new Error("Expected native readiness");
-  const token = encodePrePublicationReplayV2({ candidateId: ready.boundary.candidateId,
-    candidateSubjectDigest: ready.boundary.candidateSubjectDigest, selfReview: "settled" });
-  const pending = projectCandidateReviewResumeBoundary({ workUnit: "example", candidateId: ready.boundary.candidateId,
-    candidateSubjectDigest: ready.boundary.candidateSubjectDigest, reservation: null, postAttestContinuation: {
-      reviewedHead: "b".repeat(40), nextAction: { kind: "continue-pre-publication-review",
-        command: `arc review pre-publication example --resume ${token}`, interactionText: "Resume review" } } }, 2);
-  await writeSubmissionBoundary(h.cwd, pending, ready.version, { store: h.store, owner });
-  const stored = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });
-  const before = await h.store.version();
-  const refusal = await h.run(true, lanes);
-  expect(refusal).toMatchObject({ error: { code: "attestation-ordering-conflict" } });
-  expect(await h.store.version()).toEqual(before);
-  const action = (refusal as { remedy: { argv: string[] } }).remedy.argv;
-  const resume = action[5];
-  if (resume === undefined) throw new Error("Expected the explicit recovery token");
-  expect(decodePrePublicationReplayV2(resume))
-    .toMatchObject({ attestationOrderingRecovery: { expectedBoundaryVersion: stored.version } });
-  expect(await h.run(false, undefined, resume)).toMatchObject({ locus: "candidate-publish-ready", schemaVersion: 2,
-    readinessBinding: ready.boundary.readinessBinding });
-  expect((await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner })).boundary)
-    .toMatchObject({ locus: "candidate-publish-ready", schemaVersion: 2, readinessBinding: ready.boundary.readinessBinding });
+  const savedReference = recordReferences["review/integration-boundary"](owner);
+  const saved = h.store.state.records.get(recordKey(savedReference));
+  if (saved === undefined) throw new Error("Expected a stored boundary");
+  saved.content = JSON.stringify(frontlineResolverBoundaryV1.expected);
+  expect((await readStoredSubmissionBoundaryVersioned(h.cwd, "example", access)).boundary).toMatchObject({ schemaVersion: 1 });
+  expect(await h.run()).toMatchObject({ schemaVersion: 3, locus: "review-pending" });
+  expect((await readStoredSubmissionBoundaryVersioned(h.cwd, "example", access)).boundary).toMatchObject({ schemaVersion: 3 });
 });
 
 it.each(["ceilingOverride", "additionalPassAuthorization"] as const)("records and relays a native %s judgment by its decision key", async field => {
@@ -467,7 +363,6 @@ it.each(["ceilingOverride", "additionalPassAuthorization"] as const)("records an
     expect(await h.store.version()).toEqual(before);
   }
 });
-
 
 it("refuses fresh singleton stop judgments before changing publication state", async () => {
   const h = await fixture(), owner = await h.seedCandidate();
@@ -502,7 +397,6 @@ it("uses the exact recorded singleton stop for publication readiness", async () 
   expect(await h.run(true)).toMatchObject(expected);
   expect(await h.run()).toMatchObject(expected);
 });
-
 
 it("reads a native singleton stop before self-review and reuses it when the saved command reaches readiness", async () => {
   const h = await fixture(), owner = await h.seedSingleton();
@@ -661,54 +555,6 @@ async function savePendingReplay(h: Awaited<ReturnType<typeof fixture>>, owner: 
       command: `arc review pre-publication example --resume ${token}`, interactionText: "Resume review." } } }, 2),
   snapshot.version, { store: h.store, owner });
 }
-
-async function startSavedLegacyReview(h: Awaited<ReturnType<typeof fixture>>, owner: OwnerIdentity,
-  lanes: ReturnType<typeof decodePrePublicationReplayV2>["lanes"]) {
-  const { boundary } = await readSubmissionBoundaryVersioned(h.cwd, owner.name, { store: h.store, owner });
-  if (boundary === null || boundary.candidateSubjectDigest === null) throw new Error("Expected a legacy Candidate boundary");
-  const token = encodePrePublicationReplayV2({ candidateId: boundary.candidateId,
-    candidateSubjectDigest: boundary.candidateSubjectDigest, selfReview: "settled", lanes });
-  await savePendingReplay(h, owner, token);
-  return h.run(false, {}, token);
-}
-
-it.each(["count", "absent", "withdrawn", "head", "digest", "reference"] as const)(
-  "refuses a stripped saved grant whose recorded authority has a different %s", async fault => {
-    const h = await fixture(), owner = await h.seedCandidate();
-    await seedLegacyStop(h, owner);
-    const lanes = { standard: { ceilingOverride: { exhaustedPassCount: 0, nextPass: 1 } } };
-    expect(await startSavedLegacyReview(h, owner, lanes)).toMatchObject({ locus: "candidate-publish-ready" });
-    const snapshot = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });
-    if (snapshot.boundary?.candidateSubjectDigest === null || snapshot.boundary === null) throw new Error("Expected Candidate");
-    await savePendingReplay(h, owner, encodePrePublicationReplayV2({ candidateId: snapshot.boundary.candidateId,
-      candidateSubjectDigest: snapshot.boundary.candidateSubjectDigest, selfReview: "settled" }));
-    const port = createReviewDecisionPort(h.store, owner), listing = await port.list();
-    if (listing.status !== "complete") throw new Error(listing.reason);
-    const grant = listing.records.find(({ value }) => value.choice.kind === "extra-pass");
-    if (grant === undefined) throw new Error("Expected stored ordinary grant");
-    if (fault === "withdrawn") await port.create({ schemaVersion: 1, subject: grant.value.subject, lane: "standard",
-      choice: { kind: "withdrawal", decisionKey: reviewDecisionKey(grant.value) }, decidedBy: "test-user",
-      decidedAt: "2027-01-01T00:00:00Z", basis: null });
-    if (fault === "head" || fault === "digest") await port.create({ ...grant.value, subject: { ...grant.value.subject,
-      ...(fault === "head" ? { headSha: "9".repeat(40) } : { subjectDigest: canonicalDigest({ other: "subject" }) }) },
-      decidedAt: "2027-01-01T00:00:00Z" });
-    const list = h.store.list.bind(h.store);
-    if (fault === "absent") h.store.list = async input => {
-      const result = await list(input);
-      if (input.kind !== "review/decision" || result.status !== "ok" || result.result.status !== "complete") return result;
-      return { status: "ok", result: { ...result.result,
-        records: result.result.records.filter(record => record.reference.key !== grant.reference.key) } };
-    };
-    const supplied = { ...lanes, standard: { ...lanes.standard, ceilingOverride: fault === "count"
-      ? { exhaustedPassCount: 1, nextPass: 2 } : { ...lanes.standard.ceilingOverride,
-        ...(fault === "reference" ? { decisionKey: canonicalDigest({ missing: "grant" }) } : {}) } } };
-    const version = await h.store.version();
-    const boundary = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });
-    expect(await h.run(true, supplied)).toMatchObject({ error: { code: "post-attest-judgment-mismatch" } });
-    expect(await h.store.version()).toEqual(version);
-    expect(await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner })).toEqual(boundary);
-    h.store.list = list;
-  });
 
 async function retainedDeliveryReplay(h: Awaited<ReturnType<typeof fixture>>, owner: OwnerIdentity,
   standard: NonNullable<ReturnType<typeof decodePrePublicationReplayV2>["lanes"]>["standard"]) {
@@ -943,9 +789,7 @@ it("retains a concurrent decision conflict's remedy and reuses that decision on 
   expect(await decisions.read(key)).toEqual(recorded);
 });
 
-
-
-it("drops a native terminus when an approved fix advances the private Candidate subject", async () => {
+it("leaves the older Candidate terminus in history when the singleton starts again", async () => {
   const h = await fixture(), owner = await h.seedCandidate(true);
   const candidate = await readCandidateRecord(h.cwd, "example", { store: h.store, owner });
   if (candidate === null) throw new Error("Expected response Candidate");
@@ -962,113 +806,13 @@ it("drops a native terminus when an approved fix advances the private Candidate 
         command: "arc review pre-publication example", interactionText: "Continue review after attestation." } } }, 2),
   old.version, { store: h.store, owner });
   const listing = await decisions.list();
-  const result = await runWithFreshJudgment(h);
-  expect(result, JSON.stringify(result)).toHaveProperty("terminus", null);
+  const result = await h.run();
+  expect(result).toMatchObject({ schemaVersion: 3, locus: "review-pending", reservation: null });
+  expect(result).not.toHaveProperty("terminus");
   const after = await decisions.list();
   if (listing.status !== "complete" || after.status !== "complete") throw new Error("Expected complete decisions");
   expect(after.records.filter(record => record.value.choice.kind === "terminus"))
     .toEqual(listing.records.filter(record => record.value.choice.kind === "terminus"));
-});
-
-
-async function seedLaunchedCandidateOutcome(h: Awaited<ReturnType<typeof fixture>>, owner: OwnerIdentity, outcome: ReviewOutcome) {
-  const requestId = reviewOutcomeLaunchRequestId(outcome);
-  if (owner.type !== "work-item" || owner.uid === undefined || requestId === null) throw new Error("Expected a launched Candidate");
-  await createReviewLaunch(h.store, owner, { schemaVersion: 1, id: randomUUID(), repositoryId: projectId, criteria: [],
-    recordedAt: outcome.endedAt, binding: { kind: "singleton", singleton: { workUnit: owner.name, uid: owner.uid,
-      headSha: outcome.target.headSha } },
-    artifacts: { design: [{ part: "spec", version: RecordVersionSchema.parse("spec-version") }],
-      taskList: RecordVersionSchema.parse("task-version") },
-    codeRead: { kind: "local", orderedRead: null, requestId, logicalPass: outcome.logicalPass, retryGeneration: outcome.retryGeneration,
-      baseTipSha: outcome.target.diffBaseSha } }, []);
-  await createReviewOutcomePort(h.store, owner).create(outcome);
-  await recordLocalResultConfirmation(h.store, owner, outcome, outcome.endedAt);
-}
-
-it("reuses a current Candidate grant at the inherited pass count through explicit retry", async () => {
-  const h = await fixture(), owner = await h.seedCandidate();
-  const original = await readCandidateRecordVersioned(h.cwd, "example", { store: h.store, owner });
-  if (original.record === null) throw new Error("Expected original Candidate");
-  const composition = createPrePublicationCompositionDependencies({ ...h, workItem: owner });
-  const immutable = await composition.deriveImmutableTarget(h.head);
-  if (immutable.status !== "resolved") throw new Error(immutable.reason);
-  const { family } = createReviewCompositionContext({ ...h, workItem: owner });
-  const facts = family.ports.inFlight.nativeFacts;
-  if (facts === undefined) throw new Error("Expected native facts");
-  for (const logicalPass of [1, 2]) await seedLaunchedCandidateOutcome(h, owner, ReviewOutcomeSchema.parse(localOutcome({
-    target: immutable.target, lineage: { kind: "candidate", candidateId: original.record.attestation.candidateId },
-    logicalPass, vehicle: { kind: "work-unit", identity: "example" } })));
-  const current = { ...original.record, attestation: createCandidateAttestation({ ...original.record.attestation,
-    subject: original.record.subject, attestedAt: "2026-10-20T12:00:00Z", supersedes: original.record.attestation.candidateId }) };
-  await writeCandidateRecord(h.cwd, "example", current, original.version, { store: h.store, owner });
-  const lineage = { kind: "candidate" as const, candidateId: current.attestation.candidateId };
-  const ceiling = { exhaustedPassCount: 2, nextPass: 3 };
-  await resolveNativeExtraPassJudgment({ facts, repositoryId: projectId, lane: "standard", actor: "test-user", now: "2026-10-20T13:00:00Z",
-    subject: { lineage, headSha: h.head, subjectDigest: current.subject.subjectDigest }, completedPasses: 2,
-    policyTarget: { repository: "owner/repository", pullRequest: null, headSha: h.head }, judgment: { ceilingOverride: ceiling } });
-  const lanes = {};
-  await savePendingReplay(h, owner, encodePrePublicationReplayV2({ candidateId: lineage.candidateId,
-    candidateSubjectDigest: current.subject.subjectDigest, selfReview: "settled", lanes }));
-  const before = await h.store.version(), decisions = await facts.decisions.list();
-  const boundary = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });
-  expect(await h.run(true, { ...lanes, standard: { ceilingOverride: { exhaustedPassCount: 0, nextPass: 1 } } }))
-    .toMatchObject({ error: { code: "post-attest-judgment-mismatch" } });
-  expect(await h.store.version()).toEqual(before);
-  expect(await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner })).toEqual(boundary);
-  const retry = await h.run(true, { ...lanes, standard: { ceilingOverride: ceiling } });
-  expect(retry, JSON.stringify(retry)).not.toHaveProperty("error");
-  expect(await facts.decisions.list()).toEqual(decisions);
-});
-
-it("reuses performed conditional authority through explicit retry without ordinary replacement", async () => {
-  const h = await fixture(true, "e".repeat(40)), owner = await h.seedCandidate();
-  const current = await readCandidateRecord(h.cwd, "example", { store: h.store, owner });
-  if (current === null) throw new Error("Expected Candidate");
-  const outcomes = createReviewOutcomePort(h.store, owner), evidence = createReviewEvidencePort(h.store, owner);
-  const responses = createReviewResponsePort(h.store, owner);
-  const decisions = createReviewDecisionPort(h.store, owner);
-  const outcome = ReviewOutcomeSchema.parse(localOutcome({ target: createHostedHandleFixture({ repositoryId: projectId }).admission.reviewTarget,
-    lineage: { kind: "candidate", candidateId: current.attestation.candidateId },
-    logicalPass: 2, outcome: "findings", findings: [{ findingId: "finding-1", severity: "major", locus: "src/main.ts:1",
-      evidenceUrlOrId: "finding:1", sourceOrdinal: 1 }], vehicle: { kind: "work-unit", identity: "example" } }));
-  await seedLaunchedCandidateOutcome(h, owner, ReviewOutcomeSchema.parse(localOutcome({ target: outcome.target, lineage: outcome.lineage,
-    logicalPass: 1, vehicle: { kind: "work-unit", identity: "example" } })));
-  await seedLaunchedCandidateOutcome(h, owner, outcome);
-  const { value } = performedEvidenceFixture("candidate", outcome);
-  if (value.performance === undefined) throw new Error("Expected performance");
-  const input = { outcomes, evidence, decisions, readProjectId: h.projectId,
-    record: composeReviewDispositionRecord(outcome, [{ ...value, performance: undefined }], owner),
-    now: () => "2026-10-20T12:01:00Z", responses };
-  await publishNativeReviewApproval(input);
-  const decision = await publishNativeConditionalPass({ ...input, capture: { lane: "standard", repositoryId: projectId,
-    headSha: outcome.target.headSha, lineage: outcome.lineage, producerId: outcome.attemptId,
-    dispositionSetId: value.dispositionSet.dispositionSetId, authorizedBy: value.approval.approvedBy,
-    exhaustedPassCount: 2, nextPass: 3, now: "2026-10-20T13:00:00Z" } });
-  const authorizationId = reviewDecisionKey(decision.value);
-  const lanes = {};
-  const save = () => savePendingReplay(h, owner, encodePrePublicationReplayV2({ candidateId: current.attestation.candidateId,
-    candidateSubjectDigest: current.subject.subjectDigest, selfReview: "settled", lanes }));
-  await save();
-  const supplied = { ...lanes, standard: { ceilingOverride: { exhaustedPassCount: 2, nextPass: 3,
-    conditionalPassAuthorizationId: authorizationId } } };
-  const before = await h.store.version(), boundary = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });
-  expect(await h.run(true, supplied)).toMatchObject({ error: { code: "post-attest-judgment-mismatch" } });
-  expect(await h.store.version()).toEqual(before);
-  expect(await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner })).toEqual(boundary);
-  await publishNativeReviewPerformance({ ...input, record: composeReviewDispositionRecord(outcome, [value], owner), performance: value.performance });
-  const recorded = await decisions.list();
-  for (const ceilingOverride of [{ ...supplied.standard.ceilingOverride, exhaustedPassCount: 1, nextPass: 2 },
-    { ...supplied.standard.ceilingOverride, conditionalPassAuthorizationId: canonicalDigest({ foreign: "conditional" }) }]) {
-    const version = await h.store.version(), snapshot = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });
-    expect(await h.run(true, { ...lanes, standard: { ceilingOverride } }))
-      .toMatchObject({ error: { code: "post-attest-judgment-mismatch" } });
-    expect(await h.store.version()).toEqual(version);
-    expect(await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner })).toEqual(snapshot);
-    expect(await decisions.list()).toEqual(recorded);
-  }
-  const retry = await h.run(true, supplied);
-  expect(retry, JSON.stringify(retry)).not.toHaveProperty("error");
-  expect(await decisions.list()).toEqual(recorded);
 });
 
 it.each(["ceiling", "additional"] as const)("reuses the selected member's stripped %s grant with an earlier examined scope", async kind => {

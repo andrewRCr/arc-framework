@@ -4,7 +4,7 @@ import { sameOwner } from "../../lib/store/identity.js";
 import { matchingOrdinaryErrand, readStoredStatusErrandSelection, type ErrandStatusSelection } from "./status-errand-selection.js";
 import { rethrowNativeRefusal } from "../../lib/store/native-refusal.js";
 import { FrontlineReviewWorkError } from "../../lib/store/kinds/review/stored-frontline.js";
-import { resolveReviewInvocation, type ReviewInvocationInput, type ReviewInvocationOptions } from "./runtime/invocation.js";
+import { resolveReviewInvocation, type ReviewInvocationInput, type ReviewInvocationContext } from "./runtime/invocation.js";
 import { createReviewCompositionContext } from "./runtime/composition-context.js";
 import { currentErrandDiffBase } from "./runtime/errand-review-target.js";
 import { errandPolicyGrants, readErrandStatusPassGrants, type NativeAutomaticGrants } from "./runtime/native-errand-grants.js";
@@ -455,12 +455,10 @@ async function resolveErrandLaneAtHead(input: {
 }
 
 /**
- * Carry a settled earlier head's standard review onto a head that reconciled it with its base.
+ * carry a settled earlier head's standard review onto a head that reconciled it with its base
  *
- * Every fact must hold: the earlier head's lane converged; the current head reapplies that reviewed contribution
- * unchanged over its own diff base; the base movement the reconcile absorbed either avoids the reviewed paths or
- * merges with the reviewed change without a substantive conflict; and no movement since overlaps the reviewed
- * paths. The earlier result keeps its own head; only this status reports the carry.
+ * The off-branch store supplies a positive standing comparison. Repository-file state supplies its contribution
+ * and base proof. The earlier result keeps its own head.
  *
  * @returns A settled obligation naming the carried head and proof, or null when any fact is unproved.
  */
@@ -483,7 +481,7 @@ async function readCarriedErrandReview(input: {
   readonly currentBaseOid: string;
   readonly currentBaseRef: string | undefined;
   readonly baseMovement: BaseMovementObservation | null | undefined;
-  readonly carriesByComparison?: boolean;
+  readonly proofKind: "comparison" | "in-repo";
 }): Promise<RoutedReviewObligation | null> {
   const { result, target, pullRequest } = input;
   const priorHead = input.prior.headSha;
@@ -492,12 +490,12 @@ async function readCarriedErrandReview(input: {
     lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: input.errand.claimId, headSha: priorHead },
   });
   const terminal = priorProgress.status !== "recorded" ? undefined
-    : input.carriesByComparison === true ? priorProgress.attempts.find(attempt => attempt.attemptId === input.prior.attemptId)
+    : input.proofKind === "comparison" ? priorProgress.attempts.find(attempt => attempt.attemptId === input.prior.attemptId)
       : priorProgress.attempts.at(-1);
   if (terminal?.attemptId !== input.prior.attemptId
     || (terminal.outcome !== "clean" && terminal.outcome !== "settled-findings")
     || !completesCurrentRubric(terminal, pullRequest)) return null;
-  const proof = input.carriesByComparison === true ? "comparison" : await readLegacyCarryProof(input, terminal.sourceId);
+  const proof = input.proofKind === "comparison" ? "comparison" : await readLegacyCarryProof(input, terminal.sourceId);
   if (proof === null) return null;
   const policy = await resolveErrandLaneAtHead({
     cwd: input.cwd, exec: input.exec, publisher: input.publisher, store: input.store, resultReader: input.resultReader,
@@ -508,7 +506,7 @@ async function readCarriedErrandReview(input: {
   return policy.state !== "pass-complete" ? null : {
     state: "settled",
     detail: `The standard review of ${priorHead} carries to this head by ${proof}.`,
-    ...(input.carriesByComparison === true ? { comparison: { kind: "carries" as const } } : {}),
+    ...(input.proofKind === "comparison" ? { comparison: { kind: "carries" as const } } : {}),
   };
 }
 
@@ -560,9 +558,16 @@ async function readLegacyCarryProof(input: Parameters<typeof readCarriedErrandRe
   return contribution.proof;
 }
 
+type ErrandStandingReview = Awaited<ReturnType<typeof compareStandingReviewEvidence>>;
+
+function errandCarryProofKind(invocation: ReviewInvocationContext, standing?: ErrandStandingReview) {
+  if (standing?.comparison.kind === "carries") return "comparison";
+  return invocation.store.capabilities.stateOffBranch ? undefined : "in-repo";
+}
+
 /** Carry one claim's spent passes into the status of a new, unreviewed head. */
 async function readUnreviewedErrandHead(input: {
-  readonly invocation?: ReviewInvocationOptions;
+  readonly invocation: ReviewInvocationContext;
   readonly selectOwner?: NonNullable<Awaited<ReturnType<typeof readErrandStatusPassGrants>>["selectOwner"]>;
   readonly dispositionStore: ApprovedDispositionRecordReader;
   cwd: string;
@@ -582,7 +587,7 @@ async function readUnreviewedErrandHead(input: {
   additionalPassAuthorization?: ReviewAdditionalPassAuthorization;
   readonly sourceId?: string;
   readonly automaticGrants?: NativeAutomaticGrants;
-  readonly standing?: Awaited<ReturnType<typeof compareStandingReviewEvidence>>;
+  readonly standing?: ErrandStandingReview;
 }): Promise<RoutedReviewObligation> {
   const { store, repositoryId, errand, target, completedPasses } = input;
   const raw = await readLaneProgressOwner(store, {
@@ -623,16 +628,16 @@ async function readUnreviewedErrandHead(input: {
     || !await producerBelongsToErrand(result, store, errand)) {
     return blocked("The Errand's completed review producer does not match its claim.");
   }
-  // A requested additional pass asks about this head's own review, which a carry would hide.
-  if (input.currentBaseOid !== undefined && input.additionalPassAuthorization === undefined
-    && (input.standing === undefined || input.standing.comparison.kind === "carries")) {
+  // an additional pass needs the current head's own read
+  const proofKind = errandCarryProofKind(input.invocation, input.standing);
+  if (input.currentBaseOid !== undefined && input.additionalPassAuthorization === undefined && proofKind !== undefined) {
     const carried = await readCarriedErrandReview({
       dispositionStore: input.dispositionStore,
       cwd: input.cwd, exec: input.exec, rawExec: input.rawExec, publisher: input.publisher, store, resultReader,
       repositoryId, errand, target, pullRequest: input.pullRequest, completedPasses,
       completePasses: countCompleteLogicalPasses(owner.attempts), prior: historical, result,
       currentBaseOid: input.currentBaseOid, currentBaseRef: input.currentBaseRef, baseMovement: input.baseMovement,
-      carriesByComparison: input.standing?.comparison.kind === "carries",
+      proofKind,
     });
     if (carried !== null) return carried;
   }
@@ -646,6 +651,24 @@ async function readUnreviewedErrandHead(input: {
     ...(input.additionalPassAuthorization === undefined ? {}
       : { additionalPassAuthorization: input.additionalPassAuthorization }),
   });
+}
+
+function projectUnreviewedErrandComparison(continuation: RoutedReviewObligation, selectCorrectionSource: boolean,
+  comparison: ErrandStandingReview["comparison"] | undefined): RoutedReviewObligation {
+  if (selectCorrectionSource && continuation.state === "approval-required" && "scope" in continuation && continuation.scope === "errand") {
+    return { ...continuation, comparison };
+  }
+  return continuation.state === "review-required" && (selectCorrectionSource || comparison?.kind === "none")
+    ? { ...continuation, comparison } : continuation;
+}
+
+async function currentErrandReadCarries(input: ReviewInvocationContext & Parameters<typeof reviewCoversCurrentBase>[4] & {
+  currentBaseOid?: string; changeRequestCandidate?: ErrandStatusCandidate;
+}, exec: GitExec, reviewed: Parameters<typeof reviewCoversCurrentBase>[1],
+  comparison: ErrandStandingReview["comparison"] | undefined): Promise<boolean> {
+  if (comparison?.kind === "carries") return true;
+  return !input.store.capabilities.stateOffBranch
+    && reviewCoversCurrentBase(exec, reviewed, input.currentBaseOid, input.changeRequestCandidate?.baseRefName, input);
 }
 
 /** Report the next standard-review pass an unreviewed Errand head needs within the claim's pass ceiling. */
@@ -845,25 +868,26 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
       operationStore: store, repositoryId, claimId: selected.record.claimId });
     const stop = await readErrandAcceptedStopStatus({ ...input, exec, owner: selected.workItem, repositoryId });
     if (stop !== undefined && grants.additionalPassAuthorization?.basis === undefined) return stop;
-    const standing = family.mode === "stored" && selected.workItem !== undefined && grants.additionalPassAuthorization === undefined
+    const standing = family.mode === "stored" && selected.workItem !== undefined
       ? await compareStandingReviewEvidence({ ...input, exec, store: input.store, owner: selected.workItem, repositoryId,
         outcomes: family.ports.outcomes, currentHeadSha: input.target.headSha, baseTipSha: input.currentBaseOid, treatmentContext: {} })
       : undefined;
     const comparison = standing?.comparison;
-    const selectCorrectionSource = (comparison?.kind === "difference" || comparison?.kind === "conflicted-reapplication")
+    const actComparison = grants.additionalPassAuthorization === undefined ? comparison : undefined;
+    const selectCorrectionSource = (actComparison?.kind === "difference" || actComparison?.kind === "conflicted-reapplication")
       && input.sourceId !== undefined && progress.status === "recorded" && progress.attempts.length === 0
       && progress.completedPasses > 0;
-    if (!selectCorrectionSource && comparison !== undefined && comparison.kind !== "carries" && comparison.kind !== "none") {
+    if (!selectCorrectionSource && actComparison !== undefined && actComparison.kind !== "carries" && actComparison.kind !== "none") {
       if (!await branchAtHead(exec, input.target.headRef, input.remote ?? "origin", input.target.headSha)) {
         return blocked("The Errand identity's branch moved during review status composition.");
       }
-      return projectErrandComparisonRefusal(comparison);
+      return projectErrandComparisonRefusal(actComparison);
     }
     if (progress.status === "unrecorded") {
       return { state: "review-required", detail: "No standard review is recorded for this Errand head.", comparison };
     }
     if ((progress.attempts.length === 0 && progress.completedPasses > 0)
-      || (comparison?.kind === "carries" && standing?.credited?.target.headSha !== input.target.headSha)) {
+      || (actComparison?.kind === "carries" && standing?.credited?.target.headSha !== input.target.headSha)) {
       const continuation = await readUnreviewedErrandHead({
         automaticGrants: grants.automaticGrants,
         selectOwner,
@@ -881,8 +905,7 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
         ...(grants.additionalPassAuthorization === undefined ? {}
           : { additionalPassAuthorization: grants.additionalPassAuthorization }),
       });
-      const obligation = selectCorrectionSource && (continuation.state === "review-required" || continuation.state === "approval-required")
-        ? { ...continuation, comparison } : continuation;
+      const obligation = projectUnreviewedErrandComparison(continuation, selectCorrectionSource, comparison);
       return await branchAtHead(exec, input.target.headRef, input.remote ?? "origin", input.target.headSha)
         ? obligation
         : blocked("The Errand identity's branch moved during review status composition.");
@@ -913,13 +936,7 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
         latest = {
           attempt,
           complete: completesCurrentRubric(attempt, input.pullRequest)
-            && (comparison?.kind === "carries" || (comparison === undefined && await reviewCoversCurrentBase(
-              exec,
-              hosted.reviewTarget,
-              input.currentBaseOid,
-              input.changeRequestCandidate?.baseRefName,
-              input,
-            ))),
+            && await currentErrandReadCarries(input, exec, hosted.reviewTarget, comparison),
         };
       } else if (hosted !== undefined) {
         if (attempt.outcome === "clean" || attempt.outcome === "findings"
@@ -941,13 +958,7 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
         latest = {
           attempt,
           complete: completesCurrentRubric(attempt, input.pullRequest)
-            && (comparison?.kind === "carries" || (comparison === undefined && await reviewCoversCurrentBase(
-              exec,
-              attempt.local.target,
-              input.currentBaseOid,
-              input.changeRequestCandidate?.baseRefName,
-              input,
-            ))),
+            && await currentErrandReadCarries(input, exec, attempt.local.target, comparison),
         };
       } else {
         latest = { attempt, complete: false };

@@ -43,7 +43,7 @@ import { createRawGitExec } from "../lib/io-context.js";
 import { materializeArcPath } from "../lib/layout/index.js";
 import { buildLifecycleIndex } from "../lib/work-unit/lifecycle-index.js";
 import { runSingletonStorePublish } from "../lib/work-unit/verbs/publish-store.js";
-import { readSingletonPublicationOwner } from "../scripts/review-gate/runtime/singleton-publication.js";
+import { olderSingletonBoundary, readSingletonPublicationOwner, singletonPrePublicationRequired } from "../scripts/review-gate/runtime/singleton-publication.js";
 import { readSingletonPublicationReadiness } from "../scripts/review-gate/runtime/readiness-binding.js";
 import { prepareNativePublicationClaim } from "../lib/store/kinds/review/integration-boundary/publication.js";
 import { runPublish, type PublishResult } from "../lib/work-unit/verbs/publish.js";
@@ -266,6 +266,11 @@ async function attestCandidate(base: VerbBase, input: z.infer<typeof AttestComma
   const boundarySchemaVersion = executor.store?.capabilities.stateOffBranch === true ? 2 : 1;
   const reviewInvocation = resolveReviewInvocation({ ...base, exec: base.io.exec, store: executor.store, projectId: executor.projectId });
   await bindDeliveryWorkItem(base.cwd, base.io.exec, reviewInvocation, input.name);
+  if (reviewInvocation.workItem !== undefined
+    && await readSingletonPublicationOwner({ ...base, ...reviewInvocation, exec: base.io.exec }, input.name, settings["branch.base"]) !== null) {
+    throw singletonPrePublicationRequired(input.name,
+      `\`arc attest\` does not apply to design unit \`${input.name}\`, which has no private delivery plan.`);
+  }
   const subjectInput = await readAttestInput({ cwd: base.cwd, store: executor.store, workItem: reviewInvocation.workItem,
     readFile: path => base.io.readFile(path), activeMetaPath: projectActiveMetaPath,
     readArchivedMeta: async slug => (await buildLifecycleIndex({ cwd: base.cwd, fs: lifecycleFs })).get(slug),
@@ -666,8 +671,8 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
   const nativeSnapshot = usesOffBranchState(executor.store)
     ? await readStoredSubmissionBoundaryVersioned(base.cwd, target, { store: executor.store, owner: reviewInvocation.workItem })
     : undefined;
-  if (nativeSnapshot !== undefined && (nativeSnapshot.boundary === null || nativeSnapshot.boundary.schemaVersion === 3)
-    && await readSingletonPublicationOwner(reviewInvocation, target, settings["branch.base"]) !== null) {
+  if (nativeSnapshot !== undefined && await readSingletonPublicationOwner(reviewInvocation, target, settings["branch.base"]) !== null) {
+    if (nativeSnapshot.boundary !== null && nativeSnapshot.boundary.schemaVersion !== 3) throw olderSingletonBoundary(target);
     return publishSingleton({ base, input, target, executor, reviewInvocation, reference, snapshot: nativeSnapshot });
   }
   const rawGit = createRawGitExec(base.cwd);

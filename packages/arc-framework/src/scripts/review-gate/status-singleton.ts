@@ -7,7 +7,7 @@ import { readGitCandidateTargetBase } from "../../lib/work-unit/git-candidate-ef
 import type { SingletonPublicationBoundary } from "../../lib/store/kinds/review/integration-boundary/singleton.js";
 import { createHostedReservationDischargeReader } from "./policy/hosted-reservation-discharge.js";
 import { readConfigSettings } from "../../lib/config/status-reader.js";
-import { resolveReviewInvocation, type ReviewInvocationInput } from "./runtime/invocation.js";
+import { resolveReviewInvocation, type ReviewInvocationContext, type ReviewInvocationInput } from "./runtime/invocation.js";
 import { createReviewCompositionContext } from "./runtime/composition-context.js";
 import type { CandidateManagedRecordV1 } from "../../lib/work-unit/candidate-attestation.js";
 import { createRepositoryReviewResultReader } from "./hosts/local/review-result-reader-composition.js";
@@ -24,6 +24,14 @@ import type { ReviewStatusPolicyJudgment } from "./status-judgment.js";
 import { readHeldAdditionalPass } from "../../lib/store/kinds/review/decision/held-additional-pass.js";
 import { composeNativePublishedStatusGrants } from "./runtime/native-published-status-grants.js";
 import { projectAcceptedStopStatus, readAcceptedStopComparison } from "./runtime/accepted-stop-policy.js";
+import { compareStandingReview } from "./runtime/standing-review-comparison.js";
+import { workUnitPathTreatmentContext } from "../../lib/base-drift/current-adapters.js";
+import { readLocalReviewBaseTip } from "./hosts/local/repository-target.js";
+import { singletonPublicationLineage } from "./runtime/singleton-publication.js";
+import { createReviewOutcomePort } from "../../lib/store/kinds/review/outcome/access.js";
+import type { OwnerIdentity } from "../../lib/store/identity.js";
+import { resolveNativeStatusPassJudgment } from "./runtime/native-status-pass-judgments.js";
+import { deriveHostedReviewTarget } from "./policy/hosted-review-target.js";
 
 /** disclose the applicable stop on an exact singleton status target */
 export async function readSingletonAcceptedStopStatus(input: ReviewInvocationInput & {
@@ -34,6 +42,36 @@ export async function readSingletonAcceptedStopStatus(input: ReviewInvocationInp
   const coordinates = { ...input, store, owner, repositoryId: await projectId() };
   if (await readHeldAdditionalPass(coordinates) !== undefined) return undefined;
   return projectAcceptedStopStatus(coordinates, await readAcceptedStopComparison(coordinates));
+}
+
+/** assess the live review before replacing an older singleton publication boundary */
+export async function readOlderSingletonStatus(input: ReviewInvocationInput & ReviewInvocationContext & {
+  owner: OwnerIdentity; headSha: string; baseTipSha?: string; baseRef: string;
+}): Promise<RoutedReviewObligation> {
+  const { owner } = input;
+  const workUnit = owner.name;
+  const comparison = await compareStandingReview({
+    ...input, owner, outcomes: createReviewOutcomePort(input.store, owner),
+    repositoryId: await input.projectId(), currentHeadSha: input.headSha,
+    readBaseTip: () => readLocalReviewBaseTip(input), treatmentContext: workUnitPathTreatmentContext(workUnit),
+  });
+  const command = `arc review pre-publication ${workUnit}`;
+  const prepare = `Run ${command} from the linked checkout.`;
+  const continuation = { state: "review-required" as const, comparison,
+    prePublicationAction: { kind: "continue-review" as const, command, interactionText: prepare } };
+  switch (comparison.kind) {
+    case "carries":
+      return { ...continuation, detail: `The last read carries. ${prepare}` };
+    case "none":
+      return { ...continuation, detail: `No standing read covers the current head. ${prepare}` };
+    case "difference":
+    case "conflicted-reapplication":
+      return { ...continuation, detail: `The difference from the last read needs review. ${prepare}` };
+    case "reconcile-first":
+      return { state: "blocked", comparison, detail: `${comparison.detail} ${comparison.remedy} ${prepare}` };
+    case "could-not-run":
+      return { state: "blocked", comparison, detail: `${comparison.detail} ${comparison.recovery.remedy} ${prepare}` };
+  }
 }
 
 interface PublishedSingletonInput extends ReviewInvocationInput {
@@ -109,7 +147,8 @@ async function readSingletonStatusDischarge(options: PublishedSingletonInput) {
   return { input, dischargeInput, discharge: held ? await projectHeldSingletonDischarge(input, discharge) : discharge };
 }
 
-async function projectHeldSingletonDischarge(input: PublishedSingletonInput, discharge: HostedReservationDischarge):
+async function projectHeldSingletonDischarge(input: ReviewInvocationInput & Pick<PublishedSingletonInput, "reservation" | "judgment">,
+  discharge: HostedReservationDischarge):
 Promise<HostedReservationDischarge> {
   const grant = input.judgment?.additionalPassAuthorization;
   if (grant === undefined || discharge.awaitAction !== undefined || discharge.localResumeAction !== undefined
@@ -187,7 +226,8 @@ export async function readHeadBoundSingletonStatus(input: ReviewInvocationInput 
   }
   if (boundary.locus === "review-pending") return { state: "review-required",
     detail: "Pre-publication review is in progress.", prePublicationAction: boundary.nextAction };
-  const accepted = await readSingletonAcceptedStopStatus({ ...input, headSha: target.headSha });
+  const accepted = input.judgment?.additionalPassAuthorization === undefined
+    ? await readSingletonAcceptedStopStatus({ ...input, headSha: target.headSha }) : undefined;
   if (accepted !== undefined) return accepted;
   const { reservation } = boundary;
   if (reservation === null) return { state: "settled", detail: "No hosted review is reserved at the published head." };
@@ -198,13 +238,29 @@ export async function readHeadBoundSingletonStatus(input: ReviewInvocationInput 
   const readDischarge = createHostedReservationDischargeReader({ ...input, observedBaseTipSha: input.baseTipSha });
   const dischargeInput = { reservation, baseRevision: base.base, approvedHead: target.headSha, changeRequest: target,
     singletonOwnerUid: boundary.ownerUid };
-  const discharge = await readDischarge(dischargeInput);
+  const observed = await readDischarge(dischargeInput);
+  const judgment = await readSingletonStatusGrants(input, base.base, observed.requestCoverage);
+  const discharge = judgment?.additionalPassAuthorization?.basis === undefined ? observed
+    : await projectHeldSingletonDischarge({ ...input, reservation, judgment }, observed);
   const request = !discharge.discharged && discharge.nextSource !== null
-    ? await resolveSingletonRequest({ ...input, reservation, readDischarge, settings, workUnit: boundary.workUnit,
+    ? await resolveSingletonRequest({ ...input, judgment, reservation, readDischarge, settings, workUnit: boundary.workUnit,
       baseRevision: base.base }, discharge, dischargeInput)
     : undefined;
   return composeSingletonReviewObligation({
     statusRoute: input.statusRoute, discharge, request,
     publication: { workUnitId: boundary.workUnit, ownerUid: boundary.ownerUid, headSha: boundary.headSha },
+  });
+}
+
+async function readSingletonStatusGrants(input: Parameters<typeof readHeadBoundSingletonStatus>[0],
+  baseRevision: string, requestedCoverage: "complete" | "incremental" | undefined) {
+  const { target, boundary } = input;
+  const context = createReviewCompositionContext(input);
+  return resolveNativeStatusPassJudgment(input, context.family.ports.inFlight, input.judgment, async () => {
+    const repositoryId = await context.projectId();
+    const reviewTarget = await deriveHostedReviewTarget({ ...input, currentRepositoryId: repositoryId,
+      approvedHeadSha: target.headSha, baseRevision });
+    return { repositoryId, reviewTarget, decisionSubjectDigest: reviewTarget.targetId, candidateRecord: null,
+      lineage: singletonPublicationLineage(boundary.ownerUid, target.headSha), policyTarget: target, requestedCoverage };
   });
 }

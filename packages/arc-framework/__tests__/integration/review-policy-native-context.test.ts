@@ -1,6 +1,6 @@
 /** Generic native policy calculates without a vehicle until record evidence is required. */
 import { canonicalDigest } from "../../src/lib/kernel/index.js";
-import { writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
+import { readStoredSubmissionBoundaryVersioned, writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { projectPublicationBoundary, recoverAttestedOwnerTerminusBoundary } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -8,7 +8,7 @@ import { expect, it, onTestFinished } from "vitest";
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { acceptReviewStop } from "../helpers/accept-review-stop.js";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
-import { handleReviewResolve } from "../../src/handlers/review.js";
+import { handleReviewPrePublication, handleReviewResolve } from "../../src/handlers/review.js";
 import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
 import { projectStandardReviewObligation } from "../../src/scripts/review-gate/policy/standard-review-projection.js";
 import { resolveReviewRouting } from "../../src/scripts/review-gate/policy/routing.js";
@@ -209,6 +209,25 @@ it.each([false, true].flatMap(carried => [null, "recorded-owner"].map(author => 
       candidateId: candidate.attestation.candidateId, candidateSubjectDigest: candidate.subject.subjectDigest, repairCurrent: true });
     if (recovered === null) throw new Error("Expected recovered singleton boundary");
     await writeSubmissionBoundary(h.cwd, recovered, null, { store: h.reference.store, owner: produced.primary.reference.owner });
+  }
+  if (carried) {
+    const owner = produced.primary.reference.owner;
+    const options = { store: h.reference.store, owner };
+    const beforeRedo = await readStoredSubmissionBoundaryVersioned(h.cwd, "example", options);
+    expect(await h.run(produced.request)).toMatchObject({ exits: [1], value: {
+      remedy: { argv: ["arc", "review", "pre-publication", "example"] },
+    } });
+    const host = "https://github.com/owner/repo.git";
+    await h.git("config", `url.${h.origin}.insteadOf`, host);
+    await h.git("remote", "set-url", "origin", host);
+    const exec: typeof h.exec = (command, args, options) => command === "gh"
+      ? Promise.resolve({ stdout: args[0] === "pr" ? "[]" : '{"nameWithOwner":"owner/repo"}', stderr: "" })
+      : h.exec(command, args, options);
+    let output = "";
+    await handleReviewPrePublication("example", {}, { resolveRoot: () => h.cwd, readText: async () => "{}",
+      write: text => { output += text; }, setExitCode: () => {} }, undefined, { ...h.native, exec, workItem: owner });
+    expect(JSON.parse(output), output).toMatchObject({ schemaVersion: 3, locus: "review-pending" });
+    expect((await readStoredSubmissionBoundaryVersioned(h.cwd, "example", options)).version).not.toBe(beforeRedo.version);
   }
   await h.git("config", "arc.identity", "different-relayer");
   const legacyVersion = lifecycleSuccess(await h.reference.store.version());

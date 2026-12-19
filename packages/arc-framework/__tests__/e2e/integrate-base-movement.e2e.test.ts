@@ -38,7 +38,9 @@ import { localOutcome } from "../fixtures/review-outcome.js";
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { readStoredSubmissionBoundaryVersioned, writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { projectPublicationBoundary } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
-import { readCandidateRecord } from "../../src/lib/store/kinds/review/candidate/access.js";
+import { writeCandidateRecord } from "../../src/lib/store/kinds/review/candidate/access.js";
+import { createCandidateAttestation } from "../../src/lib/work-unit/candidate-attestation.js";
+import { collectCandidateSubjectTarget } from "../helpers/candidate-subject.js";
 import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
@@ -308,7 +310,7 @@ async function publishedAtLanding(
     GIT_TERMINAL_PROMPT: "0",
   };
 
-  if (options.reviewed !== true) expect((await runArc(["attest", WORK_UNIT, "--json"], repository, { env })).exitCode).toBe(0);
+  if (!store) expect((await runArc(["attest", WORK_UNIT, "--json"], repository, { env })).exitCode).toBe(0);
   if (options.reviewed === true && owner !== undefined) await seedLandingRead(repository, owner);
   if (options.acceptedStop === true) await acceptReviewStop(repository);
   const reviewed = await runArc(
@@ -363,11 +365,15 @@ async function retainLegacyPublication(cwd: string, owner: OwnerIdentity): Promi
   const exec = makeGitExec(cwd);
   const { store } = createReviewCompositionContext({ cwd, exec, workItem: owner });
   const access = { store, owner };
-  const candidate = await readCandidateRecord(cwd, WORK_UNIT, { ...access, exec });
-  if (candidate === null) throw new Error("Expected the historical Candidate");
+  const target = await collectCandidateSubjectTarget({ cwd, name: WORK_UNIT, baseBranch: "main", exec });
+  const { subject } = target;
+  const attestation = createCandidateAttestation({ workUnit: WORK_UNIT, subject, baseRevision: target.revision,
+    attestedBy: "test-user", attestedAt: "2026-10-20T12:00:00Z", verificationEvidenceRef: "test://verified" });
+  await writeCandidateRecord(cwd, WORK_UNIT, { schemaVersion: 1, semanticsVersion: "candidate-attestation/v1",
+    subject, attestation, transitions: [], lineageAttestations: [] }, null, access);
   const saved = await readStoredSubmissionBoundaryVersioned(cwd, WORK_UNIT, access);
   const legacy = projectPublicationBoundary({ workUnit: WORK_UNIT, branch: HEAD_REF,
-    candidateId: candidate.attestation.candidateId, candidateSubjectDigest: candidate.subject.subjectDigest,
+    candidateId: attestation.candidateId, candidateSubjectDigest: subject.subjectDigest,
     reservation: null, terminus: null, readinessBinding: null, changeRequest: null }, 2);
   await writeSubmissionBoundary(cwd, legacy, saved.version, access);
 }

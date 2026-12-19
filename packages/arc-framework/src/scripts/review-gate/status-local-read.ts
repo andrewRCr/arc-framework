@@ -15,6 +15,7 @@ import { readLocalReviewBaseTip } from "./hosts/local/repository-target.js";
 import { readRepositoryIdentity } from "./hosts/local/git-common-state.js";
 import { createReviewCompositionContext } from "./runtime/composition-context.js";
 import type { ReviewInvocationInput } from "./runtime/invocation.js";
+import { refuseOlderSingletonBoundary } from "./runtime/singleton-publication.js";
 import { resolveNamedReviewWorkUnitInvocation } from "./runtime/review-work-unit.js";
 import { selectErrandStatus } from "./status-errand.js";
 import type { ErrandStatusSelection } from "./status-errand-selection.js";
@@ -73,6 +74,9 @@ async function readLocalStatusOwner(input: LocalStatusInput): Promise<LocalStatu
   const { boundary } = await readStoredSubmissionBoundaryVersioned(input.cwd, subject.workUnitId, { ...invocation, owner: invocation.workItem });
   if (invocation.workItem === undefined && boundary === null) {
     throw new Error("The local branch has no verified design-unit owner. Restore its publication boundary or retry from the owning checkout.");
+  }
+  if (invocation.workItem !== undefined) {
+    await refuseOlderSingletonBoundary(invocation, subject.workUnitId, input.baseRef, boundary);
   }
   if (boundary?.locus === "delivery-status-required" || boundary?.reservation?.target.kind === "delivery") {
     throw new Error("Delivery status requires its exact published target. Use the work unit's delivery status route.");

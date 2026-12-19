@@ -67,7 +67,7 @@ export async function readResolveNextPassContext(input: ReviewInvocationOptions 
     ? undefined : await readSingletonPublicationLineage(invocation, target));
   const { candidate, ancestors } = singletonLineage === undefined
     ? await readCandidateContext(invocation, workUnit) : { candidate: null, ancestors: [] };
-  const lineage: LaneSubjectLineage = terminalResult?.admission.lineage ?? singletonLineage ?? (candidate !== null
+  const lineage: LaneSubjectLineage = singletonLineage ?? terminalResult?.admission.lineage ?? (candidate !== null
     ? { kind: "candidate", candidateId: candidate.attestation.candidateId }
     : { kind: "head-bound", vehicleKind: live.context.errand === null ? "review-target" : "errand",
         vehicleIdentity: live.context.errand?.claimId ?? target.targetId, headSha: target.headSha });

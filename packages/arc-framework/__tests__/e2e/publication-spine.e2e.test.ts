@@ -410,11 +410,9 @@ async function writeNonDefaultPrePublicationJudgments(root: string): Promise<{
   return { changeSetPath, lanesPath };
 }
 
-it("takes an accepted singleton code fix from the performed Candidate response", async () => {
+it("takes an accepted singleton code fix from the performed response", async () => {
   const root = await createAtCapPublicationRepo(true);
   onTestFinished(() => cleanupTempDir(root));
-  const attested = await runArc(["attest", "example", "--json"], root);
-  expect(attested.exitCode, JSON.stringify(attested)).toBe(0);
   const findings = await completeLocalReview(root, "findings", "run-stop-fix", true);
   expect(findings).toMatchObject({ state: "findings" });
   const source = (findings.payload as unknown as FindingsReductionPayload).responseSource;
@@ -439,7 +437,7 @@ it("takes an accepted singleton code fix from the performed Candidate response",
   const fixedHead = await git(root, ["rev-parse", "HEAD"]);
   expect(await invokeReview(root, ["review", "respond", "-"], withReviewReport({ ...response,
     verifiedFix: { applicability: "focused", verificationEvidenceRefs: ["verification://focused-fix"] },
-  }))).toMatchObject({ state: "candidate-advanced" });
+  }))).toMatchObject({ state: "singleton-advanced" });
   expect.soft(await invokeReview(root, command, request)).toMatchObject({ payload: { startingPoint: { headSha: fixedHead } } });
   const { scopeSelection, ...routing } = policyRequest;
   void scopeSelection;
@@ -691,7 +689,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     repository = null;
   });
 
-  it.each([
+  it.runIf(!store).each([
     ["without origin", false],
     ["with origin and no PR", true],
   ])("offers a private Candidate correction review %s", async (_label, originLinked) => {
@@ -830,7 +828,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     });
   }, 120_000);
 
-  it.each(["defer", "reject"] as const)(
+  it.runIf(!store).each(["defer", "reject"] as const)(
     "converges a settled material %s at the unchanged head without another pass", async (disposition) => {
       repository = await createAtCapPublicationRepo(store);
       expect((await runArc(["attest", "example", "--json"], repository)).exitCode).toBe(0);
@@ -910,7 +908,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
       expect((await reviewAccounting(repository, store)).completedPasses).toBe(1);
   }, 120_000);
 
-  it("offers the findings response before approval and after the approved fix commit", async () => {
+  it.runIf(!store)("offers the findings response before approval and after the approved fix commit", async () => {
     repository = await createAtCapPublicationRepo(store);
     expect((await runArc(["attest", "example", "--json"], repository)).exitCode).toBe(0);
     await commitState(repository, store, "verification");
@@ -1025,7 +1023,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     });
   });
 
-  it("publishes a clean result at the pass cap with no new review", async () => {
+  it.runIf(!store)("publishes a clean result at the pass cap with no new review", async () => {
     const copied = await copyConvergenceRepository(store);
     repository = copied.repository;
     const pending = copied.pending;
@@ -1132,7 +1130,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     expect(await reviewAccounting(repository, store)).toEqual(accountingAtCap);
   }, 120_000);
 
-  it("reroutes changed reviewable content before spending another capped review", async () => {
+  it.runIf(!store)("reroutes changed reviewable content before spending another capped review", async () => {
     const copied = await copyConvergenceRepository(store);
     repository = copied.repository;
     const pending = copied.pending;
@@ -1166,7 +1164,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     });
   }, 120_000);
 
-  it("preserves advanced review authority when an unchanged Candidate is re-attested", async () => {
+  it.runIf(!store)("preserves advanced review authority when an unchanged Candidate is re-attested", async () => {
     repository = await createAttestableRepo(store);
     expect((await runArc(["attest", "example", "--json"], repository)).exitCode).toBe(0);
     await commitState(repository, store, "verification");

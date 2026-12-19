@@ -16,7 +16,6 @@ import { handleCandidateApplicabilityResolve } from "../../src/handlers/candidat
 import { handleIntegrationCheckpoint } from "../../src/handlers/integration.js";
 import { handleAttest } from "../../src/handlers/lifecycle-delivery-review.js";
 import { handlePublish } from "../../src/handlers/lifecycle.js";
-import { CandidateApplicabilityDecisionSelectionSchema } from "../../src/lib/work-unit/candidate-applicability-resolution.js";
 import { parseMetaRecord } from "../../src/lib/active/meta-reader.js";
 import {
   handleReviewChunkingResolve,
@@ -26,10 +25,6 @@ import {
   handleReviewStatus,
 } from "../../src/handlers/review.js";
 import { HostedRequestResultSchema } from "../../src/scripts/review-gate/hosted/request.js";
-import { recordHostedRequestAdmission, recordHostedRequestConclusion } from "../../src/scripts/review-gate/lane-progress.js";
-import { resolveRepositoryIdentity } from "../../src/scripts/review-gate/hosts/local/git-common-state.js";
-import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
-import { deriveHostedReviewTarget } from "../../src/scripts/review-gate/policy/hosted-review-target.js";
 import { resolveProcessInteractionContext } from "../../src/lib/command-input/interaction-context.js";
 import { CandidateReviewResponseEvidenceV1Schema, createCandidateReviewResponseEvidence } from
   "../../src/lib/work-unit/candidate-attestation.js";
@@ -41,7 +36,6 @@ import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { collectCandidateSubjectTarget } from "../helpers/candidate-subject.js";
 import { readStoredSubmissionBoundaryVersioned, readSubmissionBoundaryVersioned, writeSubmissionBoundary } from
   "../../src/lib/store/kinds/review/integration-boundary/access.js";
-import { encodePrePublicationReplayV2 } from "../../src/scripts/review-gate/policy/pre-publication-replay.js";
 import { createReviewStatusPort } from "../../src/scripts/review-gate/status-composition.js";
 import { resolveReviewStatus } from "../../src/scripts/review-gate/status.js";
 import { stageSingletonPublicationResponse } from
@@ -76,7 +70,6 @@ import { initInTempRepo } from "../helpers/init-temp-repo.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
-import { createHostedHandleFixture } from "../fixtures/hosted-review.js";
 import { frontlinePolicyBoundaryV1, frontlineResolverBoundaryV2 } from "../fixtures/stored-frontline/boundaries-and-replay.js";
 
 const WORK_UNIT = "example";
@@ -241,12 +234,7 @@ async function installHost(root: string): Promise<string> {
   return bin;
 }
 
-/**
- * A singleton work unit attested on a host-shaped origin, with its pre-publication review still to run.
- *
- * The branch is an ordinary work-unit branch, so the routed obligation resolves without consulting any
- * delivery plan — which is what keeps the moved-base arm reachable instead of a conjunction deciding first.
- */
+/** prepare a design-unit branch on a host-shaped origin */
 async function singletonUnderReview(
   arrange?: (root: string) => Promise<void>,
   additionalBaseCommit = false,
@@ -298,32 +286,23 @@ async function singletonUnderReview(
   if (!onStore()) {
     await writeFile(join(root, ".arc", "active", `tasks-${WORK_UNIT}.md`), TASKS);
     await git(root, ["add", `.arc/active/tasks-${WORK_UNIT}.md`]);
+    const attested = await runHandlerAt(root, () => handleAttest(WORK_UNIT, { json: true }, machineContext()));
+    expect(attested.exitCode, attested.stdout + attested.stderr).toBe(0);
   }
-
-  const attested = await runHandlerAt(root, async () => {
-    await handleAttest(WORK_UNIT, { json: true }, machineContext());
-  });
-  expect(attested.exitCode, attested.stdout + attested.stderr).toBe(0);
 
   return { root, headSha: await git(root, ["rev-parse", "HEAD"]), bin: await installHost(root) };
 }
 
-async function settlePublicationReview(root: string, retained = false) {
-  const stored = retained && onStore() ? (await readBoundary(root)).boundary : null;
-  const options = stored?.candidateSubjectDigest === undefined || stored.candidateSubjectDigest === null
-    ? { selfReview: "settled" as const }
-    : { resume: encodePrePublicationReplayV2({ candidateId: stored.candidateId,
-      candidateSubjectDigest: stored.candidateSubjectDigest, selfReview: "settled" }) };
-  return runHandlerAt(root, () => handleReviewPrePublication(WORK_UNIT, options, {}, machineContext()));
+async function settlePublicationReview(root: string) {
+  return runHandlerAt(root, () => handleReviewPrePublication(WORK_UNIT, { selfReview: "settled" }, {}, machineContext()));
 }
 
 /** The same work unit once its self-review settles and it publishes with no hosted review reserved. */
 async function publishedSingleton(
   arrange?: (root: string) => Promise<void>,
-  retained = false,
 ): Promise<{ root: string; headSha: string; bin: string }> {
   const { root } = await singletonUnderReview(arrange);
-  const reviewed = await settlePublicationReview(root, retained);
+  const reviewed = await settlePublicationReview(root);
   expect(reviewed.exitCode, reviewed.stdout + reviewed.stderr).toBe(0);
   const published = await runHandlerAt(root, async () => {
     await handlePublish(WORK_UNIT, {
@@ -404,40 +383,22 @@ describe("review status before the work unit publishes", () => {
     })],
   ];
 
-  it.each(prePublicationPoints)("names the boundary's own continuation while its %s is outstanding", async (
-    _point,
-    advance,
-  ) => {
+  it.each(prePublicationPoints)("starts fresh when the saved %s is outstanding", async (_point, advance) => {
     const fixture = await singletonUnderReview();
     const stored = await readBoundary(fixture.root);
-    if (stored.boundary === null) throw new Error("missing attested boundary");
-    expect(stored.boundary).toMatchObject({ locus: "candidate-review-pending", reservation: null });
-    const boundary = advance(IntegrationBoundaryLocusV2Schema.parse(stored.boundary), fixture.headSha);
+    const boundary = advance(IntegrationBoundaryLocusV2Schema.parse({
+      ...frontlineResolverBoundaryV2.expected, workUnit: WORK_UNIT,
+    }), fixture.headSha);
     await writeSubmissionBoundary(fixture.root, boundary, stored.version, await access(fixture.root));
-
-    // Nothing was reserved for hosted review, because nothing has reached publication to reserve it, and what
-    // is owed is the boundary's own next step rather than a fresh review pass.
-    expect(await statusThroughPort(fixture)).toMatchObject({
-      state: "review-required",
-      nextAction: "continue-pre-publication",
-      action: boundary.nextAction,
-      routedObligation: { state: "review-required", prePublicationAction: boundary.nextAction },
-    });
-  });
-
-  it("refuses the saved frontline action projected from a current unreserved boundary", async () => {
-    const fixture = await singletonUnderReview();
-    const stored = await readBoundary(fixture.root);
-    if (stored.boundary?.schemaVersion !== 2) throw new Error("Expected a version-two boundary");
-    const boundary = IntegrationBoundaryLocusV2Schema.parse({
-      ...frontlineResolverBoundaryV2.expected,
-      candidateId: stored.boundary.candidateId,
-      candidateSubjectDigest: stored.boundary.candidateSubjectDigest,
-    });
-    await writeSubmissionBoundary(fixture.root, boundary, stored.version, await access(fixture.root));
-
-    await expect(statusThroughPort(fixture)).rejects.toThrow(expect.objectContaining({ name: "ZodError" }));
-    expect((await readBoundary(fixture.root)).boundary).toEqual(boundary);
+    const status = await statusThroughPort(fixture);
+    expect(status).toMatchObject({ state: "review-required", nextAction: "continue-pre-publication",
+      action: { command: `arc review pre-publication ${WORK_UNIT}` },
+      routedObligation: { comparison: { kind: "none" } } });
+    expect(await readBoundary(fixture.root)).toMatchObject({ boundary });
+    const prepared = await runHandlerAt(fixture.root, () => handleReviewPrePublication(WORK_UNIT, {}, {}, machineContext()));
+    expect(prepared.exitCode, prepared.stdout + prepared.stderr).toBe(0);
+    expect((await readStoredSubmissionBoundaryVersioned(fixture.root, WORK_UNIT, await access(fixture.root))).boundary)
+      .toMatchObject({ schemaVersion: 3, locus: "review-pending" });
   });
 
   it("settles once pre-publication review has, with only publication left", async () => {
@@ -546,7 +507,7 @@ async function retainsHostedSource(
     await git(root, ["commit", "-m", "complete singleton lifecycle artifacts"]);
   } : undefined, onStore() && sourceId === "codex-pr" && convergenceScope === "full", onStore() && sourceId !== undefined);
   phase("pre-publication");
-  const reviewed = await settlePublicationReview(fixture.root, true);
+  const reviewed = await settlePublicationReview(fixture.root);
   expect(reviewed.exitCode, reviewed.stdout + reviewed.stderr).toBe(0);
   const envelope = JSON.parse(reviewed.stdout) as {
     candidateId: string;
@@ -1069,118 +1030,6 @@ async function retainsHostedSource(
 }
 
 describe("singleton hosted review after publication", () => {
-  it("holds the current pass after a removed source fails and offers the next attempt at a pushed head", async () => {
-    const fixture = await publishedSingleton(undefined, true);
-    const { root: cwd, headSha } = fixture;
-    const target = { repository: REPOSITORY, headRef: HEAD_REF, headSha };
-    const held = await readBoundary(cwd);
-    const candidate = await readCandidateRecordVersioned(cwd, WORK_UNIT, await access(cwd));
-    if (held.boundary === null || candidate.record === null) throw new Error("missing published Candidate");
-    const { candidateId, baseRevision } = candidate.record.attestation;
-    const exec = makeGitExec(cwd);
-    const workItem = await storedWorkItem(cwd);
-    const context = createReviewCompositionContext({ cwd, exec, workItem });
-    const store = context.family.ports.inFlight;
-    const repositoryId = await resolveRepositoryIdentity(context.publisher, undefined, context);
-    const reviewTarget = await deriveHostedReviewTarget({ cwd, exec, currentRepositoryId: repositoryId,
-      approvedHeadSha: headSha, baseRevision });
-    const hosted = createHostedHandleFixture({ repositoryId, reviewTarget,
-      target: { repository: REPOSITORY, headSha, pullRequest: PULL_REQUEST },
-      lineage: { kind: "candidate", candidateId } });
-    const recorded = await recordHostedRequestAdmission(store, { repositoryId, lineage: hosted.admission.lineage,
-      request: { schemaVersion: 1, provider: hosted.provider, target: hosted.target, coverage: "complete" },
-      reviewTarget, requirement: hosted.admission.requirement, actorIdentity: hosted.admission.actorIdentity,
-      authorizeCapacity: async () => undefined, now: hosted.artifact.createdAt });
-    if (recorded.state !== "admitted") throw new Error("expected hosted attempt admission");
-    const reason = "provider-supplemental-marker-unattributed";
-    await recordHostedRequestConclusion(store, { admission: recorded.admission, now: hosted.artifact.createdAt,
-      result: { schemaVersion: 1, mode: "review-hosted-request", provider: hosted.provider,
-        attemptedProviders: [hosted.provider], requestedCoverage: "complete", state: "terminal-failure",
-        nextAction: "stop", reason } });
-    const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = hosted.admission.requirement;
-    const reservation = createStandardReviewReservation({ candidateId, sourceId: "codex-pr",
-      sources: ["codex-pr", "delegated-agent"], repository: REPOSITORY, headSha, obligation: {
-        obligation, reasons, rubricVersion, rubricDigest, retrigger, count,
-      } });
-    await writeSubmissionBoundary(cwd, IntegrationBoundaryLocusV2Schema.parse({ ...held.boundary, reservation }),
-      held.version, await access(cwd));
-    const status = (sourceId?: Parameters<typeof resolveReviewStatus>[0]["sourceId"]) => withHost(fixture.bin, () => resolveReviewStatus({
-      target: { ...target, headSha: fixture.headSha }, sourceId,
-    }, createReviewStatusPort({ cwd, exec })));
-    for (const sourceId of ["codex-pr", "delegated-agent", undefined] as const) {
-      const result = await status(sourceId);
-      expect(result).toMatchObject({ state: "blocked", nextAction: "stop", reason: "source-attempt-terminal",
-        detail: expect.stringContaining(reason), remedy: { text: expect.stringMatching(/new head.*push/iu),
-          argv: ["arc", "review", "status", "--target", JSON.stringify(target)] } });
-      if (result.state !== "blocked") throw new Error("expected blocked review");
-      expect(result.detail).toContain(hosted.provider);
-      expect(result.detail).toContain(recorded.admission.admissionId);
-    }
-    await advanceBase({ cwd, paths: ["unrelated.txt"], contents: { "unrelated.txt": "base advance\n" }, landing: "merge" });
-    await git(cwd, ["merge", "--no-edit", "origin/main"]);
-    await git(cwd, ["push", "origin", HEAD_REF]);
-    fixture.headSha = await git(cwd, ["rev-parse", "HEAD"]);
-    fixture.bin = await installHost(cwd);
-    expect(await status()).toMatchObject({ state: "review-required", nextAction: "review-hosted-request",
-      action: { provider: "codex-pr", target: { headSha: fixture.headSha } } });
-  }, HOSTED_REVIEW_LIFECYCLE_TIMEOUT_MS);
-
-  it("retains the public next action through unreserved convergence and retry", async () => {
-    const fixture = await publishedSingleton(undefined, true);
-    expect((await readBoundary(fixture.root)).boundary)
-      .toMatchObject({ locus: "publication-pending", reservation: null });
-    const exec = makeGitExec(fixture.root);
-    const oldTarget = await collectCandidateSubjectTarget({
-      cwd: fixture.root, name: WORK_UNIT, baseBranch: "main", exec,
-    });
-    await writeFile(join(fixture.root, "src", "example.ts"), "export const example = false;\n");
-    await git(fixture.root, ["add", "src/example.ts"]);
-    await git(fixture.root, ["commit", "-m", "apply unreserved correction"]);
-    const newTarget = await collectCandidateSubjectTarget({
-      cwd: fixture.root, name: WORK_UNIT, baseBranch: "main", exec,
-    });
-    const current = await readCandidateRecordVersioned(fixture.root, WORK_UNIT, await access(fixture.root));
-    if (current.record === null) throw new Error("missing Candidate response fixture");
-    const correction = createCandidateReviewResponseEvidence({
-      candidateId: current.record.attestation.candidateId, oldTarget, newTarget,
-      dispositionId: canonicalDigest({ unreservedCorrection: 1 }),
-      approvedBy: "test-user", appliedBy: "test-user", applicability: "focused",
-      approvedVerification: "focused", verificationEvidenceRefs: ["verification://unreserved-correction"],
-      implementationChanged: true,
-    });
-    await writeCandidateRecord(fixture.root, WORK_UNIT, {
-      ...current.record, transitions: [...current.record.transitions, correction],
-    }, current.version, await access(fixture.root));
-    await stageSingletonPublicationResponse({
-      cwd: fixture.root, exec, workUnit: WORK_UNIT, response: correction, requirePublished: true,
-      workItem: await storedWorkItem(fixture.root),
-    });
-    const before = (await readBoundary(fixture.root)).boundary;
-    if (before === null) throw new Error("missing published boundary");
-    const converged = await runHandlerAt(fixture.root, async () => {
-      await handleAttest(WORK_UNIT, {
-        json: true, scope: "focused", verificationEvidenceRef: "verification://unreserved-convergence",
-      }, machineContext());
-    });
-    expect(converged.exitCode, converged.stdout + converged.stderr).toBe(0);
-    expect(JSON.parse(converged.stdout)).toMatchObject({ status: "attested", operation: "convergence", locus: before });
-    const expectedMeta = {
-      state: "Integrating", currentWorkflow: "integrate-work-unit", nextAction: before.nextAction.interactionText,
-    };
-    expect(await readMeta(fixture.root)).toMatchObject(expectedMeta);
-    const retried = await runHandlerAt(fixture.root, async () => {
-      await handleAttest(WORK_UNIT, { json: true }, machineContext());
-    });
-    expect(retried.exitCode, retried.stdout + retried.stderr).toBe(0);
-    expect(JSON.parse(retried.stdout)).toMatchObject({ status: "unchanged", locus: before });
-    expect(await readMeta(fixture.root)).toMatchObject(expectedMeta);
-    await commitState(fixture.root, "attest unreserved convergence");
-    await git(fixture.root, ["push", "origin", HEAD_REF]);
-    fixture.headSha = await git(fixture.root, ["rev-parse", "HEAD"]);
-    fixture.bin = await installHost(fixture.root);
-    expect(await statusThroughPort(fixture)).toMatchObject({ state: "settled", nextAction: "continue-reconcile" });
-  });
-
   it("keeps review and publication across a base advance that merges cleanly", async () => {
     const sharedPath = "src/shared.ts";
     const sharedLines = Array.from({ length: 12 }, (_, line) => `export const entry${String(line)} = ${String(line)};`);
@@ -1232,7 +1081,7 @@ describe("singleton hosted review after publication", () => {
     expect(JSON.parse(checkpoint.stdout), checkpoint.stdout).toMatchObject({ state: "ready" });
   });
 
-  it("resolves an author edit after attestation carries publication across a clean base merge", async () => {
+  it("routes an author edit on an older published singleton to the standing comparison", async () => {
     const path = "src/shared.ts";
     const shared = (author: number, base: number) =>
       `export const author = ${author};\n\n\n\n\n\n\n\nexport const base = ${base};\n`;
@@ -1242,44 +1091,33 @@ describe("singleton hosted review after publication", () => {
       await writeFile(join(cwd, path), shared(1, 0));
       await git(cwd, ["add", "--", path]);
       await git(cwd, ["commit", "-m", "edit one shared entry"]);
-    }, true);
-    const before = (await readBoundary(root)).boundary;
+    });
+    const before = await readStoredSubmissionBoundaryVersioned(root, WORK_UNIT, await access(root));
+    const older = IntegrationBoundaryLocusV2Schema.parse({
+      schemaVersion: 2, mode: "integration-boundary", workUnit: WORK_UNIT, locus: "publication-pending",
+      candidateId: frontlineResolverBoundaryV2.expected.candidateId,
+      candidateSubjectDigest: frontlineResolverBoundaryV2.expected.candidateSubjectDigest, reservation: null, readinessBinding: null,
+      nextAction: { kind: "continue-publication", command: `git push -u origin ${HEAD_REF}`, interactionText: "Continue publication." },
+    });
+    await writeSubmissionBoundary(root, older, before.version, await access(root));
+    const carried = await readBoundary(root);
     await advanceBase({ cwd: root, paths: [path], contents: { [path]: shared(0, 1) }, landing: "merge", generation: 1 });
     await git(root, ["merge", "--no-edit", "origin/main"]);
     expect(await readFile(join(root, path), "utf8")).toBe(shared(1, 1));
-    const attested = await runHandlerAt(root, () => handleAttest(WORK_UNIT, { json: true }, machineContext()));
-    expect(attested.exitCode, attested.stdout + attested.stderr).toBe(0);
-    const carried = await readBoundary(root);
-    expect(carried.boundary?.candidateSubjectDigest).not.toBe(before?.candidateSubjectDigest);
-    await commitState(root, "carry publication across the base merge");
     await writeFile(join(root, path), shared(2, 1));
     await git(root, ["commit", "-am", "apply author edit"]);
     await git(root, ["push", "origin", HEAD_REF]);
     const fixture = { root, headSha: await git(root, ["rev-parse", "HEAD"]), bin: await installHost(root) };
     const status = await statusThroughPort(fixture);
-    expect(status).toMatchObject({ state: "blocked", reason: "candidate-applicability-required" });
-    if (status.state !== "blocked" || !("applicability" in status)) throw new Error("expected applicability selection");
-    const { resolutionSelector } = CandidateApplicabilityDecisionSelectionSchema.parse(status.applicability);
-    expect(carried.boundary?.candidateSubjectDigest).not.toBe(resolutionSelector.priorTarget.subject.subjectDigest);
-    expect(carried.boundary?.candidateSubjectDigest).not.toBe(resolutionSelector.currentTarget.subject.subjectDigest);
-    const selected = await runHandlerAt(root, () => handleCandidateApplicabilityResolve(WORK_UNIT, "-", undefined, {
-      readText: async () => JSON.stringify({ ...resolutionSelector, choice: "covered", selectedBy: "test-user" }),
-    }));
-    expect(selected.exitCode, selected.stdout + selected.stderr).toBe(0);
-    expect(JSON.parse(selected.stdout)).toMatchObject({ state: "resolved" });
+    expect(status).toMatchObject({ nextAction: "continue-pre-publication",
+      action: { command: `arc review pre-publication ${WORK_UNIT}` },
+      routedObligation: { comparison: { kind: "none" } } });
+    expect(status).not.toHaveProperty("applicability");
+    expect(status).not.toHaveProperty("selectionAction");
     expect(await readBoundary(root)).toEqual(carried);
-    expect(await statusThroughPort(fixture)).toMatchObject({
-      state: "blocked", reason: "candidate-publication-refresh-required",
-      remedy: { argv: ["arc", "attest", WORK_UNIT, "--json"] },
-    });
   });
 
-  it.each([
-    [undefined, "focused"],
-    ["codex-pr", "focused"],
-    ["codex-pr", "full"],
-    ["coderabbit-pr", "focused"],
-  ] as const)("retains source %s with verification scope %s", retainsHostedSource, HOSTED_REVIEW_LIFECYCLE_TIMEOUT_MS);
+
 });
 
 describe("singleton hosted review after publication over the in-repo store", () => {
@@ -1359,7 +1197,7 @@ describe("review status over a history leaving two merge bases", () => {
       // than reporting that the target has no base at all — the reading a zero-base history would get.
       routedObligation: {
         state: "blocked",
-        detail: "The Candidate target has more than one base coordinate.",
+        detail: "The publication boundary is unavailable.",
       },
     });
   });

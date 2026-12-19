@@ -118,6 +118,7 @@ import { confirmIncrementalPredecessorApplicability } from
 import type { IncrementalPredecessorApplicability } from
   "../policy/incremental-coverage-basis.js";
 import { stageSingletonPublicationResponse } from "./singleton-publication-response.js";
+import { requireCandidateReviewVehicle } from "./singleton-publication.js";
 import { rethrowNativeRefusal } from "../../../lib/store/native-refusal.js";
 
 /**
@@ -321,7 +322,7 @@ function createRespondPolicyConfirmation(context: {
         privateDeliveryTargets,
       }) });
     }
-    const selected = await readRespondCandidate(input, current.admission.lineage);
+    const selected = await readLiveRespondCandidate(input, current, currentSettings["branch.base"]);
     const observeTarget = (observedBaseTipSha?: string) => deriveLocalReviewTarget({
       exec: input.exec,
       cwd: input.cwd,
@@ -382,7 +383,7 @@ async function readRespondPolicyNextPassContext(context: {
   const terminal = request.attempts.at(-1);
   const predecessor = terminal?.outcome === "clean" || terminal?.outcome === "findings"
     ? await policyDependencies.resultReader.readResult(terminal.reviewOperationId) : null;
-  const selected = predecessor === null ? null : await readRespondCandidate(input, predecessor.admission.lineage);
+  const selected = predecessor === null ? null : await readLiveRespondCandidate(input, predecessor, currentSettings["branch.base"]);
   const lineage = predecessor?.admission.lineage ?? { kind: "head-bound" as const, vehicleKind: "review-target" as const,
     vehicleIdentity: confirmedProducerTarget.targetId, headSha: confirmedProducerTarget.headSha };
   const { completePasses } = await readStandardPassCounts({ ...input, store: prepare.operationStore, reviewRecordStore: input.store, workItem: input.workItem,
@@ -474,11 +475,11 @@ async function readRespondProvisionalPassFacts(context: RespondPolicyContext,
   assessment: Parameters<RespondCommandDependencies["readProvisionalPassFacts"]>[0]) {
   const { input, publisher, family, prepare, settings, rawGit, deliveryMembers, privateDeliveryTargets } = context;
   const { result, proposal, configuredSources, configuredMaxPasses } = assessment;
-  const selected = await readRespondCandidate(input, result.admission.lineage);
+  const currentSettings = await settings();
+  const selected = await readLiveRespondCandidate(input, result, currentSettings["branch.base"]);
   const dispositionStore = family.ports.dispositions;
   const resultReader = createRepositoryReviewResultReader(publisher, input);
   const readResponsePerformance = (producer: ReviewResult) => readLaneResponsePerformance(prepare.operationStore, producer);
-  const currentSettings = await settings();
   const policyTarget = result.kind === "attested-local" && result.deliveryAdmission !== undefined
     ? result.deliveryAdmission.target : await resolveRespondPolicyTarget(input, result, currentSettings["branch.base"]);
   const confirmApplicability = createRespondPolicyConfirmation({ repository: input,
@@ -509,6 +510,12 @@ async function readRespondProvisionalPassFacts(context: RespondPolicyContext,
     chainAdequate: basis.status === "adequate",
     delegatedAgentSelectable: (configuredSources.length === 0 || configuredSources.includes("delegated-agent"))
       && (routeSources.length === 0 || routeSources.includes("delegated-agent")) };
+}
+
+async function readLiveRespondCandidate(input: ReviewInvocationInput, result: ReviewResult, baseBranch: string) {
+  if (result.admission.lineage.kind !== "candidate") return null;
+  await requireCandidateReviewVehicle(input, baseBranch);
+  return readRespondCandidate(input, result.admission.lineage);
 }
 
 /** Bind respond to the selected backend's review records and trusted local/runtime identities. */
@@ -740,6 +747,7 @@ function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInv
     },
     now: () => new Date().toISOString(),
     readCandidateLineage: async (target) => {
+      await requireCandidateReviewVehicle(input, (await settings())["branch.base"]);
       const candidates = await selectRespondCandidateWorkUnits(input, await candidateMutationOwner(), completedOwners);
       const matching = [] as Array<{
         workUnit: string;

@@ -1,7 +1,7 @@
 /** Shared checkout vehicle, lineage, and Candidate inheritance resolution for local review consumers. */
 import { readConfigSettings } from "../../../lib/config/status-reader.js";
 import { readStoredSubmissionBoundary } from "../../../lib/store/kinds/review/integration-boundary/access.js";
-import { readSingletonPublicationOwner, singletonPublicationLineage } from "./singleton-publication.js";
+import { olderSingletonBoundary, readSingletonPublicationOwner, singletonPublicationLineage } from "./singleton-publication.js";
 import { resolveReviewInvocation, type ReviewInvocationInput } from "./invocation.js";
 import type { CandidateManagedRecordV1, CandidateSupersessionAncestor } from "../../../lib/work-unit/candidate-attestation.js";
 import { LaneSubjectLineageSchema } from "../core/lane-admission.js";
@@ -75,9 +75,10 @@ async function boundSingletonLineage(input: ReviewInvocationInput, name: string,
   if (input.store?.capabilities.stateOffBranch !== true) return undefined;
   const stored = await readStoredSubmissionBoundary(input.cwd, name, { ...input, owner: input.workItem });
   if (stored?.schemaVersion === 3) return singletonPublicationLineage(stored.ownerUid, headSha);
-  if (stored !== null) return undefined;
   const invocation = { ...input, ...resolveReviewInvocation(input) };
   const { settings } = await readConfigSettings(input.cwd);
   const owner = await readSingletonPublicationOwner(invocation, name, settings["branch.base"]);
-  return owner === null ? undefined : singletonPublicationLineage(owner.uid, headSha);
+  if (owner === null) return undefined;
+  if (stored !== null) throw olderSingletonBoundary(name);
+  return singletonPublicationLineage(owner.uid, headSha);
 }

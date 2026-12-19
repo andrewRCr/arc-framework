@@ -143,7 +143,8 @@ else { console.error("unexpected host invocation:", ...args); process.exitCode =
   return bin;
 }
 
-async function recordHostedReview(root: string, base: string, head: string, outcome: ReviewOutcome, branch: string) {
+async function recordHostedReview(root: string, base: string, head: string, outcome: ReviewOutcome, branch: string,
+  recordStartingPoint = true) {
   const { operations: store, repositoryId } = await reviewAccess(root);
   const standardReview = {
     obligation: "required" as const, reasons: ["sensitive-change-set" as const],
@@ -190,7 +191,7 @@ async function recordHostedReview(root: string, base: string, head: string, outc
   };
   await acknowledgeHostedRequest(store, { admission: admitted.admission, handle, now: "2026-10-01T00:00:01Z" });
   const reviewUrl = "https://example.test/review";
-  const completion = workItem === undefined ? undefined : await completeHostedReview({ cwd: root, exec: makeGitExec(root) },
+  const completion = workItem === undefined || !recordStartingPoint ? undefined : await completeHostedReview({ cwd: root, exec: makeGitExec(root) },
     { headSha: head, admittedBase: "main", earlierStartingPoint: null,
       observation: { baseTipSha: base, mergeBaseSha: base, pullRequestBase: "main" } },
     { kind: "live", pullRequestHeadSha: head, pullRequestBase: "main", readBaseTip: () => Promise.resolve(base) });
@@ -259,6 +260,7 @@ type ReviewOutcome = "clean" | "findings" | "terminal-failure";
 
 interface ReviewedErrandOptions {
   readonly importedClaim?: boolean;
+  readonly recordStartingPoint?: boolean;
   /** Further branch-side history, returning a deferred base publication when one is needed. */
   readonly arrange?: (root: string) => Promise<(() => Promise<void>) | undefined>;
   /** Files the base carries before the branch forks, keyed by repository path. */
@@ -327,7 +329,7 @@ async function reviewedErrand(
   await git(root, ["push", "origin", branch]);
   const bin = await installHost(root, headSha, remote, branch);
   await withHost(bin, async () => {
-    if (carrier === "hosted") await recordHostedReview(root, base, headSha, options.outcome ?? "clean", branch);
+    if (carrier === "hosted") await recordHostedReview(root, base, headSha, options.outcome ?? "clean", branch, options.recordStartingPoint);
     else await recordLocalReview(root, options.localStatus);
   });
   const target = { repository, headRef: branch, headSha };
@@ -571,6 +573,15 @@ async function standardProgress(root: string, headSha: string) {
 }
 
 describe("Errand review carry across an approved base merge", () => {
+  it("requires a standing comparison before carrying an older hosted look", async () => {
+    const fixture = await reviewedErrand("hosted", "disjoint", { recordStartingPoint: false });
+    await advanceBase({ cwd: fixture.root, paths: fixture.paths.base });
+    const reconciled = await fixture.reconcile();
+    expect(await fixture.status(undefined, reconciled)).toMatchObject({
+      routedObligation: { state: "review-required", comparison: { kind: "none" } },
+    });
+  });
+
   it("names the conflicting paths when the last read is reapplied after a hand resolution", async () => {
     const fixture = await reviewedBaselineEdit("local");
     await advanceBaseFile(fixture.root, baselinePath, editBaseline([2, "base"]));

@@ -69,9 +69,9 @@ async function candidate(backend: "in-repo" | "ref") {
   if (backend === "in-repo") {
     await writeFile(join(root, ".arc", "active", `tasks-${workUnit}.md`), taskList);
     await git(root, ["add", `.arc/active/tasks-${workUnit}.md`]);
+    const attested = await runHandlerAt(root, () => handleAttest(workUnit, { json: true }, machine()));
+    expect(attested.exitCode, attested.stdout + attested.stderr).toBe(0);
   }
-  const attested = await runHandlerAt(root, () => handleAttest(workUnit, { json: true }, machine()));
-  expect(attested.exitCode, attested.stdout + attested.stderr).toBe(0);
   const bin = join(root, ".arc-fixture", "bin");
   await mkdir(bin, { recursive: true });
   await writeFile(join(root, ".git", "info", "exclude"), ".arc-fixture/\n", { flag: "a" });
@@ -105,18 +105,7 @@ describe.each(["in-repo", "ref"] as const)("pre-publication standard policy rout
       const resumeCommand = offered.nextAction.command;
       const resume = replayTokenFromAction(resumeCommand, workUnit);
       expect(decodePrePublicationReplay(resume, schemaVersion).changeSet).toEqual(facts);
-      const composed = await runHandlerAt(fixture.root, async () => {
-        const composition = await composePrePublicationReviewRequest({ workUnit, selfReview: "settled", changeSet: facts },
-          createPrePublicationCompositionDependencies({ cwd: fixture.root, exec: makeGitExec(fixture.root), workItem: fixture.owner }));
-        if (composition.status !== "composed" || composition.request.target === null) throw new Error("target missing");
-        const { request } = composition;
-        expect(request.standard.standardReview).toMatchObject({
-          obligation: "required", reasons: expect.arrayContaining([
-            surfaceAuthority === "constitutional" ? "constitutional-surface" : surfaceAuthority,
-          ]),
-        });
-      }, { env: fixture.env });
-      expect(composed.exitCode, composed.stdout + composed.stderr).toBe(0);
+      if (backend === "in-repo") await expectTrackedPolicy(fixture, facts, surfaceAuthority);
       const resumed = await runHandlerAt(fixture.root, () => handleReviewPrePublication(workUnit,
         { resume }, {}, machine()), { env: fixture.env });
       expect(resumed.exitCode, resumed.stdout + resumed.stderr).toBe(0);
@@ -133,3 +122,20 @@ describe.each(["in-repo", "ref"] as const)("pre-publication standard policy rout
     },
   );
 });
+
+async function expectTrackedPolicy(fixture: Awaited<ReturnType<typeof candidate>>,
+  facts: { changeSetState: string; contentKind: string; reviewRisk: string; changeDeterminacy: string; ownership: string; surfaceAuthority: string },
+  surfaceAuthority: string) {
+  const composed = await runHandlerAt(fixture.root, async () => {
+    const composition = await composePrePublicationReviewRequest({ workUnit, selfReview: "settled", changeSet: facts },
+      createPrePublicationCompositionDependencies({ cwd: fixture.root, exec: makeGitExec(fixture.root), workItem: fixture.owner }));
+    if (composition.status !== "composed" || composition.request.target === null) throw new Error("target missing");
+    const { request } = composition;
+    expect(request.standard.standardReview).toMatchObject({
+      obligation: "required", reasons: expect.arrayContaining([
+        surfaceAuthority === "constitutional" ? "constitutional-surface" : surfaceAuthority,
+      ]),
+    });
+  }, { env: fixture.env });
+  expect(composed.exitCode, composed.stdout + composed.stderr).toBe(0);
+}

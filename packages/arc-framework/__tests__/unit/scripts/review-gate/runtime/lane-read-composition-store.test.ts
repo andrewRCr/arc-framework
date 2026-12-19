@@ -5,10 +5,10 @@ import { scriptRawGitExec } from "../../../../helpers/git-exec-fake.js";
 import { expect, it, onTestFinished } from "vitest";
 import { createReviewHarness } from "../../../../helpers/store/review-harness.js";
 import { createReviewCheckout, reviewBaseTipScript } from "../../../../helpers/store/review-checkout.js";
-import { candidateFixture } from "../../../../helpers/store/tracked-write-fixture.js";
+import { singletonPendingBoundary } from "../../../../fixtures/review-boundary.js";
+import { recordReferences } from "../../../../../src/lib/store/identity.js";
 import { lifecycleSuccess } from "../../../../helpers/store/lifecycle-harness.js";
 import { TransientIdentityRecordSchema } from "../../../../../src/lib/errand/identity-record.js";
-import { IntegrationBoundaryLocusV2Schema } from "../../../../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
 import { createProjectIdentityReader } from "../../../../../src/lib/store/project-identity.js";
 import { FrontlineReviewWorkError } from "../../../../../src/lib/store/kinds/review/stored-frontline.js";
 import type { ReviewLaneReadRequest } from "../../../../../src/scripts/review-gate/lane-read-schema.js";
@@ -17,7 +17,7 @@ import type { Store } from "../../../../../src/lib/store/contract.js";
 import type { StoreRecord } from "../../../../../src/lib/store/read.js";
 
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
-async function fixture(vehicle: "work-unit" | "errand", project = true, boundaryWorkUnit = "example") {
+async function fixture(vehicle: "work-unit" | "errand", project = true) {
   const h = createReviewHarness();
   if (project) await h.seedProject(projectId);
   const claimId = "1".repeat(32), branch = vehicle === "errand" ? "chore/repair" : "topic/opaque";
@@ -33,12 +33,8 @@ async function fixture(vehicle: "work-unit" | "errand", project = true, boundary
     const primary = await h.seedMeta("example", { owner: "test-user", branch: null }, { kind: "active" }, {
       branches: [{ repository: projectId, ref: branch, linkedAs: "adopted", excluded: [] }],
     });
-    const candidate = candidateFixture();
-    await h.seedCandidate(primary.reference.owner, candidate);
-    boundary = await h.seedBoundary(primary.reference.owner, IntegrationBoundaryLocusV2Schema.parse({ schemaVersion: 2,
-      mode: "pre-publication-review", workUnit: boundaryWorkUnit, candidateId: candidate.attestation.candidateId,
-      candidateSubjectDigest: candidate.subject.subjectDigest, locus: "candidate-review-pending", reservation: null,
-      nextAction: { kind: "run-self-review", command: "self-review", interactionText: "Review the Candidate." } }));
+    const owner = primary.reference.owner;
+    boundary = await h.seed(recordReferences["review/integration-boundary"](owner), JSON.stringify(singletonPendingBoundary(owner)));
   }
   const head = "a".repeat(40), base = "b".repeat(40);
   const checkout = await createReviewCheckout(h, { script: [
@@ -66,7 +62,7 @@ it.each(["work-unit", "errand"] as const)("reads the stored %s with no injected 
   const version = lifecycleSuccess(await h.store.version());
   const result = await h.run();
   expect(result, JSON.stringify(result)).toMatchObject({ state: "ready", payload: {
-    lineage: vehicle === "errand" ? { kind: "head-bound", vehicleIdentity: h.claimId } : { kind: "candidate" },
+    lineage: vehicle === "errand" ? { kind: "head-bound", vehicleIdentity: h.claimId } : { kind: "head-bound", vehicleKind: "singleton" },
     facts: { completePasses: 0 },
   } });
   expect(lifecycleSuccess(await h.store.version())).toBe(version);
@@ -78,7 +74,7 @@ it("refuses missing project authority with its remedy and resumes after repair",
     remedy: { argv: ["arc", "review", "lane", "read", "-"], stdin: { schemaVersion: 1 } } } });
   expect(lifecycleSuccess(await h.store.version())).toBe(version);
   await h.seedProject(projectId);
-  expect(await h.run()).toMatchObject({ state: "ready", payload: { lineage: { kind: "candidate" } } });
+  expect(await h.run()).toMatchObject({ state: "ready", payload: { lineage: { kind: "head-bound", vehicleKind: "singleton" } } });
 });
 
 it("keeps the unresolved-vehicle refusal and reads the exact claim after marker repair", async () => {
@@ -93,29 +89,31 @@ it("refuses a store refusal naming its own command with that command, and reads 
   const h = await fixture("work-unit");
   let missing = true;
   const store = Object.create(h.store) as Store;
-  store.read = async input => missing && input.reference.kind === "review/candidate" ? { status: "refused", refusal: {
+  store.read = async input => missing && input.reference.kind === "review/integration-boundary" ? { status: "refused", refusal: {
     code: "state-unresolvable", class: "recoverable", historyRefs: [], reference: input.reference,
-    condition: "The Candidate record's objects are missing locally.",
+    condition: "The publication boundary's objects are missing locally.",
     remedy: { text: "Run arc sync to fetch the missing state, then retry.", argv: ["arc", "sync"] } } }
     : h.store.read(input);
   expect(await h.run(store)).toMatchObject({ state: "refused", payload: { code: "store-refused",
-    detail: "The Candidate record's objects are missing locally.",
+    detail: "The publication boundary's objects are missing locally.",
     remedy: { argv: ["arc", "sync"], text: expect.stringContaining("fetch the missing state") } } });
   missing = false;
-  expect(await h.run(store)).toMatchObject({ state: "ready", payload: { lineage: { kind: "candidate" } } });
+  expect(await h.run(store)).toMatchObject({ state: "ready", payload: { lineage: { kind: "head-bound", vehicleKind: "singleton" } } });
 });
 
 it("refuses a stored boundary naming another work unit under its own code and remedy, and reads once it names this one", async () => {
-  const h = await fixture("work-unit", true, "other");
+  const h = await fixture("work-unit");
   if (h.boundary === undefined) throw new Error("Expected the seeded boundary");
-  expect(await h.run()).toMatchObject({ state: "refused", payload: { code: "invalid-input",
+  const read = h.store.read.bind(h.store);
+  const wrong = Object.create(h.store) as Store;
+  wrong.read = input => input.reference.kind === "review/integration-boundary"
+    ? Promise.resolve({ status: "ok", result: { ...h.boundary!, content: h.boundary!.content.replace('"workUnit":"example"', '"workUnit":"other"') } })
+    : read(input);
+  expect(await h.run(wrong)).toMatchObject({ state: "refused", payload: { code: "invalid-input",
     detail: "The bound work item's submission boundary belongs to design unit `other`, not `example`.",
     remedy: { text: expect.stringContaining("Name design unit `other`, or run the command from `example`'s checkout."),
       argv: ["arc", "review", "lane", "read", "-"], stdin: { schemaVersion: 1 } } } });
-  lifecycleSuccess(await h.store.write({ action: "put", reference: h.boundary.reference, expected: h.boundary.version,
-    content: h.boundary.content.replace('"workUnit":"other"', '"workUnit":"example"'),
-    provenance: { verb: "review", lifecycleAction: "edit" } }));
-  expect(await h.run()).toMatchObject({ state: "ready", payload: { lineage: { kind: "candidate" } } });
+  expect(await h.run()).toMatchObject({ state: "ready", payload: { lineage: { kind: "head-bound", vehicleKind: "singleton" } } });
 });
 
 it("preserves the member head in the retry when the lane read meets frontline work", async () => {

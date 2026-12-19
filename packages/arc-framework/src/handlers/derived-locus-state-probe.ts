@@ -29,6 +29,7 @@ import { inspectRepositoryDeliveryEntry } from "../lib/delivery/repository-entry
 import type { DeliveryCorrectionProjection } from "../lib/locus/subject-meta.js";
 import { readPendingCandidateReviewFixAuthority } from
   "../scripts/review-gate/policy/candidate-review-fix-continuation.js";
+import { readSingletonPublicationOwner } from "../scripts/review-gate/runtime/singleton-publication.js";
 
 export interface DerivedLocusStateProbeOptions {
   readonly cwd: string;
@@ -139,6 +140,9 @@ export async function runDerivedLocusStateProbe(
       pathExists: (path) => access(path).then(() => true, () => false),
       realpath,
       lstat,
+      hasSingletonReviewAuthority: async (cwd, workItem) => projectId !== undefined
+        && await readSingletonPublicationOwner({ cwd, workItem, exec: options.exec, store, projectId },
+          workItem.name, options.baseBranch) !== null,
       projectDeliveryCorrection: async ({ cwd, workUnitId, taskListPath, workItem }) => {
         const result = await inspectRepositoryDeliveryEntry({
           cwd,

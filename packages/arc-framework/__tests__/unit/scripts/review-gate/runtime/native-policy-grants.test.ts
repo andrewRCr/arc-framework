@@ -1,5 +1,5 @@
 /** Native stored grants leave incremental passes free while explicit contradictory inputs retain policy refusal. */
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { canonicalDigest } from "../../../../../src/lib/kernel/index.js";
 import { ReviewPolicyCommandRequestSchema, resolveReviewPolicy } from "../../../../../src/scripts/review-gate/policy/review-policy-driver.js";
 import { projectNativePolicyGrants } from "../../../../../src/scripts/review-gate/runtime/native-policy-grants.js";
@@ -130,6 +130,12 @@ async function currentErrand() {
       request: { ...request, completedPasses: 0, ceilingOverride: { target, lane: "standard", exhaustedPassCount: 0, nextPass: 1 } },
       operationStore: ports.inFlight, resultReader: new StoredReviewResultReader({ responses: ports.responses, readProjectId: h.projectId }) });
   };
+  const read = h.store.read.bind(h.store);
+  const candidateReads = vi.spyOn(h.store, "read").mockImplementation(input => {
+    if (input.reference.kind === "review/candidate") throw new Error("Unexpected Candidate read for an Errand");
+    return read(input);
+  });
+  onTestFinished(() => { candidateReads.mockRestore(); });
   return { ...checkout, owner: primary.reference.owner, compose };
 }
 

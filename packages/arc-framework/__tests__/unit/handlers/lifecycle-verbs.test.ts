@@ -37,6 +37,14 @@ import { deriveReviewReadinessBinding } from "../../../src/lib/store/kinds/revie
 import { CandidatePublishReadyBoundaryV2Schema } from "../../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
 import type { AttestContext } from "../../../src/lib/work-unit/verbs/attest.js";
 
+import { RepositoryDeliveryMemberLookup } from "../../../src/scripts/review-gate/hosts/local/delivery-member-lookup.js";
+import { deliveryStackPlanForWorkUnitFixture } from "../../fixtures/delivery-plan.js";
+
+function holdPrivateDeliveryPlan() {
+  vi.spyOn(RepositoryDeliveryMemberLookup.prototype, "resolveReservationRecords")
+    .mockResolvedValue({ status: "planned", plan: deliveryStackPlanForWorkUnitFixture("foo") });
+}
+
 const mockLogError = vi.fn();
 const mockLogInfo = vi.fn();
 const mockNote = vi.fn();
@@ -991,6 +999,7 @@ describe("handleAbandon", () => {
 });
 
 describe("handlePublish", () => {
+  beforeEach(holdPrivateDeliveryPlan);
   it("binds publication to the current Candidate version and refreshes it on request", async () => {
     await handlePublish("foo", { action: "open the PR" });
     expect(mockRunPublish).toHaveBeenCalledTimes(1);
@@ -1057,8 +1066,7 @@ describe("handlePublish", () => {
 
     await handlePublish("foo", { action: "open the PR", json: true });
 
-    expect(stdoutWrite).toHaveBeenCalledWith(`${JSON.stringify({ status: "unchanged", boundary: moved,
-      closure: { blockers: [], comparison: { kind: "none" }, retired: [] } })}\n`);
+    expect(stdoutWrite).toHaveBeenCalledWith(`${JSON.stringify({ status: "unchanged", boundary: moved })}\n`);
     expect(await held.readBoundary()).toEqual(moved);
     expect(batch).toHaveBeenCalledWith(expect.objectContaining({
       writes: expect.arrayContaining([expect.objectContaining({
@@ -1382,6 +1390,7 @@ describe("handleReopen", () => {
 });
 
 describe("handleAttest", () => {
+  beforeEach(holdPrivateDeliveryPlan);
   // Attestation composes its boundary on either arm, then writes it beside the Candidate record and meta: the in-repo
   // arm one file at a time over schema-1 boundaries, the store in one batch over version-two ones. Cases over an
   // interrupted write sequence, or over a schema-1 boundary they supply, run on the in-repo implementation; the

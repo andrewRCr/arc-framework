@@ -958,6 +958,7 @@ export type DeliveryDriftClassificationResult =
 
 /** read and compose the exact native singleton's publication and integration evidence */
 export interface SingletonCheckpointPort {
+  olderBoundary?: boolean;
   readBoundary(headSha: string): Promise<{
     composeReady(lifecycle: IntegrationLifecycleSummary, base: string): Promise<CheckpointReadyComposition>;
   } | null>;
@@ -1189,6 +1190,7 @@ export async function checkpointIntegration(
   let singleton: SingletonCheckpointPort | null;
   try { singleton = await dependencies.readSingleton?.(request.workUnit) ?? null; }
   catch (error) { return checkpointCompositionFailure(base, coordinates, error, true); }
+  if (singleton?.olderBoundary === true) return singletonCheckpointPublicationRequired(base, coordinates);
   let applicabilityAllowsReconcile = true;
   if (singleton === null && drift.verdict === "reconcile") {
     const deliveryDrift = await dependencies.classifyDeliveryDrift(request.workUnit, drift);
@@ -1640,17 +1642,22 @@ async function checkpointSingleton(input: ObservedCheckpoint & {
     if (blocker !== undefined) return IntegrationCheckpointResultSchema.parse({ ...base, state: "blocked", nextAction: "stop",
       reason: "review-closure-open", detail: blocker.remedy, coordinates,
       remedy: spineRemedy("Review closure remains open.", blocker.remedy, checkpointResumeArgv(base.workUnit)), payload: { closure } });
-    if (boundary === null) return IntegrationCheckpointResultSchema.parse({ ...base, state: "publication-required",
-      reason: "publication-boundary-stale", nextAction: "resume-pre-publication", coordinates,
-      detail: "The publication boundary does not establish current readiness at the approved head.",
-      remedy: spineRemedy("Publication readiness is required at the current head.", "Resolve pre-publication, then retry the checkpoint",
-        ["arc", "review", "pre-publication", base.workUnit]) });
+    if (boundary === null) return singletonCheckpointPublicationRequired(base, coordinates);
     const composition = CheckpointReadyCompositionSchema.parse(await boundary.composeReady(lifecycle, drift.baseOid));
     return await finishReadyCheckpoint({ base, coordinates, observation, composition, closure, lifecycle, dependencies,
       delivery: false, baseRevision: drift.baseOid });
   } catch (error) {
     return checkpointCompositionFailure(base, coordinates, error, true);
   }
+}
+
+function singletonCheckpointPublicationRequired(base: CheckpointBase, coordinates: ReturnType<typeof checkpointCoordinates>):
+IntegrationCheckpointResult {
+  return IntegrationCheckpointResultSchema.parse({ ...base, state: "publication-required",
+    reason: "publication-boundary-stale", nextAction: "resume-pre-publication", coordinates,
+    detail: "The publication boundary does not establish current readiness at the approved head.",
+    remedy: spineRemedy("Publication readiness is required at the current head.", "Resolve pre-publication, then retry the checkpoint",
+      ["arc", "review", "pre-publication", base.workUnit]) });
 }
 
 function checkpointCompositionFailure(base: CheckpointBase, coordinates: ReturnType<typeof checkpointCoordinates>,

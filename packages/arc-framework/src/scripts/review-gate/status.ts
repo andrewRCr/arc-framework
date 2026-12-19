@@ -299,6 +299,7 @@ export const RoutedReviewObligationSchema = z.union([
     state: z.literal("review-required"),
     detail: z.string().min(1),
     prePublicationAction: PrePublicationContinuationSchema,
+    comparison: ReviewComparisonSchema.optional(),
   }),
   z.strictObject({ state: z.literal("review-required"), detail: z.string().min(1), scope: z.literal("singleton"),
     singletonLocalAction: SingletonLocalPrepareActionSchema }),

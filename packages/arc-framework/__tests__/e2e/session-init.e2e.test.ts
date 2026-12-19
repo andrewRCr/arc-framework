@@ -36,7 +36,7 @@ import { deliveryThreeMemberStackPlanForWorkUnitFixture } from "../fixtures/deli
 import { deliveryStateFixture } from "../fixtures/delivery-state.js";
 import { useInRepoStoreForEach, withInRepoStore } from "../helpers/in-repo-store-override.js";
 import { createGitTraceHarness, readGitTrace, writeGhStub } from "../helpers/session-init-wrappers.js";
-import { integrateAttestedWorkUnit } from "../helpers/store/integrating-work-unit.js";
+import { seedIntegratingSingleton } from "../helpers/store/integrating-work-unit.js";
 import { withClosedVerificationPhase } from "../fixtures/verification-task.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit, seededWorkUnitSubject } from "../helpers/store/seed-work-unit.js";
@@ -584,10 +584,7 @@ describe("session-init E2E — sessionType across type variants", () => {
     await writeFile(join(tmpDir, "reviewed.txt"), "attested implementation\n");
     await git(tmpDir, ["add", "reviewed.txt"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "verified fixture"]);
-    const integrated = await runArc(["attest", "foo", "--json"], tmpDir);
-    expect(integrated.exitCode, integrated.stdout + integrated.stderr).toBe(0);
-    // Integrating over its attested Candidate, with substantial work reopened as an open task.
-    const candidate = await integrateAttestedWorkUnit(tmpDir, "foo", { identity: "test-user", publicationPending: true });
+    const publication = await seedIntegratingSingleton(tmpDir, "foo");
     await replaceTaskList(tmpDir, "foo", openTasks);
 
     const ghBin = join(tmpDir, ".git", "arc-test-bin");
@@ -613,11 +610,11 @@ describe("session-init E2E — sessionType across type variants", () => {
     await writeFile(ghLog, "");
 
     const beforeReopen = await storedRecord(tmpDir, "foo", "review/integration-boundary");
-    expect(JSON.parse(beforeReopen.content)).toMatchObject({ locus: "publication-pending", ...candidate });
+    expect(JSON.parse(beforeReopen.content)).toMatchObject(publication);
     const reopened = await runArc(["reopen", "foo", "--keep-pr", "--task", task], tmpDir, { env });
     expect(reopened.exitCode, reopened.stdout + reopened.stderr).toBe(0);
     const afterReopen = await storedRecord(tmpDir, "foo", "review/integration-boundary");
-    expect(JSON.parse(afterReopen.content)).toMatchObject({ locus: "candidate-review-pending", ...candidate });
+    expect(JSON.parse(afterReopen.content)).toMatchObject({ schemaVersion: 3, headSha: publication.headSha, locus: "review-pending" });
 
     const meta = (await storedRecord(tmpDir, "foo", "work-item/meta")).content;
     expect(meta).toContain("| `Active`");
@@ -700,20 +697,12 @@ describe("session-init E2E — sessionType across type variants", () => {
       taskCursor: null,
     });
 
-    // The reopen kept the attested Candidate; with its subject unchanged, attestation resumes it at review.
-    const attested = await runArc(["attest", "foo", "--json"], tmpDir, { env });
-    expect(attested.exitCode, attested.stdout + attested.stderr).toBe(0);
-    expect(parseJsonEnvelope(attested.stdout)).toMatchObject({
-      status: "unchanged",
-      locus: { locus: "candidate-review-pending" },
-    });
+    await git(tmpDir, ["remote", "add", "origin", "https://arc-fixture.invalid/example/session.git"]);
+    await git(tmpDir, ["update-ref", "refs/remotes/origin/main", "main"]);
+    const prepared = await runArc(["review", "pre-publication", "foo"], tmpDir, { env });
+    expect(prepared.exitCode, prepared.stdout + prepared.stderr).toBe(0);
+    expect(JSON.parse(prepared.stdout)).toMatchObject({ schemaVersion: 3, locus: "review-pending" });
 
-    const prepublication = await runArc(["status", "--session-init", "--json"], tmpDir, { env });
-    expect(prepublication.exitCode, prepublication.stdout + prepublication.stderr).toBe(0);
-    expect(parseJsonEnvelope(prepublication.stdout).active).toMatchObject({
-      ok: true,
-      value: { currentWorkflow: "prepare-work-unit", sessionType: "prepublication" },
-    });
   });
 
   it("refuses ordinary reopen for a bound delivery before host or lifecycle mutation", async () => {
@@ -739,9 +728,7 @@ describe("session-init E2E — sessionType across type variants", () => {
     await git(tmpDir, ["add", "reviewed.txt"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "verified fixture"]);
 
-    const attested = await runArc(["attest", "foo", "--json"], tmpDir);
-    expect(attested.exitCode, attested.stdout + attested.stderr).toBe(0);
-    await integrateAttestedWorkUnit(tmpDir, "foo", { identity: "test-user", publicationPending: true });
+    await seedIntegratingSingleton(tmpDir, "foo");
 
     const seeded = await runArc(
       ["status", "--session-init", "--write-compaction-seed", "--json"],
@@ -757,7 +744,7 @@ describe("session-init E2E — sessionType across type variants", () => {
     });
 
     const beforeCorrection = await storedRecord(tmpDir, "foo", "review/integration-boundary");
-    expect(JSON.parse(beforeCorrection.content)).toHaveProperty("locus", "publication-pending");
+    expect(JSON.parse(beforeCorrection.content)).toHaveProperty("locus", "publication-claimed");
     await replaceTaskList(tmpDir, "foo", withClosedVerificationPhase(
       `${closedTasks}\n### \`[ ]\` **1.2 Correct published behavior**\n`, 2));
 
@@ -808,82 +795,6 @@ describe("session-init E2E — sessionType across type variants", () => {
     });
   });
 
-  it("projects integration verification while Candidate applicability awaits authority", async () => {
-    await seedBoundWorkUnit(tmpDir, "feat/foo", "foo", withClosedVerificationPhase([
-      "# Task List: Foo",
-      "",
-      "## **Phase 1:** Work",
-      "",
-      "### `[x]` **1.1 Complete recovery**",
-      "",
-    ].join("\n"), 2), { nextAction: "Complete integration" });
-    await writeFile(join(tmpDir, "reviewed.txt"), "attested implementation\n");
-    await git(tmpDir, ["add", "reviewed.txt"]);
-    await git(tmpDir, ["commit", "--no-verify", "-m", "integrating fixture"]);
-
-    const attested = await runArc(["attest", "foo", "--json"], tmpDir);
-    expect(attested.exitCode, attested.stdout + attested.stderr).toBe(0);
-    const candidateBoundary = await integrateAttestedWorkUnit(tmpDir, "foo", {
-      identity: "test-user",
-      publicationPending: true,
-    });
-
-    const replay = await runArc(["publish", "foo", "--json"], tmpDir);
-    expect(replay.exitCode, replay.stdout + replay.stderr).toBe(0);
-    expect(JSON.parse(replay.stdout)).toMatchObject({
-      status: "unchanged", boundary: { locus: "publication-pending", ...candidateBoundary },
-    });
-
-    await writeFile(join(tmpDir, "reviewed.txt"), "changed after publication\n");
-    await git(tmpDir, ["add", "reviewed.txt"]);
-    await git(tmpDir, ["commit", "--no-verify", "-m", "change candidate subject"]);
-
-    const seeded = await runArc(
-      ["status", "--session-init", "--write-compaction-seed", "--json"],
-      tmpDir,
-    );
-    expect(seeded.exitCode, seeded.stdout + seeded.stderr).toBe(0);
-    const session = parseJsonEnvelope(seeded.stdout);
-    expect(session.active).toMatchObject({
-      ok: true,
-      value: {
-        resolution: "single",
-        sessionType: "integration",
-        currentWorkflow: "verify-work-unit",
-        integrationBoundary: {
-          candidateId: candidateBoundary.candidateId,
-          candidateSubjectDigest: candidateBoundary.candidateSubjectDigest,
-          locus: "publication-pending",
-        },
-      },
-    });
-    expect(session.compactionSeedWrite).toMatchObject({ status: "written" });
-
-    const result = await runArc(["status", "--recover", "--json"], tmpDir);
-    expect(result.exitCode, result.stdout + result.stderr).toBe(0);
-
-    const envelope = parseJsonEnvelope(result.stdout);
-    expect(envelope.recoveryFrame).toMatchObject({
-      ok: true,
-      value: { kind: "resolved", workflow: "verify-work-unit", sessionType: "integration" },
-    });
-    expect(envelope.taskCursor).toEqual({ ok: true, value: { status: "no-open-task" } });
-    expect(envelope.loadSet?.value?.entries).toContainEqual({
-      path: ".arc/system/workflows/arc/design-unit-lifecycle/verify-design-unit.md",
-      readMode: { kind: "full" },
-    });
-    expect(envelope.loadSet?.value?.entries.map((entry) => entry.path))
-      .not.toContain(".arc/active/current/tasks-foo.md");
-
-    const audited = await runArc(["recover", "audit", "--json"], tmpDir);
-    expect(audited.exitCode, audited.stdout + audited.stderr).toBe(0);
-    expect(parseRecoverAuditReport(audited.stdout).verdict).toMatchObject({
-      status: "ready",
-      ready: true,
-      stopReasons: [],
-      taskCursor: null,
-    });
-  });
 
   it("audits the compaction seed against fresh recovery state", async () => {
     await seedBoundWorkUnit(tmpDir, "feat/foo", "foo", taskListFixture("Do audit"), {
@@ -1032,31 +943,26 @@ describe("session-init E2E — sessionType across type variants", () => {
     expect(envelope.active.value?.sessionType).toBe("execution");
   });
 
-  it("carries the typed Candidate resume locus through session initialization", async () => {
+  it("carries the typed singleton resume locus through session initialization", async () => {
     await seedBoundWorkUnit(tmpDir, "technical/foo", "foo",
-      taskListFixture("Complete verification").replace("`[ ]`", "`[x]`"), { nextAction: "archive-design-unit Step 1" });
-    await writeFile(join(tmpDir, "reviewed.txt"), "attested implementation\n");
-    await git(tmpDir, ["add", "reviewed.txt"]);
-    const attested = await runArc(["attest", "foo", "--json"], tmpDir);
-    expect(attested.exitCode, attested.stdout + attested.stderr).toBe(0);
-    const candidateId = (JSON.parse(attested.stdout) as { locus: { candidateId: string } }).locus.candidateId;
-
+      withClosedVerificationPhase(singletonTaskListFixture("Complete verification").replace("`[ ]`", "`[x]`"), 2),
+      { workClass: "Light", nextAction: "archive-design-unit Step 1" });
+    await git(tmpDir, ["remote", "add", "origin", "https://arc-fixture.invalid/example/session.git"]);
+    await git(tmpDir, ["update-ref", "refs/remotes/origin/main", "main"]);
+    const prepared = await runArc(["review", "pre-publication", "foo"], tmpDir);
+    expect(prepared.exitCode, prepared.stdout + prepared.stderr).toBe(0);
     const result = await runArc(["status", "--session-init", "--json"], tmpDir);
     expect(result.exitCode).toBe(0);
     const envelope = parseJsonEnvelope(result.stdout);
     expect(envelope.active.value?.sessionType).toBe("prepublication");
     expect(envelope.active.value?.currentWorkflow).toBe("prepare-work-unit");
     expect(envelope.active.value?.integrationBoundary).toMatchObject({
-      candidateId,
-      locus: "candidate-review-pending",
-      nextAction: {
-        kind: "run-self-review",
-        command: "arc review pre-publication foo",
-      },
+      schemaVersion: 3, locus: "review-pending",
+      nextAction: { kind: "continue-review", command: expect.stringContaining("arc review pre-publication foo") },
     });
   });
 
-  it("writes a compaction seed for a large Candidate within the hook deadline using batched reads", async () => {
+  it("writes a compaction seed for a large singleton without collecting a Candidate subject", async () => {
     // A .cmd wrapper imposes cmd.exe's smaller argv limit on the 400-file reads. Native Git tracing does not.
     const trace = await createGitTraceHarness({ nativeTrace: process.platform === "win32" });
     try {
@@ -1070,13 +976,8 @@ describe("session-init E2E — sessionType across type variants", () => {
         await writeFile(join(fixtureDir, name), `candidate entry ${String(index)}\n`);
       }));
       await git(tmpDir, ["add", "-A"]);
-      const attested = await runArc(["attest", "large-candidate", "--json"], tmpDir, { timeout: 29_000 });
-      expect(attested.exitCode, attested.stdout + attested.stderr).toBe(0);
-      await git(tmpDir, ["commit", "-m", "integrate large candidate fixture"]);
-      await integrateAttestedWorkUnit(tmpDir, "large-candidate", {
-        identity: "test-user",
-        publicationPending: true,
-      });
+      await git(tmpDir, ["commit", "-m", "integrate large singleton fixture"]);
+      await seedIntegratingSingleton(tmpDir, "large-candidate");
 
       const result = await runArc(
         ["status", "--session-init", "--write-compaction-seed", "--json"],
@@ -1113,9 +1014,9 @@ describe("session-init E2E — sessionType across type variants", () => {
       const traceDiagnostic = JSON.stringify({ locus: envelope.derivedLocusState, commands: commands.filter(fields =>
         fields.some(field => ["ls-files", "ls-tree", "cat-file"].includes(field))
       ) });
-      expect(candidateLookups, traceDiagnostic).toHaveLength(2);
-      expect(candidateBatchChecks, traceDiagnostic).toHaveLength(2);
-      expect(candidateContentBatches, traceDiagnostic).toHaveLength(2);
+      expect(candidateLookups, traceDiagnostic).toHaveLength(0);
+      expect(candidateBatchChecks, traceDiagnostic).toHaveLength(0);
+      expect(candidateContentBatches, traceDiagnostic).toHaveLength(0);
     } finally {
       await cleanupTempDir(trace.binDir);
     }

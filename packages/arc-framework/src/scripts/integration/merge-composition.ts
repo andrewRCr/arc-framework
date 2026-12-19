@@ -6,6 +6,7 @@ import { readStoredLifecycleSummary } from "./lifecycle-record.js";
 import { z } from "zod";
 
 import { resolveNamedReviewWorkUnitInvocation } from "../review-gate/runtime/review-work-unit.js";
+import { requireCurrentReviewPublication } from "../review-gate/runtime/singleton-publication.js";
 import { resolveReviewInvocation, type ReviewInvocationInput } from "../review-gate/runtime/invocation.js";
 import { createStoreLifecycleStorage } from "../../lib/store/lifecycle-storage.js";
 import { currentNamedWorkItem } from "../../lib/store/kinds/review/access-shared.js";
@@ -312,6 +313,7 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
         } else {
           const selected = (await resolveNamedReviewWorkUnitInvocation(input, input.workUnit)).workItem;
           if (selected?.type === "work-item" && owner.type === "work-item" && selected.uid === owner.uid) {
+            await requireCurrentReviewPublication({ ...input, workItem: selected });
             input.workItem = selected;
             return;
           }

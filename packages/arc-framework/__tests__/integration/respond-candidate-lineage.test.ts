@@ -10,6 +10,7 @@ import type { GitExec } from "../../src/lib/git/exec.js";
 import { createExecaGitExec } from "../../src/lib/git/process-executor.js";
 import { createRespondDependencies } from
   "../../src/scripts/review-gate/runtime/respond-composition.js";
+import { seedPrivateDeliveryPlan } from "../helpers/store/private-delivery-plan.js";
 import { createReviewHarness } from "../helpers/store/review-harness.js";
 
 const roots: string[] = [];
@@ -57,6 +58,7 @@ async function ambiguousBaseRepository(): Promise<{ root: string; head: string }
   await git(root, "switch", "main");
   await git(root, "merge", "--no-ff", "-m", "base merge", featureSide);
   await git(root, "switch", "feature");
+  await git(root, "update-ref", "refs/remotes/origin/main", "main");
   return { root, head: await git(root, "rev-parse", "HEAD") };
 }
 
@@ -65,6 +67,7 @@ describe("reading a reviewed Candidate's lineage", () => {
     const { root, head } = await ambiguousBaseRepository();
     const h = createReviewHarness();
     const meta = await h.seedMeta("example");
+    await seedPrivateDeliveryPlan(root, boundExec(root), "example");
     const dependencies = createRespondDependencies({ cwd: root, exec: boundExec(root), store: h.store,
       projectId: h.projectId, workItem: meta.reference.owner });
 

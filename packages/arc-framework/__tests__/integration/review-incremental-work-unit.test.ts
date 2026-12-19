@@ -1,12 +1,10 @@
-/** Default incremental policy resolves its Candidate through the stored adopted branch. */
+/** default incremental policy resolves a head-bound producer through the stored adopted branch */
 import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
 import { access, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { localOutcome } from "../fixtures/review-outcome.js";
-import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidate-subject.js";
-import { createCandidateAttestation } from "../../src/lib/work-unit/candidate-attestation.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { createReviewOutcomePort } from "../../src/lib/store/kinds/review/outcome/access.js";
 import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
@@ -16,9 +14,10 @@ import { readLaneProgress } from "../../src/scripts/review-gate/lane-progress.js
 import { projectReviewPolicyAttempt } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
 import { ReviewResolveCommandEnvelopeSchema } from "../../src/scripts/review-gate/review-resolve-envelope.js";
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
+import { singletonPublicationLineage } from "../../src/scripts/review-gate/runtime/singleton-publication.js";
 import { handleReviewResolve } from "../../src/handlers/review.js";
 
-it("accepts an incremental chain through the default Candidate applicability callback without a projected meta", async () => {
+it("accepts an incremental singleton chain without a projected meta", async () => {
   const h = await createReviewRepositoryHarness();
   onTestFinished(h.cleanup);
   const { cwd, exec } = h.native;
@@ -36,31 +35,26 @@ it("accepts an incremental chain through the default Candidate applicability cal
   await writeFile(join(cwd, "example.ts"), "export const value = 0;\n");
   await git("add", ".");
   await git("commit", "-m", "Configure incremental review");
-  const base = await git("rev-parse", "HEAD");
+  await git("update-ref", "refs/remotes/origin/main", "HEAD");
   await git("switch", "-c", branch);
   await writeFile(join(cwd, "example.ts"), "export const value = 1;\n");
   await git("commit", "-am", "Implement example");
   await writeWorktreeMarker(cwd, { spawnedByArc: false, spawningIdentity: "andrew", createdAt: "2026-10-20T15:00:00Z",
     createdFor: boundWorkUnitSubject(primary) });
-  const collected = await collectGitCandidateSubject({ cwd, name: "example", baseBranch: "main", exec });
-  if (collected.status !== "collected") throw new Error(collected.detail);
-  const attestation = createCandidateAttestation({ workUnit: "example", subject: collected.target.subject,
-    baseRevision: base, attestedBy: "andrew", attestedAt: "2026-10-20T15:00:00Z", verificationEvidenceRef: "test://verified" });
-  await h.reference.seedCandidate(primary.reference.owner, { schemaVersion: 1, semanticsVersion: "candidate-attestation/v1",
-    attestation, subject: collected.target.subject, transitions: [], lineageAttestations: [] });
+  const { owner } = primary.reference;
   const target = await deriveLocalReviewTarget({ cwd, exec, repositoryId: projectId, baseRef: "main" });
-  const lineage = { kind: "candidate" as const, candidateId: attestation.candidateId };
+  const lineage = singletonPublicationLineage(boundWorkUnitSubject(primary).uid, target.headSha);
   const options = { target, lineage, vehicle: { kind: "work-unit" as const, identity: "example" }, retrigger: "incremental" as const };
   const predecessor = ReviewOutcomeSchema.parse(localOutcome(options));
   const current = ReviewOutcomeSchema.parse(localOutcome({ ...options, logicalPass: 2,
     coverageAdmission: { requestedCoverage: "incremental", correctionScope: { schemaVersion: 1,
       predecessorProducerId: predecessor.attemptId, predecessorHeadSha: target.headSha,
       basisHeadSha: target.headSha, headSha: target.headSha, requiredFindings: [] } } }));
-  const outcomes = createReviewOutcomePort(h.reference.store, primary.reference.owner);
+  const outcomes = createReviewOutcomePort(h.reference.store, owner);
   await outcomes.create(predecessor);
   await outcomes.create(current);
-  await seedLocalReviewLaunch(h.reference.store, primary.reference.owner, predecessor);
-  await seedLocalReviewLaunch(h.reference.store, primary.reference.owner, current);
+  await seedLocalReviewLaunch(h.reference.store, owner, predecessor);
+  await seedLocalReviewLaunch(h.reference.store, owner, current);
   const context = createReviewCompositionContext({ ...h.native, workItem: primary.reference.owner });
   const lane = await readLaneProgress(context.family.ports.inFlight, { lane: "standard", repositoryId: projectId,
     headSha: target.headSha, lineage });

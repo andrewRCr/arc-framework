@@ -28,7 +28,11 @@ import { nativeRefusalReport } from "../lib/store/native-refusal.js";
 import { reviewFailureSpineRemedy } from "../scripts/review-gate/runtime/project-identity-remedy.js";
 import { ApplicabilityPublicationConflict, resolvePublishedCandidateApplicability } from
   "../scripts/review-gate/runtime/singleton-publication-applicability.js";
-import type { ReviewInvocationInput } from "../scripts/review-gate/runtime/invocation.js";
+import { resolveReviewInvocation, type ReviewInvocationInput } from "../scripts/review-gate/runtime/invocation.js";
+import { readSingletonPublicationOwner } from "../scripts/review-gate/runtime/singleton-publication.js";
+import { readReviewCheckoutErrandSelection } from "../scripts/review-gate/hosts/local/review-errand.js";
+import { unwrapReviewRecordResult } from "../lib/store/kinds/review/access-shared.js";
+import { ReviewOwnerSelectionError } from "../lib/store/kinds/review/errors.js";
 import { resolveCandidateRecordRelativePath, resolveSubmissionBoundaryPath } from "../lib/store/kinds/review/paths.js";
 import { SlugSchema } from "../lib/kernel/schema/slug.js";
 import {
@@ -68,9 +72,11 @@ import {
 } from "../scripts/integration/spine-refusal.js";
 import {
   resolveCandidateMutationGeneration,
+  readCandidateCheckoutOwner,
   ownedCheckout,
   type OwnedCandidateCheckout,
   resolveCandidateMutationOwner,
+  resolveCompletedCandidateOwners,
   resolveCompletedCandidateWorkUnits,
 } from "./candidate-mutation-owner.js";
 import { lifecycleFs, projectActiveMetaPath } from "./lifecycle-shared.js";
@@ -315,6 +321,8 @@ async function executeCandidateApplicabilityResolution(
 
 export interface CandidateApplicabilityResolveHandlerDependencies {
   resolveRoot(): string | null;
+  checkVehicle(root: string, name: string, request: CandidateApplicabilityCommandInput,
+    interaction?: InteractionContext): Promise<SpineRemedy | null>;
   resolveMutationOwner(
     root: string,
     interaction?: InteractionContext,
@@ -342,6 +350,10 @@ function defaultDependencies(invocation?: ReviewInvocationInput): CandidateAppli
   const execFor = (interaction?: InteractionContext) => invocation?.exec ?? createGitExec(interaction?.subprocess);
   return {
     resolveRoot: () => invocation?.cwd ?? requireArcProjectRoot(),
+    checkVehicle: (cwd, name, request, interaction) => {
+      const exec = execFor(interaction);
+      return checkApplicabilityVehicle({ ...invocation, cwd, exec, store: storeFor(cwd, exec) }, name, request);
+    },
     resolveMutationOwner: (root, interaction) => resolveCandidateMutationOwner({
       cwd: root,
       ...invocation,
@@ -357,6 +369,80 @@ function defaultDependencies(invocation?: ReviewInvocationInput): CandidateAppli
     write: (text) => process.stdout.write(text),
     setExitCode: (code) => { process.exitCode = code; },
   };
+}
+
+async function checkApplicabilityVehicle(options: ReviewInvocationInput, name: string,
+  request: CandidateApplicabilityCommandInput): Promise<SpineRemedy | null> {
+  const input = { ...options, ...resolveReviewInvocation(options) };
+  if (!input.store.capabilities.stateOffBranch) return null;
+  const errand = await readReviewCheckoutErrandSelection(input);
+  if (errand?.record.slug === name) return errandApplicabilityRemedy(name);
+  const owners = await lookupApplicabilityOwners(input, name);
+  if (owners === "errand") return errandApplicabilityRemedy(name);
+  const { settings } = await readConfigSettings(input.cwd);
+  for (const owner of owners) {
+    if (await readSingletonPublicationOwner({ ...input, workItem: owner }, name, settings["branch.base"]) !== null) {
+      return spineRemedy(`Design unit \`${name}\` takes no coverage choice: ARC compares its head with the last review.`,
+        "Check the comparison and its continuation from the design unit's checkout",
+        ["arc", "review", "pre-publication", name]);
+    }
+  }
+  if ("kind" in request) await checkApplicabilityMembers(input, name, request);
+  return null;
+}
+
+async function lookupApplicabilityOwners(input: ReturnType<typeof resolveReviewInvocation> & ReviewInvocationInput, name: string) {
+  const exact = await readCandidateCheckoutOwner(input, name);
+  if (exact !== undefined) return [exact];
+  const completed = (await resolveCompletedCandidateOwners(input.cwd, input.store)).filter(owner => owner.name === name);
+  if (completed.length > 0) return completed;
+  const found = await input.store.lookup({ kind: "slug", slug: SlugSchema.parse(name) });
+  if (found.status === "refused" && found.refusal.code === "not-found") return [];
+  const { reference } = unwrapReviewRecordResult(input.store, found);
+  if (reference.kind === "work-item/record") return "errand" as const;
+  return reference.kind === "work-item/meta" ? [reference.owner] : [];
+}
+
+function errandApplicabilityRemedy(name: string): SpineRemedy {
+  return spineRemedy(`Errand \`${name}\` takes no coverage choice: ARC compares its head with the last review.`,
+    "Resolve review from the Errand's checkout with its exact review target",
+    ["arc", "review", "resolve", "-"]);
+}
+
+async function checkApplicabilityMembers(input: ReviewInvocationInput, name: string,
+  request: z.infer<typeof ReviewApplicabilityResolutionCommandInputSchema>): Promise<void> {
+  const lookup = new RepositoryDeliveryMemberLookup({ ...input, readOnly: true });
+  if (request.offer.workUnitId === name) {
+    for (const { selector } of reviewApplicabilityResolutionInputsFromCommand(request)) {
+      const current = selector.currentVehicle;
+      if (current === undefined) continue;
+      const member = await lookup.resolveMemberByVehicle(current);
+      if (current.workUnitId !== name || member.status !== "resolved" || member.member.base !== selector.currentBase) {
+        throw new ReviewOwnerSelectionError("invalid-input", "The review applicability offer names a different delivery member.",
+          { text: "Read delivery review status, then use its current member offer.",
+            argv: ["arc", "review", "status", "--work-unit", name] });
+      }
+    }
+    return;
+  }
+  throw new ReviewOwnerSelectionError("invalid-input", "The review applicability offer names a different design unit.",
+    { text: "Read delivery review status and use the design unit and member in its current offer.",
+      argv: ["arc", "review", "status", "--work-unit", request.offer.workUnitId] });
+}
+
+async function permitApplicabilityVehicle(deps: CandidateApplicabilityResolveHandlerDependencies, root: string, name: string,
+  request: CandidateApplicabilityCommandInput, interaction?: InteractionContext): Promise<boolean> {
+  try {
+    const remedy = await deps.checkVehicle(root, name, request, interaction);
+    if (remedy === null) return true;
+    emit(deps, CandidateApplicabilityResolutionResultSchema.parse({
+      schemaVersion: 1, mode: "candidate-applicability-resolve", state: "execution-unavailable",
+      nextAction: "stop", reason: "execution-failed", detail: remedy.invariant, remedy,
+    }));
+  } catch (error) {
+    emit(deps, executionFailedResult(error, name, request));
+  }
+  return false;
 }
 
 /**
@@ -495,6 +581,7 @@ export async function handleCandidateApplicabilityResolve(
     }));
     return;
   }
+  if (!await permitApplicabilityVehicle(deps, root, commandInput.data.name, request, interaction)) return;
   const mutation = await resolveCandidateMutationScope(
     deps,
     root,

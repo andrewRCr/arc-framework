@@ -34,7 +34,6 @@ import {
   CandidateSubjectUncollectableError,
 } from "../../lib/work-unit/git-candidate-subject.js";
 import {
-  readSubmissionBoundaryVersioned,
   readStoredSubmissionBoundaryVersioned,
 } from "../../lib/store/kinds/review/integration-boundary/access.js";
 import { validateDeliveryPublicReviewContinuation } from
@@ -90,7 +89,8 @@ import {
   projectHostedReservationPolicyProgress,
 } from "./policy/hosted-reservation-admission.js";
 import { selectReviewCoverageChoice } from "./policy/review-coverage-selection.js";
-import { composePublishedSingletonReview, readHeadBoundSingletonStatus, readSingletonAcceptedStopStatus } from "./status-singleton.js";
+import { composePublishedSingletonReview, readHeadBoundSingletonStatus, readOlderSingletonStatus, readSingletonAcceptedStopStatus } from "./status-singleton.js";
+import { readSingletonPublicationOwner, requireCurrentReviewPublication } from "./runtime/singleton-publication.js";
 import { readSingletonStatusPassFailure } from "./status-pass-failure.js";
 import { readUnreservedObligation, type UnreservedReviewObligation } from "./status-unreserved-obligation.js";
 import {
@@ -378,16 +378,23 @@ export async function readRoutedObligation(
     if (boundary === null) {
       return { state: "blocked", detail: "The publication boundary is unavailable." };
     }
-    if (boundary.schemaVersion === 3) return await readHeadBoundSingletonStatus({ ...invocation, cwd, exec, boundary,
-      target: { repository: target.repository, pullRequest, headSha: target.headSha }, judgment, baseTipSha: currentBaseRevision,
-      statusRoute: options.statusRoute ?? { kind: "target", target } });
+    const settings = (await readConfigSettings(cwd)).settings;
+    const baseBranch = settings["branch.base"];
+    const runtime = { ...invocation, cwd, exec };
+    const singletonOwner = subject.member === null ? await readSingletonPublicationOwner(runtime, workUnit, baseBranch) : null;
+    if (singletonOwner !== null) {
+      if (boundary.schemaVersion === 3) return await readHeadBoundSingletonStatus({ ...runtime, boundary,
+        target: { repository: target.repository, pullRequest, headSha: target.headSha }, judgment, baseTipSha: currentBaseRevision,
+        statusRoute: options.statusRoute ?? { kind: "target", target } });
+      return await readOlderSingletonStatus({ ...runtime, owner: singletonOwner, headSha: target.headSha,
+        baseRef: baseBranch, baseTipSha: currentBaseRevision });
+    }
+    if (boundary.schemaVersion === 3) return { state: "blocked", detail: "The delivery publication boundary is unavailable." };
     const versionedRecord = await readCandidateRecordVersioned(cwd, workUnit, { store: reviewRecordStore, owner: invocation.workItem });
     if (versionedRecord.record === null || versionedRecord.version === null) {
       return { state: "blocked", detail: "The managed Candidate record behind the reservation is unavailable." };
     }
     const record = versionedRecord.record;
-    const settings = (await readConfigSettings(cwd)).settings;
-    const baseBranch = settings["branch.base"];
     const candidateRefusalInput = { ...invocation, cwd, name: workUnit, baseBranch, exec, rawExec,
       record, recordVersion: versionedRecord.version };
     const candidateHead = subject.member?.candidateHead ?? target.headSha;
@@ -522,7 +529,9 @@ export async function readRoutedObligation(
       if (!projectedCurrent.ok) return { state: "blocked", detail: projectedCurrent.detail };
       effective = projectedCurrent.effective;
     }
-    if (effective.state !== "current") return await readReviewStatusCandidateRefusal(candidateRefusalInput, effective, target.headSha);
+    if (effective.state !== "current") {
+      return await readReviewStatusCandidateRefusal(candidateRefusalInput, effective, target.headSha);
+    }
     if (correctiveContinuation === undefined && effective.recognizedTarget.revision !== candidateHead) {
       return { state: "blocked", detail: "The owning design-unit Candidate recognized a different review head." };
     }
@@ -951,8 +960,9 @@ export async function resolveReviewStatusForWorkUnit(options: ReviewInvocationIn
 }): Promise<ReviewStatusResult> {
   const workUnitId = SlugSchema.parse(options.workUnitId);
   const input = { ...options, ...await resolveNamedReviewWorkUnitInvocation(options, workUnitId) };
+  await requireCurrentReviewPublication(input);
   const reviewRecordStore = input.store;
-  const { boundary, version } = await readSubmissionBoundaryVersioned(input.cwd, workUnitId, { store: reviewRecordStore, owner: input.workItem });
+  const { boundary, version } = await readStoredSubmissionBoundaryVersioned(input.cwd, workUnitId, { store: reviewRecordStore, owner: input.workItem });
   if (boundary === null) throw new Error("The publication boundary is unavailable.");
   if (boundary.locus !== "delivery-status-required") {
     throw new ReviewStatusWrongRouteError(workUnitId);

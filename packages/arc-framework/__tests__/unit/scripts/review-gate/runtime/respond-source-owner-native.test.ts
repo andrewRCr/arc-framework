@@ -17,7 +17,7 @@ const finding = { findingId: "finding-1", sourceVerification: "verified", verifi
 
 it.each(["work item", "project"] as const)("refuses a source reference bound to another %s as invalid input, naming its producer",
   async foreign => {
-  const f = await createNativeReviewApprovalFixture("local");
+  const f = await createNativeReviewApprovalFixture("local", "defer", "singleton");
   const other = await f.h.seedMeta("another-work-item");
   const checkout = await createReviewCheckout(f.h);
   onTestFinished(checkout.cleanup);
@@ -43,7 +43,7 @@ it.each([
   ["a missing project ID", () => new ProjectIdentityError({ status: "unavailable", reason: "This clone holds no project ID.",
     remedy: { text: "Fetch the project registry, then retry." } })],
 ] as const)("raises %s decoding the source reference whole, and responds once it decodes", async (_label, refusal) => {
-  const f = await createNativeReviewApprovalFixture("local");
+  const f = await createNativeReviewApprovalFixture("local", "defer", "singleton");
   const checkout = await createReviewCheckout(f.h);
   onTestFinished(checkout.cleanup);
   const dependencies = createRespondDependencies({ cwd: checkout.cwd, exec: checkout.exec, store: f.h.store,

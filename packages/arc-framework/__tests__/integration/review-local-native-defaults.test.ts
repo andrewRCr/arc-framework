@@ -6,8 +6,6 @@ import { createReviewRepositoryHarness } from "../helpers/store/review-different
 import { responsePolicyRequestFixture } from "../fixtures/review-response-policy.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { localReviewResult } from "../helpers/in-process-review.js";
-import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidate-subject.js";
-import { createCandidateAttestation } from "../../src/lib/work-unit/candidate-attestation.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { createReviewOutcomePort } from "../../src/lib/store/kinds/review/outcome/access.js";
 import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
@@ -27,7 +25,6 @@ import { composeReviewDispositionRecord } from "../../src/lib/store/kinds/review
 import { validateApprovedDispositionRecordForResult } from "../../src/scripts/review-gate/core/review-result-disposition.js";
 import { reviewEvidenceFixture } from "../fixtures/review-evidence.js";
 import type { ReviewInvocationInput } from "../../src/scripts/review-gate/runtime/invocation.js";
-import { IntegrationBoundaryLocusV2Schema } from "../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
 import { LocalPrepareEnvelopeSchema, LocalAttestEnvelopeSchema, LocalResumeEnvelopeSchema, ReduceEnvelopeSchema, RespondEnvelopeSchema, ReviewChunkingResolveEnvelopeSchema }
   from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { parseNativeReviewOperationReference } from "../../src/scripts/review-gate/core/review-operation-reference.js";
@@ -36,17 +33,18 @@ import { handleReviewLocalPrepare, handleReviewLocalAttest, handleReviewLocalRes
   handleReviewChunkingResolve, handleReviewRespond, handleReviewLocalCancel, handleReviewResolve }
   from "../../src/handlers/review.js";
 import { fixtureRenameProvenance } from "../helpers/store/suite-tools.js";
+import { projectStandardReviewObligation } from "../../src/scripts/review-gate/policy/standard-review-projection.js";
+import { resolveReviewRouting } from "../../src/scripts/review-gate/policy/routing.js";
 import { localOutcome } from "../fixtures/review-outcome.js";
 import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
 import { randomUUID } from "node:crypto";
-import { canonicalDigest } from "../../src/lib/kernel/index.js";
 import { createReviewLaunch, listReviewLaunches } from "../../src/lib/store/kinds/review/launch/access.js";
 import { recordLocalResultConfirmation } from "../../src/lib/store/kinds/review/launch/local-confirmation.js";
 import { reviewOutcomeLaunchRequestId } from "../../src/lib/store/kinds/review/launch/request-id.js";
 import { readLatestReviewStartingPoint } from "../../src/lib/store/kinds/review/launch/starting-point.js";
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
 
-async function localReviewCheckout(forLaunch = false, maxPasses = 4, legacyBoundary = true) {
+async function localReviewCheckout(forLaunch = false, maxPasses = 4) {
   const h = await createReviewRepositoryHarness();
   onTestFinished(h.cleanup);
   const { cwd, exec } = h.native;
@@ -83,25 +81,12 @@ async function localReviewCheckout(forLaunch = false, maxPasses = 4, legacyBound
   await git("add", ".");
   await git("commit", "-m", "Configure local review");
   const base = await git("rev-parse", "HEAD");
-  if (!legacyBoundary) await git("push", "origin", "main");
+  await git("push", "origin", "main");
   await git("switch", "-c", branch);
   await writeFile(join(cwd, "example.ts"), "export const value = 1;\n");
   await git("commit", "-am", "Implement example");
   await writeWorktreeMarker(cwd, { spawnedByArc: false, spawningIdentity: "andrew", createdAt: "2026-10-20T15:00:00Z",
     createdFor: { kind: "work-unit", name: "example" } });
-  const collected = await collectGitCandidateSubject({ cwd, name: "example", baseBranch: "main", exec,
-    ...(forLaunch ? { baseRevision: base, revision: await git("rev-parse", "HEAD") } : {}) });
-  if (collected.status !== "collected") throw new Error(collected.detail);
-  const attestation = createCandidateAttestation({ workUnit: "example", subject: collected.target.subject,
-    baseRevision: forLaunch ? collected.target.revision : base, attestedBy: "andrew", attestedAt: "2026-10-20T15:00:00Z", verificationEvidenceRef: "test://verified" });
-  if (legacyBoundary) {
-    await h.reference.seedCandidate(primary.reference.owner, { schemaVersion: 1, semanticsVersion: "candidate-attestation/v1",
-      attestation, subject: collected.target.subject, transitions: [], lineageAttestations: [] });
-    await h.reference.seedBoundary(primary.reference.owner, IntegrationBoundaryLocusV2Schema.parse({ schemaVersion: 2,
-      mode: "pre-publication-review", workUnit: "example", candidateId: attestation.candidateId,
-      candidateSubjectDigest: collected.target.subject.subjectDigest, locus: "candidate-review-pending", reservation: null,
-      nextAction: { kind: "run-self-review", command: "self-review", interactionText: "Review the Candidate." } }));
-  }
   const invoke = async (handler: typeof handleReviewLocalPrepare | typeof handleReviewLocalAttest
     | typeof handleReviewLocalResume | typeof handleReviewReduce | typeof handleReviewChunkingResolve | typeof handleReviewRespond
     | typeof handleReviewLocalCancel | typeof handleReviewResolve,
@@ -113,11 +98,11 @@ async function localReviewCheckout(forLaunch = false, maxPasses = 4, legacyBound
     if (expectedExitCodes !== null) expect(exitCodes, output).toEqual(expectedExitCodes);
     return JSON.parse(output) as unknown;
   };
-  return { h, cwd, exec, git, base, projectId, primary, attestation, invoke, subject: collected.target.subject };
+  return { h, cwd, exec, git, base, projectId, primary, invoke };
 }
 
 it.each(["clean", "findings"] as const)("replays a %s result and approved evidence through actual defaults after pruning, rename, and slug reuse on two clones", async outcome => {
-  const { h, cwd, exec, git, projectId, primary, invoke } = await localReviewCheckout(true, 4, false);
+  const { h, cwd, exec, git, projectId, primary, invoke } = await localReviewCheckout(true);
   const generation = primary.reference.owner;
   if (generation.type !== "work-item" || generation.uid === undefined) throw new Error("Expected a design-unit generation");
   const headSha = await git("rev-parse", "HEAD");
@@ -234,17 +219,18 @@ it.each(["clean", "findings"] as const)("replays a %s result and approved eviden
 
 async function launchableLocalReview(maxPasses?: number) {
   const fixture = await localReviewCheckout(true, maxPasses);
-  const { h, cwd, exec, git, base, projectId, primary, attestation, invoke, subject } = fixture;
+  const { h, cwd, exec, git, base, projectId, primary, invoke } = fixture;
   const launch = await fixtureLocalLaunch(fixture, false);
   const { owner } = primary.reference;
+  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a design-unit generation");
   const target = await deriveLocalReviewTarget({ exec, cwd, repositoryId: projectId, baseRef: "main" });
   const outcomes = createReviewOutcomePort(h.reference.store, owner);
   await outcomes.create(ReviewOutcomeSchema.parse(localOutcome({ target, outcome: "terminal-failure",
-    lineage: { kind: "candidate", candidateId: attestation.candidateId } })));
+    lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: owner.uid, headSha: target.headSha } })));
   const request = { schemaVersion: 1, evaluatorIdentity: "independent-reviewer",
     routingFacts: { contentKind: "code-bearing", reviewRisk: "routine", changeDeterminacy: "ordinary",
       ownership: "self", surfaceAuthority: "ordinary" } };
-  return { h, owner, base, git, outcomes, invoke, launch, request, target, subject };
+  return { h, owner, base, git, outcomes, invoke, launch, request, target };
 }
 
 async function fixtureLocalLaunch({ h, git, base, primary, invoke }:
@@ -635,7 +621,7 @@ it("captures an approved fix at count one for the allocator's next pass three", 
 }, 60_000);
 
 it("accepts an exact sparse-pass ceiling reference in the response", async () => {
-  const { h, owner, subject, outcomes, response, source, prepared, invoke } = await launchedFindingsProposal();
+  const { h, owner, outcomes, response, source, prepared, invoke } = await launchedFindingsProposal();
   if (response.state !== "awaiting-approval" || prepared.state !== "ready") throw new Error("Expected a proposal");
   const { proposal } = response.payload;
   const outcome = (await outcomes.read(prepared.payload.operationId))?.value;
@@ -648,7 +634,7 @@ it("accepts an exact sparse-pass ceiling reference in the response", async () =>
   if (facts === undefined) throw new Error("Expected native review facts");
   const ceiling = { target: policyRequest.target, lane: "standard" as const, exhaustedPassCount: 1, nextPass: 3 };
   const grant = await resolveNativeExtraPassJudgment({ facts, repositoryId: outcome.target.repositoryId,
-    subject: { lineage: outcome.lineage, headSha: outcome.target.headSha, subjectDigest: subject.subjectDigest },
+    subject: { lineage: outcome.lineage, headSha: outcome.target.headSha, subjectDigest: outcome.target.targetId },
     policyTarget: policyRequest.target, lane: "standard", completedPasses: 1, nextLogicalPass: 3,
     actor: "andrew", now: "2026-10-20T15:01:00Z", ceilingOverride: ceiling });
   const decisionKey = grant.judgment?.ceilingOverride?.decisionKey;
@@ -813,14 +799,19 @@ it.each(["source", "local-review", "lane-progress"] as const)(
     expect(await listReviewLaunches(h.reference.store, owner)).toEqual([original]);
   }, 60_000);
 
-it("uses the earlier Candidate's launched complete result at the local admission ceiling", async () => {
+it("does not admit a redundant read after a complete result at the local admission ceiling", async () => {
   const { h, owner, base, outcomes, invoke, launch, request, target } = await launchableLocalReview(1);
-  const earlier = ReviewOutcomeSchema.parse(localOutcome({ target, logicalPass: 5,
-    lineage: { kind: "candidate", candidateId: canonicalDigest({ earlier: true }) } }));
+  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a design-unit generation");
+  const { reasons, rubricDigest, retrigger } = projectStandardReviewObligation(resolveReviewRouting({
+    schemaVersion: 1, changeSetState: "known", ...request.routingFacts,
+    assurance: { workContext: "work-unit", workClass: "Light" }, activity: { selfReview: true },
+  }).decision);
+  const earlier = ReviewOutcomeSchema.parse(localOutcome({ target, logicalPass: 5, reasons, rubricDigest, retrigger,
+    lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: owner.uid, headSha: target.headSha } }));
   await outcomes.create(earlier);
   const basis = ReviewChunkingResolveEnvelopeSchema.parse(launch.sizing).payload.launchBasis;
   const requestId = reviewOutcomeLaunchRequestId(earlier);
-  if (basis?.kind !== "singleton" || owner.type !== "work-item" || owner.uid === undefined || requestId === null) {
+  if (basis?.kind !== "singleton" || requestId === null) {
     throw new Error("Expected the complete prior launch binding");
   }
   await createReviewLaunch(h.reference.store, owner, { schemaVersion: 1, id: randomUUID(),
@@ -829,6 +820,6 @@ it("uses the earlier Candidate's launched complete result at the local admission
     codeRead: { kind: "local", orderedRead: null, requestId, logicalPass: earlier.logicalPass, retryGeneration: 0, baseTipSha: base } }, []);
   await recordLocalResultConfirmation(h.reference.store, owner, earlier, earlier.endedAt);
   expect(await invoke(handleReviewLocalPrepare, { ...request, launch }, h.native, [1]))
-    .toMatchObject({ error: { message: expect.stringContaining("approval-required") } });
+    .toMatchObject({ error: { message: expect.stringContaining("pass-complete/none") } });
   expect(await listReviewLaunches(h.reference.store, owner)).toHaveLength(1);
 }, 60_000);

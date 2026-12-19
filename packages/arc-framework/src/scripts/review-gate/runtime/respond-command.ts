@@ -1236,7 +1236,8 @@ function isSingletonSource(source: ResolvedResponseSource): boolean {
 
 function readSourceCandidateLineage(source: ResolvedResponseSource, dependencies: RespondCommandDependencies):
 Promise<CandidateLineageBinding | null> {
-  return isSingletonSource(source) ? Promise.resolve(null) : dependencies.readCandidateLineage(source.target);
+  const headBound = isSingletonSource(source) || (dependencies.stateOffBranch === true && source.errand !== undefined);
+  return headBound ? Promise.resolve(null) : dependencies.readCandidateLineage(source.target);
 }
 
 function requireSingletonResponse(source: ResolvedResponseSource, dependencies: RespondCommandDependencies):

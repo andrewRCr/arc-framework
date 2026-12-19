@@ -8,10 +8,7 @@ import { handleReviewLocalPrepare, handleReviewLocalAttest, handleReviewLocalCan
 import { LocalPrepareEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { bindNativeReviewOperationReference } from "../../src/scripts/review-gate/core/review-operation-reference.js";
-import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidate-subject.js";
-import { createCandidateAttestation } from "../../src/lib/work-unit/candidate-attestation.js";
 import type { OwnerIdentity } from "../../src/lib/store/identity.js";
-import { projectCandidateReviewBoundary } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 
 async function fixture(shared = true) {
@@ -29,21 +26,13 @@ async function fixture(shared = true) {
   await writeFile(join(cwd, "example.ts"), "export const value = 0;\n");
   await git("add", ".");
   await git("commit", "-m", "Configure review");
-  const baseRevision = await git("rev-parse", "HEAD");
+  await git("update-ref", "refs/remotes/origin/main", "main");
   await git("switch", "-c", "topic/opaque");
   await writeFile(join(cwd, "example.ts"), "export const value = 1;\n");
   await git("commit", "-am", "Implement example");
   const primary = await h.reference.seedMeta("example", { owner: "andrew", branch: null, workClass: "Light" }, { kind: "active" }, {
     branches: [{ repository: repositoryId, ref: "topic/opaque", linkedAs: "adopted", excluded: [] }],
   });
-  const collected = await collectGitCandidateSubject({ cwd, name: "example", baseBranch: "main", exec });
-  if (collected.status !== "collected") throw new Error(collected.detail);
-  const attestation = createCandidateAttestation({ workUnit: "example", subject: collected.target.subject, baseRevision,
-    attestedBy: "andrew", attestedAt: "2026-11-01T12:00:00Z", verificationEvidenceRef: "test://verified" });
-  await h.reference.seedCandidate(primary.reference.owner, { schemaVersion: 1, semanticsVersion: "candidate-attestation/v1",
-    attestation, subject: collected.target.subject, transitions: [], lineageAttestations: [] });
-  await h.reference.seedBoundary(primary.reference.owner, projectCandidateReviewBoundary({ workUnit: "example",
-    candidateId: attestation.candidateId, candidateSubjectDigest: collected.target.subject.subjectDigest }, 2));
   await writeWorktreeMarker(cwd, { spawnedByArc: false, spawningIdentity: "andrew", createdAt: "2026-11-01T12:00:00Z",
     createdFor: { kind: "work-unit", name: "example" } });
   const invoke = async (handler: typeof handleReviewLocalPrepare | typeof handleReviewLocalAttest | typeof handleReviewLocalCancel,

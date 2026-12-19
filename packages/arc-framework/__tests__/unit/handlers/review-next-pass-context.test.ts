@@ -1,5 +1,5 @@
 import { boundaryV2Fixture } from "../../fixtures/review-boundary.js";
-/** Ordinary next-look composition retains the selected Candidate history. */
+/** ordinary next-look composition stops at a retired singleton boundary */
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,7 +20,7 @@ import { RepositoryGitCommonStatePublisher } from "../../../src/lib/git-common-s
 import { resolveRepositoryIdentity } from "../../../src/scripts/review-gate/hosts/local/git-common-state.js";
 import { readResolveNextPassContext } from "../../../src/handlers/review-next-pass-context.js";
 
-it("counts an inherited look when replaying a retained Candidate boundary", async ({ onTestFinished }) => {
+it("refuses to count inherited Candidate looks for a singleton with an older boundary", async ({ onTestFinished }) => {
   const older = candidateFixture();
   const harness = createLifecycleHarness();
   const meta = await harness.seedMeta("example", { branch: null }, { kind: "active" }, { branches: [{
@@ -70,12 +70,23 @@ it("counts an inherited look when replaying a retained Candidate boundary", asyn
     store: fixture.harness.store, workItem: fixture.owner, projectId: async () => target.repositoryId,
     operationStore: fixture.fixture.dependencies.operationStore, resultReader: fixture.fixture.resultReader,
     dispositionStore: createReviewEvidencePort(fixture.harness.store, fixture.owner) };
-  expect(await readResolveNextPassContext(input)).toMatchObject({ completePasses: 1, convergence: "converged", responseDue: false });
+  const read = harness.store.read.bind(harness.store);
+  const candidateReads: string[] = [];
+  harness.store.read = request => {
+    if (request.reference.kind === "review/candidate") {
+      candidateReads.push(request.reference.kind);
+      throw new Error("Unexpected Candidate read");
+    }
+    return read(request);
+  };
+  const retired = { remedy: { argv: ["arc", "review", "pre-publication", "example"] } };
+  await expect(readResolveNextPassContext(input)).rejects.toMatchObject(retired);
   const terminalRequest = ReviewPolicyCommandRequestSchema.parse({ ...request,
     attempts: [{ sourceId: "delegated-agent", outcome: "clean", reviewOperationId: producer.producerId }] });
   const unavailable = new ProjectIdentityError({ status: "unavailable", reason: "Project identity record is missing.",
     remedy: { text: "Restore the authoritative project identity." } });
   await expect(readResolveNextPassContext({ ...input, request: terminalRequest,
     projectId: async () => { throw unavailable; } })).rejects.toMatchObject({ failure: unavailable.failure });
-  expect(await readResolveNextPassContext({ ...input, request: terminalRequest })).toMatchObject({ completePasses: 1 });
+  await expect(readResolveNextPassContext({ ...input, request: terminalRequest })).rejects.toMatchObject(retired);
+  expect(candidateReads).toEqual([]);
 });

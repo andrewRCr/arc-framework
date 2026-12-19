@@ -20,15 +20,14 @@ import { resolveReviewInvocation } from "../../src/scripts/review-gate/runtime/i
 import { projectIdentityRecord } from "../../src/lib/store/project-identity.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
 import { resolveReviewPolicy } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
-import { createStandardReviewReservation } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
-import { IntegrationBoundaryLocusV2Schema } from "../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
+import { createSingletonStandardReviewReservation } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
+import { SingletonPublicationBoundarySchema } from "../../src/lib/store/kinds/review/integration-boundary/singleton.js";
+import { deriveReviewReadinessBinding } from "../../src/lib/store/kinds/review/integration-boundary/readiness.js";
 import { withReviewNextPassContext } from "../fixtures/review-next-pass.js";
 import { makeGitExec } from "./integration.js";
 import { setupWorktreeSiblings } from "./multi-clone.js";
 import { runCli, type RunCliResult } from "./run-cli.js";
 import { makeMetaFixture } from "./meta-fixture.js";
-import { createCandidateAttestation, serializeCandidateManagedRecord } from "../../src/lib/work-unit/candidate-attestation.js";
-import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidate-subject.js";
 import { seedStore } from "./store/seed-store.js";
 import { localPrepareRequest } from "./review-protocol.js";
 
@@ -83,7 +82,7 @@ export async function hostedCheckout(history?: History, ceiling = maxPasses, veh
   await git("add", ".");
   await git("commit", "-m", "Configure review");
   const { mergeBase, baseTipSha, headSha, readTarget, olderTarget, ambiguousTip } = await prepareHistory(cwd, exec, git, history);
-  const workItem = vehicle === "singleton" ? await seedHostedSingleton(cwd, exec, headSha, mergeBase)
+  const workItem = vehicle === "singleton" ? await seedHostedSingleton(cwd, headSha)
     : await seedHostedErrand(cwd, vehicle === "awaiting-errand" ? headSha : undefined);
   const target = { repository, pullRequest, headSha };
   const policy = resolveReviewPolicy(withReviewNextPassContext({
@@ -218,7 +217,7 @@ export async function seedHostedErrand(cwd: string, retainedHead?: string) {
   return errand.reference.owner;
 }
 
-export async function seedHostedSingleton(cwd: string, exec: ReturnType<typeof makeGitExec>, headSha: string, mergeBase: string) {
+export async function seedHostedSingleton(cwd: string, headSha: string) {
   const [meta] = await seedStore(cwd, identity, [{
     reference: recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name: slug })),
     content: makeMetaFixture(slug, { owner: identity, branch: null, workClass: "Light",
@@ -231,13 +230,11 @@ export async function seedHostedSingleton(cwd: string, exec: ReturnType<typeof m
   await writeWorktreeMarker(cwd, { spawnedByArc: true, createdFor: { kind: "work-unit", name: slug,
     ...(owner.type === "work-item" && owner.uid !== undefined ? { uid: owner.uid } : {}) },
     spawningIdentity: identity, createdAt: timestamp });
-  const collected = await collectGitCandidateSubject({ cwd, exec, name: slug, baseBranch: "main",
-    baseRevision: mergeBase, revision: headSha });
-  if (collected.status !== "collected") throw new Error(collected.detail);
-  const { subject } = collected.target;
-  const attestation = createCandidateAttestation({ workUnit: slug, subject, baseRevision: headSha,
-    attestedBy: identity, attestedAt: timestamp, verificationEvidenceRef: "verified" });
-  const reservation = createStandardReviewReservation({ candidateId: attestation.candidateId,
+  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a design-unit generation");
+  const readiness = deriveReviewReadinessBinding({ singletonFacts: [], inFlight: [],
+    subjectOwner: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: owner.uid } });
+  if (readiness.status !== "complete") throw new Error(readiness.condition);
+  const reservation = createSingletonStandardReviewReservation({ ownerUid: owner.uid,
     sourceId: "codex-pr", sources: ["codex-pr"], repository, headSha,
     obligation: { obligation: "required", reasons: ["sensitive-change-set"], count: 1, retrigger: "full-final",
       rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest } });
@@ -255,14 +252,10 @@ export async function seedHostedSingleton(cwd: string, exec: ReturnType<typeof m
 
 ### \`[x]\` **1.1 Verification complete**
 ` },
-    { reference: recordReferences["review/candidate"](owner), content: serializeCandidateManagedRecord({
-      schemaVersion: 1, semanticsVersion: "candidate-attestation/v1", subject, attestation, transitions: [], lineageAttestations: [],
-    }) },
-    { reference: recordReferences["review/integration-boundary"](owner), content: canonicalize(IntegrationBoundaryLocusV2Schema.parse({
-      schemaVersion: 2, mode: "integration-boundary", workUnit: slug, candidateId: attestation.candidateId,
-      candidateSubjectDigest: subject.subjectDigest, locus: "hosted-review-pending", reservation,
-      nextAction: { kind: "continue-pre-publication-review", command: `arc review pre-publication ${slug}`,
-        interactionText: "Continue review." },
+    { reference: recordReferences["review/integration-boundary"](owner), content: canonicalize(SingletonPublicationBoundarySchema.parse({
+      schemaVersion: 3, mode: "integration-boundary", workUnit: slug, ownerUid: owner.uid, headSha,
+      locus: "publication-claimed", readinessBinding: readiness.digest, reservation,
+      nextAction: { kind: "continue-publication", command: `git push origin ${branch}`, interactionText: "Continue publication." },
     })) },
   ]);
   return owner;

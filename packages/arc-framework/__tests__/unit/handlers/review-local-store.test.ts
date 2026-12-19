@@ -11,8 +11,8 @@ import { appendFile, mkdir, unlink, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { createProjectIdentityReader } from "../../../src/lib/store/project-identity.js";
 import { resolveWorktreeMarkerPath } from "../../../src/lib/git/worktree-marker.js";
-import { candidateFixture } from "../../helpers/store/tracked-write-fixture.js";
-import { IntegrationBoundaryLocusV2Schema } from "../../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
+import { singletonPendingBoundary } from "../../fixtures/review-boundary.js";
+import { recordReferences } from "../../../src/lib/store/identity.js";
 import { lifecycleSuccess } from "../../helpers/store/lifecycle-harness.js";
 import { expect, it, onTestFinished } from "vitest";
 import { handleReviewLocalPrepare, handleReviewLocalResume, handleReviewLocalAttest, handleReviewLocalCancel, handleReviewReduce, handleReviewRespond } from "../../../src/handlers/review.js";
@@ -59,12 +59,8 @@ async function fixture(project = true, vehicle: "work-unit" | "errand" = "errand
     const primary = await h.seedMeta("example", { owner: "test-user", branch: null }, { kind: "active" }, {
       branches: [{ repository: projectId, ref: branch, linkedAs: "adopted", excluded: [] }],
     });
-    const candidate = candidateFixture();
-    await h.seedCandidate(primary.reference.owner, candidate);
-    await h.seedBoundary(primary.reference.owner, IntegrationBoundaryLocusV2Schema.parse({ schemaVersion: 2,
-      mode: "pre-publication-review", workUnit: "example", candidateId: candidate.attestation.candidateId,
-      candidateSubjectDigest: candidate.subject.subjectDigest, locus: "candidate-review-pending", reservation: null,
-      nextAction: { kind: "run-self-review", command: "self-review", interactionText: "Review the Candidate." } }));
+    const owner = primary.reference.owner;
+    await h.seed(recordReferences["review/integration-boundary"](owner), JSON.stringify(singletonPendingBoundary(owner)));
   }
   const head = "a".repeat(40), base = "b".repeat(40);
   const pins = new Map<string, string>(), materialized = new Set<string>();

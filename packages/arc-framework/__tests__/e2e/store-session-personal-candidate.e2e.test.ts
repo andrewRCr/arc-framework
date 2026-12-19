@@ -1,4 +1,4 @@
-/** Candidate orientation follows the exact persisted record and its conflict authority. */
+/** Singleton orientation keeps using its head when Candidate history changes. */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
@@ -9,6 +9,7 @@ import { codeRefs, competingStoreWriter, expectExit, fixtureStore, markerPath,
   SESSION_COMMAND_TIMEOUT_MS, sessionIdentity, sessionRepo, stored } from "../helpers/store-session-personal-fixture.js";
 import { SessionInitProbeResultSchema } from "../../src/commands/status/schema.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
+import { SingletonPublicationBoundarySchema } from "../../src/lib/store/kinds/review/integration-boundary/singleton.js";
 import { createCandidateAttestation, createCandidateSubjectSnapshot, serializeCandidateManagedRecord } from "../../src/lib/work-unit/candidate-attestation.js";
 
 const args = ["--skip-projection", "status", "--session-init", "--json"];
@@ -22,10 +23,11 @@ function candidate(head: string, attestedBy: string) {
     semanticsVersion: "candidate-attestation/v1", attestation, subject, transitions: [], lineageAttestations: [] }) };
 }
 
-it("ignores checkout Candidate bytes when Store authority is missing or conflicted and resumes after repair", async () => {
+it("orients from a singleton boundary while retained Candidate history is absent, present or conflicted", async () => {
   const root = await sessionRepo();
   const head = await git(root, ["rev-parse", "HEAD"]);
   const branch = "feat/candidate-subject";
+  await git(root, ["update-ref", "refs/remotes/origin/main", head]);
   await git(root, ["switch", "-c", branch]);
   const local = candidate(head, "checkout-author");
   const canonical = candidate(head, "stored-author");
@@ -47,6 +49,17 @@ it("ignores checkout Candidate bytes when Store authority is missing or conflict
   };
   const { name, uid } = seededWorkUnitSubject(meta);
   const bound = { kind: "work-unit", key: name, uid };
+  const boundary = SingletonPublicationBoundarySchema.parse({
+    schemaVersion: 3, mode: "integration-boundary", workUnit: name, ownerUid: uid, headSha: head,
+    locus: "review-pending", readinessBinding: null, reservation: null,
+    nextAction: { kind: "continue-review", command: `arc review pre-publication ${name}`, interactionText: "Resume review." },
+  });
+  stored(await store.write({ action: "put", reference: recordReferences["review/integration-boundary"](meta.reference.owner),
+    content: JSON.stringify(boundary), expected: null, provenance: { verb: "review", lifecycleAction: "edit" } }));
+  const expected = { derivedLocusState: { ok: true, value: { entering: {
+    kind: "selected", row: { kind: "work-unit", subject: bound,
+      context: { sessionType: "prepublication", integrationBoundary: boundary } },
+  } } } };
   const checkCheckout = async (refs: string) => {
     expect(await readFile(candidatePath, "utf8")).toBe(local.content);
     expect(await readFile(markerPath(root))).toEqual(marker);
@@ -56,18 +69,14 @@ it("ignores checkout Candidate bytes when Store authority is missing or conflict
   };
   const initialRefs = await codeRefs(root);
   const absent = stored(await store.version());
-  expect(await orient()).toMatchObject({ derivedLocusState: { ok: true, value: { entering: {
-    kind: "selected", row: { kind: "work-unit", subject: bound, context: { integrationBoundary: null } },
-  } } } });
+  expect(await orient()).toMatchObject(expected);
   expect(await store.read({ reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   expect(stored(await store.version())).toBe(absent);
   await checkCheckout(initialRefs);
 
   const put = { action: "put" as const, reference, provenance: { verb: "attest", lifecycleAction: "attest" } };
   stored(await store.write({ ...put, expected: null, content: canonical.content }));
-  expect(await orient()).toMatchObject({ derivedLocusState: { ok: true, value: { entering: { row: {
-    subject: bound, context: { sessionType: "prepublication", integrationBoundary: { candidateId: canonical.id } },
-  } } } } });
+  expect(await orient()).toMatchObject(expected);
   const winner = stored(await store.read({ reference }));
   expect(winner.content).toBe(canonical.content);
 
@@ -82,19 +91,14 @@ it("ignores checkout Candidate bytes when Store authority is missing or conflict
   const before = stored(await store.version());
   const refs = await codeRefs(root);
 
-  expect(await orient()).toMatchObject({ derivedLocusState: { ok: true, value: { entering: { row: {
-    kind: "unresolved-checkout", subject: bound, context: null,
-    diagnostics: expect.arrayContaining([expect.objectContaining({ message: expect.stringMatching(/Candidate.*unresolved conflicts.*Resolve/iu) })]),
-  } } } } });
+  expect(await orient()).toMatchObject(expected);
   expect(stored(await store.read({ reference }))).toEqual(conflicted);
   expect(stored(await store.version())).toBe(before);
   await checkCheckout(refs);
 
   stored(await store.write({ ...put, expected: conflicted.version, resolves: conflicted.conflicts, content: canonical.content,
     provenance: { verb: "resolve", lifecycleAction: "resolve" } }));
-  expect(await orient()).toMatchObject({ derivedLocusState: { ok: true, value: { entering: { row: {
-    kind: "work-unit", subject: bound, context: { integrationBoundary: { candidateId: canonical.id } },
-  } } } } });
+  expect(await orient()).toMatchObject(expected);
   expect(stored(await store.read({ reference }))).toMatchObject({ reference, conflicts: [], content: canonical.content });
   await checkCheckout(refs);
 }, SESSION_COMMAND_TIMEOUT_MS);

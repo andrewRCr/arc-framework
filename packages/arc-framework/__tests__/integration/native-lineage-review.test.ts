@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
+import { seedPrivateDeliveryPlan } from "../helpers/store/private-delivery-plan.js";
 import { localOutcome, frontlineOutcome, hostedOutcome } from "../fixtures/review-outcome.js";
 import { reviewEvidenceFixture, hostedSettlementFixture } from "../fixtures/review-evidence.js";
 import { localPendingBinding } from "../fixtures/lane-pending-binding.js";
@@ -234,6 +235,7 @@ it("keeps imported Candidate subject identity when its old tracked projections r
 
 it("reads native lane history with a rejection, two completed looks, and one complete pass without changing facts", async () => {
   const f = await fixture("history");
+  await seedPrivateDeliveryPlan(f.cwd, f.native.exec, "example");
   const context = createReviewCompositionContext(f.invocation);
   if (context.family.mode !== "stored") throw new Error("expected native family");
   await recordLaneResponsePerformance(context.family.ports.inFlight, { lane: "standard", repositoryId: f.outcome.target.repositoryId,

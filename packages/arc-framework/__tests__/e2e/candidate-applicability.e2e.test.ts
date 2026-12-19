@@ -10,7 +10,7 @@ import { createRawGitExec, gitExec } from "../../src/lib/io-context.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { writeWorktreeOwnershipMarker } from "../../src/lib/git/worktree-marker.js";
-import { reduceCandidateDurableBaseline } from "../../src/lib/work-unit/candidate-attestation.js";
+import { createCandidateAttestation, reduceCandidateDurableBaseline, serializeCandidateManagedRecord } from "../../src/lib/work-unit/candidate-attestation.js";
 import { readCandidateRecordVersioned } from "../../src/lib/work-unit/candidate-record-store.js";
 import { projectGitCandidateApplicability } from "../../src/lib/work-unit/git-candidate-applicability.js";
 import { collectCandidateSubjectTarget } from "../helpers/candidate-subject.js";
@@ -18,7 +18,7 @@ import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
-import { CandidateManagedRecordV1Schema } from "../../src/lib/work-unit/candidate-attestation.js";
+import { verificationTaskList } from "../fixtures/verification-task.js";
 import {
   cleanupTempDir,
   createTempRepo,
@@ -237,115 +237,55 @@ describe("arc candidate applicability resolve", () => {
 });
 
 describe("arc candidate applicability resolve on the store", () => {
-  it("binds and replays one owned selection, then refuses an unbound carrier and a foreign active owner", async () => {
+  it("refuses a singleton selection and leads to pre-publication without changing its retained Candidate", async () => {
     const root = await createTempRepo("arc-candidate-applicability-store-");
     roots.push(root);
     const initialized = await runArc(["init", "--yes", "--name", "example"], root);
     expect(initialized.exitCode, initialized.stderr || initialized.stdout).toBe(0);
-    await writeFile(join(root, "reviewed.txt"), "base\n", "utf8");
     await git(root, ["add", "-A"]);
     await git(root, ["commit", "-m", "install ARC"]);
-    const localBase = await git(root, ["rev-parse", "main^{commit}"]);
-
+    await git(root, ["remote", "add", "origin", "https://github.com/owner/repo.git"]);
+    await git(root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
     await git(root, ["switch", "-c", "feat/example"]);
+    await writeFile(join(root, "reviewed.txt"), "feature\n", "utf8");
+    await git(root, ["add", "reviewed.txt"]);
+    await git(root, ["commit", "-m", "implement feature"]);
+
+    const priorTarget = await collectCandidateSubjectTarget({ cwd: root, name: "example", baseBranch: "main", exec: gitExec });
+    const attestation = createCandidateAttestation({ workUnit: "example", subject: priorTarget.subject,
+      baseRevision: priorTarget.revision, attestedBy: "test-user", attestedAt: "2026-10-20T12:00:00Z",
+      verificationEvidenceRef: "test://verified" });
     const { meta } = await seedWorkUnit(root, "example", { identity: "test-user", branch: "feat/example", bind: root,
       meta: { owner: "test-user", branch: "feat/example", workClass: "Light", priority: "P2", taskList: "tasks-example.md",
-        lastCompleted: "verification", nextAction: "verification complete" },
-      taskList: "# Task List: Example\n\n- [x] Verification complete\n" });
-    await writeFile(join(root, ".git", "info", "exclude"), ".arc/system/.internal/worktree-marker.json\n", { flag: "a" });
-    await writeFile(join(root, "reviewed.txt"), "feature\n", "utf8");
-    await git(root, ["add", "-A"]);
-    await git(root, ["commit", "-m", "feature implementation"]);
-    const attested = await runArc(["attest", "example", "--json"], root);
-    expect(attested.exitCode, attested.stderr || attested.stdout).toBe(0);
-
-    await git(root, ["switch", "main"]);
-    await writeFile(join(root, "reviewed.txt"), "base moved\n", "utf8");
-    await git(root, ["add", "reviewed.txt"]);
-    await git(root, ["commit", "-m", "move base"]);
-    const currentBase = await git(root, ["rev-parse", "HEAD^{commit}"]);
-    await git(root, ["switch", "feat/example"]);
-    await git(root, ["update-ref", "refs/remotes/origin/main", currentBase]);
-    await git(root, ["branch", "-f", "main", localBase]);
-    await expect(git(root, ["merge", "--no-ff", currentBase, "-m", "merge base"])).rejects.toThrow();
-    await writeFile(join(root, "reviewed.txt"), "base moved and feature\n", "utf8");
-    await git(root, ["add", "reviewed.txt"]);
-    await git(root, ["commit", "--no-edit"]);
-
-    const candidateReference = recordReferences["review/candidate"](meta.reference.owner);
-    const readCandidate = async () => {
-      const stored = await readStoreRecord(root, SlugSchema.parse("test-user"), candidateReference);
-      return { version: stored.version, record: CandidateManagedRecordV1Schema.parse(JSON.parse(stored.content)) };
-    };
-    const versioned = await readCandidate();
-    const baseline = reduceCandidateDurableBaseline(versioned.record);
+        lastCompleted: "verification", nextAction: "verification complete" }, taskList: verificationTaskList("x"),
+      records: [{ kind: "review/candidate", content: serializeCandidateManagedRecord({ schemaVersion: 1,
+        semanticsVersion: "candidate-attestation/v1", subject: priorTarget.subject, attestation,
+        transitions: [], lineageAttestations: [] }) }],
+    });
+    const candidate = recordReferences["review/candidate"](meta.reference.owner);
+    const readCandidate = () => readStoreRecord(root, SlugSchema.parse("test-user"), candidate);
+    const before = await readCandidate();
+    await writeFile(join(root, "reviewed.txt"), "edited feature\n", "utf8");
+    await git(root, ["commit", "-am", "edit reviewed contribution"]);
     const currentTarget = await collectCandidateSubjectTarget({ cwd: root, name: "example", baseBranch: "main", exec: gitExec });
+    const currentBase = await git(root, ["rev-parse", "refs/remotes/origin/main^{commit}"]);
+    const candidateId = attestation.candidateId;
     const decision = await projectGitCandidateApplicability({
-      request: { candidateId: baseline.candidateId, baselineTarget: baseline.target, currentTarget, currentBase },
-      exec: createRawGitExec(root),
-      observeEndpoints: async () => ({
-        candidateHead: await git(root, ["rev-parse", "HEAD^{commit}"]),
-        baseHead: await git(root, ["rev-parse", "refs/remotes/origin/main^{commit}"]),
-      }),
+      request: { candidateId, baselineTarget: priorTarget, currentTarget, currentBase },
+      exec: createRawGitExec(root), observeEndpoints: async () => ({ candidateHead: currentTarget.revision, baseHead: currentBase }),
     });
-    expect(decision.state).toBe("decision-required");
     if (decision.state !== "decision-required") throw new Error("expected a bounded applicability decision");
-    const request = {
-      schemaVersion: 1,
-      expectedRecordVersion: versioned.version,
-      candidateId: baseline.candidateId,
-      priorTarget: baseline.target,
-      currentTarget,
-      currentBase,
-      projectionDigest: decision.projectionDigest,
-      residualDigest: decision.residualDigest,
-      selectedBy: "test-user",
-      choice: "covered",
-    };
-    const resolve = (cwd: string, input: unknown) => runArcWithStdin(
-      ["candidate", "applicability", "resolve", "example", "-"], cwd, `${JSON.stringify(input)}\n`);
-
-    // A checkout on the work unit's branch that no marker binds has no work unit to select.
-    const carrierParent = await mkdtemp(join(tmpdir(), "arc-candidate-carrier-"));
-    const carrier = join(carrierParent, "carrier");
-    await git(root, ["switch", "main"]);
-    await git(root, ["worktree", "add", carrier, "feat/example"]);
-    try {
-      const refusedCarrier = await resolve(carrier, request);
-      expect(refusedCarrier.exitCode).toBe(1);
-      expect(JSON.parse(refusedCarrier.stdout)).toMatchObject({
-        state: "execution-unavailable",
-        nextAction: "stop",
-        reason: "active-work-unit-unavailable",
-      });
-      expect((await readCandidate()).version).toBe(versioned.version);
-    } finally {
-      await git(root, ["worktree", "remove", "--force", carrier]).catch(() => undefined);
-      await cleanupTempDir(carrierParent);
-      await git(root, ["switch", "feat/example"]);
-    }
-
-    const first = await resolve(root, request);
-    expect(first.exitCode, first.stderr || first.stdout).toBe(0);
-    expect(JSON.parse(first.stdout)).toMatchObject({ state: "resolved", nextAction: "continue" });
-    expect(await git(root, ["status", "--porcelain"])).toBe("");
-
-    const replay = await resolve(root, request);
-    expect(replay.exitCode, replay.stderr || replay.stdout).toBe(0);
-    expect(JSON.parse(replay.stdout)).toMatchObject({ state: "exact-replay", nextAction: "continue" });
-    const selected = await readCandidate();
-    expect(selected.record.transitions).toHaveLength(1);
-
-    // The checkout's marker now binds another work unit, which cannot select for this one.
-    await seedWorkUnit(root, "active-owner", { identity: "test-user", bind: root,
-      meta: { owner: "test-user", workClass: "Light", priority: "P2" } });
-    const foreign = await resolve(root, { ...request, expectedRecordVersion: selected.version, selectedBy: "another-reviewer" });
-    expect(foreign.exitCode).toBe(1);
-    expect(JSON.parse(foreign.stdout)).toMatchObject({
-      state: "execution-unavailable",
-      nextAction: "stop",
-      reason: "active-work-unit-mismatch",
-    });
-    expect((await readCandidate()).version).toBe(selected.version);
+    const request = { schemaVersion: 1, expectedRecordVersion: before.version, candidateId, priorTarget, currentTarget, currentBase,
+      projectionDigest: decision.projectionDigest, residualDigest: decision.residualDigest, selectedBy: "test-user", choice: "covered" };
+    const result = await runArcWithStdin(["candidate", "applicability", "resolve", "example", "-"], root, JSON.stringify(request));
+    expect(result.exitCode, result.stderr || result.stdout).toBe(1);
+    const refused = JSON.parse(result.stdout);
+    expect(refused).toMatchObject({ state: "execution-unavailable", detail: expect.stringContaining("takes no coverage choice"),
+      remedy: { argv: ["arc", "review", "pre-publication", "example"] } });
+    const prepared = await runArc(refused.remedy.argv.slice(1), root);
+    expect(prepared.exitCode, prepared.stderr || prepared.stdout).toBe(0);
+    expect(JSON.parse(prepared.stdout)).toMatchObject({ schemaVersion: 3, locus: "review-pending", headSha: currentTarget.revision });
+    expect(await readCandidate()).toEqual(before);
+    expect(await git(root, ["diff", "--cached", "--name-only"])).toBe("");
   }, 60_000);
 });

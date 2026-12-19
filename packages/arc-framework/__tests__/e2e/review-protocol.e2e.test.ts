@@ -1,3 +1,4 @@
+import { installReviewScenarioHost } from "../helpers/review-closure-e2e.js";
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { join } from "node:path";
@@ -14,7 +15,8 @@ import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
-import { removeStoreRecord } from "../helpers/store/seed-store.js";
+import { readStoreRecord, removeStoreRecord, seedStore } from "../helpers/store/seed-store.js";
+import { boundaryV2Fixture } from "../fixtures/review-boundary.js";
 
 import {
   cleanupTempDir,
@@ -133,6 +135,27 @@ describe("built review protocol", () => {
   it("distinguishes the singleton status route from a missing boundary record", async () => {
     const root = await fixture();
     const command = ["review", "status", "--work-unit", "review-protocol"];
+    const identity = SlugSchema.parse("test-user");
+    const primary = await readStoreRecord(root, identity, recordReferences["work-item/meta"](
+      OwnerIdentitySchema.parse({ type: "work-item", name: "review-protocol" })));
+    const reference = recordReferences["review/integration-boundary"](primary.reference.owner);
+    await seedStore(root, identity, [{ reference, content: JSON.stringify({ ...boundaryV2Fixture(), workUnit: "review-protocol" }) }]);
+    const older = await runArc(command, root);
+    expect(older.exitCode).toBe(1);
+    const refusal = JSON.parse(older.stdout) as { remedy: { argv: string[] } };
+    const remedy = ["arc", "review", "pre-publication", "review-protocol"];
+    expect(refusal).toMatchObject({ detail: expect.stringContaining("has an older publication boundary"),
+      remedy: { argv: remedy } });
+    const origin = join(root, ".git", "review-base.git"), repository = "owner/repo";
+    const url = `https://github.com/${repository}.git`;
+    const host = await installReviewScenarioHost({ directory: join(root, ".git", "scenario-host"),
+      origin, repository, branch: "feat/review-protocol", pull: 42 });
+    await git(root, ["remote", "add", "origin", url]);
+    await git(root, ["config", `url.${origin}.insteadOf`, url]);
+    await git(root, ["fetch", "origin", "main"]);
+    const prepared = await runArc(refusal.remedy.argv.slice(1), root, { env: host.env });
+    expect(prepared.exitCode, prepared.stdout + prepared.stderr).toBe(0);
+    expect(JSON.parse(prepared.stdout)).toMatchObject({ schemaVersion: 3, locus: "review-pending" });
 
     const result = await runArc(command, root);
 
@@ -145,8 +168,7 @@ describe("built review protocol", () => {
       remedy: { argv: ["arc", "review", "status", "--help"] },
     });
 
-    await removeStoreRecord(root, SlugSchema.parse("test-user"), recordReferences["review/integration-boundary"](
-      OwnerIdentitySchema.parse({ type: "work-item", name: "review-protocol" })));
+    await removeStoreRecord(root, identity, reference);
     const missing = await runArc(command, root);
     expect(missing.exitCode).toBe(1);
     expect(JSON.parse(missing.stdout)).toMatchObject({

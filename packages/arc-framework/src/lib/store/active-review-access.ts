@@ -11,7 +11,8 @@ import type { OwnerIdentity } from "./identity.js";
 import { selectWorkBranchLink, workBranchName } from "./lifecycle-branch.js";
 import { identifyWorkUnitArtifactPath } from "../layout/index.js";
 import { readCheckoutLayoutContext } from "./checkout-layout.js";
-import { isOffBranchStoreRefusal } from "./refusal-error.js";
+import { readConfigSettings } from "../config/status-reader.js";
+import { olderSingletonBoundary, readSingletonPublicationOwner } from "../../scripts/review-gate/runtime/singleton-publication.js";
 
 /** Native content and exact generation retained beside the public candidate fields. */
 interface ActiveReviewSubject {
@@ -35,25 +36,34 @@ export function createActiveReviewAccess(input: ReviewInvocationInput): ActiveRe
     if (slug === undefined) throw new Error(`Cannot identify ${candidate.filename}`);
     const primary = unwrapReviewRecordResult(invocation.store, await readWorkUnit(invocation.store, slug, owner));
     const selected = primary.reference.owner;
+    const branch = candidate.state === "Integrating" ? await readIntegrationBranch(invocation, primary) : candidate.branch;
     const candidateAuthorityRequired = candidate.state === "Integrating"
       || (candidate.state === "Active" && candidate.currentWorkflow === "prepare-work-unit");
     const boundary = candidate.state === "Active" || candidate.state === "Integrating"
-      ? await readStoredSubmissionBoundary(input.cwd, selected.name, { store: invocation.store, owner: selected }).catch((error: unknown) => {
-        if (isOffBranchStoreRefusal(error) && error.refusal.class === "recoverable") return null;
-        throw error;
-      }) : null;
-    const record = candidateAuthorityRequired && boundary?.schemaVersion !== 3
+      ? await readStoredSubmissionBoundary(input.cwd, selected.name, { store: invocation.store, owner: selected }) : null;
+    const singleton = await usesSingletonReview({ ...input, ...invocation, workItem: selected }, selected.name, boundary,
+      candidateAuthorityRequired);
+    const useCandidate = candidateAuthorityRequired && !singleton;
+    const record = useCandidate
       ? await readCandidateRecord(input.cwd, selected.name, { store: invocation.store, owner: selected }) : null;
-    let branch = candidate.branch;
-    if (candidate.state === "Integrating") {
-      const linked = selectWorkBranchLink(primary, { repository: await invocation.projectId() });
-      if (linked.kind !== "linked") {
-        throw new ReviewOwnerSelectionError("corrupt-state", linked.kind === "ambiguous" ? linked.reason
-          : "The design unit has no work-branch link.", { text: "Repair the design unit's branch links, then retry." });
-      }
-      branch = workBranchName(linked.link.ref);
-    }
     return { candidate: { ...candidate, branch, candidateId: record?.attestation.candidateId ?? null,
       ...(boundary?.schemaVersion === 3 ? { integrationBoundary: boundary } : {}) }, record, owner: selected };
   } };
+}
+
+async function usesSingletonReview(input: ReviewInvocationInput & ReviewInvocationContext, name: string,
+  boundary: Awaited<ReturnType<typeof readStoredSubmissionBoundary>>, reviewRequired: boolean): Promise<boolean> {
+  if (boundary?.schemaVersion === 3) return true;
+  if (boundary === null && !reviewRequired) return false;
+  const { settings } = await readConfigSettings(input.cwd);
+  if (await readSingletonPublicationOwner(input, name, settings["branch.base"]) === null) return false;
+  if (boundary !== null) throw olderSingletonBoundary(name);
+  return true;
+}
+
+async function readIntegrationBranch(input: ReviewInvocationContext, primary: Parameters<typeof selectWorkBranchLink>[0]): Promise<string> {
+  const linked = selectWorkBranchLink(primary, { repository: await input.projectId() });
+  if (linked.kind === "linked") return workBranchName(linked.link.ref);
+  throw new ReviewOwnerSelectionError("corrupt-state", linked.kind === "ambiguous" ? linked.reason
+    : "The design unit has no work-branch link.", { text: "Repair the design unit's branch links, then retry." });
 }

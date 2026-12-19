@@ -38,6 +38,8 @@ import {
 } from "../work-unit/candidate-effective-target.js";
 import { resolveCandidateRecordRelativePath } from "../store/kinds/review/paths.js";
 import { readStoredSubmissionBoundary } from "../store/kinds/review/integration-boundary/access.js";
+import { olderSingletonBoundary } from "../../scripts/review-gate/runtime/singleton-publication.js";
+import { nativeRefusalText } from "../store/native-refusal.js";
 import { isOffBranchStoreRefusal } from "../store/refusal-error.js";
 import { FrontlineReviewWorkError } from "../store/kinds/review/stored-frontline.js";
 import {
@@ -66,6 +68,7 @@ export interface SubjectMetaIO {
   pathExists(path: string): Promise<boolean>;
   realpath(path: string): Promise<string>;
   lstat(path: string): Promise<{ isSymbolicLink(): boolean }>;
+  hasSingletonReviewAuthority?(cwd: string, owner: OwnerIdentity): Promise<boolean>;
   projectCandidateTarget: CandidateTargetProjector;
   readPendingCandidateReviewFixAuthority(input: {
     cwd: string;
@@ -200,9 +203,14 @@ export async function projectCheckoutSubjectMeta(options: {
   const storedBoundary = candidateStore !== null && options.workUnit !== undefined && (record.state === "Active" || record.state === "Integrating")
     ? await observeSubjectBoundary(options) : undefined;
   const singletonBoundary = storedBoundary?.boundary?.schemaVersion === 3 ? storedBoundary.boundary : null;
+  const singletonWithoutBoundary = candidateAuthorityRequired && storedBoundary?.boundary === null
+    && storedBoundary.warning === undefined && options.workUnit !== undefined
+    && await options.io.hasSingletonReviewAuthority?.(options.cwd, options.workUnit.record.reference.owner) === true;
+  if (singletonWithoutBoundary) candidateId = null;
   // Off the branch the Candidate record alone carries Candidate authority, so a work unit holding none has no Candidate.
   let storedCandidate: { path: string; content: string } | null = null;
-  if (singletonBoundary === null && storedBoundary?.warning === undefined && candidateStore !== null && candidateAuthorityRequired) {
+  if (singletonBoundary === null && !singletonWithoutBoundary && storedBoundary?.warning === undefined
+    && candidateStore !== null && candidateAuthorityRequired) {
     try {
       if (options.workUnit === undefined) throw new Error("The design-unit authority for this Candidate is unavailable."
         + " Re-read the design unit through the Store, then retry.");
@@ -305,8 +313,11 @@ export async function projectCheckoutSubjectMeta(options: {
   const inferredSessionType = options.metaRoot.kind === "completed" || options.workUnit?.record.placement?.kind === "completed"
     ? "integration"
     : inferSessionType(record.state, taskListPath, record.branch);
+  const executingReopenedTask = singletonBoundary?.locus === "review-pending" && record.state === "Active"
+    && record.currentWorkflow === "process-task-loop"
+    && singletonBoundary.nextAction.command === `arc review pre-publication ${options.subjectKey}`;
   const { boundary: integrationBoundary, warning: integrationBoundaryWarning } = singletonBoundary !== null || storedBoundary?.warning !== undefined
-    ? { boundary: singletonBoundary, warning: storedBoundary?.warning } : await projectSubjectBoundary(options, {
+    ? { boundary: executingReopenedTask ? null : singletonBoundary, warning: storedBoundary?.warning } : await projectSubjectBoundary(options, {
     state: record.state, branch: record.branch, candidateId, candidateSubjectDigest,
     requireExactDurableBoundary, pendingCandidateFix, storedBoundary,
   });
@@ -540,7 +551,13 @@ async function readHeldSubmissionBoundary(options: Pick<Parameters<typeof projec
 async function observeSubjectBoundary(options: Parameters<typeof projectCheckoutSubjectMeta>[0]):
 Promise<{ boundary: StoredReviewIntegrationBoundary | null; warning?: string }> {
   try {
-    return { boundary: await readHeldSubmissionBoundary(options) };
+    const boundary = await readHeldSubmissionBoundary(options);
+    if (options.store?.capabilities.stateOffBranch === true && boundary !== null && boundary.schemaVersion !== 3
+      && options.workUnit !== undefined
+      && await options.io.hasSingletonReviewAuthority?.(options.cwd, options.workUnit.record.reference.owner) === true) {
+      return { boundary, warning: nativeRefusalText(olderSingletonBoundary(options.subjectKey)) ?? undefined };
+    }
+    return { boundary };
   } catch (error) {
     if (options.allowUnavailableBoundary !== true || !isOffBranchStoreRefusal(error)
       || error.refusal.class !== "recoverable") throw error;

@@ -65,7 +65,7 @@ beforeEach(async () => {
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
 const head = "a".repeat(40), base = "b".repeat(40), branch = "chore/repair";
 
-async function fixture(workUnit = false, findings = false, threaded = false, singletonBoundary = false) {
+async function fixture(workUnit = false, findings = false, threaded = false, olderBoundary = false) {
   const h = createReviewHarness();
   const projectRecord = await h.seedProject(projectId);
   const record = TransientIdentityRecordSchema.parse({ version: 3, kind: "errand", purpose: "errand", slug: "repair",
@@ -121,7 +121,7 @@ async function fixture(workUnit = false, findings = false, threaded = false, sin
     maxPasses: 2, attempts: [], errandVehicle: true, invocation: { mode: "force", sourceId: "codex-pr" } });
   const policy = resolveReviewPolicy(policyRequest);
   if (policy.state !== "ready" || policy.nextAction !== "hosted-request") throw new Error(JSON.stringify(policy));
-  if (workUnit && singletonBoundary) {
+  if (workUnit && !olderBoundary) {
     const owner = primary.reference.owner;
     if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a design-unit generation");
     const readiness = deriveReviewReadinessBinding({ singletonFacts: [], inFlight: [],
@@ -232,8 +232,20 @@ Reclassify the changed target before continuing.`,
 }
 
 
-it("continues a hosted request using the exact native await input emitted by pre-publication", async () => {
+it("directs an older singleton hosted request to pre-publication before dispatch", async () => {
   const h = await fixture(true, false, false, true);
+  const read = h.store.read.bind(h.store);
+  h.store.read = input => {
+    if (input.reference.kind === "review/candidate") throw new Error("Unexpected Candidate read");
+    return read(input);
+  };
+  expect(await h.run()).toMatchObject({ error: { code: "invalid-input" },
+    remedy: { argv: ["arc", "review", "pre-publication", "example"] } });
+  expect(h.dispatchedRequests()).toBe(0);
+});
+
+it("continues a hosted request using the exact native await input emitted by pre-publication", async () => {
+  const h = await fixture(true);
   const requested = HostedRequestResultSchema.parse(await h.run());
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
   await seedHostedReviewLaunch(h.store, h.primary.reference.owner, requested.handle.admission, "2026-10-19T12:00:00Z");

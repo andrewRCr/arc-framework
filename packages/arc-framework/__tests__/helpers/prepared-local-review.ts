@@ -49,8 +49,6 @@ export async function prepareReviewRoot(options: { omitClearScript?: boolean } =
     if (options.omitClearScript) await rm(join(author, reviewHookPath, "clear-codex-recovery-pending.mjs"));
     await writeFile(join(author, "reviewed.txt"), "reviewed change\n");
     await commitAll(author, "add reviewed change");
-    const candidate = await runArcNoTty(["attest", workUnit, "--json"], author);
-    expect(candidate.exitCode, candidate.stderr || candidate.stdout).toBe(0);
     const prepared = await runArcWithStdin(["review", "local", "prepare", "-"], author, JSON.stringify(prepareRequest));
     expect(prepared.exitCode, prepared.stderr || prepared.stdout).toBe(0);
     const envelope = JSON.parse(prepared.stdout) as { state: string; payload: PreparedReview };

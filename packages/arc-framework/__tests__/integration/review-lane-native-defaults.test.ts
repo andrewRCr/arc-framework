@@ -4,12 +4,9 @@ import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { writeWorktreeMarker, resolveWorktreeMarkerPath } from "../../src/lib/git/worktree-marker.js";
-import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidate-subject.js";
-import { createCandidateAttestation } from "../../src/lib/work-unit/candidate-attestation.js";
 import { TransientIdentityRecordSchema } from "../../src/lib/errand/identity-record.js";
 import { createProjectIdentityReader } from "../../src/lib/store/project-identity.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
-import { IntegrationBoundaryLocusV2Schema } from "../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
 import { handleReviewLaneRead } from "../../src/handlers/review.js";
 
 it.each(["work-unit", "errand"] as const)("reads a native %s through the default handler after identity and vehicle repair", async vehicle => {
@@ -23,7 +20,7 @@ it.each(["work-unit", "errand"] as const)("reads a native %s through the default
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/\n");
   await git("add", ".");
   await git("commit", "-m", "Configure lane reads");
-  const base = await git("rev-parse", "HEAD");
+  await git("update-ref", "refs/remotes/origin/main", "main");
   const branch = vehicle === "errand" ? "chore/repair" : "topic/opaque";
   await git("switch", "-c", branch);
   await writeFile(join(cwd, "example.ts"), "export const value = true;\n");
@@ -41,19 +38,9 @@ it.each(["work-unit", "errand"] as const)("reads a native %s through the default
     if (record.kind !== "errand") throw new Error("Expected Errand");
     await h.reference.seedErrand(record);
   } else {
-    const primary = await h.reference.seedMeta("example", { owner: "andrew", branch: null }, { kind: "active" }, {
+    await h.reference.seedMeta("example", { owner: "andrew", branch: null }, { kind: "active" }, {
       branches: [{ repository: projectId, ref: branch, linkedAs: "adopted", excluded: [] }],
     });
-    const collected = await collectGitCandidateSubject({ cwd, name: "example", baseBranch: "main", exec });
-    if (collected.status !== "collected") throw new Error(collected.detail);
-    const attestation = createCandidateAttestation({ workUnit: "example", subject: collected.target.subject,
-      baseRevision: base, attestedBy: "andrew", attestedAt: marker.createdAt, verificationEvidenceRef: "test://verified" });
-    await h.reference.seedCandidate(primary.reference.owner, { schemaVersion: 1, semanticsVersion: "candidate-attestation/v1",
-      attestation, subject: collected.target.subject, transitions: [], lineageAttestations: [] });
-    await h.reference.seedBoundary(primary.reference.owner, IntegrationBoundaryLocusV2Schema.parse({ schemaVersion: 2,
-      mode: "pre-publication-review", workUnit: "example", candidateId: attestation.candidateId,
-      candidateSubjectDigest: collected.target.subject.subjectDigest, locus: "candidate-review-pending", reservation: null,
-      nextAction: { kind: "run-self-review", command: "self-review", interactionText: "Review the Candidate." } }));
   }
   const request = { schemaVersion: 1 };
   const run = async () => {
@@ -70,7 +57,7 @@ it.each(["work-unit", "errand"] as const)("reads a native %s through the default
   await h.reference.seedProject(projectId);
   const version = lifecycleSuccess(await h.reference.store.version());
   const expected = { state: "ready", payload: { lineage: vehicle === "errand"
-    ? { kind: "head-bound", vehicleIdentity: claimId } : { kind: "candidate" }, facts: { completePasses: 0 } } };
+    ? { kind: "head-bound", vehicleIdentity: claimId } : { kind: "head-bound", vehicleKind: "singleton" }, facts: { completePasses: 0 } } };
   expect(await run()).toMatchObject(expected);
   await unlink(resolveWorktreeMarkerPath(cwd));
   if (vehicle === "work-unit") await git("switch", "-c", "topic/unlinked");

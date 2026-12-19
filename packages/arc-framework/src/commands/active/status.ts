@@ -384,8 +384,9 @@ async function projectCandidateIntegrationBoundary(
   readPendingCandidateFix: CandidateReviewFixAuthorityReader,
   authority: { access: ReturnType<typeof createActiveReviewAccess>; owner?: OwnerIdentity; unavailable?: Set<string> },
 ): Promise<MetaFileCandidate> {
-  const selected = await authority.access.readSubject(candidate, authority.owner).catch((error: unknown) => {
-    warnings.push(`Candidate authority for ${candidate.filename} is unavailable: ${error instanceof Error ? error.message : String(error)}`);
+  const selected = await authority.access.readSubject(candidate, authority.owner).catch(async (error: unknown) => {
+    const { nativeRefusalText } = await import("../../lib/store/native-refusal.js");
+    warnings.push(nativeRefusalText(error) ?? `Candidate authority for ${candidate.filename} is unavailable: ${error instanceof Error ? error.message : String(error)}`);
     if (requiresCandidateAuthority(candidate)) authority.unavailable?.add(candidate.path);
     return null;
   });

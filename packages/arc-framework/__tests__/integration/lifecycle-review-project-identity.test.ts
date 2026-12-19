@@ -2,25 +2,29 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { seedPrivateDeliveryPlan } from "../helpers/store/private-delivery-plan.js";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { createUserIOContext } from "../../src/lib/io-context.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { readCandidateRecordVersioned } from "../../src/lib/store/kinds/review/candidate/access.js";
-import { readSubmissionBoundaryVersioned, writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
+import { readStoredSubmissionBoundaryVersioned, writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { AttestResultSchema } from "../../src/lib/work-unit/verbs/attest.js";
 import { AttestCommandInputSchema, attestCandidateWithReviewBoundary, publishCandidateWithReviewBoundary } from "../../src/handlers/lifecycle-delivery-review.js";
 import { PublishCommandInputSchema } from "../../src/handlers/lifecycle.js";
-import { createStandardReviewReservation, projectPublicationBoundary } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
+import { createSingletonStandardReviewReservation } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { createHostedHandleFixture } from "../fixtures/hosted-review.js";
-import { handleReviewLocalPrepare, handleReviewLocalAttest } from "../../src/handlers/review.js";
+import { handleReviewLocalPrepare, handleReviewLocalAttest, handleReviewPrePublication } from "../../src/handlers/review.js";
 import { LocalPrepareEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { localReviewResult } from "../helpers/in-process-review.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import type { Store } from "../../src/lib/store/index.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
+import { singletonPendingBoundary } from "../fixtures/review-boundary.js";
+import { SingletonPublicationBoundarySchema } from "../../src/lib/store/kinds/review/integration-boundary/singleton.js";
+import { singletonReadinessFixture } from "../helpers/store/publication-fixture.js";
+import { verificationTaskList } from "../fixtures/verification-task.js";
 import { writeMetaState } from "../../src/lib/store/kinds/meta/writers.js";
-import { lackingEndedHistory } from "../helpers/store/ended-history.js";
 import { testProvenance } from "../helpers/store/suite-tools.js";
 
 import { inFlightFrontlineLane } from "../fixtures/stored-frontline/operations.js";
@@ -31,7 +35,7 @@ import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-stat
 
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
 afterEach(() => { vi.restoreAllMocks(); process.exitCode = 0; });
-async function fixture(lifecycle: "Active" | "Integrating" = "Active") {
+async function checkout(lifecycle: "Active" | "Integrating" = "Active") {
   const h = await createReviewRepositoryHarness();
   onTestFinished(h.cleanup);
   const { cwd, exec } = h.native;
@@ -41,6 +45,7 @@ async function fixture(lifecycle: "Active" | "Integrating" = "Active") {
   await exec("git", ["config", "arc.identity", "test-user"], { cwd });
   await exec("git", ["add", "."], { cwd });
   await exec("git", ["commit", "-m", "Configure lifecycle fixture"], { cwd });
+  await exec("git", ["update-ref", "refs/remotes/origin/main", "HEAD"], { cwd });
   const branch = "topic/opaque";
   await exec("git", ["switch", "-c", branch], { cwd });
   await writeFile(join(cwd, "example.ts"), "export const example = true;\n");
@@ -50,25 +55,31 @@ async function fixture(lifecycle: "Active" | "Integrating" = "Active") {
     taskList: "tasks-example.md", currentWorkflow: lifecycle === "Active" ? "process-task-loop" : "integrate-work-unit" },
   { kind: "active" }, { branches: [{ repository: projectId, ref: branch, linkedAs: "adopted", excluded: [] }] });
   await h.reference.seed(recordReferences["work-item/task-list"](primary.reference.owner),
-    "# Task List: example\n\n## **Phase 1:** Build\n\n### `[x]` **1.1 Build**\n");
+    verificationTaskList("x"));
   const io = createUserIOContext(); io.exec = exec;
   const base = { cwd, identity: "test-user", io, store: h.reference.store };
   const output: string[] = [];
   vi.spyOn(process.stdout, "write").mockImplementation(chunk => { output.push(String(chunk)); return true; });
-  const attest = async (newRoot = false, store: Store = h.reference.store) => {
+  const attest = async (newRoot = false, store: Store = h.reference.store, exact = false) => {
     output.length = 0;
-    await attestCandidateWithReviewBoundary({ ...base, store }, AttestCommandInputSchema.parse({ name: "example", json: true, newRoot }));
+    await attestCandidateWithReviewBoundary({ ...base, store, ...(exact ? { workItem: primary.reference.owner } : {}) }, AttestCommandInputSchema.parse({ name: "example", json: true, newRoot }));
     return JSON.parse(output.join("")) as unknown;
   };
-  await attestCandidateWithReviewBoundary({ ...base, workItem: primary.reference.owner },
-    AttestCommandInputSchema.parse({ name: "example", json: true }));
-  const initial = AttestResultSchema.parse(JSON.parse(output.join("")));
-  if (initial.status !== "attested") throw new Error(`Expected initial attestation: ${JSON.stringify(initial)}`);
-  return { ...h, cwd, exec, primary, initial, branch, attest, publish: async () => {
+  return { ...h, cwd, exec, primary, branch, attest, publish: async () => {
     output.length = 0;
     await publishCandidateWithReviewBoundary(base, "example", PublishCommandInputSchema.parse({ slug: "example", json: true }));
     return JSON.parse(output.join("")) as unknown;
   } };
+}
+
+async function fixture() {
+  const h = await checkout();
+  await seedPrivateDeliveryPlan(h.cwd, h.exec, "example");
+  const result = await h.attest(false, h.reference.store, true);
+  expect(result).toMatchObject({ status: "attested" });
+  const initial = AttestResultSchema.parse(result);
+  if (initial.status !== "attested") throw new Error("Expected initial attestation");
+  return { ...h, initial };
 }
 
 it("refuses re-root with the project port's remedy and attests the corrected native invocation", async () => {
@@ -86,36 +97,39 @@ it("refuses re-root with the project port's remedy and attests the corrected nat
   expect(saved.record?.attestation.supersedes).toBe(h.initial.locus.candidateId);
 }, 30_000);
 
-async function seedHostedBoundary(h: Awaited<ReturnType<typeof fixture>>) {
+async function seedHostedBoundary(h: Awaited<ReturnType<typeof checkout>>) {
+  const { owner } = h.primary.reference, store = h.reference.store;
   const head = (await h.exec("git", ["rev-parse", "HEAD"], { cwd: h.cwd })).stdout.trim();
+  const pending = singletonPendingBoundary(owner, head);
   const handle = createHostedHandleFixture({ repositoryId: projectId,
-    target: { repository: "owner/repo", pullRequest: 42, headSha: head },
-    lineage: { kind: "candidate", candidateId: h.initial.locus.candidateId } });
+    target: { repository: "owner/repo", pullRequest: 42, headSha: head } });
   const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = handle.admission.requirement;
-  const reservation = createStandardReviewReservation({ candidateId: h.initial.locus.candidateId, sourceId: "codex-pr",
+  const reservation = createSingletonStandardReviewReservation({ ownerUid: pending.ownerUid, sourceId: "codex-pr", sources: ["codex-pr"],
     repository: "owner/repo", headSha: head, obligation: { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } });
-  const snapshot = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.reference.store, owner: h.primary.reference.owner });
-  const boundary = projectPublicationBoundary({ workUnit: "example", branch: h.branch,
-    candidateId: h.initial.locus.candidateId, candidateSubjectDigest: h.initial.locus.candidateSubjectDigest,
-    reservation, terminus: null, readinessBinding: null, changeRequest: { repository: "owner/repo", pullRequest: 42 } }, 2);
-  await writeSubmissionBoundary(h.cwd, boundary, snapshot.version, { store: h.reference.store, owner: h.primary.reference.owner });
+  const readinessBinding = await singletonReadinessFixture({ ...h.native, store, owner, repositoryId: projectId });
+  const boundary = SingletonPublicationBoundarySchema.parse({ ...pending, locus: "publication-claimed", reservation,
+    readinessBinding, nextAction: { kind: "continue-publication", command: `git push -u origin ${h.branch}`,
+      interactionText: "Push the published head and open or resume its change request." } });
+  await writeSubmissionBoundary(h.cwd, boundary, null, { store, owner });
   return boundary;
 }
 
 it("repairs publication identity and retains an unchanged native hosted boundary without projected files", async () => {
-  const h = await fixture("Integrating"), boundary = await seedHostedBoundary(h);
-  const before = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.reference.store, owner: h.primary.reference.owner });
+  const h = await checkout("Integrating"), boundary = await seedHostedBoundary(h);
+  const before = await readStoredSubmissionBoundaryVersioned(h.cwd, "example", { store: h.reference.store, owner: h.primary.reference.owner });
   await expect(h.publish()).resolves.toMatchObject({ status: "rejected",
     remedy: { text: expect.stringContaining("Restore the project's unique, valid identity record") } });
+  const readBoundary = () => readStoredSubmissionBoundaryVersioned(h.cwd, "example", { store: h.reference.store, owner: h.primary.reference.owner });
+  expect(await readBoundary()).toEqual(before);
   await h.reference.seedProject(projectId);
   expect(await h.publish()).toMatchObject({ status: "unchanged", boundary });
-  expect(await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.reference.store, owner: h.primary.reference.owner })).toEqual(before);
+  expect((await readBoundary()).boundary).toEqual(before.boundary);
   expect((await h.exec("git", ["status", "--porcelain"], { cwd: h.cwd })).stdout.trim()).toBe("");
 }, 30_000);
 
-it.each(["review/candidate", "review/integration-boundary"] as const)(
-  "refuses publication through its typed refusal when the %s read refuses, and publishes once repaired", async kind => {
-    const h = await fixture("Integrating"), boundary = await seedHostedBoundary(h);
+it("refuses publication through its typed boundary read refusal and publishes once repaired", async () => {
+    const kind = "review/integration-boundary";
+    const h = await checkout("Integrating"), boundary = await seedHostedBoundary(h);
     await h.reference.seedProject(projectId);
     // A ref read whose record objects are missing refuses in this shape, naming the record and no command.
     const refusal = { code: "state-unresolvable" as const, class: "recoverable" as const, historyRefs: [],
@@ -201,8 +215,8 @@ it("names the native Candidate version during live-review recovery and re-roots 
   } finally { process.chdir(originalCwd); }
 }, 30_000);
 
-it("re-roots a Shipped work unit and prepares its review after pulling the history this clone lacks", async () => {
-  const h = await fixture(), originalCwd = process.cwd();
+it("runs pre-publication and prepares a fresh review for a Shipped singleton", async () => {
+  const h = await checkout(), originalCwd = process.cwd();
   await h.reference.seedProject(projectId);
   const live = lifecycleSuccess(await h.reference.store.read({ reference: h.primary.reference }));
   lifecycleSuccess(await h.reference.store.write({ ...recordPut(live, { content: writeMetaState(live.content, "Shipped"),
@@ -210,9 +224,18 @@ it("re-roots a Shipped work unit and prepares its review after pulling the histo
   provenance: { verb: "archive", lifecycleAction: "archive" } }));
   await writeFile(join(h.cwd, "example.ts"), "export const example = false;\n");
   await h.exec("git", ["commit", "-am", "Correct example"], { cwd: h.cwd });
-  const lacking = () => lackingEndedHistory(h.reference.store, h.primary.reference.owner);
-  const rooted = await h.attest(true, lacking());
-  expect(rooted, JSON.stringify(rooted)).toMatchObject({ status: "attested", operation: "re-root" });
+  const host = "https://github.com/owner/repo.git";
+  await h.exec("git", ["config", `url.${h.origin}.insteadOf`, host], { cwd: h.cwd });
+  await h.exec("git", ["remote", "set-url", "origin", host], { cwd: h.cwd });
+  const exec: typeof h.exec = (command, args, options) => command === "gh"
+    ? Promise.resolve({ stdout: args[0] === "pr" ? "[]" : '{"nameWithOwner":"owner/repo"}', stderr: "" })
+    : h.exec(command, args, options);
+  const invocation = { ...h.native, exec, workItem: h.primary.reference.owner };
+  let publication = "";
+  await handleReviewPrePublication("example", {}, { resolveRoot: () => h.cwd, readText: async () => "{}",
+    write: text => { publication += text; }, setExitCode: () => {} }, undefined,
+  invocation);
+  expect(JSON.parse(publication), publication).toMatchObject({ schemaVersion: 3, locus: "review-pending" });
   let output = "";
   const request = { schemaVersion: 1, evaluatorIdentity: "independent-reviewer", routingFacts: { contentKind: "code-bearing",
     reviewRisk: "routine", changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary" },
@@ -220,7 +243,7 @@ it("re-roots a Shipped work unit and prepares its review after pulling the histo
   try {
     process.chdir(h.cwd);
     await handleReviewLocalPrepare("-", { resolveRoot: () => h.cwd, readText: async () => JSON.stringify(request),
-      write: (text: string) => { output += text; }, setExitCode: () => {} }, undefined, { store: lacking() });
+      write: (text: string) => { output += text; }, setExitCode: () => {} }, undefined, invocation);
   } finally { process.chdir(originalCwd); }
   expect(LocalPrepareEnvelopeSchema.parse(JSON.parse(output)), output).toHaveProperty("state", "ready");
 }, 30_000);

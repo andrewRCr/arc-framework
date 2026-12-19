@@ -2,6 +2,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { seedPrivateDeliveryPlan } from "../helpers/store/private-delivery-plan.js";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { recordKey } from "../helpers/store/model.js";
@@ -16,6 +17,7 @@ import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { resolveChangeRequest } from "../../src/scripts/review-gate/change-request.js";
 import { createGhChangeRequestResolutionPort } from "../../src/scripts/review-gate/hosts/github/change-request.js";
 import { resolveWorkUnitSpecExportPath } from "../../src/lib/layout/index.js";
+import { exportWorkUnitSpec } from "../../src/lib/work-unit/design-export.js";
 import { FrontlineReviewWorkError } from "../../src/lib/store/kinds/review/stored-frontline.js";
 import { assertAttestableBoundary } from "../../src/lib/store/attest-publication.js";
 import { prepareSubmissionBoundaryPut, readSubmissionBoundaryVersioned } from
@@ -29,7 +31,7 @@ import { frontlinePolicyBoundaryV1, frontlineResolverBoundaryV1, frontlineResolv
 
 afterEach(() => { vi.restoreAllMocks(); process.exitCode = 0; });
 
-async function fixture(options: { complete?: boolean; tracking?: "none" | "specs"; generation?: "branch" | "bound" } = {}) {
+async function fixture(options: { complete?: boolean; tracking?: "none" | "specs"; generation?: "branch" | "bound"; exactActive?: boolean } = {}) {
   const h = await createReviewRepositoryHarness();
   onTestFinished(h.cleanup);
   const { cwd, exec } = h.native;
@@ -53,13 +55,14 @@ async function fixture(options: { complete?: boolean; tracking?: "none" | "specs
   await h.reference.seed(recordReferences["work-item/task-list"](primary.reference.owner),
     `# Task List: example\n\n## **Phase 1:** Build\n\n### \`[${options.complete === false ? " " : "x"}]\` **1.1 Build**\n`);
   await h.reference.seed(recordReferences["work-item/spec"](primary.reference.owner), "# Stored specification\n");
+  if (options.generation === undefined) await seedPrivateDeliveryPlan(cwd, exec, "example");
   const io = createUserIOContext(); io.exec = exec;
   const chunks: string[] = [];
   vi.spyOn(process.stdout, "write").mockImplementation(chunk => { chunks.push(String(chunk)); return true; });
   return { ...h, cwd, exec, primary, attest: async (json = true) => {
     chunks.length = 0;
     await attestCandidateWithReviewBoundary({ cwd, identity: "test-user", io, store: h.reference.store,
-      ...(options.generation === "bound" ? { workItem: primary.reference.owner } : {}) },
+      ...(options.generation === "bound" || options.exactActive === true ? { workItem: primary.reference.owner } : {}) },
       AttestCommandInputSchema.parse({ name: "example", json, newRoot: options.generation !== undefined }));
     return json ? JSON.parse(chunks.join("")) as unknown : chunks.join("");
   } };
@@ -199,21 +202,6 @@ it.each([true, false])("reports an exported replacement when the Candidate batch
   expect(await store.read({ reference: recordReferences["review/candidate"](h.primary.reference.owner) })).toMatchObject({ status: "ok" });
 }, 30_000);
 
-it.each(["branch", "bound"] as const)("attests the exact completed %s generation while a live work unit reuses its slug", async generation => {
-  const h = await fixture({ generation, tracking: "none" });
-  const live = await h.reference.seedMeta("example", { branch: null, taskList: "tasks-example.md" }, { kind: "active" });
-  const tasks = await h.reference.seed(recordReferences["work-item/task-list"](live.reference.owner),
-    "# Task List: example\n\n## **Phase 1:** New work\n\n### `[ ]` **1.1 New work**\n");
-  expect(await h.attest()).toMatchObject({ status: "attested" });
-  const store = h.reference.store;
-  expect(lifecycleSuccess(await store.read({ reference: live.reference }))).toEqual(live);
-  expect(lifecycleSuccess(await store.read({ reference: tasks.reference }))).toEqual(tasks);
-  for (const kind of ["review/candidate", "review/integration-boundary"] as const) {
-    expect(await store.read({ reference: recordReferences[kind](live.reference.owner) })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-    expect(await store.read({ reference: recordReferences[kind](h.primary.reference.owner) })).toMatchObject({ status: "ok" });
-  }
-}, 30_000);
-
 it("refuses a task reopened after admission without partial attestation, then attests after closure", async () => {
   const h = await fixture({ tracking: "none" }), store = h.reference.store;
   expect(await h.attest()).toMatchObject({ status: "attested" });
@@ -277,7 +265,9 @@ it("cleans up a staged review re-export and resumes after the host observes the 
   const h = await fixture({ generation: "branch" }), path = ".arc/specs/example/spec-example.md";
   const git = async (...args: string[]) => (await h.exec("git", args, { cwd: h.cwd })).stdout.trim();
   const headRef = "topic/opaque";
-  expect(await h.attest()).toMatchObject({ status: "attested", designExport: { path } });
+  const exportSpec = () => exportWorkUnitSpec({ cwd: h.cwd, workUnit: "example", store: h.reference.store,
+    owner: h.primary.reference.owner, exec: h.exec, trackDesignDocs: "specs", stageMatching: true });
+  expect(await exportSpec()).toMatchObject({ path });
   await git("commit", "-m", "Export the review copy");
   await git("push", "origin", headRef);
   const exportHead = await git("rev-parse", "HEAD");
@@ -293,7 +283,7 @@ it("cleans up a staged review re-export and resumes after the host observes the 
   expect(await git("ls-tree", "--name-only", exportHead, "--", path)).toBe(path);
   expect(await git("ls-tree", "--name-only", cleanupHead, "--", path)).toBe("");
 
-  expect(await h.attest()).toMatchObject({ status: "unchanged", designExport: { path, overwritten: false } });
+  expect(await exportSpec()).toMatchObject({ path, overwritten: false });
   expect(await git("diff", "--cached", "--diff-filter=A", "--name-only")).toBe(path);
   const workflow = await readFile(new URL("../../arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md", import.meta.url), "utf8");
   const step = workflow.split("### 10)")[1]?.split("### 11)")[0];
@@ -333,8 +323,8 @@ it.each(["review/integration-boundary", "review/candidate", "work-item/spec", "w
     expect(await h.attest()).toMatchObject({ status: "attested" });
   }, 30_000);
 
-it.each([undefined, "bound"] as const)("retains a task conflict's complete native refusal during repeated attestation, generation=%s", async generation => {
-  const h = await fixture({ generation, tracking: "none" });
+it.each([false, true])("retains a task conflict's complete native refusal during repeated attestation, bound=%s", async exactActive => {
+  const h = await fixture({ exactActive, tracking: "none" });
   expect(await h.attest()).toMatchObject({ status: "attested" });
   const store = h.reference.store, reference = recordReferences["work-item/task-list"](h.primary.reference.owner);
   const conflict = recordReferences["work-item/conflict-record"](h.primary.reference.owner, "task-conflict");
