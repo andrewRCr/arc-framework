@@ -54,3 +54,18 @@
   (2,850 ms) is also a third over one run; it held on all six hosted macOS attempts at 1,384 to 2,699 ms, which
   leaves little room on a slower runner.
 - _Captured during:_ `project-manager.ARC`, at `process-task-loop.SCCS`'s request after amendment A4, 2026-12-16.
+
+### `[ ]` **Find a runner-speed yardstick for macOS command medians, now that `090d802c` covers Linux and Windows**
+
+- _Shapes:_ `` `c1895987`, whose landing condition changes ``
+- _Created:_ `2026-12-18`
+- _Id:_ `417e84c3`
+
+- _Observation:_ `090d802c` (timing bounds against the runner's speed) left this unit for an Errand of its own, for Linux
+  and Windows only (Owner, 8:10 pm CT 2026-12-18). On macOS no measurement the timing job records follows the commands:
+  over 11 hosted attempts of `store-cross-call-sharing`, a command reached 1.69 times its own median unadjusted, and
+  1.40 at best after dividing by one of them (the archive fixture's build time). So that Errand's landing does not let
+  macOS command medians fail again, and `c1895987` is not one of its obligations.
+- _Approach:_ read `c1895987`'s condition as waiting on a yardstick that works on macOS. Try the one that Errand builds
+  first, over several hosted attempts; if none works, decide at design whether macOS medians stay reported for good.
+- _Captured during:_ `project-manager.ARC`, placing `090d802c` (2026-12-18).
