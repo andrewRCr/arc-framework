@@ -494,7 +494,7 @@ _Exit criterion:_ A scripted CLI landing of a singleton and of an Errand creates
 no `arc attest`; a stack member's tests pass unmodified; the counting test passes on every vehicle; and teardown or an
 Errand's close clears the unit's in-flight review state. The landing through the shipped workflows is Phase 7's exit.
 
-### `[ ]` **4.1 Stored selections, Candidate refusals and the Candidate proof leave both paths — D1.15, D1.16**
+### `[x]` **4.1 Stored selections, Candidate refusals and the Candidate proof leave both paths — D1.15, D1.16**
 
 - _Goal:_ A singleton's and an Errand's paths record no applicability selection, raise no refusal that exists only for
   the Candidate, run no `arc attest` or Candidate pre-publication composition, and use the comparison where the
@@ -551,7 +551,7 @@ Errand's close clears the unit's in-flight review state. The landing through the
           the original look at its own head, and an older look with no such comparison does not carry. The older diff
           and overlap proof (`readLegacyCarryProof`) serves the in-repo store alone.
 
-    - `[ ]` **4.1.g The scripted landing with no Candidate**
+    - `[x]` **4.1.g The scripted landing with no Candidate**
         - A singleton and a full Errand land through the built CLI from local review to the merge, once with no
           Candidate stored and once with an older one, and an older boundary on the singleton, left byte-identical. A
           watcher in each command's process (`watchCandidate` in `__tests__/helpers/review-closure-e2e.ts`) fails the
