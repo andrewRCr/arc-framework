@@ -1,4 +1,4 @@
-/** Status in real linked checkouts lists an aside copy only once it may hold an edit. */
+/** status in real linked checkouts lists an aside copy only once it may hold an edit */
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";

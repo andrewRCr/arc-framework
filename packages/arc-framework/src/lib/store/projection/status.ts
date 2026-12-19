@@ -23,7 +23,7 @@ export interface ProjectionFileStatus {
   readonly unshown: readonly RecordReference[];
 }
 
-/** One aside copy that is withheld or may hold an edit, and its original path when the index or its name identifies it. */
+/** one aside copy that is withheld or may hold an edit, and its original path when the index or its name identifies it */
 export interface ProjectionCopyStatus {
   readonly path: string | null;
   readonly copy: string;
@@ -92,7 +92,7 @@ async function snapshot(index: ProjectionIndex, checkout: string): Promise<Extra
   return { kind: "ready", files, copies: await listCopies(index, checkout), ...(tripwires.length === 0 ? {} : { tripwires }) };
 }
 
-/** Every withheld copy, and each recorded one that may hold an edit. */
+/** every withheld copy, and each recorded one that may hold an edit */
 async function listCopies(index: ProjectionIndex, checkout: string): Promise<ProjectionCopyStatus[]> {
   const copies = new Map<string, ProjectionCopyStatus>();
   for (const [path, entry] of Object.entries(index.entries)) {
@@ -110,13 +110,14 @@ async function listCopies(index: ProjectionIndex, checkout: string): Promise<Pro
 }
 
 /**
- * Whether a recorded copy may hold an edit. Every replacement moves the old file aside, so most copies hold none and
+ * whether a recorded copy may hold an edit. every replacement moves the old file aside, so most copies hold none and
  * stay only until the command that made them ends, or the checkout's next command sweeps them.
  */
 async function mayHoldEdit(checkout: string, path: string, entry: RecordEntry, copy: AsideCopyRecord): Promise<boolean> {
   try {
     const format = copy.moving.length === 64 ? "sha256" : "sha1";
-    const { kind } = await observeAsideCopy({ checkout, path, entry, copy, format });
+    // a Markdown copy carries its stamp, so an empty one may be a stalled save; another file can be empty unedited
+    const { kind } = await observeAsideCopy({ checkout, path, entry, copy, format, keepEmpty: path.endsWith(".md") });
     return kind !== "no-edit" && kind !== "gone";
   } catch (error) {
     // with no lease held, the copy's writer can delete it mid-read; one that cannot be read may hold an edit
