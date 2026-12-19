@@ -375,6 +375,11 @@ durations: `errand-promote-store-cli.test.ts` took 383 and 378 s on Windows in t
 `49254464210`, the three runs where it ran beside `local-vitest-related.test.ts`, and 117 to 184 s in the other five
 nightlies.
 
+Owner, 2026-12-18 at 7:43 pm CT: the branch's saved Linux duration caches go, so each remaining run splits by `main`'s
+newest set, and the two runs so far still count. Both caches (`50142161681`'s and `50128159372`'s) were deleted that
+evening. Before each remaining evening run, delete any `arc-test-durations-Linux-` cache on the branch's ref: `gh
+cache list --ref refs/heads/<branch> --key arc-test-durations-Linux-`, then `gh cache delete <id>`.
+
 ## Known Windows timeouts in the branch's runs, 2026-12-17
 
 Owner, 4:04 pm CT, after Phase 2's platform dispatch `50142161681` failed them on both attempts: the 13
