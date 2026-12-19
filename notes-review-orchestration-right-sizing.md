@@ -2359,6 +2359,13 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   at the ceiling publishes. 4.1.g drives both.
 - **For Task 4.4:** the build did not run `arc abandon` or `arc teardown` on a singleton whose stored boundary is an
   older version. 4.4's fixtures include one.
+- **How 4.2.b's first ask gets what it lists.** D1.16 says what it names and not where a command returns it. Closure's
+  result, which every review and landing command already returns, carries it as one member with the review terms:
+  derived at each read, nothing stored. It goes once a disposition set is approved on a launched look, since that
+  approval is the ask that carried it; after a clean look it stays to the publication and merge asks, since a clean look
+  has no ask of its own. Set aside: a stored mark that the Owner was shown it, which D1.16's table does not hold. Task
+  5.2.d reuses the terms.
+- **Tasks 4.2.a and 4.2.b are one build, 4.2.c and 4.2.d the next.** P4 T2 is put to the Owner before 4.2.c starts.
 
 #### A2 — the landing asks show no disclosure line (2026-12-18)
 
