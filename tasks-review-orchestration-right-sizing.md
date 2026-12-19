@@ -517,7 +517,7 @@ Errand's close clears the unit's in-flight review state. The landing through the
           change: the build's answer to the design's open question. A file outside the search that named the 352 is
           unclassed, and the build that meets one classifies it first.
 
-    - `[ ]` **4.1.b The applicability selections**
+    - `[x]` **4.1.b The applicability selections**
         - `arc candidate applicability resolve` refuses a singleton and an Errand before any Candidate read
           (`checkApplicabilityVehicle` in `src/handlers/candidate.ts`): both request families, an owned or a completed
           unit, a reused name, a replay, and a batch with one wrong member, each tested with Candidate reads trapped and
