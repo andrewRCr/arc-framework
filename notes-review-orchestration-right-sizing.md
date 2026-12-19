@@ -2431,6 +2431,20 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   about 3,100 files. Task 4.4's rule takes a record only on proof of its exact owner, so no terminal act could remove
   those; D1.18 still names them. Proposed to the Owner (A5): the removal covers the first three only, and these are
   cleared once by hand, on the Owner's word, after this unit lands.
+- **Task 4.4 as built, not committed (2026-12-18).** It removes the three current kinds only, as A5 proposes, and waits
+  for the Owner's answer to it. A source descriptor names no owner, so it goes with the last in-flight record that names
+  it. Of this clone's hosted-request entries 134 name an owner and 695 don't, and of its 483 sources 299 are named by no
+  in-flight record; those are kept.
+- **Tried on a copy of this clone's real review state.** The copy was mounted at the clone's own path, since a source
+  records where its checkout sits and one at another path is refused. The first run took 24 s and removed 359 of 370
+  in-flight records, 133 hosted-request entries and 177 sources; the second took 0.2 s and removed nothing. It kept
+  every record of the three live units, and the one pending look of an archived unit with the record beside it. The
+  older directories were unchanged.
+- **A limit at `arc abandon` and `arc decompose`, for the Owner.** Both move a design unit's records into history before
+  teardown runs, and the store accepts no new outcome there, so the unit's own pending look can't be ended and its
+  record and source stay, with a notice. Ended ones go. It takes abandoning a unit with a review still running; what
+  stays blocks nothing, and the general sweep releases the source's checkout once it expires. Class: unusual. Proposed:
+  leave it. The other way is a store rule that admits one kind of write after retirement.
 - **The PM's notice at this unit's merge** asks each live session, before it merges `main`, to finish or cancel pending
   reviews, settle findings already shown, make approved fixes and answer open hosted threads, and carries the review
   terms for units past the gate that shows them. This unit sends the PM those terms, as shipped, before its merge ask.
