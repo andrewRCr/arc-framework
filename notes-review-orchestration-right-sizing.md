@@ -2369,13 +2369,27 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
 - **P4 T2, approved by the Owner (8:00 pm CT, "yes, agreed", with "see dev-rules.project wrt pre-release status").** One
   run of `main`'s own build against records this branch writes, one new kind at a time, with the results recorded here:
   no product code and no permanent test. It is rerun if a stored format changes before the landing.
-- **That pointer, applied to 4.2.b: a cut proposed to the Owner, not yet answered.** `DEV-RULES.PROJECT` § Engineering
-  Standards adds no migration aids before the public release, and ADR-047 asks only that work in progress and history
-  stay readable. 4.2.b's list in the next ask is a migration aid used once per unit. Without it nothing strands: a fresh
-  local review already stops on a leftover pending one with "finish or cancel it" (`pendingReviewPassBlocker`), a fresh
-  hosted one takes a later pass, and ADR-047 already has live sessions asked at this unit's merge to finish or cancel
-  pending reviews. Holders of code-review records on 2026-12-18: `store-cross-call-sharing` and two open Errands (#1560,
-  #1564). 4.2.a stays, since an older approval or stop must not let a change land unread.
+- **That pointer, applied to 4.2.b: a cut proposed to the Owner.** `DEV-RULES.PROJECT` § Engineering Standards adds no
+  migration aids before the public release, and ADR-047 asks only that work in progress and history stay readable.
+  4.2.b's list in the next ask is a migration aid used once per unit. 4.2.a stays, since an older approval or stop must
+  not let a change land unread. The Owner, 8:06 pm CT: "get the PM's input but I think I agree as proposed". The PM
+  agreed with changes, so the final row goes back to the Owner before the spec is edited.
+- **What a leftover older review does on the new build, read in the code.** A pending one, local or hosted, stops every
+  new look with "finish or cancel it" (`pendingReviewPassBlocker`, `assertHostedLaneAvailable`).
+  `arc review local cancel` ends a local one. A hosted one has no cancel: `arc review hosted await` ends it once the
+  reviewer answers or the pull request's head moves, and needs no launch (`observeHostedCompletion`); with no answer and
+  no new head it stays, as today. The first draft of this cut said a hosted one holds nothing, which was wrong.
+- **The PM's conditions (8:08 pm CT).** (1) Test the cancel the notice will cause: made on the older build, so a
+  `terminal-failure` with no mark. After the upgrade a fresh look at the same head is admitted from the same source and
+  from another, and so is an accepted stop; a cancel on the new build is a second case. (2) Test the leftover hosted
+  one. (3) D2.6's promotion list of approved fixes not yet made is permanent and stays; Task 5.3.c already builds it.
+  (4) The amendment is a CUT that names who holds such records and what they lose (ADR-047 rule 5); it also supersedes §
+  Rollout's sentence on the review terms and the matching clause of Task 4.2's goal.
+- **The PM's notice at this unit's merge** asks each live session, before it merges `main`, to finish or cancel pending
+  reviews, settle findings already shown, make approved fixes and answer open hosted threads, and carries the review
+  terms for units past the gate that shows them. This unit sends the PM those terms, as shipped, before its merge ask.
+  Likely mid-review then: `test-suite-contention-hardening`, perhaps `ci-cross-platform-hardening`, and one or two
+  Errands; no project outside this repository.
 - **The brief for 4.2.a and 4.2.b is held until that answer.**
 
 #### A2 — the landing asks show no disclosure line (2026-12-18)
