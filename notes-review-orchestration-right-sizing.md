@@ -2404,6 +2404,15 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   the Owner, 8:58 pm CT: "yes, agreed").
 - **The scripts are kept for the repeat** over Phase 5's shapes. Not covered here: a hosted completion's observations
   and a criteria pass record's launch, which the repeat adds.
+- **Task 4.2 as built (2026-12-18).** The build found two gaps beyond the listed cases: an older additional-pass
+  decision at the same head and count still reached the policy as live authority, and a hosted settlement given an older
+  approval posted its reply and resolved the thread. Both are gated. One change was made after the build: its refusal
+  for a pending local look offered only the cancel, which would have told a session whose reviewer was still running to
+  throw that look away, so the attest is named first.
+- **One pending case no command ends at its head.** A hosted request whose process died after it was recorded as
+  admitted and before its provider answered has no saved handle. The await needs one, and repeating the request stops
+  with `ambiguous-delivery`. It takes a crash in that window, on an older build, in a unit still mid-review when it
+  merges `main`. Class: contrived. Proposed to the Owner as "Won't fix".
 - **Task 4.3 measured before it is built (2026-12-18, at `7163462d69`).** Every Git process that each command of a
   singleton's and an Errand's clean landing starts, traced (`GIT_TRACE2_EVENT`). Starts, then exact repeats: local
   prepare 154 and 104, attest 132 and 94, pre-publication 207 and 167, publish 201 and 159, a resumed publish 160 and
