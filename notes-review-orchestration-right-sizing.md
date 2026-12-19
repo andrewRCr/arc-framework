@@ -2328,8 +2328,8 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   its own ID, and the whole set falls back to the reported order where one has none or two share one; the
   `awaiting-approval` payload gains a required `showReportWhole`; `disclosureLine` is null unless the evaluator read
   something that may hold the author's notes or a review it was not assigned, with the receipt unchanged; an instruction
-  file an evaluator lists ends in a space and `(instructions)`. 5.2.b's labels are therefore partly built: re-read it against that,
-  with 5.2.a.
+  file an evaluator lists ends in a space and `(instructions)`. 5.2.b's labels are therefore partly built: re-read it
+  against that, with 5.2.a.
 - **A rename after pre-publication, fixed in the combined 4.1.c and 4.1.d commit.** `arc rename` refused a unit once a
   Candidate was stored. A singleton has none now, so the rename would have passed and left a boundary naming the former
   slug, which no command can read. `checkRenamePublication` refuses on a recorded boundary too, whatever its version:
