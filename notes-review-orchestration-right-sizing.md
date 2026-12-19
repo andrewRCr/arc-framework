@@ -2359,26 +2359,18 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   at the ceiling publishes. 4.1.g drives both.
 - **For Task 4.4:** the build did not run `arc abandon` or `arc teardown` on a singleton whose stored boundary is an
   older version. 4.4's fixtures include one.
-- **How 4.2.b's first ask gets what it lists.** D1.16 says what it names and not where a command returns it. Closure's
-  result, which every review and landing command already returns, carries it as one member with the review terms:
-  derived at each read, nothing stored. It goes once a disposition set is approved on a launched look, since that
-  approval is the ask that carried it; after a clean look it stays to the publication and merge asks, since a clean look
-  has no ask of its own. Set aside: a stored mark that the Owner was shown it, which D1.16's table does not hold. Task
-  5.2.d reuses the terms.
-- **Tasks 4.2.a and 4.2.b are one build, 4.2.c and 4.2.d the next.** P4 T2 is put to the Owner before 4.2.c starts.
+- **Tasks 4.2.a, 4.2.b and 4.2.d are one build; 4.2.c is one run with no product code.** The fields for a fix's approved
+  scope and every reader of them change together in Task 5.3.b, with 4.2.c's inventory and tests moved there: a stage
+  whose readers accept both while every writer still writes them serves a rollout this repository does not need. No
+  stated outcome changes (gate step 1).
 - **P4 T2, approved by the Owner (8:00 pm CT, "yes, agreed", with "see dev-rules.project wrt pre-release status").** One
   run of `main`'s own build against records this branch writes, one new kind at a time, with the results recorded here:
   no product code and no permanent test. It is rerun if a stored format changes before the landing.
-- **That pointer, applied to 4.2.b: a cut proposed to the Owner.** `DEV-RULES.PROJECT` § Engineering Standards adds no
-  migration aids before the public release, and ADR-047 asks only that work in progress and history stay readable.
-  4.2.b's list in the next ask is a migration aid used once per unit. 4.2.a stays, since an older approval or stop must
-  not let a change land unread. The Owner, 8:06 pm CT: "get the PM's input but I think I agree as proposed". The PM
-  agreed with changes, so the final row goes back to the Owner before the spec is edited.
 - **What a leftover older review does on the new build, read in the code.** A pending one, local or hosted, stops every
   new look with "finish or cancel it" (`pendingReviewPassBlocker`, `assertHostedLaneAvailable`).
   `arc review local cancel` ends a local one. A hosted one has no cancel: `arc review hosted await` ends it once the
   reviewer answers or the pull request's head moves, and needs no launch (`observeHostedCompletion`); with no answer and
-  no new head it stays, as today. The first draft of this cut said a hosted one holds nothing, which was wrong.
+  no new head it stays, as today.
 - **The PM's conditions (8:08 pm CT).** (1) Test the cancel the notice will cause: made on the older build, so a
   `terminal-failure` with no mark. After the upgrade a fresh look at the same head is admitted from the same source and
   from another, and so is an accepted stop; a cancel on the new build is a second case. (2) Test the leftover hosted
@@ -2390,7 +2382,6 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   terms for units past the gate that shows them. This unit sends the PM those terms, as shipped, before its merge ask.
   Likely mid-review then: `test-suite-contention-hardening`, perhaps `ci-cross-platform-hardening`, and one or two
   Errands; no project outside this repository.
-- **The brief for 4.2.a and 4.2.b is held until that answer.**
 
 #### A2 — the landing asks show no disclosure line (2026-12-18)
 
@@ -2423,6 +2414,37 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
 > `inheritedCandidateOwner` drops a superseded Candidate's attempts whose outcome is `findings`, `partial` or
 > `ambiguous-delivery`. A criteria read leaves no receipt in that progress, so "not recorded" never says there was no
 > review.
+
+#### A3 — no list of what an older build's review left open (2026-12-18)
+
+- **The decision.** The Owner, approving P4 T2 at 8:00 pm CT, pointed to `DEV-RULES.PROJECT` on pre-release status; on
+  the cut that follows from it, 8:06 pm CT: "get the PM's input but I think I agree as proposed"; on the final row with
+  the PM's changes, 8:10 pm CT: "ok, agreed".
+- **The read.** Gate step 4: D1.16's paragraph, a testing line and § Rollout change. Depth `low`, a removal, so no
+  independent pass is offered and no corrective parent is made. No criterion states the list. Task 4.2's goal keeps its
+  text, with a note.
+- **Why.** Before the public release the project adds no migration aids, and ADR-047 asks that work in progress and
+  history stay readable, which they do. 4.2.a stays: an older approval or stop must not let a change land unread. D2.6's
+  list at an Errand's promotion is permanent behavior and stays (Task 5.3.c).
+- **The same rule is applied at Task 4.4 and Task 5.R** when each starts, to what they add for older builds.
+- **Superseded text, D1.16:**
+
+> **A unit in the middle of its review redoes it,** with its older records in place. A review still pending is ended by
+> the next review command, in place, and named in the next ask, as one whose head moved off is (D1.7). That ask also lists
+> any older look left with findings not disposed or an approved fix not made, so nothing the Owner was shown is dropped
+> unseen. A reply still owed on a hosted thread is made by hand. Its review terms were shown at a gate it has already
+> passed, so its first ask after the upgrade shows them, before any fix read relies on them (D2.5).
+
+- **Superseded text, Task 4.2.b:**
+
+> **4.2.b A unit mid-review when this lands**
+>
+> - Build `test-first` (one behavior at a time):
+>     - a pending review is ended in place by the next review command and named in the next ask
+>     - that ask lists each older look with findings not disposed or an approved fix not made
+>     - its first ask shows the review terms before any fix read relies on them
+>     - an upgrade fixture with an older hosted thread still unanswered and an approved fix not yet made: the
+>       first ask names both, with the review terms
 
 ## From the draft
 
