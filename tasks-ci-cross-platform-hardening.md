@@ -541,20 +541,16 @@ hook at its time limit.
           § Landing findings in the notes.
 
     - `[ ]` **5.7.b Settle every red error and every shared-fix entry**
-        - Ten errors came from tests cut at their limit that ran on into the next test. `runHandlerAt` now waits for
-          the previous call, four store suites assert through each test's own `expect`, `candidate-lineage` ties its
-          store override to the test, `store-selection-tracked-state` ends its commit's process tree at the limit,
-          `markdown-fix.e2e` leaves its linked `node_modules` out of `git add`, and `delivery-field-runs` removes its
-          roots through the shared helper.
-        - The other six were single causes: `store-ref-timing-isolation`'s fixture lacked the two new setup files (two
-          errors), `review-gate-packaging`'s npm cache setting, the macOS watcher in
-          `store-session-personal-reconcile.e2e`, a new `subject-meta-projection` case listed beside its 22 neighbors,
-          and a refused write in `store-ref-processes`, which now names its refusal and stays unlisted.
-        - The last shared-fix entry, `errand.e2e`'s, passed and left the list. The list accepts only `per-file` and
-          capture causes, each with `text`, and ADR-050 says so.
+        - Ten errors came from tests cut at their limit that ran on into the next one. Calls through `runHandlerAt` now
+          wait for the previous call, and the affected suites tie their assertions, store override and processes to the
+          test instead of its body. The other six had single causes, each fixed; a new `subject-meta-projection` case
+          is listed beside its 22 neighbors, and `store-ref-processes` now names its refused write and stays unlisted.
+          Causes: § Landing findings in the notes.
+        - The last shared-fix entry, `errand.e2e`'s, passed and left the list, which now accepts only `per-file` and
+          capture causes, each with `text` (ADR-050).
         - Proving runs `50409385969`, `50409389472`, `50409393745`, `50409397386`, `50409400894` and `50427113799`
-          leave no failure outside the list but time limits. The npm cause shows only under `npm run`, so its evidence
-          is the desktop's Windows.
+          leave no failure outside the list but time limits. `review-gate-packaging`'s npm cause shows only under
+          `npm run`, so its evidence is the desktop's Windows.
 
     - `[ ]` **5.7.c Run again at the new head**
         - Repeat until a run at the head is green and both timing jobs pass on it; a timing miss gets the one free
