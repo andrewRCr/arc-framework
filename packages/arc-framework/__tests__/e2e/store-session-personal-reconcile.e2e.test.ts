@@ -100,10 +100,13 @@ it("refuses changed supporting prose before writing and reconciles only managed 
   const cli = runArc(args, root);
   let editedVersion;
   try {
-    // The contender first attempts the notes lock after reading its complete support.
+    // the contender first attempts the notes lock after reading its complete support. each attempt creates one file of
+    // its own name. macOS can still report the holder's one file to a watcher started after it, so wait for a second.
+    const attempts = new Set<string>();
     await new Promise<void>((resolve, reject) => {
       const watcher = watch(dirname(lock), (_event, filename) => {
         if (!filename?.startsWith("..notes.lock.") || !filename.endsWith(".tmp")) return;
+        if (attempts.add(filename).size < 2) return;
         clearTimeout(timer);
         watcher.close();
         resolve();

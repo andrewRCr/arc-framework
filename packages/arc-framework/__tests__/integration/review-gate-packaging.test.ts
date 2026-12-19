@@ -17,12 +17,13 @@ describe("review-gate package boundary", () => {
     try {
       const { stdout } = await execaWithTimeLimit(
         "npm",
-        ["pack", "--dry-run", "--json", "--ignore-scripts", "--workspace", "@arc-framework/cli"],
+        // an option, not `npm_config_cache`: on Windows the `NPM_CONFIG_CACHE` an outer npm run exports wins over it
+        ["pack", "--dry-run", "--json", "--ignore-scripts", "--workspace", "@arc-framework/cli", "--cache", isolatedCache],
         {
           cwd: root,
           maxBuffer: 10 * 1024 * 1024,
           timeout: 30_000,
-          env: { ...process.env, HOME: isolatedHome, npm_config_cache: isolatedCache },
+          env: { ...process.env, HOME: isolatedHome },
         },
       );
       const packs = JSON.parse(stdout) as Array<{ files: Array<{ path: string }> }>;
