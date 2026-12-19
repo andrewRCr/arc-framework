@@ -1168,8 +1168,10 @@ unit is abandoned: in this repository, merging `main`; in another project, insta
 checkout whose CLI lacks the kind at the first launch has stale files until it has one. The same change makes a review
 record its schema rejects name updating the CLI, where a newer ARC may have written it, beside restoring it; today the
 refusal names only restoring a valid version (`decodeStoredReviewRecord`). An older checkout holding that change stops
-on a newer build's published integration or new decision choices with updating its CLI as the remedy; one without it
-reads the restore remedy alone. The window is stated and not measured.
+on a newer build's integration boundary with updating its CLI as the remedy; one without it reads the restore remedy
+alone. On a new decision choice or a singleton's evidence it also stops, but the listing that reads them says to repair
+the stored entry and names no update. That stays (A4): only a design unit's own review commands reach it, on a checkout
+put back on an older build. The window is stated and not measured.
 
 **A unit in the middle of its review starts it over** (A3), with its older records in place and readable. ARC does not
 end an older pending look by itself, and no ask lists what the older review left open or shows its unit the review terms
@@ -2234,5 +2236,7 @@ through its amendment route.
   _Supersedes:_ D2.9, The disclosure line; criterion 19. _Trigger:_ door. _Work:_ none. _Revalidated:_ pending → 7.6.
 - **A3** — 2026-12-18 — design: CUT, ARC no longer lists what a review begun on an older build left open.
   _Supersedes:_ D1.16, a unit mid-review; Rollout. _Trigger:_ 4.2.b door. _Work:_ none. _Revalidated:_ pending → 7.6.
+- **A4** — 2026-12-18 — design: an older build names the CLI update for a new boundary, not a new decision or evidence.
+  _Supersedes:_ D1.16, the older checkout's remedy. _Trigger:_ 4.2.c door. _Work:_ none. _Revalidated:_ pending → 7.6.
 
 ---
