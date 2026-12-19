@@ -535,7 +535,7 @@ hook at its time limit.
 
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Landing run and § Phase 5 audit
 
-    - `[ ]` **5.7.a Dispatch and read the run**
+    - `[x]` **5.7.a Dispatch and read the run**
         - Run `50371818918` at `d937880c7f` was red on 16 errors no entry held, with all 23 shards reporting and both
           timing jobs passing. No prepared-copy removal failed and no prepared-copy hook reached its limit. Causes:
           § Landing findings in the notes.
