@@ -583,6 +583,9 @@ Errand's close clears the unit's in-flight review state. The landing through the
   additional-pass decisions bind nothing, a unit mid-review redoes its review with nothing it was shown dropped
   unseen, and a stack member reads and writes every shape it does today.
 
+- _Note:_ A3 narrows this goal: ARC reads older records as history and does not list what an older review left open. The
+  notice at this unit's merge asks each session to settle that first.
+
     - `[ ]` **4.2.a A look counts only where a launch names it**
         - Build `test-first` (one behavior at a time):
             - an older look is history on those vehicles: no starting point, no part of the bar, not read by closure
@@ -595,36 +598,25 @@ Errand's close clears the unit's in-flight review state. The landing through the
 
     - `[ ]` **4.2.b A unit mid-review when this lands**
         - Build `test-first` (one behavior at a time):
-            - a pending review is ended in place by the next review command and named in the next ask
-            - that ask lists each older look with findings not disposed or an approved fix not made
-            - its first ask shows the review terms before any fix read relies on them
-            - an upgrade fixture with an older hosted thread still unanswered and an approved fix not yet made: the
-              first ask names both, with the review terms
+            - a local look an older build cancelled, ended `terminal-failure` with no mark and no launch naming it,
+              blocks nothing at its head: a fresh look is admitted from the same source and from another, and so is an
+              accepted stop
+            - a local look left pending by an older build stops a new one, its refusal names the cancel, and once this
+              build has cancelled it the same three are admitted
+            - a hosted look left pending by an older build stops a new local or hosted one, its refusal names the await,
+              and the new look is admitted once the await ends it, on an answer and on a moved head
+            - where one of these cannot be ended by the command named, the smallest fix ends it in place under the
+              existing retirement's locks, with nothing listed (A3)
 
-    - `[ ]` **4.2.c The changed shapes**
-        - List every site that reads or writes `proposedVerification`, `approvedVerification` or a verified fix's
-          applicability, every remedy that asks for the approved scope in prose (`FIX_NOT_PERFORMED_INTERACTION_TEXT`,
-          `recordedApprovalGuidance` in `respond-errand-context.ts`), every text that says a scope was approved
-          (`localCoverageInteractionText`) and every reader that takes an absent scope as full
-          (`evidence-applicability/compose.ts`), eighteen files for the first two today across
-          `src/scripts/review-gate`, `src/lib/delivery`, `src/lib/evidence-applicability`,
-          `src/lib/work-unit/candidate-attestation.ts` and `src/handlers/delivery-execution.ts`, and class each as a
-          singleton or Errand path, a stack member's or the Candidate's (Task 4.1); only the first class changes.
-        - Build `test-first` (one behavior at a time):
-            - every singleton and Errand site the inventory lists tolerates the fields absent while every writer still
-              writes them, the interrupted-fix remedy (`FIX_NOT_PERFORMED_INTERACTION_TEXT`), the moved-head remedy for
-              a resumed Errand (`staleErrandResponseEnvelope`) and a verified fix's applicability
-              (`RespondVerifiedFixSchema`) included, and the report prints no scope
-            - proposal, approval, and an interrupted Errand fix recovered through to settlement
-              (`persistErrandResponse`), once directly and once through the moved-head refusal after its head moved, are
-              tested through their normal command results; an older record's digest verifies as written, and both
-              delivery-member bindings still require the fields
-            - nothing is added to a design unit's or a full Errand's in-flight record: today's sweep
-              (`createNativeLocalSourceSweepRecords`) reads a singleton's new in-flight record
-            - a checkout holding only the launch kind's registration change (Errand `11c13ddb`) reads a launch this
-              build wrote, and its projection succeeds, before any later boundary or decision shape is written
-            - an older checkout holding the launch kind's registration change stops on a newer build's published
-              integration or new decision choices, with updating its CLI among the remedies (Errand `11c13ddb`)
+    - `[ ]` **4.2.c The changed shapes read by an older build**
+        - One run of `main`'s own build against records this branch writes, in a scratch repository, one new kind or
+          choice at a time, with the results and both commits recorded in the notes (the Owner, 2026-12-18). It adds no
+          product code and no permanent test.
+        - It has to show: a launch is read and the projection succeeds with no other new shape present; a singleton's
+          published boundary and each new decision choice stop the build with updating its CLI among the remedies; and
+          its sweep reads a singleton's new in-flight record, since nothing is added to one.
+        - The run is repeated over the shapes Phase 5 adds (Task 5.5), and over any other stored shape that changes
+          before the landing.
 
     - `[ ]` **4.2.d A stack member across the upgrade**
         - Build `test-first` (one behavior at a time):
@@ -853,17 +845,30 @@ with the CLI carrying every step between asks.
               already holds still gets its criteria read
 
     - `[ ]` **5.3.b Scope and base of a performed fix**
+        - List every site that reads or writes `proposedVerification`, `approvedVerification` or a verified fix's
+          applicability, every remedy that asks for the approved scope in prose (`FIX_NOT_PERFORMED_INTERACTION_TEXT`,
+          `recordedApprovalGuidance` in `respond-errand-context.ts`), every text that says a scope was approved
+          (`localCoverageInteractionText`) and every reader that takes an absent scope as full
+          (`evidence-applicability/compose.ts`), eighteen files for the first two today across
+          `src/scripts/review-gate`, `src/lib/delivery`, `src/lib/evidence-applicability`,
+          `src/lib/work-unit/candidate-attestation.ts` and `src/handlers/delivery-execution.ts`, and class each as a
+          singleton or Errand path, a stack member's or the in-repo Candidate's; only the first class changes.
         - Build `test-first` (one behavior at a time):
             - no verification scope is approved per fix; `arc check` selects what a fix needs, and the merge gate is
               requested only where a head is published and at the checkpoint, never per fix or forced
             - the second request reuses the first's pass only where the checks are cacheable and the key matches
             - the performed response's new target keeps the approved target's diff base (`consumeFixAuthorization`)
             - in one change on these vehicles, the writer stops proposing `proposedVerification`, a new approval's
-              digest omits `approvedVerification`, the interrupted-fix and moved-head remedies ask for no scope, a
-              verified fix carries the `arc check` result as its evidence and no applicability, and every site Task
-              4.2.c lists stops using them as live policy, while the integrity checks of records written with them keep
-              reading them (`validateFixAuthority` rebuilds the digest through `createFixAuthorization`, and both
-              delivery-member bindings); a stack member's sets keep them
+              digest omits `approvedVerification`, the interrupted-fix remedy (`FIX_NOT_PERFORMED_INTERACTION_TEXT`) and
+              the moved-head remedy for a resumed Errand (`staleErrandResponseEnvelope`) ask for no scope, a verified
+              fix carries the `arc check` result as its evidence and no applicability (`RespondVerifiedFixSchema`), the
+              report prints no scope, and every site listed above stops using them as live policy
+            - the integrity checks of records written with them keep reading them (`validateFixAuthority` rebuilds the
+              digest through `createFixAuthorization`): an older record's digest verifies as written, and both
+              delivery-member bindings still require the fields; a stack member's sets keep them
+            - proposal, approval, and an interrupted Errand fix recovered through to settlement
+              (`persistErrandResponse`), once directly and once through the moved-head refusal after its head moved, are
+              tested through their normal command results
 
     - `[ ]` **5.3.c A fix that grows**
         - Build `test-first` (one behavior at a time):
@@ -944,7 +949,8 @@ with the CLI carrying every step between asks.
           held additional pass
         - an attestation and a cancel racing in either order, and a replacement cancelled twice that cannot reuse the
           original approval
-        - an older build's sweep reads a cancelled look's outcome as it reads a failed run's
+        - an older build's sweep reads a cancelled look's outcome as it reads a failed run's; Task 4.2.c's run of `main`'s
+          build is repeated over this phase's stored shapes
         - the approval stays good for one replacement that keeps every term `conditional-retry-contract.ts` compares;
           changing any is a new ask
         - an attested `failed` run still blocks another source and a stop at that head
