@@ -232,7 +232,7 @@ function reportEntries(input: DispositionReportInput): ReportEntry[] {
  */
 export function renderDispositionReport(input: DispositionReportInput): string {
   const entries = reportEntries(input);
-  const withTrigger = input.triggers !== undefined;
+  const withTrigger = entries.some(({ trigger }) => trigger !== undefined);
   const tail = [
     ...(input.trend === undefined ? [] : [renderTrend(input.trend)]),
     ...(input.includeDecisions === false ? [] : renderDecisions(entries, input.decisions)),

@@ -134,8 +134,8 @@ local reviewer's `Fails:` line from its referenced report; for a hosted source, 
 verifying it. Use the supplied rubric's item name alone, or `none` with a short reason; the anchor closes the
 finding's status line. These judgments are advisory and outside the canonical set's identity. The approved call
 carries the same tags again; only those tags are stored, as an immutable advisory note beside the set. Verified-fix
-and settlement replays read that note. The trigger class shows in the proposal's report alone, so the `recommendation`
-keeps it on record.
+and settlement replays read that note. The Trigger column and the status line's trigger show in the proposal's report
+alone; the `recommendation` keeps the trigger and its class on record.
 
 When a `new-design` fix lands in work a spec governs, ask whether the spec settles that design. When it does not, the
 fix would change the design record: it enters [`amend-design`'s entry gate][amend-design-gate] at triage, so its

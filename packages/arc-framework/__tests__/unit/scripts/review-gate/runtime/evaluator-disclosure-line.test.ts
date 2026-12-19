@@ -13,7 +13,8 @@ describe("the line for a recorded result", () => {
     ["loaded instruction files, however they reached it", { sessionFiles: [
       { name: "~/.codex/AGENTS.md (instructions)", origins: ["harness"] },
       { name: "~/.codex/host/writing.md (instructions)", origins: ["found"] }] }],
-    ["listed project instructions without marking them", { sessionFiles: [{ name: "Global AGENTS.md", origins: ["harness"] },
+    ["listed project instructions without marking them", { sessionFiles: [{ name: "AGENTS.md", origins: ["harness"] },
+      { name: "~/.codex/AGENTS.md", origins: ["harness"] },
       { name: "C:\\work\\CLAUDE.md", origins: ["found"] }] }],
     ["read only what the review assigned it", {
       sessionFiles: [{ name: "AGENTS.md", origins: ["harness", "assigned"] }],
@@ -37,6 +38,8 @@ describe("the line for a recorded result", () => {
     "The reviewer read a review it was not assigned (chunk-b report)."],
     ["notes whose name only resembles an instruction file", { sessionFiles: [{ name: "NOTES-AGENTS.md", origins: ["found"] }] },
       "The reviewer read NOTES-AGENTS.md, which may hold the author's notes."],
+    ["notes described by the instruction file they change", { sessionFiles: [{ name: "Changes to AGENTS.md", origins: ["found"] }] },
+      "The reviewer read Changes to AGENTS.md, which may hold the author's notes."],
     ["both", { sessionFiles: [{ name: "notes.md", origins: ["found"] }], otherReviews: [{ name: "one.md", origins: ["found"] },
       { name: "two.md", origins: ["harness"] }] },
     "The reviewer read notes.md, which may hold the author's notes, and read reviews it was not assigned (one.md and two.md)."],

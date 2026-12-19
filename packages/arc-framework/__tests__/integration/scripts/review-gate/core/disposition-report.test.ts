@@ -128,6 +128,22 @@ describe("disposition report", () => {
     expect(report).not.toContain("record-only");
   });
 
+  it("leaves the trigger column out when no finding has a trigger class", () => {
+    const { dispositionSet: original, producerFindings } = fixture();
+    const { dispositionSetId: _id, ...fields } = original;
+    void _id;
+    const dispositionSet = createDispositionSet({ ...fields, findings: fields.findings.map(item => {
+      if (item.sourceVerification !== "verified") throw new Error("expected verified fixture findings");
+      const { verifiedNit: _nit, ...finding } = item;
+      void _nit;
+      return { ...finding, sourceVerification: "not-supported", verifiedSeverity: null, disposition: "reject" };
+    }) });
+    const report = renderDispositionReport({ dispositionSet, producerFindings, triggers: [] });
+    expect(report.startsWith("| # | Grade | Finding | Action |\n|---|---|---|---|\n")).toBe(true);
+    expect(report.match(/^\| F\d+ .*$/gmu)).toEqual(["| F2 | — | Title for finding-a | REJECT |",
+      "| F1 | — | Title for finding-z | REJECT |"]);
+  });
+
   it("sorts tagged fixes for display while keeping each finding's label in every view", () => {
     const { dispositionSet: original, producerFindings: producers } = fixture();
     const { dispositionSetId: _id, ...fields } = original;

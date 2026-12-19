@@ -123,8 +123,9 @@ the dispositions alone, as in `Approve: 2 fixes, 1 defer?`.
 State each fact once. Do not repeat the header's counts, restate an ask, or label the agent's judgments as advisory.
 
 An approved or replay report uses the reduced shape: a header naming the approved set and its verification scope, then
-the tagged table and sections, with no trigger class, rubric anchor, Trend, Decisions, or closing question. Omit missing
-source fields rather than invent them.
+the tagged table and sections, with no Trigger column, trigger in the status line, rubric anchor, Trend, Decisions, or
+closing question. A valid finding's **Action** still names its trigger and class. Omit missing source fields rather than
+invent them.
 
 Hold each finding's locus and source-verification references outside the report. Give the evidence when asked,
 using the same label and display order:
@@ -168,16 +169,16 @@ A later pass of a hosted review with two findings adds the table and the Trend, 
 
 | # | Grade | Trigger | Finding | Action |
 |---|---|---|---|---|
-| F1 | 🟠 major | unusual | Retry skips the lock it was meant to hold | FIX (local correction) |
+| F1 | 🟠 major | contrived | Retry skips the lock it was meant to hold | FIX (local correction) |
 | F2 | 🟡 minor | normal use | Remedy names a removed flag | FIX (local correction) |
 
 ### F1 — Retry skips the lock it was meant to hold
 
-🟠 major · unusual trigger · FIX (local correction) · fails Correctness and failure behavior
+🟠 major · contrived trigger · FIX (local correction) · fails Correctness and failure behavior
 
 **Finding:** The retry pass 1's fix added re-reads the record outside the lock, so two writers can both pass the version check.
 
-**Action:** Move the re-read inside the locked section, a two-line change, and add a two-writer regression. Trigger: a second writer saves while the first retries; unusual.
+**Action:** Move the re-read inside the locked section, a two-line change, and add a two-writer regression. Trigger: a second writer saves while the first retries; contrived, but worth fixing because it loses a saved record.
 
 **Detail:** Traced both call paths; the second writer's check runs against the pre-lock read.
 

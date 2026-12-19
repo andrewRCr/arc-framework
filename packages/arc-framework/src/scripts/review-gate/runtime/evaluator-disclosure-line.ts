@@ -64,7 +64,7 @@ function joined(items: readonly string[], lastSeparator = " and "): string {
 
 /** an instruction file says how to work, not what the author thinks; anything else unmarked is shown */
 function isInstructionFile({ name }: Named): boolean {
-  return / \(instructions\)$/u.test(name) || /(?:^|[\\/\s])(?:AGENTS|CLAUDE)\.md$/u.test(name);
+  return / \(instructions\)$/u.test(name) || /(?:^|[\\/])(?:AGENTS|CLAUDE)\.md$/u.test(name);
 }
 
 /** one sentence for what an evaluator read that the review did not give it, or null when there is nothing to weigh */

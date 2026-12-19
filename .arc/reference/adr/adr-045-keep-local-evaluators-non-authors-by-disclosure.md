@@ -133,10 +133,11 @@ the Owner alone accepts a separation failure or directs a void.
 evaluators listed were instruction files, such as a global `AGENTS.md`, so the line at each findings ask gave the Owner
 nothing to weigh. Attest, resume and reduce now return one plain sentence when an evaluator read something it was not
 assigned that may hold the author's notes, or another review, and nothing otherwise. The evaluator marks each
-instruction file it lists, and an unmarked file is shown, so a missed mark shows too much and never too little. The
-receipt still keeps the whole disclosure for an Owner who asks, the stops in decision 4 still show it, an accepted
-separation failure still says what reached the evaluator and who accepted it, and a receipt without the member still
-renders "disclosure not recorded".
+instruction file it lists. An unmarked file is shown unless it is named `AGENTS.md` or `CLAUDE.md`, so a missed mark
+shows too much rather than too little; notes an evaluator wrongly marked as instructions would not be shown. The receipt
+still keeps the whole disclosure for an Owner who asks, the stops in decision 4 still show it, an accepted separation
+failure still says what reached the evaluator and who accepted it, and a receipt without the member still renders
+"disclosure not recorded".
 
 ---
 
