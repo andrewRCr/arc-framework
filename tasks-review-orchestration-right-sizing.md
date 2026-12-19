@@ -570,30 +570,17 @@ Errand's close clears the unit's in-flight review state. The landing through the
   additional-pass decisions bind nothing, a unit mid-review redoes its review with nothing it was shown dropped
   unseen, and a stack member reads and writes every shape it does today.
 
-- _Note:_ A3 narrows this goal: ARC reads older records as history and does not list what an older review left open. The
-  notice at this unit's merge asks each session to settle that first.
-
     - `[ ]` **4.2.a A look counts only where a launch names it**
-        - Build `test-first` (one behavior at a time):
-            - an older look is history on those vehicles: no starting point, no part of the bar, not read by closure
-            - an older stop and an older additional-pass decision do not bind, and an older approval belongs to its
-              older look; older stops, withdrawals, additional passes and approved fixes at the same owner, head and
-              pass count are tested through the commands that find them, automatically and by an explicit reference
-            - an approved record written with no Errand (its binding null) needs no repair
-            - a redo after the upgrade takes logical pass numbers above every older stored attempt (Task 2.3.c), and
-              the outcome set's rules hold (`review.outcome.local-generation-gap`)
+        - One gate, `usesLaunchedReviewAuthority`, says whether a change takes its review authority from launches: a
+          singleton and a full Errand do, a stack member and an in-repository store don't. Behind it an older
+          additional-pass decision no longer sets the next pass, by lookup or by key; `respond` and hosted settlement
+          refuse an older approval and name a fresh review; a stop offer names only a current held pass; and an older
+          hosted failure no longer blocks status.
 
     - `[ ]` **4.2.b A unit mid-review when this lands**
-        - Build `test-first` (one behavior at a time):
-            - a local look an older build cancelled, ended `terminal-failure` with no mark and no launch naming it,
-              blocks nothing at its head: a fresh look is admitted from the same source and from another, and so is an
-              accepted stop
-            - a local look left pending by an older build stops a new one, its refusal names the cancel, and once this
-              build has cancelled it the same three are admitted
-            - a hosted look left pending by an older build stops a new local or hosted one, its refusal names the await,
-              and the new look is admitted once the await ends it, on an answer and on a moved head
-            - where one of these cannot be ended by the command named, the smallest fix ends it in place under the
-              existing retirement's locks, with nothing listed (A3)
+        - An older cancelled look blocks nothing, and nothing needed ending in place. The refusal for a pending look now
+          gives the command that ends it and its input: for a local one the attest, or the cancel with its exact
+          operation; for a hosted one the await.
 
     - `[x]` **4.2.c The changed shapes read by an older build**
         - `main`'s build at `cdb4fe860e` read each new shape, written through the real commands. Another unit's older
@@ -605,11 +592,12 @@ Errand's close clears the unit's in-flight review state. The landing through the
           launch.
 
     - `[ ]` **4.2.d A stack member across the upgrade**
-        - Build `test-first` (one behavior at a time):
-            - a stack member in the middle of settling a finding finishes as it would today, its disposition sets
-              with a scope included
-            - a stored member record of the retired frontline lane still decodes with its original digest and is still
-              refused as live work
+        - No change was needed. The scoped settlement, the retired frontline record's original digest and its refusal as
+          live work were already tested; the normal response is now refused on that record too.
+
+- _Outcome:_ The 24 new cases drive the built CLI (`review-older-history.e2e.test.ts`). One case is left and untested:
+  an older hosted request whose process died after it was admitted and before its provider answered has no handle for
+  the await its refusal names. See `notes-review-orchestration-right-sizing.md` § Phase 4's entry re-check.
 
 ### `[ ]` **4.3 Readers that read each fact once — D1.17**
 
