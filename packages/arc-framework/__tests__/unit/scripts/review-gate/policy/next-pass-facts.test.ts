@@ -178,6 +178,7 @@ it("reports the trend as each complete pass's critical and major counts, without
     release: { commit: true, push: true, threads: null }, assessment, standardFacts,
     report: { tags: [{ findingId: "finding-1", tag: "local-correction" }],
       fails: [{ findingId: "finding-1", fails: "Correctness and failure behavior" }],
+      triggers: [{ findingId: "finding-1", class: "seen" }],
       successorRecommendation: "Check the repair before stopping.",
       reading: { kind: "converging", rationale: "One major finding is left, in the new pass's own code." } },
   });
@@ -208,6 +209,7 @@ it("marks a current fix check as this look, labels a look before the first pass 
       release: { commit: true, push: true, threads: null }, assessment, standardFacts,
       report: { tags: [{ findingId: "finding-1", tag: "local-correction" }],
         fails: [{ findingId: "finding-1", fails: "Correctness and failure behavior" }],
+        triggers: [{ findingId: "finding-1", class: "seen" }],
         successorRecommendation: "Check the repair.", reading },
     }).dispositionReportText;
   };

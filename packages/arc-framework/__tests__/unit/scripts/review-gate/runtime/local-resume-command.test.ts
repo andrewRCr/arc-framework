@@ -491,8 +491,9 @@ describe("local resume command", () => {
 
   it.each([
     ["recorded without a disclosure", undefined, "disclosure not recorded"],
-    ["recording an independent run", recordedDisclosure({ sessionFiles: [{ name: "AGENTS.md", origins: ["harness"] }] }),
-      "independent. Session files: AGENTS.md (harness). Other reviews: none. Worked in: review-root. Given: nothing."],
+    ["recording an ordinary run", recordedDisclosure(), null],
+    ["recording a run that read working memory", recordedDisclosure({ sessionFiles: [{ name: "WORKING-MEMORY.md", origins: ["harness"] }] }),
+      "The reviewer read WORKING-MEMORY.md, which may hold the author's notes."],
   ])("replays a clean receipt reference and returns review-complete with its line, %s", async (_case, disclosure, line) => {
     const records = fixture(disclosure);
     records.laneProgress.attempts[0]!.outcome = "clean";

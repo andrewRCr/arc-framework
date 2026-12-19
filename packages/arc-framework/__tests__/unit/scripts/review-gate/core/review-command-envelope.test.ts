@@ -220,7 +220,8 @@ describe("review command envelopes", () => {
       ...header("review-respond"),
       state: "awaiting-approval", nextAction: "obtain-approval",
       payload: {
-        operationId: "local-1", proposal: dispositionProposal, dispositionReportText, dispositionEvidenceText,
+        operationId: "local-1", proposal: dispositionProposal, showReportWhole: "Show it whole.",
+        dispositionReportText, dispositionEvidenceText,
         provisionalPassAssessment, approvalPolicyBinding,
       },
     }],
@@ -373,7 +374,8 @@ describe("review command envelopes", () => {
       ...header("review-respond"),
       state: "awaiting-approval", nextAction: "obtain-approval",
       payload: {
-        operationId: "local-1", proposal: dispositionProposal, dispositionReportText, dispositionEvidenceText,
+        operationId: "local-1", proposal: dispositionProposal, showReportWhole: "Show it whole.",
+        dispositionReportText, dispositionEvidenceText,
         provisionalPassAssessment: { ...provisionalPassAssessment, ...change }, approvalPolicyBinding,
       },
     })).toThrow();
@@ -384,7 +386,8 @@ describe("review command envelopes", () => {
       ...header("review-respond"),
       state: "awaiting-approval", nextAction: "obtain-approval",
       payload: {
-        operationId: "local-1", proposal: dispositionProposal, dispositionReportText, dispositionEvidenceText,
+        operationId: "local-1", proposal: dispositionProposal, showReportWhole: "Show it whole.",
+        dispositionReportText, dispositionEvidenceText,
         provisionalPassAssessment: {
           ...provisionalPassAssessment,
           proposedSignal: { confirmedFindingCount: 1, maxConfirmedSeverity: "minor", materialFix: false },
