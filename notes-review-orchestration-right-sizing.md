@@ -2404,6 +2404,24 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   the Owner, 8:58 pm CT: "yes, agreed").
 - **The scripts are kept for the repeat** over Phase 5's shapes. Not covered here: a hosted completion's observations
   and a criteria pass record's launch, which the repeat adds.
+- **Task 4.3 measured before it is built (2026-12-18, at `7163462d69`).** Every Git process that each command of a
+  singleton's and an Errand's clean landing starts, traced (`GIT_TRACE2_EVENT`). Starts, then exact repeats: local
+  prepare 154 and 104, attest 132 and 94, pre-publication 207 and 167, publish 201 and 159, a resumed publish 160 and
+  125, checkpoint 200 and 152, merge 168 and 121; an Errand's prepare 155 and 104, attest 142 and 104, push ask 77 and
+  52, merge ask 83 and 53, merge 156 and 118.
+- **Where the 1,530 repeats are.** The store's object readers 34%, its `refs/arc/` listings 22%, the identity's `config`
+  read 14%; the test's own GitHub double 7%; the common directory 3%, `git --version` 2%, and the rest, mostly facts of
+  the exact head, about 17%. So passing one publisher down, the part D1.17 names first, removes 40 of them.
+- **Task 4.4 is built before Task 4.3.** `store-cross-call-sharing` builds the read session those store repeats would
+  use and leaves the review commands' reads out (its Non-Goals). It is in verification. 4.3 is built once it is on
+  `main` and merged here, over its session rather than a second one, and the trace is run again before and after. If it
+  has not landed when 4.4 closes, 4.3 is settled then.
+- **What this clone's review state holds (2026-12-18).** Written since the storage cutover of 2026-11-30: `in-flight`
+  (370 records, 361 of archived or removed owners), the hosted-request entries in `identity`, and `sources`. Not written
+  since 2026-11-27 or earlier, and naming no UID: `operations`, `evidence`, `outcomes`, `retired` and `quarantine`,
+  about 3,100 files. Task 4.4's rule takes a record only on proof of its exact owner, so no terminal act could remove
+  those; D1.18 still names them. Proposed to the Owner (A5): the removal covers the first three only, and these are
+  cleared once by hand, on the Owner's word, after this unit lands.
 - **The PM's notice at this unit's merge** asks each live session, before it merges `main`, to finish or cancel pending
   reviews, settle findings already shown, make approved fixes and answer open hosted threads, and carries the review
   terms for units past the gate that shows them. This unit sends the PM those terms, as shipped, before its merge ask.
