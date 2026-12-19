@@ -220,10 +220,12 @@ directory missing. `report.ts` flushes new diagnostics and resolutions to stderr
 completion, including corrective argv, unseen conflicts, pending saves, and retained aside copies with their
 original paths.
 
-`status.ts` reads outstanding file marks, ownerless entries, unseen conflicts, recorded aside copies, and the timing
-notices `timings.ts` raises, without a lease or index write. Its JSON view omits filesystem stats, and its summary
-retains repair guidance and copy paths. Composite status runs this reader as an independent probe; an unreadable
-projection leaves the other sections available. Disabled backends resolve no projection dependency.
+`status.ts` reads outstanding file marks, ownerless entries, unseen conflicts, aside copies, and the timing notices
+`timings.ts` raises, without a lease or index write. It lists every withheld copy, and a recorded copy unless
+`observeAsideCopy` finds no edit in it or finds it gone; a copy that cannot be read stays listed. Its JSON view omits
+filesystem stats, and its summary retains repair guidance and copy paths. Composite status runs this reader as an
+independent probe; an unreadable projection leaves the other sections available. Disabled backends resolve no
+projection dependency.
 
 `save.ts` reports the save start's refusal or its final store version using the backend retained by command entry. The
 retained selection includes the checkout even when initialization is disabled or refused; the handler takes its Store

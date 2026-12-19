@@ -4,9 +4,10 @@ import type { RecordReference } from "../identity.js";
 import type { Remedy } from "../refusal.js";
 import { locateProjection, type ProjectionLocation } from "./location.js";
 import { createProjectionEnginePorts, type ProjectionEnginePorts } from "./engine-ports.js";
-import type { ProjectionIndex, RefusedMark } from "./index-schema.js";
+import type { AsideCopyRecord, ProjectionIndex, RecordEntry, RefusedMark } from "./index-schema.js";
 import { readProjectionIndex, type UnusableIndexCause } from "./index-file.js";
 import { parseAsideFile } from "./aside.js";
+import { observeAsideCopy } from "./aside-copies.js";
 import { formatConflictToken } from "../../status/conflict-token.js";
 import { renderRemedyArgument } from "../../../scripts/integration/spine-refusal.js";
 import { projectionTripwires, formatProjectionTripwire, type ProjectionTripwire } from "./timings.js";
@@ -22,7 +23,7 @@ export interface ProjectionFileStatus {
   readonly unshown: readonly RecordReference[];
 }
 
-/** One retained aside copy and its original path when the index or its name identifies it. */
+/** one aside copy that is withheld or may hold an edit, and its original path when the index or its name identifies it */
 export interface ProjectionCopyStatus {
   readonly path: string | null;
   readonly copy: string;
@@ -69,12 +70,11 @@ async function readRecordedProjectionStatus(input: ProjectionStatusInput): Promi
   if (read.kind === "unusable") return { kind: "unusable", cause: read.cause, remedy: {
     text: "Restore a readable projection index, then retry; existing projected files have been left alone.",
   } };
-  return snapshot(read.index);
+  return snapshot(read.index, input.checkout);
 }
 
-function snapshot(index: ProjectionIndex): Extract<ProjectionStatus, { kind: "ready" }> {
+async function snapshot(index: ProjectionIndex, checkout: string): Promise<Extract<ProjectionStatus, { kind: "ready" }>> {
   const files: ProjectionFileStatus[] = [];
-  const copies = new Map<string, ProjectionCopyStatus>();
   for (const path of Object.keys(index.entries).sort()) {
     const entry = index.entries[path];
     if (entry === undefined) continue;
@@ -87,14 +87,42 @@ function snapshot(index: ProjectionIndex): Extract<ProjectionStatus, { kind: "re
       files.push({ path, ownerless: false, opened: entry.opened === true, pending: entry.pending, withheld: entry.withheld,
         refused: entry.refused, unshown: entry.unshown });
     }
-    for (const copy of entry.copies) copies.set(copy.name, { path, copy: copy.name, withheld: false });
+  }
+  const tripwires = projectionTripwires(index.tripwires);
+  return { kind: "ready", files, copies: await listCopies(index, checkout), ...(tripwires.length === 0 ? {} : { tripwires }) };
+}
+
+/** every withheld copy, and each recorded one that may hold an edit */
+async function listCopies(index: ProjectionIndex, checkout: string): Promise<ProjectionCopyStatus[]> {
+  const copies = new Map<string, ProjectionCopyStatus>();
+  for (const [path, entry] of Object.entries(index.entries)) {
+    if (entry.kind !== "record") continue;
+    for (const copy of entry.copies) {
+      if (index.withheldCopies.includes(copy.name) || await mayHoldEdit(checkout, path, entry, copy)) {
+        copies.set(copy.name, { path, copy: copy.name, withheld: false });
+      }
+    }
   }
   for (const copy of index.withheldCopies) copies.set(copy, {
     path: copies.get(copy)?.path ?? parseAsideFile(copy)?.path ?? null, copy, withheld: true,
   });
-  const tripwires = projectionTripwires(index.tripwires);
-  return { kind: "ready", files, copies: [...copies.values()].sort((left, right) => left.copy.localeCompare(right.copy)),
-    ...(tripwires.length === 0 ? {} : { tripwires }) };
+  return [...copies.values()].sort((left, right) => left.copy.localeCompare(right.copy));
+}
+
+/**
+ * whether a recorded copy may hold an edit. every replacement moves the old file aside, so most copies hold none and
+ * stay only until the command that made them ends, or the checkout's next command sweeps them.
+ */
+async function mayHoldEdit(checkout: string, path: string, entry: RecordEntry, copy: AsideCopyRecord): Promise<boolean> {
+  try {
+    const format = copy.moving.length === 64 ? "sha256" : "sha1";
+    // a Markdown copy carries its stamp, so an empty one may be a stalled save; another file can be empty unedited
+    const { kind } = await observeAsideCopy({ checkout, path, entry, copy, format, keepEmpty: path.endsWith(".md") });
+    return kind !== "no-edit" && kind !== "gone";
+  } catch (error) {
+    // with no lease held, the copy's writer can delete it mid-read; one that cannot be read may hold an edit
+    return (error as NodeJS.ErrnoException).code !== "ENOENT";
+  }
 }
 
 /** Render the recorded conditions, original copy paths, and available repair guidance. */
