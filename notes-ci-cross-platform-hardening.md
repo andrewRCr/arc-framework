@@ -264,9 +264,9 @@ names a shared fix.
 - **Its timing jobs** are `ci.yml`'s `Portability timing` pair, not `full-portability.yml`'s `Full portability timing`
   jobs.
 - **A hook's time limit.** The record keeps an error's name and message, so a `beforeEach` that creates a prepared
-  copy and an `afterEach` that removes it record the same "Hook timed out" on the same test. A teardown limit after a
-  listed ordinary error leaves the check green and stays out of the summary, so Task 5.7.b reads every error such a
-  file's tasks record. It tells a test's hooks apart by the hook's line in the stack the shard's JSON report prints,
+  copy and an `afterEach` that removes it record the same "Hook timed out" on the same test. The check excuses a hook
+  limit that is a task's first error, so Task 5.7.b reads every error such a file's tasks record; since A1 a limit
+  after a listed ordinary error is red, as its own entry's `text` never covers it. It tells a test's hooks apart by the hook's line in the stack the shard's JSON report prints,
   reads a suite's or file's hook against its source, and holds the landing on one it cannot tell apart.
 - **The verifier records** the run's ID, head and attempts, the check's totals, both timing jobs' results, and how
   each hook time limit in a file with a prepared copy in a hook was read.
@@ -397,6 +397,29 @@ against `ci.yml`, the check and the verify, prepare and integrate workflows; its
 - Task 5.6.b defers: a path still in use when its attempts run out goes to a sweep after the file's tests, which
   waits for the abandoned operation to end and fails, naming the path, when its time runs out. The fix stays at the
   helper, so nothing is amended.
+
+### Landing findings
+
+The first landing run (`50371818918`, 2026-12-18, head `d937880c7f`) was red: 16 errors no entry held, both timing jobs
+passing. No prepared-copy removal failed, and no prepared-copy hook reached its limit; the one hook limit is
+`markdown-file-lint`'s `beforeAll`, which makes no prepared copy.
+
+- **A test cut at its time limit runs on in the same worker.** Vitest stops waiting for the body but cannot stop it, so
+  it goes on disturbing what follows, in three ways. A late failure through the global `expect.soft` is recorded on
+  whichever test is running; a test that uses its own context's `expect` keeps it. `runHandlerAt` captures the
+  process's output, exit code, environment and working directory, so an abandoned call and the next test's mix. And
+  its processes keep its folders in use, which the removal sweep waits 60 seconds for before failing the file. Ten of
+  the 16 errors came this way, and the five kept nightlies show it in 12 Windows files. The error changes from night
+  to night, so these are fixed, not listed.
+- **`store-selection-tracked-state` reaches its limit on one command:** `git commit` of a fresh install through ARC's
+  own pre-commit hook took 299 seconds on the desktop's Windows, where the hook starts several processes for every
+  committed file. The test hands its `signal` to that commit and push through ARC's Git executor, which ends their
+  process tree; on that machine the folder was then released at once.
+- **`markdown-fix.e2e` reached its limit on a fixture fault:** its `node_modules` link is a junction on Windows, which
+  `git add --all` follows, and adding all of it took 130 seconds. With the link excluded the test passes there in 16.
+- **npm's cache on Windows:** under `npm run`, the exported `NPM_CONFIG_CACHE` wins over a lower-case
+  `npm_config_cache`. The named-file step starts Node without `npm run`, so a proving run cannot show this; a
+  whole-suite run or the desktop's `npm run test:file` does.
 
 ## Amendments
 
