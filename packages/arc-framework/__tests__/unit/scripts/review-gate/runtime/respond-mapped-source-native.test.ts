@@ -2,6 +2,7 @@
 import { expect, it, onTestFinished } from "vitest";
 import { createReviewHarness } from "../../../../helpers/store/review-harness.js";
 import { createReviewCheckout } from "../../../../helpers/store/review-checkout.js";
+import { seedLocalReviewLaunch } from "../../../../helpers/store/review-launch.js";
 import { bindNativeReviewPorts } from "../../../../helpers/store/native-review-ports.js";
 import { scriptRawGitExec } from "../../../../helpers/git-exec-fake.js";
 import { createLocalReviewPreparationFixture } from "../../../../fixtures/local-review-preparation.js";
@@ -31,6 +32,9 @@ it("responds natively to a singleton source from a checkout naming no work item"
     vehicle: { kind: "work-unit", identity: "example" } });
   const state = await fixture.prepare();
   await fixture.conclude(state);
+  const outcome = await ports.outcomes.read(state.operationId);
+  if (outcome === null) throw new Error("Expected stored local result");
+  await seedLocalReviewLaunch(h.store, owner, outcome.value);
   const producer = await new StoredReviewResultReader({ ...ports, readProjectId: h.projectId }).readResult(state.operationId);
   if (producer.kind !== "attested-local") throw new Error("Expected a local producer");
   const receiptRef = bindReviewSourceReference({ kind: "attested-local", repositoryId: projectId, workItem: owner,

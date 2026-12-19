@@ -31,6 +31,7 @@ import {
   continuation,
   invoke,
   localPrepareRequest,
+  nameFixtureReviewInLaunch,
   prepareLocal,
   seedReviewWorkUnit,
   type LocalPreparePayload,
@@ -308,6 +309,7 @@ describe("built review protocol", () => {
     });
     expect(reduced).toMatchObject({ state: "findings", nextAction: "respond" });
     const responseSource = (reduced.payload as ReductionFindingsPayload).responseSource;
+    await nameFixtureReviewInLaunch(root, prepared.operationId);
     const request = {
       schemaVersion: 1,
       source: responseSource,

@@ -15,6 +15,7 @@ import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/la
 import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
 import { RepositoryDeliveryMemberLookup } from "../hosts/local/delivery-member-lookup.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
+import type { LaneSubjectLineage } from "../core/lane-admission.js";
 import type { ReviewInvocationInput } from "./invocation.js";
 import { readReviewLaunchHead } from "./review-launch-source.js";
 import { LocalTargetDerivationError, readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
@@ -146,4 +147,21 @@ export async function hasDeliveryReviewPlan(input: Pick<ReviewInvocationInput, "
     "invalid-input", "The delivery plan could not be resolved for this review.",
     { text: "Restore the work unit's delivery records and retry." });
   return plan.status !== "absent";
+}
+
+/** tell whether this native review vehicle takes authority from its launches */
+export async function usesLaunchedReviewAuthority(input: ReviewInvocationInput, lineage: LaneSubjectLineage): Promise<boolean> {
+  const { workItem: owner, store } = input;
+  if (store?.capabilities.stateOffBranch !== true || owner?.type !== "work-item" || lineage.kind === "delivery-member") return false;
+  const { settings } = await readConfigSettings(input.cwd);
+  if (lineage.kind === "head-bound" && lineage.vehicleKind === "errand") return settings["branch.protection"] === "full";
+  return !await hasDeliveryReviewPlan({ ...input, owner, baseRef: settings["branch.base"].trim() });
+}
+
+/** provide a fresh admission route when the named producer is only history */
+export function olderReviewProducer(): ReviewOwnerSelectionError {
+  return new ReviewOwnerSelectionError("invalid-input", "This older review is not named by a launch.",
+    { text: "Start a fresh review. Run arc review changeset resolve with forLaunch set to true, then use that result "
+      + "as launch input to arc review local prepare or arc review hosted request. Inspect the sizing request schema",
+    argv: ["arc", "review", "changeset", "resolve", "--schema"] });
 }

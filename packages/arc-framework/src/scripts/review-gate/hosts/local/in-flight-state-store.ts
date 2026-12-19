@@ -17,6 +17,7 @@ import type { ReviewEvidence } from "../../../../lib/store/kinds/review/evidence
 import type { ReviewOutcome } from "../../../../lib/store/kinds/review/outcome/schema.js";
 import { pruneEndedReviewExecution, assertReviewPassStillOpen } from "./in-flight-outcomes.js";
 import { allocateFreshReviewPass, type ReviewPassClaim } from "../../core/review-pass-allocation.js";
+import { bindNativeReviewOperationReference } from "../../core/review-operation-reference.js";
 import { HostedRequestOwnerIndex } from "./hosted-request-owner-index.js";
 
 interface InFlightContext { withReviewAdmissionLock?: ReviewInFlightPort["withReviewAdmissionLock"];
@@ -106,12 +107,14 @@ export class NativeReviewInFlightStateStore implements ReviewInFlightPort {
       const { state } = await this.parse(entry.content, entry.name);
       if (state.kind === "frontline-run") claims.push(state);
       if (state.kind !== "lane-progress") continue;
-      const standard = state.lane === "standard";
-      claims.push(...state.attempts.map(attempt => ({ lineage: state.lineage,
-        logicalPass: attempt.logicalPass, retryGeneration: attempt.retryGeneration,
-        pendingOperationId: standard ? attempt.hosted?.admission.admissionId ?? attempt.attemptId : undefined,
-        ...(standard && attempt.local !== undefined ? { pendingLocalRequestId: attempt.local.requestId } : {}),
-      })));
+      claims.push(...state.attempts.map(attempt => {
+        const pass = { lineage: state.lineage, logicalPass: attempt.logicalPass, retryGeneration: attempt.retryGeneration };
+        if (state.lane !== "standard") return pass;
+        const operationId = attempt.hosted?.admission.admissionId ?? attempt.attemptId;
+        return { ...pass, pendingOperationId: operationId,
+          pendingOperationRef: bindNativeReviewOperationReference({ repositoryId: state.repositoryId, workItem: this.input.workItem, operationId }),
+          pendingLocalRequestId: attempt.local?.requestId };
+      }));
     }
     // a completion can replace pending state while this inventory is being read
     const outcomes = await this.outcomes();

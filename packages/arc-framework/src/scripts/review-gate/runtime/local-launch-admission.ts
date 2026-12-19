@@ -10,7 +10,7 @@ import type { ReviewLaunch, ReviewLaunchCodeRead } from "../../../lib/store/kind
 import type { OrderedLocalRead } from "../../../lib/git/review-read-input.js";
 import { createLocalReviewAdmission, type LocalReviewAdmission, type LocalReviewAdmissionInput } from "../core/local-operation.js";
 import type { ReviewLaunchRequest } from "../core/review-launch-command-schema.js";
-import { allocateFreshReviewPass, pendingReviewPassBlocker, type ReviewPassClaim } from "../core/review-pass-allocation.js";
+import { allocateFreshReviewPass, pendingReviewPassBlocker, pendingReviewPassRemedy, type ReviewPassClaim } from "../core/review-pass-allocation.js";
 import { recordReviewLaunch } from "./review-launch-command.js";
 import { readPriorLaunchMarks } from "./review-launch-marks.js";
 import type { ReviewInvocationInput } from "./invocation.js";
@@ -163,7 +163,7 @@ export async function localLaunchProgress(input: {
   const claims = await launches.readClaims();
   const blocker = pendingReviewPassBlocker(claims);
   if (blocker !== undefined) {
-    throw new LocalPrepareCommandError(`review operation ${blocker} holds the lane; finish or cancel it, then retry this launch`);
+    throw new LocalPrepareCommandError(pendingReviewPassRemedy(blocker));
   }
   const { target } = input;
   const baseTipSha = await readBaseTip(target.baseRef);

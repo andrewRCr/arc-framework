@@ -341,6 +341,7 @@ export interface RespondCommandDependencies {
     => BoundReviewSourceReference | Promise<BoundReviewSourceReference>;
   withOperationLock<T>(operationId: string, action: () => Promise<T>): Promise<T>;
   resultReader: ReviewResultReader;
+  usesLaunchedAuthority?(result: ReviewResult): Promise<boolean>;
   readLaunchedPassProgress?(result: ReviewResult): Promise<LaunchedReviewPassProgress | undefined>;
   readLaunchConclusion?(result: ReviewResult): Promise<"unlaunched" | "unconfirmed" | "concluded">;
   isCodeFixWithdrawn?(result: ReviewResult, set: ApprovedDispositionSet["dispositionSet"]): Promise<boolean>;
@@ -1781,6 +1782,7 @@ async function withoutResponseDecisionReferences(request: z.infer<typeof Respond
   if (ceiling !== undefined || additional !== undefined) {
     if (dependencies.extraPassFacts === undefined) throw new Error("Restore the selected native review decisions, then retry the response.");
     await validateNativeExtraPassReferences({ facts: dependencies.extraPassFacts, repositoryId: source.repositoryId,
+      launchedOnly: await dependencies.usesLaunchedAuthority?.(source.result),
       subject: { lineage: source.result.admission.lineage, headSha: source.target.headSha, subjectDigest: null },
       lane: policy.lane, completedPasses: source.launchedProgress?.completedPasses ?? policy.completedPasses,
       nextLogicalPass: source.launchedProgress?.next, terminalLogicalPass: source.launchedProgress?.terminal,

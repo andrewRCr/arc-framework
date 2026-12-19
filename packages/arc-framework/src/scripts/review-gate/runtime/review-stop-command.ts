@@ -90,9 +90,6 @@ Promise<AcceptedStopOffer> {
 
 async function requireOfferedHeldPass(input: StopCheckout, key: NonNullable<AcceptedStopOffer["heldPass"]>): Promise<void> {
   const decisions = createReviewDecisionPort(input.store, input.owner);
-  const saved = (await decisions.read(key))?.value;
-  if (saved?.choice.kind === "extra-pass" && saved.choice.precondition.kind === "additional"
-    && saved.subject.headSha === input.headSha) return;
   if ((await readHeldAdditionalPass(input, decisions))?.reference.key !== key) {
     throw changedOffer("The additional pass named by this stop is no longer the current hold for this change.");
   }

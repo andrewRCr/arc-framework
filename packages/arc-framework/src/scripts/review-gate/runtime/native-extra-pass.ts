@@ -12,7 +12,6 @@ import type { NativeReviewFactPorts } from "../core/ports.js";
 import { canonicalize } from "../../../lib/kernel/index.js";
 import type { LaunchedReviewPassProgress } from "../core/review-pass-allocation.js";
 import { readHeldPassState } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
-import { readConfigSettings } from "../../../lib/config/status-reader.js";
 import { corroborateLocalReviewOwner, readLocalReviewLiveContext } from "../hosts/local/live-context.js";
 import { resolveLocalReviewVehicle } from "../hosts/local/review-authority.js";
 import { readReviewLaunchHead } from "./review-launch-source.js";
@@ -23,11 +22,12 @@ import { consistentReviewDecisionReference } from "../policy/review-grant-refere
 import { readLatestReviewStartingPointEvidence } from "../../../lib/store/kinds/review/launch/starting-point.js";
 import { readAcceptedStop } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
 import { createReviewOutcomePort } from "../../../lib/store/kinds/review/outcome/access.js";
-import { hasDeliveryReviewPlan } from "./accepted-stop-policy.js";
+import { olderReviewProducer, usesLaunchedReviewAuthority } from "./accepted-stop-policy.js";
 
 export interface NativeExtraPassInput {
-  facts: Pick<NativeReviewFactPorts, "decisions" | "readProjectId">;
+  facts: Pick<NativeReviewFactPorts, "decisions" | "readProjectId" | "readLaunchedPassProgress">;
   repositoryId: string;
+  launchedOnly?: boolean;
   subject: ReviewDecision["subject"];
   lane: ReviewDecision["lane"];
   completedPasses: number;
@@ -47,7 +47,8 @@ export interface NativeExtraPassResolution {
 
 /** Resolve a lane's stored extra-pass authority before applying pure review policy. */
 export async function resolveNativeExtraPassJudgment(input: NativeExtraPassInput): Promise<NativeExtraPassResolution> {
-  const decisions = await readExtraPassDecisions(input);
+  const decisions = await readLiveExtraPassDecisions(input);
+  await requireLaunchedGrantProducer(input);
   const requests = requestedExtraPasses(input);
   await validateExtraPassReferences(input, decisions, requests);
   for (const request of requests) {
@@ -76,12 +77,13 @@ export async function resolveNativeExtraPassJudgment(input: NativeExtraPassInput
 
 /** Require each supplied ordinary decision reference to name the live grant of its kind within this invocation's reach. */
 export async function validateNativeExtraPassReferences(input: NativeExtraPassInput): Promise<void> {
-  await validateExtraPassReferences(input, await readExtraPassDecisions(input), requestedExtraPasses(input));
+  await requireLaunchedGrantProducer(input);
+  await validateExtraPassReferences(input, await readLiveExtraPassDecisions(input), requestedExtraPasses(input));
 }
 
 /** Compare replayed ordinary inputs with exact existing live authority without recording or renewing a grant. */
 export async function recordedNativeExtraPassJudgmentMatches(input: NativeExtraPassInput): Promise<boolean> {
-  const decisions = await readExtraPassDecisions(input);
+  const decisions = await readLiveExtraPassDecisions(input);
   let requests: RequestedExtraPass[];
   const additional = input.additionalPassAuthorization ?? input.judgment?.additionalPassAuthorization;
   if (additional?.basis !== undefined && input.ceilingOverride === undefined && input.judgment?.ceilingOverride === undefined) {
@@ -119,6 +121,30 @@ async function readExtraPassDecisions(input: NativeExtraPassInput): Promise<Revi
   const listing = await input.facts.decisions.list();
   if (listing.status !== "complete") throw reviewFactListingError(listing);
   return listing.records.map(({ value }) => value);
+}
+
+async function readLiveExtraPassDecisions(input: NativeExtraPassInput): Promise<ReviewDecision[]> {
+  const decisions = await readExtraPassDecisions(input);
+  if (input.launchedOnly !== true) return decisions;
+  const live = await Promise.all(decisions.map(async value => {
+    const choice = value.choice;
+    if (choice.kind !== "extra-pass" || choice.precondition.kind !== "additional") return value;
+    return await input.facts.readLaunchedPassProgress?.(choice.precondition.precedingProducerId) === undefined ? undefined : value;
+  }));
+  return live.filter(value => value !== undefined);
+}
+
+async function requireLaunchedGrantProducer(input: NativeExtraPassInput): Promise<void> {
+  if (input.launchedOnly !== true) return;
+  const additional = input.additionalPassAuthorization ?? input.judgment?.additionalPassAuthorization;
+  const authorizationId = (input.ceilingOverride ?? input.judgment?.ceilingOverride)?.conditionalPassAuthorizationId;
+  const conditional = authorizationId === undefined ? null : await input.facts.decisions.read(authorizationId);
+  const choice = conditional?.value.choice;
+  const fixProducerId = choice?.kind === "extra-pass" && choice.precondition.kind === "approved-fix"
+    ? choice.precondition.producerId : undefined;
+  for (const producerId of new Set([additional?.precedingProducerId, fixProducerId])) {
+    if (producerId !== undefined && await input.facts.readLaunchedPassProgress?.(producerId) === undefined) throw olderReviewProducer();
+  }
 }
 
 async function validateExtraPassReferences(input: NativeExtraPassInput, decisions: readonly ReviewDecision[], requests: readonly RequestedExtraPass[]): Promise<void> {
@@ -162,8 +188,9 @@ export async function resolveNativeInvocationExtraPassJudgment(
   facts: NativeExtraPassInput["facts"],
   input: Omit<NativeExtraPassInput, "facts" | "actor" | "now">,
 ): Promise<NativeExtraPassResolution> {
-  const bound = { ...input, facts };
-  const hold = await resolveInvocationHold(invocation, bound);
+  const change = await heldPassCheckout(invocation, input);
+  const bound = { ...input, facts, launchedOnly: change !== undefined };
+  const hold = change === undefined ? undefined : await resolveInvocationHold(change, bound);
   if (hold === undefined) {
     const requests = requestedExtraPasses(bound);
     const actor = requests.some(request => request.decisionKey === undefined) ? await invocationIdentity(invocation) : undefined;
@@ -209,18 +236,24 @@ function holdRequest(input: NativeExtraPassInput) {
 
 type HoldRequest = NonNullable<ReturnType<typeof holdRequest>>;
 
-async function resolveInvocationHold(invocation: ReviewInvocationInput, input: NativeExtraPassInput) {
-  const request = holdRequest(input);
+async function heldPassCheckout(invocation: ReviewInvocationInput, input: Omit<NativeExtraPassInput, "facts">): Promise<HoldCheckout | undefined> {
   const { workItem: owner, store } = invocation;
   const { lineage } = input.subject;
+  const additional = input.additionalPassAuthorization ?? input.judgment?.additionalPassAuthorization;
+  const ceiling = input.ceilingOverride ?? input.judgment?.ceilingOverride;
+  if (lineage.kind === "candidate" && additional === undefined && ceiling?.conditionalPassAuthorizationId === undefined) return undefined;
   if (owner?.type !== "work-item" || owner.uid === undefined || store === undefined
-    || lineage.kind === "delivery-member" || input.lane !== "standard") return undefined;
+    || !store.capabilities.stateOffBranch || lineage.kind === "delivery-member" || input.lane !== "standard") return undefined;
+  const vehicle = lineage.kind === "head-bound" && lineage.vehicleKind === "errand" ? "errand" : "singleton";
+  const change: HoldCheckout = { ...invocation, store, owner, ownerUid: owner.uid, repositoryId: input.repositoryId, vehicle };
+  return await usesLaunchedReviewAuthority(change, lineage) ? change : undefined;
+}
+
+async function resolveInvocationHold(change: HoldCheckout, input: NativeExtraPassInput) {
+  const request = holdRequest(input);
   if (request === undefined && !(await readExtraPassDecisions(input)).some(value => value.choice.kind === "held-additional-pass")) {
     return undefined;
   }
-  const vehicle = lineage.kind === "head-bound" && lineage.vehicleKind === "errand" ? "errand" : "singleton";
-  const change: HoldCheckout = { ...invocation, store, owner, ownerUid: owner.uid, repositoryId: input.repositoryId, vehicle };
-  if (!await allowsHeldPass(change)) return undefined;
   if (await input.facts.readProjectId() !== change.repositoryId) refuseExtraPass("Restore the selected review project's identity.");
   if (request === undefined) {
     const state = await readHeldPassState(change, input.facts.decisions);
@@ -235,19 +268,13 @@ async function resolveInvocationHold(invocation: ReviewInvocationInput, input: N
     }
     return state;
   }
-  return withRepositoryReviewOperationLock(invocation.exec, invocation.cwd, `review-held-pass/${owner.uid}`, 10_000,
+  return withRepositoryReviewOperationLock(change.exec, change.cwd, `review-held-pass/${change.ownerUid}`, 10_000,
     () => recordInvocationHeldPass(change, input, request));
 }
 
 type HoldCheckout = ReviewInvocationInput & Required<Pick<ReviewInvocationInput, "store">> & {
   owner: NonNullable<ReviewInvocationInput["workItem"]>; ownerUid: string; repositoryId: string; vehicle: "singleton" | "errand";
 };
-
-async function allowsHeldPass(change: HoldCheckout): Promise<boolean> {
-  const { settings } = await readConfigSettings(change.cwd);
-  if (change.vehicle === "errand") return settings["branch.protection"] === "full";
-  return !await hasDeliveryReviewPlan({ ...change, baseRef: settings["branch.base"].trim() });
-}
 
 async function recordInvocationHeldPass(change: HoldCheckout, input: NativeExtraPassInput, request: HoldRequest) {
   const { owner, repositoryId, vehicle } = change;

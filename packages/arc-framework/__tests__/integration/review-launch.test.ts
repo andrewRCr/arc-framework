@@ -1,3 +1,5 @@
+import { reviewDecisionKey } from "../../src/lib/store/kinds/review/decision/key.js";
+import { ReviewStopEnvelopeSchema } from "../../src/scripts/review-gate/core/review-stop-command-schema.js";
 import { expect, it, onTestFinished } from "vitest";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -533,11 +535,16 @@ it("preserves the Owner's exact withdrawals and held-pass reference in the recor
   }));
   const headSha = await f.git("rev-parse", "HEAD");
   const port = createReviewDecisionPort(f.h.reference.store, f.owner);
-  const hold = await port.create({ schemaVersion: 1, lane: "standard", decidedBy: "test-user", decidedAt: null, basis: null,
+  const firstOffer = await runStop(f, { schemaVersion: 1, action: "offer" });
+  const first = ReviewStopEnvelopeSchema.parse(await runStop(f, { schemaVersion: 1, action: "accept", ...firstOffer.payload,
+    judgment: { mode: "owner-accepted", covers: "The first look.", reason: "Accept this risk." } }));
+  if (first.state !== "owner-accepted") throw new Error("Expected the first accepted stop");
+  if (f.owner.type !== "work-item" || f.owner.uid === undefined) throw new Error("Expected a design-unit generation");
+  const hold = await port.create({ schemaVersion: 1, lane: "standard", decidedBy: "test-user", decidedAt: new Date().toISOString(), basis: null,
     subject: { headSha, subjectDigest: null,
-      lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: f.owner.name, headSha } },
-    choice: { kind: "extra-pass", passCount: 0, precondition: { kind: "additional", precedingProducerId: "previous",
-      targetBinding: { kind: "call-target" } } } });
+      lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: f.owner.uid, headSha } },
+    choice: { kind: "held-additional-pass", owner: f.owner, repositoryId: launch.repositoryId, vehicle: "singleton",
+      generation: 1, completedPasses: 0, basis: { kind: "accepted-stop", decisionKey: reviewDecisionKey(first.payload.decision) } } });
   const terms = { fixes: [], withdrawals: [{ kind: "criteria", pass: approved.payload.key.number, findingIds: ["F1"] }],
     heldPass: hold.reference.key };
   const offer = await runStop(f, { schemaVersion: 1, action: "offer", terms });

@@ -18,6 +18,7 @@ import {
   approvedRejection,
   continuation,
   invoke,
+  nameFixtureReviewInLaunch,
   prepareLocal,
   seedReviewWorkUnit,
   type LocalPreparePayload,
@@ -265,6 +266,7 @@ describe.each(["ref store", "in-repo store"])("built evaluator disclosure on the
       payload: { responseSource: { kind: "attested-local", receiptRef: attested.receiptRef } },
     });
     const { responseSource } = reduced.payload as ReductionFindingsPayload;
+    await nameFixtureReviewInLaunch(root, prepared.operationId);
     const proposed = await approvedRejection(root, responseSource);
     expect(proposed.dispositionSet.findings).toEqual([expect.objectContaining({ findingId: FINDING.findingId })]);
   }, REVIEW_TIMEOUT_MS);

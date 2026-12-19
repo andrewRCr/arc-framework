@@ -8,6 +8,7 @@ export interface ReviewPassClaim {
   logicalPass: number;
   retryGeneration: number;
   pendingOperationId?: string;
+  pendingOperationRef?: string;
   pendingLocalRequestId?: string;
   hostedReservation?: string;
   hostedIntent?: string;
@@ -32,6 +33,18 @@ export function allocateFreshReviewPass(claims: readonly ReviewPassClaim[]): { l
 
 
 /** identify a non-member request that still occupies the standard lane */
-export function pendingReviewPassBlocker(claims: readonly ReviewPassClaim[]): string | undefined {
-  return claims.find(claim => claim.lineage.kind !== "delivery-member" && claim.pendingOperationId !== undefined)?.pendingOperationId;
+export function pendingReviewPassBlocker(claims: readonly ReviewPassClaim[]): PendingReviewPass | undefined {
+  return claims.find((claim): claim is PendingReviewPass =>
+    claim.lineage.kind !== "delivery-member" && claim.pendingOperationId !== undefined);
+}
+
+type PendingReviewPass = ReviewPassClaim & { pendingOperationId: string };
+
+/** point both admissions to the commands that can finish or end the exact pending operation */
+export function pendingReviewPassRemedy(blocker: Pick<PendingReviewPass, "pendingOperationId" | "pendingOperationRef" | "pendingLocalRequestId">): string {
+  const { pendingOperationId: operationId, pendingOperationRef: operationRef } = blocker;
+  const end = blocker.pendingLocalRequestId === undefined
+    ? `Run arc review hosted await - with the saved handle for this admission and operationRef ${operationRef}`
+    : `If its reviewer is still running, let it finish and run arc review local attest -. Otherwise run arc review local cancel - with ${JSON.stringify({ schemaVersion: 1, operationId, operationRef })}`;
+  return `Review operation ${operationId} holds the lane. ${end}, then retry the new review.`;
 }

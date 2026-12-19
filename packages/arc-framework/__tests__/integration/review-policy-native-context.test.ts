@@ -189,7 +189,9 @@ it("retains an already selected generation when its slug is reused beside an unl
   expect(await produced.outcomes.read(produced.outcome.attemptId)).toEqual(produced.stored);
 }, 30_000);
 
-it.each([false, true].flatMap(carried => [null, "recorded-owner"].map(author => ({ carried, author }))))(
+it.each([false, true].flatMap(carried => [null, "recorded-owner"].map(author => ({ carried, author }))).concat(
+  [{ carried: true, author: "withdrawn-owner" }],
+))(
   "resolves only the typed singleton stop with a legacy decision at carry=$carried and author=$author", async ({ carried, author }) => {
   const h = await fixture(), produced = await producedContext(h, "runnable-standard");
   await h.git("switch", "-c", "topic/owner");
@@ -199,8 +201,12 @@ it.each([false, true].flatMap(carried => [null, "recorded-owner"].map(author => 
   const recorded = await decisions.create({ schemaVersion: 1, subject: {
     lineage: { kind: "candidate", candidateId: candidate.attestation.candidateId }, headSha: null,
     subjectDigest: carried ? canonicalDigest({ priorSubject: true }) : candidate.subject.subjectDigest }, lane: "standard", choice: { kind: "terminus" },
-    decidedBy: author, decidedAt: null, basis: { passCount: 2 } });
+    decidedBy: author, decidedAt: null, basis: { passCount: 0 } });
   const decisionKey = reviewDecisionKey(recorded.value);
+  if (author === "withdrawn-owner") {
+    await decisions.create({ ...recorded.value, choice: { kind: "withdrawal", decisionKey },
+      decidedAt: "2026-10-20T15:01:00Z", basis: null });
+  }
   if (carried) {
     const published = projectPublicationBoundary({ workUnit: "example", branch: "topic/owner",
       candidateId: candidate.attestation.candidateId, candidateSubjectDigest: recorded.value.subject.subjectDigest,

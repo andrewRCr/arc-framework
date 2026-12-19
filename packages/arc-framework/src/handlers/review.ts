@@ -43,7 +43,7 @@ import { readOwedReviewSources } from "../scripts/review-gate/runtime/review-lau
 import { readActReviewClosure, readReviewClosure } from "../scripts/review-gate/runtime/review-closure.js";
 import { readHeldAdditionalPass } from "../lib/store/kinds/review/decision/held-additional-pass.js";
 import { compareSingletonReviewProducer } from "../scripts/review-gate/runtime/standing-review-comparison.js";
-import { hasDeliveryReviewPlan, readAcceptedStopComparison, readAcceptedStopFailure } from "../scripts/review-gate/runtime/accepted-stop-policy.js";
+import { hasDeliveryReviewPlan, olderReviewProducer, readAcceptedStopComparison, readAcceptedStopFailure, usesLaunchedReviewAuthority } from "../scripts/review-gate/runtime/accepted-stop-policy.js";
 import type { ReviewIntegrationBoundary } from "../lib/store/kinds/review/integration-boundary/schema.js";
 import type { ReviewClosure } from "../scripts/review-gate/review-closure-schema.js";
 import { ReviewResolveCommandEnvelopeSchema } from "../scripts/review-gate/review-resolve-envelope.js";
@@ -3804,6 +3804,8 @@ function defaultHostedSettleDependencies(context: InteractionContext, invocation
           if (hosted === undefined) {
             throw new Error(`Hosted settlement attempt has no hosted binding: ${reference.durableRef}`);
           }
+          if (await usesLaunchedReviewAuthority(selected, persisted.lineage)
+            && await operationStore.nativeFacts?.readLaunchedPassProgress?.(attempt.attemptId) === undefined) throw olderReviewProducer();
           const bindingMismatch = explainHostedSettlementBindingMismatch(hosted, request);
           if (bindingMismatch !== null) {
             throw new Error(`Hosted settlement does not match its approved findings attempt: ${bindingMismatch}.`);

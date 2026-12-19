@@ -118,6 +118,7 @@ import { confirmIncrementalPredecessorApplicability } from
 import type { IncrementalPredecessorApplicability } from
   "../policy/incremental-coverage-basis.js";
 import { stageSingletonPublicationResponse } from "./singleton-publication-response.js";
+import { olderReviewProducer, usesLaunchedReviewAuthority } from "./accepted-stop-policy.js";
 import { requireCandidateReviewVehicle } from "./singleton-publication.js";
 import { rethrowNativeRefusal } from "../../../lib/store/native-refusal.js";
 
@@ -536,7 +537,7 @@ function responseDispositionDependencies(input: ReviewInvocationInput & ReviewIn
   return { dispositionStore, confirmResponseHeadContinuation };
 }
 
-function launchConclusionReader(input: ReviewInvocationContext, family: ReturnType<typeof createReviewCompositionContext>["family"]):
+function launchConclusionReader(input: ReviewInvocationInput & ReviewInvocationContext, family: ReturnType<typeof createReviewCompositionContext>["family"]):
 RespondCommandDependencies["readLaunchConclusion"] {
   const owner = input.workItem;
   if (family.mode !== "stored" || owner === undefined) return undefined;
@@ -547,7 +548,10 @@ RespondCommandDependencies["readLaunchConclusion"] {
     const outcome = authority.outcome.value;
     const requestId = reviewOutcomeLaunchRequestId(outcome);
     if (requestId === null || !(await listReviewLaunches(input.store, owner)).some(({ value }) =>
-      value.repositoryId === result.repositoryId && value.codeRead?.requestId === requestId)) return "unlaunched";
+      value.repositoryId === result.repositoryId && value.codeRead?.requestId === requestId)) {
+      if (await usesLaunchedReviewAuthority(input, result.admission.lineage)) throw olderReviewProducer();
+      return "unlaunched";
+    }
     if (outcome.hosted?.sealedResult !== undefined) return "concluded";
     const confirmed = await readConfirmedLocalResults(createReviewDecisionPort(input.store, owner));
     return confirmed.has(reviewOutcomeKey(outcome)) ? "concluded" : "unconfirmed";
@@ -603,7 +607,7 @@ function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInv
     privateDeliveryTargets, readObservedBaseTip };
   return {
     ...(prepare.operationStore.stateOffBranch === true ? { stateOffBranch: true as const,
-      ...(family.mode === "stored" ? { extraPassFacts: { decisions: family.ports.decisions, readProjectId: input.projectId } } : {}),
+      extraPassFacts: prepare.operationStore.nativeFacts,
     } : {}),
     bindSingletonFixTarget: (target, headSha) => deriveLocalReviewTargetFromCoordinates({ ...input, repositoryId: target.repositoryId,
       coordinates: { kind: target.kind, baseRef: target.baseRef, diffBaseSha: target.diffBaseSha, headSha } }),
@@ -616,6 +620,7 @@ function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInv
       }
       return { workUnit: workItem.name, uid: workItem.uid, headSha: result.target.headSha };
     },
+    usesLaunchedAuthority: result => usesLaunchedReviewAuthority(input, result.admission.lineage),
     readLaunchedPassProgress: result => result.admission.lineage.kind === "delivery-member" ? Promise.resolve(undefined)
       : prepare.operationStore.nativeFacts?.readLaunchedPassProgress?.(result.producerId) ?? Promise.resolve(undefined),
     readLaunchConclusion: launchConclusionReader(input, family),

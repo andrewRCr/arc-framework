@@ -727,6 +727,7 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
     const readResponsePerformance = (predecessor: ReviewResult) => readLaneResponsePerformance(store, predecessor);
     const resolveTerminalPolicy = (terminal: HostedTerminalProducer) => resolveHostedTerminalPolicy({
       terminal, operationStore: store, repositoryId: currentRepositoryId, lineage, currentTarget, changeRequest,
+      launchedOnly: context.family.mode === "stored" && vehicle === undefined,
       sources: reservation.sources, standardReview: reservation.obligation, maxPasses,
       nextPassContext: launched => deriveHostedNextPassContext({ ...nextPassInputs,
         predecessorId: terminal.attemptId, completedPasses: launched?.completedPasses ?? terminal.logicalPass,

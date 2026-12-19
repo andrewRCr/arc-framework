@@ -3,12 +3,16 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect } from "vitest";
 
+import { gitExec } from "../../src/lib/io-context.js";
+import { createReviewOutcomePort } from "../../src/lib/store/kinds/review/outcome/access.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import type { ReviewScopeMode } from "../../src/scripts/review-gate/core/review-primitives.js";
+import { resolveLocalReviewInvocation } from "../../src/scripts/review-gate/runtime/local-review-invocation.js";
 import { git, runArc, runArcWithStdin, type RunResult } from "../e2e/helpers.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { makeMetaFixture } from "./meta-fixture.js";
 import { seedReviewBaseRemote } from "./review-base-remote.js";
+import { seedLocalReviewLaunch } from "./store/review-launch.js";
 import { seedWorkUnit } from "./store/seed-work-unit.js";
 
 interface ReviewTarget {
@@ -178,6 +182,16 @@ export async function prepareLocal(root: string, freshnessMs?: number, evaluator
   );
   expect(prepared).toMatchObject({ state: "ready", nextAction: "launch-review" });
   return prepared.payload as LocalPreparePayload;
+}
+
+/** supply the exact launch a fixture's attested look needs before response */
+export async function nameFixtureReviewInLaunch(root: string, operationId: string): Promise<void> {
+  if (!onStore()) return;
+  const { store, workItem } = await resolveLocalReviewInvocation({ cwd: root, exec: gitExec });
+  if (store === undefined || workItem === undefined) throw new Error("Expected a native review owner");
+  const outcome = await createReviewOutcomePort(store, workItem).read(operationId);
+  if (outcome === null) throw new Error("Expected the attested local look");
+  await seedLocalReviewLaunch(store, workItem, outcome.value);
 }
 
 export async function approvedRejection(

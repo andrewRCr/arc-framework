@@ -1,6 +1,7 @@
 /** response source references select portable producer outcomes for a stored singleton review */
 import { expect, it, onTestFinished } from "vitest";
 import { storedSingletonApproval } from "../../../../fixtures/review-family-access.js";
+import { seedLocalReviewLaunch } from "../../../../helpers/store/review-launch.js";
 import { createReviewCheckout } from "../../../../helpers/store/review-checkout.js";
 import { withReviewReport } from "../../../../fixtures/review-report-input.js";
 import { canonicalDigest } from "../../../../../src/lib/kernel/index.js";
@@ -25,6 +26,7 @@ it("responds to the stored local outcome named by a singleton response source", 
   if (result.kind !== "attested-local") throw new Error("Expected the stored local producer");
   const outcome = await createReviewOutcomePort(harness.store, owner).read(producerId);
   if (outcome === null || outcome.value.local === undefined) throw new Error("Expected portable local facts");
+  await seedLocalReviewLaunch(harness.store, owner, outcome.value);
   expect(result.localSourceRef).toBe(outcome.value.local.sourceDigest);
   const record = await context.family.ports.dispositions.readDispositionRecord(producerId);
   expect(record?.source).toHaveProperty("localSourceRef", outcome.value.local.sourceDigest);

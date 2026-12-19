@@ -24,6 +24,7 @@ export interface HostedTerminalProducer {
 /** Keep repository policy unchanged and read native grants without resolving or recording a fresh decider. */
 export async function resolveHostedTerminalPolicy(input: {
   terminal: HostedTerminalProducer;
+  launchedOnly?: boolean;
   operationStore: ReviewOperationStateStore;
   repositoryId: string;
   lineage: LaneSubjectLineage | undefined;
@@ -63,7 +64,7 @@ async function readNativeTerminalGrants(input: Parameters<typeof resolveHostedTe
   if (!listing.records.some(({ value }) => value.lane === "standard" && value.choice.kind === "extra-pass"
     && value.choice.precondition.kind !== "approved-fix")) return request;
   if (input.lineage === undefined) throw new Error("Restore the reservation's exact review lineage before reading its grants.");
-  const resolved = await resolveNativeExtraPassJudgment({ facts, repositoryId: input.repositoryId,
+  const resolved = await resolveNativeExtraPassJudgment({ facts, repositoryId: input.repositoryId, launchedOnly: input.launchedOnly,
     subject: { lineage: input.lineage, headSha: input.currentTarget.headSha,
       subjectDigest: input.lineage.kind === "candidate" ? null : input.currentTarget.targetId },
     lane: "standard", completedPasses: request.completedPasses, policyTarget: request.target,

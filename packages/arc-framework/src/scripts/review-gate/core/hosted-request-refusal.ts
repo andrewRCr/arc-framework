@@ -1,5 +1,6 @@
 /** machine-readable exits for hosted admission refusals */
 import { z } from "zod";
+import { pendingReviewPassRemedy } from "./review-pass-allocation.js";
 import { CanonicalDigestSchema } from "../../../lib/kernel/index.js";
 import { SpineRemedySchema } from "../../integration/spine-refusal.js";
 import { GitObjectIdSchema, ReviewIdentifierSchema } from "./gate-contract-v2-schema.js";
@@ -32,7 +33,9 @@ export const HostedRequestRefusalSchema = z.discriminatedUnion("reason", [
 
 /** retain the local request that currently holds hosted admission */
 export class HostedPendingLocalReviewError extends Error {
-  constructor(readonly operationId: string, readonly requestId: string) {
-    super(`Local review operation ${operationId} (request ${requestId}) holds the lane. Attest it or cancel it before requesting a hosted read.`);
+  constructor(readonly operationId: string, readonly requestId: string, operationRef?: string) {
+    super(operationRef === undefined
+      ? `Local review operation ${operationId} (request ${requestId}) holds the lane. Attest it or cancel it before requesting a hosted read.`
+      : pendingReviewPassRemedy({ pendingOperationId: operationId, pendingOperationRef: operationRef, pendingLocalRequestId: requestId }));
   }
 }

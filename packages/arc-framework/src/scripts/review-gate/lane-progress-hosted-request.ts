@@ -7,7 +7,7 @@ import { isReviewVersionConflict, REVIEW_VERSION_RETRY_ATTEMPTS } from "./core/v
 import { laneSubjectOwnerMatches, type LaneSubjectLineage } from "./core/lane-admission.js";
 import type { ReviewOperationStateStore } from "./core/ports.js";
 import { HostedPendingLocalReviewError } from "./core/hosted-request-refusal.js";
-import { allocateFreshReviewPass, type ReviewPassClaim } from "./core/review-pass-allocation.js";
+import { allocateFreshReviewPass, pendingReviewPassBlocker, pendingReviewPassRemedy, type ReviewPassClaim } from "./core/review-pass-allocation.js";
 import { HostedAwaitResultSchema, type HostedAwaitResult } from "./hosted/await.js";
 import { createHostedAdmission, hostedAdmissionMatchesRequest, hostedAwaitAction, hostedLaneAttemptId, HostedRequestEnvelopeSchema, type HostedAdmission, type HostedProgressVehicle, type HostedRequestEnvelope, type HostedRequestHandle, type HostedRequestAdmissionResolution } from "./hosted/request.js";
 import { hostedAwaitLaneOutcome, laneProgressOperationId, recordLaneAttempt } from "./lane-progress.js";
@@ -366,13 +366,16 @@ function assertHostedLaneAvailable(existing: LaneProgressState | null, input: Ho
   claims: readonly ReviewPassClaim[] | undefined): void {
   if (input.lineage.kind === "delivery-member") return;
   const local = existing?.attempts.find(attempt => attempt.outcome === "pending" && attempt.local !== undefined)?.local;
-  if (local !== undefined) throw new HostedPendingLocalReviewError(local.operationId, local.requestId);
-  const blocked = claims?.find(claim => claim.lineage.kind !== "delivery-member" && claim.pendingOperationId !== undefined);
-  if (blocked?.pendingOperationId === undefined) return;
-  if (blocked.pendingLocalRequestId !== undefined) {
-    throw new HostedPendingLocalReviewError(blocked.pendingOperationId, blocked.pendingLocalRequestId);
+  if (local !== undefined) {
+    const claim = claims?.find(value => value.pendingOperationId === local.operationId);
+    throw new HostedPendingLocalReviewError(local.operationId, local.requestId, claim?.pendingOperationRef);
   }
-  throw new Error(`Review operation ${blocked.pendingOperationId} holds the lane; finish or cancel it before requesting a new look.`);
+  const blocked = pendingReviewPassBlocker(claims ?? []);
+  if (blocked === undefined) return;
+  if (blocked.pendingLocalRequestId !== undefined) {
+    throw new HostedPendingLocalReviewError(blocked.pendingOperationId, blocked.pendingLocalRequestId, blocked.pendingOperationRef);
+  }
+  throw new Error(pendingReviewPassRemedy(blocked));
 }
 
 async function recordHostedRequestUnderAdmissionLock(store: ReviewOperationStateStore, input: HostedRequestAdmissionInput):

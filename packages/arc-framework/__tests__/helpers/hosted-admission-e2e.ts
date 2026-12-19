@@ -140,6 +140,7 @@ export async function hostedCheckout(history?: History, ceiling = maxPasses, veh
     requestHosted: (input: unknown) => invoke(["hosted", "request"], input),
     awaitReview: (input: unknown, interruption?: HostedWriteInterruption) => invoke(["hosted", "await"], input, interruption),
     respond: (input: unknown) => invoke(["respond"], input),
+    reduceLocal: (input: unknown) => invoke(["reduce"], input),
     resolve: (input: unknown) => invoke(["resolve"], input),
     stop: (input: unknown) => invoke(["stop"], input),
     sizeReview: (input: unknown) => invoke(["changeset", "resolve"], input),

@@ -302,19 +302,20 @@ it.each([false, true])("normalizes a retained former name on fresh hosted admiss
   expect(parseNativeReviewOperationReference(requested.operationRef).workItem).toEqual(selected);
 });
 
-async function completedHostedPass(workUnit = false) {
+async function completedHostedPass(workUnit = false, retainLaunch = false) {
   const h = await fixture(workUnit);
   const requested = HostedRequestResultSchema.parse(await h.run());
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
   h.complete();
   expect(await h.awaitResult(requested.action)).toMatchObject({ state: "clean" });
+  if (retainLaunch) await seedHostedReviewLaunch(h.store, h.primary.reference.owner, requested.handle.admission, "2026-10-19T12:00:00Z");
   const additionalPassAuthorization = { target: h.request.target, lane: "standard" as const,
     precedingProducerId: hostedLaneAttemptId(requested.handle), completedPasses: 1, nextPass: 2 };
   return { ...h, additionalPassAuthorization };
 }
 
 it("refuses a completed indexed owner's fresh pass after slug reuse and admits it after selected-owner repair", async () => {
-  const h = await completedHostedPass(true), store = h.store;
+  const h = await completedHostedPass(true, true), store = h.store;
   lifecycleSuccess(await store.write({ action: "put", reference: h.primary.reference, expected: h.primary.version,
     content: h.primary.content, placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") },
     provenance: { verb: "archive", lifecycleAction: "archive" } }));
@@ -347,7 +348,7 @@ it("refuses a completed indexed owner's fresh pass after slug reuse and admits i
 });
 
 it("normalizes a former-name locator before a completed index admits the same owner's next pass", async () => {
-  const h = await completedHostedPass(true);
+  const h = await completedHostedPass(true, true);
   const raw = HostedRequestResultSchema.parse(await h.runRequest({ ...h.request,
     additionalPassAuthorization: h.additionalPassAuthorization },
   { workItem: { ...h.primary.reference.owner, name: SlugSchema.parse("former-example") } }));
@@ -356,8 +357,8 @@ it("normalizes a former-name locator before a completed index admits the same ow
   expect(parseNativeReviewOperationReference(raw.operationRef).workItem).toEqual(h.primary.reference.owner);
 });
 
-it.each([false, true])("records a hosted additional grant with the active identity and relays its reference (work unit: %s)", async workUnit => {
-  const h = await completedHostedPass(workUnit);
+it("records a hosted additional grant with the active identity and relays its reference for a partial Errand", async () => {
+  const h = await completedHostedPass();
   const request = { ...h.request, additionalPassAuthorization: h.additionalPassAuthorization };
   const raw = await h.runRequest(request, { workItem: h.primary.reference.owner });
   expect(raw, JSON.stringify(raw)).toMatchObject({ state: "requested", handle: { admission: { logicalPass: 2, actorIdentity: "123" } } });
@@ -375,19 +376,13 @@ it.each([false, true])("records a hosted additional grant with the active identi
   expect(lifecycleSuccess(await h.store.version())).toBe(version);
 });
 
-it("refuses a native work unit's plain hosted request after its completed pass, and admits the next pass with its "
-  + "owner's additional-pass grant", async () => {
+it("refuses a singleton hosted request carrying an additional grant from an older producer", async () => {
   const h = await completedHostedPass(true);
   const version = lifecycleSuccess(await h.store.version());
-  expect(await h.runRequest(h.request)).toMatchObject({ error: {
-    message: "Hosted review capacity lacks standard-review driver admission (pass-complete/none)." } });
+  const raw = await h.runRequest({ ...h.request, additionalPassAuthorization: h.additionalPassAuthorization });
+  expect(raw, JSON.stringify(raw)).toMatchObject({ error: { message: expect.stringContaining("older review") },
+    remedy: { text: expect.stringContaining("fresh review") } });
   expect(lifecycleSuccess(await h.store.version())).toBe(version);
-  const granted = await h.runRequest({ ...h.request, additionalPassAuthorization: h.additionalPassAuthorization });
-  expect(granted, JSON.stringify(granted)).toMatchObject({ state: "requested", handle: { admission: { logicalPass: 2 } } });
-  const decisions = await createReviewDecisionPort(h.store, h.primary.reference.owner).list();
-  if (decisions.status !== "complete") throw new Error(decisions.reason);
-  expect(decisions.records.map(({ value }) => value.choice)).toMatchObject([{ kind: "extra-pass",
-    precondition: { kind: "additional", precedingProducerId: h.additionalPassAuthorization.precedingProducerId } }]);
 });
 
 it("refuses a missing hosted grant reference before fresh capacity and accepts its repaired judgment", async () => {
@@ -695,6 +690,17 @@ async function hostedSettlementFixture() {
     reply: "The verified finding is deferred to a separate repair." };
   return { ...h, settlementRequest: request, approved };
 }
+
+it("refuses settlement from an older approval on a full Errand", async () => {
+  const h = await hostedSettlementFixture();
+  await appendFile(join(h.cwd, ".arc", "system", "arc-config.yml"), "branch.protection: full\n");
+  const evidence = createReviewEvidencePort(h.store, h.primary.reference.owner);
+  const before = await evidence.read(h.approved.dispositionSet.dispositionSetId);
+  const result = await h.settle(h.settlementRequest);
+  expect(result, JSON.stringify(result)).toMatchObject({ error: { message: expect.stringContaining("older review") },
+    remedy: { text: expect.stringContaining("fresh review") } });
+  expect(await evidence.read(h.approved.dispositionSet.dispositionSetId)).toEqual(before);
+}, 30_000);
 
 it("settles a produced native hosted source through the default handler and replays it", async () => {
   const h = await hostedSettlementFixture();

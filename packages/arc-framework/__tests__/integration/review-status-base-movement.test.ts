@@ -632,7 +632,7 @@ async function retainsHostedSource(
         await handleReviewHostedRequest("-", { readText: async () => JSON.stringify({ ...status.action, ...launch }) });
       }));
       expect(JSON.parse(competing.stdout)).toMatchObject(onStore()
-        ? { error: { message: expect.stringContaining("holds the lane; finish or cancel it") } }
+        ? { error: { message: expect.stringContaining("arc review hosted await - with the saved handle") } }
         : { state: "ambiguous-delivery", nextAction: "stop" });
     }
     await writeFile(join(fixture.root, ".arc-fixture", "codex-result.json"), JSON.stringify([[{

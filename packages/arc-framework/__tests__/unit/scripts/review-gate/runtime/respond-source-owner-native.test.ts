@@ -1,6 +1,7 @@
 /** Native respond decodes an owner-bearing source reference only within its bound project and work item. */
 import { expect, it, onTestFinished } from "vitest";
 import { createNativeReviewApprovalFixture } from "../../../../fixtures/native-review-approval.js";
+import { seedLocalReviewLaunch } from "../../../../helpers/store/review-launch.js";
 import { createReviewCheckout } from "../../../../helpers/store/review-checkout.js";
 import { withReviewReport } from "../../../../fixtures/review-report-input.js";
 import { scriptRawGitExec } from "../../../../helpers/git-exec-fake.js";
@@ -44,6 +45,7 @@ it.each([
     remedy: { text: "Fetch the project registry, then retry." } })],
 ] as const)("raises %s decoding the source reference whole, and responds once it decodes", async (_label, refusal) => {
   const f = await createNativeReviewApprovalFixture("local", "defer", "singleton");
+  await seedLocalReviewLaunch(f.h.store, f.primary.reference.owner, f.outcome);
   const checkout = await createReviewCheckout(f.h);
   onTestFinished(checkout.cleanup);
   const dependencies = createRespondDependencies({ cwd: checkout.cwd, exec: checkout.exec, store: f.h.store,

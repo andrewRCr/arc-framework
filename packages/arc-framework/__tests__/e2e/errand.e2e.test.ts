@@ -494,13 +494,13 @@ describe("arc review respond for an Errand", () => {
     return { repository, invocation };
   }
 
-  async function errandWithReviewedFinding(launchRead = false) {
+  async function errandWithReviewedFinding() {
     const { repository, invocation } = await openReviewErrand();
     const prepared = (await inProcessReview.prepare(repository, {
       schemaVersion: 1,
       evaluatorIdentity: "reviewer-1",
       routingFacts: reviewRoutingFacts,
-      ...(launchRead ? { launch: await errandReviewLaunch(repository) } : {}),
+      launch: await errandReviewLaunch(repository),
     }, invocation)).payload as unknown as PreparedLocalReview;
     await inProcessReview.attest(repository, localReviewResult(prepared, "run-findings", [{
       findingId: "finding-1",
@@ -611,7 +611,7 @@ describe("arc review respond for an Errand", () => {
   }, 60_000);
 
   it("records the Owner's stop with an Errand fix and takes its head from performed review response", async () => {
-    const { repository, source, prepared, invocation } = await errandWithReviewedFinding(true);
+    const { repository, source, prepared, invocation } = await errandWithReviewedFinding();
     const dispositions = approveDispositions(await inProcessReview.respond(repository, {
       schemaVersion: 1, source, proposal: fixProposal,
     }, invocation));
@@ -652,7 +652,7 @@ describe("arc review respond for an Errand", () => {
   }, 60_000);
 
   it("settles the Errand through an incremental correction pass after its verified fix", async () => {
-    const { repository, prepared, source, invocation } = await errandWithReviewedFinding(true);
+    const { repository, prepared, source, invocation } = await errandWithReviewedFinding();
     const dispositions = approveDispositions(await inProcessReview.respond(repository, {
       schemaVersion: 1,
       source,

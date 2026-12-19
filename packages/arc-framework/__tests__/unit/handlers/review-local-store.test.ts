@@ -29,6 +29,8 @@ import type { Store } from "../../../src/lib/store/contract.js";
 import { createDefaultStorePorts } from "../../../src/lib/store/default-ports.js";
 import type { OwnerIdentity } from "../../../src/lib/store/identity.js";
 import { SlugSchema, canonicalDigest } from "../../../src/lib/kernel/index.js";
+import { seedLocalReviewLaunch } from "../../helpers/store/review-launch.js";
+import { createReviewOutcomePort } from "../../../src/lib/store/kinds/review/outcome/access.js";
 import { createReviewDecisionPort } from "../../../src/lib/store/kinds/review/decision/access.js";
 import { reviewDecisionKey } from "../../../src/lib/store/kinds/review/decision/key.js";
 import { performedEvidenceFixture } from "../../fixtures/review-evidence.js";
@@ -638,6 +640,13 @@ it.each(["work-unit", "errand"] as const)("binds a %s response proposal from the
       evidenceUrlOrId: "source:src/example.ts:7" }],
   }));
   if (attested.state !== "attested-current") throw new Error(JSON.stringify(attested));
+  if (vehicle === "work-unit") {
+    const reference = parseReviewSourceReference(attested.payload.receiptRef, "attested-local", true);
+    if (!("workItem" in reference)) throw new Error("Expected the native singleton source");
+    const outcome = await createReviewOutcomePort(h.store, reference.workItem).read(prepared.payload.operationId);
+    if (outcome === null) throw new Error("Expected the attested singleton look");
+    await seedLocalReviewLaunch(h.store, reference.workItem, outcome.value);
+  }
   const resumed = LocalResumeEnvelopeSchema.parse(await h.resume(prepared.payload.operationId));
   if (resumed.state !== "respond-to-findings") throw new Error(JSON.stringify(resumed));
   expect(resumed.payload.responsePlan.source).toEqual({ kind: "attested-local", receiptRef: attested.payload.receiptRef });

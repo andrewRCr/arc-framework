@@ -336,12 +336,12 @@ it("starts a new singleton review beside a Candidate boundary written by the old
   expect((await readStoredSubmissionBoundaryVersioned(h.cwd, "example", access)).boundary).toMatchObject({ schemaVersion: 3 });
 });
 
-it.each(["ceilingOverride", "additionalPassAuthorization"] as const)("records and relays a native %s judgment by its decision key", async field => {
+it("records and relays a native ceiling judgment by its decision key", async () => {
+  const field = "ceilingOverride";
   const h = await fixture(), owner = await h.seedCandidate();
   const invocation = { ...h, workItem: owner };
   const dependencies = createPrePublicationCompositionDependencies(invocation);
-  const value = field === "ceilingOverride" ? { exhaustedPassCount: 0, nextPass: 1 }
-    : { headSha: "a".repeat(40), precedingProducerId: "producer-1", completedPasses: 0, nextPass: 1 };
+  const value = { exhaustedPassCount: 0, nextPass: 1 };
   const first = await composePrePublicationReviewRequest({ workUnit: "example", selfReview: "settled",
     lanes: { standard: { [field]: value } } }, dependencies);
   if (first.status !== "composed") throw new Error(JSON.stringify(first));

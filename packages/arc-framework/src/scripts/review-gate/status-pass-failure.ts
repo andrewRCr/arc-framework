@@ -10,7 +10,7 @@ import { resolveRepositoryIdentity } from "./hosts/local/git-common-state.js";
 import { findHostedPassFailure } from "./lane-progress-hosted-request.js";
 import { readCandidateInheritedLaneProgress, readLaneProgressOwner } from "./lane-progress.js";
 import { createReviewCompositionContext } from "./runtime/composition-context.js";
-import { readAcceptedStopComparison } from "./runtime/accepted-stop-policy.js";
+import { readAcceptedStopComparison, usesLaunchedReviewAuthority } from "./runtime/accepted-stop-policy.js";
 import type { ReviewInvocationInput } from "./runtime/invocation.js";
 import { reviewStatusRouteArgv, type ReviewStatusRoute } from "./status-route.js";
 import type { z } from "zod";
@@ -56,7 +56,7 @@ async function selectStatusPassFailure(input: Parameters<typeof readReviewStatus
   if (input.lineage.kind !== "delivery-member" && input.store?.capabilities.stateOffBranch === true && input.workItem !== undefined) {
     const launches = await listReviewLaunches(input.store, input.workItem);
     const ids = reviewLaunchRequestIds(launches.map(record => record.value));
-    if (ids.size > 0) {
+    if (ids.size > 0 || await usesLaunchedReviewAuthority(input, input.lineage)) {
       const latest = owner.attempts.filter(attempt => attempt.headSha === input.headSha
         && ids.has(reviewAttemptLaunchRequestId(attempt) ?? "")).at(-1);
       return latest?.hosted !== undefined && latest.outcome === "terminal-failure" ? latest : undefined;
