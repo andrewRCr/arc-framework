@@ -381,6 +381,28 @@ newest set, and the two runs so far still count. Both caches (`50142161681`'s an
 evening. Before each remaining evening run, delete any `arc-test-durations-Linux-` cache on the branch's ref: `gh
 cache list --ref refs/heads/<branch> --key arc-test-durations-Linux-`, then `gh cache delete <id>`.
 
+`50551771228`, 2026-12-19 at 5:07 pm CT: all six Linux shard reports, the burst files alone in shards 1 to 3 (3, 6 and
+5 minutes), the other three shards 36, 60 and 44 minutes, 3,078 Linux files. `meta` and `location` stand on the same
+row counts as before. The branch had no duration cache to delete, and the run restored `main`'s (`50431223276`'s), so
+its shard plan is a new one: 290 of 3,078 files sit in the same Windows shard as in `50407519430`, 536 in the same
+macOS shard and 966 in the same Linux shard.
+
+Linux had its first failure: `candidate-lineage-settlement.e2e.test.ts`, "review-bearing integration checkpoint and
+merge executes the persisted plan idempotently against the durable review records", stopped at its 30 s limit. It
+passed on Linux in 21.9 and 26.2 s in the first two runs, and times out on Windows in all three branch runs and on
+macOS in the first two. This run gives it no Linux sample.
+
+Windows and macOS failed 1,288 cases, 1,205 of which `main`'s nightly `50469876954`, at a commit the branch does not
+have, also fails. No shared case records a different limit. Of the other 83, 56 are Windows timeouts, 23 are Windows
+worktree failures ("Filename too long") that `main` fixed in #1557, three are `close-head-lock.test.ts` cases that
+`main` fixed in `69a3136e78`, and one is `store-ref-processes.test.ts`'s writer stopping at its 60 s helper limit, as
+on five earlier nightlies. 68 of the 83 failed on at least one of the six nightlies before it; the other 15 are
+Windows timeouts. No case fails in all three branch runs and on none of the seven nightlies. The 13
+`local-vitest-related.test.ts` cases failed on Windows with the recorded texts.
+
+With the new plan, `errand-promote-store-cli.test.ts` no longer ran beside `local-vitest-related.test.ts` and took 193
+s on Windows, against 383 and 378 s before.
+
 ## Known Windows timeouts in the branch's runs, 2026-12-17
 
 Owner, 4:04 pm CT, after Phase 2's platform dispatch `50142161681` failed them on both attempts: the 13
