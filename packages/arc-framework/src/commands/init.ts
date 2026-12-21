@@ -393,6 +393,27 @@ async function writeInitState(
   await writeEditorDocumentsOrThrow(cwd, io.exec, nodeEditorDocumentsFs, undefined, io.writeEditorDocuments);
 }
 
+/** state how code review runs in a new install, what it reaches and needs, and how to change it. */
+function reviewPostureLines(): string[] {
+  return [
+    "Code review runs locally by default: before a change is published, an evaluator in a",
+    "fresh context (delegated-agent) reviews it. To change that, set review.standard_sources",
+    "in .arc/system/arc-config.yml.",
+    "",
+    "  - Reviewed: a design unit delivered as one change, and a changed Errand under",
+    "    branch.protection: full. An Errand under partial protection is not reviewed.",
+    "  - Needs: an origin that names a repository, reachable from here, and an",
+    "    authenticated gh to look up the branch's pull requests.",
+    "  - Off: review.standard_sources: [] turns standard review off. A review already",
+    "    under way can still stop the work: run it, cancel it or answer it. A design unit",
+    "    that holds a stored hosted reservation keeps it.",
+    "  - Hosted: add coderabbit-pr or codex-pr to the list. Each needs its provider and a",
+    "    pull request.",
+    "  - Private delivery plans: before the first review, set [] at any review scope, or",
+    "    list a hosted source ahead of delegated-agent and run the review whole-target.",
+  ];
+}
+
 /**
  * Build the post-init message displayed after successful initialization.
  *
@@ -436,6 +457,8 @@ export function buildPostInitMessage(result: InitResult): string {
     lines.push("Team mode enabled. Other developers join by running 'arc join'");
     lines.push("in this repository after cloning.");
   }
+
+  lines.push("", ...reviewPostureLines());
 
   return lines.join("\n");
 }
