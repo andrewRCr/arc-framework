@@ -5190,6 +5190,20 @@
 - _Files:_ `package-lock.json`, `.arc/reference/supplemental/analysis/analysis-dependency-audit-2026-11-06.md`
 - _Captured during:_ `store-cross-call-sharing`'s integration, at the Owner's request
 
+### `[ ]` **Refresh a stale dev build before reporting a new command as unknown**
+
+- _Created:_ `2026-12-21`
+- _Id:_ `98207d3e`
+
+- _Observation:_ in this repository the dev CLI rebuilds a stale build and runs the command again, but only for commands
+  the stale build already has. The guard is a `preAction` hook in `src/cli.ts`, and Commander refuses an unknown command
+  before any action hook runs. After `arc review report` was added to the source, the first run failed with
+  `error: unknown command 'report' (Did you mean respond?)`, which reads as a registration mistake. `npm run build:fast`
+  fixed it. A new option on an existing command probably fails the same way.
+- _Approach:_ when parsing refuses a command or option in a self-hosting checkout, check whether the build is stale; if
+  it is, rebuild and run the command again as the guard does, otherwise report the refusal as now. Cover both outcomes.
+- _Captured during:_ the Errand that added `arc review report`.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
