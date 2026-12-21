@@ -1,0 +1,96 @@
+findings:
+  - title: "Task 2.1 omits the prerequisite for deciding what an accepted stop means with review off"
+    severity: major
+    locus: "tasks-local-review-default.md:84–112, Task 2.1, Goal and Additional Context"
+    evidence: >-
+      notes-local-review-default.md:153–155 explicitly requires settling the empty-list rule with review-orchestration-right-sizing before 2.1. Task 2.1 points only to the test inventory. .arc/system/workflows/arc/process-task-loop.md:43–46 directs the executor to narrow the read to the named section. At this revision packages/arc-framework/src/scripts/review-gate/policy/review-policy-driver.ts:664–675 returns no-op before the owner-accepted branches at 743–745 and 800.
+    rationale: >-
+      A fresh executor can complete every listed case without encountering the prerequisite. The outcomes differ observably. In policy/pre-publication-procedure.ts:192–204 the version 1 boundary gets a terminus only from owner-accepted. Carry the coordination step into 2.1 and record the agreed precedence and a case with a matching terminus before changing that branch.
+    fails: "Ordering and dependency risks, masked design decisions"
+  - title: "The new delivery refusal breaks the exhaustive refusal test"
+    severity: major
+    locus: "tasks-local-review-default.md:297–310, Task 4.2, refusal code and verification"
+    evidence: >-
+      Under packages/arc-framework, src/scripts/review-gate/core/review-command-error-codes.ts:5–26 derives REVIEW_PRE_PUBLICATION_REFUSAL_CODES from five general codes plus five specific codes. core/review-command-envelope.ts:688–692 builds the public remedial variants from that enum. __tests__/unit/scripts/integration/spine-refusal.test.ts:30–37 fixes its length at 10 and lines 108–117 check each remedy's invariant, command and text.
+    rationale: >-
+      Adding delivery-member-local-review as specified makes the length 11. All the new command cases can pass while the existing unit gate fails. Task 1.1.b runs before this addition. Include the count change in 4.2 and exercise the new remedy in the existing exhaustive loop.
+    fails: "Codebase drift and test strategy gaps, missed propagation to an existing gate"
+  - title: "The prescribed no-PR fixture does not put its gh stub on the Windows search path"
+    severity: major
+    locus: "tasks-local-review-default.md:36–46, Task 1.1.a, both new default-path scenarios"
+    evidence: >-
+      packages/arc-framework/__tests__/e2e/publication-spine.e2e.test.ts:176–187 writes an extensionless shell script and joins the bin directory to PATH with a literal colon. e2e/helpers.ts:27–34 passes the override through. I ran the helper's environment construction with node:path.win32 and stubbed file operations. The first path entry combined fixture-bin with the first inherited directory, leaving no entry for the stub. src/scripts/review-gate/hosts/github/change-request.ts:48–55 invokes gh by name. .arc/system/rules/DEV-RULES.PROJECT.md:83–104 includes changed tests in Windows phase feedback.
+    rationale: >-
+      A bound host failure stops Errand prepare in runtime/local-correction-context.ts:37–40. The design-unit test can pass despite the same failure because policy/pre-publication-composition.ts:820–836 maps it to pullRequest null. Use the platform delimiter and Windows wrapper pattern in __tests__/helpers/session-init-wrappers.ts:122–148 and verify the stub answers both queries.
+    fails: "Unexposed environmental assumption and test strategy gap"
+  - title: "The private-member precedence case has no public route to its pending findings"
+    severity: major
+    locus: "tasks-local-review-default.md:298–312, Task 4.2, pending findings response"
+    evidence: >-
+      In packages/arc-framework/src/scripts/review-gate, policy/pre-publication-delivery-targets.ts:68–76 excludes bound plans. policy/pre-publication-request.ts:362–374, 666–678 selects the member's own lineage with pullRequest null, and lines 248–273 require a terminal findings producer. policy/review-policy-evidence.ts:220–251 rejects a root target or a different hosted PR. runtime/local-prepare.ts:111–124 and runtime/local-prepare-delivery-admission.ts:12–37 require an exact member admission, which status-composition.ts:799–814 blocks without an open PR. The old private frontline path throws in policy/candidate-review-fix-continuation.ts:102.
+    rationale: >-
+      Spec D4:194–201 identifies this lack of a producer as the reason for the refusal. A root result has the wrong lineage. Specify an admissible history or label synthetic pending evidence as a projection test. For public precedence, exercise pending author review on the private member (policy/pre-publication-procedure.ts:185–189), then settle it and observe the refusal. Keep the real pending-response case in 3.3.
+    fails: "Test strategy gaps and interface contracts, no admissible producer for the proposed public case"
+  - title: "Reservation replay can satisfy Task 4.2 without testing the placement of the refusal"
+    severity: major
+    locus: "tasks-local-review-default.md:298–301, 312–313, Task 4.2, carried hosted reservation"
+    evidence: >-
+      packages/arc-framework/src/handlers/review.ts:3922–3941 returns an unchanged advanced boundary before composition. review-pre-publication-progress.ts:72–82 preserves its reservation and emits target null. Only the composition route at review.ts:3704–3722 restores the sources with applyCarriedStandardReviewReservation. Task 2.1:109–112 distinguishes these routes under an empty list, which would not select local review anyway.
+    rationale: >-
+      Re-entering the publish-ready result from the hosted-first case can show the saved route and no refusal even if a guard wrongly rejects the live list before restoration. Require recomposition from a pending boundary for the same Candidate and plan with live [delegated-agent], and assert the non-null member target and ordered hosted route. This makes the test fail for the misplaced guard.
+    fails: "Test strategy gaps, the proposed observation does not distinguish replay from reservation restoration"
+  - title: "The empty-list tests do not isolate source eligibility from attempt ordering"
+    severity: major
+    locus: "tasks-local-review-default.md:90–112, Task 2.1, retained eligibility check"
+    evidence: >-
+      In packages/arc-framework/src/scripts/review-gate/policy, review-policy-driver.ts:303–329 checks eligibility independently of non-fall-through. review-source-eligibility.ts:23–27, 121–129 disallows codex-pr without a pull request. A single rate-limited attempt is nonterminal under review-policy-attempt.ts:7–45 and reaches schema validation without producer lookup in review-policy-evidence.ts:439–452.
+    rationale: >-
+      An implementation that skips eligibility along with membership but retains the sequence check passes every listed case. Add a whole-target resolve with [] and just that codex-pr attempt, pullRequest null. Require the eligibility refusal and use an eligible attempt as the no-op control.
+    fails: "Test strategy gaps on shared policy validation"
+  - title: "Material-fix cases alone miss the Errand path that still demands a pass or ceiling decision"
+    severity: major
+    locus: "tasks-local-review-default.md:201–221, Task 3.2, Goal and behavior list"
+    evidence: >-
+      Spec D3:106–108 rules out a successor with review off and no reservation. In packages/arc-framework/src/scripts/review-gate/runtime, respond-composition.ts:476–483 counts an empty list as selectable today. fix-consequence.ts:9–19, 33–48 enters the successor branch for every Errand fix. I ran projectFixConsequence with an adequate complete Errand pass, full-final and focused verification. A material fix offered an incremental pass even at the ceiling. A minor-only fix offered a complete pass below it and a ceiling decision at it.
+    rationale: >-
+      An implementation conditioning review-off on materialFix satisfies all three listed cases but still asks for review on an Errand the project switched off. Include a minor-only fix on the public respond path, especially at the complete-pass limit, and check review-off with no cap-exhausted reason. Retain the material-fix case for the schema constraint.
+    fails: "Test strategy gaps and missing acceptance criteria for D3's full scope"
+  - title: "The pending-response check stops short of proving the release condition in criterion 6"
+    severity: major
+    locus: "tasks-local-review-default.md:225–245 and 401–405, Task 3.3 and success criterion 6"
+    evidence: >-
+      spec-local-review-default.md:420–421 requires the stop until the response is performed. Under packages/arc-framework/src/scripts/review-gate/policy, review-policy-evidence.ts:306–342 distinguishes an absent approval from an approved but unperformed fix. pre-publication-request.ts:284–305 also checks settlement of the exact disposition set. pre-publication-procedure.ts:192–197 and 386–390 would otherwise treat no-op as settled. The existing pre-approval and post-commit example in __tests__/e2e/publication-spine.e2e.test.ts:833–870 runs with local review enabled.
+    rationale: >-
+      Task 3.3 requires a pending stop and cancellation of a pending pass. A test observing only fresh findings passes if approval alone frees publication under [] or if a completed response never releases it. Follow a single unreserved producer through approval, re-entry before performance, verified response and re-entry with review still off. Check that the stop survives approval and clears after performance.
+    fails: "Missing acceptance criteria and test strategy gaps, loss of the temporal condition in spec criterion 6"
+  - title: "Task 4.1 tests ambiguity only where the lookup supplies a remedy"
+    severity: minor
+    locus: "tasks-local-review-default.md:269–273, 286–288, Task 4.1, ambiguous results"
+    evidence: >-
+      packages/arc-framework/src/scripts/review-gate/change-request.ts:180–190 makes remedy optional. Running classifyCandidates with two matching candidates returned both and no remedy, as at lines 235–237. The push or wait text at lines 257–275 belongs to a single open PR at a different head.
+    rationale: >-
+      The approach qualifies the remedy correctly, but the sole ambiguity case expects that text. A handler that shows only the first candidate or assumes a remedy is present can pass. Include two matches and require both identities with no push, wait or host-failure advice.
+    fails: "Test strategy gaps, an uncovered error variant of criterion 9"
+  - title: "The replay description undercounts the checks before fresh admission"
+    severity: minor
+    locus: "tasks-local-review-default.md:124–128, Task 2.2, 'after both pending-replay reads'"
+    evidence: >-
+      In packages/arc-framework/src/scripts/review-gate/runtime/local-prepare.ts:930–940, prepareLocalReview tries resolveStablePendingLocalReplay and then replayFreshPendingAdmission. settleLocalPreparation:747–771 runs another replayPendingLocalAdmission under the admission locks before reading currentProjection. local-pending-replay.ts:184–206 shows the stable route's own lane-owner read and replay.
+    rationale: >-
+      The locked currentProjection instruction locates the correct decision point. Naming the final concurrent replay explicitly avoids putting the refusal after the first two checks where it could mask an admission made in between.
+    fails: "Source-grounding, a miscount in an otherwise actionable placement instruction"
+  - title: "Several claims about unchanged behavior omit the implementing symbols"
+    severity: minor
+    locus: "tasks-local-review-default.md:190–192, 269–273, 297–301, Tasks 3.1.b, 4.1 and 4.2"
+    evidence: >-
+      In packages/arc-framework/src/scripts/review-gate, status-unreserved-obligation.ts:20–31 implements the settled result in `readUnreservedObligation`. runtime/native-local-pass-judgments.ts:28–45 defines the pre-replay lookup in `createNativeLocalPassJudgmentResolver`. policy/pre-publication-contract.ts:180–201 narrows codes in `PrePublicationComposition`. In src/handlers/review.ts:3785–3791, 4055–4061, `handleReviewPrePublication` further filters them through `emitFailure`.
+    rationale: >-
+      The claims hold. Name these actors in the respective tasks so implementation can distinguish the early lookup from ordinary admission and find both restrictions on refusal codes.
+    fails: "Source-grounding, name the actor"
+
+withstood:
+  - "The two Task 3.3 recovery routes are distinct. runtime/local-prepare.ts:405–418 refreshes changed runtime identity during replay. runtime/local-attest-command.ts:427–463 returns stale-target before recording a receipt when the target moved."
+  - "Task 3.2 can add review-off to the reply without a storage migration. runtime/response-report.ts:95–106 computes the provisional assessment and runtime/respond-command.ts:1872–1891 places it in the awaiting-approval envelope."
+  - "The setup workflow, code-review.md and run-errand.md match their installed copies byte for byte. Task 1.1.a and Task 5.2.a correctly separate the repository's configured source order from the packaged default."
+
+verdict: "Not ready for implementation at 90c0efa2ec. Task 2.1 omits a prerequisite and Task 4.2 misses a failing gate and lacks a reachable test history. Pass 2 covered all six phases at full depth and artifact scope. Runner independent."
