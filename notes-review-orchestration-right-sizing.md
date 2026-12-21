@@ -2498,6 +2498,11 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
 - **Covered as written:** G3 (5.1.c), U2 (5.1.a, 5.1.b, 5.4.a), U3 (5.1.a, 5.2.a), I2 (5.2.b), I8 (5.4.b), V2 (5.2.c),
   M1 (wording). § Proposed answers' Phase 5 rows are supported; how often an approved reader is lost stays unmeasured.
   Each Phase 5 builder gets the re-check report.
+- **`local-review-default` meets Phase 5 in three places (2026-12-21).** Whichever lands second re-reads the other's.
+  Its Task 3.1.a has an Errand's status read `settled` on an empty source list even with a look pending or unanswered at
+  the head, against D2.2 and Task 5.1.c, which hold that look open; told so today. Its Task 2.1 accepts old attempts on
+  an empty list, so no test here asserts their refusal. Its Task 4.1 gives `resolveLocalPolicyTarget`'s refusal a typed
+  code on top of this unit's text.
 - **Task 5.R under the pre-release rule:** no code of its own, so nothing to cut; it stays as three tests over seeded
   records in 5.5's commit, and criterion 29 rests on them.
 
