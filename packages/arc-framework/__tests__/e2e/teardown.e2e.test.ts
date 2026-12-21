@@ -5,8 +5,9 @@ import { describe, it, expect, afterEach } from "vitest";
 import { chmod, mkdir, mkdtemp as createTempDirectory, realpath, rm, writeFile, readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, normalize, posix, resolve } from "node:path";
-import { runArc, cleanupTempDir, git, unwrapPresentationOutput } from "./helpers.js";
+import { runArc, git, unwrapPresentationOutput } from "./helpers.js";
 import { initializedRepository as initializedRepositoryCore } from "../helpers/initialized-repository.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { seededWorkUnitSubject, seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
 import { PROJECTION_LOCK_REASON } from "../../src/lib/git/worktree-removal.js";
@@ -111,21 +112,19 @@ it("keeps literal presentation bars inside an unwrapped value", () => {
 });
 
 describe("arc teardown (CLI surface)", () => {
-  let tmpDir: string | undefined;
-  let worktreeParent: string | undefined;
+  // each test names its folders in variables of its own: a test cut at its time limit runs on beside the next one, which
+  // variables they shared would point at the other's repository
+  const folders: string[] = [];
+  function track(folder: string): string {
+    folders.push(folder);
+    return folder;
+  }
 
-  afterEach(async () => {
-    // Guard the assignment: a setup throw before `tmpDir` is set must not have its
-    // original error masked by a cleanup on `undefined`.
-    if (tmpDir !== undefined) await cleanupTempDir(tmpDir);
-    if (worktreeParent !== undefined) await cleanupTempDir(worktreeParent);
-    tmpDir = undefined;
-    worktreeParent = undefined;
-  });
+  afterEach(async () => { await removeGitBackedDirs(folders.splice(0)); });
 
   it("removes a detached branch husk through branch-scoped CLI replay", async () => {
-    tmpDir = await initializedRepository("initialized");
-    worktreeParent = await mkdtemp(join(tmpdir(), "arc-branch-husk-e2e-"));
+    const tmpDir = track(await initializedRepository("initialized"));
+    const worktreeParent = track(await mkdtemp(join(tmpdir(), "arc-branch-husk-e2e-")));
     await git(tmpDir, ["add", "."]);
     await git(tmpDir, ["commit", "--allow-empty", "-m", "chore: initialize ARC"]);
     const branch = "chore/leftover", worktree = join(worktreeParent, "wt");
@@ -149,7 +148,7 @@ describe("arc teardown (CLI surface)", () => {
   });
 
   it("reports an empty stamped-husk sweep without requiring confirmation", async () => {
-    tmpDir = await initializedRepository("initialized");
+    const tmpDir = track(await initializedRepository("initialized"));
 
     const result = await runArc(["teardown"], tmpDir);
 
@@ -160,8 +159,8 @@ describe("arc teardown (CLI surface)", () => {
   it.each([
     { mode: "husk", staged: false }, { mode: "remove", staged: false }, { mode: "husk", staged: true },
   ])("honors self disposition for a marked recordless branch: $mode, staged=$staged", async ({ mode, staged }) => {
-    tmpDir = await initializedRepository("initialized");
-    worktreeParent = await mkdtemp(join(tmpdir(), "arc-candidate-self-"));
+    const tmpDir = track(await initializedRepository("initialized"));
+    const worktreeParent = track(await mkdtemp(join(tmpdir(), "arc-candidate-self-")));
     await git(tmpDir, ["add", "."]);
     await git(tmpDir, ["commit", "--allow-empty", "-m", "chore: initialize ARC"]);
     await git(tmpDir, ["init", "--bare", join(worktreeParent, "origin.git")]);
@@ -196,8 +195,8 @@ describe("arc teardown (CLI surface)", () => {
   }, 30_000);
 
   it("previews the stamped husk sweep and requires confirmation before removing it", async () => {
-    tmpDir = await initializedRepository("initialized");
-    worktreeParent = await mkdtemp(join(tmpdir(), "arc-teardown-sweep-"));
+    const tmpDir = track(await initializedRepository("initialized"));
+    const worktreeParent = track(await mkdtemp(join(tmpdir(), "arc-teardown-sweep-")));
     const worktree = await prepareSelfTeardown(tmpDir, worktreeParent, { marked: true });
     expect((await runArc(["teardown", "demo"], worktree)).exitCode).toBe(0);
     const result = await runArc(["teardown"], tmpDir);
@@ -208,8 +207,8 @@ describe("arc teardown (CLI surface)", () => {
   });
 
   it("fails a sweep on physical cleanup failure and completes the same sweep after repair", async () => {
-    tmpDir = await initializedRepository("initialized");
-    worktreeParent = await mkdtemp(join(tmpdir(), "arc-teardown-failure-"));
+    const tmpDir = track(await initializedRepository("initialized"));
+    const worktreeParent = track(await mkdtemp(join(tmpdir(), "arc-teardown-failure-")));
     const worktree = await prepareSelfTeardown(tmpDir, worktreeParent, { marked: true });
     expect((await runArc(["teardown", "demo"], worktree)).exitCode).toBe(0);
     const env = await gitFailureEnvironment(join(worktreeParent, "bin"));
@@ -223,8 +222,8 @@ describe("arc teardown (CLI surface)", () => {
   }, 30_000);
 
   it("fails a sweep on an unobservable removal check and completes after repair", async () => {
-    tmpDir = await initializedRepository("initialized");
-    worktreeParent = await mkdtemp(join(tmpdir(), "arc-teardown-observation-"));
+    const tmpDir = track(await initializedRepository("initialized"));
+    const worktreeParent = track(await mkdtemp(join(tmpdir(), "arc-teardown-observation-")));
     const worktree = await prepareSelfTeardown(tmpDir, worktreeParent, { marked: true });
     expect((await runArc(["teardown", "demo"], worktree)).exitCode).toBe(0);
     const markerPath = join(worktree, ".arc/system/.internal/worktree-marker.json");
@@ -242,8 +241,8 @@ describe("arc teardown (CLI surface)", () => {
   }, 30_000);
 
   it("sweeps stamped husks from outside and leaves live and unstamped checkouts alone", async () => {
-    tmpDir = await initializedRepository("initialized");
-    worktreeParent = await mkdtemp(join(tmpdir(), "arc-teardown-sweep-"));
+    const tmpDir = track(await initializedRepository("initialized"));
+    const worktreeParent = track(await mkdtemp(join(tmpdir(), "arc-teardown-sweep-")));
     const worktree = await prepareSelfTeardown(tmpDir, worktreeParent, { marked: true });
     expect((await runArc(["teardown", "demo"], worktree)).exitCode).toBe(0);
     const external = join(worktreeParent, "external"), live = join(worktreeParent, "live");
@@ -266,8 +265,8 @@ describe("arc teardown (CLI surface)", () => {
   });
 
   it("refuses the husk sweep from inside a husk and names the outside continuation", async () => {
-    tmpDir = await initializedRepository("initialized");
-    worktreeParent = await mkdtemp(join(tmpdir(), "arc-teardown-sweep-"));
+    const tmpDir = track(await initializedRepository("initialized"));
+    const worktreeParent = track(await mkdtemp(join(tmpdir(), "arc-teardown-sweep-")));
     const worktree = await prepareSelfTeardown(tmpDir, worktreeParent, { marked: true });
     expect((await runArc(["teardown", "demo"], worktree)).exitCode).toBe(0);
     const result = await runArc(["teardown", "--yes"], worktree);
@@ -277,8 +276,8 @@ describe("arc teardown (CLI surface)", () => {
   });
 
   it.each(["dirty", "head-moved", "operator-lock"] as const)("leaves a %s husk in the sweep with its reason", async fault => {
-    tmpDir = await initializedRepository("initialized");
-    worktreeParent = await mkdtemp(join(tmpdir(), "arc-teardown-sweep-"));
+    const tmpDir = track(await initializedRepository("initialized"));
+    const worktreeParent = track(await mkdtemp(join(tmpdir(), "arc-teardown-sweep-")));
     const worktree = await prepareSelfTeardown(tmpDir, worktreeParent, { marked: true });
     expect((await runArc(["teardown", "demo"], worktree)).exitCode).toBe(0);
     if (fault === "dirty") await writeFile(join(worktree, "keep.txt"), "keep\n");
@@ -295,7 +294,7 @@ describe("arc teardown (CLI surface)", () => {
   // A retirement receipt is tracked state; on the store a target no record names refuses as not found.
   it("refuses a nonexistent receipt-backed target without a branch or detached husk", async () => {
     useInRepoStore();
-    tmpDir = await initializedRepository("initialized");
+    const tmpDir = track(await initializedRepository("initialized"));
     await git(tmpDir, ["add", "."]);
     await git(tmpDir, ["commit", "-m", "chore: initialize ARC"]);
 
@@ -306,7 +305,7 @@ describe("arc teardown (CLI surface)", () => {
   });
 
   it("refuses a target no record names as not found", async () => {
-    tmpDir = await initializedRepository("initialized");
+    const tmpDir = track(await initializedRepository("initialized"));
     await git(tmpDir, ["add", "."]);
     await git(tmpDir, ["commit", "--allow-empty", "-m", "chore: initialize ARC"]);
 
@@ -317,7 +316,7 @@ describe("arc teardown (CLI surface)", () => {
   });
 
   it("refuses branch-scoped teardown for non-chore branches", async () => {
-    tmpDir = await initializedRepository("initialized");
+    const tmpDir = track(await initializedRepository("initialized"));
 
     const result = await runArc(["teardown", "--branch", "feat/demo"], tmpDir);
 
@@ -326,7 +325,7 @@ describe("arc teardown (CLI surface)", () => {
   });
 
   it("refuses malformed branch-scoped chore values before treating them as absent", async () => {
-    tmpDir = await initializedRepository("initialized");
+    const tmpDir = track(await initializedRepository("initialized"));
 
     const result = await runArc(["teardown", "--branch", "chore/groom demo"], tmpDir);
 
@@ -336,7 +335,7 @@ describe("arc teardown (CLI surface)", () => {
   });
 
   it("accepts an already-absent recordless chore branch as an idempotent no-op", async () => {
-    tmpDir = await initializedRepository("initialized");
+    const tmpDir = track(await initializedRepository("initialized"));
 
     const result = await runArc(["teardown", "--branch", "chore/missing"], tmpDir);
 
@@ -345,8 +344,8 @@ describe("arc teardown (CLI surface)", () => {
   });
 
   it("removes one missing shipped checkout registration while preserving other stale registrations", async () => {
-    tmpDir = await initializedRepository("initialized");
-    worktreeParent = await mkdtemp(join(tmpdir(), "arc-teardown-e2e-wt-"));
+    const tmpDir = track(await initializedRepository("initialized"));
+    const worktreeParent = track(await mkdtemp(join(tmpdir(), "arc-teardown-e2e-wt-")));
     const worktree = await prepareSelfTeardown(tmpDir, worktreeParent, { marked: true });
     const other = join(worktreeParent, "other");
     await git(tmpDir, ["worktree", "add", "--detach", other, "main"]);
@@ -360,8 +359,8 @@ describe("arc teardown (CLI surface)", () => {
   });
 
   it("refuses a missing checkout held by an operator lock with the unlock remedy", async () => {
-    tmpDir = await initializedRepository("initialized");
-    worktreeParent = await mkdtemp(join(tmpdir(), "arc-teardown-e2e-wt-"));
+    const tmpDir = track(await initializedRepository("initialized"));
+    const worktreeParent = track(await mkdtemp(join(tmpdir(), "arc-teardown-e2e-wt-")));
     const worktree = await prepareSelfTeardown(tmpDir, worktreeParent, { marked: true });
     await git(tmpDir, ["worktree", "lock", "--reason", "operator", worktree]);
     await rm(worktree, { recursive: true, force: true });
@@ -372,8 +371,8 @@ describe("arc teardown (CLI surface)", () => {
   });
 
   it("names dirty paths before removing a shipped checkout", async () => {
-    tmpDir = await initializedRepository("initialized");
-    worktreeParent = await mkdtemp(join(tmpdir(), "arc-teardown-e2e-wt-"));
+    const tmpDir = track(await initializedRepository("initialized"));
+    const worktreeParent = track(await mkdtemp(join(tmpdir(), "arc-teardown-e2e-wt-")));
     const worktree = await prepareSelfTeardown(tmpDir, worktreeParent, { marked: true });
     await writeFile(join(worktree, "dirty-file"), "keep me\n");
     const result = await runArc(["teardown", "demo"], tmpDir);
@@ -383,8 +382,8 @@ describe("arc teardown (CLI surface)", () => {
   });
 
   it("reports marked self-teardown as a live husk", async () => {
-    tmpDir = await initializedRepository("initialized");
-    worktreeParent = await mkdtemp(join(tmpdir(), "arc-teardown-e2e-wt-"));
+    const tmpDir = track(await initializedRepository("initialized"));
+    const worktreeParent = track(await mkdtemp(join(tmpdir(), "arc-teardown-e2e-wt-")));
     const worktree = await prepareSelfTeardown(tmpDir, worktreeParent, { marked: true });
 
     const result = await runArc(["teardown", "demo"], worktree);
@@ -399,8 +398,8 @@ describe("arc teardown (CLI surface)", () => {
   });
 
   it("states that a self-teardown folder remains and names its exact outside removal", async () => {
-    tmpDir = await initializedRepository("initialized");
-    worktreeParent = await mkdtemp(join(tmpdir(), "arc-teardown-e2e-wt-"));
+    const tmpDir = track(await initializedRepository("initialized"));
+    const worktreeParent = track(await mkdtemp(join(tmpdir(), "arc-teardown-e2e-wt-")));
     const worktree = await prepareSelfTeardown(tmpDir, worktreeParent, { marked: true });
     const result = await runArc(["teardown", "demo"], worktree);
     const output = unwrapPresentationOutput(result.stdout + result.stderr);
@@ -413,8 +412,8 @@ describe("arc teardown (CLI surface)", () => {
   });
 
   it("unlocks an ARC-locked worktree when self-teardown leaves its stamped husk", async () => {
-    tmpDir = await initializedRepository("initialized");
-    worktreeParent = await mkdtemp(join(tmpdir(), "arc-teardown-e2e-wt-"));
+    const tmpDir = track(await initializedRepository("initialized"));
+    const worktreeParent = track(await mkdtemp(join(tmpdir(), "arc-teardown-e2e-wt-")));
     const worktree = await prepareSelfTeardown(tmpDir, worktreeParent, { marked: true });
     await git(tmpDir, ["worktree", "lock", "--reason", PROJECTION_LOCK_REASON, worktree]);
     const result = await runArc(["teardown", "demo"], worktree);
@@ -428,8 +427,8 @@ describe("arc teardown (CLI surface)", () => {
   });
 
   it("honors the personal remove preference and reports an occupied Windows fallback", async () => {
-    tmpDir = await initializedRepository("initialized");
-    worktreeParent = await mkdtemp(join(tmpdir(), "arc-teardown-e2e-wt-"));
+    const tmpDir = track(await initializedRepository("initialized"));
+    const worktreeParent = track(await mkdtemp(join(tmpdir(), "arc-teardown-e2e-wt-")));
     const worktree = await prepareSelfTeardown(tmpDir, worktreeParent, { marked: true });
     await git(tmpDir, ["config", "arc.selfTeardownMode", "remove"]);
     const result = await runArc(["teardown", "demo"], worktree);
@@ -446,8 +445,8 @@ describe("arc teardown (CLI surface)", () => {
   });
 
   it("refuses markerless linked self-teardown as externally managed", async () => {
-    tmpDir = await initializedRepository("initialized");
-    worktreeParent = await mkdtemp(join(tmpdir(), "arc-teardown-e2e-wt-"));
+    const tmpDir = track(await initializedRepository("initialized"));
+    const worktreeParent = track(await mkdtemp(join(tmpdir(), "arc-teardown-e2e-wt-")));
     const worktree = await prepareSelfTeardown(tmpDir, worktreeParent, { marked: false });
 
     const result = await runArc(["teardown", "demo"], worktree);
@@ -459,9 +458,9 @@ describe("arc teardown (CLI surface)", () => {
   });
 
   it.each(["linux", "xterm-256color"])("reports outside husk replay as physical removal under %s", async term => {
-    tmpDir = await initializedRepository("initialized");
+    const tmpDir = track(await initializedRepository("initialized"));
     if (process.platform === "win32") await git(tmpDir, ["config", "core.longpaths", "true"]);
-    worktreeParent = await mkdtemp(join(tmpdir(), `arc-teardown-O'Brien-${process.platform === "win32" ? "│" : "|│"}-${"long-".repeat(24)}`));
+    const worktreeParent = track(await mkdtemp(join(tmpdir(), `arc-teardown-O'Brien-${process.platform === "win32" ? "│" : "|│"}-${"long-".repeat(24)}`)));
     const worktree = await prepareSelfTeardown(tmpDir, worktreeParent, { marked: true });
     const created = await runArc(["teardown", "demo"], worktree);
     expect(created.exitCode).toBe(0);
@@ -481,8 +480,8 @@ describe("arc teardown (CLI surface)", () => {
   });
 
   it.each(["primary", "linked"])("removes the old husk and keeps the restarted same-slug projection in a %s checkout", async placement => {
-    tmpDir = await initializedRepository("initialized");
-    worktreeParent = await mkdtemp(join(tmpdir(), "arc-teardown-e2e-wt-"));
+    const tmpDir = track(await initializedRepository("initialized"));
+    const worktreeParent = track(await mkdtemp(join(tmpdir(), "arc-teardown-e2e-wt-")));
     const worktree = await prepareSelfTeardown(tmpDir, worktreeParent, { marked: true });
     const created = await runArc(["teardown", "demo"], worktree);
     expect(created.exitCode).toBe(0);
@@ -501,8 +500,8 @@ describe("arc teardown (CLI surface)", () => {
   });
 
   it.each(["arc-teardown-e2e-wt-", "arc-teardown-(retry)-", "arc-teardown-O'Brien's-"])("reports a surviving local ref and retry guidance after detach in %s", async prefix => {
-    tmpDir = await initializedRepository("initialized");
-    worktreeParent = await mkdtemp(join(tmpdir(), prefix));
+    const tmpDir = track(await initializedRepository("initialized"));
+    const worktreeParent = track(await mkdtemp(join(tmpdir(), prefix)));
     const worktree = await prepareSelfTeardown(tmpDir, worktreeParent, { marked: true });
     const lock = join(tmpDir, ".git", "refs", "heads", "feat", "demo.lock");
     await mkdir(join(tmpDir, ".git", "refs", "heads", "feat"), { recursive: true });
@@ -530,8 +529,8 @@ describe("arc teardown (CLI surface)", () => {
   });
 
   it("reports a dirty preflight refusal as still branched and unchanged", async () => {
-    tmpDir = await initializedRepository("initialized");
-    worktreeParent = await mkdtemp(join(tmpdir(), "arc-teardown-e2e-wt-"));
+    const tmpDir = track(await initializedRepository("initialized"));
+    const worktreeParent = track(await mkdtemp(join(tmpdir(), "arc-teardown-e2e-wt-")));
     const worktree = await prepareSelfTeardown(tmpDir, worktreeParent, { marked: true });
     await writeFile(join(worktree, "dirty.txt"), "dirty\n");
 

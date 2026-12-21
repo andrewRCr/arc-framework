@@ -15,6 +15,7 @@ import { selectsCandidateLineageCase, type CandidateLineagePartition } from "./c
 import { makeInteractionContext } from "./interaction-context.js";
 import { collectCandidateSubjectTarget } from "./candidate-subject.js";
 import { makeMetaFixture } from "./meta-fixture.js";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -162,7 +163,20 @@ function machineContext() {
   return resolveProcessInteractionContext({ noInput: false, machineReadable: true, yes: "absent" });
 }
 
+/**
+ * the running case's signal, which only that case's own calls can read
+ *
+ * a case cut at its time limit runs on beside the next one, so a variable they shared would hold the other's signal.
+ */
+const caseSignal = new AsyncLocalStorage<AbortSignal | undefined>();
+
+/** end a case that runs on past its time limit before it starts anything else, so its repository is released */
+function stopIfCut(): void {
+  caseSignal.getStore()?.throwIfAborted();
+}
+
 async function git(cwd: string, args: string[]): Promise<string> {
+  stopIfCut();
   const { stdout } = await execFileAsync("git", ["-c", "core.hooksPath=/dev/null", ...args], { cwd });
   return stdout.trim();
 }
@@ -174,6 +188,7 @@ function optionValue(args: readonly string[], option: string): string | undefine
 
 /** Drive CLI-produced option values through their public handler seam. */
 async function runArc(args: string[], cwd: string): Promise<HandlerRunResult> {
+  stopIfCut();
   if (suiteMode === "e2e") return runBuiltArc(args, cwd);
   return runHandlerAt(cwd, async () => {
     const command = args.join(" ");
@@ -212,6 +227,7 @@ async function runArcWithStdin(
   input: string,
   options: HandlerInvocationOptions = {},
 ): Promise<HandlerRunResult> {
+  stopIfCut();
   if (suiteMode === "e2e") return runBuiltArcWithStdin(args, cwd, input, options);
   return runHandlerAt(cwd, async () => {
     const path = args.filter((arg) => arg !== "-").join(" ");
@@ -393,14 +409,15 @@ function onStore(): boolean {
 
 function initializedTemplate(): Promise<PreparedRepositoryTemplate> {
   const store = onStore();
-  const prepared = initializedTemplates.get(store) ?? prepareRepositoryTemplate(initializedShape, async () => {
+  // every case shares the template, so the case that happens to build it must not end the build when it is cut
+  const prepared = initializedTemplates.get(store) ?? caseSignal.run(undefined, () => prepareRepositoryTemplate(initializedShape, async () => {
     const root = await createTempRepo("arc-candidate-lineage-template-");
     const initialized = await runArc(["init", "--yes", "--name", "example"], root);
     expect(initialized.exitCode, initialized.stderr || initialized.stdout).toBe(0);
     await git(root, ["add", ".arc", ".gitignore", ".ignore"]);
     await git(root, ["commit", "-m", "install ARC"]);
     return root;
-  });
+  }));
   initializedTemplates.set(store, prepared);
   return prepared;
 }
@@ -2248,6 +2265,7 @@ async function settledReviewLineage(): Promise<{ root: string; approvedHead: str
  * passed root, which the subprocess verbs satisfy by construction and an in-process call does not.
  */
 async function inRepository<T>(root: string, run: () => Promise<T>): Promise<T> {
+  stopIfCut();
   const previous = process.cwd();
   process.chdir(root);
   try {
@@ -2771,8 +2789,11 @@ export function registerCandidateLineageSuite(mode: CandidateLineageSuiteMode, p
     timeout?: number,
   ) => {
     const selected = selectsCandidateLineageCase(mode, name, partition);
-    if (selected) vitestIt(name, IN_REPO_SUBJECTS.has(name) ? async () => { useInRepoStore(); await handler(); } : handler,
-      timeout);
+    if (!selected) return;
+    vitestIt(name, ({ signal }) => caseSignal.run(signal, async () => {
+      if (IN_REPO_SUBJECTS.has(name)) useInRepoStore();
+      await handler();
+    }), timeout);
   }) as typeof vitestIt;
   registerReviewFixCandidateLineage(it);
   registerReviewBearingIntegration(it);
