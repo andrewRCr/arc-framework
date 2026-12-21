@@ -19,8 +19,9 @@ function laneLooks(progress: readonly LaneProgressState[]): NextPassFacts["fixCh
   }));
 }
 
-/** Critical and major findings, counting the findings the triage gave one cause once. */
-function materialCount(findings: readonly DispositionReportItem[]): number {
+/** critical and major findings, counting the findings the triage gave one cause once */
+export function materialCount(findings: readonly (Pick<DispositionReportItem, "findingId" | "sourceVerification" | "verifiedSeverity">
+  & { cause?: string })[]): number {
   const counted = new Set<string>();
   for (const finding of findings) {
     if (finding.sourceVerification !== "verified") continue;

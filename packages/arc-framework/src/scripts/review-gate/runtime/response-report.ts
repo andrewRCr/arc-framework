@@ -59,7 +59,7 @@ function reportTrend(input: ProposedResponseReportInput): { reading: string; ser
 }
 
 /** what the session does with the report before it asks; approval binds to what the approver read */
-const SHOW_REPORT_WHOLE = "Show the approver `dispositionReportText` whole, as written, in your reply before you ask for "
+export const SHOW_REPORT_WHOLE = "Show the approver `dispositionReportText` whole, as written, in your reply before you ask for "
   + "approval. A summary, a file path or a link does not stand in for it.";
 
 /** Render unstored report judgments beside the canonical proposal and computed lane trend. */

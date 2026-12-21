@@ -134,8 +134,8 @@ Before proposing a valid finding's disposition, name its trigger, what must happ
 and its class: seen (it happened, or stored data holds the shape), normal use, unusual (one hand edit, odd
 configuration, or crash at a bad moment), or contrived (another process acting inside one command's window, an input
 shape the project's own code never writes and no stored data holds, or several unusual conditions at once). When a
-trigger fits more than one class, take the first that fits. Give both in the finding's action, and the class in the
-report's Trigger column and status line.
+trigger fits more than one class, take the first that fits. Give both in the finding's action, and the class as the
+finding's `trigger` when `arc review report -` [renders the set][exit-gate].
 
 For a seen or normal-use trigger, ask whether the plan must settle it: it is hard to undo once built, two competent
 builders would build materially different things, the approach fails if it is wrong, or the build would miss it.
