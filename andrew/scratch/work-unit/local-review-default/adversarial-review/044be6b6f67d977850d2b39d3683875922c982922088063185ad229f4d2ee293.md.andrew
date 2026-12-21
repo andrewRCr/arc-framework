@@ -1,0 +1,160 @@
+You are performing one fresh adversarial-review fix check: round 2 since pass 1.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them. This prompt names none of them.
+
+The repository is checked out read-only at commit `90c0efa2ec`. All paths below are relative to the repository root.
+You may write only under `review-probes/`, for example scratch scripts or probe output. You may run checks, such as a
+single test file with `npm run -s test:file -- <repository-relative-test-path>`, routing heavy runs through
+`arc-offload` when it is available; do not edit any other file.
+
+Rubric (four axes):
+
+- **closure** — does each fix resolve its finding?
+- **behavioral grounding** — `source-grounding` at `fold` scope (`.arc/system/methods/source-grounding.md`),
+  probe-backed: every claim the changed text makes about what shipped code does holds at source.
+- **propagation and completeness** — `source-grounding`'s propagation sweep: every place the corrected claim or
+  mechanism reaches (other tasks, success criteria, the spec, the notes) agrees with it.
+- **new failure** — did a fix introduce a defect: a task that can no longer execute as written, in its order, to the
+  outcome its Goal names; a contradiction with the spec or with shipped code; or a case the change drops?
+
+Map severities into `critical` / `major` / `minor` per `source-grounding`'s severity interpretation.
+
+Gate question: were round 1's findings fixed as approved, and did the changes since round 1 introduce any defect?
+
+Formatting conventions for task lists are in `.arc/reference/strategies/arc/strategy-task-list-formatting.md`; consult
+them only where a format question bears on executability.
+
+Artifacts (paths — read them directly before forming any finding). Each touched artifact has two kept versions: the
+version round 1 reviewed, written against `a6cb1bece0`, and the settled version, written against this checkout's commit.
+
+- Task list: `review-inputs/round1/tasks-local-review-default.md` (reviewed) →
+  `.arc/active/current/tasks-local-review-default.md` (settled)
+- Spec, the task list's upstream authority: `review-inputs/round1/spec-local-review-default.md` (reviewed) →
+  `.arc/active/current/spec-local-review-default.md` (settled)
+- Companion notes, which the task list and spec cite: `review-inputs/round1/notes-local-review-default.md` (reviewed) →
+  `.arc/active/current/notes-local-review-default.md` (settled)
+- Round 1's report, with the findings as reported: `review-inputs/round1/report.md`
+
+Key files, not necessarily complete (all under `packages/arc-framework/` unless noted):
+
+- `src/lib/config/schema.ts`, `src/lib/config/status-reader.ts`
+- `arc/system/arc-config.yml` and the repository's `.arc/system/arc-config.yml`
+- `src/scripts/review-gate/policy/review-policy-driver.ts`, `src/scripts/review-gate/policy/review-policy-evidence.ts`
+- `src/scripts/review-gate/runtime/local-prepare.ts`, `src/scripts/review-gate/runtime/local-prepare-composition.ts`,
+  `src/scripts/review-gate/runtime/review-policy-remedy.ts`,
+  `src/scripts/review-gate/runtime/local-correction-context.ts`, `src/handlers/review-handler-errors.ts`,
+  `src/scripts/review-gate/runtime/local-attest-disclosure.ts`, `src/lib/evidence-applicability/path-treatment.ts`, `src/scripts/review-gate/runtime/local-attest-command.ts`,
+  `src/scripts/review-gate/runtime/local-cancel-command.ts`, `src/scripts/review-gate/change-request.ts`,
+  `src/scripts/review-gate/hosts/github/change-request.ts`, `src/scripts/review-gate/hosts/local/repository-target.ts`
+- `src/scripts/review-gate/status-errand.ts`, `src/scripts/review-gate/status-composition.ts`
+- `src/scripts/review-gate/runtime/respond-composition.ts`, `src/scripts/review-gate/runtime/fix-consequence.ts`,
+  `src/scripts/review-gate/runtime/provisional-pass-assessment.ts`,
+  `src/scripts/review-gate/core/provisional-pass-assessment.ts`, `src/scripts/review-gate/runtime/response-report.ts`
+- `src/scripts/review-gate/policy/pre-publication-procedure.ts`, `src/scripts/review-gate/policy/pre-publication-composition.ts`,
+  `src/scripts/review-gate/policy/pre-publication-contract.ts`, `src/scripts/review-gate/core/pre-publication-remedy.ts`,
+  `src/scripts/review-gate/core/review-command-envelope.ts`, `src/scripts/integration/spine-refusal.ts`
+- `src/handlers/review.ts`
+- `arc/system/methods/code-review.md`, `arc/system/workflows/arc/supplemental/run-errand.md`,
+  `arc/system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md`, and their copies under the repository's
+  `.arc/system/`
+- tests: `__tests__/e2e/publication-spine.e2e.test.ts`, `__tests__/e2e/errand.e2e.test.ts`,
+  `__tests__/e2e/publication-post-ready-pass.e2e.test.ts`, `__tests__/e2e/review-candidate-supersession.e2e.test.ts`,
+  `__tests__/integration/review-status-errand-correction.test.ts`,
+  `__tests__/unit/scripts/review-gate/core/review-command-envelope.test.ts`
+- `.arc/system/rules/DEV-RULES.PROJECT.md` (project quality gates and engineering standards)
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes (the account). Round 1's findings, in its report's order, each with its approved action and
+what changed:
+
+1. "Turning review off" cannot complete the host-failure remedy — fix. Local prepare's two refusals (review off; the
+   change-request lookup) are typed `invalid-input` errors with no `remedy` field and no command; the message states the
+   condition and the choices, and the review step runs again at the current head. Spec D3 (Local prepare), D4 (the host
+   lookup), criteria 5 and 9; Tasks 2.2 and 4.1 and their criteria; the notes' decision record.
+2. A committed setting change invalidates the request the remedy replays — fix, by the same change; no request is
+   replayed. No test of its own is added.
+3. The uniqueness check on an empty list — reject; no change to it. Task 2.1's goal names the check that stays.
+4. An upgrade needs a replay before attest — fix. Spec D4's sixth limit and Task 3.3's upgrade route.
+5. The post-readiness race test — fix. The racing-prepare cases are removed from Task 3.3 and the notes' test inventory.
+6. The case where the list empties mid-prepare — reject. Its mention in the notes' test inventory is removed.
+7. and 8. The Test discipline rules — fix. The notes' section and every pointer to it in the task list are removed.
+9. No sweep category for an intentional explicit list — fix. Task 1.1.b gains one.
+10. The notes describe one arm of the self-review fixture — reject; no change.
+11. The notes' D7 record — fix. The record says the landing condition is met; Task 5.4 and its part of Phase 5's heading,
+    purpose, mode and exit criterion are removed.
+
+Corrections made while grounding the fixes:
+
+- Tasks 2.2 and 4.1 name the error's `code` and what `LocalPrepareCommandError` and a bare `Error` report.
+- Spec D3 and Tasks 2.2 (Context) and 3.3 (the main recovery) say that a committed change to the list on a verified
+  design unit first brings pre-publication's Candidate refusal and its remedy.
+- Spec D4 (Errand under `partial` protection) quotes the current refusal text.
+
+Other changes the Owner approved since those versions, bringing the plan up to this commit:
+
+- The frontline lane's removal: spec Problem / Context, D2's quoted refusal and its actors, D3's rejected alternative,
+  D4's origin limit, D8's last sentence, a scope-boundary entry and a risk removed; Tasks 3.2, 4.1, 4.2 and 5.2's note.
+- The isolation contract's landing: spec D7 rewritten around ADR-045.
+- The renames: "work unit" to "design unit" and the lifecycle workflows' file names, in the spec and the task list.
+- The setup texts' two remaining choices: spec D5 and criterion 10, Task 5.2.b and its criterion name the merge lock in
+  place of "the other choices".
+- The new ADR's number, 052: spec D8 and Task 5.3.
+- Notes: a section on the update with this stage's inbound entries, and the task-list review entries rewritten.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Do the work yourself; do not delegate it. Keep a running copy of the report at `review-probes/report.md` as you go;
+your final message is the complete report.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question, naming the runner label
+                # (independent | author | separation-failure) by source-grounding's rule
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
