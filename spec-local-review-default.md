@@ -230,9 +230,9 @@ By default, code review runs for a design unit delivered as one change and for a
   sequence up to publication; folded from `037c7786`, the Owner, 8:51 pm CT). Until that unit lands, the loss is as
   stated here.
 
-ADR: none, temporary. The limits describe behavior after this change. The fourth limit's refusal and the sixth limit
-come from this change, and the sixth holds until `review-orchestration-right-sizing` lands; the rest are current
-behavior that later work may change.
+ADR: none, temporary. The limits describe behavior after this change. The fourth limit's refusal and the sixth limit come
+from this change, and the sixth holds until `review-orchestration-right-sizing` lands; the rest are current behavior
+that later work may change.
 
 ### D5 — What the shipped texts say
 
@@ -271,10 +271,11 @@ ADR: none. Placing the texts is a tactical choice that follows from D1.
 
 A config without the key takes the new default as soon as the new CLI runs. When ARC's files are updated,
 `mergeFileContents` replaces a packaged file whose whole content still equals its recorded baseline with the new
-packaged file, and merges one that has diverged, so an existing `review.standard_sources` line can change or stay. Where
-a baseline is recorded, a project whose own line differs from both the old and the new packaged line gets a merge
-conflict there, which `arc update` reports for it to resolve; with no recorded baseline, `applyMerge` keeps the local
-file. ARC has no users beyond its own projects, and the pre-release posture allows the change in place.
+packaged file, and merges one that has diverged, so an existing `review.standard_sources` line can change or stay.
+Where a baseline is recorded, a project whose own line differs from both the old and the new packaged line gets a
+merge conflict there, which `arc update` reports for it to resolve; with no recorded baseline, `applyMerge` keeps the
+local file. ARC has no users beyond its own projects, and the pre-release posture allows
+the change in place.
 
 ADR: none, temporary under the pre-release posture.
 
@@ -368,8 +369,8 @@ _Editable in place until activation, then frozen; changes after that append: `Am
   answered, and a stored hosted reservation keeps its sources. Where none does, it drops, a stated limit with its known
   places and routes to closing (D3, D4).
 - **A failed configuration read turns review on, silently.** On a read error `readConfigSettings` applies the catalog
-  defaults and returns a warning, which `arc review local prepare` and `arc review resolve` drop. So after D1 review
-  asks for a local pass even where the file says `[]`, and nothing reports the failed read; today the same failure turns
+  defaults and returns a warning, which `arc review local prepare` and `arc review resolve` drop. So after D1 review asks
+  for a local pass even where the file says `[]`, and nothing reports the failed read; today the same failure turns
   review off, even for a project with a non-empty list. A pass admitted then is a review under way once the file reads
   `[]` again: it holds where a stop observes it and drops otherwise, an Errand's included (D3, D4). Frequency:
   unmeasured; it needs a transient read error at admission. It runs a review the project turned off and never skips one
