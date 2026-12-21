@@ -402,6 +402,15 @@ it.runIf(process.platform !== "win32")("terminates a blocked shell helper", asyn
   await expect(result).rejects.toThrow("runShell timed out after 20ms");
 });
 
+it.runIf(process.platform !== "win32")("returns a shell's early exit while a descendant holds its output open", async () => {
+  const started = performance.now();
+  const result = runShell("sleep 8 & printf out; printf err >&2; exit 7", { FORCE_COLOR: undefined }, 2_000);
+  await expect(result).resolves.toEqual({ exitCode: 7, stdout: "out", stderr: "err" });
+  const elapsed = performance.now() - started;
+  expect(elapsed).toBeGreaterThanOrEqual(1_975);
+  expect(elapsed).toBeLessThan(6_000);
+});
+
 describe("release commit byte preservation", () => {
   it("persists a wrap-corrected file retry that validates without mutating its source", async () => {
     await writeFile(join(repository, ".arc", "system", "arc-config.yml"), [

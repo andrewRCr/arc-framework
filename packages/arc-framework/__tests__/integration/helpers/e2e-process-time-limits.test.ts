@@ -91,3 +91,12 @@ it.each(pipeLaunchers)("%s returns an early exit while a descendant holds its ou
   expect(elapsed).toBeGreaterThanOrEqual(exitOptions.timeout - 25);
   expect(elapsed).toBeLessThan(6_000);
 });
+
+it("runArcAnchored returns an early exit while a descendant holds its output open", async () => {
+  const started = performance.now();
+  const result = await runArcAnchored(["exit"], cwd, exitOptions);
+  expect(result.exitCode).toBe(7);
+  expect(result.stdout).toContain("partial stdout");
+  expect(result.stdout).toContain("partial stderr");
+  expect(performance.now() - started).toBeLessThan(6_000);
+});
