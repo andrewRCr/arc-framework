@@ -157,10 +157,10 @@ reviewed versions.
     - Original text: P3, P11, P12, P13.
 - D3's cause reached three looks after the 6:04 pm decision, and delivery four after 4:57 pm. The material count
   matched pass 1's.
-- Recounted under the Owner's 7:21 pm review bar (`IN-FORCE.md`), which applies from the next triage. P3, P9, P12 and
-  P13 are corrections to claims about today's code that change no decision: fixed, and left out of the trend. That
-  leaves 9 material findings across 5 distinct causes: D3's recorded-review test (P2, P4–P6), the delivery remedy (P7,
-  P8), D7 (P1), the dropped cancellation boundary (P10) and the setup text's installed copy (P11).
+- Recounted under the Owner's 7:21 pm review bar (`IN-FORCE.md`), which applies from the next triage. P3, P9, P12 and P13
+  are corrections to claims about today's code that change no decision: fixed, and left out of the trend. That leaves
+  9 material findings across 5 distinct causes: D3's recorded-review test (P2, P4–P6), the delivery remedy (P7, P8), D7
+  (P1), the dropped cancellation boundary (P10) and the setup text's installed copy (P11).
 - **Approved** (the Owner, 7:12 pm CT, "agreed as recommended, yes"):
     - **D3, option (a).** `[]` turns standard review off at once for every subject, a review under way included,
       except a work unit with a stored hosted reservation. This reverses question A, and P2 and P4–P6 resolve with it.
@@ -228,9 +228,9 @@ reviewed versions.
     - Y3: the `lane-moved` stop is added to D3's list, with its frequency and cost.
     - Y4: D4's closing note.
     - Fix check round 5 since pass 2, its brief carrying the scoped rule (c).
-- Fix check round 5 since pass 2: prompt `c207a094…`, report `64463977…`, settled spec `c529e259…`. 3 major and 1 minor.
-  Z4 is a correction. Z1 to Z3 are the same cause as Y1 to Y3, D3's per-stop account, which each round corrected and
-  extended. Distinct causes since pass 2: 5, 5, 3, 2, 1, 1. D3's handling of a review under way has drawn findings at
+- Fix check round 5 since pass 2: prompt `c207a094…`, report `64463977…`, settled spec `c529e259…`. 3 major and 1
+  minor. Z4 is a correction. Z1 to Z3 are the same cause as Y1 to Y3, D3's per-stop account, which each round corrected
+  and extended. Distinct causes since pass 2: 5, 5, 3, 2, 1, 1. D3's handling of a review under way has drawn findings at
   five looks since 7:12 pm.
 - **Approved** (the Owner, 8:56 pm CT, "yes, agreed"):
     - **The cut-back, text only, no behavior lost.** D3's "What stays" is one statement: apart from the list checks,
@@ -372,8 +372,8 @@ commands, not policy helpers; this list is where task generation starts, not a c
       same validation rejects it.
     - A findings result with no approved dispositions keeps today's refusal (`bindReviewPolicyEvidence`). Work-unit
       pre-publication passes `allowUnapprovedFindings` for its pending response, and the Errand route does not.
-- **Direct `arc review resolve` for a work unit holding a stored hosted reservation, with `[]` (criterion 7).** It
-  returns `no-op`; today a forced standard source fails the list check against the live `[]`.
+- **Direct `arc review resolve` for a work unit holding a stored hosted reservation, with `[]` (criterion 7).** It returns
+  `no-op`; today a forced standard source fails the list check against the live `[]`.
 - **The findings response with `[]` (criterion 7).** Use a proposal that carries a material fix; a record-only
   response projects no fix and misses the case.
     - With no stored reservation, the response projects no successor: no next pass and no ceiling decision. Today
@@ -413,10 +413,10 @@ commands, not policy helpers; this list is where task generation starts, not a c
   command comes back. The two choices, repairing host access or changing the setting, need different continuations, and
   a committed setting change moves the head, where a request bound to the old one is refused.
 
-- **Pre-publication's delivery-member refusal gets its own code** (the Owner, 8:39 am CT):
-  `delivery-member-local-review`, with its remedy in the pre-publication remedy table. That code set is
-  pre-publication's own, so no other command's error set changes, and a caller can tell this stop from bad input. The
-  alternative set aside was `invalid-input` with a tailored remedy, as the routing-mismatch refusal uses.
+- **Pre-publication's delivery-member refusal gets its own code** (the Owner, 8:39 am CT): `delivery-member-local-review`,
+  with its remedy in the pre-publication remedy table. That code set is pre-publication's own, so no other command's
+  error set changes, and a caller can tell this stop from bad input. The alternative set aside was `invalid-input` with
+  a tailored remedy, as the routing-mismatch refusal uses.
 
 - **The findings response's no-successor case is a new consequence kind, `review-off`** (the Owner, 9:48 am CT).
   `ProvisionalPassAssessmentSchema` requires a material fix to be followed by a pass or a ceiling decision, so
@@ -436,12 +436,12 @@ actual failures after the flip; this list is where it starts.
   use a plain `.replace` and go silently dead, so no failure points to them. The `candidate` helper in
   `pre-publication-policy-replay.test.ts` matches the key and keeps working.
 - **A review test with no source setting:** the author self-review resume test in `publication-spine.e2e.test.ts`
-  (`createAttestableRepo`, whose config holds only `branch.base`) expects `candidate-publish-ready` and would start
-  owing a local pass.
+  (`createAttestableRepo`, whose config holds only `branch.base`) expects `candidate-publish-ready` and would start owing
+  a local pass.
 - **Settings objects that state `"review.standard_sources": "[]"`:** in the release, status and config-format unit
   tests; explicit, so unchanged unless built from catalog defaults.
-- **Likely relying on an unset list owing no review:** `publication-spine.e2e.test.ts` (configs with only `branch.base`,
-  asserting `policy: null`), `review-status-base-movement.test.ts`, `review-pre-publication-store.test.ts`,
+- **Likely relying on an unset list owing no review:** `publication-spine.e2e.test.ts` (configs with only
+  `branch.base`, asserting `policy: null`), `review-status-base-movement.test.ts`, `review-pre-publication-store.test.ts`,
   `review-status-errand-base-movement.test.ts` and `review-fan-out-lifecycle.test.ts`. Each needs its fixture read
   before its expectation changes.
 - **Text tests:** `review-gate-workflows.test.ts` (the setup workflow's "default off"), and the `buildPostInitMessage`
@@ -474,9 +474,9 @@ with its session before 2.1 is built.
 ## Task-list review (generate-tasks)
 
 Class `Heavy` (cap 2). Each look is an independent Codex run on a disposable clone at `a6cb1bece0` with the spec, task
-list and notes copied in, given the artifacts and none of the session's reasoning. Prompts and reports are kept by
-content hash in the identity's scratch folder for this unit, under `adversarial-review/`; reviewed versions are kept
-locally by hash in the identity's internal reviewed-versions folder for this unit.
+list and notes copied in, given the artifacts and none of the session's reasoning. Prompts and reports are kept by content
+hash in the identity's scratch folder for this unit, under `adversarial-review/`; reviewed versions are kept locally by
+hash in the identity's internal reviewed-versions folder for this unit.
 
 ### Pass 1
 
