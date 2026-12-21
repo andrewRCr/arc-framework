@@ -599,13 +599,13 @@ Errand's close clears the unit's in-flight review state. The landing through the
   an older hosted request whose process died after it was admitted and before its provider answered has no handle for
   the await its refusal names. See `notes-review-orchestration-right-sizing.md` § Phase 4's entry re-check.
 
-### `[ ]` **4.3 Readers that read each fact once — D1.17**
+### `[x]` **4.3 Readers that read each fact once — D1.17**
 
 - _Goal:_ Every command on every vehicle resolves the Git common directory once and reads each exact-head fact once
   within a lock scope and between fetches, and reads afresh the base tip, the head and the hosted observations the
   design depends on.
 
-    - `[ ]` **4.3.a List the common-directory sites**
+    - `[x]` **4.3.a List the common-directory sites**
         - Every review and landing site takes the common directory from the command's one publisher for that checkout:
           sizing, the local and hosted verbs, both lock helpers, source materialization and release, delivery lookups,
           publication, the checkpoint and both merges. Two keep their own: the cleanup at teardown and at an Errand's
@@ -613,7 +613,7 @@ Errand's close clears the unit's in-flight review state. The landing through the
         - Launch, outcome, evidence and decision listings go through the command's store. In-flight records, receipts,
           source descriptors and hosted-request entries are files in the common directory and are always read live.
 
-    - `[ ]` **4.3.b One read per fact**
+    - `[x]` **4.3.b One read per fact**
         - `ReviewCommandReads` (`src/scripts/review-gate/runtime/command-reads.ts`) gives each checkout a command touches
           one store handle, publisher, identity and Git reader, and closes them on every exit. Both review lock helpers
           and a fetch end what was read before and keep reads live until they settle.
