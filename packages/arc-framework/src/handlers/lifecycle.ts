@@ -1474,15 +1474,12 @@ export interface ArchiveOptions {
 }
 
 /**
- * `arc archive [slug]` — sweep a shipped work unit to `completed/` (defaults to the
- * current WU). Computes the dated/numbered `completed/{YYYY-qN}/{NN}_{name}/`
- * destination and relocates the artifact set there, flipping `State → Shipped`,
- * clearing the `Branch` field, and writing the `PR URL` / `Completed` finalize facts
- * as managed fields — the mergeable ship that rides the PR. `--pr-url` is optional:
- * absent writes a `[none]` placeholder and warns (backfill). Physical
- * branch/worktree teardown is the integration tail's post-merge cleanup, not this
- * command's. Judgment — merge approval, archival timing — is the integration
- * ceremony's; this runs the deterministic sweep once that call is made.
+ * `arc archive [slug]` — sweep a merged work unit to `completed/` (defaults to the current one).
+ * computes the dated/numbered `completed/{YYYY-qN}/{NN}_{name}/` destination and relocates the artifact set there,
+ * flipping `State → Shipped`, clearing the `Branch` field, and writing the `PR URL` / `Completed` facts as managed
+ * fields. `--pr-url` is optional: absent writes a `[none]` placeholder and warns. the archive follows the merge, so a
+ * work unit in progress with no recorded merge needs `--yes`. merge approval and archival timing are the integration
+ * ceremony's judgment, and physical branch/worktree teardown is its cleanup.
  */
 export async function handleArchive(
   slug: string | undefined,
@@ -1507,7 +1504,7 @@ export async function handleArchive(
   const unlanded = input.yes === true || executor.store === undefined || !usesOffBranchState(executor.store) ? null
     : await unlandedArchive(executor.store, base.cwd, selected);
   if (unlanded !== null) {
-    refuse(unlanded.reason, undefined, unlanded.remedy);
+    refuse(unlanded.reason, unlanded.refusal, unlanded.remedy);
     return;
   }
   const result = await runArchive(

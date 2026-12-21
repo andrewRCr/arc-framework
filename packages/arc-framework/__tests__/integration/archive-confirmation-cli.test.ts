@@ -1,21 +1,32 @@
 /** `arc archive` asks before it ships a work unit whose record shows no merge, through the registered CLI */
 import { expect, it } from "vitest";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
+import type { Store } from "../../src/lib/store/contract.js";
+import type { StoreRecord } from "../../src/lib/store/read.js";
 import { mergeLifecycleLinks, recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { repairCli, repairCliFixture } from "../helpers/repair-cli.js";
-import { createLifecycleHarness, lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
+import { createDecomposeHarness } from "../helpers/store/decompose-harness.js";
+import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 
 const workflows = { Planning: "create-spec", Active: "process-task-loop", Integrating: "integrate-work-unit" } as const;
 const completed = { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } as const;
 
+function identity(record: StoreRecord) {
+  const owner = record.reference.owner;
+  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a stored UID");
+  return { name: owner.name, uid: owner.uid };
+}
+
 async function fixture(state: keyof typeof workflows = "Integrating") {
-  const cli = await repairCliFixture(), h = createLifecycleHarness();
+  const cli = await repairCliFixture(), h = createDecomposeHarness();
   const unit = await h.seedMeta("example", { state, currentWorkflow: workflows[state] });
+  const archiveFrom = async (store: Store, ...options: string[]) => {
+    const run = await repairCli(cli, ["archive", "example", "--pr-url", "https://github.com/o/r/pull/1", ...options], { store });
+    return { exitCode: run.exitCode ?? 0, output: run.stdout + run.stderr };
+  };
   return { ...h, unit,
-    archive: async (...options: string[]) => {
-      const run = await repairCli(cli, ["archive", "example", "--pr-url", "https://github.com/o/r/pull/1", ...options], { store: h.store });
-      return { exitCode: run.exitCode ?? 0, output: run.stdout + run.stderr };
-    },
+    archive: (...options: string[]) => archiveFrom(h.store, ...options),
+    archiveFrom,
     read: async () => lifecycleSuccess(await h.store.read({ reference: unit.reference })) };
 }
 
@@ -61,4 +72,39 @@ it("leaves a work unit the archive refuses to that refusal", async () => {
 
   expect(refused.exitCode, refused.output).toBe(1);
   expect(refused.output).not.toContain("No merge is recorded");
+}, 60_000);
+
+it.each(["read", "list"] as const)("archives nothing without --yes, whichever %s fails once and would then succeed", async (operation) => {
+  const f = await fixture(), before = await f.read();
+  const failingAt = (position: number) => {
+    let calls = 0;
+    const store = Object.create(f.store) as Store;
+    Object.defineProperty(store, operation, { value: async (...input: unknown[]) => ++calls === position
+      ? { status: "refused", refusal: { code: "unreachable", class: "recoverable", cause: "network", condition: "The state refs are locked.",
+        remedy: { text: "Wait for the other command, then retry." } } }
+      : Reflect.apply(f.store[operation], f.store, input) });
+    return { store, calls: () => calls };
+  };
+  const whole = failingAt(0);
+  expect((await f.archiveFrom(whole.store)).output).toContain("No merge is recorded");
+  expect(whole.calls(), `The archive must ${operation} before it asks`).toBeGreaterThan(0);
+
+  for (let position = 1; position <= whole.calls(); position++) {
+    const held = await f.archiveFrom(failingAt(position).store);
+    expect(held.exitCode, `${operation} ${String(position)}: ${held.output}`).toBe(1);
+    expect(await f.read(), `${operation} ${String(position)}`).toEqual(before);
+  }
+}, 60_000);
+
+it("names a dependent that still lists the unit the archived one replaced", async () => {
+  const f = await fixture();
+  const origin = await f.seedStub("origin");
+  const dependent = await f.seedMeta("started", { dependsOn: ["origin"] });
+  await f.seedRetiredWorkUnit(origin, { kind: "decompose", successors: [identity(f.unit)],
+    incoming: [{ dependent: identity(dependent), disposition: { kind: "replace", replacementTargets: [identity(f.unit)] } }] });
+
+  const held = await f.archive();
+
+  expect(held.exitCode, held.output).toBe(1);
+  expect(held.output).toContain("depend on it: `started`.");
 }, 60_000);
