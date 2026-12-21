@@ -184,9 +184,8 @@ _Exit criterion:_ The spec's success criteria 10 and 11 hold.
   how to turn it off, how hosted review is added, the delivery-plan settings and the origin and host access it needs,
   without being asked a question.
 
-    - Build `test-first` (one behavior at a time):
-        - `buildPostInitMessage`'s output states each of the six points, and the existing init message tests still
-          pass
+- _Outcome:_ `buildPostInitMessage` ends with a code-review section stating the six points, after the next step and
+  the team note. One test per point in `init.test.ts`.
 
 ### `[ ]` **5.2 The shipped Markdown states the posture — D2, D5**
 
