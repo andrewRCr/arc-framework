@@ -12,6 +12,7 @@ import { projectHostedSettlementRefusal, projectReviewDriverRefusal } from "./st
 import { readReviewStatusPassFailure } from "./status-pass-failure.js";
 import { pendingHostedSettlement } from "./hosted-response-completion.js";
 import { readTransientIdentitySnapshot } from "../../lib/errand/identity-snapshot.js";
+import { getArcConfigField } from "../../lib/config/schema.js";
 import { readConfigSettings } from "../../lib/config/status-reader.js";
 import { resolveChangeRequestLifecycleConfiguration } from "../../lib/errand/change-request-lifecycle.js";
 import type { TransientIdentityRecord } from "../../lib/errand/identity-record.js";
@@ -43,7 +44,7 @@ import { HostedProviderIdSchema } from "./hosted/request.js";
 import { errandReviewContinuationDecision } from "./errand-review-continuation.js";
 import type { ReviewNextPassContext } from "./policy/review-next-pass-schema.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "./policy/standard-review.js";
-import { resolveConfiguredLanePolicy } from "./policy/lane-policy-config.js";
+import { parseReviewSourceIds, resolveConfiguredLanePolicy } from "./policy/lane-policy-config.js";
 import { projectReviewPolicyAttempt } from "./policy/review-policy-driver.js";
 import type {
   ReviewAdditionalPassAuthorization, ReviewCeilingOverride, ReviewResolveEnvelope,
@@ -734,13 +735,7 @@ function errandHostedRequestObligation(input: {
   };
 }
 
-/**
- * Read an Errand's standard-review disposition only after a strict identity matches the target branch.
- *
- * @param input - Exact host target, checkout, and Git boundary already selected by review status.
- * @returns An Errand obligation, or null when no transient identity claims the branch.
- */
-export async function readErrandRoutedObligation(options: ReviewInvocationInput & {
+type ErrandRoutedObligationInput = ReviewInvocationInput & {
   readonly rawExec: RawGitExec;
   readonly target: ExactErrandStatusTarget;
   readonly pullRequest: number;
@@ -751,7 +746,25 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
   readonly ceilingOverride?: ReviewCeilingOverride;
   readonly additionalPassAuthorization?: ReviewAdditionalPassAuthorization;
   readonly sourceId?: string;
-}): Promise<RoutedReviewObligation | null> {
+};
+
+/**
+ * read an Errand's standard-review obligation once a strict identity matches the target branch, or null when none claims
+ * it; with review off, one that is merely owed reads settled
+ */
+export async function readErrandRoutedObligation(options: ErrandRoutedObligationInput): Promise<RoutedReviewObligation | null> {
+  const obligation = await readClaimedErrandObligation(options);
+  if (obligation?.state !== "review-required" && obligation?.state !== "approval-required") return obligation;
+  const { settings } = await readConfigSettings(options.cwd);
+  const key = "review.standard_sources";
+  // a malformed list is not an off value, so it leaves the obligation standing
+  const sources = getArcConfigField(key).schema.safeParse(settings[key]);
+  return sources.success && parseReviewSourceIds(sources.data).length === 0
+    ? { state: "settled", detail: "Standard review is off because review.standard_sources is empty." }
+    : obligation;
+}
+
+async function readClaimedErrandObligation(options: ErrandRoutedObligationInput): Promise<RoutedReviewObligation | null> {
   const input = { ...options, ...resolveReviewInvocation(options, options) };
   // The branch vocabulary only avoids an impossible identity read; the record still grants authority.
   if (!isErrandBranchType(input.target.headRef.split("/", 1)[0] ?? "")) return null;
