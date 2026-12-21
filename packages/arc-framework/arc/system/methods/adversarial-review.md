@@ -278,8 +278,8 @@ nothing has no set to present: say in one line its position, that it is clean, a
 major count. The report's judgments are the primary's:
 
 - `review` — `design` for a `draft`; `spec`, `task-list`, or `amendment` for the planning artifact of that name; or
-  `criteria` for criteria verification. Give the pass, its round for a planning fix check, the pass cap as `passLimit`,
-  and the stop reason once the loop has ended, unless that is the cap, which the position already shows.
+  `criteria` for criteria verification. Give the pass, its round for a planning fix check, and the pass cap as
+  `passLimit`.
 - `findings` — every reported finding under its reviewer's ID, in the reviewer's order. One returned without an ID, or
   with one another finding has, takes its pass and its place in that order, as `pass-2-F1`. A fix in place is `fix`,
   durable carry-forward `defer`, a drop `reject`, and a refuted finding `not-supported`, which takes no grade. `fails`
@@ -288,8 +288,8 @@ major count. The report's judgments are the primary's:
 - `trend` — once the loop has two or more looks: one [trend reading][review-model-trend] saying where the review stands,
   and the critical and major count at each earlier look. For planning, take those counts from the [planning review
   history](planning-review.md#findings-and-pass-record).
-- `recommendation` and `decisions` — the next round or pass you recommend when a fix leaves one to decide, then anything
-  else left to decide, each with its recommendation.
+- `recommendation` and `decisions` — the next round or pass you recommend, or none, when a fix leaves one to decide,
+  then anything else left to decide, each with its recommendation.
 - `releases` — what approval releases beyond the dispositions, never the next round or pass: approving the set
   authorizes neither, so each stays a decision.
 

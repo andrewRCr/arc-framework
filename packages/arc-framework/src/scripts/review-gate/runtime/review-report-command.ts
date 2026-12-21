@@ -26,10 +26,9 @@ const STANDALONE_NAMES: Record<Extract<ReviewReportRequest["review"], { kind: "c
 
 function positionText(review: ReviewReportRequest["review"]): string {
   if (review.kind === "code") return STANDALONE_NAMES[review.run];
-  const { loop = 1, pass, round, passLimit, stopReason } = review;
+  const { loop = 1, pass, round, passLimit } = review;
   const look = round === undefined ? `pass ${pass}` : `fix check, round ${round} since pass ${pass}`;
-  return `${REVIEW_NAMES[review.kind][0]} — ${loop === 1 ? "" : `loop ${loop}, `}${look}${limitNote(pass, passLimit)}`
-    + (stopReason === undefined ? "" : `, ${stopReason}`);
+  return `${REVIEW_NAMES[review.kind][0]} — ${loop === 1 ? "" : `loop ${loop}, `}${look}${limitNote(pass, passLimit)}`;
 }
 
 /** the looks a fix leaves open, which a recommendation then chooses between; only a planning review has fix checks */

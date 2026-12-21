@@ -32,8 +32,7 @@ report, give your judgments to `arc review report -`, which stores nothing:
 ```yaml
 schemaVersion: 1
 review:            # kind: design | spec | task-list | amendment | criteria, with pass and passLimit, plus round for a
-                   #   planning fix check, loop from the second loop on, and stopReason once the loop has ended, unless
-                   #   that is the limit, which passLimit shows
+                   #   planning fix check, and loop from the second loop on
                    # or kind: code, with run: author-self-review | author-run | unknown-runner | separation-failure |
                    #   replaced-report
 findings:          # in the reviewer's order, each with:
@@ -44,17 +43,17 @@ findings:          # in the reviewer's order, each with:
                    #   or sourceVerification: not-supported, with disposition: reject
 trend:             # from the second look on: reading, rationale, and earlierLooks, one { pass, counts } per pass, its
                    #   count and then each fix check's, with null for a count no note holds
-recommendation:    # the next look you recommend and why; required when a planning or criteria set carries a fix
-                   #   and its loop has not ended
+recommendation:    # the next look you recommend, or none, and why; required when a planning or criteria set carries a
+                   #   fix
 decisions:         # anything else left to decide, each with its recommendation
 releases:          # the steps approval releases, in order; never the next round or pass
 ```
 
 `arc review report --schema` prints the exact fields, and a refusal names each one to correct. The command counts this
 look's findings, labels and orders them, names the looks a fix leaves open, and writes the approval question. It shows
-the Markdown in your text as written: use code spans and short lists where they help, and leave out headings and divider
-lines. Start the recommendation, the trend's rationale, and each open question with a sentence, since each follows other
-words on its line. A look that found nothing has no set, so it gets no report.
+the Markdown in your text as written: use code spans and short lists where they help, and leave out headings, divider
+lines, code blocks, and HTML. Start the recommendation, the trend's rationale, and each open question with a sentence,
+since each follows other words on its line. A look that found nothing has no set, so it gets no report.
 
 Both commands return `dispositionReportText`. Show it whole, as `showReportWhole` says, unless a configured override of
 this method replaces or extends the presentation. What follows is the shape they render and what each field says. An
@@ -99,9 +98,9 @@ standard code review. Examples include `Spec review — pass 1` and
 `Standard code review — fix check, round 1 since pass 2, delegated agent (local)`. A hosted source names its provider,
 as `Codex (hosted)`, and a standalone report names what ran it, as `Author self-review`. Leave the configured pass limit
 unsaid until it binds: a position at the limit adds `(limit reached)` and one past it `(over limit)`, since another pass
-then needs an override. Another stop reason joins the position. A review restarted as a fresh loop names the loop from
-the second on: `Design review — loop 2, pass 1`. Then give each verified grade's finding count, most severe first, and
-the unsupported count, leaving out a zero count:
+then needs an override. A review restarted as a fresh loop names the loop from the second on:
+`Design review — loop 2, pass 1`. Then give each verified grade's finding count, most severe first, and the unsupported
+count, leaving out a zero count:
 `**Standard code review — pass 2, CodeRabbit (hosted)** · 🟠 2 major · 🟡 1 minor · 1 not supported`. Do not mark the
 result provisional or converged: every proposal is provisional, and its fixes show whether the look converged.
 
@@ -130,9 +129,9 @@ normal use`, `unusual trigger`, or `contrived trigger`, and says nothing for an 
 
 Never add `Confirmed`, the finding's gating, or a note that a tag is advisory. Separate the fields with a blank line:
 Finding states what is wrong and why it matters, Action gives the response and its boundaries, and Detail says how the
-finding was verified — the source check, probe, or search behind the verdict. A field that starts with a list, quote,
-table, or code block starts on the line below its label. Separate adjacent sections with a blank line, `---`, and
-another blank line. Set the last section off the same way from what follows it.
+finding was verified — the source check, probe, or search behind the verdict. A field that starts with a list, quote, or
+table starts on the line below its label. Separate adjacent sections with a blank line, `---`, and another blank line.
+Set the last section off the same way from what follows it.
 
 **Trend.** Render it only when the lane has two or more looks; a first look has no trend. Lead with the
 [review-model][review-model-trend] reading and, in a sentence or two, where the review stands: what the counts show and

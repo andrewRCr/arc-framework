@@ -25,7 +25,8 @@ const DURABLE_CORRUPTION_CODES = new Set([
 /** what a refused request needs, for the commands whose request a session writes by hand */
 const REQUEST_HELP: Partial<Record<ReviewFamilyMode, string>> = {
   "review-adversarial-record": "Expected an approved adversarial record request; inspect arc review adversarial record --schema.",
-  "review-report": "Correct the named fields and run arc review report again; arc review report --schema prints the whole request.",
+  "review-report": "If there is a report to make, correct the named fields and run arc review report again; "
+    + "arc review report --schema prints the whole request.",
 };
 
 function errorCode(error: unknown): string | null {

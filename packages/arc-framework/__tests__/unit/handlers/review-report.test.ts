@@ -110,7 +110,7 @@ Approve: 2 fixes, 1 reject?`);
   it.each([
     [pass({ kind: "task-list" }), "Task-list review — pass 1"],
     [pass({ kind: "amendment", passLimit: 1 }), "Amendment review — pass 1 (limit reached)"],
-    [pass({ loop: 1, stopReason: "re-entered" }), "Spec review — pass 1, re-entered"],
+    [pass({ loop: 1 }), "Spec review — pass 1"],
     [{ kind: "code", run: "author-run" }, "Standard code review — an author's run, not recorded"],
     [{ kind: "code", run: "replaced-report" }, "Standard code review — a replaced chunk or seam report"],
   ])("heads the report for %j as %s", async (review, title) => {
@@ -148,7 +148,7 @@ Approve: 2 fixes, 1 reject?`);
   });
 
   it("shows the session's Markdown as written, inside its own field, row or list item", async () => {
-    const issue = "Both claim `a|b`:\n\n- one\n- two\n\n```sh\n# a comment\n---\n```";
+    const issue = "Both claim `a|b`:\n\n- one\n- two\n\n> quoted\n\n| a |\n|---|\n| b |";
     const written = await report(request({ findings: [verified("F1", { issue, title: "Two owners of `a|b`" }), verified("F2")],
       decisions: ["**Split it?**\n- no"] }));
     expect(written).toContain(`**Finding:** ${issue}\n\n**Action:**`);
@@ -157,7 +157,7 @@ Approve: 2 fixes, 1 reject?`);
     expect(written).toContain("\n- **Split it?**\n  - no\n");
   });
 
-  it.each(["- one\n- two", "1. one\n2. two", "> quoted", "| a |\n|---|\n| b |", "```sh\nnpm test\n```", "~~~\ntext\n~~~"])(
+  it.each(["- one\n- two", "1. one\n2. two", "> quoted", "| a |\n|---|\n| b |"])(
     "starts %j below its label, where it still reads as a block", async block => {
       expect(await report(request({ findings: [verified("F1", { issue: block, recommendation: block, rationale: block })] })))
         .toContain(`\n\n**Finding:**\n\n${block}\n\n**Action:**\n\n${block}\n\n**Detail:**\n\n${block}\n\n---\n`);
@@ -165,7 +165,7 @@ Approve: 2 fixes, 1 reject?`);
 
   it.each<[string, Fields]>([
     ["recommendation", { recommendation: "- the fix check" }],
-    ["rationale", { review: pass({ round: 1 }), trend: { ...trend([1]), rationale: "```\nx\n```" } }],
+    ["rationale", { review: pass({ round: 1 }), trend: { ...trend([1]), rationale: "| a |\n|---|\n| b |" } }],
     ["openQuestions", { findings: [verified("F1", { openQuestions: ["1. Which owner?"] })] }],
   ])("refuses a block at the start of %s, which follows other words on its line", async (field, over) => {
     const { envelope, exitCode } = await run(request(over));
@@ -182,22 +182,27 @@ Approve: 2 fixes, 1 reject?`);
       .toContain("- After the fix: complete pass 3, which is over the limit. Recommended: stop.\n");
   });
 
-  it("offers no look once a stop reason has ended the loop, and asks for no recommendation", async () => {
-    const written = await report(request({ review: pass({ stopReason: "re-entered" }), recommendation: undefined }));
-    expect(written).not.toMatch(/Decisions|After the fix/u);
-    expect(written.endsWith("Approve: 1 fix?")).toBe(true);
-  });
-
-  it.each(["````md\n```sh\nx\n```\n````", "```sh\nx\n````", "~~~\nx\n~~~~~"])("accepts %j, whose fence closes", async fence => {
-    expect(await report(request({ findings: [verified("F1", { issue: `See:\n\n${fence}` })] }))).toContain(fence);
-  });
-
-  it.each(["## Heading", "above\n---\nbelow", "- - -", "Title\n===", "```sh\nunclosed", "````md\nx\n```", "~~~~\nx\n~~~", "```\nx\n~~~"])("refuses %j, which would read as the report's structure",
+  it.each(["## Heading", "above\n---\nbelow", "- - -", "Title\n==="])("refuses %j, which would read as the report's structure",
     async issue => {
       const { envelope, exitCode } = await run(request({ findings: [verified("F1", { issue })] }));
       expect(exitCode).toBe(1);
-      expect(envelope.error).toMatchObject({ code: "invalid-input", message: expect.stringContaining("leave out headings, divider lines") });
+      expect(envelope.error).toMatchObject({ code: "invalid-input", message: expect.stringContaining("leave out headings and divider lines") });
     });
+
+  it.each(["```sh\nx\n```", "See:\n\n~~~\nx", "- Example\n  ```sh\n  x\n````", "> 1. ```\n>    x", "<!-- note", "See:\n\n<PRE>\nx"])(
+    "refuses %j, which can hide the findings after it", async issue => {
+      const { envelope, exitCode } = await run(request({ findings: [verified("F1", { issue })] }));
+      expect(exitCode).toBe(1);
+      expect(envelope.error).toMatchObject({ code: "invalid-input", message: expect.stringContaining("use a code span, or name the file and line") });
+    });
+
+  it("says what to do instead of a report, and nothing else, when a later look found nothing", async () => {
+    const { envelope, exitCode } = await run(request({ review: pass({ kind: "criteria", pass: 2 }), findings: [], recommendation: undefined }));
+    expect(exitCode).toBe(1);
+    expect(envelope.error.message.match(/"message":/gu)).toHaveLength(1);
+    expect(envelope.error.message).toContain("a look that found nothing needs no report: instead, tell the approver");
+    expect(envelope.error.message).toContain("If there is a report to make, correct the named fields");
+  });
 
   it.each<[string, Fields, string]>([
     ["a verified finding has no trigger", { findings: [verified("F1", { trigger: undefined })] }, "\"trigger\""],
@@ -212,7 +217,6 @@ Approve: 2 fixes, 1 reject?`);
       "criteria verification has no fix check"],
     ["an earlier criteria pass has more than one count", { review: pass({ kind: "criteria", pass: 2 }), trend: trend([2, 1]) },
       "pass 1 with 1 count"],
-    ["the review found nothing", { findings: [] }, "a look that found nothing needs no report"],
     ["a fix has no recommendation", { recommendation: undefined }, "say which you recommend and why"],
   ])("refuses when %s, naming the correction and the retry", async (_case, over, message) => {
     const { envelope, exitCode } = await run(request(over));

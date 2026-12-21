@@ -218,9 +218,9 @@ function renderTrend({ reading, series }: ReportTrend, style: ReportStyle): stri
   return [`**Trend:** ${style.text(reading)}`, counts].join("\n\n");
 }
 
-/** whether Markdown opens with a list, quote, table or code fence, which reads as one only at the start of a line */
+/** whether Markdown opens with a list, quote or table, which reads as one only at the start of a line */
 export function startsWithBlock(value: string): boolean {
-  return /^(?:(?:[-*+]|\d{1,9}[.)])[ \t]|>|\||`{3}|~{3})/u.test(value);
+  return /^(?:(?:[-*+]|\d{1,9}[.)])[ \t]|>|\|)/u.test(value);
 }
 
 /** one labelled field of a finding's section */

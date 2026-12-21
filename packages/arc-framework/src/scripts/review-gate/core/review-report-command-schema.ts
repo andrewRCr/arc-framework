@@ -7,21 +7,29 @@ import { reviewCommandEnvelopeVariant } from "./review-command-envelope-base.js"
 import { FindingDispositionSchema, ReviewSeveritySchema } from "./review-primitives.js";
 import { ReviewFixTagSchema, ReviewTriggerClassSchema, RubricAnchorSchema, TrendReadingSchema } from "./review-report-inputs.js";
 
-/** whether text leaves the report's own structure alone; a closed code fence may hold anything */
+/** whether text leaves the report's own structure alone */
 function keepsReportShape(value: string): boolean {
-  const prose = value.replace(/^ {0,3}(([`~])\2{2,})(?!\2)[^\n]*\n(?:[^\n]*\n)*? {0,3}\1\2*[ \t]*$/gmu, "");
-  return !/^ {0,3}(?:#{1,6}(?:[ \t]|$)|(?:[-*_][ \t]*){3,}$|[-=]+[ \t]*$|`{3}|~{3})/mu.test(prose);
+  return !/^ {0,3}(?:#{1,6}(?:[ \t]|$)|(?:[-*_][ \t]*){3,}$|[-=]+[ \t]*$)/mu.test(value);
+}
+
+/**
+ * whether text can't hide what follows it. a fenced block or one of these HTML openers, closed wrongly, takes in every
+ * later finding, and telling a good close from a bad one needs a Markdown parser.
+ */
+function hidesNothing(value: string): boolean {
+  return !/^(?:[ \t>]|[-*+][ \t]|\d{1,9}[.)][ \t])*(?:`{3}|~{3}|<(?:[!?]|(?:pre|script|style|textarea)\b))/imu.test(value);
 }
 
 const oneLine = (value: string): boolean => !/[\r\n]/u.test(value);
 const ONE_LINE = "keep this to one line";
 
 /** Markdown the report shows as written */
-const ReportTextSchema = z.string().trim().min(1).refine(keepsReportShape,
-  "leave out headings, divider lines and unclosed code fences, which would read as the report's own structure");
+const ReportTextSchema = z.string().trim().min(1)
+  .refine(keepsReportShape, "leave out headings and divider lines, which would read as the report's own structure")
+  .refine(hidesNothing, "leave out code blocks and HTML, which can hide what follows; use a code span, or name the file and line");
 /** Markdown that follows other words on its line, where an opening block would not read as one */
 const ReportSentenceSchema = ReportTextSchema.refine(value => !startsWithBlock(value),
-  "start with a sentence, since this follows other words on its line; a list, quote, table or code block can come after it");
+  "start with a sentence, since this follows other words on its line; a list, quote or table can come after it");
 const ReportLineSchema = z.string().trim().min(1).refine(oneLine, ONE_LINE);
 const PositiveIntSchema = z.int().positive();
 
@@ -65,7 +73,6 @@ const ReviewLoopPositionSchema = z.strictObject({
   pass: PositiveIntSchema,
   round: PositiveIntSchema.optional(),
   passLimit: PositiveIntSchema,
-  stopReason: ReportLineSchema.optional(),
 });
 export type ReviewLoopPosition = z.infer<typeof ReviewLoopPositionSchema>;
 
@@ -118,9 +125,9 @@ function checkFindings({ review, findings }: ReviewReportRequest, refuse: Refuse
   }
 }
 
-/** whether a fix leaves the approver a next look to decide; a stop reason has already ended its loop */
+/** whether a fix leaves the approver a next look to decide */
 export function leavesNextLook(review: ReviewReportRequest["review"], findings: readonly ReportedFinding[]): review is ReviewLoopPosition {
-  return review.kind !== "code" && review.stopReason === undefined && findings.some(({ disposition }) => disposition === "fix");
+  return review.kind !== "code" && findings.some(({ disposition }) => disposition === "fix");
 }
 
 function checkPosition({ review }: ReviewReportRequest, refuse: Refuse): void {
@@ -157,6 +164,8 @@ function checkRecommendation({ review, findings, recommendation }: ReviewReportR
 
 export const ReviewReportRequestSchema = ReviewReportFieldsSchema.superRefine((request, context) => {
   const refuse: Refuse = (path, message) => { context.addIssue({ code: "custom", path, message }); };
+  // an empty set is refused above with what to do instead of a report, so nothing else about it needs correcting
+  if (request.findings.length === 0) return;
   checkPosition(request, refuse);
   checkFindings(request, refuse);
   checkTrend(request, refuse);
