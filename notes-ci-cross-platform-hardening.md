@@ -1,5 +1,26 @@
 # Notes: ci-cross-platform-hardening
 
+## Contents
+
+- [Planning review](#planning-review)
+    - [Design review](#design-review)
+    - [Spec review](#spec-review)
+    - [Task-list review](#task-list-review)
+    - [Left to the spec and build](#left-to-the-spec-and-build)
+    - [Measurement evidence](#measurement-evidence)
+- [From the design](#from-the-design)
+- [Task list](#task-list)
+    - [Reading a hosted run](#reading-a-hosted-run)
+    - [Building the first list](#building-the-first-list)
+    - [Fix evidence](#fix-evidence)
+    - [Landing run](#landing-run)
+    - [Phase 3 audit](#phase-3-audit)
+    - [Phase 5 audit](#phase-5-audit)
+    - [Phase 5 findings](#phase-5-findings)
+    - [Landing findings](#landing-findings)
+- [Amendments](#amendments)
+    - [A1](#a1)
+
 ## Planning review
 
 ### Design review
@@ -443,11 +464,10 @@ after a test cut at its limit. The first run's 16 are settled.
   routes, but a test cut while it builds a template its file shares then breaks every later test in the file. A general
   stop is `test-suite-contention-hardening`'s to weigh; the Owner had it routed there through the PM (2026-12-21), as
   its inbound entry `1ee102bb`.
-- **Entries to drop at the next merge of `main`:** `config-validate.e2e`'s, cause `00635ed8`, whose fix landed as #1566
-  (`8c3ab53733`) after this branch's last merge; and `delivery-position.e2e`'s, cause `197a67e7`, once a run shows it
-  pass. #1560 fixed its cause, but it reached its time limit in runs `50811642615` and `50818514287`. With them go
-  `close-head-lock`'s three, which name tests that `main` has since renamed or removed (`69a3136e78`); the file's six
-  tests all pass on Windows.
+- **Entries `main`'s fixes cleared:** `4cced640ee` dropped `config-validate.e2e`'s, cause `00635ed8`, after #1566
+  (`8c3ab53733`) fixed it and run `50842079020` showed it pass, and `close-head-lock`'s three, which named tests `main`
+  had renamed or removed (`f1a5f69efd`). `delivery-position.e2e`'s, cause `197a67e7`, stays: #1560 fixed its cause, but
+  it reached its time limit in runs `50811642615` and `50818514287`, so no run has shown it pass.
 
 The third landing run (`50818514287`, 2026-12-21, head `b1c5d5355a`, attempt 1) is green, in 1 hour 23 minutes: 550
 errors recorded, 238 covered by an entry, 312 in 289 time-limit cases, none red. All 23 shards reported and both timing
