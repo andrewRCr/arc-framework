@@ -25,17 +25,13 @@ type BoundedPort = Omit<HistoryPort, "earlierNightlies"> & {
   earlierNightlies(createdBefore: string): readonly ListedNight[];
 };
 
-class HistoryBudgetExceeded extends Error {
-  constructor() {
-    super("history read outran its budget");
-  }
-}
+const budgetSpent = "history read outran its budget";
 
 function boundedPort(port: HistoryPort, now: () => number): BoundedPort {
   const deadline = now() + historyBudgetMs;
   function remaining(): number {
     const timeout = Math.floor(deadline - now());
-    if (timeout <= 0) throw new HistoryBudgetExceeded();
+    if (timeout <= 0) throw new Error(budgetSpent);
     return timeout;
   }
   function read<T>(command: (timeout: number) => T): T {
@@ -43,7 +39,7 @@ function boundedPort(port: HistoryPort, now: () => number): BoundedPort {
     try {
       return command(timeout);
     } catch (error) {
-      if (error instanceof Error && "code" in error && error.code === "ETIMEDOUT") throw new HistoryBudgetExceeded();
+      if (error instanceof Error && "code" in error && error.code === "ETIMEDOUT") throw new Error(budgetSpent, { cause: error });
       throw error;
     } finally {
       remaining();
@@ -66,7 +62,6 @@ function listNightlies(port: BoundedPort, createdAt: string): readonly ListedNig
   try {
     return port.earlierNightlies(createdAt);
   } catch (error) {
-    if (error instanceof HistoryBudgetExceeded) throw error;
     throw new Error(`listing failed: ${message(error)}`, { cause: error });
   }
 }
@@ -87,7 +82,6 @@ function readPredecessor<T>(id: string, reasons: string[], read: () => T): T | u
   try {
     return read();
   } catch (error) {
-    if (error instanceof HistoryBudgetExceeded) throw error;
     reasons.push(`run ${id} unreadable: ${message(error)}`);
     return undefined;
   }

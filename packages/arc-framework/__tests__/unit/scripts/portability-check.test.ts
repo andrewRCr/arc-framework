@@ -530,6 +530,31 @@ describe("scheduled nightly cleanup", () => {
       reasons: [`run ${second.id} unreadable: GitHub API unavailable`] });
   });
 
+  it("names the nights left unconfirmed when the budget runs out on the last reads", () => {
+    const { port, own, newest, second } = nightlyHistory();
+    let time = 0;
+    port.run.mockImplementation(runId => {
+      if (runId === id) return own;
+      if (runId === olderId) { time = 300_000; return second; }
+      return newest;
+    });
+    port.jobs.mockClear();
+    const result = portabilityCheck(id, port, () => time);
+    expect(result.verdict).toBe("green");
+    expect(result.history.reasons).toEqual([`run ${olderId} unreadable: history read outran its budget`,
+      `run ${previousId} unreadable: history read outran its budget`]);
+  });
+
+  it("names both unreadable predecessors on the summary's first line when their errors span lines", () => {
+    const { port, own } = nightlyHistory();
+    port.run.mockImplementation(runId => {
+      if (runId === id) return own;
+      throw new Error(`Command failed: gh api runs/${runId}\ngh: Not Found (HTTP 404)\n`);
+    });
+    expect(formatSummary(portabilityCheck(id, port)).split("\n")[0]).toContain("· history not judged: "
+      + [previousId, olderId].map(runId => `run ${runId} unreadable: Command failed: gh api runs/${runId} gh: Not Found (HTTP 404)`).join("; "));
+  });
+
   it("reports reasons for both unavailable predecessors", () => {
     const { port } = nightlyHistory({ previous: { status: "queued" }, older: { conclusion: "cancelled" } });
     const result = portabilityCheck(id, port);
@@ -569,8 +594,9 @@ describe("scheduled nightly cleanup", () => {
     const [first, ...rest] = formatSummary(result).split("\n");
     expect(rest).toEqual(baseline.output.split("\n").slice(1));
     expect(first).toBe(baseline.output.split("\n")[0]?.replace(/history not judged: .*$/u,
-      "history not judged: history read outran its budget"));
-    expect(result.history).toMatchObject({ judged: false, reasons: [expect.stringContaining("outran its budget")] });
+      `history not judged: run ${previousId} unreadable: history read outran its budget`
+        + `; run ${olderId} unreadable: history read outran its budget`));
+    expect(result.history).toMatchObject({ judged: false });
     expect(port.run.mock.calls).toEqual([[id], [id], [previousId, 1]]);
     expect(port.jobs.mock.calls.map(([runId]) => runId)).toEqual([id, id]);
     expect(result.history).not.toHaveProperty("previousTimeLimitCount");
@@ -581,7 +607,7 @@ describe("scheduled nightly cleanup", () => {
     port.earlierNightlies.mockImplementation(() => { throw Object.assign(new Error("timeout"), { code: "ETIMEDOUT" }); });
     const result = portabilityCheck(id, port, () => 0);
     expect(result.verdict).toBe("green");
-    expect(result.history.reasons).toEqual([expect.stringContaining("outran its budget")]);
+    expect(result.history.reasons).toEqual(["listing failed: history read outran its budget"]);
   });
 
   it("stays green and skips listing when the current night was rerun", () => {

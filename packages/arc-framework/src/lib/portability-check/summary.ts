@@ -201,7 +201,8 @@ function timeLimitPart(result: SummaryInput): string {
 function historyPart(history: SummaryInput["history"]): string[] {
   if (history?.scheduledNightly !== true) return [];
   if (history.judged) return ["history judged"];
-  const reasons = history.reasons.map(reason => clip(reason)).join("; ");
+  // a failed command's message spans lines, which would push the later reasons off the summary's first line
+  const reasons = history.reasons.map(reason => clip(reason.replace(/\s+/gu, " ").trim())).join("; ");
   return [reasons === "" ? "history not judged" : `history not judged: ${reasons}`];
 }
 
