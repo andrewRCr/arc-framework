@@ -2469,6 +2469,12 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   Likely mid-review then: `test-suite-contention-hardening`, perhaps `ci-cross-platform-hardening`, and one or two
   Errands; no project outside this repository.
 
+- **Phase 4's close (2026-12-21, 1:11 pm CT).** Pushed `4a30f834c5..f85ec472ce`; its `arc check pre-push` passed 10
+  checks, reused 9 and did not select 1 (`lint:md:underwrap`). The Windows and macOS files are the phase's own changed
+  tests, the tests of its changed modules, those importing its changed fixtures and the reruns owed, 298 in all, sent as
+  three dispatches in turn. The planner has recorded times for few of them and would put them all in one shard. Eleven
+  more import a changed fixture only and already fail on `main`'s Windows nightly (`50769072205`): left to it.
+
 #### Phase 5's entry re-check (2026-12-21)
 
 The 20 Phase 5 findings the re-audit left to this phase's entry, re-checked at `35191d13f0` by a headless reviewer
