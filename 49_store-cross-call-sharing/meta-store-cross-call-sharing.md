@@ -75,4 +75,9 @@ them every large-store case that missed twice, the exact counts passed, and a sa
 those commands stayed within 2.5%. A same-machine Windows comparison was inconclusive, since other work overlapped it.
 Timing bounds that follow the runner's speed are `test-cost-budgets`' `090d802c`.
 
+**After the merge with `main`.** The exact counts failed on the merged code: `main`'s grouping of completed errands
+(#1556) listed the whole archive after each archive change, so at 2,000 units a long-idle `arc status --json` took 2
+more Git starts and 1,500 more decodes. It was fixed here, by asking the checkout's own index first, and every count
+matches its row again. No independent reviewer read that fix or the resolution of the merge's one conflict.
+
 ---
