@@ -403,6 +403,23 @@ Windows timeouts. No case fails in all three branch runs and on none of the seve
 With the new plan, `errand-promote-store-cli.test.ts` no longer ran beside `local-vitest-related.test.ts` and took 193
 s on Windows, against 383 and 378 s before.
 
+## Amendment A1: four branch-head runs, 2026-12-21
+
+Owner, 7:01 and 7:03 am CT: the branch-head runs end with the evening of 2026-12-21's, four instead of five.
+Superseded text: § 5's "on separate days, as many as the nights-read setting"; 4.1's goal, "Five whole-suite runs at
+the branch head", stands as written; 5.5.b's "When the nights-read default proposed here exceeds the branch-head
+dispatches run, the difference is dispatched first".
+
+Why four is enough: five was the window the first measurement used, not a requirement. The first derivation also reads
+Linux samples from the head's dispatch (5.5.a). What a fifth run would have caught is a slower Linux sample: too few
+understate a case's slowest Linux time, which can leave a Linux limit tight and makes the Windows and macOS factors
+larger, not smaller. After landing, `main`'s nightlies give Linux samples every night, and a later derivation raises
+what they need.
+
+Depth `low`. Sweep: § 6's window and § 8.3's run list read the runs by ID and state no count; § 12 and
+the Cost and Rollout notes state none; no success criterion states one. Phase 1's preamble and 5.5.b named the old
+count and changed with this.
+
 ## Known Windows timeouts in the branch's runs, 2026-12-17
 
 Owner, 4:04 pm CT, after Phase 2's platform dispatch `50142161681` failed them on both attempts: the 13
