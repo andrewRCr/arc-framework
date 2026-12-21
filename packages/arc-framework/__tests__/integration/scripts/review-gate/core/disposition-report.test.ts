@@ -97,14 +97,15 @@ describe("disposition report", () => {
     const input = { ...fixture(), header: { title: "Complete pass 1 of 2", details: ["🟠 1 major", "🟡 1 minor"] },
       decisions: ["Recommended: Stop after the approved response."], closer: "Approve: 2 defers?",
       fails: [{ findingId: "finding-z", fails: "Correctness and failure behavior" },
-        { findingId: "finding-a", fails: "none — advisory polish" }] };
+        { findingId: "finding-a", fails: "none — advisory polish" }],
+      triggers: [{ findingId: "finding-z", class: "seen" as const }, { findingId: "finding-a", class: "contrived" as const }] };
     const report = renderDispositionReport(input);
     expect(report.startsWith("**Complete pass 1 of 2** · 🟠 1 major · 🟡 1 minor\n\n"
-      + "| # | Grade | Finding | Action |\n|---|---|---|---|")).toBe(true);
-    expect(report).toContain("| F1 | 🟠 major | Title for finding-z | DEFER |");
-    expect(report).toContain("| F2 | 🟡 minor nit | Title for finding-a | DEFER |");
-    expect(report).toContain("### F1 — Title for finding-z\n\n🟠 major · DEFER · fails Correctness and failure behavior");
-    expect(report).toContain("🟡 minor nit · DEFER · none — advisory polish\n\n**Finding:** Claim for finding-a.");
+      + "| # | Grade | Trigger | Finding | Action |\n|---|---|---|---|---|")).toBe(true);
+    expect(report).toContain("| F1 | 🟠 major | seen | Title for finding-z | DEFER |");
+    expect(report).toContain("| F2 | 🟡 minor nit | contrived | Title for finding-a | DEFER |");
+    expect(report).toContain("### F1 — Title for finding-z\n\n🟠 major · trigger already seen · DEFER · fails Correctness and failure behavior");
+    expect(report).toContain("🟡 minor nit · contrived trigger · DEFER · none — advisory polish\n\n**Finding:** Claim for finding-a.");
     expect(report).toContain("**Finding:** Claim for finding-z.\n\n**Action:** Bounded action for finding-z.");
     expect(report.endsWith("**Decisions**\n- Recommended: Stop after the approved response.\n\nApprove: 2 defers?")).toBe(true);
     for (const omitted of ["**Fails:**", "**Verification:**", "Confirmed", "blocking", "record-only", "provisional"]) {
@@ -119,14 +120,31 @@ describe("disposition report", () => {
     const dispositionSet = createDispositionSet({ ...fields, findings: fields.findings.map(item =>
       item.findingId === "finding-z" ? { ...item, sourceVerification: "not-supported", verifiedSeverity: null,
         disposition: "reject" } : item) });
-    const report = renderDispositionReport({ dispositionSet, producerFindings });
-    expect(report).toContain("| F1 | 🟡 minor nit | Title for finding-a | DEFER |");
-    expect(report).toContain("| F2 | — | Title for finding-z | REJECT |");
-    expect(report).toContain("### F2 — Title for finding-z\n\n— · Not supported · reviewer graded 🟠 major · REJECT\n");
+    const report = renderDispositionReport({ dispositionSet, producerFindings,
+      triggers: [{ findingId: "finding-a", class: "normal-use" }] });
+    expect(report.match(/^\| F\d+ .*$/gmu)).toEqual(["| F2 | 🟡 minor nit | normal use | Title for finding-a | DEFER |",
+      "| F1 | — | — | Title for finding-z | REJECT |"]);
+    expect(report).toContain("### F1 — Title for finding-z\n\n— · Not supported · reviewer graded 🟠 major · REJECT\n");
     expect(report).not.toContain("record-only");
   });
 
-  it("sorts tagged fixes for display while keeping canonical labels in every view", () => {
+  it("leaves the trigger column out when no finding has a trigger class", () => {
+    const { dispositionSet: original, producerFindings } = fixture();
+    const { dispositionSetId: _id, ...fields } = original;
+    void _id;
+    const dispositionSet = createDispositionSet({ ...fields, findings: fields.findings.map(item => {
+      if (item.sourceVerification !== "verified") throw new Error("expected verified fixture findings");
+      const { verifiedNit: _nit, ...finding } = item;
+      void _nit;
+      return { ...finding, sourceVerification: "not-supported", verifiedSeverity: null, disposition: "reject" };
+    }) });
+    const report = renderDispositionReport({ dispositionSet, producerFindings, triggers: [] });
+    expect(report.startsWith("| # | Grade | Finding | Action |\n|---|---|---|---|\n")).toBe(true);
+    expect(report.match(/^\| F\d+ .*$/gmu)).toEqual(["| F2 | — | Title for finding-a | REJECT |",
+      "| F1 | — | Title for finding-z | REJECT |"]);
+  });
+
+  it("sorts tagged fixes for display while keeping each finding's label in every view", () => {
     const { dispositionSet: original, producerFindings: producers } = fixture();
     const { dispositionSetId: _id, ...fields } = original;
     void _id;
@@ -148,20 +166,20 @@ describe("disposition report", () => {
       { findingId: "finding-a", tag: "local-correction" as const }];
     const tagged = renderDispositionReport({ ...input, tags });
     expect(canonical.match(/^\| F\d+ .*$/gmu)).toEqual([
-      "| F1 | 🟠 major | Title for finding-a | FIX |",
-      "| F2 | 🟠 major | Title for finding-z | FIX |",
+      "| F2 | 🟠 major | Title for finding-a | FIX |",
+      "| F1 | 🟠 major | Title for finding-z | FIX |",
     ]);
     expect(tagged.match(/^\| F\d+ .*$/gmu)).toEqual([
-      "| F2 | 🟠 major | Title for finding-z | FIX (new design) |",
-      "| F1 | 🟠 major | Title for finding-a | FIX (local correction) |",
+      "| F1 | 🟠 major | Title for finding-z | FIX (new design) |",
+      "| F2 | 🟠 major | Title for finding-a | FIX (local correction) |",
     ]);
     expect(tagged).not.toContain("Fix tags");
-    expect(tagged).toContain("- F2: Question for finding-z?\n- F1: Question for finding-a?");
+    expect(tagged).toContain("- F1: Question for finding-z?\n- F2: Question for finding-a?");
     expect(tagged.match(/^### F\d+ .*$/gmu)).toEqual([
-      "### F2 — Title for finding-z", "### F1 — Title for finding-a",
+      "### F1 — Title for finding-z", "### F2 — Title for finding-a",
     ]);
     expect(renderDispositionEvidence({ ...input, tags }).match(/^- F\d+ · \S+/gmu)).toEqual([
-      "- F2 · src/z.ts:9", "- F1 · &lt;src/\\*a\\*.ts:4&gt;",
+      "- F1 · src/z.ts:9", "- F2 · &lt;src/\\*a\\*.ts:4&gt;",
     ]);
     expect(renderDispositionReport(input)).toBe(canonical);
   });
@@ -374,26 +392,46 @@ describe("disposition report", () => {
     expect(ordered.findings.map(({ findingId }) => findingId))
       .toEqual(["finding-a", "finding-y", "finding-z", "finding-c", "finding-r"]);
     expect(report.match(/^\| F\d+ .*$/gmu)).toEqual([
-      "| F1 | 🔴 critical | Title for finding-c | FIX |",
-      "| F2 | 🟠 major | Title for finding-y | DEFER |",
-      "| F3 | 🟠 major | Title for finding-z | DEFER |",
-      "| F4 | 🟡 minor nit | Title for finding-a | DEFER |",
-      "| F5 | — | Title for finding-r | REJECT |",
+      "| F3 | 🔴 critical | Title for finding-c | FIX |",
+      "| F5 | 🟠 major | Title for finding-y | DEFER |",
+      "| F1 | 🟠 major | Title for finding-z | DEFER |",
+      "| F2 | 🟡 minor nit | Title for finding-a | DEFER |",
+      "| F4 | — | Title for finding-r | REJECT |",
     ]);
     expect(report.match(/^### F\d+ .*$/gmu)).toEqual([
-      "### F1 — Title for finding-c",
-      "### F2 — Title for finding-y",
-      "### F3 — Title for finding-z",
-      "### F4 — Title for finding-a",
-      "### F5 — Title for finding-r",
+      "### F3 — Title for finding-c",
+      "### F5 — Title for finding-y",
+      "### F1 — Title for finding-z",
+      "### F2 — Title for finding-a",
+      "### F4 — Title for finding-r",
     ]);
     expect(renderDispositionEvidence(input).match(/^- F\d+ · \S+/gmu)).toEqual([
-      "- F1 · src/c.ts:1",
-      "- F2 · src/y.ts:1",
-      "- F3 · src/z.ts:9",
-      "- F4 · &lt;src/\\*a\\*.ts:4&gt;",
-      "- F5 · src/r.ts:1",
+      "- F3 · src/c.ts:1",
+      "- F5 · src/y.ts:1",
+      "- F1 · src/z.ts:9",
+      "- F2 · &lt;src/\\*a\\*.ts:4&gt;",
+      "- F4 · src/r.ts:1",
     ]);
+  });
+
+  it.each([
+    { case: "its reviewer's number", ids: ["pass-2-F4", "pass-2-F5"], labels: ["F4", "F5"] },
+    { case: "its own number out of severity order", ids: ["pass-1-F7", "pass-1-F2"], labels: ["F7", "F2"] },
+    { case: "the reported order when one has no number", ids: ["pass-2-F4", "thread-91"], labels: ["F1", "F2"] },
+    { case: "the reported order when two share a number", ids: ["chunk-a-F2", "chunk-b-F2"], labels: ["F1", "F2"] },
+    { case: "the reported order when an ID only resembles one", ids: ["codex-9AF12", "codex-F3b1"], labels: ["F1", "F2"] },
+  ])("labels each finding by $case, in every view", ({ ids, labels }) => {
+    const { dispositionSet: original, producerFindings: producers } = fixture();
+    const { dispositionSetId: _id, ...fields } = original;
+    void _id;
+    const renamed = new Map([["finding-z", ids[0]], ["finding-a", ids[1]]]);
+    const name = (findingId: string): string => renamed.get(findingId) ?? findingId;
+    const input = { producerFindings: producers.map(finding => ({ ...finding, findingId: name(finding.findingId) })),
+      dispositionSet: createDispositionSet({ ...fields, findings: fields.findings.map(item =>
+        ({ ...item, findingId: name(item.findingId), openQuestions: ["Which?"] })) }) };
+    const report = renderDispositionReport(input);
+    for (const found of [report.match(/(?<=^\| )F\d+/gmu), report.match(/(?<=^### )F\d+/gmu), report.match(/(?<=^- )F\d+/gmu),
+      renderDispositionEvidence(input).match(/(?<=^- )F\d+/gmu)]) expect(found).toEqual(labels);
   });
 
   it("places a nit after other minor findings even when it sorts first canonically", () => {
@@ -433,8 +471,8 @@ describe("disposition report", () => {
     expect(ordered.findings.map(({ findingId }) => findingId)).toEqual(["finding-a", "finding-m", "finding-z"]);
     expect(report.match(/^\| F\d+ .*$/gmu)).toEqual([
       "| F1 | 🟠 major | Title for finding-z | DEFER |",
-      "| F2 | 🟡 minor | Title for finding-m | DEFER |",
-      "| F3 | 🟡 minor nit | Title for finding-a | DEFER |",
+      "| F3 | 🟡 minor | Title for finding-m | DEFER |",
+      "| F2 | 🟡 minor nit | Title for finding-a | DEFER |",
     ]);
   });
 
@@ -451,7 +489,8 @@ describe("disposition report", () => {
       decisions: ["After the fix: standard complete pass 3. Recommended: Stop after the approved response.",
         "Recommended: Stop after the approved response."], closer: "Approve: 2 defers?",
       trend: { reading: "converging — repairs stay local", series: ["Standard pass 1: 2", "Standard pass 2: 1 (this look)"] },
-      fails: dispositionSet.findings.map(item => ({ findingId: item.findingId, fails: "Correctness" })) };
+      fails: dispositionSet.findings.map(item => ({ findingId: item.findingId, fails: "Correctness" })),
+      triggers: dispositionSet.findings.map(item => ({ findingId: item.findingId, class: "unusual" as const })) };
     const report = renderDispositionReport(input);
     const quiet = renderDispositionReport({ ...input, trend: { ...input.trend, series: [] } });
     const rendered = [...report.split("\n"), ...quiet.split("\n"), ...renderDispositionEvidence(input).split("\n")]

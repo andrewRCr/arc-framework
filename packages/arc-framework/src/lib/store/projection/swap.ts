@@ -8,7 +8,8 @@ import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { nameAsideFile, type AsideWriterInput } from "./aside.js";
 import { checkAsideCopy, putBack } from "./aside-copies.js";
-import { retriedMoves, type RetriedMoves, type SwapMoves } from "./aside-moves.js";
+import { retriedMoves, type ProjectionLinkResult, type RetriedMoves, type SwapMoves } from "./aside-moves.js";
+import type { Remedy } from "../refusal.js";
 import type { ObjectFormat } from "./blob-id.js";
 import { readStat } from "./change-detection.js";
 import { commitProjectionIndex } from "./index-file.js";
@@ -77,6 +78,8 @@ export interface SwapBatchResult {
   readonly removals: readonly string[];
   /** Staged replacements that did not remain installed at their paths when the batch settled. */
   readonly unreplaced: readonly string[];
+  /** Destinations where a filesystem obstruction kept a staged file from being installed. */
+  readonly blocked: ReadonlyMap<string, Remedy>;
   /** Installed paths rebuilt without moving an existing file aside. */
   readonly rebuilt: readonly string[];
 }
@@ -107,8 +110,10 @@ export async function swapBatch(input: SwapBatchInput): Promise<SwapBatchResult>
   });
   const copies: { path: string; copy: string }[] = [];
   const returned: ReturnedCopy[] = [];
+  const blocked = new Map<string, Remedy>();
   for (const each of plans) {
     const swapped = await swapOne(input, each);
+    if (swapped.blocked !== undefined) blocked.set(each.path, swapped.blocked);
     index = withEntry(index, each.path, swapped.entry);
     returned.push(...(swapped.returned ?? []).map(copy => ({ path: each.path, copy })));
     copies.push(...madeCopies(each.original, swapped.entry).map((copy) => ({ path: each.path, copy })));
@@ -124,7 +129,7 @@ export async function swapBatch(input: SwapBatchInput): Promise<SwapBatchResult>
   if (input.settlementPublication !== "caller" || returned.length > 0) {
     index = await commitReturnedCopies({ location: input.location, checkout: input.checkout, index, checkpoint: input.checkpoint, returned });
   }
-  return { index, copies: remainingCopies(index, copies), removals, unreplaced,
+  return { index, copies: remainingCopies(index, copies), removals, unreplaced, blocked,
     rebuilt: plans.filter(plan => plan.copy === null && plan.staged !== null && !unreplaced.includes(plan.path)).map(plan => plan.path) };
 }
 
@@ -202,6 +207,7 @@ function renderedEntry(original: RecordEntry, staged: StagedFile): RecordEntry {
 interface SwapDone {
   readonly entry: RecordEntry;
   readonly returned?: readonly string[];
+  readonly blocked?: Remedy;
 }
 
 /** The aside copies a batch made of a file and still keeps: the records its entry holds that it did not before. */
@@ -217,7 +223,7 @@ async function swapOne(input: SwapBatchInput, swap: PlannedSwap): Promise<SwapDo
   const path = join(checkout, swap.path);
   const staged = swap.staged === null ? null : join(checkout, swap.staged.file.location);
   await hooks?.afterRecheck?.(swap.path);
-  if (swap.copy === null) return staged === null ? { entry: swap.entry } : rebuild(input, swap, { staged, path });
+  if (swap.copy === null) return staged === null ? { entry: swap.entry } : rebuild(input, swap, staged);
   const aside = join(checkout, swap.copy.name);
   await input.checkpoint?.();
   await mkdir(dirname(aside), { recursive: true });
@@ -230,7 +236,7 @@ async function swapOne(input: SwapBatchInput, swap: PlannedSwap): Promise<SwapDo
     return { entry: { ...swap.original, pending: true } };
   }
   await hooks?.afterMove?.(swap.path);
-  const linked = staged === null ? { entry: swap.entry } : await linkStagedIn(input, moves, swap, { staged, aside, path });
+  const linked = staged === null ? { entry: swap.entry } : await linkStagedIn(input, moves, swap, { staged, aside });
   if (linked.done) return linked;
   const settling = {
     checkout, path: swap.path, entry: linked.entry, copy: swap.copy, format: input.format, takeIn: input.takeIn,
@@ -243,16 +249,17 @@ async function swapOne(input: SwapBatchInput, swap: PlannedSwap): Promise<SwapDo
     ? await putBack(settling, { ...checked, answer })
     : checked;
   await hooks?.afterFirstCheck?.(swap.path);
-  return { entry: held.entry, returned: held.kind === "returned" ? [swap.copy.name] : [] };
+  return { ...linked, entry: held.entry, returned: held.kind === "returned" ? [swap.copy.name] : [] };
 }
 
 /** Rebuild an absent file by the link alone, yielding to a save that recreated it first. */
-async function rebuild(input: SwapBatchInput, swap: PlannedSwap, at: { readonly staged: string; readonly path: string }): Promise<SwapDone> {
+async function rebuild(input: SwapBatchInput, swap: PlannedSwap, staged: string): Promise<SwapDone> {
   await input.hooks?.beforeRebuildLink?.(swap.path);
-  const linked = await retriedMoves(input).linkOnto(at.staged, at.path);
+  const linked = await retriedMoves(input).linkProjectionPath(staged, input.checkout, swap.path);
   await input.checkpoint?.();
-  await removeProjectionAsideFile(input.checkout, at.staged, input.checkpoint);
-  return { entry: linked ? swap.entry : yielded(swap) };
+  await removeProjectionAsideFile(input.checkout, staged, input.checkpoint);
+  return { entry: linked.kind === "linked" ? swap.entry : yielded(swap),
+    ...(linked.kind === "blocked" ? { blocked: linked.remedy } : {}) };
 }
 
 /**
@@ -260,19 +267,20 @@ async function rebuild(input: SwapBatchInput, swap: PlannedSwap, at: { readonly 
  * the version it was saved against, pending; a link failing otherwise puts the old file back, done.
  */
 async function linkStagedIn(
-  input: SwapBatchInput, moves: RetriedMoves, swap: PlannedSwap, at: { readonly staged: string; readonly aside: string; readonly path: string },
+  input: SwapBatchInput, moves: RetriedMoves, swap: PlannedSwap, at: { readonly staged: string; readonly aside: string },
 ): Promise<SwapDone & { readonly done?: true }> {
-  let linked: boolean;
+  let link: ProjectionLinkResult;
   try {
-    linked = await moves.linkOnto(at.staged, at.path);
+    link = await moves.linkProjectionPath(at.staged, input.checkout, swap.path);
   } catch {
     await input.checkpoint?.();
     await removeProjectionAsideFile(input.checkout, at.staged, input.checkpoint, false);
-    return { ...await linkBack(moves, swap, at), done: true };
+    return { ...await linkBack(input.checkout, moves, swap, at.aside), done: true };
   }
   await input.checkpoint?.();
   await removeProjectionAsideFile(input.checkout, at.staged, input.checkpoint, false);
-  return { entry: linked ? swap.entry : yielded(swap) };
+  return { entry: link.kind === "linked" ? swap.entry : yielded(swap),
+    ...(link.kind === "blocked" ? { blocked: link.remedy } : {}) };
 }
 
 /**
@@ -280,10 +288,13 @@ async function linkStagedIn(
  * copy that is a symbolic link is never linked back: its path stays absent, pending, and the copy is deleted later.
  */
 async function linkBack(
-  moves: RetriedMoves, swap: PlannedSwap, at: { readonly aside: string; readonly path: string },
+  checkout: string, moves: RetriedMoves, swap: PlannedSwap, aside: string,
 ): Promise<SwapDone> {
   const restored: RecordEntry = { ...swap.original, pending: true, copies: swap.entry.copies };
-  if ((await readStat(at.aside))?.type !== "file" || !await moves.linkOnto(at.aside, at.path)) return { entry: restored };
+  if ((await readStat(aside))?.type !== "file") return { entry: restored };
+  const link = await moves.linkProjectionPath(aside, checkout, swap.path);
+  if (link.kind === "blocked") return { entry: restored, blocked: link.remedy };
+  if (link.kind === "occupied") return { entry: restored };
   return { entry: restored, returned: swap.copy === null ? [] : [swap.copy.name] };
 }
 

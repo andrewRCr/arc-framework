@@ -770,7 +770,7 @@ it.each([false, true])("materializes a real backend Errand description with comp
   const target = await createErrandAdoptionFixture({ completed });
   directories.push(target.f.root);
   await rm(join(target.projected.location.stateDir, "index"));
-  const path = `${target.folder}/errand-alpha.md`;
+  const path = target.path;
   await rm(join(target.f.root, path));
   expect(await startProjection({ checkout: target.f.root, store: target.f.store })).toMatchObject({ kind: "ready" });
   expect(parseStampedFile(await readFile(join(target.f.root, path), "utf8"))).toMatchObject({ content: target.description.content,

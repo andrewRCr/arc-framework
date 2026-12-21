@@ -779,7 +779,7 @@ describe("local attest command", () => {
         receiptRecorded: true,
         target: records.operation.target,
         sourceRef: records.operation.sourceRef,
-        disclosureLine: "independent. Session files: none. Other reviews: none. Worked in: review-root. Given: nothing.",
+        disclosureLine: null,
       },
     });
     expect(appendReceipt).toHaveBeenCalledOnce();

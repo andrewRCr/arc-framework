@@ -126,7 +126,7 @@ describe.each(routes)("on %s", (_route, open) => {
     const accepted = request(route.state, separationFailure, acceptance);
     const recorded = await attestLocalReviewCommand(accepted, route.dependencies);
     expect(recorded).toMatchObject({ state: "attested-current", payload: { disclosureLine:
-      expect.stringContaining(`separation-failure, accepted by ${acceptance.acceptedBy} at ${ACCEPTED_AT}`) } });
+      expect.stringContaining(`${acceptance.acceptedBy} accepted this result at ${ACCEPTED_AT}.`) } });
     const receipts = await readLocalReviewReceipts(route.dependencies, route.state.targetId);
     expect(receipts.receipts.map(receipt => receipt.disclosure)).toEqual([
       { ...separationFailure, label: "separation-failure", acceptance }]);
@@ -138,10 +138,10 @@ describe.each(routes)("on %s", (_route, open) => {
 
   it("replays a recorded result and refuses a retry whose disclosure differs, an incomplete one included", async () => {
     const route = await open();
-    const independent = evaluatorDisclosure({ sessionFiles: [{ name: "AGENTS.md", origins: ["harness"] }] });
+    const independent = evaluatorDisclosure({ sessionFiles: [{ name: "WORKING-MEMORY.md", origins: ["harness"] }] });
     const first = await attestLocalReviewCommand(request(route.state, independent), route.dependencies);
     expect(first).toMatchObject({ state: "attested-current",
-      payload: { disclosureLine: expect.stringMatching(/^independent\. Session files: AGENTS.md \(harness\)/u) } });
+      payload: { disclosureLine: "The reviewer read WORKING-MEMORY.md, which may hold the author's notes." } });
     expect(await attestLocalReviewCommand(request(route.state, independent), route.dependencies)).toMatchObject({
       state: "attested-current", payload: { disclosureLine: (first.payload as { disclosureLine: string }).disclosureLine } });
     for (const differing of [evaluatorDisclosure(), evaluatorDisclosure({ given: "cannot-say" }), undefined]) {
@@ -188,27 +188,27 @@ describe.each(chunkedRoutes)("a review prepared as chunked, on %s", (_route, ope
     const stopped = await attestLocalReviewCommand(request(route.state, disclosure), route.dependencies);
     expect(stopped).toMatchObject({ state: "separation-failure", payload: { resultDigest: expect.any(String) } });
     expect((stopped.payload as { disclosureLine: string }).disclosureLine.split("\n")).toEqual([
+      expect.stringMatching(/^Contributor seam-1 was directed to summary of chunk reports /u),
       expect.stringMatching(/^separation-failure\. /u), expect.stringMatching(/^Contributor chunk-a: independent\. /u),
       expect.stringMatching(/^Contributor chunk-b: independent\. /u),
       expect.stringMatching(/^Contributor seam-1: separation-failure\. .*summary of chunk reports \(caller: /u)]);
     expect(await route.recorded()).toEqual(before);
   });
 
-  it.each<[string, EvaluatorDisclosure, string]>([
+  it.each<[string, EvaluatorDisclosure, string | null]>([
     ["a seam that names its children's summary sections, each child listed",
       aggregate([assigned("seam-1"), assigned("chunk-a"), assigned("chunk-b")], [chunk("chunk-a"), chunk("chunk-b"),
         chunk("seam-1", { otherReviews: [assigned("chunk-a", "chunk-a summary"), assigned("chunk-b", "chunk-b summary")] })]),
-      "Contributor seam-1: independent. Session files: none. Other reviews: chunk-a summary (assigned, run chunk-a), "
-        + "chunk-b summary (assigned, run chunk-b)."],
+      null],
     ["a sibling's report a chunk found in the shared root, its writer not listed",
       aggregate([assigned("chunk-a")], [chunk("chunk-a", { otherReviews: [{ name: "chunk-b report",
         origins: ["found" as const], samePassRunId: "chunk-b" }] })]),
-      "Contributor chunk-a: independent. Session files: none. Other reviews: chunk-b report (found, run chunk-b)."],
-  ])("records %s and shows it in the line", async (_case, disclosure, line) => {
+      "Contributor chunk-a read a review it was not assigned (chunk-b report)."],
+  ])("records %s and shows only what needs weighing", async (_case, disclosure, line) => {
     const route = await open();
     const attested = await attestLocalReviewCommand(request(route.state, disclosure), route.dependencies);
     expect(attested).toMatchObject({ state: "attested-current",
-      payload: { disclosureLine: expect.stringContaining(line) } });
+      payload: { disclosureLine: line } });
     const receipts = await readLocalReviewReceipts(route.dependencies, route.state.targetId);
     expect(receipts.receipts.map(receipt => receipt.disclosure)).toEqual([{ ...disclosure, label: "independent" }]);
   });
@@ -294,8 +294,7 @@ describe("a complete successor", () => {
       const disclosure = { ...base, statements: { ...base.statements, given: [{ kind: "fix-locations" as const }],
         otherReviews: [...(Array.isArray(otherReviews) ? otherReviews : []), earlier] } };
       const attested = await attestLocalReviewCommand(request(successor, disclosure), route.dependencies);
-      expect(attested).toMatchObject({ state: "attested-current", payload: { disclosureLine: expect.stringMatching(
-        /^independent\. .*Other reviews: .*pass-1 findings \(assigned\)\..*Given: fix-locations\./u) } });
+      expect(attested).toMatchObject({ state: "attested-current", payload: { disclosureLine: null } });
       const receipts = await readLocalReviewReceipts(route.dependencies, successor.targetId);
       expect(receipts.receipts.map(receipt => receipt.disclosure?.label)).toEqual(["independent"]);
     });

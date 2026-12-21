@@ -4,7 +4,7 @@ import type { EvaluatorDisclosure } from "../core/evaluator-disclosure.js";
 
 const SHAPE_EXAMPLE: EvaluatorDisclosure = {
   statements: {
-    sessionFiles: [{ name: "name of a file", origins: ["harness"] }],
+    sessionFiles: [{ name: "name of a file (instructions)", origins: ["harness"] }],
     otherReviews: [{ name: "name of a report", origins: ["assigned"], samePassRunId: "its-writers-run-id" }],
     workedIn: ["review-root"],
     given: [{ kind: "procedure-assigned" }, { kind: "review-scope" }],
@@ -19,7 +19,9 @@ const DISCLOSURE = [
     + "after a compaction, answer `\"cannot-say\"` in place of that statement's value.",
   [
     "- `sessionFiles`: every author-side session file you loaded, or your harness loaded for you: session context, "
-      + "working memory, what a recovery page had you read, the harness's memory and its global instruction files.",
+      + "working memory, what a recovery page had you read, the harness's memory and its global instruction files. End "
+      + "the `name` of an instruction file with ` (instructions)`: an `AGENTS.md` or `CLAUDE.md`, whoever it belongs to, "
+      + "or a rules file one of them sent you to. Notes, session context, working memory and memory never take that mark.",
     "- `otherReviews`: every report or record of another review that you read. On a report of this same pass, "
       + "`samePassRunId` gives its writer's `reviewRunId`; a report of an earlier pass never has it.",
     "- `workedIn`: every checkout or directory you worked in: `review-root` for the review root, any other by its path.",

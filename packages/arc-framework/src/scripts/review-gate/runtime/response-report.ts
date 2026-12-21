@@ -75,16 +75,20 @@ function reportTrend(input: ProposedResponseReportInput): { reading: string; ser
   return { reading: `${input.report.reading.kind} — ${input.report.reading.rationale}`, series: criticalMajorSeries(facts) };
 }
 
+/** what the session does with the report before it asks; approval binds to what the approver read */
+const SHOW_REPORT_WHOLE = "Show the approver `dispositionReportText` whole, as written, in your reply before you ask for "
+  + "approval. A summary, a file path or a link does not stand in for it.";
+
 /** Render unstored report judgments beside the canonical proposal and computed lane trend. */
 export function readProposedResponseReport(input: ProposedResponseReportInput): {
-  dispositionReportText: string; dispositionEvidenceText: string;
+  showReportWhole: string; dispositionReportText: string; dispositionEvidenceText: string;
 } {
   validateReviewReportInput(input.proposal.dispositionSet.findings, input.report);
   const trend = reportTrend(input);
   const reportInput = { dispositionSet: input.proposal.dispositionSet, producerFindings: input.producerFindings,
     header: reportHeader(input), decisions: reportDecisions(input), closer: reportCloser(input), tags: input.report.tags,
-    fails: input.report.fails, ...(trend === undefined ? {} : { trend }) };
-  return { dispositionReportText: renderDispositionReport(reportInput),
+    fails: input.report.fails, triggers: input.report.triggers, ...(trend === undefined ? {} : { trend }) };
+  return { showReportWhole: SHOW_REPORT_WHOLE, dispositionReportText: renderDispositionReport(reportInput),
     dispositionEvidenceText: renderDispositionEvidence(reportInput) };
 }
 

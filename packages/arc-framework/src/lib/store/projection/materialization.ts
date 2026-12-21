@@ -40,6 +40,7 @@ import { PROJECTION_INDEX_FORMAT, type ProjectionIndex, type RefusedMark } from 
 import type { StateVersion } from "../identity.js";
 import { ensureProjectionScratch } from "./scratch-folder.js";
 import { reportUnknownArchivedFiles } from "./archive-report.js";
+import { legacyCompletedErrandMark } from "./errand-layout.js";
 import { reportRebuildMarks } from "./rebuild-notice.js";
 import type { TakeInPort } from "./take-in-port.js";
 
@@ -170,7 +171,7 @@ async function recordUnknownFiles(root: ProjectionRootState, initial: Projection
   let index = initial;
   for (const path of paths) {
     if (desired.has(path)) continue;
-    const refused = whole ? withheldProjectionMark(path, root.checkout) : evidenceHeldProjectionMark(path);
+    const refused = legacyCompletedErrandMark(path) ?? (whole ? withheldProjectionMark(path, root.checkout) : evidenceHeldProjectionMark(path));
     index = withProjectionEntry(index, path, { kind: "ownerless", withheld: true, stat: await readStat(join(root.checkout, path)), refused });
     root.context.report?.({ path, copy: null, mark: refused });
   }

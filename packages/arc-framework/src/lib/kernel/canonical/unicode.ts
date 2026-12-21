@@ -1,10 +1,10 @@
-/** Internal Unicode-scalar validation shared by canonical trust primitives. */
+/** internal Unicode-scalar validation shared by canonical trust primitives */
 
 /**
- * Determine whether a string contains only well-formed UTF-16 sequences.
+ * determine whether a string contains only well-formed UTF-16 sequences
  *
- * @param value - The string to validate
- * @returns Whether every surrogate participates in a valid pair
+ * @param value - the string to validate
+ * @returns whether every surrogate participates in a valid pair
  */
 export function isWellFormedUnicode(value: string): boolean {
   for (let index = 0; index < value.length; index += 1) {

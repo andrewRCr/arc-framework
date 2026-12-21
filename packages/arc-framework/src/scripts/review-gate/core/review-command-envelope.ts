@@ -249,8 +249,8 @@ export const LocalPrepareEnvelopeSchema = z.union([
   ),
 ]);
 
-/** What reached a local result's evaluator, as its receipt records it; a local reduction always carries it. */
-const DisclosureLineSchema = z.string().min(1);
+/** what a local result's evaluator read that the Owner should weigh, null when nothing; a local reduction always carries it */
+const DisclosureLineSchema = z.string().min(1).nullable();
 
 const NotAttestableResultSchema = NormalizedLocalReviewResultSchema.refine(
   (result) => result.status !== "complete" || result.result === null,
@@ -401,6 +401,7 @@ export const RespondEnvelopeSchema = z.union([
         predecessorDispositionSetId: CanonicalDigestSchema,
         expectedFixPaths: z.array(z.string().trim().min(1)),
       }).optional(),
+      showReportWhole: z.string().trim().min(1),
       dispositionReportText: z.string().trim().min(1),
       dispositionEvidenceText: z.string().trim().min(1),
       provisionalPassAssessment: ProvisionalPassAssessmentSchema,

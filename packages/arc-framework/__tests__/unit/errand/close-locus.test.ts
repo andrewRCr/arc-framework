@@ -71,10 +71,9 @@ function target(record: OrdinaryErrandRecord): CloseTarget {
 function guard(events: string[]): CloseAuthorityGuard {
   return {
     checkoutPath: "/repo",
-    revalidate: async () => ({ kind: "valid" }),
-    acquire: async () => {
-      events.push("guard-acquire");
-      return { kind: "acquired", release: async () => { events.push("guard-release"); } };
+    revalidate: async () => {
+      events.push("guard-check");
+      return { kind: "valid" };
     },
   };
 }
@@ -115,11 +114,11 @@ describe("closeOrdinaryErrand", () => {
       .resolves.toMatchObject({ outcome: "applied" });
 
     expect(events).toEqual([
-      "guard-acquire",
       "retain",
       "refs:awaiting-merge",
+      "guard-check",
+      "guard-check",
       "retire:awaiting-merge",
-      "guard-release",
     ]);
     expect(removeInbox).toHaveBeenCalledWith(retained, null, "/repo");
   });
@@ -174,6 +173,46 @@ describe("closeOrdinaryErrand", () => {
       "resolve:open:refs",
       "resolve:awaiting-merge:no-refs",
     ]);
+  });
+
+  it.each([
+    { deleted: "deleted it", deletedLocalHead: HEAD,
+      notice: `Checkout '/other' switched onto branch 'chore/done' as the close deleted it, so it has no commit. `
+        + `Run git branch chore/done ${HEAD} to put it back on the Errand's last commit; its edits stay as they are.` },
+    { deleted: "found it already gone", deletedLocalHead: undefined,
+      notice: "Checkout '/other' is on branch 'chore/done', which no longer exists." },
+  ])("finishes when a checkout is left on the branch after the cleanup $deleted, and names it", async ({ deletedLocalHead, notice }) => {
+    let identity: OrdinaryErrandRecord | null = openRecord();
+    const occupancy: CloseAuthorityGuard = {
+      checkoutPath: "/repo",
+      revalidate: async () => ({ kind: "valid", displacedCheckout: "/other" }),
+    };
+    const retire = vi.fn(async () => {
+      identity = null;
+      return { kind: "applied" as const };
+    });
+    const dependencies: CloseOrdinaryErrandDependencies = {
+      readIdentity: async () => ({ kind: "ready", record: identity }),
+      resolveTarget: async () => ({ kind: "resolved", changeRequest: CHANGE_REQUEST }),
+      readLifecycle: async () => lifecycle(),
+      readOccupancy: async () => ({
+        kind: "clear",
+        settle: async () => ({ kind: "idempotent", guard: occupancy, parentCheckoutPath: null }),
+      }),
+      retainTarget: async (value) => {
+        identity = retainedRecord(value.record);
+        return { kind: "applied", target: target(identity) };
+      },
+      cleanupRefs: async () => deletedLocalHead === undefined ? { kind: "idempotent" } : { kind: "applied", deletedLocalHead },
+      removeInbox: async () => ({ kind: "removed", nextOffer: null }),
+      retire,
+    };
+
+    const result = await closeOrdinaryErrand({ slug: "done", protection: "full", dependencies });
+
+    expect(result).toMatchObject({ outcome: "applied", recommendedPromptText: expect.stringContaining(notice) });
+    expect(retire).toHaveBeenCalledTimes(1);
+    expect(identity).toBeNull();
   });
 
   it.each(["refs", "retire"] as const)(

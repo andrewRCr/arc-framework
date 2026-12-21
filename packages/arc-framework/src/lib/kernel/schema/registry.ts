@@ -1,5 +1,5 @@
 /**
- * Versioned schema discovery and deterministic JSON Schema projection.
+ * versioned schema discovery and deterministic JSON Schema projection
  */
 
 import { z } from "zod";
@@ -15,37 +15,37 @@ import {
   WorkUnitStateSchema,
 } from "./vocabulary.js";
 
-/** Supported evolution posture for a registered schema identity. */
+/** supported evolution posture for a registered schema identity */
 export type MigrationPosture = "strict-current" | "backward-compatible";
 
-/** Version and migration metadata held outside emitted JSON Schema. */
+/** version and migration metadata held outside emitted JSON Schema */
 export interface KernelSchemaMeta {
   readonly id: string;
   readonly version: number;
   readonly migrationPosture: MigrationPosture;
   /**
-   * Authored contracts project their input side. An editor document describes the real values a
+   * authored contracts project their input side. an editor document describes the real values a
    * standard YAML or JSON parser yields, uses strict objects wherever the CLI rejects unknown
    * keys, and admits `$schema` when its files may be JSON.
    */
   readonly authored?: "request" | "editor-document";
 }
 
-/** One JSON Schema emitted by the kernel projection. */
+/** one JSON Schema emitted by the kernel projection */
 export type KernelJSONSchema = z.core.JSONSchema.BaseSchema;
 
-/** Deterministic bundle keyed by stable schema identity. */
+/** deterministic bundle keyed by stable schema identity */
 export interface KernelJSONSchemaBundle {
   readonly schemas: Record<string, KernelJSONSchema>;
 }
 
-/** Required side and optional identity mapping for one registry projection. */
+/** required side and optional identity mapping for one registry projection */
 export interface KernelProjectionOptions {
   readonly io: "input" | "output";
   readonly uri?: (id: string) => string;
 }
 
-/** Public discovery and projection contract for kernel and subsystem schemas. */
+/** public discovery and projection contract for kernel and subsystem schemas */
 export interface KernelRegistry {
   register<T extends z.ZodType>(schema: T, meta: KernelSchemaMeta): T;
   get(id: string): z.ZodType | undefined;
@@ -54,13 +54,13 @@ export interface KernelRegistry {
   toJSONSchema(options: KernelProjectionOptions): KernelJSONSchemaBundle;
 }
 
-/** Stable schema-registry failure variants. */
+/** stable schema-registry failure variants */
 export type SchemaErrorCode =
   | "schema.registry.duplicate-identity"
   | "schema.registry.duplicate-schema"
   | "schema.registry.invalid-metadata";
 
-/** Schema-domain error with a locally exhaustive code contract. */
+/** schema-domain error with a locally exhaustive code contract */
 export class SchemaError extends ArcError {
   override readonly code: SchemaErrorCode;
 
@@ -156,9 +156,9 @@ function projectRegistry(
     override: ({ zodSchema, jsonSchema }) => { boundTupleProjection(zodSchema, jsonSchema, options.io); },
     uri,
   });
-  // Keep unions usable by strict JSON Schema consumers after native projection compacts them.
+  // keep unions usable by strict JSON Schema consumers after native projection compacts them
   for (const schema of Object.values(bundle.schemas)) visitJsonSchemas(schema, expandTypeUnion);
-  // Zod hoists multiply referenced, unregistered subschemas into `__shared`. It emits refs to
+  // Zod hoists multiply referenced, unregistered subschemas into `__shared`. it emits refs to
   // that document but omits the document's own identity, so normalize it to the same bundle
   // contract as every registered root.
   if (bundle.schemas.__shared !== undefined && bundle.schemas.__shared.$id === undefined) {
@@ -167,7 +167,7 @@ function projectRegistry(
   return bundle;
 }
 
-/** Create an empty schema registry for downstream composition. */
+/** create an empty schema registry for downstream composition */
 export function createRegistry(): KernelRegistry {
   const nativeRegistry = z.registry<KernelSchemaMeta>();
   const entries = new Map<string, RegistryEntry>();
@@ -215,7 +215,7 @@ export function createRegistry(): KernelRegistry {
   };
 }
 
-/** Create a fresh registry preloaded with the kernel-owned vocabulary. */
+/** create a fresh registry preloaded with the kernel-owned vocabulary */
 export function createKernelRegistry(): KernelRegistry {
   const registry = createRegistry();
   registry.register(WorkUnitStateSchema, {

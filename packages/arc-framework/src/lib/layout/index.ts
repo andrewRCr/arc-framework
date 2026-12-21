@@ -6,6 +6,7 @@ export { LayoutError } from "./errors.js";
 export type { LayoutErrorCode } from "./errors.js";
 export {
   identifyWorkUnitArtifactPath,
+  isLegacyCompletedErrandPath,
   isProjectDocumentPath,
   type IdentifiedWorkUnitArtifact,
   type ActiveLayoutContext,

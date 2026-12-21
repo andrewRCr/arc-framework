@@ -8,7 +8,7 @@
  * @module
  */
 
-import { dirname, join } from "node:path";
+import { posix } from "node:path";
 
 import { artifactMatcher } from "./mutators/relocate-artifacts.js";
 import type { TransitionRecordEnumerationResult } from "./transition-record-enumeration.js";
@@ -92,20 +92,20 @@ const SLUG_CHAR = /[a-z0-9-]/u;
  * List the exact artifact group beside an owned meta path.
  *
  * @param slug - Current work-unit slug
- * @param metaPath - Owned meta path that anchors the artifact directory
+ * @param metaPath - Repository-relative managed meta path that anchors the artifact directory
  * @param readDirectory - Directory listing boundary
- * @returns Deterministically ordered current-WU artifact paths
+ * @returns Deterministically ordered repository-relative paths with forward slashes
  */
 export async function listCurrentWuArtifactPaths(
   slug: string,
   metaPath: string,
   readDirectory: (path: string) => Promise<readonly string[]>,
 ): Promise<readonly string[]> {
-  const directory = dirname(metaPath);
+  const directory = posix.dirname(metaPath);
   return (await readDirectory(directory))
     .filter((basename) => basename !== `cohort-${slug}.md` && artifactMatcher(slug).test(basename))
     .sort(byteSort)
-    .map((basename) => join(directory, basename));
+    .map((basename) => posix.join(directory, basename));
 }
 
 /** Project authenticated lean transition groups into reference transitions. */

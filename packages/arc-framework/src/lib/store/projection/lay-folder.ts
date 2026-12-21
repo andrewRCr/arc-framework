@@ -16,13 +16,14 @@ export async function ensureLayFolder(checkout: string, path: string): Promise<s
     return null;
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
-    const occupying = code === "ENOTDIR" || code === "EEXIST" ? await occupyingFile(checkout, path) : null;
+    const occupying = code === "ENOTDIR" || code === "EEXIST" ? await occupyingFolderFile(checkout, path) : null;
     if (occupying === null) throw error;
     return occupying;
   }
 }
 
-async function occupyingFile(checkout: string, path: string): Promise<string | null> {
+/** Find the regular file occupying a needed ancestor, if any. */
+export async function occupyingFolderFile(checkout: string, path: string): Promise<string | null> {
   const folders = path.split("/").slice(0, -1);
   for (let length = 1; length <= folders.length; length += 1) {
     const folder = folders.slice(0, length).join("/");

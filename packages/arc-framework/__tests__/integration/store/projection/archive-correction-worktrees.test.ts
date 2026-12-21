@@ -88,7 +88,7 @@ it("corrects owned and shared archive records across native worktrees, then repa
     })), { kind: "completed", quarter });
     const reference = recordReferences["work-item/description"](record.reference.owner);
     if (existing) await seed(f, reference, "## Description\n\nOriginal archived description.\n");
-    return { reference, path: resolveArcPath({ kind: "errand-description", slug: SlugSchema.parse(name), placement: { kind: "completed", quarter } }) };
+    return { reference, path: resolveArcPath({ kind: "errand-description", slug: SlugSchema.parse(name), placement: { kind: "completed", quarter, closeOrder: "2026-11-01T000000000Z" } }) };
   };
   const fresh = await errand("fresh-note", "a".repeat(32), false), existing = await errand("existing-note", "b".repeat(32), true);
   await f.ports.exec("git", ["config", "extensions.worktreeConfig", "true"], { cwd: f.root });

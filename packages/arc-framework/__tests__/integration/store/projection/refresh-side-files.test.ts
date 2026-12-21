@@ -2,8 +2,8 @@
  * Side files never lay through a refresh; a side file occupying a laid path's folder, or something other than a regular
  * file at a laid or removed path, leaves only that path unlaid, reported.
  */
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { createEngineFixture, overrideEngineStore } from "../../../helpers/store/projection/engine-fixture.js";
 import { removeGitBackedDirs } from "../../../helpers/temp-repo.js";
@@ -24,8 +24,8 @@ const SIDE_FILE_TIMEOUT_MS = 120_000;
 const expired = StoreRefusalSchema.parse({ code: "state-unresolvable", class: "recoverable", historyRefs: [],
   condition: "The saved projection anchor expired.", remedy: { text: "Rebuild from current state." } });
 
-async function fixture() {
-  const h = await createEngineFixture(directories);
+async function fixture(input?: Parameters<typeof createEngineFixture>[1]) {
+  const h = await createEngineFixture(directories, input);
   const cycle = async (store: Store = h.store) => {
     const command = { store, checkout: h.checkout, ports: h.ports };
     expect(await startProjection(command)).toMatchObject({ kind: "ready" });
@@ -130,8 +130,8 @@ it("holds the anchor while a regular file replaces a bound path's folder, and la
 }, SIDE_FILE_TIMEOUT_MS);
 
 /** Start a command, returning this command's not-a-file reports for one path, then end it. */
-async function notAFileCycle(h: Awaited<ReturnType<typeof fixture>>, path: string): Promise<unknown[]> {
-  const command = { store: h.store, checkout: h.checkout, ports: h.ports };
+async function notAFileCycle(h: Awaited<ReturnType<typeof fixture>>, path: string, store = h.store): Promise<unknown[]> {
+  const command = { store, checkout: h.checkout, ports: h.ports };
   expect(await startProjection(command)).toMatchObject({ kind: "ready" });
   const reports = projectionProcessState().diagnostics.filter(each => each.path === path && each.mark.reason.includes("not a regular file"));
   await endProjection(command);
@@ -169,5 +169,62 @@ it.each(["lays", "removes"] as const)("reports a directory at a path the refresh
     expect((await h.disk()).entries[h.path]).toMatchObject({ kind: "record", pending: false, refused: null });
   }
   else expect((await h.disk()).entries[h.path]).toBeUndefined();
+  expect((await h.disk()).state).toBe(success(await h.store.version()));
+}, SIDE_FILE_TIMEOUT_MS);
+
+it.each(["updates", "removes", "rebuilds"] as const)("leaves a directory at a file path when the first sweep %s the projection", async route => {
+  const h = await fixture({ kind: "work-item/notes", path: ".arc/active/current/notes-work-item-one.md" });
+  await h.cycle();
+  const current = await h.stored();
+  if (route === "removes") {
+    success(await h.store.write({ action: "remove", reference: current.reference, expected: current.version,
+      provenance: { verb: "fixture", lifecycleAction: "remove" } }));
+  } else {
+    success(await h.store.write(update(h, current, "opening\nchanged\nclosing\n")));
+  }
+  const absolute = join(h.checkout, h.path);
+  const stale = join(h.checkout, ".arc/backlog/planned/stale");
+  await rm(absolute);
+  await mkdir(absolute);
+  await mkdir(stale, { recursive: true });
+  await rm(join(h.location.stateDir, "empty-lifecycle-folders-v1"));
+  const store = route === "rebuilds" ? overrideEngineStore(h.store, {
+    changes: () => Promise.resolve({ status: "refused", refusal: expired }),
+  }) : h.store;
+
+  expect(await notAFileCycle(h, h.path, store)).toHaveLength(1);
+  expect((await stat(absolute)).isDirectory()).toBe(true);
+  expect((await h.disk()).entries[h.path]).toMatchObject({ pending: true, refused: { reason: "not-a-file" } });
+  await expect(stat(stale)).rejects.toMatchObject({ code: "ENOENT" });
+}, SIDE_FILE_TIMEOUT_MS);
+
+it.each(["afterMove", "beforeRebuildLink"] as const)("holds the old version for a late folder obstruction at %s", async hook => {
+  const h = await fixture({ path: ".arc/user/andrew/scratch/bound/notes.md" });
+  await h.cycle();
+  const absolute = join(h.checkout, h.path), folder = dirname(absolute), displaced = join(h.checkout, "former-folder");
+  const anchor = (await h.disk()).state;
+  if (hook === "beforeRebuildLink") await rm(absolute);
+  success(await h.store.write(update(h, await h.stored(), "The bound file's stored change.\n")));
+  const command = { store: h.store, checkout: h.checkout, ports: () => ({ ...h.ports(), hooks: {
+    [hook]: async (path: string) => {
+      if (path !== h.path) return;
+      await rename(folder, displaced);
+      await writeFile(folder, "The obstruction.\n");
+    },
+  } }) };
+  expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+  try {
+    expect((await h.disk()).state).toBe(anchor);
+    expect((await h.disk()).entries[h.path]).toMatchObject({ pending: true, reference: h.record.reference });
+    expect(projectionProcessState().diagnostics).toContainEqual(expect.objectContaining({ path: h.path,
+      mark: expect.objectContaining({ remedy: { text: expect.stringContaining(folder) } }) }));
+    await expect(readFile(folder, "utf8")).resolves.toBe("The obstruction.\n");
+  } finally {
+    await endProjection(command);
+  }
+  await rm(folder);
+  await rename(displaced, folder);
+  await h.cycle();
+  expect(await h.file()).toContain("The bound file's stored change.");
   expect((await h.disk()).state).toBe(success(await h.store.version()));
 }, SIDE_FILE_TIMEOUT_MS);
