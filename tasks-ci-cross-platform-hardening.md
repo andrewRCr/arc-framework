@@ -579,6 +579,10 @@ hook at its time limit.
 
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Phase 5 audit, for Criterion 12 and § 4
 
+- _Captures:_ Inbound `5729ccdd` dismissed as done: `e8fd1e8123` removed all 25 `8840001d` entries, 24 of which run
+  `49907081141` shows passing. The one it asked to move to `615ef867`, the supersession E2E's "keeps two settled
+  standard passes on a superseding root", now fails only at its time limit (run `50818514287`), so it needs no entry.
+
 ---
 
 ## Success Criteria
