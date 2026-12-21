@@ -432,14 +432,16 @@ after a test cut at its limit. The first run's 16 are settled.
   shared `tmpDir`, which by then named the next test's repository. With the two cases held in that order the same error
   comes 3 times in 3, and 0 in 3 when each test keeps its folders in variables of its own.
 - **`candidate-lineage-settlement.e2e` failed to remove a prepared copy:** the removal sweep's 60 seconds ran out with
-  the copy still in use. Its last two cases are cut at 30 seconds on every Windows run. They take 20 to 30 seconds on
-  macOS, where a sibling case that takes 106 seconds or more on Windows takes 29 to 74, so the abandoned bodies most
-  likely outlast the sweep. Not reproduced.
+  the copy still in use. Its last two cases are cut at 30 seconds on every Windows run, and a cut case went on starting
+  commands: 4 to 7 more in a local reproduction. The suite's helpers now read the case's own signal and start nothing
+  once it is cut; the command already running ends within its own 30-second limit. Building the template the suite's
+  cases share is exempt, since the case that builds it can be the one cut.
 - **The Windows timing job missed one bound:** the separate layout's write took 1,723 ms against 1,500. The free rerun
   at the same head (`50442149047`) passed on both platforms with 765 ms; the first landing run measured 600.
 - **Exposure:** 299 tests were cut in this run, in 72 files, and 97 tests that were not cut started straight after one.
   A setup-file prototype that refuses a cut test's later process starts removes the shared-variable and late-assertion
-  routes, but a test cut while it builds a template its file shares then breaks every later test in the file.
+  routes, but a test cut while it builds a template its file shares then breaks every later test in the file. A general
+  stop is `test-suite-contention-hardening`'s to weigh; the Owner had it routed there through the PM (2026-12-21).
 
 ## Amendments
 
