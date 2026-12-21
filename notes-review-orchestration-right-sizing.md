@@ -2526,6 +2526,24 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
 - **Task 5.3 is built in four parts.** Promoting an Errand whose pull request is open or awaiting its merge (5.3.c's
   pull-request bullets) shares no file with Task 5.1 and builds beside it. The rest follow 5.1 in turn: 5.3.b, 5.3.a, then
   5.3.c's review side: whose looks count after a promotion, growth after a fix is recorded, and fixes not yet made.
+- **Task 5.1 as built (2026-12-21).** The facts Task 5.2 will show, each a typed member of the command that returns it:
+    - the two launch reads, their shared head and skips, and what the walk confirmed: `review launch`'s
+      `payload.launch.criteriaRead`, `codeRead`, `binding` and `payload.criteriaMarks`; a hosted read owed,
+      `payload.launch.owedCodeRead`;
+    - a chunked pass that cannot run: `payload.chunkedCodeRead` (hosted whole-target sources, a recovered local
+      reader, an accepted stop);
+    - a criteria read unfinished: closure's `criteria-read-unfinished` blocker until `review adversarial record`
+      stores it; a criteria fix made without a reader: `payload.launch.criteriaFixWitness` with the read's skip;
+    - the next reader: `review resolve`'s `laterRead`, and `laterRead` on closure blockers, `review local prepare`,
+      `review lane read`'s `nextLooks` and `review status`'s `routedObligation`;
+    - the three hosted endings: `review hosted request`'s `reason` and `exits`; `review hosted await`'s
+      `nextAction: await`; a terminal `completion.kind: refused-completion`;
+    - the design copy in a hosted look's diff: `review hosted await`'s `reviewCopyInDiff`, and
+      `earlierCodePasses[].reviewCopyInDiff` at the criteria record;
+    - an Errand's open look with the list emptied: `review status`'s `routedObligation.openLook`.
+  Built past the brief, kept: a published singleton whose first pass was local derives its hosted terms from the
+  credited producer when a later read falls to a hosted pass, since it holds no hosted reservation; and resolve binds
+  a stored complete-pass grant once the hosted route is typed, which two existing replay tests caught.
 - **A pull request merged after the promotion's role write (for the Owner, contrived).** The promotion had already
   confirmed it closed, so someone has to reopen and merge it before the interrupted promotion is run again. The rerun
   then stops, as Task 5.3.c says, with nothing lost, but no command finishes the promotion from there: the Errand is
