@@ -101,39 +101,16 @@ unit's pre-publication nor an Errand's resolve.
   `settled`, with a detail saying standard review is off, wherever it would report `review-required` or
   `approval-required`; every refusal reached before the policy runs stays as it is.
 
-- **Additional Context:** `notes-local-review-default.md` § Test inventory from the spec review
-
     - `[ ]` **3.1.a Errand status maps its review obligations to `settled` when the list is empty**
-        - `readErrandRoutedObligation` owns the mapping, so its direct callers and review status agree: it becomes a
-          thin wrapper that reads the configured list and maps the result of today's body, which moves unchanged into
-          an inner function. `blocked` results, and `null` for a branch no Errand claims, pass through unchanged.
-        - If the base branch's Errand status already reports a review open at the head apart from one merely owed, map
-          only the owed results: the open review keeps the Errand closed. The pending and unanswered cases here and in
-          3.3, criterion 6 and D4's sixth limit then change with it, so stop for the Owner's amendment before building
-          this task.
-        - Build `test-first` (one behavior at a time):
-            - a claim with no recorded progress reads `settled`, its detail saying standard review is off
-            - a claim with recorded passes and none completed at a moved head reads `settled`
-            - a claim at its pass ceiling with no override reads `settled`
-            - a claim with a terminal result at its head reads `settled`
-            - a claim whose latest attempt at its head is pending, or has findings not yet answered, reads `settled`
-            - a claim whose current-head findings result has an approved defer or reject and an unsettled host thread
-              reads `settled`, while `arc review respond` still returns `ready-to-settle / settle-hosted` for it
-            - a claim whose earlier head's result still owes a host reply keeps today's refusal
-            - a claim at its ceiling with a mismatched override naming the old head: `blocked` on the native backend
-              and on the in-repo backend with the earlier result unavailable, as today, and `settled` on the in-repo
-              backend with a readable earlier result whose review does not carry
-            - without an exact open pull request, review status reports `blocked` before reading any obligation
+        - `readErrandRoutedObligation` wraps the unchanged reader, now `readClaimedErrandObligation`, and turns only
+          `review-required` and `approval-required` into `settled`. A malformed list does not count as off. Covered by
+          `review-status-errand-review-off.test.ts`, the refusals that stay included.
 
     - `[ ]` **3.1.b A design unit's status reads `settled` once pre-publication settled it with review off**
-        - A design unit with no stored reservation, including one that retains a local attempt, reads `settled` once its
-          pull request is open (`readUnreservedObligation`); covered by a test, with no change to the status code
-          expected.
+        - Covered by `review-status-unreserved-review-off.test.ts`, with no change to the status code.
 
     - `[ ]` **3.1.c `run-errand` follows a `settled` result after a base reconcile and gives its reason**
-        - In the package source, then the same edit in the `.arc/` copy: after an approved base reconcile, a `settled`
-          routed obligation completes the standard lane at that head, for the reason its detail gives: review carried
-          from an earlier reviewed head, review converged at that head, or standard review off. Shipped text.
+        - Both copies name the three reasons a `settled` detail can give: carried, converged, or review off.
 
 ### `[x]` **3.2 The findings response projects no successor with review off — D3**
 
