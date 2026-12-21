@@ -2425,6 +2425,14 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   use and leaves the review commands' reads out (its Non-Goals). It is in verification. 4.3 is built once it is on
   `main` and merged here, over its session rather than a second one, and the trace is run again before and after. If it
   has not landed when 4.4 closes, 4.3 is settled then.
+- **Task 4.3 under ADR-048 (2026-12-21).** `store-cross-call-sharing` landed (#1567, `90c0efa2ec`) and is merged here; it
+  replaced ADR-043 with ADR-048, whose rule 3 has every object read under a review lock take fresh evidence. D1.17 allows
+  one read per lock scope and the ADR is the stricter, so no store capture is shared inside a review lock: the command's
+  read session is suspended there, and a fact a locked step needs twice is read once and passed down, which is what the
+  counting test asks. Neither text changes. Measured on the merged tree over both landings: of 1,530 repeated Git
+  starts, 946 fall outside every review lock, 519 repeat one under the same lock (117 of them identity, version and
+  common directory, which the command may keep) and 65 are first under a new lock. The merge alone removed none, since
+  no review command opens a session yet.
 - **What this clone's review state holds (2026-12-18).** Written since the storage cutover of 2026-11-30: `in-flight`
   (370 records, 361 of archived or removed owners), the hosted-request entries in `identity`, and `sources`. Not written
   since 2026-11-27 or earlier, and naming no UID: `operations`, `evidence`, `outcomes`, `retired` and `quarantine`,
