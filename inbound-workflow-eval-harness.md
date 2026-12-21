@@ -268,3 +268,24 @@
     - Drop or harden any task the plain agent nearly always passes.
     - Report cost, time, ties and losses beside wins.
 - _Captured during:_ the review of the release plan's scope, 2026-12-21.
+
+### `[ ]` **Test that each part of ARC is not arbitrary, rather than that ARC beats a plain agent**
+
+- _Shapes:_ `§ Problem and § Proposed Direction: what the first slice is for; reframes 9be9e64d`
+- _Created:_ `2026-12-21`
+- _Id:_ `993152a0`
+
+- _Observation:_ ARC gives an agent no capability it lacks. Its value is a structured process that is repeatable,
+  auditable, tunable and predictable, and most of that value goes to the person running it. A harness that only asks
+  whether ARC beats a plain agent on outcome misreads that, and a tie on outcome says nothing about it.
+- _Approach:_ for each part of ARC, measure what it is for, whether it does that, how consistently, and at what cost,
+  then fix or cut the parts that fail.
+    - Repeatability: the spread of steps and stops across repeated runs of one scenario, beside a plain agent's.
+    - Stops: whether each stop falls where a decision is needed, and from records, how often a stop's reply is a bare
+      approval that changed nothing.
+    - Carry-over: a fresh session resumes from a handoff or a compaction without the person restating anything.
+    - Audit: a fresh reader can answer why something was done from the records alone.
+    - Tuning: changing a setting changes the behavior as intended, and nothing else.
+    - Cost per part, in tokens, time and the person's replies.
+  Plain agents stay as baselines, to price what each part changes rather than to win.
+- _Captured during:_ the review of the release plan's scope, 2026-12-21.
