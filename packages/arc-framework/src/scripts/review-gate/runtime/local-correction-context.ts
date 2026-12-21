@@ -10,11 +10,29 @@ import { readLiveErrandClaimId } from "../hosts/local/live-context.js";
 import type { ApprovedDispositionRecordReader, ReviewOperationStateStore } from "../core/ports.js";
 import type { ReviewInvocationInput } from "./invocation.js";
 import { createGhChangeRequestResolutionPort } from "../hosts/github/change-request.js";
-import { resolveChangeRequest } from "../change-request.js";
+import { resolveChangeRequest, type ChangeRequestResolveResult } from "../change-request.js";
 import { readLaneResponsePerformance } from "../lane-progress.js";
 import { confirmReviewCorrectionLeg } from "../policy/review-next-pass.js";
 import { confirmErrandFixResponseApplicability, confirmPrivateCandidateCorrectionBasis,
   confirmNonDeliveryIncrementalApplicability } from "../policy/local-review-coverage-selection.js";
+import { LocalPrepareInputError } from "./local-prepare-error.js";
+
+const HOST_FAILURE_GUIDANCE = "Check that there is an authenticated gh, that origin is reachable, and that the commits "
+  + "the detail names are in the local repository. Or turn standard review off with review.standard_sources: []. That "
+  + "does not end a review under way where a stop observes it, or a stored hosted reservation.";
+
+function changeRequestRefusalMessage(
+  lookup: Extract<ChangeRequestResolveResult, { state: "blocked" | "ambiguous" }>,
+): string {
+  if (lookup.state === "ambiguous") {
+    const candidates = lookup.candidates.map(({ number, url }) => `#${number} (${url})`).join(", ");
+    const observation = `The change-request lookup was ambiguous. It returned ${candidates} as candidate pull requests.`;
+    return [observation, lookup.remedy?.text].filter(Boolean).join("\n");
+  }
+  const observation = `The change-request lookup was blocked (${lookup.reason}). ${lookup.detail}`;
+  const guidance = lookup.reason === "host-failure" ? HOST_FAILURE_GUIDANCE : undefined;
+  return [observation, lookup.remedy?.text, guidance].filter(Boolean).join("\n");
+}
 
 /** Resolve the exact public or private change-request target without publishing state. */
 export async function resolveLocalPolicyTarget(
@@ -36,7 +54,7 @@ export async function resolveLocalPolicyTarget(
   }, createGhChangeRequestResolutionPort(input.exec, input.cwd));
   if (changeRequest.targetRef !== null && (changeRequest.state === "blocked"
     || changeRequest.state === "ambiguous")) {
-    throw new Error("Local review could not resolve exact change-request authority.");
+    throw new LocalPrepareInputError(changeRequestRefusalMessage(changeRequest));
   }
   const policyTarget = changeRequest.targetRef === null
     ? {
