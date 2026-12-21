@@ -560,7 +560,7 @@ hook at its time limit.
           candidate-lineage helpers start nothing once their case is cut. Its Windows timing job missed one bound, and
           the free rerun `50442149047` passed at the same head. Causes: § Landing findings in the notes.
 
-### `[ ]` **5.8 Read the landing run** — validate exit criterion at segment scope
+### `[x]` **5.8 Read the landing run** — validate exit criterion at segment scope
 
 - _Goal:_ The landing run's ID, head, check summary and Task 5.7.b's reading of every prepared-copy hook show the exit
   criterion met at the branch's head, where verification reads Success Criterion 1.
