@@ -188,25 +188,10 @@ unit's pre-publication nor an Errand's resolve.
   ceiling decision projects neither, and `arc review respond` returns it; with a stored hosted-first reservation it
   projects as today.
 
-- _Approach:_ A new fix-consequence kind, `review-off`: the fixed head needs no pass because standard review is off. The
-  provisional pass facts (`readRespondProvisionalPassFacts`) report when no source can take a next pass, an empty
-  configured list with no stored reservation, and `projectFixConsequence` returns `review-off` for it ahead of its
-  next-pass and ceiling branches. Its consumers change with it: `ProvisionalPassAssessmentSchema`'s refinement admits
-  `review-off` with a material fix while `lane-closes` still rejects one, and `fixConsequenceText` and
-  `nextActivityText` describe it.
-
-- _Note:_ The response itself still resolves against the recorded attempts' sources on an empty list
-  (`resolveRespondPolicy`'s `retainedSources`), so a response to a review under way can be approved and performed;
-  this task changes the projection only. The kind lives in the command envelope alone; no stored record carries it.
-
-    - Build `test-first` (one behavior at a time):
-        - with no stored reservation, `arc review respond` for a result admitted before the list emptied, its proposal
-          carrying a material fix, returns the projection `review-off`: no next pass and no ceiling decision
-        - so does an Errand's response at its pass ceiling whose proposal carries only a minor fix with focused
-          verification, which projects a ceiling decision today
-        - the envelope schema admits `review-off` with a material fix, and still rejects `lane-closes` with one
-        - with a stored hosted-first reservation whose saved route includes `delegated-agent`, the same response
-          projects as today
+- _Outcome:_ `projectFixConsequence` returns the new kind `review-off` ahead of its next-pass and ceiling branches when
+  the configured list is empty and the boundary holds no reservation, a fact `readRespondProvisionalPassFacts` reports as
+  `standardReviewOff`. The envelope admits it with a material fix, still rejects `lane-closes` with one, and both
+  response texts say standard review is off. The kind stays out of stored records.
 
 ### `[ ]` **3.3 A review under way keeps the stops that observe it — D3**
 
