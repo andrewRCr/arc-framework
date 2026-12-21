@@ -30,7 +30,7 @@ import { createProjectionRemovalSlots } from "../lib/store/projection/removal-sl
 import { StoreImportedError } from "../lib/store/store-imported.js";
 import { readRuntimeErrand } from "../lib/store/errand-runtime-transactions.js";
 import { readFile, readdir } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename } from "node:path";
 
 import * as p from "../lib/terminal.js";
 import { z } from "zod";
@@ -121,7 +121,6 @@ import {
   resolveExecutionNextOffer,
   type ExecutionOfferResolution,
 } from "../lib/user-sync/execution-offer.js";
-import { resolveArcPath } from "../lib/layout/index.js";
 import { buildLifecycleIndex } from "../lib/work-unit/lifecycle-index.js";
 import { listParkedSlugs } from "../lib/work-unit/lifecycle-resolver.js";
 import { requireArcProjectRoot } from "./shared.js";
@@ -600,7 +599,6 @@ async function runErrandOpenHandler(
     }), opts.json === true);
     return;
   }
-  const identityGlobalUserDir = join(primaryPath, resolveArcPath({ kind: "user-root", identity: SlugSchema.parse(identity) }));
   const createdAt = new Date().toISOString();
   let result: ErrandOperationResult;
   try {
@@ -630,7 +628,6 @@ async function runErrandOpenHandler(
       repo: basename(primaryPath),
       postCreateScript: settings["worktree.post_create"],
       registeredHarnessDirs: settings["worktree.harness_dirs"],
-      identityGlobalUserDir,
       exec: io.exec,
       execInput: io.execInput,
     });
@@ -965,7 +962,6 @@ export async function handleErrandMaterialize(
       }
         const primaryPath = await resolvePrimaryWorktreePath(io.exec);
         if (primaryPath === null) throw new Error("Primary checkout is unavailable");
-        const identityGlobalUserDir = join(primaryPath, resolveArcPath({ kind: "user-root", identity: SlugSchema.parse(identity) }));
         const execution = await openOrdinaryErrandAtRuntimeWithDisposition({
       store: openDefaultStore(cwd, io.exec),
           cwd,
@@ -984,7 +980,6 @@ export async function handleErrandMaterialize(
           repo: basename(primaryPath),
           postCreateScript: settings["worktree.post_create"],
           registeredHarnessDirs: settings["worktree.harness_dirs"],
-          identityGlobalUserDir,
           exec: io.exec,
           execInput: io.execInput,
         });
@@ -2065,14 +2060,20 @@ async function runErrandPromoteHandler(
       identity,
       exec: io.exec,
       execInput: io.execInput,
-      readFrame: () => runDerivedLocusStateProbe({
-        cwd,
+      reentry: {
+        locationTemplate: settings["worktree.location_template"],
+        postCreateScript: settings["worktree.post_create"],
+        registeredHarnessDirs: settings["worktree.harness_dirs"],
+      },
+      readFrame: (checkoutPath = cwd) => runDerivedLocusStateProbe({
+        cwd: checkoutPath,
         store,
         identity,
         baseBranch: settings["branch.base"],
         exec: io.exec,
       }),
       confirmForeignGeneration: input.confirmForeignGeneration,
+      json: opts.json === true,
       settleInbox: async (binding) => {
         try {
           const settled = await runUserInboxMutation({

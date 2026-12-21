@@ -23,6 +23,7 @@ describe("ErrandPromotionResultSchema", () => {
       checkoutPath: "/repo",
       allocation: "primary",
       parentCheckoutPath: null,
+      closedChangeRequest: null,
       settlement: {
         state: "commit-required",
         identity: "retained",

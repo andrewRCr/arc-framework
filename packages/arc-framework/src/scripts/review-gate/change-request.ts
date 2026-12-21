@@ -333,9 +333,10 @@ export async function resolveChangeRequest(
     if (byRef.length !== 0) {
       return await classifyCandidates(targetRef, byRef, request.baseRef, acceptableBaseRefs, observed);
     }
+    const bySha = await port.searchByHeadSha(repository, request.headSha);
     return await classifyCandidates(
       targetRef,
-      await port.searchByHeadSha(repository, request.headSha),
+      bySha.filter((candidate) => candidate.state === "MERGED" || candidate.headRefName === request.headRef),
       request.baseRef,
       acceptableBaseRefs,
       observed,

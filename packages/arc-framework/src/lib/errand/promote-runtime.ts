@@ -32,6 +32,7 @@ import type { DerivedLocusFrame } from "../locus/derived-reader.js";
 import type { DerivedCheckoutRow } from "../locus/derived-roster.js";
 import { ordinaryErrandTransform, type OrdinaryErrandRecord } from "./identity-transitions.js";
 import { transactTransientIdentities } from "./identity-transaction.js";
+import type { OpenOrdinaryErrandRuntimeOptions } from "./open-runtime.js";
 import type { ErrandPromotionResult } from "./promotion-result.js";
 import { authorizeErrandTerminal, type ErrandTerminalAuthority } from "./terminal-authority.js";
 import {
@@ -63,8 +64,11 @@ export interface PromoteOrdinaryErrandRuntimeOptions {
   readonly identity: string;
   readonly exec: GitExec;
   readonly execInput: GitExecInput;
-  readonly readFrame: () => Promise<DerivedLocusFrame>;
+  readonly readFrame: (checkoutPath?: string) => Promise<DerivedLocusFrame>;
+  readonly reentry?: Pick<OpenOrdinaryErrandRuntimeOptions,
+    "locationTemplate" | "postCreateScript" | "registeredHarnessDirs">;
   readonly confirmForeignGeneration?: string;
+  readonly json?: boolean;
   readonly settleInbox: (binding: {
     readonly originEntry: string;
     readonly originEntrySourceDigest: CanonicalDigest;

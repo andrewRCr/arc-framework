@@ -29,6 +29,7 @@ export interface PromotionFrameReceipt {
   originEntry: string | null;
   originEntrySourceDigest: CanonicalDigest | null;
   metaCommitted: boolean;
+  closedChangeRequest?: { number: number; url: string } | null;
   /** operational owner binding; absent for tracked in-repo promotion */
   uid?: string;
 }
@@ -67,6 +68,7 @@ export interface PromoteOrdinaryErrandOptions {
   type: string;
   floor: PromoteFloor;
   protection: "full" | "partial";
+  allowAwaitingMerge?: boolean;
   dependencies: PromoteOrdinaryErrandDependencies;
 }
 
@@ -119,7 +121,7 @@ export async function promoteOrdinaryErrand(
     }
     return "result" in settled ? settled.result : success(slug, settled.frame);
   }
-  if (!isOrdinary(read.record) || read.record.slug !== slug || read.record.state !== "open") {
+  if (!isOrdinary(read.record) || read.record.slug !== slug || !canPromoteState(read.record, options.allowAwaitingMerge)) {
     return refusal("promotion-source-invalid", `Identity '${slug}' is not a live ordinary v3 Errand.`);
   }
   const record = read.record;
@@ -201,6 +203,8 @@ function success(
   slug: string,
   frame: PromotionFrameReceipt,
 ): ErrandPromotionResult {
+  const closed = frame.closedChangeRequest;
+  const closedNotice = closed == null ? "" : ` Confirmed pull request #${closed.number} (${closed.url}) closed without merging.`;
   return createErrandPromotionResult({
     outcome: frame.kind,
     operation: "errand-promote",
@@ -211,6 +215,7 @@ function success(
     checkoutPath: frame.checkoutPath,
     allocation: frame.allocation,
     parentCheckoutPath: frame.parentCheckoutPath,
+    closedChangeRequest: frame.closedChangeRequest ?? null,
     settlement: frame.metaCommitted
       ? {
           state: "settled",
@@ -225,9 +230,13 @@ function success(
           originEntrySourceDigest: frame.originEntrySourceDigest,
         },
     recommendedPromptText: frame.metaCommitted
-      ? `Promoted Errand '${slug}' to '${frame.branch}' and settled its exact originating generation.`
+      ? `Promoted Errand '${slug}' to '${frame.branch}' and settled its exact originating generation.${closedNotice}`
       : `Commit '${frame.metaPath}', then rerun this exact promotion to settle the originating Errand generation.`,
   });
+}
+
+function canPromoteState(record: OrdinaryErrandRecord, allowAwaitingMerge = false): boolean {
+  return record.state === "open" || (allowAwaitingMerge && record.state === "awaiting-merge");
 }
 
 function isOrdinary(record: TransientIdentityRecord): record is OrdinaryErrandRecord {

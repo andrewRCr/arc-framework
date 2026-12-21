@@ -11,15 +11,22 @@ import { workBranchName } from "../store/lifecycle-branch.js";
 import { GitProcessError } from "../git/process-error.js";
 import type { GitExec } from "../git/exec.js";
 import type { Store, HistoryEntry } from "../store/contract.js";
-import { CommitShaSchema } from "../store/links.js";
+import { CommitShaSchema, type PromotionPull } from "../store/links.js";
 import type { StoreRecord } from "../store/read.js";
 import { ownerHolderRequest } from "../work-unit/locus-ports.js";
 import { checkCreationAdmission, renderCreationAdmissionRefusal } from "../store/creation-admission.js";
+import { bindPromotionReentry, type PromotionReentryEvidence } from "./change-request-lifecycle.js";
+import { checkPromotionPull, promotionRetry } from "./promote-change-request.js";
 import { settleCreationSlugEdges } from "../store/creation-slug-settlement.js";
 /** caller-owned checkout frame metadata stays outside these storage steps */
 export interface StorePromotionOptions {
   store: Store; exec: GitExec; repository: string; slug: string; name: string; type?: string;
   floor: PromoteFloor; owner: string; identity: string; priority?: string; class?: string;
+  base?: string; confirmForeignGeneration?: string; json?: boolean;
+  reentry?: {
+    cwd: string;
+    run(record: OrdinaryErrandRecord, evidence: PromotionReentryEvidence, uid: string): Promise<StorePromotionCheckoutResult>;
+  };
   checkout: (record: OrdinaryErrandRecord, mode: "replaceFrame" | "recoverPromoted", uid: string) => Promise<StorePromotionCheckoutResult>;
 }
 /** exact checkout selected by caller-owned terminal or recovery authority */
@@ -71,27 +78,19 @@ async function replace(input: StorePromotionOptions, source: OrdinaryErrandRecor
     const rendered = renderCreationAdmissionRefusal(input.name, admission);
     return refused(`${rendered.condition} ${rendered.remedy.text}`);
   }
-  const checkout = await input.checkout(source, "replaceFrame", ownerHolderRequest(basis).uid);
-  if (checkout.kind !== "ready") return checkout;
-  const options: BoundStorePromotionOptions = { ...input, cwd: checkout.checkoutPath, frame: checkout };
-  const branch = `${options.type ?? "feat"}/${options.name}`;
-  const inherited = basis.links?.branches?.find((link) => link.repository === options.repository && workBranchName(link.ref) === source.branch);
-  if (inherited === undefined) return refused("The Errand's exact repository-qualified branch link is missing.");
-  await options.exec("git", ["check-ref-format", "--branch", branch], { cwd: options.cwd });
-  if (await localBranchExists(options, branch))
-    return refused(`The target branch ${branch} already exists;`
-    + ` choose another design-unit name or type.`);
-  const tip = CommitShaSchema.parse((await options.exec("git", ["--no-replace-objects", "rev-parse", "--verify", `refs/heads/${source.branch}^{commit}`],
-    { cwd: options.cwd, objectAccess: "local-only" })).stdout.trim());
-  const reference = RecordReferenceSchema.parse({ ...basis.reference, kind: "work-item/meta", owner: { ...basis.reference.owner, name: options.name } });
+  const prepared = await prepareReplacement(input, source, basis);
+  if (prepared.kind !== "ready") return prepared;
+  const { options, tip, closedChangeRequest, branch, inherited, basis: readyBasis } = prepared;
+  const reference = RecordReferenceSchema.parse({ ...readyBasis.reference, kind: "work-item/meta", owner: { ...readyBasis.reference.owner, name: options.name } });
   const content = promotionMeta(options, source, branch);
-  const placement = recordWritePlacement(basis);
-  const links = mergeLifecycleLinks(basis.links, { branches: [{ repository: options.repository, ref: branch, linkedAs: "created", excluded: inherited.excluded }] });
+  const placement = recordWritePlacement(readyBasis);
+  const links = mergeLifecycleLinks(readyBasis.links, { branches: [{ repository: options.repository, ref: branch, linkedAs: "created", excluded: inherited.excluded }] });
   const settlement = await settleCreationSlugEdges(options.store, options.name, reference.owner);
-  const metaPath = await workUnitMetaPath(options.cwd, { ...basis, reference });
-  const written = await batchLifecycleWrites(options.store, [{ action: "put", reference, expected: basis.version, content,
+  const metaPath = await workUnitMetaPath(options.cwd, { ...readyBasis, reference });
+  const written = await batchLifecycleWrites(options.store, [{ action: "put", reference, expected: readyBasis.version, content,
     ...(placement === undefined ? {} : { placement }), links }, ...settlement.writes],
-  { verb: "errand-promote", lifecycleAction: "promote", codeHead: tip }, settlement.observations);
+  { verb: "errand-promote", lifecycleAction: "promote", codeHead: tip,
+    ...(closedChangeRequest === null ? {} : { promotionPull: closedChangeRequest }) }, settlement.observations);
   if (written.status === "refused") return refused(`${written.refusal.code}: ${written.refusal.condition}\n${written.refusal.remedy.text}`);
   await options.exec("git", ["branch", branch, tip], { cwd: options.cwd });
   await options.exec("git", ["switch", branch], { cwd: options.cwd });
@@ -99,8 +98,80 @@ async function replace(input: StorePromotionOptions, source: OrdinaryErrandRecor
   if (meta.status === "refused") return refused(meta.refusal.condition);
   const conflict = primaryConflict(meta.result);
   if (conflict !== undefined) return refused(conflict);
-  return receipt(options, meta.result, source, branch, "applied", metaPath);
+  return receipt(options, meta.result, source, branch, "applied", metaPath, closedChangeRequest);
 }
+async function prepareReplacement(input: StorePromotionOptions, source: OrdinaryErrandRecord, basis: StoreRecord) {
+  const uid = ownerHolderRequest(basis).uid;
+  const checkout = source.state === "awaiting-merge" && input.reentry !== undefined
+    ? { kind: "ready" as const, checkoutPath: input.reentry.cwd, allocation: "primary" as const, parentCheckoutPath: null }
+    : await input.checkout(source, "replaceFrame", uid);
+  if (checkout.kind !== "ready") return checkout;
+  const options: BoundStorePromotionOptions = { ...input, cwd: checkout.checkoutPath, frame: checkout };
+  const branch = `${options.type ?? "feat"}/${options.name}`;
+  const inherited = basis.links?.branches?.find((link) => link.repository === options.repository && workBranchName(link.ref) === source.branch);
+  if (inherited === undefined) return refused("The Errand's exact repository-qualified branch link is missing.");
+  await options.exec("git", ["check-ref-format", "--branch", branch], { cwd: options.cwd });
+  if (await localBranchExists(options, branch)) {
+    return refused(`The target branch ${branch} already exists; choose another design-unit name or type.`);
+  }
+  const tip = await sourceBranchTip(options, source.branch);
+  const pull = await checkReplacementPull(options, source, basis, tip);
+  if (pull?.kind === "refused") return pull;
+  if (tip === undefined) return refused(
+    `Local Errand branch '${source.branch}' is missing. Fetch its work, restore the local branch, then retry: ${retry(input)}`);
+  const closedChangeRequest = pull?.closedChangeRequest ?? null;
+  if (source.state !== "awaiting-merge") return { kind: "ready" as const, options, basis, tip, closedChangeRequest, branch, inherited };
+  const reentered = await reenterSource(options, source, basis, tip, closedChangeRequest);
+  if (reentered.kind !== "ready") return reentered;
+  return { ...reentered, tip, closedChangeRequest, branch, inherited };
+}
+
+async function checkReplacementPull(options: BoundStorePromotionOptions, source: OrdinaryErrandRecord, basis: StoreRecord, tip: string | undefined) {
+  if (options.base === undefined) return null;
+  let recorded: PromotionPull | undefined;
+  if (source.state === "open") {
+    const history = await options.store.history({ reference: basis.reference });
+    if (history.status === "refused") return refused(`${history.refusal.condition} ${history.refusal.remedy.text}`);
+    const prior = history.result.find(entry => entry.version === basis.version)?.provenance;
+    if (prior !== undefined && "verb" in prior && prior.verb === "errand-promote-reenter") recorded = prior.promotionPull;
+  }
+  return checkPromotionPull({ exec: options.exec, cwd: options.cwd, source, cut: tip, base: options.base,
+    retry: retry(options), recorded });
+}
+
+async function reenterSource(options: BoundStorePromotionOptions, source: Extract<OrdinaryErrandRecord, { state: "awaiting-merge" }>,
+  basis: StoreRecord, tip: string, pull: PromotionPull | null) {
+  const evidence = pull === null ? null : bindPromotionReentry(source.changeRequest, pull, tip);
+  if (options.reentry === undefined || evidence === null) return { kind: "refused" as const,
+    reason: "change-request-unverifiable" as const, message: `The Errand's retained pull request is unconfirmed. ` +
+      `Verify its recorded branch, base, and head on GitHub, then retry: ${retry(options)}` };
+  const uid = ownerHolderRequest(basis).uid;
+  const checkout = await options.reentry.run(source, evidence, uid);
+  if (checkout.kind !== "ready") return checkout;
+  const reopened = await readPrimary(options);
+  if (reopened.kind !== "ready") return refused(reopened.reason);
+  const record = reopened.record;
+  if (record === null || !sameReference(record.reference, basis.reference) || !isReenteredSource(record, source)) {
+    return refused(`The Errand generation changed after re-entry. Inspect the current Errand, then retry: ${retry(options)}`);
+  }
+  const bound = { ...options, cwd: checkout.checkoutPath, frame: checkout };
+  if (await sourceBranchTip(bound, source.branch) !== tip) {
+    return refused(`The Errand branch moved after re-entry. Inspect its new head, then retry: ${retry(options)}`);
+  }
+  return { kind: "ready" as const, options: bound, basis: record };
+}
+
+function isReenteredSource(record: StoreRecord, previous: OrdinaryErrandRecord): boolean {
+  const current = TransientIdentityRecordV3Schema.parse(JSON.parse(record.content));
+  return current.kind === "errand" && current.purpose === "errand" && current.state === "open"
+    && current.slug === previous.slug && current.claimId === previous.claimId && current.branch === previous.branch
+    && current.owner === previous.owner;
+}
+
+function retry(options: StorePromotionOptions): string {
+  return promotionRetry({ ...options, type: options.type ?? "feat" });
+}
+
 function primaryConflict(record: StoreRecord): string | undefined {
   return record.conflicts.length === 0 ? undefined
     : `The promotion primary has unresolved conflicts: ${record.conflicts.map((reference) => JSON.stringify(reference)).join(", ")}. Resolve the named conflict records, then retry this promotion.`;
@@ -122,7 +193,7 @@ async function recover(options: StorePromotionOptions): Promise<PromotionFrameRe
   if (history.status === "refused") return refused(history.refusal.condition);
   const recovered = sourceFromHistory(history.result, fields.promotionReceipt, meta);
   if (recovered === undefined || meta.reference.owner.name !== options.name) return refused("The primary lacks this exact Errand promotion receipt and history.");
-  const { source, tip } = recovered;
+  const { source, tip, recorded } = recovered;
   const ownerFailure = sourceOwnerRefusal(options.identity, source);
   if (ownerFailure !== null) return { kind: "refused", reason: "identity-conflict", message: ownerFailure };
   const checkout = await options.checkout(source, "recoverPromoted", ownerHolderRequest(meta).uid);
@@ -132,13 +203,16 @@ async function recover(options: StorePromotionOptions): Promise<PromotionFrameRe
   const branch = `${options.type ?? "feat"}/${options.name}`;
   const linked = meta.links?.branches?.some((link) => link.repository === options.repository && link.ref === branch && link.linkedAs === "created");
   if (!linked) return refused("The promoted work branch's created link is missing.");
+  const pull = options.base === undefined ? null : await checkPromotionPull({ exec: options.exec, cwd: bound.cwd,
+    source, cut: tip, base: options.base, retry: retry(options), recorded, afterRoleWrite: true });
+  if (pull?.kind === "refused") return pull;
   const metaPath = await workUnitMetaPath(bound.cwd, meta);
   const current = await localBranchTip(bound, branch);
   if (current !== undefined && current !== tip) return refused(
     `Promotion branch conflict: ${branch} is at ${current}, but the role write recorded ${tip}. Preserve the existing branch, repair the target to that recorded cut (or move the unrelated branch aside), then retry this exact promotion.`);
   if (current === undefined) await options.exec("git", ["branch", branch, tip], { cwd: bound.cwd });
   await options.exec("git", ["switch", branch], { cwd: bound.cwd });
-  return receipt(bound, meta, source, branch, "idempotent", metaPath);
+  return receipt(bound, meta, source, branch, "idempotent", metaPath, pull?.closedChangeRequest);
 }
 function sourceOwnerRefusal(identity: string, source: TransientIdentityRecordV3): string | null {
   if (source.kind !== "errand" || source.purpose !== "errand") return null;
@@ -146,7 +220,7 @@ function sourceOwnerRefusal(identity: string, source: TransientIdentityRecordV3)
   return source.owner === identity ? null : `Errand ${source.slug} is owned by ${source.owner}. Run this promotion as its owner ${source.owner}.`;
 }
 function sourceFromHistory(entries: readonly HistoryEntry[],
-  promotionReceipt: string | null, meta: StoreRecord): { source: OrdinaryErrandRecord; tip: string | undefined } | undefined {
+  promotionReceipt: string | null, meta: StoreRecord): { source: OrdinaryErrandRecord; tip: string | undefined; recorded?: PromotionPull } | undefined {
   for (const [index, entry] of entries.entries()) {
     if (entry.reference.kind !== "work-item/record" || entry.content === null) continue;
     let decoded: unknown; try { decoded = JSON.parse(entry.content); } catch { continue; }
@@ -156,19 +230,30 @@ function sourceFromHistory(entries: readonly HistoryEntry[],
     if (promotionReceipt !== `errand-v1/${source.slug}/${source.claimId}`) continue;
     const role = entries[index - 1];
     const provenance = role?.provenance;
-    const tip = role?.reference.kind === "work-item/meta" && sameReference(role.reference, meta.reference)
+    const promotion = role?.reference.kind === "work-item/meta" && sameReference(role.reference, meta.reference)
       && provenance !== undefined && "verb" in provenance && provenance.verb === "errand-promote"
-      && provenance.lifecycleAction === "promote" ? provenance.codeHead : undefined;
-    return { source, tip };
+      && provenance.lifecycleAction === "promote" ? provenance : undefined;
+    return { source, tip: promotion?.codeHead, recorded: promotion?.promotionPull };
   }
   return undefined;
 }
 function receipt(options: BoundStorePromotionOptions, meta: StoreRecord, source: OrdinaryErrandRecord, branch: string,
-  kind: "applied" | "idempotent", metaPath: string): PromotionFrameReceipt {
+  kind: "applied" | "idempotent", metaPath: string, closed?: PromotionFrameReceipt["closedChangeRequest"]): PromotionFrameReceipt {
   return { ...options.frame, kind, subject: { slug: source.slug, claimId: source.claimId },
     generation: `errand-v1/${source.slug}/${source.claimId}`, branch, metaPath,
+    closedChangeRequest: closed == null ? null : { number: closed.number, url: closed.url },
     metaCommitted: true, uid: ownerHolderRequest(meta).uid, originEntry: source.originEntry,
     originEntrySourceDigest: source.origin === "inbox" ? source.originEntrySourceDigest as CanonicalDigest | null : null };
+}
+async function sourceBranchTip(options: BoundStorePromotionOptions, branch: string): Promise<string | undefined> {
+  try {
+    return CommitShaSchema.parse((await options.exec("git",
+      ["--no-replace-objects", "rev-parse", "--verify", `refs/heads/${branch}^{commit}`],
+      { cwd: options.cwd, objectAccess: "local-only" })).stdout.trim());
+  } catch (error) {
+    if (error instanceof GitProcessError && error.exitCode === 128) return undefined;
+    throw error;
+  }
 }
 async function localBranchExists(options: BoundStorePromotionOptions, branch: string): Promise<boolean> {
   return (await localBranchTip(options, branch)) !== undefined;
@@ -178,5 +263,5 @@ async function localBranchTip(options: BoundStorePromotionOptions, branch: strin
     { cwd: options.cwd, objectAccess: "local-only" })).stdout.trim()); }
   catch (error) { if (error instanceof GitProcessError && error.exitCode === 1) return undefined; throw error; }
 }
-function refused(message: string): PromotionFrameResult { return { kind: "refused", reason: "promotion-source-invalid", message }; }
+function refused(message: string): Extract<PromotionFrameResult, { kind: "refused" }> { return { kind: "refused", reason: "promotion-source-invalid", message }; }
 function message(error: unknown): string { return error instanceof Error ? error.message : String(error); }

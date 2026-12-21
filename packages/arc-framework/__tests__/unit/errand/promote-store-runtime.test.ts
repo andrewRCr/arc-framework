@@ -137,3 +137,81 @@ it.each([false, true])("shows the designation question once while retaining the 
   expect(written).toEqual([...readFailure ? ["Read source upstream was not pulled: Upstream is offline. Reconnect the read source."] : [],
     "Remote backup needs a store designation. Choose the backup role. arc store remote backup push"]);
 });
+
+const githubPull = { number: 42, url: "https://github.com/owner/repo/pull/42", state: "OPEN",
+  headRefName: "chore/fix-it", headRefOid: "a".repeat(40), baseRefName: "main", isCrossRepository: false };
+const olderPull = { ...githubPull, number: 9, url: "https://github.com/owner/repo/pull/9", state: "CLOSED" };
+
+function promotionHostExec(f: Awaited<ReturnType<typeof fixture>>, read: () => string): GitExec {
+  return async (command, args, options) => {
+    if (command === "gh") {
+      if (args[0] !== "pr" || args[1] !== "list" || args[args.indexOf("--repo") + 1] !== "github.com/owner/repo"
+        || args[args.indexOf("--head") + 1] !== "chore/fix-it" || args.includes("--search")) {
+        throw new Error(`Unexpected host command: ${args.join(" ")}`);
+      }
+      return { stdout: read(), stderr: "" };
+    }
+    if (args.join(" ") === "config --get remote.origin.url") return { stdout: "git@github.com:owner/repo.git", stderr: "" };
+    return f.options.exec(command, args, options);
+  };
+}
+
+it.each([
+  { label: "multiple open requests", initial: () => JSON.stringify([githubPull, { ...olderPull, state: "OPEN" }]),
+    seen: /multiple open pull requests: #42, #9/u, remedy: /Resolve the duplicate open pull requests/u },
+  { label: "malformed host response", initial: () => JSON.stringify([{ ...githubPull, headRefOid: "bad head" }]),
+    seen: /Could not verify pull requests for 'chore\/fix-it'/u, remedy: /Check GitHub connectivity, authentication, and the pull-request response/u },
+  { label: "unreachable host", initial: () => { throw new Error("GitHub connection timed out"); },
+    seen: /GitHub connection timed out/u, remedy: /Check GitHub connectivity, authentication/u },
+])("preserves the source on $label and promotes after repair", async ({ initial, seen, remedy }) => {
+  const f = await fixture();
+  const marker = await readWorktreeMarker(f.cwd);
+  let read = initial;
+  const options = { ...f.options, exec: promotionHostExec(f, () => read()) };
+  const result = await promoteOrdinaryErrandAtRuntime(options);
+  expect(result).toMatchObject({ outcome: "refused", reason: "change-request-unverifiable" });
+  expect(result.recommendedPromptText).toMatch(seen);
+  expect(result.recommendedPromptText).toMatch(remedy);
+  expect(result.recommendedPromptText).toContain("arc errand promote fix-it --name grown --type feat --floor derivation");
+  expect(lifecycleSuccess(await f.store.read({ reference: f.primary.reference }))).toEqual(f.primary);
+  expect(await readWorktreeMarker(f.cwd)).toEqual(marker);
+  read = () => JSON.stringify([olderPull, { ...githubPull, state: "CLOSED" }]);
+  expect(await promoteOrdinaryErrandAtRuntime(options)).toMatchObject({ outcome: "applied",
+    closedChangeRequest: { number: 42, url: githubPull.url } });
+});
+
+it("stops a merged Errand with the close and new-design-unit remedy", async () => {
+  const f = await fixture();
+  const marker = await readWorktreeMarker(f.cwd);
+  const exec = promotionHostExec(f, () => JSON.stringify([{ ...githubPull, state: "MERGED" }, { ...olderPull, state: "OPEN" }]));
+  expect(await promoteOrdinaryErrandAtRuntime({ ...f.options, exec })).toMatchObject({
+    outcome: "refused", reason: "change-request-unverifiable",
+    recommendedPromptText: expect.stringMatching(/#42 .*already merged.*arc errand close fix-it.*new design unit/u),
+  });
+  expect(lifecycleSuccess(await f.store.read({ reference: f.primary.reference }))).toEqual(f.primary);
+  expect(await readWorktreeMarker(f.cwd)).toEqual(marker);
+});
+
+it("returns no closed request when the host results are for a fork, another base or another head branch", async () => {
+  const f = await fixture();
+  const exec = promotionHostExec(f, () => JSON.stringify([
+    { ...githubPull, isCrossRepository: true },
+    { ...olderPull, state: "MERGED", baseRefName: "other-base" },
+    { ...olderPull, number: 8, url: "https://github.com/owner/repo/pull/8", headRefName: "feat/other" },
+  ]));
+  expect(await promoteOrdinaryErrandAtRuntime({ ...f.options, exec })).toMatchObject({
+    outcome: "applied", closedChangeRequest: null,
+  });
+});
+
+it("promotes offline on a GitHub origin when the open Errand has no tracking ref", async () => {
+  const f = await fixture();
+  const simulated = promotionHostExec(f, () => { throw new Error("GitHub connection timed out"); });
+  const exec: GitExec = (command, args, options) => {
+    if (args.at(-1) === "refs/remotes/origin/chore/fix-it") throw makeGitProcessError({ command, args, exitCode: 1 });
+    return simulated(command, args, options);
+  };
+  expect(await promoteOrdinaryErrandAtRuntime({ ...f.options, exec })).toMatchObject({
+    outcome: "applied", closedChangeRequest: null,
+  });
+});

@@ -1,5 +1,7 @@
 /** developer-authenticated change-request lifecycle truth for transient identity tails */
 
+import type { PromotionPull } from "../store/links.js";
+import { normalizeGitRejection } from "../git/process-error.js";
 import type { GitExec } from "../git/exec.js";
 import type { LocusChangeRequestV1 } from "../locus/schema/index.js";
 import {
@@ -10,6 +12,7 @@ import {
 import type { IdentityTransformDecision } from "./identity-transaction.js";
 
 const lifecycleEvidenceBrand: unique symbol = Symbol("ChangeRequestLifecycleEvidence");
+const promotionEvidenceBrand: unique symbol = Symbol("PromotionReentryEvidence");
 const DEFAULT_TIMEOUT_MS = 10_000;
 const QUERY_LIMIT = 100;
 
@@ -36,6 +39,27 @@ export interface ChangeRequestLifecycleEvidence {
   readonly kind: ChangeRequestLifecycleTruth;
   readonly changeRequest: LocusChangeRequestV1;
   readonly mergeCommitSha?: string;
+}
+
+/** closed host truth and a locally preserved cut for promotion-only re-entry */
+export interface PromotionReentryEvidence extends ChangeRequestLifecycleEvidence {
+  readonly [promotionEvidenceBrand]: true;
+  readonly kind: "closed-unmerged";
+  readonly cut: string;
+  readonly pull: PromotionPull;
+}
+
+/** bind a verified closed request and local cut to the retained awaiting generation */
+export function bindPromotionReentry(expected: LocusChangeRequestV1, pull: PromotionPull,
+  cut: string): PromotionReentryEvidence | null {
+  if (pull.baseRef !== expected.baseRef || pull.headSha !== expected.headSha) return null;
+  return { [lifecycleEvidenceBrand]: true, [promotionEvidenceBrand]: true,
+    kind: "closed-unmerged", changeRequest: expected, pull, cut };
+}
+
+/** identify promotion-owned re-entry proof without extending ordinary reopen authority */
+export function isPromotionReentryEvidence(value: object): value is PromotionReentryEvidence {
+  return promotionEvidenceBrand in value;
 }
 
 /** narrow lifecycle read port used by ordinary commands */
@@ -65,7 +89,8 @@ export function evaluateChangeRequestReentry(
   if (!sameChangeRequest(lifecycle.changeRequest, expected)) {
     return { kind: "refused", reason: "Host truth does not match the retained change request." };
   }
-  if (lifecycle.kind === "open" || lifecycle.kind === "requested-work") return { kind: "authorized" };
+  if (lifecycle.kind === "open" || lifecycle.kind === "requested-work"
+    || isPromotionReentryEvidence(lifecycle)) return { kind: "authorized" };
   if (lifecycle.kind === "changed-head") {
     return {
       kind: "authorized",
@@ -89,17 +114,21 @@ export function evaluateChangeRequestReentry(
  * @param exec - Git read boundary
  * @param baseRef - change-request integration base
  * @param remote - configured Git remote name
+ * @param strictRead - propagate Git failures other than a missing configured URL
  * @returns parsed host, repository, and base coordinates, or null when unavailable
  */
 export async function resolveChangeRequestLifecycleConfiguration(
   exec: GitExec,
   baseRef: string,
   remote = "origin",
+  strictRead = false,
 ): Promise<ChangeRequestLifecycleConfiguration | null> {
+  const args = ["config", "--get", `remote.${remote}.url`];
   let url: string;
   try {
-    url = (await exec("git", ["config", "--get", `remote.${remote}.url`])).stdout.trim();
-  } catch {
+    url = (await exec("git", args)).stdout.trim();
+  } catch (error) {
+    if (strictRead && normalizeGitRejection(error, { command: "git", args }).exitCode !== 1) throw error;
     return null;
   }
   const https = /^(?:https?|ssh):\/\/(?:[^@/]+@)?([^/]+)\/([^/]+\/[^/]+?)(?:\.git)?$/u.exec(url);

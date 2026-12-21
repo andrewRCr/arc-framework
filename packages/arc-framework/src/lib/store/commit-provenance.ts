@@ -19,6 +19,7 @@ export function renderEmptyArchiveMergeMessage(ref: string, batchId: string, act
 function renderMessage(provenance: CallerProvenance, subject: string, batchId: string, actor?: string, ownerUid?: string): string {
   return `${encodeValue(provenance.verb)} ${subject}\n\n${[
     `Arc-Lifecycle-Action: ${encodeValue(provenance.lifecycleAction)}`,
+    ...(provenance.promotionPull ? [`Arc-Promotion-Pull: ${JSON.stringify(provenance.promotionPull)}`] : []),
     ...(provenance.codeHead ? [`Arc-Code-Head: ${provenance.codeHead}`] : []),
     ...(provenance.archiveInventory ? ["Arc-Archive-Inventory: required"] : []),
     ...(provenance.archiveOperand ? [`Arc-Archive-Operand: ${provenance.archiveOperand}`] : []),
@@ -42,6 +43,7 @@ export function parseStoreCommitProvenance(message: string, reference: RecordRef
     const parsed = StoredProvenanceSchema.safeParse({
       verb: decodeValue(subject.slice(0, subject.lastIndexOf(" "))),
       lifecycleAction: decodeValue(trailers.get("Lifecycle-Action") ?? ""),
+      ...(trailers.has("Promotion-Pull") ? { promotionPull: JSON.parse(trailers.get("Promotion-Pull") ?? "") as unknown } : {}),
       ...(trailers.has("Code-Head") ? { codeHead: trailers.get("Code-Head") } : {}),
       ...(trailers.get("Archive-Inventory") === "required" ? { archiveInventory: true } : {}),
       ...(trailers.has("Archive-Operand") ? { archiveOperand: trailers.get("Archive-Operand") } : {}),

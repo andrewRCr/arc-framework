@@ -1,9 +1,13 @@
 /** Promotion replaces the Errand role and preserves its exact code cut. */
-import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { access, chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { delimiter, dirname, join } from "node:path";
+
+import { spawnSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
 
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { localPathsEqual, nativeGitPath } from "../../src/lib/local-path-identity.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import {
   ERRAND_TIMEOUT_MS, errandRepository, markerPath, openErrand, primaryReference, resultJson, workItemUid, type ErrandRepository,
@@ -192,3 +196,205 @@ it.each([false, true])("requires exact foreign confirmation and settles the Erra
   });
   await expect(access(competing)).rejects.toMatchObject({ code: "ENOENT" });
 }, ERRAND_TIMEOUT_MS);
+
+const PUBLISHED_PROMOTION_TIMEOUT_MS = 240_000;
+const pullRequest = { number: 42, url: "https://github.com/test-owner/test-repo/pull/42" };
+const closeArgs = ["pr", "close", "42", "--repo", "github.com/test-owner/test-repo"];
+
+async function promotionHost(repo: ErrandRepository, branch: string, head: string) {
+  const bin = join(repo.root, ".git", "fake-host");
+  await mkdir(bin);
+  const data = join(bin, "pulls.json");
+  const pull = { ...pullRequest, state: "OPEN", headRefName: branch, headRefOid: head,
+    baseRefName: "main", reviewDecision: "", isCrossRepository: false };
+  await writeFile(data, JSON.stringify([pull]));
+  const script = `#!/usr/bin/env node
+const fs = require("node:fs");
+const args = process.argv.slice(2);
+const option = name => args[args.indexOf(name) + 1];
+const file = ${JSON.stringify(data)};
+const pulls = JSON.parse(fs.readFileSync(file, "utf8"));
+if (args[0] !== "pr" || !["github.com/test-owner/test-repo", "test-owner/test-repo"].includes(option("--repo"))) throw Error(args.join(" "));
+if (args[1] === "close" && args[2] === "42") {
+  fs.writeFileSync(file, JSON.stringify(pulls.map(pr => pr.number === 42 ? { ...pr, state: "CLOSED" } : pr)));
+} else if (args[1] === "list" && args.includes("--head") && !args.includes("--search")) {
+  const keys = option("--json").split(",");
+  const matches = pulls.filter(pr => pr.headRefName === option("--head")
+    && (option("--state") === "all" || pr.state.toLowerCase() === option("--state")));
+  process.stdout.write(JSON.stringify(matches.map(pr => Object.fromEntries(keys.map(key => [key, pr[key]])))));
+} else throw Error(args.join(" "));
+`;
+  await writeFile(join(bin, "gh"), script);
+  await chmod(join(bin, "gh"), 0o755);
+  await writeFile(join(bin, "gh.cjs"), script);
+  if (process.platform === "win32") {
+    await writeFile(join(bin, "gh.cmd"), `@"${process.execPath}" "%~dp0gh.cjs" %*\r\n`);
+  }
+  await repo.git(["remote", "set-url", "origin", "https://github.com/test-owner/test-repo.git"]);
+  await repo.git(["config", `url.${pathToFileURL(repo.remote).href}.insteadOf`, "https://github.com/test-owner/test-repo.git"]);
+  const env = { PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` };
+  return {
+    env,
+    setPull(overrides: Partial<typeof pull>) {
+      return writeFile(data, JSON.stringify([{ ...pull, ...overrides }]));
+    },
+    async close() {
+      expect(JSON.parse(await readFile(data, "utf8"))).toEqual([pull]);
+      const closed = spawnSync(process.execPath, [join(bin, "gh.cjs"), ...closeArgs],
+        { encoding: "utf8" });
+      expect(closed.status, closed.stderr).toBe(0);
+      expect(JSON.parse(await readFile(data, "utf8"))).toEqual([{ ...pull, state: "CLOSED" }]);
+    },
+  };
+}
+
+it("stops a published Errand until its own pull request is closed", async () => {
+  const repo = await errandRepository();
+  const slug = "published-errand";
+  const name = "wider-work";
+  const { holder, source, sourceBranch, cut, marker } = await promotionSource(repo, slug);
+  await repo.git(["push", "origin", sourceBranch], holder);
+  const host = await promotionHost(repo, sourceBranch, cut);
+  await repo.git(["commit", "--allow-empty", "-m", "Grow locally"], holder);
+  const ahead = await repo.git(["rev-parse", "HEAD"], holder);
+  const args = promote(slug, name, "scale");
+
+  expect(resultJson(await repo.arc(args, holder, host.env), 1)).toMatchObject({
+    outcome: "refused", reason: "change-request-open",
+    recommendedPromptText: expect.stringContaining(`gh ${closeArgs.join(" ")}, then retry: arc ${args.join(" ")}`),
+  });
+  expect(await repo.read(source.reference)).toEqual(source);
+  expect(await readFile(markerPath(holder), "utf8")).toBe(marker);
+  expect(await repo.git(["branch", "--show-current"], holder)).toBe(sourceBranch);
+  expect(await repo.git(["branch", "--list", `feat/${name}`])).toBe("");
+
+  await host.close();
+  expect(resultJson(await repo.arc(args, holder, host.env))).toMatchObject({
+    outcome: "applied", branch: `feat/${name}`, closedChangeRequest: pullRequest,
+    recommendedPromptText: expect.stringContaining(`#42 (${pullRequest.url}) closed without merging`),
+  });
+  expect(await repo.git(["rev-parse", "HEAD"], holder)).toBe(ahead);
+}, PUBLISHED_PROMOTION_TIMEOUT_MS);
+
+it("re-enters an awaiting Errand for promotion after the session closes its pull request", async () => {
+  const repo = await errandRepository();
+  const slug = "awaiting-errand";
+  const name = "wider-awaiting-work";
+  const { holder, source, sourceBranch, cut, uid } = await promotionSource(repo, slug);
+  await repo.git(["push", "origin", sourceBranch], holder);
+  const host = await promotionHost(repo, sourceBranch, cut);
+  expect(resultJson(await repo.arc(["errand", "leave", slug, "--state", "awaiting-merge", "--json"], holder, host.env)))
+    .toMatchObject({ outcome: "applied" });
+  const awaiting = await repo.read(source.reference);
+  expect(JSON.parse(awaiting.content)).toMatchObject({ state: "awaiting-merge" });
+  expect(await repo.git(["branch", "--show-current"])).toBe("main");
+  const args = promote(slug, name, "scale");
+  const roster = await repo.git(["worktree", "list", "--porcelain"]);
+  const refs = await repo.git(["show-ref", "--heads"]);
+
+  expect(resultJson(await repo.arc(args, repo.root, host.env), 1)).toMatchObject({
+    outcome: "refused", reason: "change-request-open",
+    recommendedPromptText: expect.stringContaining(`then retry: arc ${args.join(" ")}`),
+  });
+  expect(await repo.read(source.reference)).toEqual(awaiting);
+  expect(await repo.git(["worktree", "list", "--porcelain"])).toBe(roster);
+  expect(await repo.git(["show-ref", "--heads"])).toBe(refs);
+  await host.close();
+
+  expect(resultJson(await repo.arc(["errand", "open", slug, "--json"], repo.root, host.env), 1)).toMatchObject({
+    outcome: "refused", reason: "change-request-unverifiable",
+  });
+  expect(await repo.read(source.reference)).toEqual(awaiting);
+  await repo.git(["update-ref", "-d", `refs/remotes/origin/${sourceBranch}`]);
+  const tree = await repo.git(["rev-parse", `${cut}^{tree}`]);
+  const ahead = await repo.git(["commit-tree", tree, "-p", cut, "-m", "Local work retained after leave"]);
+  await repo.git(["branch", "-f", sourceBranch, ahead]);
+  const completed = resultJson(await repo.arc(args, repo.root, host.env)) as { checkoutPath: string };
+  expect(completed).toMatchObject({ outcome: "applied", branch: `feat/${name}`, closedChangeRequest: pullRequest });
+  expect(await localPathsEqual(nativeGitPath(completed.checkoutPath), repo.root)).toBe(true);
+  expect(await repo.git(["branch", "--show-current"])).toBe(`feat/${name}`);
+  expect(await repo.git(["rev-parse", "HEAD"])).toBe(ahead);
+  expect(workItemUid(await repo.read(metaReference(name)))).toBe(uid);
+}, PUBLISHED_PROMOTION_TIMEOUT_MS);
+
+it("rechecks the recorded closed pull request after an interrupted promotion role write", async () => {
+  const repo = await errandRepository();
+  const slug = "interrupted-published";
+  const name = "recovered-published";
+  const { holder, sourceBranch, cut, uid, marker } = await promotionSource(repo, slug);
+  const branch = `feat/${name}`;
+  await repo.git(["push", "origin", sourceBranch], holder);
+  const host = await promotionHost(repo, sourceBranch, cut);
+  await host.close();
+  const args = promote(slug, name, "scale");
+  const blocker = `${branch}/blocker`;
+  await repo.git(["branch", blocker, "main"]);
+
+  expect(resultJson(await repo.arc(args, holder, host.env), 1)).toMatchObject({
+    outcome: "error", error: { message: expect.stringContaining(`refs/heads/${blocker}`) },
+  });
+  const role = await repo.read(metaReference(name));
+  expect(workItemUid(role)).toBe(uid);
+  await repo.git(["branch", "-d", blocker]);
+  await repo.git(["update-ref", "-d", `refs/remotes/origin/${sourceBranch}`]);
+
+  await host.setPull({ state: "OPEN" });
+  expect(resultJson(await repo.arc(args, holder, host.env), 1)).toMatchObject({
+    outcome: "refused", reason: "change-request-open",
+  });
+  expect(await repo.read(role.reference)).toEqual(role);
+  expect(await readFile(markerPath(holder), "utf8")).toBe(marker);
+  expect(await repo.git(["branch", "--list", branch])).toBe("");
+  await host.setPull({ state: "OPEN", number: 99, url: "https://github.com/test-owner/test-repo/pull/99" });
+  expect(resultJson(await repo.arc(args, holder, host.env), 1)).toMatchObject({
+    outcome: "refused", reason: "change-request-unverifiable",
+    recommendedPromptText: expect.stringContaining("recorded pull request #42"),
+  });
+  expect(await repo.git(["branch", "--show-current"], holder)).toBe(sourceBranch);
+
+  await host.setPull({ state: "OPEN" });
+  await host.close();
+  expect(resultJson(await repo.arc(args, holder, host.env))).toMatchObject({
+    outcome: "applied", branch, closedChangeRequest: pullRequest,
+  });
+  expect(await repo.read(role.reference)).toEqual(role);
+  expect(await repo.git(["rev-parse", "HEAD"], holder)).toBe(cut);
+}, PUBLISHED_PROMOTION_TIMEOUT_MS);
+
+it("requires a closed pull request's missing and diverged head to be fetched and merged", async () => {
+  const repo = await errandRepository();
+  const slug = "unpreserved-pull";
+  const { holder, source, sourceBranch, cut, marker } = await promotionSource(repo, slug);
+  await repo.git(["push", "origin", sourceBranch], holder);
+  const tree = await repo.git(["rev-parse", `${cut}^{tree}`], holder);
+  const remote = ["--git-dir", repo.remote, "-c", "user.name=Host", "-c", "user.email=host@example.com"];
+  const hostHead = await repo.git([...remote, "commit-tree", tree, "-p", cut, "-m", "Work committed on the host"]);
+  const hostBranch = `refs/heads/${sourceBranch}`;
+  await repo.git([...remote, "update-ref", hostBranch, hostHead, cut]);
+  const host = await promotionHost(repo, sourceBranch, hostHead);
+  await host.close();
+  await repo.git(["commit", "--allow-empty", "-m", "Independent local growth"], holder);
+  const local = await repo.git(["rev-parse", "HEAD"], holder);
+  const args = promote(slug, "preserved-pull", "scale");
+
+  async function expectPreservationRefusal() {
+    expect(resultJson(await repo.arc(args, holder, host.env), 1)).toMatchObject({
+      outcome: "refused", reason: "change-request-unverifiable",
+      recommendedPromptText: expect.stringContaining(`head ${hostHead} is missing or outside`),
+    });
+    expect(await repo.read(source.reference)).toEqual(source);
+    expect(await readFile(markerPath(holder), "utf8")).toBe(marker);
+    expect(await repo.git(["rev-parse", "HEAD"], holder)).toBe(local);
+  }
+  await expect(repo.git(["cat-file", "-e", hostHead], holder)).rejects.toThrow();
+  await expectPreservationRefusal();
+  await repo.git(["fetch", "origin", sourceBranch], holder);
+  await expectPreservationRefusal();
+  await repo.git(["merge", "--no-edit", "FETCH_HEAD"], holder);
+  const merged = await repo.git(["rev-parse", "HEAD"], holder);
+
+  expect(resultJson(await repo.arc(args, holder, host.env))).toMatchObject({
+    outcome: "applied", closedChangeRequest: pullRequest,
+  });
+  expect(await repo.git(["rev-parse", "HEAD"], holder)).toBe(merged);
+}, PUBLISHED_PROMOTION_TIMEOUT_MS);

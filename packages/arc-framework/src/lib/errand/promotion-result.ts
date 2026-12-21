@@ -49,7 +49,9 @@ const settlement = z.union([
 const refusalReason = ErrandRefusalReasonSchema;
 
 export const ErrandPromotionResultSchema = z.union([
-  z.strictObject({ outcome: z.enum(["applied", "idempotent"]), ...exact, settlement }),
+  z.strictObject({ outcome: z.enum(["applied", "idempotent"]), ...exact, settlement,
+    closedChangeRequest: z.strictObject({ number: z.number().int().positive(), url: z.url() }).nullable(),
+  }),
   z.strictObject({
     outcome: z.literal("confirmation-required"),
     ...common,

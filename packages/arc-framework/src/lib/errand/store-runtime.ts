@@ -1,10 +1,11 @@
 /** expected-version ordinary Errand operations over the selected operational store */
+import { isPromotionReentryEvidence } from "./change-request-lifecycle.js";
 import { SlugSchema, ArchiveQuarterSchema } from "../kernel/index.js";
 import type { Store } from "../store/contract.js";
 import { OwnerIdentitySchema, recordReferences, sameReference, type RecordReference } from "../store/identity.js";
 import type { StoreRecord } from "../store/read.js";
 import { isCompletedWorkItemTie, observeGeneration, readSlugHistory } from "../store/slug-history.js";
-import type { Links } from "../store/links.js";
+import type { Links, PromotionPull } from "../store/links.js";
 import type { Mutation, RecordObservation } from "../store/write.js";
 import { createProjectIdentityReader, resolveProjectIdentity } from "../store/project-identity.js";
 import { bindStoreSyncPort, type StoreSyncPort } from "../store/operational-sync.js";
@@ -75,7 +76,10 @@ export async function transitionStoreErrand(options: ErrandStoreOptions, request
   const planned = request.kind === "create" ? null : plannedGenerationRefusal(options, slug, basis.saved);
   if (planned !== null) return planned;
   const owned = request.kind === "create" ? { ...request, record: { ...request.record, owner: SlugSchema.parse(options.identity) } } : request;
-  const transitionOptions = request.kind === "resume" ? { ...options, companionWrites: [] } : options;
+  const transitionOptions = request.kind === "resume" ? { ...options, companionWrites: [],
+    ...(isPromotionReentryEvidence(request.authorization) ? {
+      provenanceVerb: "errand-promote-reenter", promotionPull: request.authorization.pull,
+    } : {}) } : options;
   const result = await applyTransform(transitionOptions, slug, basis, ordinaryErrandTransform(owned), request.kind === "retire" ? request.previous : undefined,
     request.kind === "create" ? request.ownerUid : undefined);
   if (request.kind === "retire" && basis.saved !== null && (result.kind === "applied" || result.kind === "idempotent")) {
@@ -143,7 +147,7 @@ function decodeBasis(saved: StoreRecord, slug: string, identity: string, complet
   if (record.owner !== identity) return { kind: "refused", reason: `Errand ${slug} is owned by ${record.owner}. Choose another slug for a new Errand.` };
   return { kind: "ready", saved, record };
 }
-async function applyTransform(options: ErrandStoreOptions, slug: string, basis: Extract<Basis, { kind: "ready" }>,
+async function applyTransform(options: ErrandStoreOptions & { promotionPull?: PromotionPull }, slug: string, basis: Extract<Basis, { kind: "ready" }>,
   transform: OrdinaryErrandTransform, retirement?: OrdinaryErrandRecord, ownerUid?: string): Promise<IdentityTransactionOutcome<OrdinaryErrandRecord | null>> {
   const records = new Map<string, TransientIdentityRecord>(basis.record === null ? [] : [[slug, basis.record]]);
   const decision = transform(records);
@@ -157,7 +161,8 @@ async function applyTransform(options: ErrandStoreOptions, slug: string, basis: 
   const primaryGuard = companions.find(write => sameReference(write.reference, reference));
   if (primaryGuard !== undefined && primaryGuard.expected !== mutation.expected) return { kind: "refused", reason: "The Errand primary changed after entry preparation. Read its entries again, then retry; no writes were applied." };
   const written = await options.store.batch({ writes: [mutation, ...companions.filter(write => !sameReference(write.reference, reference))],
-    provenance: { verb: options.provenanceVerb ?? "errand", lifecycleAction: retirement === undefined ? "update" : "retire" },
+    provenance: { verb: options.provenanceVerb ?? "errand", lifecycleAction: retirement === undefined ? "update" : "retire",
+      ...(options.promotionPull === undefined ? {} : { promotionPull: options.promotionPull }) },
     ...basis.history === undefined || basis.history.length === 0 ? {} : { observations: [...basis.history] } });
   if (written.status === "ok") return { kind: "applied", value: decision.value, tip: "store" };
   if (written.refusal.code === "version-conflict") return rereadExpectedMutation(options.store, slug,

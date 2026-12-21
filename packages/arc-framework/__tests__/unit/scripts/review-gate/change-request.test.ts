@@ -268,6 +268,12 @@ describe("exact-head change-request resolution", () => {
     });
   });
 
+  it.each(["OPEN", "CLOSED"])("drops a request in state %s found by SHA on another branch", async (state) => {
+    await expect(resolveChangeRequest(request, port({
+      searchByHeadSha: async () => [candidate({ state, headRefName: "chore/errand-source" })],
+    }))).resolves.toMatchObject({ state: "none", nextAction: "create-change-request" });
+  });
+
   it("finds an exact merged head after the local and remote branch refs disappear", async () => {
     await expect(resolveChangeRequest(request, port({
       readHeadRef: async () => ({ local: null, remote: null }),

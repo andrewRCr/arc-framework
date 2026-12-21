@@ -55,7 +55,7 @@ type OpenRecoveryResult =
   | { kind: "refused"; reason: string }
   | { kind: "error"; message: string };
 export type ResumeAuthorizationResult =
-  | { kind: "authorized"; authorization: ResumeAuthorization; advisory?: string }
+  | { kind: "authorized"; authorization: ResumeAuthorization; advisory?: string; expectedBranchHead?: string }
   | { kind: "refused"; reason: string }
   | { kind: "error"; message: string };
 
@@ -210,7 +210,7 @@ export async function openOrdinaryErrand(
         if (resumed.kind === "error") return openError("locus.errand-open.identity", resumed.message);
         previousRecord = existing;
         resumeAdvisory = authorized.advisory ?? null;
-        expectedBranchHead = resumeHead(existing);
+        expectedBranchHead = authorized.expectedBranchHead ?? resumeHead(existing);
         record = resumed.record;
         claimKind = resumed.kind;
       }
