@@ -175,6 +175,10 @@ unit's pre-publication nor an Errand's resolve.
         - `readErrandRoutedObligation` owns the mapping, so its direct callers and review status agree: it becomes a
           thin wrapper that reads the configured list and maps the result of today's body, which moves unchanged into
           an inner function. `blocked` results, and `null` for a branch no Errand claims, pass through unchanged.
+        - If the base branch's Errand status already reports a review open at the head apart from one merely owed, map
+          only the owed results: the open review keeps the Errand closed. The pending and unanswered cases here and in
+          3.3, criterion 6 and D4's sixth limit then change with it, so stop for the Owner's amendment before building
+          this task.
         - Build `test-first` (one behavior at a time):
             - a claim with no recorded progress reads `settled`, its detail saying standard review is off
             - a claim with recorded passes and none completed at a moved head reads `settled`
@@ -219,8 +223,8 @@ unit's pre-publication nor an Errand's resolve.
     - Build `test-first` (one behavior at a time):
         - with no stored reservation, `arc review respond` for a result admitted before the list emptied, its proposal
           carrying a material fix, returns the projection `review-off`: no next pass and no ceiling decision
-        - so does an Errand's response at its pass ceiling whose proposal carries only a minor fix, since every Errand
-          fix projects a pass or a ceiling decision today
+        - so does an Errand's response at its pass ceiling whose proposal carries only a minor fix with focused
+          verification, which projects a ceiling decision today
         - the envelope schema admits `review-off` with a material fix, and still rejects `lane-closes` with one
         - with a stored hosted-first reservation whose saved route includes `delegated-agent`, the same response
           projects as today
