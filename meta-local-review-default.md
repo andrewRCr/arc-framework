@@ -17,10 +17,10 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** activate-design-unit Step 4 — Publish the work branch
+- **Next Action:** Start Task 1.1.a — Flip the catalog default and the packaged config (Task 1.1, the shipped default)
 
-- **State at Handoff:** `901a3e19d49da194e643a8c6b6699278bc0a0d9b`
-- **Commit at Handoff:** `a6cb1bece0c1d6c702062d3c6ce1fe3e86d283e0`
+- **State at Handoff:** `25b2320e99f0a7c9199a63d932f94365844337ce`
+- **Commit at Handoff:** `37012f09ce48ab014618f2cf706a58f364f3c2ef`
 
 - **PR URL:** [none]
 - **Completed:** [none]
@@ -41,15 +41,14 @@
 
 ### Additional Context
 
-- The post-compaction recovery audit of 2026-12-09 stopped on load-set drift: its only drift was the current workflow
-  moving from `create-spec` to `generate-tasks`, which this session's finalize made. The Owner acknowledged that stop
-  and approved the handoff (7:11 am CT). Its marker was left pending, as the recovery workflow requires.
-- Gate 1 (7:04 am CT): the Owner asked whether a project that meets review on by default can set
-  `review.standard_sources: []` and carry on unblocked. Answer: yes. With an empty list `resolveReviewPolicy` returns
-  `no-op` before it reads any attempt, so a cancelled prepared pass does not hold the work. A review already under way
-  stops only where D3 says, until it is run, cancelled or answered. The notes' test inventory carries this as the off
-  value's main recovery case. Keep `arc init`'s and the remedies' wording true to it when writing D5's texts.
-- The Owner's choice of reviewer for this unit: Codex, not Claude. It was said for the walk's evaluator runs and kept for
-  the design reviews and create-spec's spec review. It was not restated for generate-tasks' review.
+- The Owner's choice of reviewer for this unit is Codex, not Claude. It was given for the walk's evaluator runs and used
+  for every planning review since; the task-list review's launches were approved with it by name.
+- `review-orchestration-right-sizing` is in Phase 5 on its own branch. Its session said on 2026-12-21 that if this unit
+  lands first, it changes the pending and unanswered Errand cases when it merges `main`, so nothing here waits on it. Its
+  Tasks 5.1 and 5.4 will change `review-policy-driver.ts` again, but not `validateConfiguredAttempts` or the empty-list
+  branch. Before Task 3.1.a, check whether it has landed; that task says what to do if it has.
+- `arc` commands in this checkout print about 90 "withheld" projection warnings. They name other work items' files left
+  from an older layout, none of them this unit's. The Owner was told, and they were left in place.
+
 
 ---
