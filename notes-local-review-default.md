@@ -359,8 +359,8 @@ commands, not policy helpers; this list is where task generation starts, not a c
       pre-publication passes `allowUnapprovedFindings` for its pending response, and the Errand route does not.
 - **Direct `arc review resolve` for a work unit holding a stored hosted reservation, with `[]` (criterion 7).** It returns
   `no-op`; today a forced standard source fails the list check against the live `[]`.
-- **The findings response with `[]` (criterion 7).** Use a proposal that carries a material fix; a record-only
-  response projects no fix and misses the case.
+- **The findings response with `[]` (criterion 7).** Use a proposal that carries a material fix, or for an Errand any
+  fix; a record-only response projects no fix and misses the case.
     - With no stored reservation, the response projects no successor: no next pass and no ceiling decision. Today
       `delegatedAgentSelectable` is true on an empty list, and `projectFixConsequence` projects a pass or ceiling for a
       material fix even when it is false.
@@ -445,8 +445,9 @@ that reached it:
 - the new ADR's number, 052, assigned while parallel branches each add one.
 
 `review-orchestration-right-sizing`'s branch changes eight source files this plan also edits, `resolveReviewPolicy`'s
-empty-list branch among them: there, an accepted stop bound to the head is honored on an empty list. Settle that rule
-with its session before 2.1 is built.
+empty-list branch among them: there, an accepted stop bound to the head is honored on an empty list. Both rules owe no
+pass, so Task 2.1 changes only the list checks and leaves that branch as the base has it. Both units also change
+`validateConfiguredAttempts`.
 
 **Inbound entries at this stage:**
 
@@ -506,6 +507,25 @@ hash in the identity's internal reviewed-versions folder for this unit.
     - FIX F3: the review-under-way cases that Task 3.3 states leave the test inventory.
     - REJECT F4 (won't fix): D4's origin sentence also covers a saved readiness replay, which does not read the origin.
 - **Approved beside it:** D3 names the commands behind "the review step".
+
+### Pass 2 (limit reached)
+
+- Approved by the Owner, 2026-12-21, 11:32 am CT. Prompt `1336c816…`, report `842d1142…`; reviewed task list
+  `455b56b0…`, spec `a2857154…`, notes `4602830a…`, given to the reviewer as a copy without the review records. Codex
+  (xhigh), 932 s. 8 major, 3 minor as reported.
+- **Runner:** `independent`.
+- **Approved** (the Owner, 2026-12-21, 12:42 pm CT): 6 fixes, 5 rejects, one fix check, and no third pass.
+    - FIX F1: 2.1's note and D3's sentence on the empty-list branch.
+    - FIX F4 and F5: 4.2's pending-response case becomes the author-review case, and its reservation case starts from a
+      pending boundary.
+    - FIX F7: 3.2's Goal covers every fix that projects a pass or a ceiling decision, with an Errand's minor-only case.
+    - FIX F8: 3.3 follows a pending findings response through to its release.
+    - FIX F11: 3.1.b, 4.1 and 4.2 name the code.
+    - REJECT F2, F3 and F9 (left to the build): `spine-refusal.test.ts`'s count of refusal codes, 10, which 4.2 raises;
+      the `gh` stub of 1.1.a, a shell script on a colon-separated path, so no Windows evidence from it; and a lookup
+      that matches two pull requests, which carries no remedy text.
+    - REJECT F6 and F10 (won't fix): a case isolating the source-eligibility check that 2.1 keeps; and 2.2's count of
+      the replay reads, a third of which runs under the admission lock.
 
 ## Design context from the draft
 
