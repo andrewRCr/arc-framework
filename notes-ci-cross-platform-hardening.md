@@ -445,7 +445,15 @@ after a test cut at its limit. The first run's 16 are settled.
   its inbound entry `1ee102bb`.
 - **Entries to drop at the next merge of `main`:** `config-validate.e2e`'s, cause `00635ed8`, whose fix landed as #1566
   (`8c3ab53733`) after this branch's last merge; and `delivery-position.e2e`'s, cause `197a67e7`, once a run shows it
-  pass. #1560 fixed its cause, but it reached its time limit in run `50811642615`.
+  pass. #1560 fixed its cause, but it reached its time limit in runs `50811642615` and `50818514287`. With them go
+  `close-head-lock`'s three, which name tests that `main` has since renamed or removed (`69a3136e78`); the file's six
+  tests all pass on Windows.
+
+The third landing run (`50818514287`, 2026-12-21, head `b1c5d5355a`, attempt 1) is green, in 1 hour 23 minutes: 550
+errors recorded, 238 covered by an entry, 312 in 289 time-limit cases, none red. All 23 shards reported and both timing
+jobs passed, with the Windows separate layout's write at 767 ms. No prepared-copy removal failed. The one hook limit is
+`markdown-file-lint`'s `beforeAll` again, which makes no prepared copy. Every entry's cause is `per-file` or a capture.
+Of the 281 entries, 20 passed, 17 matched nothing and three are gone, which the check reports without turning red.
 
 ## Amendments
 
