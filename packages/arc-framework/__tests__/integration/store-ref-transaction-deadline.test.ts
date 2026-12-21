@@ -102,8 +102,8 @@ if (input.split("\\n").some(line => line.endsWith(" ${state}"))) {
   }
 }, 40_000);
 
-it("admits a transaction after the clock end while the deadline signal remains live", async () => {
-  const h = await incoming("default"), timer = createRefClock(new Date("2026-01-01T00:00:00Z"), 0);
+it.each(["default", "separate"] as const)("admits a transaction after the clock end while the deadline signal remains live (%s)", async layout => {
+  const h = await incoming(layout), timer = createRefClock(new Date("2026-01-01T00:00:00Z"), 0);
   const local = RecordReferenceSchema.parse({ ...reference, key: "local.md" });
   success(await h.b.store.write({ action: "put", reference: local, expected: null, content: "Local.\n", provenance: testProvenance }));
   let clockOffset = 0;
@@ -138,8 +138,8 @@ it("keeps a caller's cancellation on an uninterruptible transaction and permits 
   expect(success(await h.b.store.read({ reference })).content).toBe("Incoming.\n");
 }, 40_000);
 
-it("refuses a transaction whose deadline signal aborts before admission and retries", async () => {
-  const h = await incoming("default"), clock = createRefClock(new Date("2026-01-01T00:00:00Z"), 0);
+it.each(["default", "separate"] as const)("refuses a transaction whose deadline signal aborts before admission and retries (%s)", async layout => {
+  const h = await incoming(layout), clock = createRefClock(new Date("2026-01-01T00:00:00Z"), 0);
   const local = RecordReferenceSchema.parse({ ...reference, key: "local.md" });
   success(await h.b.store.write({ action: "put", reference: local, expected: null, content: "Local.\n", provenance: testProvenance }));
   const before = (await h.b.git(["rev-parse", state])).stdout.trim();

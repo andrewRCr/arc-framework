@@ -1,7 +1,7 @@
 /** Prepared integration-repository templates and independent per-test copies. */
 
 import { spawn } from "node:child_process";
-import { cp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { cp, open, readdir, readFile, realpath, rm } from "node:fs/promises";
 import { basename, dirname, join, relative } from "node:path";
 
 import { makeTempRoot, removeGitBackedDir } from "./temp-repo.js";
@@ -146,7 +146,7 @@ async function rewriteRequiredPath(file: string, from: string, to: string): Prom
   if (source === undefined) {
     throw new Error(`Prepared repository expected an absolute template reference in ${file}`);
   }
-  await writeFile(file, content.replaceAll(source, to.replaceAll("\\", "/")), "utf8");
+  await rewriteInPlace(file, content.replaceAll(source, to.replaceAll("\\", "/")));
 }
 
 /** A path as Git and JSON may write it: native, with forward slashes, and with its backslashes and quotes escaped. */
@@ -205,7 +205,18 @@ async function rootForms(root: string, to = root): Promise<[string, string][]> {
 async function rewriteRootForms(file: string, forms: readonly [string, string][]): Promise<void> {
   const content = await readFile(file, "utf8");
   if (!forms.some(([from]) => content.includes(from))) throw new Error(`Prepared repository expected an absolute template reference in ${file}`);
-  await writeFile(file, forms.reduce((text, [from, to]) => text.replaceAll(from, () => to), content), "utf8");
+  await rewriteInPlace(file, forms.reduce((text, [from, to]) => text.replaceAll(from, () => to), content));
+}
+
+/** rewrite in place: Windows refuses to recreate a hidden file, and Git hides a linked checkout's .git file there */
+async function rewriteInPlace(file: string, text: string): Promise<void> {
+  const handle = await open(file, "r+");
+  try {
+    await handle.truncate(0);
+    await handle.writeFile(text, "utf8");
+  } finally {
+    await handle.close();
+  }
 }
 
 async function objectsName(gitDirectory: string, needles: readonly Buffer[]): Promise<boolean> {

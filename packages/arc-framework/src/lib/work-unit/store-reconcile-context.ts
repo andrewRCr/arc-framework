@@ -16,7 +16,7 @@ import type { CurrentWuReconcilePrepareContext } from "./side-effects/discharge-
 import { validateTransitionRecordEnumeration, type TransitionRecordEnumerationResult } from "./transition-record-enumeration.js";
 import { queryTransitionDisposition, type TransitionDispositionQuery, type TransitionDispositionQueryResult } from "./transition-disposition-query.js";
 import { readPairedReferenceOwners } from "./paired-reference-owners.js";
-import { readTerminalReferenceAliases } from "./terminal-reference-aliases.js";
+import { buildTerminalAliasMap } from "../store/terminal-alias-map.js";
 import type { ReachableReferenceTransition } from "./reference-reconcile.js";
 /** Every reported artifact path resolves only through its already-acquired record. */
 export interface StoreReconcilePreparation { primary: StoreRecord; context: CurrentWuReconcilePrepareContext; records: readonly StoreRecord[]; byPath: ReadonlyMap<string, StoreRecord> }
@@ -97,7 +97,7 @@ async function queryUidDisposition(store: Store, dependent: OwnerIdentity, input
     || !sameReference(record.reference, lookup.result.reference)) {
     return { status: "ok", result: { status: "namespace-corrupt" } };
   }
-  const enumeration = validateTransitionRecordEnumeration([{ filename: `${owner.name}.json`, mode: "100644", type: "blob", content: Buffer.from(record.content) }]);
+  const enumeration = validateTransitionRecordEnumeration([{ filename: `${owner.name}.json`, record }]);
   if (enumeration.status === "valid" && enumeration.groups.some(group => group.origin !== owner.name
     || group.records.some(lineage => lineage.origin.uid !== undefined && lineage.origin.uid !== uid))) {
     return { status: "ok", result: { status: "namespace-corrupt" } };
@@ -181,11 +181,10 @@ export async function storeLineageEnumeration(store: Store): Promise<StoreResult
     return { status: "ok", result: { enumeration: { status: "namespace-corrupt" }, aliases: new Map() } };
   }
   const enumeration = validateTransitionRecordEnumeration(listing.result.records.map((record) => ({
-    filename: `${record.reference.owner.name}.json`, mode: "100644", type: "blob", content: Buffer.from(record.content),
+    filename: `${record.reference.owner.name}.json`, record,
   })));
   if (enumeration.status !== "valid") return { status: "ok", result: { enumeration, aliases: new Map() } };
-  const aliases = await readTerminalReferenceAliases(store, listing.result.records);
-  return aliases.status === "refused" ? aliases : { status: "ok", result: { enumeration, aliases: aliases.result } };
+  return { status: "ok", result: { enumeration, aliases: buildTerminalAliasMap(listing.result.records) } };
 }
 
 /** Query a missing origin using authenticated identities, retaining any store refusal's repair evidence. */

@@ -1,6 +1,7 @@
 /** Git-compatible manifest trees naming the current tips of registered state refs. */
 
 import { restartOnVanishedStore } from "./repository.js";
+import { checkReadSessionLocation } from "./session-movement.js";
 import { hashObjectTree, writeObjectTrees } from "./object-trees.js";
 import { join } from "node:path";
 import { updateStoreRefTransaction } from "./ref-transaction.js";
@@ -84,13 +85,27 @@ function hashTree(node: ManifestNode, format: ObjectFormat, trees: ManifestTree[
 
 /** Persist a captured manifest and retain it with an expected-value local token ref. */
 export async function saveCapturedManifest(context: RefBackendContext, tips: ReadonlyMap<string, string>): Promise<StateVersion> {
+  const session = context.readSession;
+  if (!session) return persistCapturedManifest(context, tips);
+  while (session.retainedVersion) {
+    try { return await session.retainedVersion; }
+    catch { /* the call that started the attempt gets the failure. waiters can retry. */ }
+  }
+  session.retainedVersion = checkReadSessionLocation(context).then(() => persistCapturedManifest(context, session.tips)).catch((error: unknown) => {
+    session.retainedVersion = undefined;
+    throw error;
+  });
+  return session.retainedVersion;
+}
+
+async function persistCapturedManifest(context: RefBackendContext, tips: ReadonlyMap<string, string>): Promise<StateVersion> {
   const manifest = buildRefManifest(tips, await readObjectFormat(context));
   const tokenRef = context.readSource?.versionRef ?? "refs/arc/tmp/version";
   if (tips.get(tokenRef) === manifest.version) return manifest.version;
   await writeObjectTrees(context, manifest.trees);
   // A competing checkout may retain a newer token; this captured manifest remains a valid result.
   await updateStoreRefTransaction(context, [{ ref: tokenRef, next: manifest.version, expected: tips.get(tokenRef) ?? null }], {
-    cwd: context.checkoutRoot,
+    cwd: context.checkoutRoot, oneShot: true,
   });
   return manifest.version;
 }

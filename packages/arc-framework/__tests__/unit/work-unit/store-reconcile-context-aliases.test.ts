@@ -47,7 +47,36 @@ async function retireFormerName(harness: ReturnType<typeof createLifecycleHarnes
       content: writeLineageRecord({ schemaVersion: 2, origin: { name: owner.name, ...(owner.type === "work-item" && { uid: owner.uid }) },
         kind: "abandon", successors: [], incoming: [] }) },
   ], { verb: "abandon", lifecycleAction: "abandon" }));
+  return owner;
 }
+
+it("keeps both terminal alias targets in prose while refusing only the ambiguous origin", async () => {
+  const { harness, prepare } = await aliasFixture("Shared name: retired-alias\n");
+  await retireFormerName(harness, "retired-alias", "retired-first");
+  await retireFormerName(harness, "retired-alias", "retired-second");
+  const { context } = lifecycleSuccess(await prepare());
+
+  expect.soft(await context.queryDisposition?.({ origin: "retired-alias", dependentSlug: "current-unit" }))
+    .toEqual({ status: "ambiguous" });
+  expect.soft(await context.queryDisposition?.({ origin: "retired-first", dependentSlug: "current-unit" }))
+    .toEqual({ status: "unique", disposition: { kind: "abandoned" } });
+  expect(context.additionalReferenceTransitions).toEqual([
+    { subject: "retired-alias", outcome: { kind: "rename", targetSlug: "retired-first" } },
+    { subject: "retired-alias", outcome: { kind: "rename", targetSlug: "retired-second" } },
+  ]);
+});
+
+it("uses the exact terminal UID even when the supplied former name is ambiguous", async () => {
+  const { harness, prepare } = await aliasFixture("Shared name: retired-alias\n");
+  const owner = await retireFormerName(harness, "retired-alias", "retired-first");
+  await retireFormerName(harness, "retired-alias", "retired-second");
+  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a terminal work-item UID");
+  const { context } = lifecycleSuccess(await prepare());
+
+  expect(await context.queryDisposition?.({ origin: "retired-alias", dependentSlug: "current-unit",
+    reference: { name: SlugSchema.parse("retired-alias"), uid: owner.uid } }))
+    .toEqual({ status: "unique", disposition: { kind: "abandoned" } });
+});
 
 it("resolves the candidates absent from the index in one ordered batch", async () => {
   const { harness, store, lookup, prepare } = await aliasFixture("zeta-word indexed-unit alpha-word zeta-word\n");

@@ -91,7 +91,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -124,6 +124,14 @@ jobs:
         echo "CPUs: $(sysctl -n hw.ncpu), memory: $(( $(sysctl -n hw.memsize) / 1048576 )) MB"
         vm_stat
         top -l 1 -n 10 -o cpu -stats pid,command,cpu,mem
+    - name: Log VM load
+      if: ${{ runner.os == 'Linux' }}
+      shell: bash
+      run: |
+        uptime
+        echo "CPUs: $(nproc), memory: $(( $(awk '/^MemTotal:/ {print $2}' /proc/meminfo) / 1024 )) MB"
+        vmstat
+        ps -eo pid,comm,%cpu,%mem --sort=-%cpu | head -n 11
     - id: measure
       run: >-
         npm run test:file -- packages/arc-framework/__tests__/integration/store-ref-timing.test.ts

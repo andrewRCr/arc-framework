@@ -23,6 +23,7 @@ export interface StoreUserReferencePreparation {
 /** Acquire personal records and the current meta's session context without workspace or Git reads. */
 export async function createStoreUserReferencePrepareContext(input: {
   cwd: string; store: Store; identity: string; workUnit?: string;
+  revalidate?: boolean;
 }): Promise<StoreResult<StoreUserReferencePreparation>> {
   const identity = SlugSchema.parse(input.identity);
   const acquired = await acquireStoreUserReferenceAuthority(input.store);
@@ -52,8 +53,10 @@ export async function createStoreUserReferencePrepareContext(input: {
   }
   const qualified = await qualifyReferenceSurfaces(input.store, records, surfaces, acquired.result.transitions);
   if (qualified.status === "refused") return qualified;
-  const valid = await revalidateLifecycleRecords(input.store, records);
-  if (valid.status === "refused") return valid;
+  if (input.revalidate !== false) {
+    const valid = await revalidateLifecycleRecords(input.store, records);
+    if (valid.status === "refused") return valid;
+  }
   return { status: "ok", result: { authority: { status: "ready", ref: "store", remoteEvidence: "not-applicable", transitions: acquired.result.transitions },
     surfaces: qualified.result, preparedStore: { store: input.store, records, byPath } } };
 }

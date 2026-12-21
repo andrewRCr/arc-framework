@@ -4,6 +4,7 @@ import type { GitBatchReadScope } from "../../git/batch-reader.js";
 import type { GitExecOptions, GitExecInput, RawGitExec } from "../../git/exec.js";
 import { withGitVersionFloor } from "../../git/version-floor.js";
 import type { RefStorePorts } from "../ports.js";
+import type { StateVersion } from "../identity.js";
 import { createKindRegistry } from "../registry.js";
 import { parseProjectIdentity } from "./project-identity.js";
 import { validateRefAnchors } from "./anchor-registry.js";
@@ -12,6 +13,9 @@ import type { ObjectFormat } from "./manifest.js";
 import type { BatchObject, ListedTree } from "./batch-read.js";
 import type { LifecycleEvidence } from "./sync-lifecycle-evidence.js";
 import type { RefOperationScope } from "./operation-scope.js";
+import type { RefLookupCapture } from "./lookup-trees.js";
+import type { StoreResult } from "../refusal.js";
+import type { RefReadSessionMemo } from "./read-session-memo.js";
 
 /** Backend ports with a complete kind registry and failure-time executor checks. */
 export interface RefBackendContext extends RefStorePorts {
@@ -26,6 +30,20 @@ export interface RefBackendContext extends RefStorePorts {
   batchReader?: GitBatchReadScope;
   /** Readers and remembered lookups belong to this public operation. */
   operationScope?: RefOperationScope;
+  /** the read session and its namespace, with history exposed only to reads that need it */
+  readSession?: {
+    id: string;
+    tips: ReadonlyMap<string, string>;
+    tipsWithHistory: ReadonlyMap<string, string>;
+    memo: RefReadSessionMemo;
+    lookupCapture?: Promise<StoreResult<RefLookupCapture>>;
+    manifestVersion?: Promise<string>;
+    /** the keeper attempt, kept after success. computing the version for a pinned read is independent. */
+    retainedVersion?: Promise<StateVersion>;
+    manifests?: Map<string, Promise<ReadonlyMap<string, string> | null>>;
+  };
+  /** historical replay uses the session's reader and tips, with its own decoded values */
+  replayObjects?: true;
   /** Successful immutable evidence belongs to one repository-bound write or sync attempt. */
   writeEvidence?: { objects: Map<string, BatchObject>; trees: Map<string, ListedTree>; format?: ObjectFormat };
   /** Decoded quarters and raw reachability are local to the selected repository's sync operation. */
