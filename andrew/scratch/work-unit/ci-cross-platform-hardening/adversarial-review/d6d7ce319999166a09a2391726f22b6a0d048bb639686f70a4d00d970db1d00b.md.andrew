@@ -1,0 +1,50 @@
+findings:
+  - title: "Restricted-PATH tests turn process deadlines into ordinary assertion errors"
+    severity: critical
+    locus: "packages/arc-framework/__tests__/integration/restricted-git-path.test.ts:53 and :78"
+    evidence: "Both new cases call execa with a 10-second timeout and reject: false, then assert on the returned exit code. Neither case tests timeout behavior. The shared helper at packages/arc-framework/__tests__/helpers/execa-with-time-limit.ts:7 emits TestTimeLimitError at this boundary."
+    rationale: "A process deadline becomes an ordinary assertion failure, which the check can report as an unlisted portability regression. Both calls need the shared deadline handling."
+    fails: 3
+  - title: "First-list tests still write fake ARC executables outside the shared writer"
+    severity: critical
+    locus: "packages/arc-framework/__tests__/e2e/commit-msg.e2e.test.ts:121"
+    evidence: "The first list at 8a9a4f9808 includes this file and packages/arc-framework/__tests__/integration/commit-msg-shim.test.ts. Their local installers still write and chmod the fakes directly at :121–124 and :62–76, respectively. Their global installers already use writeFakeProgram."
+    rationale: "Criterion 7 also covers the repository-local fakes. The hook executes node_modules/.bin/arc directly. The shared writer emits that extensionless shell body, as demonstrated at packages/arc-framework/__tests__/helpers/delivery-position-suite.ts:397–402."
+    fails: 7
+  - title: "Negative worktree assertions can miss a retained registration under another path spelling"
+    severity: critical
+    locus: "packages/arc-framework/__tests__/e2e/teardown-stale-projection.e2e.test.ts:141 and :169"
+    evidence: "These assertions parse NUL porcelain but compare it with a lexical resolve of a path built under raw mkdtemp. The probe at review-probes/c/worktree-path.probe.mjs created a worktree through a directory alias, deleted the checkout, and found that Git still listed the registration under its physical path while the alias comparison passed. The sweep also left raw substring assertions in packages/arc-framework/__tests__/integration/errand-preservation-store-cli.test.ts:91 and :149, locus-release.test.ts:78, store-holder-reuse.test.ts:440, and teardown.test.ts:671, :767, :795 and :867."
+    rationale: "The directory can be gone while the registration survives. Capture the canonical checkout path while it exists, or derive it from its canonical parent, and compare it with parsed checkout paths."
+    fails: 8
+  - title: "Multi-root teardowns can still lose a prepared copy's removal failure"
+    severity: major
+    locus: "packages/arc-framework/__tests__/integration/user.test.ts:77–98"
+    evidence: "The file adds prepared copies to templateRoots and removes them with Promise.all, which exposes only the first rejection. packages/arc-framework/__tests__/e2e/errand-partial-push-recovery.e2e.test.ts:20–25 does the same for a prepared checkout and its remote. In packages/arc-framework/__tests__/e2e/teardown-stale-projection.e2e.test.ts:95–99, a rejection removing copied.root prevents the attempt to remove copied.parent."
+    rationale: "The sweep receives only retryable failures from removals that were attempted. Section 6 requires every root to be attempted and every removal failure to be reported, including a prepared copy that fails after another root."
+    fails: 1
+  - title: "A slow removal can push the prepared-copy sweep past its hook limit"
+    severity: major
+    locus: "packages/arc-framework/__tests__/helpers/temp-repo.ts:140–158"
+    evidence: "The sweep checks its 60-second deadline before each serial pass, then awaits each removal without a bound. The afterAll in packages/arc-framework/__tests__/helpers/removal-sweep.ts:9 times out after 90 seconds. The injected-clock probe at review-probes/c/removal-sweep-budget.probe.mjs shows a slow first removal delaying the second root until 95 seconds and being retried after the sweep budget. packages/arc-framework/src/lib/portability-check/rule.ts:115 and :149–157 excuses the resulting hook timeout."
+    rationale: "The hook can time out before it reports a removal failure. To preserve that evidence, the sweep's deadline needs to bound waiting on in-flight removals as well as retries. The probe establishes the failure path. Whether it occurred in the hosted landing run remains unverified."
+    fails: 1
+  - title: "Known-failure entries excuse generic exit-status assertions"
+    severity: critical
+    locus: "packages/arc-framework/portability-known-failures.json:36"
+    evidence: "Lines 36 and 38–42 use the same text, 'expected 1 to be +0 // Object.is equality', for multiple Windows Errand promotion cases. packages/arc-framework/__tests__/e2e/locus-errand-roundtrip.e2e.test.ts:164 and :181 use the same exit-zero assertion for distinct sequences within one listed case. The rule at packages/arc-framework/src/lib/portability-check/rule.ts:120–121 matches entry text as a message substring."
+    rationale: "The exit codes identify no failing operation. A different command returning 1 in the same case can match the entry and be excused. The assertion and entry need a stable diagnostic that identifies the failure being deferred."
+    fails: 12
+  - title: "The unreadability sweep misses the archive rebuild's Windows skip"
+    severity: major
+    locus: "packages/arc-framework/__tests__/integration/store/projection/archive-rebuild.test.ts:169–176"
+    evidence: "The case skips all Windows runs before exercising an archive directory made inaccessible with chmod mode 000. The helper at packages/arc-framework/__tests__/helpers/deny-read.ts:20–28 and :40–47 places a Windows directory ACL and can detect whether the running process reads through it."
+    rationale: "Sections 6 and 10 require sweeping Windows skips for unreadability. This case skips without checking whether the denial works on the hosted runner."
+    fails: "none. This falls under the unreadability and platform skip contract in specification sections 6 and 10."
+
+withstood:
+  - "packages/arc-framework/__tests__/integration/test-cost-ref.test.ts:70–89 obtains the checkout root with git rev-parse --show-toplevel, verifies it is registered during capture, and checks that the same root is gone afterward."
+  - "packages/arc-framework/__tests__/helpers/prepared-repository.ts:143–149 and :205–222 route both pointer rewrites through an in-place r+ open, truncate, write and close."
+  - "The converted Errand and delivery-position teardowns collect removal rejections. packages/arc-framework/__tests__/integration/portability-record.test.ts:118–150 checks that the second aggregate error reaches the record and remains red when only the first is listed."
+
+verdict: "Criteria 3, 7, 8 and 12 are unmet. Source exposes gaps in the removal behavior required by criterion 1. The hosted landing dispatch, timing jobs and quality gates were outside this pass."
