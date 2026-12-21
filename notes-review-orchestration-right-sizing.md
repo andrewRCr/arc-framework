@@ -2471,8 +2471,8 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
 - **The build order:** 5.1, 5.3, 5.4, 5.5 with 5.R, then 5.2. The rule of § Asks built after the facts they show holds in
   Phase 5 too: a bullet that names an ask is built as the fact the ask will show, and 5.2 shows it.
 - **Cut, already built:** 5.2.b's labels (#1564 labels a finding by its own number, and otherwise by the reviewer's
-  order, each mapped back by identity); 5.5's rule that a hosted failure blocks no accepted stop (Task 3.2.b), and that a
-  stop naming a held pass ends it (Task 3.3).
+  order, each mapped back by identity); 5.5's rules that a hosted failure blocks no accepted stop (Task 3.2.b) and that
+  a stop naming a held pass ends it (Task 3.3).
 - **Won't fix (the Owner, 2026-12-21).** A guard on withdrawing a cancel's mark by hand (V3's rest): contrived.
   Old attempts resubmitted once the source list is emptied are refused as invalid input (G3's rest): unusual, and
   the same request without them passes.
