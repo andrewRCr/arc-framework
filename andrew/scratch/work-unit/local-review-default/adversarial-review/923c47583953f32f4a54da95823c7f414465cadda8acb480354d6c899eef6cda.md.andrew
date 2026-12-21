@@ -1,0 +1,47 @@
+findings:
+  - title: "Task 3.2's minor-only case can miss the ceiling-decision path"
+    severity: major
+    locus: ".arc/active/current/tasks-local-review-default.md:220–227, Task 3.2, and success criterion 7 in the task list and spec"
+    evidence: >-
+      In packages/arc-framework/src/scripts/review-gate/runtime/fix-consequence.ts:9–15,40–45,
+      `projectFixConsequence` can return `next-pass` at the ceiling when a fix check is available.
+      With an adequate complete Errand pass and `full-final` retrigger, the probe in
+      review-probes/fold.mjs got `next-pass / complete-or-incremental` for a minor-only fix with
+      full verification and `ceiling-decision` for a minor-only fix with focused verification.
+      The existing unit cases in
+      packages/arc-framework/__tests__/unit/scripts/review-gate/runtime/fix-consequence.test.ts:63–65,84–91
+      cover the fix-check alternative. `projectProvisionalPassAssessment` in
+      packages/arc-framework/src/scripts/review-gate/runtime/provisional-pass-assessment.ts:146–154
+      produces `cap-exhausted` only for `ceiling-decision`.
+      The new case specifies severity and pass count but leaves the coverage and verification conditions
+      open. Criterion 7 in the task list and spec still names only the material-fix case.
+    rationale: >-
+      A test using the full-verification fixture can pass with an implementation that suppresses
+      `next-pass` only and still reports `cap-exhausted` for a focused minor-only fix. Require a
+      review-on control that yields `ceiling-decision`, and require `review-off` with no stop reason
+      with review off. Carry that case into criterion 7.
+    fails: "Closure, propagation and completeness. The new scenario can miss the ceiling decision it was added to cover."
+
+withstood:
+  - >-
+    Task 2.1 and spec D3 preserve the base's order between review off and Owner acceptance.
+    The checkout probe returned `no-op` and a null version-1 terminus with an empty list.
+    The named right-sizing branch at 35191d13f0 excludes a head-bound stop from that early
+    `no-op` and also edits `validateConfiguredAttempts`, as the notes say.
+  - >-
+    Task 4.2's author-review and reservation cases exercise distinct precedence decisions.
+    The procedure issued `run-self-review` while the author review was pending and selected
+    `local-prepare` after it settled under the live default. Applying the saved hosted-first list
+    produced the ordered plan reservation and exact member target, while advanced-boundary replay
+    emitted a null target.
+  - >-
+    Task 3.3 now requires the response stop before and after approval and release after performance.
+    The source probes kept the stop with approval alone or mismatched settlement and released it
+    when performed evidence matched the exact disposition set.
+  - >-
+    The source references added to Tasks 3.1.b, 4.1 and 4.2 identify the relevant boundaries.
+    `readUnreservedObligation` returned settled on the advanced locus, the native pass-judgment
+    resolver is invoked before replay, and both `PrePublicationComposition` and `emitFailure`
+    restrict the codes passed through.
+
+verdict: "Pass 2's approved edits are present, with one verification defect remaining in Task 3.2's Errand ceiling case. Fold scope, runner independent, no session files loaded."
