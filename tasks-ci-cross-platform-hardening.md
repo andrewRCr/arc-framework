@@ -565,12 +565,13 @@ hook at its time limit.
 - _Goal:_ The landing run's ID, head, check summary and Task 5.7.b's reading of every prepared-copy hook show the exit
   criterion met at the branch's head, where verification reads Success Criterion 1.
 
-- _Note:_ Every later commit moves the head, the review copy that verification adds and integration removes included,
-  so the head that merges takes one more run, read as `notes-ci-cross-platform-hardening.md` § Landing run says.
-
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Landing run and § Phase 5 audit
 
-    - The phase report names the run as Phase 5's platform feedback, in place of the named-file dispatch.
+- _Outcome:_ Run `50818514287`, attempt 1, at the branch's head `b1c5d5355a` meets the exit criterion. The check is
+  green, with 238 failures excused by the list, 289 time-limit cases and nothing red, and both timing jobs pass. No
+  entry names a shared fix and no prepared-copy removal failed. The one hook limit in its 23 records is
+  `markdown-file-lint`'s `beforeAll`, which makes no prepared copy. The run stands in for Phase 5's named-file platform
+  dispatch. The head that merges takes one more run, since every later commit moves it.
 
 ## **Phase 6:** Verification
 
