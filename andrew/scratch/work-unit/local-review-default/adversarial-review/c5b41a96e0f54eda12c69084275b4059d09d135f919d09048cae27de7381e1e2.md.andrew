@@ -1,0 +1,87 @@
+findings:
+  - title: Repairing local ancestry lookup can leave prepare blocked on the same pull request
+    severity: major
+    locus: ".arc/active/current/spec-local-review-default.md:437 and .arc/active/current/tasks-local-review-default.md:280"
+    evidence: >-
+      `packages/arc-framework/src/scripts/review-gate/hosts/github/change-request.ts:55` runs the ancestry
+      check locally. In the same review-gate directory, `change-request.ts:238` and `:250` send an open pull
+      request at another head through that check and return `ambiguous` even when ancestry is established.
+      `runtime/local-correction-context.ts:37` rejects it. The probe in `review-probes/recovery.out`
+      held the request, refs and pull request fixed at the Git and `gh` boundary. A failing merge-base yielded
+      `blocked / host-failure`. Fixing only merge-base yielded `ambiguous` with `headPublished: true`.
+      Prepare's target resolved after the host reported the exact head.
+    rationale: >-
+      Criterion 9 promises admission once the failure is repaired, including the local Git case. Task 4.1 can prove
+      that assertion on the host-error case alone. The local Git case needs the next exact-head recovery condition
+      stated and exercised while preserving the refusal when the host still reports the earlier head.
+    fails: "Closure and new failure. The new successful-retry assertion omits a stop on an explicitly covered route."
+
+  - title: The private-member tests can pass without exercising recovery from the refusal
+    severity: major
+    locus: ".arc/active/current/tasks-local-review-default.md:303 and .arc/active/current/spec-local-review-default.md:430"
+    evidence: >-
+      Task 4.2 loses its shared retry instruction and still permits separate already-configured fixtures, explicitly
+      requiring a fresh member for the off value. Under `packages/arc-framework/src/scripts/review-gate/`,
+      `policy/pre-publication-request.ts:576` reads the Candidate before targets and
+      `policy/pre-publication-delivery-targets.ts:93` validates the private member trees.
+      The disposable Git probe in `review-probes/candidate.out` committed only the source-list change.
+      The old Candidate required an applicability decision, and `compareGitNormalizedDeliveryTrees` found the config
+      path mismatched against the previously prepared member. It matched once the member included that commit.
+    rationale: >-
+      The tests can prove both settings on fresh fixtures without proving that the advised setting change lets the
+      refused delivery proceed. Re-entry needs Candidate recovery and private member preparation from the changed tree.
+      `.arc/system/rules/DEV-RULES.PROJECT.md:185` requires a successful continuation check from a material refusal.
+    fails: "Propagation and completeness, and new failure. Removing the shared test rule leaves this refusal without a recovery check."
+
+  - title: The companion inventory still describes the old Candidate and upgrade continuations
+    severity: major
+    locus: ".arc/active/current/notes-local-review-default.md:315, :320 and :355, imported by Task 3.3"
+    evidence: >-
+      The inventory goes from switching the setting and cancelling directly to Candidate readiness.
+      The Git probe in `review-probes/candidate.out` found that the config-only commit first required
+      `arc candidate applicability resolve`. The inventory also lists the pre-upgrade pending pass
+      and says it can be attested at its admission head, but omits the replay. Under
+      `packages/arc-framework/src/scripts/review-gate/`, `runtime/local-attest-command.ts:455` compares the
+      runtime identity, and `replayReadyLocalAdmission` in `runtime/local-prepare.ts:400` refreshes it
+      for the same operation. `local-prepare-member.test.ts:1465` exercises that refresh.
+    rationale: >-
+      Task 3.3 and the spec carry the corrected paths. A reader following the imported inventory can still run
+      pre-publication with the old Candidate or submit the pre-upgrade prepare result directly to attest.
+      Point the inventory at the corrected continuations.
+    fails: "Closure and propagation and completeness. The required-read companion retains both superseded recovery sequences."
+
+  - title: D4 states the origin requirement for a saved readiness replay
+    severity: minor
+    locus: ".arc/active/current/spec-local-review-default.md:172"
+    evidence: >-
+      `resolveTarget` checks the origin in
+      `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-composition.ts:805`.
+      `handleReviewPrePublication` in `packages/arc-framework/src/handlers/review.ts:3930` can return from
+      `readAdvancedPrePublicationReentry` before invoking composition at line 3970. Candidate base lookup
+      can use the local base branch in `packages/arc-framework/src/lib/work-unit/git-candidate-subject.ts:88`.
+      The replay probe in `review-probes/recovery.out` returned `candidate-publish-ready` with `target: null`
+      from matching Candidate and readiness records without a repository-coordinate read, as Task 2.1 expects.
+    rationale: >-
+      The origin requirement holds when composing a target. Qualifying it there keeps the claim consistent with
+      the plan's distinction between replay and recomposition.
+    fails: "Behavioral grounding. The edited command-level statement is broader than the source path it describes."
+
+withstood:
+  - >-
+    Tasks 2.2 and 4.1 remove the prepare replay command. A probe of the shipped handler emitted
+    `invalid-input` with no remedy for a typed error, `corrupt-state` for `LocalPrepareCommandError`, and
+    `unexpected-failure` for the bare lookup error. Task 2.2 re-enters the owning policy step at the current head.
+  - >-
+    The approved removal of racing-prepare cases and the shared Test discipline section reached both the task list
+    and the active inventory. Task 1.1.b's intentional-list category covers the explicit `[codex-pr]` fixture in
+    `store-publication-selection.test.ts:44`.
+  - >-
+    The isolation merge is an ancestor of the reviewed commit. ADR-045 and the attest disclosure check support
+    retiring Task 5.4. The disclosure probe distinguished caller-directed author notes from notes found by the
+    evaluator or loaded by its harness. The latter two remained independently recordable.
+  - >-
+    The standard-lane skip diagnostic matches the shipped schema, and the setup test covers the same two choices
+    in the package and installed copies. The shipped `merge.lock: none` default coexists with the project's
+    explicit `merge.lock: draft`.
+
+verdict: "Round 1's fixes are only partly propagated, and the changes leave defects in recovery and verification. Scope fold. Runner separation-failure because the supplied reviewed notes at lines 490–497 and the settled notes at lines 292–300 contain author conclusions and self-verification. No session files were loaded."
