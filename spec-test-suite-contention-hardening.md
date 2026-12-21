@@ -304,11 +304,12 @@ rules' tests.
   Runners line and `/.arc/system/rules/DEV-RULES.PROJECT.md` § Test execution, which say the nightly runs Windows and
   macOS, state the Linux leg and that it sets no conclusion.
 - **The first Linux durations.** Once the leg is on the branch, a session dispatches `full-portability.yml` at the
-  branch head (`gh workflow run full-portability.yml --ref <branch>`) on separate days, as many as the nights-read
-  setting, any time after about 5 pm CT once `gh run list` shows no other run in progress or queued. The interim form
-  keeps today's values, so these runs measure what `main`'s nightlies measure. They are not nights (§ 6): the derivation
-  reads them by run ID, and the nightly reads of `portability-verdict.ts` (`nightlies` in
-  `src/scripts/portability-verdict.ts`) list only `main`'s runs.
+  branch head (`gh workflow run full-portability.yml --ref <branch>`) four times (A1), on separate days, any time after
+  about 5 pm CT once `gh run list` shows no other run in progress or queued. The count does not follow the nights-read
+  setting: once the leg is on `main`, every nightly adds Linux samples, and a later derivation raises any class or
+  factor they need (§ 8.2). The interim form keeps today's values, so these runs measure what `main`'s nightlies
+  measure. They are not nights (§ 6): the derivation reads them by run ID, and the nightly reads of
+  `portability-verdict.ts` (`nightlies` in `src/scripts/portability-verdict.ts`) list only `main`'s runs.
 
 ### 6. What the derivation reads
 
@@ -741,4 +742,5 @@ the Linux leg's shard count.
 
 ## Amendments
 
-None.
+- **A1** — 2026-12-21 — design: four branch-head runs give the first Linux samples, whatever the nights-read setting.
+  _Supersedes:_ § 5 ¶6. _Trigger:_ 4.1 door. _Work:_ none. _Revalidated:_ pending → 5.6.
