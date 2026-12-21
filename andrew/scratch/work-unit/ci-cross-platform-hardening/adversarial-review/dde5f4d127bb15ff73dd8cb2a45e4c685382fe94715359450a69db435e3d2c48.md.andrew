@@ -1,0 +1,57 @@
+findings:
+  - title: Earlier attempts ignore duplicate listed test names
+    severity: critical
+    locus: packages/arc-framework/src/lib/portability-check/rule.ts:185
+    evidence: 'The rule checks errors from every attempt and restricts duplicate-name evidence to the last attempt. The test at packages/arc-framework/__tests__/unit/lib/portability-check/rule.test.ts:191 explicitly expects that restriction. The offline probe returned green with both failures covered in the superseded record.'
+    rationale: 'Specification § 4 rejects two collected tests sharing a listed name in any one record. If a second test shares a listed name and matches its text, a rerun that collects only one test can leave the earlier failure excused under an ambiguous identity.'
+    fails: '4'
+
+  - title: Generic exit-code assertions excuse different failures of the same test
+    severity: critical
+    locus: packages/arc-framework/portability-known-failures.json:16
+    evidence: 'The commit-msg entries at lines 16 and 19–21 use the same text, expected 1 to be +0 // Object.is equality. The tests in packages/arc-framework/__tests__/e2e/commit-msg.e2e.test.ts:189, :213, :247 and :259 assert the exit code before inspecting output. The check matches text by substring at packages/arc-framework/src/lib/portability-check/rule.ts:120.'
+    rationale: 'Any failure returning exit code 1 hits the same assertion and is excused regardless of the command’s diagnostic. The equality message cannot distinguish the recorded failure from a regression in the same command.'
+    fails: '12'
+
+  - title: A rerun started during history can leave a stale verdict
+    severity: critical
+    locus: packages/arc-framework/src/scripts/portability-check.ts:50
+    evidence: 'packages/arc-framework/src/lib/portability-check/gather.ts:103 confirms the current attempt before portabilityCheck starts reading history. packages/arc-framework/src/lib/portability-check/history.ts:114 subsequently rechecks only predecessor IDs. An offline replay probe started attempt 2 during listing. The first call returned cleanup-only red with three passes, or green if the older case had failed. A fresh call found the new attempt’s unlisted failure.'
+    rationale: 'During a manual replay, the check can order cleanup for a rerun night or report green while the new attempt has an unlisted failure. Specification § 4 requires checking the current attempt after the other reads and taking a fresh snapshot if it changed.'
+    fails: '4, 10'
+
+  - title: History failures can omit the affected predecessor from the first line
+    severity: critical
+    locus: packages/arc-framework/src/lib/portability-check/history.ts:65
+    evidence: 'The budget error escapes listNightlies and readPredecessor without a listing or run ID and reaches the generic catch at line 137. packages/arc-framework/src/lib/portability-check/summary.ts:201 preserves embedded newlines when joining reasons. In the offline probe, a timeout downloading the older archive produced only history read outran its budget. With two multiline read errors, the second predecessor’s ID fell onto the next line.'
+    rationale: 'The first line can say history was skipped without identifying the failed operation or every unavailable predecessor. The verdict can stay green while the headline preserves those details.'
+    fails: '11'
+
+  - title: The listed commit-msg suite still writes a local fake directly
+    severity: critical
+    locus: packages/arc-framework/__tests__/e2e/commit-msg.e2e.test.ts:121
+    evidence: 'The first list at 8a9a4f9808 contains commit-msg.e2e.test.ts at lines 32–38, and the final list still contains it at packages/arc-framework/portability-known-failures.json:16. The suite writes its local fake with writeFile and chmod and uses it at line 242. Its global fake at line 130 uses packages/arc-framework/__tests__/helpers/fake-program.ts:14, which also creates the extensionless file expected by the local hook at .arc/system/.internal/githooks/commit-msg:28.'
+    rationale: 'The local fixture bypasses the shared writer even though that writer can supply the exact extensionless path the hook exercises.'
+    fails: '7'
+
+  - title: The summary collapses distinct post-timeout diagnostics with the same first line
+    severity: major
+    locus: packages/arc-framework/src/lib/portability-check/summary.ts:115
+    evidence: 'maskMessage discards all but the first line before formatLaterErrors uses it as the group key at line 136. The offline probe supplied two later errors with the same cleanup headline and different second lines. One named an arc-prepared-copy removal and the other named Git configuration. The summary produced one group and displayed neither diagnostic.'
+    rationale: 'Specification § 4 groups later errors by their masked messages and preserves temporary directory stems. Section 8 relies on those groups to tell which failures came from the time limit. A shared headline can hide the diagnostic that distinguishes one failure from another.'
+    fails: '4'
+
+  - title: The check reports a test gone even when an earlier record names it
+    severity: major
+    locus: packages/arc-framework/src/lib/portability-check/rule.ts:165
+    evidence: 'The rule records entry status only for the shard’s last attempt and interprets absence from the status map as gone at line 169. The test at packages/arc-framework/__tests__/unit/lib/portability-check/rule.test.ts:255 explicitly expects gone even though the earlier record contains a covered failure for that entry. An offline probe reproduced this status in an otherwise green run.'
+    rationale: 'Specification § 4 reserves gone for a test that no record on the platform names. The rerun may simply have missed collection of a test whose earlier attempt still needed its entry.'
+    fails: '4'
+
+withstood:
+  - 'The writer integration source covers passing tasks with a failed lease release, multiple failures during execution and cleanup, and a nested controller that never receives the destination or writes a record. The rule test makes the lease release failure red beside a listed failure.'
+  - 'Both workflows wire the check after their shard jobs, and the measurement check stays outside ci_ok. The contract tests pin that wiring and continue-on-error on the shard step. The project rule and ADR state the amended nightly conclusion.'
+  - 'An offline check confirmed the committed list is sorted and has no duplicate keys. All 268 per-file entries and nine capture entries have text. The unit test explicitly refuses a per-file entry without text.'
+  - 'The constructed history tests cover cleanup-only red, cleanup entries beside a current red, and unavailable, rerun, or changed predecessors that leave the current verdict in place.'
+
+verdict: 'Andrew, scope A does not fulfil the specification. The findings are grounded in source and offline probes. Vitest dependencies were absent, and the hosted landing run and quality gates in criteria 1 and 13 were outside this pass.'
