@@ -1,0 +1,166 @@
+findings:
+  - title: Earlier attempts ignore duplicate listed test names
+    severity: critical
+    locus: "Scope A · packages/arc-framework/src/lib/portability-check/rule.ts:185"
+    evidence: "recordShard checks for duplicate listed names only when lastAttempt is true. The test at packages/arc-framework/__tests__/unit/lib/portability-check/rule.test.ts:191 expects that restriction. The seam probe reproduced a green verdict with two covered failures sharing a name in a superseded record."
+    rationale: "Specification § 4 requires a red item when two collected tests share a listed name in any one record. A rerun that collects only one test can leave earlier failures excused under an ambiguous identity."
+    fails: "4"
+
+  - title: Generic exit-code assertions excuse different failures of the same test
+    severity: critical
+    locus: "Scope A · packages/arc-framework/portability-known-failures.json:16"
+    evidence: "Lines 16 and 19–21 list the same bare exit-status assertion. The commit-msg tests assert exit zero before inspecting output at packages/arc-framework/__tests__/e2e/commit-msg.e2e.test.ts:189, :213, :247 and :259."
+    rationale: "Any different failure returning exit code 1 in one of these cases produces the same assertion and reads green. The entries need diagnostics that identify the failures being deferred."
+    fails: "12"
+
+  - title: A rerun started during history can leave a stale verdict
+    severity: critical
+    locus: "Scope A · packages/arc-framework/src/scripts/portability-check.ts:50"
+    evidence: "gatherPortability confirms the current attempt at packages/arc-framework/src/lib/portability-check/gather.ts:108. The entry point then reads nightly history, whose final checks at packages/arc-framework/src/lib/portability-check/history.ts:114 reread only predecessors."
+    rationale: "A rerun started during the history read can leave a new unlisted failure out of a green replay or produce cleanup red for a rerun night. Section 4 requires checking the current attempt after the other reads and retrying if it changed."
+    fails: "4, 10"
+
+  - title: History failures can omit the affected predecessor from the first line
+    severity: critical
+    locus: "Scope A · packages/arc-framework/src/lib/portability-check/history.ts:65"
+    evidence: "The budget exception escapes listNightlies and readPredecessor without identifying the listing or run. Line 137 retains only its message. At packages/arc-framework/src/lib/portability-check/summary.ts:201, raw multiline reasons can push a second predecessor's ID below the first line."
+    rationale: "The first line needs to identify the failed listing or each predecessor whose evidence could not be read."
+    fails: "11"
+
+  - title: The listed commit-msg suite still writes a local fake directly
+    severity: critical
+    locus: "Scope A · packages/arc-framework/__tests__/e2e/commit-msg.e2e.test.ts:121"
+    evidence: "The first list at 8a9a4f9808 includes this file. installFakeArc writes and chmods the local fake used at line 242. The global installer uses writeFakeProgram at line 130."
+    rationale: "The local fixture bypasses the shared writer, which also emits the extensionless script the hook opens."
+    fails: "7"
+
+  - title: The summary collapses distinct post-timeout diagnostics with the same first line
+    severity: major
+    locus: "Scope A · packages/arc-framework/src/lib/portability-check/summary.ts:115"
+    evidence: "maskMessage drops every line after the first. formatLaterErrors groups by that shortened message. The seam probe supplied two errors with the same headline and different diagnostics, including a prepared-copy removal. Both diagnostics disappeared into one group."
+    rationale: "Section 4 groups by masked message and preserves temporary-directory stems. The grouping can erase the information needed to identify a failed prepared-copy removal."
+    fails: "4"
+
+  - title: The check reports a test gone even when an earlier record names it
+    severity: major
+    locus: "Scope A · packages/arc-framework/src/lib/portability-check/rule.ts:165"
+    evidence: "recordTask records statuses only for the last attempt, and entryResult maps absence from that map to gone. The test at packages/arc-framework/__tests__/unit/lib/portability-check/rule.test.ts:255 expects this even when a superseded record contains a covered failure for the entry."
+    rationale: "Section 4 reserves gone for a case that no record on that platform names. A rerun can omit a case whose earlier failure still needs its entry."
+    fails: "4"
+
+  - title: The race barrier hides a worker failure behind a later timeout
+    severity: critical
+    locus: "Scope B · packages/arc-framework/__tests__/e2e/true-race.ts:88"
+    evidence: "runRound waits for the barrier at line 105 before reading worker results. An early exit marks its slot done. If another worker never arrives, line 181 throws TestTimeLimitError and line 116 discards the settled results. The caller checks exits only after runRound returns at packages/arc-framework/__tests__/e2e/state-ref-race.e2e.test.ts:97."
+    rationale: "A worker can fail before the deadline while the only error reaching the record is the later, excused barrier timeout."
+    fails: "3, 4"
+
+  - title: The ref writer holds a malformed report until its process deadline
+    severity: critical
+    locus: "Scope B · packages/arc-framework/__tests__/helpers/store/ref-process.ts:25"
+    evidence: "The line handler saves parseFailure without rejecting readiness or result. Both promises can wait until exit or the 60-second helper deadline. packages/arc-framework/__tests__/integration/store-ref-processes.test.ts:66 awaits writer readiness and a lifecycle result in a 30-second case."
+    rationale: "An already observed protocol failure can reach the caller only after Vitest records an excused timeout. The affected promises need to settle on the first malformed report."
+    fails: "3, 4"
+
+  - title: Some fixture subprocess deadlines still lose their error type
+    severity: critical
+    locus: "Scope B · packages/arc-framework/__tests__/helpers/gate-qualification/child.ts:23"
+    evidence: "query uses a 15-second Execa timeout and maps failure to a plain Error. Line 82 records it as a telemetry string. packages/arc-framework/__tests__/helpers/hook-manager-tools.ts:77 catches every version-probe error and returns false, triggering the rebuild at line 61. The restricted-PATH sites are confirmed in the Scope C finding."
+    rationale: "The provider timeout loses its type. The version-probe timeout can disappear entirely if the rebuild succeeds."
+    fails: "3"
+
+  - title: A clean projection-writer close can leave readiness pending forever
+    severity: major
+    locus: "Scope B · packages/arc-framework/__tests__/helpers/store/projection-process.ts:41"
+    evidence: "A clean acknowledged close clears the timer and resolves even if announced is false, leaving ready pending. The child fixture at packages/arc-framework/__tests__/integration/helpers/store-process-time-limits.test.ts:63 sends an acknowledgment without readiness. Its test at line 84 awaits only close."
+    rationale: "The child has exited. A caller still awaiting readiness needs the exit-before-readiness error."
+    fails: "3"
+
+  - title: Separate shell deadline paths lack the required early-exit proof
+    severity: major
+    locus: "Scope B · packages/arc-framework/__tests__/integration/helpers/e2e-process-time-limits.test.ts:82"
+    evidence: "The inherited-output tests exercise runArcNoTty and runArcWithStdin. Windows anchors and BSD pseudo-terminals use a separate launcher at packages/arc-framework/__tests__/e2e/helpers.ts:126. The separate runShell deadline at packages/arc-framework/__tests__/e2e/release-commit.e2e.test.ts:110 has a blocked-shell test at line 399."
+    rationale: "Task 1.2 requires each output-reading implementation to prove that an early exit preserves its status and partial output when a descendant holds the pipes open."
+    fails: "3"
+
+  - title: Restricted-PATH tests turn process deadlines into ordinary assertion errors
+    severity: critical
+    locus: "Scope C · packages/arc-framework/__tests__/integration/restricted-git-path.test.ts:53, :78"
+    evidence: "Both calls use raw Execa with reject false and a 10-second timeout. The program loop converts the result into a string in failures, and the push asserts on the exit code. Scope B identifies these same calls."
+    rationale: "An elapsed process limit reaches the record as an ordinary assertion, which the check can report as an unlisted regression."
+    fails: "3"
+
+  - title: First-list tests still write fake ARC executables outside the shared writer
+    severity: critical
+    locus: "Scope C · packages/arc-framework/__tests__/integration/commit-msg-shim.test.ts:62"
+    evidence: "The first list at 8a9a4f9808 includes this file. Its local installers write and chmod shell fakes directly at lines 62–76. Its global installer uses the shared writer. The Scope A commit-msg finding covers the same omission in a separate file."
+    rationale: "The shared writer can supply the extensionless names these local fixtures need. Both installers still bypass it."
+    fails: "7"
+
+  - title: Negative worktree assertions can miss a retained registration under another path spelling
+    severity: critical
+    locus: "Scope C · packages/arc-framework/__tests__/e2e/teardown-stale-projection.e2e.test.ts:141, :169"
+    evidence: "The tests use a raw mkdtemp parent and compare lexical resolve on both sides after deletion. packages/arc-framework/__tests__/helpers/resolved-worktree-paths.ts:6 also uses lexical resolve. The seam probe deleted a checkout created through a directory alias and reproduced a passing negative assertion with the registration still present under its physical path."
+    rationale: "Capture the canonical checkout path while it exists, or derive it from the canonical parent, so deleting the directory alone cannot satisfy the assertion."
+    fails: "8"
+
+  - title: Multi-root teardowns can still lose a prepared copy's removal failure
+    severity: major
+    locus: "Scope C · packages/arc-framework/__tests__/integration/user.test.ts:77"
+    evidence: "Prepared copies enter templateRoots at lines 78–85 and line 97 removes them with Promise.all. packages/arc-framework/__tests__/e2e/errand-partial-push-recovery.e2e.test.ts:20 does the same for a prepared checkout and its remote. packages/arc-framework/__tests__/e2e/teardown-stale-projection.e2e.test.ts:245 assigns the prepared root and sibling parent to sequential cleanup at lines 95–99."
+    rationale: "Promise.all exposes only the first rejection. Sequential cleanup stops at the first rejection. The deferred sweep sees only retryable failures it receives, while § 6 requires attempting every removal and reporting every failure."
+    fails: "1, for the removal evidence required by § 6"
+
+  - title: A slow removal can push the prepared-copy sweep past its hook limit
+    severity: major
+    locus: "Scope C · packages/arc-framework/__tests__/helpers/temp-repo.ts:140"
+    evidence: "The sweep samples its 60-second budget before a pass and then awaits each removal serially without bounding the wait. packages/arc-framework/__tests__/helpers/removal-sweep.ts:9 sets a 90-second hook limit. With an injected 95-second first removal, the seam probe observed the second root waiting until 95 seconds and the first root being retried past the budget."
+    rationale: "A slow removal can use the hook's remaining time before it reports any removal failures. The check excuses a first hook timeout."
+    fails: "1, for the removal behavior required by § 6"
+
+  - title: Known-failure entries excuse generic exit-status assertions
+    severity: critical
+    locus: "Scope C · packages/arc-framework/portability-known-failures.json:36"
+    evidence: "Lines 36 and 38–42 use the same bare exit equality text for several Errand promotion cases. At packages/arc-framework/__tests__/e2e/locus-errand-roundtrip.e2e.test.ts:164 and :181, distinct CLI sequences in one listed case can generate that assertion."
+    rationale: "A different command returning 1 can match the entry and be excused. The recorded text needs to identify what failed."
+    fails: "12"
+
+  - title: The unreadability sweep misses the archive rebuild's Windows skip
+    severity: major
+    locus: "Scope C · packages/arc-framework/__tests__/integration/store/projection/archive-rebuild.test.ts:169"
+    evidence: "The case skips every Windows run before testing a directory made inaccessible with chmod 000. packages/arc-framework/__tests__/helpers/deny-read.ts:20 can apply a Windows directory ACL and check whether it denies access."
+    rationale: "Sections 6 and 10 require sweeping Windows skips for unreadability and allow a named skip only when denial also fails on the hosted runner."
+    fails: "none. This is a gap in the specification's Windows unreadability and skip contract."
+
+  - title: The script helper emits an unhandled error when a child exits before reading stdin
+    severity: major
+    locus: "Seam · packages/arc-framework/__tests__/helpers/run-script.ts:90"
+    evidence: "runScript writes caller-provided input without listening for stdin errors. The seam probe observed the expected exit 7 and stderr alongside an uncaught EPIPE. The analogous launcher at packages/arc-framework/__tests__/e2e/helpers.ts:471 handles this case."
+    rationale: "Vitest can record the pipe error as an unhandled runner error even though the caller received the child's exit. The check treats that extra run error as red."
+    fails: "3, 4"
+
+  - title: The writer can drop a timeout name that the rule needs
+    severity: major
+    locus: "Seam · packages/arc-framework/src/lib/portability-record.ts:120"
+    evidence: "recordError discards causes after the first 16. The check at packages/arc-framework/src/lib/portability-check/rule.ts:114 can only search retained causes. The seam probe passed a TestTimeLimitError beneath 17 wrappers through the writer and received a red verdict."
+    rationale: "Sections 3 and 4 require retaining the cause chain and recognizing the named timeout anywhere in it. The writer already detects cycles independently of the cutoff."
+    fails: "4"
+
+  - title: One unreadable archive aborts the completed run's verdict and summary
+    severity: major
+    locus: "Seam · packages/arc-framework/src/lib/portability-check/records.ts:101"
+    evidence: "All available archives are downloaded in one call. packages/arc-framework/src/scripts/portability-verdict.ts:241 uses a single extraction command and lets archive read errors escape other than ENOENT. The seam probe reproduced exit 2 with no job summary through packages/arc-framework/src/scripts/portability-check.ts:67."
+    rationale: "One unreadable shard archive can suppress its red item and every finding from healthy shards. Section 4 requires an unreadable record to be reported in the verdict."
+    fails: "4, 11"
+
+withstood:
+  - "The scope lists partition all 275 changed file entries exactly once, including the renamed test under its destination. All three scopes supplied a report. Coverage is verified at the file-assignment level."
+  - "The workflows set the destination the runner consumes and archive full-portability-record.json under the name pattern the check accepts. The check reads that member by name, skips timing archives, and stays outside ci_ok on the measurement path. The contract tests pin the check jobs and shard continue-on-error."
+  - "The writer integration source covers task, suite, file, unhandled, runner, close and thrown errors, a passing test with a failed lease release, and a nested run without its own record. The rule tests reject the lease release error beside a listed failure."
+  - "Direct and .resolves-wrapped time-limit errors preserve the named class through the ordinary recording path. The anchored-sequence test explicitly requests the timeout result it asserts on."
+  - "The committed list has 268 per-file entries and nine capture entries. Its file paths exist and its keys are sorted and unique. The unit test rejects per-file entries without text. The writer and rule use the same package-relative file, task kind and space-joined name format."
+  - "The converted aggregate teardown has a writer-to-rule proof for a distinct second removal error. The hidden Git pointer rewrites open the file in place. test-cost-ref proves that the checkout root is registered during capture and compares that same root after teardown."
+  - "The constructed history cases cover cleanup-only red, mixed red, and unavailable, changed or rerun predecessors. The project rule and ADR record the amended D9 nightly conclusion."
+  - "Scope C's additional raw-listing examples in errand-preservation-store-cli, locus-release, store-holder-reuse and integration/teardown predate the specification's 5e2698accd sweep baseline. Their inclusion in the required sweep remains unconfirmed. The criterion 8 finding rests on the expressly named teardown-stale-projection cases."
+
+verdict: "Andrew, the change does not fulfil the source-level gate for integration. The exact-head landing run, its timing jobs and the quality gates were outside this pass. The clone lacked dependencies for committed Vitest checks."
