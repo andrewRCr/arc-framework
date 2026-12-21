@@ -2474,6 +2474,10 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   tests, the tests of its changed modules, those importing its changed fixtures and the reruns owed, 298 in all, sent as
   three dispatches in turn. The planner has recorded times for few of them and would put them all in one shard. Eleven
   more import a changed fixture only and already fail on `main`'s Windows nightly (`50769072205`): left to it.
+- **Windows and macOS runs start after 5 pm CT until Wednesday night, 2026-12-23** (the Owner, 2026-12-21, 2:00 pm CT, to
+  project-manager.ARC: "yes, I agree with your proposal here overall"). It covers a phase's selection; a run of one or
+  two files is fine at any time. The first of the three (`50877732282`, 74 files) was already running. The other two
+  start this evening, after `test-suite-contention-hardening`'s.
 
 #### Phase 5's entry re-check (2026-12-21)
 
@@ -2511,6 +2515,13 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   code on top of this unit's text.
 - **Task 5.R under the pre-release rule:** no code of its own, so nothing to cut; it stays as three tests over seeded
   records in 5.5's commit, and criterion 29 rests on them.
+
+- **Task 5.3 is built in four parts.** Promoting an Errand whose pull request is open or awaiting its merge (5.3.c's
+  pull-request bullets) shares no file with Task 5.1 and builds beside it. The rest follow 5.1 in turn: 5.3.b, 5.3.a, then
+  5.3.c's review side: whose looks count after a promotion, growth after a fix is recorded, and fixes not yet made.
+- **Who closes a promoted Errand's pull request.** The command never does: it stops before writing anything with the
+  close command and its own retry, and the session closes it, as reopening and deactivating a unit already do. Set
+  aside: a host write inside the promotion, which would add a half-done state to recover from.
 
 #### A2 — the landing asks show no disclosure line (2026-12-18)
 
