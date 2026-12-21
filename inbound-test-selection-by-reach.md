@@ -22,3 +22,24 @@
   the pull request's wall time, since the integration and end-to-end tiers run whole beside it at about 12 minutes.
 - _Evidence:_ `~/dev/agents/arc-framework/runs/shared/reach-selection-2026-12-21/`.
 - _Captured during:_ `project-manager.ARC`, the Owner's question on CI time and selection, 2026-12-21.
+
+### `[ ]` **Guard the store selection's breadth, which nothing has checked since it landed**
+
+- _Shapes:_ `"Selection precision" in the draft; adds a success signal and a guard to 605f07bf`
+- _Created:_ `2026-12-21`
+- _Id:_ `f25f91e2`
+
+- _Observation:_ `605f07bf` reads as a regression since October, and it isn't one. Replayed against each period's own
+  code, the merges that touch CLI source selected nearly every store suite 66% of the time from 10-28 to 11-06, 70% to
+  11-30, 69% to 12-11 and 90% (35 of 39) since. The files that reach every suite went from 50% to 56%. The October
+  replay's 41 merges selecting none were mostly planning-only changes, which left Git at the 11-30 cutover. The
+  selection's tests prove that it misses no suite; none proves that it leaves enough out.
+- _Approach:_ two guards, landing with the three cuts:
+  - an import rule in the lint, for the boundaries the design settles (test runner and shared fixtures into the CLI's
+    commands; `lib/store` into review, errand, work-unit and decompose code), with today's violations recorded in the
+    existing suppressions file, so a new one fails at commit and names its line;
+  - a test on the share of source files outside `lib/store` that reach nearly every suite, which may only fall. It
+    takes about a second.
+  Neither fits before the design, since live units are adding record kinds in the present shape.
+- _Until then:_ `project-manager.ARC` replays the week's merges each Thursday and reports a rise.
+- _Captured during:_ `project-manager.ARC`, the Owner's question on how selection regressed, 2026-12-21.
