@@ -263,14 +263,13 @@ _Exit criterion:_ The spec's success criteria 8 and 9 hold through `arc review p
 ### `[ ]` **4.1 The change-request lookup refusal reports its result and a host-failure remedy — D4**
 
 - _Goal:_ When the lookup has bound a repository and comes back blocked or ambiguous, local prepare's refusal says what
-  the lookup returned, and a `host-failure` refusal also lists what to check, without claiming which one failed;
-  repairing the failure or turning review off lets the review step go on.
+  the lookup returned, and a `host-failure` refusal also lists what to check, without claiming which one failed.
 
 - _Approach:_ The refusal is a typed `invalid-input` error with no `remedy` field, as in 2.2, where today's bare `Error`
-  in `resolveLocalPolicyTarget` reports `unexpected-failure`. Its message carries what the lookup returned and, for a
-  `host-failure`, the checks and the `[]` alternative. Prepare returns it wherever it meets the lookup, its
-  pass-judgment step ahead of replay included. The lookup's other caller, the lane read, gets the richer message and
-  keeps its own handling.
+  in `resolveLocalPolicyTarget` reports `unexpected-failure`. Its message carries what the lookup returned, the lookup's
+  own remedy text included where it gives one, and, for a `host-failure`, the checks and the `[]` alternative. Prepare
+  returns it wherever it meets the lookup, its pass-judgment step ahead of replay included. The lookup's other caller,
+  the lane read, gets the richer message and keeps its own handling.
 
 - _Note:_ The remedy is shipped text: an authenticated `gh`, a reachable origin, and the commits the detail names in
   the local repository; or turning standard review off with `review.standard_sources: []`, which does not end a
@@ -280,11 +279,12 @@ _Exit criterion:_ The spec's success criteria 8 and 9 hold through `arc review p
         - a `host-failure` from the host reports the lookup's detail and carries the remedy
         - a `host-failure` from a local `git merge-base` error, after `gh` returned the pull request, reports and
           carries the same
-        - after a `host-failure` refusal, repairing the failing condition and preparing again admits exactly one pass,
-          the refusal having recorded none
+        - after a `host-failure` from the host, with no pull request open, repairing the failing condition and preparing
+          again admits exactly one pass, the refusal having recorded none
         - after a `host-failure` refusal, setting `[]` and running the review step again settles the lane
         - any other blocked result reports its reason and detail, without the checks
-        - an ambiguous result reports its candidate pull requests, without the checks
+        - an ambiguous result reports its candidate pull requests and the lookup's own remedy text, such as pushing the
+          branch or waiting for the host to observe the pushed head, without the checks
         - a lookup that binds no repository, `host-failure` included, leaves prepare on a local target as today
 
 ### `[ ]` **4.2 Pre-publication refuses a private delivery member bound for local review — D4**
@@ -300,8 +300,8 @@ _Exit criterion:_ The spec's success criteria 8 and 9 hold through `arc review p
   emitter, which today let only some codes reach the public envelope.
 
 - _Note:_ The remedy is shipped text naming `review.standard_sources` and two settings: `[]`, at any review scope; or a
-  hosted source listed ahead of `delegated-agent`, with the review run whole-target. `arc delivery publish` is not
-  changed.
+  hosted source listed ahead of `delegated-agent`, with the review run whole-target. It also says to prepare the members
+  again after the change. `arc delivery publish` is not changed.
 
     - Build `test-first` (one behavior at a time):
         - under the default list, a private member's pre-publication refuses before any local pass is prepared, with
@@ -314,7 +314,9 @@ _Exit criterion:_ The spec's success criteria 8 and 9 hold through `arc review p
           `candidate-publish-ready` with a reservation for that hosted source bound to the delivery plan, in the
           envelope and in the stored boundary, and the stored reservation keeps the whole list, `delegated-agent`
           included, which the pass after material fixes selects (`selectMaterialFixReviewSources`)
-        - with `[]` and chunked review, a fresh private member reaches `candidate-publish-ready` with no reservation
+        - after the refusal, with `[]` committed, the Candidate settled again and the members prepared again from the
+          changed branch (`deliver-stack.md` § Prepare private delivery candidates), the selected member reaches
+          `candidate-publish-ready` under chunked review, with no reservation
 
 ## **Phase 5:** What the shipped texts say and the ADR
 
@@ -391,10 +393,9 @@ _Exit criterion:_ The spec's success criteria 10 and 11 hold.
   for a changed Errand returns `ready / local-prepare`, and `arc review local prepare` then admits a complete pass.
 
 - `[ ]` With `review.standard_sources: []`, `arc review local prepare` refuses a fresh admission for a design unit and
-  an Errand, fresh or with a recorded pass after material fixes, records no pass and names `review.standard_sources`;
-  the review step run again follows the setting as it then stands; it replays an admitted operation whose lane attempt
-  is recorded, refuses an operation record with no lane attempt, and behaves as today for a design unit holding a stored
-  standard-review reservation.
+  an Errand, fresh or with a recorded pass after material fixes, records no pass and names `review.standard_sources`; it
+  replays an admitted operation whose lane attempt is recorded, refuses an operation record with no lane attempt, and
+  behaves as today for a design unit holding a stored standard-review reservation.
 
 - `[ ]` With `review.standard_sources: []` and an exact pull request open at the head, review status reads `settled`
   for a `full`-protection Errand claim in each case that read `review-required` or `approval-required`, and keeps the
@@ -414,9 +415,8 @@ _Exit criterion:_ The spec's success criteria 10 and 11 hold.
   envelope and the stored boundary, and `[]` with chunked review reaches it with no reservation.
 
 - `[ ]` When a bound change-request lookup returns `host-failure`, from the host or from a local `git merge-base` error,
-  local prepare's refusal reports the lookup's detail and carries the remedy, and preparing again after the repair
-  admits a pass; other blocked or ambiguous results report what the lookup returned without it, and a lookup that binds
-  no repository leaves prepare on a local target.
+  local prepare's refusal reports the lookup's detail and carries the remedy; other blocked or ambiguous results report
+  what the lookup returned without it, and a lookup that binds no repository leaves prepare on a local target.
 
 - `[ ]` `arc init`'s closing note, the config comments and both setup-workflow passages, in the package and `.arc/`
   copies, state the six points; `code-review.md` § Local operation and `run-errand`'s instruction after a base
