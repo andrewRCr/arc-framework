@@ -477,6 +477,36 @@ The rule each test-bearing task in Phases 2 to 4 follows, from the task-list rev
   admission and pre-publication's readiness write take the same lane lock.
 - **A refusal asserts its public envelope:** the `error.code` and `remedy` a caller reads, not an internal result.
 
+### What main changed while the unit was parked (read 2026-12-21)
+
+The plan was written at `a6cb1bece0`. This was read at `90c0efa2ec`, 605 commits later. Nothing here has been applied to
+the spec or the task list.
+
+- **The frontline lane is gone** (#1548). Inbound `20954b7d` lists the passages it reaches. The standard lane's skip
+  refusal now reads "skip invocation cannot be applied to the standard lane" (`STANDARD_LANE_SKIP_MESSAGE`), which D2
+  quotes in its old form. The non-goal "The frontline review lane stays" and the shared-file risk have lapsed. In the
+  task list: 3.2's frontline case, the frontline caller in 4.1, the frontline stop in 4.2, and 5.2's note to re-read
+  that change.
+- **The isolation contract is on `main`** (#1534). `checkLocalAttestDisclosure` refuses an author's run with no
+  acceptance possible, and records a separation failure only with the Owner's acceptance of that exact result. That is
+  D7's landing condition and what 5.4 checks.
+- **Names** (#1511). 6.1 points to `verify-work-unit.md`, now `verify-design-unit.md` (inbound `230bcee6`). Shipped text
+  says "design unit".
+- **The ADR's number is 052**, assigned while parallel branches each add one. 5.3 says the next free number.
+- **The test sweep is wider.** Uses of `review.standard_sources` under `__tests__` went from 85 lines to 102, in new
+  files among them `update.test.ts`, `config.test.ts` and three `store-*` review suites.
+  `pre-publication-frontline-policy-skip.test.ts` is now `pre-publication-policy-replay.test.ts`.
+- **The setup texts shrank.** `01_verify-and-configure.md` now offers two choices, the review sources and the merge
+  lock, under "default off", and the packaged config has one list and one ceiling.
+- **Unchanged at source:** the empty-list branch of `resolveReviewPolicy`, `validateConfiguredAttempts`, prepare's
+  empty-list fallback, `readRespondProvisionalPassFacts`' selectability test, `readErrandRoutedObligation`'s callers,
+  `applyCarriedStandardReviewReservation`, the private-member selection and the change-request lookup's refusal.
+- **Overlap.** `review-orchestration-right-sizing`'s branch changes eight files this plan edits, `resolveReviewPolicy`'s
+  empty-list branch among them: there an accepted stop bound to the head is honored on an empty list.
+- **The project's say over routing (inbound `7394c70a`).** `resolveReviewRouting` takes a `projectPolicy`, and none of its
+  three production callers passes one, so no configuration reaches routing today, to raise an obligation or lower it.
+  An Errand's `arc review resolve` does not call routing: the caller supplies the projection.
+
 ## Task-list review (generate-tasks)
 
 Class `Heavy` (cap 2). Each look is an independent Codex run on a disposable clone at `a6cb1bece0` with the spec, task
