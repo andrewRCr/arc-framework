@@ -632,44 +632,18 @@ Errand's close clears the unit's in-flight review state. The landing through the
   hosted-request owner entries leave the clone's Git common directory, as do archived owners' ended records, without
   taking another owner's pending look, a live or unreadable owner's records, or a source another live review holds.
 
-- _Note:_ Each namespace and older shape a terminal act may remove is listed in
-  `notes-review-orchestration-right-sizing.md` § Held for the re-audit.
+- _Outcome:_ `cleanTerminalReview` runs after the last refusal in `runStoreTeardown`, so abandon and decompose take it,
+  after a full Errand's retirement at close or abandon, and on both of a partial Errand's successful exits. It ends the
+  unit's own pending looks, then removes its in-flight records, hosted-request entries and the sources only they name,
+  and every archived owner's ended ones. A5 leaves out the formats unused since the store cutover.
 
-    - **The rule for every removal.** A terminal act removes a record only on proof, under the lock that admits to the
-      record: the exact owner, by project and UID from the act's own terminal proof and never by name, and the record's
-      ending, a durable outcome or, for an operation never admitted, no attempt under the admission lock. What is not
-      proved stays and is reported. A record several owners share is never edited for one of them: the receipt ledger,
-      whose references are positions, repository identity, and a source another review holds, which goes only once
-      every holder is proved ended, whatever the general sweep's expiry says. The removal runs in `runStoreTeardown`,
-      so abandon and decompose take it, and on both of a partial Errand's successful exits.
-
-    - Build `test-first` (one behavior at a time):
-        - the terminal act ends its own pending looks first, through Task 3.1.a's retirement, then removes their records
-        - a local preparation interrupted after it published its execution and materialized its source and before it
-          recorded its pending attempt (`core/local-prepare.ts`, `runtime/local-prepare.ts`) was never admitted: the
-          terminal act ends it under its exact owner, on proof that no attempt admitted it and with no outcome
-          written, and removes it, tested with no retry first and with a shared source
-        - a physical record is removed only once its project, owner and operation are read and durable outcomes prove it
-          ended, or an operation was never admitted; one whose ownership or evidence cannot be read stays, and pins are
-          checked before an execution record a sweep needs goes
-        - the terminal entry points with exact-owner authority are teardown, its replay after the branch is gone
-          (`86e21c472a`), and an Errand's close and abandon, full and partial, each with what it may remove
-        - both of a partial Errand's successful exits sweep archived owners' ended records across the repository, which
-          its path (`partial-settle-runtime.ts`) does not today, and a live owner of the same name keeps its records
-        - an archived owner's ended in-flight records are removed; its pending look is kept, an archived unit awaiting
-          its merge included
-        - a live owner's and an unreadable owner's records are kept, and a record a pinned source depends on is left to
-          the sweep
-        - a review source another live owner's unfinished review holds stays (`createNativeLocalSourceSweepRecords`)
-        - the hosted-request owner index (`HostedRequestOwnerIndex`) deletes an exact owner's entry under the lock that
-          reserves it, a replacement entry stays, an entry whose original lock cannot be established stays, a cleanup
-          that cleared one namespace finishes on retry, and a request replayed after teardown is a new request,
-          admitted or refused by stored progress like any other
-        - stored review records stay and archive with the unit
-        - a crash before removal, or a teardown in another clone, leaves the state where it was
-        - a late local attestation or hosted result during cleanup, a crash after ending an attempt and before removing
-          it, and an exact-owner retry after the branch or worktree is gone; a refused terminal act leaves review state
-          alone, and another owner with the same operation ID keeps its source
+    - Each removal needs the exact owner and a durable ending, or no admission at all, read under the lock that admits
+      to the record; anything else stays, and the unit's own is reported in one line. A failure never changes the
+      terminal act.
+    - Abandoning or decomposing a design unit leaves its own pending look, since the store takes no new outcome once the
+      unit's records are history (won't fix).
+    - On a copy of this clone's state the first run removed 359 of 370 in-flight records in 24 s and the next took 0.2
+      s: `notes-review-orchestration-right-sizing.md` § Phase 4's entry re-check.
 
 ## **Phase 5:** One ask per look and a lane that ends by itself
 
