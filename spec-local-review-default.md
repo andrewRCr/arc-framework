@@ -95,10 +95,11 @@ change, so with an empty list it returns `no-op` for a reserved design unit too;
   pre-publication's composition for a design unit, with or without recorded attempts.
 - **Local prepare.** `arc review local prepare` refuses a fresh admission. Its remedy names `review.standard_sources`:
   standard review is off, and adding `delegated-agent` turns local review on. The remedy is text in the refusal's
-  message and hands back no command, since whether review runs is the project's choice; the review step, run again at
-  the head that choice leaves, follows the setting as it then stands. The config file is reviewable content, so on a
-  verified design unit a committed change to it first brings pre-publication's existing Candidate refusal, with that
-  refusal's own remedy. The empty-list fallback to `delegated-agent`, in `createLocalPolicyRequest` and
+  message and hands back no command, since whether review runs is the project's choice; the review step
+  (`arc review pre-publication` for a design unit, `arc review resolve` for an Errand), run again at the head that
+  choice leaves, follows the setting as it then stands. The config file is reviewable content, so on a verified design
+  unit a committed change to it first brings pre-publication's existing Candidate refusal, with that refusal's own
+  remedy. The empty-list fallback to `delegated-agent`, in `createLocalPolicyRequest` and
   `validateLocalPolicyAdmission`, stays only for a design unit holding a stored reservation, so that its prepare is
   today's.
 - **The findings response.** With an empty list and no stored reservation, the response projects no successor: no
@@ -180,11 +181,11 @@ By default, code review runs for a design unit delivered as one change and for a
   could not resolve exact change-request authority." A lookup that binds no repository leaves prepare on a local target.
   Publication already creates pull requests through `gh` (the delivery GitHub host runs `gh pr create`), so this moves
   an existing requirement earlier rather than adding one. The refusal changes in two ways: it reports what the lookup
-  returned, and for a `host-failure` it adds a remedy, text in its message as D3's is, listing what to check without
-  claiming which one failed: an authenticated `gh`, a reachable origin, and the commits the detail names in the local
-  repository; or turning standard review off with `[]`, which D3 qualifies for a review under way and for a stored
-  hosted reservation. A `host-failure` can come from a local Git error as well as from the host: the GitHub port's
-  ancestry check runs `git merge-base` locally.
+  returned, the lookup's own remedy text included where it gives one, and for a `host-failure` it adds a remedy, text in
+  its message as D3's is, listing what to check without claiming which one failed: an authenticated `gh`, a reachable
+  origin, and the commits the detail names in the local repository; or turning standard review off with `[]`, which D3
+  qualifies for a review under way and for a stored hosted reservation. A `host-failure` can come from a local Git error
+  as well as from the host: the GitHub port's ancestry check runs `git merge-base` locally.
 - **Errand under `partial` protection (the shipped value).** It is not reviewed. `arc errand open` opens no branch and
   records no claim, so `arc review local prepare` refuses ("No single work item is active at this checkout to review
   for."). `run-errand` § Ship — partial protection also has no review step. Nothing is reviewed by default today, so
@@ -201,9 +202,10 @@ By default, code review runs for a design unit delivered as one change and for a
   So `arc review pre-publication` refuses instead. When its selected target is a private delivery member and the
   standard lane resolves to local review, it returns a refusal before any local pass is prepared. The remedy names
   `review.standard_sources` and the two settings that work: `[]`, at any review scope; or a hosted source listed ahead
-  of `delegated-agent`, with the review run whole-target. `resolveReviewPolicy` reserves a hosted source before
-  publication only in whole-target scope and only when it ranks ahead of the first available local source. The saved
-  reservation keeps the whole list, and the pass after material fixes needs `delegated-agent` in it
+  of `delegated-agent`, with the review run whole-target. It also says to prepare the members again after the change,
+  since a committed change to the setting leaves them behind the branch. `resolveReviewPolicy` reserves a hosted source
+  before publication only in whole-target scope and only when it ranks ahead of the first available local source. The
+  saved reservation keeps the whole list, and the pass after material fixes needs `delegated-agent` in it
   (`selectMaterialFixReviewSources`), so a list of hosted sources only would reach publication and then strand that
   pass. The refusal stops the design-unit workflow at pre-publication, where today's empty list lets it go on to
   publish. It does not reach `arc delivery publish`, whose eligibility reads no review outcome for any source list; that
@@ -404,10 +406,8 @@ cases found in review for criteria 5 to 9, each with its command.
 5. With `review.standard_sources: []` and no admitted operation, `arc review local prepare` refuses a fresh admission
    for a design unit and for an Errand, records no pass, and its remedy names `review.standard_sources`, for a fresh
    subject and for one with a recorded pass after material fixes. With an admitted operation, its lane attempt recorded,
-   it replays that operation as today; an operation record with no lane attempt meets the refusal. After a refusal, the
-   review step run again at the current head follows the setting as it then stands: a local pass once `delegated-agent`
-   is in the list, and no review owed with `[]`. For a design unit holding a stored standard-review reservation, it
-   behaves as today.
+   it replays that operation as today; an operation record with no lane attempt meets the refusal.  For a design unit
+   holding a stored standard-review reservation, it behaves as today.
 6. With `review.standard_sources: []` and an exact pull request open at the subject's head, review status reports
    `routedObligation.state` as `settled` for a `full`-protection Errand claim in place of `review-required` and
    `approval-required`: with no recorded progress, with recorded passes at a moved head, with a pending or unanswered
@@ -435,9 +435,8 @@ cases found in review for criteria 5 to 9, each with its command.
     - with `[]` and chunked review, a fresh private member reaches `candidate-publish-ready` with no reservation.
 9. When the change-request lookup has bound a repository and returns `host-failure`, `arc review local prepare`'s
    refusal reports the lookup's detail and carries D4's remedy, for a host error and for a local `git merge-base` error
-   alike. Any other blocked or ambiguous result refuses with what the lookup returned, without that remedy. Once the
-   failure is repaired, preparing again admits a pass. A lookup that binds no repository leaves prepare on a local
-   target, as today.
+   alike. Any other blocked or ambiguous result refuses with what the lookup returned, without that remedy.  A lookup
+   that binds no repository leaves prepare on a local target, as today.
 10. `arc init`'s closing note states D5's six points. A read of the config's comments and of both setup-workflow
     passages, in the package and in the `.arc/` copies, finds the same six points in each, and a read of
     `code-review.md` § Local operation, in both copies, finds D2's sentence, and a read of `run-errand`'s instruction
