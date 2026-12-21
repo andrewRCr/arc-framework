@@ -141,7 +141,7 @@ describe("abandonOrdinaryErrand", () => {
     });
   });
 
-  it("reports deletion and lock-release failure without claiming branch residue", async () => {
+  it("reports a removed zero-delta branch without claiming branch residue", async () => {
     const value = record("open");
     const result = await abandonOrdinaryErrand({
       slug: value.slug,
@@ -152,7 +152,7 @@ describe("abandonOrdinaryErrand", () => {
         readLifecycle: vi.fn(),
         clearExecuteBound: async () => ({ kind: "idempotent" }),
         retire: async () => ({ kind: "idempotent" }),
-        reapZeroDeltaBranch: async () => ({ kind: "removed", releaseError: "HEAD lock remains" }),
+        reapZeroDeltaBranch: async () => ({ kind: "removed" }),
       },
     });
 
@@ -160,7 +160,6 @@ describe("abandonOrdinaryErrand", () => {
       outcome: "applied",
       recommendedPromptText: expect.stringContaining("Removed its zero-delta local branch"),
     });
-    expect(result.recommendedPromptText).toContain("Checkout lock release failed: HEAD lock remains");
     expect(result.recommendedPromptText).not.toContain("Local branch remains");
   });
 

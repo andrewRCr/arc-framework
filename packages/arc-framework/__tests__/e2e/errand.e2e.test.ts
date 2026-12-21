@@ -1354,7 +1354,7 @@ describe("arc errand close", () => {
   });
 
   it.runIf(process.platform !== "win32")(
-    "prevents the checkout from leaving base during ref teardown",
+    "completes the close when the checkout leaves base during ref teardown",
     async () => {
       const slug = "merged-v3-displaced-during-teardown";
       const gitDir = await mkdtemp(join(tmpdir(), "arc-e2e-git-teardown-displacement-"));
@@ -1419,8 +1419,8 @@ describe("arc errand close", () => {
 
         expect(result.exitCode, result.stdout + result.stderr).toBe(0);
         expect(result.results.at(-1)).toMatchObject({ outcome: "applied", operation: "errand-close" });
-        await expect(readFile(blockedPath, "utf-8")).resolves.toBe("");
-        expect((await git(tmpDir, ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe("main");
+        await expect(readFile(switchedPath, "utf-8")).resolves.toBe("");
+        expect((await git(tmpDir, ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe("feat/displaced");
         expect((await git(tmpDir, ["branch", "--list", branch])).trim()).toBe("");
         expect((await git(tmpDir, ["ls-remote", "--heads", "origin", `refs/heads/${branch}`])).trim()).toBe("");
         expect((await readErrand(tmpDir, slug)).placement).toBe("completed");
@@ -1432,10 +1432,12 @@ describe("arc errand close", () => {
     },
   );
 
-  it.runIf(process.platform !== "win32")(
-    "prevents a linked checkout switch at the local branch deletion boundary",
-    async () => {
-      const slug = "merged-v3-switch-at-local-delete";
+  it.runIf(process.platform !== "win32").each([
+    { change: "a tracked change", slug: "merged-v3-switch-at-local-delete", tracked: true },
+    { change: "no change", slug: "unchanged-switch-at-local-delete", tracked: false },
+  ])(
+    "finishes when a linked checkout switches onto the branch at its local delete, naming a restore that keeps its edits ($change)",
+    async ({ slug, tracked }) => {
       const linkedBranch = "feat/local-delete-race";
       const linkedDir = `${tmpDir}-local-delete-race`;
       const gitDir = await mkdtemp(join(tmpdir(), "arc-e2e-git-local-delete-switch-"));
@@ -1458,10 +1460,12 @@ describe("arc errand close", () => {
         "",
       ].join("\n");
       await setFullProtection(tmpDir);
+      await writeFile(join(tmpDir, "notes.txt"), "base\n", "utf-8");
       await git(tmpDir, ["add", "-A"]);
       await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
       await git(tmpDir, ["branch", linkedBranch]);
       await git(tmpDir, ["worktree", "add", linkedDir, linkedBranch]);
+      const baseHead = (await git(tmpDir, ["rev-parse", "HEAD"])).trim();
       const host = await createMergedGhFixture(tmpDir, slug);
       try {
         const PATH = await writeFakeProgram(gitDir, "git", { runtime: "shell", basePath: host.env.PATH, body });
@@ -1471,6 +1475,15 @@ describe("arc errand close", () => {
         expect(opened.exitCode, opened.stdout + opened.stderr).toBe(0);
         const branch = openedBranch(opened.results[0]);
         await writeFile(host.branchFile, branch, "utf-8");
+        // a change on the branch takes the close down its merged path, which records the change request before any
+        // delete; without one the close takes its unchanged-base path
+        if (tracked) {
+          await writeFile(join(tmpDir, "notes.txt"), "base\nErrand change\n", "utf-8");
+          await git(tmpDir, ["commit", "-a", "--no-verify", "-m", "tracked Errand change"]);
+        }
+        const head = (await git(tmpDir, ["rev-parse", "HEAD"])).trim();
+        const gh = join(host.ghDir, "gh");
+        if (tracked) await writeFile(gh, (await readFile(gh, "utf-8")).replaceAll(baseHead, head), "utf-8");
         const result = await runArcAnchoredSequence([
           { command: ["git", "push", "-u", "origin", branch] },
           {
@@ -1496,13 +1509,26 @@ describe("arc errand close", () => {
         });
 
         expect(result.exitCode, result.stdout + result.stderr).toBe(0);
-        expect(result.results.at(-1)).toMatchObject({ outcome: "applied", operation: "errand-close" });
-        await expect(readFile(blockedPath, "utf-8")).resolves.toBe("");
-        expect((await git(tmpDir, ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe("main");
-        expect((await git(linkedDir, ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe(linkedBranch);
+        expect(result.results.at(-1)).toMatchObject({
+          outcome: "applied",
+          operation: "errand-close",
+          recommendedPromptText: expect.stringContaining(`Run git branch ${branch} ${head} to put it back`),
+        });
+        await expect(readFile(switchedPath, "utf-8")).resolves.toBe("");
+        // the delete left the switched checkout on the branch name with no commit behind it
+        expect((await git(linkedDir, ["symbolic-ref", "--short", "HEAD"])).trim()).toBe(branch);
         expect((await git(tmpDir, ["branch", "--list", branch])).trim()).toBe("");
         expect((await git(tmpDir, ["ls-remote", "--heads", "origin", `refs/heads/${branch}`])).trim()).toBe("");
         expect((await readErrand(tmpDir, slug)).placement).toBe("completed");
+
+        // an edit made in the displaced checkout survives the restore the close names
+        const notes = join(linkedDir, "notes.txt");
+        await writeFile(notes, `${await readFile(notes, "utf-8")}displaced edit\n`, "utf-8");
+        await git(tmpDir, ["branch", branch, head]);
+        expect((await git(linkedDir, ["rev-parse", "HEAD"])).trim()).toBe(head);
+        expect((await git(linkedDir, ["diff", "--cached", "--name-only"])).trim()).toBe("");
+        expect((await git(linkedDir, ["diff", "--name-only"])).trim()).toBe("notes.txt");
+        await expect(readFile(notes, "utf-8")).resolves.toMatch(/displaced edit\n$/u);
       } finally {
         await git(tmpDir, ["worktree", "remove", "--force", linkedDir]).catch(async () => {
           await cleanupTempDir(linkedDir);

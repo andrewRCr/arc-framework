@@ -351,6 +351,8 @@ arc task close [ids...] [--commit <sha>]
 arc task close [ids...] --state-only
 # Defer a task and cascade its parent marker
 arc task defer <id>
+# Remove a wrong capture; a commit no task holds then joins the exclusions until a close captures it
+arc task uncapture <ids...> --commit <sha>
 # Write the handoff's session context and state from a JSON request (session-handoff.md)
 arc handoff write <file|->
 
