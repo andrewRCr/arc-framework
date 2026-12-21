@@ -354,6 +354,7 @@ shards than burst files, so three shards take the rest of the suite.
 | `50179838413` | `7b2d5f9c23` | 2026-12-17 | The Linux leg's first run; Phases 1 to 3 |
 | `50407519430` | `7b2d5f9c23` | 2026-12-18 | Second run, same head                    |
 | `50551771228` | `7b2d5f9c23` | 2026-12-19 | Third run, same head                     |
+| `50921587025` | `7b2d5f9c23` | 2026-12-21 | Fourth and last run (A1), same head      |
 
 `50179838413`: all six Linux shard reports, each burst file alone in shards 1 to 3 (3, 9 and 5 minutes), the other
 three shards 41 to 44 minutes, 3,078 Linux files with no failure. Every row on all three platforms carries `meta`, and
