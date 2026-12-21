@@ -311,15 +311,6 @@ commands, not policy helpers; this list is where task generation starts, not a c
     - With an admitted operation, prepare replays it, so a lost reply stays recoverable. Stable replay runs
       before fresh admission (`resolveStablePendingLocalReplay`, through the lane owner). An interrupted write that
       admitted the operation but never recorded the lane attempt meets the fresh-admission refusal.
-    - The off value's main recovery, end to end: a pass prepared under the default list, the list then set to `[]`,
-      and the pass cancelled with `arc review local cancel`. The work unit's `arc review pre-publication` then reaches
-      `candidate-publish-ready` with no reservation, and an Errand's `arc review resolve` returns `no-op`. The cancelled
-      attempt does not hold either one: `resolveReviewPolicy` returns `no-op` for an empty list before it reads any
-      attempt (Owner's question at Gate 1, 2026-12-09).
-    - An operation admitted before the list emptied can still be run and attested at the head it was admitted for, or
-      cancelled. For an Errand this is the D4 limit: the operation can run, and its lane no longer waits on it. A list
-      emptied by a commit on the subject's branch moves the head, where attest returns `stale-target` and cancel still
-      ends the operation.
     - A singleton work unit holding a stored hosted reservation keeps the empty-list fallback, so its prepare is
       today's. `readReservedWorkUnitObligation` supplies the obligation only, not the sources.
 - **Review status with `[]` and an exact open pull request (criterion 6).** Without the open pull request,
@@ -351,12 +342,6 @@ commands, not policy helpers; this list is where task generation starts, not a c
 - **`arc review pre-publication` with `[]` (criteria 6 and 7).**
     - With a pending lane review or a pending findings response, pre-publication keeps today's stop
       (`refusePendingLaneReview`, and the pending-response branch of `projectPrePublicationReview`).
-    - A pass that today's prepare admitted under `[]` through its fallback, before the upgrade, is a review under way
-      afterwards: the new CLI's pre-publication stops on it while it is pending (the walk's Errand step 25 records
-      today's admission under `[]`).
-    - Not tested, stated limits (D3): another clone of the same work unit does not see a pending pass, which stays in
-      the admitting clone's execution record; and a pass admitted after `arc publish` released its lane lock, before a
-      resumed `integrate-work-unit` opens the pull request, is not seen, since the resume starts at the push.
     - A work unit that retains a local attempt reaches `candidate-publish-ready` with no reservation. Today composition
       rejects the attempt's source in `validateConfiguredAttempts`.
     - A stored hosted reservation restores its own sources when the boundary is composed again: from a pending boundary,
@@ -508,6 +493,19 @@ hash in the identity's internal reviewed-versions folder for this unit.
   `corrupt-state` and a bare `Error` `unexpected-failure`; D3, 2.2 and 3.3 say that a committed list change on a
   verified design unit first meets pre-publication's Candidate refusal; 2.1's goal names the check that stays; D4 quotes
   the current "No single work item" refusal.
+
+**Fix check, round 2.** Prompt `044be6b6…`, report `c5b41a96…`; reviewed task list `ca9daedf…`, spec `0517f0ed…`, notes
+`1c8518cf…`. Codex (xhigh), 677 s. 3 major, 1 minor as reported.
+
+- **Runner:** `separation-failure`, accepted by the Owner (2026-12-21, 11:29 am CT) with this note: both versions of the
+  notes the reviewer was given held the author's conclusions from earlier reviews.
+- **Approved** (the same time): 3 fixes, 1 reject, and no third round.
+    - FIX F1: criteria 5 and 9 say what a refusal reports and records, and no longer what follows a repair; 4.1's repair
+      case is a host error with no pull request open, and the refusal carries the lookup's own remedy text (D4).
+    - FIX F2: 4.2's `[]` case starts from the refusal, and the refusal says to prepare the members again (D4).
+    - FIX F3: the review-under-way cases that Task 3.3 states leave the test inventory.
+    - REJECT F4 (won't fix): D4's origin sentence also covers a saved readiness replay, which does not read the origin.
+- **Approved beside it:** D3 names the commands behind "the review step".
 
 ## Design context from the draft
 
