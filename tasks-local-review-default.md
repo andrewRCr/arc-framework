@@ -89,9 +89,10 @@ _Mode:_ `layer` through Phase 3 — closes on the off value settled across every
 - _Approach:_ Only the checks against the list give way to an empty list: in `ReviewPolicyRequestSchema`'s refinement,
   `validateConfiguredAttempts`'s order-and-membership check and the standard force check's two refusals, of a forced
   source the list does not name and of one preceding recorded progress; and the evidence binder's corrected-request
-  suggestion (`correctedTerminalRequest`) must not fail an empty list either. `validateConfiguredAttempts`'s other two
-  checks, no attempt after a non-fall-through outcome and the source's eligibility for its lane, scope and target, still
-  run, as do the policy's other refinements and the evidence check in `bindReviewPolicyEvidence`.
+  suggestion (`correctedTerminalRequest`) must not fail an empty list either.
+  `validateConfiguredAttempts`'s other two checks, no attempt after a non-fall-through outcome and the source's
+  eligibility for its lane, scope and target, still run, as do the policy's other refinements and the evidence check
+  in `bindReviewPolicyEvidence`.
 
 - **Additional Context:** `notes-local-review-default.md` § Test inventory from the spec review
 
