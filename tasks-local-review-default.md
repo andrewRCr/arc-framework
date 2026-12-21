@@ -236,7 +236,7 @@ _Mode:_ `layer` — closes on both refusals reporting what they observed and nam
 _Exit criterion:_ The spec's success criteria 8 and 9 hold through `arc review pre-publication` and
 `arc review local prepare`.
 
-### `[ ]` **4.1 The change-request lookup refusal reports its result and a host-failure remedy — D4**
+### `[x]` **4.1 The change-request lookup refusal reports its result and a host-failure remedy — D4**
 
 - _Goal:_ When the lookup has bound a repository and comes back blocked or ambiguous, local prepare's refusal says what
   the lookup returned, and a `host-failure` refusal also lists what to check, without claiming which one failed.
