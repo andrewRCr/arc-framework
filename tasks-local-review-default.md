@@ -80,7 +80,7 @@ first: the policy driver, `arc review resolve`, pre-publication's composition an
 
 _Mode:_ `layer` through Phase 3 — closes on the off value settled across every review command that reads the list.
 
-### `[ ]` **2.1 An empty list resolves the standard lane before the list checks — D3**
+### `[x]` **2.1 An empty list resolves the standard lane before the list checks — D3**
 
 - _Goal:_ With `[]`, the standard lane resolves `no-op` whatever retained attempts or forced source the request carries,
   so `arc review resolve` and pre-publication's composition settle the lane instead of failing the list check, while an
