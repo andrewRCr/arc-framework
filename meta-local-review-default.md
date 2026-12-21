@@ -19,7 +19,7 @@
 
 - **Next Action:** Start Task 1.1.a — Flip the catalog default and the packaged config (Task 1.1, the shipped default)
 
-- **State at Handoff:** `25b2320e99f0a7c9199a63d932f94365844337ce`
+- **State at Handoff:** `8a7eb9525247f819a2637d632152d2078271affb`
 - **Commit at Handoff:** `37012f09ce48ab014618f2cf706a58f364f3c2ef`
 
 - **PR URL:** [none]
@@ -49,6 +49,5 @@
   branch. Before Task 3.1.a, check whether it has landed; that task says what to do if it has.
 - `arc` commands in this checkout print about 90 "withheld" projection warnings. They name other work items' files left
   from an older layout, none of them this unit's. The Owner was told, and they were left in place.
-
 
 ---
