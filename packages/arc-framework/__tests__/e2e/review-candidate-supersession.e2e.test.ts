@@ -4,7 +4,7 @@ import { withReviewReport } from "../fixtures/review-report-input.js";
 
 import { readResolveNextPassContext } from "../../src/handlers/review-next-pass-context.js";
 import { createRepositoryReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
@@ -80,13 +80,6 @@ async function fixture(): Promise<string> {
   const root = await createTempRepo("arc-candidate-supersession-");
   const initialized = await runArc(["init", "--yes", "--name", "example"], root);
   expect(initialized.exitCode, JSON.stringify(initialized)).toBe(0);
-  const configPath = join(root, ".arc", "system", "arc-config.yml");
-  await writeFile(
-    configPath,
-    (await readFile(configPath, "utf8")).replace(
-      "review.standard_sources: []", "review.standard_sources: [delegated-agent]",
-    ),
-  );
   await git(root, ["add", ".arc", ".gitignore", ".ignore"]);
   await git(root, ["commit", "-m", "install ARC"]);
   await git(root, ["switch", "-c", "feat/example"]);

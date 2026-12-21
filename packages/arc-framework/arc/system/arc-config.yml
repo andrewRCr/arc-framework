@@ -201,7 +201,7 @@ platform.type: github
 # Built-ins: delegated-agent, coderabbit-pr, codex-pr.
 # delegated-agent runs fix checks. Without it, review stops after a pass approves material fixes.
 # Hosted sources run complete passes first or after a converged look.
-review.standard_sources: []
+review.standard_sources: [delegated-agent]
 
 # Positive safe-integer ceiling for complete passes. Fix checks and delta checks run outside it.
 # Exceeding the ceiling requires explicit approval for the named pass.
