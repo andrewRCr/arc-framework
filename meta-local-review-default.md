@@ -1,8 +1,8 @@
 # Metadata: local-review-default
 
-| **State**  | **Owner** | **Branch** | **Class** | **Priority** |
-| ---------- | --------- | ---------- | --------- | ------------ |
-| `Planning` | `andrew`  | [none]     | `Heavy`   | `P2`         |
+| **State** | **Owner** | **Branch**                  | **Class** | **Priority** |
+| --------- | --------- | --------------------------- | --------- | ------------ |
+| `Active`  | `andrew`  | `feat/local-review-default` | `Heavy`   | `P2`         |
 
 - **Cohort:** `review-right-sizing`
 - **Depends On:** [none]
@@ -12,12 +12,12 @@
 - **Task List:** `tasks-local-review-default.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `generate-tasks`
+- **Current Workflow:** `process-task-loop`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Task list finalized — ready to activate
+- **Next Action:** activate-design-unit Step 4 — Publish the work branch
 
 - **State at Handoff:** `901a3e19d49da194e643a8c6b6699278bc0a0d9b`
 - **Commit at Handoff:** `a6cb1bece0c1d6c702062d3c6ce1fe3e86d283e0`
