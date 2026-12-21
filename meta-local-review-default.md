@@ -9,7 +9,7 @@
 
 - **Origin:** [internal]
 - **Design:** `spec-local-review-default.md`
-- **Task List:** [none]
+- **Task List:** `tasks-local-review-default.md`
 - **Review Rubric:** [none]
 
 - **Current Workflow:** `generate-tasks`
@@ -17,7 +17,7 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** generate-tasks Step 1 — inbound entry check, then generate the task list at Class `Heavy`
+- **Next Action:** Task list finalized — ready to activate
 
 - **State at Handoff:** `901a3e19d49da194e643a8c6b6699278bc0a0d9b`
 - **Commit at Handoff:** `a6cb1bece0c1d6c702062d3c6ce1fe3e86d283e0`
