@@ -45,12 +45,17 @@ export function layCurrentStateInstead(refusal: StoreRefusal): boolean {
   return refusal.code === "state-unresolvable" || refusal.code === "window-too-long";
 }
 
+/** the refresh work performed: a replayed window, a rebuild, pending entries laid at the saved version, or none.
+ * null means a refused window or unresolved plan left the checkout behind. */
+export type ProjectionRefreshApplied = "replayed" | "rebuilt" | "pending" | "none" | null;
+
 /** The saved source state and index held by the caller's lease. */
 export interface ProjectionRefreshRequest {
   readonly source: ProjectionSource;
   readonly version: StateVersion;
   readonly index: ProjectionIndex;
   readonly evidence?: ProjectionProtectionEvidence;
+  readonly onApplied?: (applied: ProjectionRefreshApplied) => void;
   /** The enclosing leased operation publishes the returned index with its own final metadata. */
   readonly publication?: "caller";
   /** Lay current state without replaying the saved window, as when that window cannot be read. */
@@ -71,13 +76,21 @@ export async function refreshProjectionRoot(input: ProjectionRefreshInput): Prom
     : await source.changes({ from: index.state, to: version, limit: PROJECTION_REPLAY_LIMIT });
   if (changes?.status === "refused" && !layCurrentStateInstead(changes.refusal)) {
     root.context.report?.({ path: root.checkout, copy: null, mark: markStoreRefusal(changes.refusal) });
+    input.onApplied?.(null);
     return index;
   }
   const planned = changes === null || changes.status === "refused" ? await planProjectionRebuild({ ...input, source })
     : await planProjectionRefresh({ ...input, source, changes: changes.result });
   await sweepEmptyProjectionFoldersOnce(root, index, [...planned.paths.keys(), ...planned.removals]);
-  if (planned.paths.size === 0 && planned.removals.size === 0 && index.state === version) { root.ready = true; return index; }
-  return (await applyProjectionRefresh({ ...input, source }, planned)).index;
+  if (planned.paths.size === 0 && planned.removals.size === 0 && index.state === version) {
+    root.ready = true;
+    input.onApplied?.(planned.unresolved ? null : "none");
+    return index;
+  }
+  const refreshed = await applyProjectionRefresh({ ...input, source }, planned);
+  const applied = planned.rebuild === true ? "rebuilt" : index.state === version ? "pending" : "replayed";
+  input.onApplied?.(planned.unresolved ? null : applied);
+  return refreshed.index;
 }
 
 /** Apply a complete path plan to the caller's held index without repeating its sweep or write-back. */

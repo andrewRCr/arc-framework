@@ -6,15 +6,16 @@ import type { FamilyId } from "../catalog.js";
 import type { ReadPlacement } from "../placement.js";
 import type { CapturedRefDiagnostic } from "./capture-diagnostic.js";
 import { rootFamily } from "./path-decode.js";
-import { readRefMetadata, historicalMetadataFailure, unparsedMetadata, type RefMetadata } from "./metadata.js";
+import { readRefMetadata, historicalMetadataFailure, unparsedMetadata, type RecordMetadata, type RefMetadata } from "./metadata.js";
 import type { RefTreeEntry, BatchObject } from "./batch-read.js";
 import { isOwnerMetadataName } from "./metadata-filename.js";
 import { projectRefTreeEntry } from "./entry-path.js";
+import { decodeChannel, decodeKey, type DecodeEvent } from "../diagnostics.js";
 import { refObjectFault } from "./object-fault.js";
 
 /** One archived owner with paths relative to its retained live tree layout. */
-export interface ArchivedFolder {
-  ref: string; root: string; owner: OwnerIdentity; metadata: RefMetadata; placement: ReadPlacement;
+export interface ArchivedFolder extends RecordMetadata {
+  ref: string; root: string; owner: OwnerIdentity; placement: ReadPlacement;
   entries: RefTreeEntry[]; liveRef: string;
 }
 
@@ -82,17 +83,36 @@ export function archivedFolders(family: FamilyId, ref: string, entries: readonly
 
 export interface ArchiveFolderScope { family: "work-item" | "cohort"; ref: string; quarter: ReturnType<typeof ArchiveQuarterSchema.parse>; saved: boolean }
 
-function decodeArchiveFolder({ family, ref, quarter, saved }: ArchiveFolderScope, root: string,
+function decodeArchiveFolder(scope: ArchiveFolderScope, root: string,
   entries: readonly RefTreeEntry[], objects: ReadonlyMap<string, BatchObject | null>): ArchivedFolder | CapturedRefDiagnostic | undefined {
+  const { ref, saved } = scope;
   const members = entries.filter(({ path }) => path.startsWith(root));
   const candidates = members.filter(({ path }) => isArchiveMetadataName(path.slice(root.length)));
   if (candidates.length > 1) return ambiguousFolderMetadata(ref, root, candidates, saved);
   const entry = candidates[0];
+  const object = entry && objects.get(entry.oid);
+  const blob = object?.type === "blob" ? object : undefined;
+  const memo = blob?.readMemo?.folders;
+  const key = blob && (memo || decodeChannel.hasSubscribers) ? decodeKey({ type: "archive-folder",
+    family: scope.family, ref, root, entries: members, source: saved ? "saved" : "live" }) : undefined;
+  const decode = () => {
+    if (key !== undefined && decodeChannel.hasSubscribers) {
+      decodeChannel.publish({ key, session: blob?.readSessionId ?? null } satisfies DecodeEvent);
+    }
+    return decodeArchiveMembers(scope, root, members, entry, objects);
+  };
+  return key !== undefined && memo ? memo.read(key, decode) : decode();
+}
+
+function decodeArchiveMembers(scope: ArchiveFolderScope, root: string, members: readonly RefTreeEntry[],
+  entry: RefTreeEntry | undefined, objects: ReadonlyMap<string, BatchObject | null>): ArchivedFolder | CapturedRefDiagnostic | undefined {
+  const { ref, saved } = scope;
   const read = readRefMetadata(ref, entry, objects);
   const metadata = read.kind === "parsed" ? read.metadata : null;
-  const controls = decodeArchiveFolderControls({ family, ref, quarter, saved }, root, entry, metadata);
+  const controls = decodeArchiveFolderControls(scope, root, entry, metadata);
   if (controls && !("kind" in controls)) {
-    return { ref, root, ...controls, entries: members.map(member => projectRefTreeEntry(member, { fromPrefix: root, toPrefix: "" })) };
+    return { ref, root, ...controls, metadataBlob: read.kind === "parsed" ? read.metadataBlob : undefined,
+      entries: members.map(member => projectRefTreeEntry(member, { fromPrefix: root, toPrefix: "" })) };
   }
   if (!controls || controls.kind !== "unreadable") return controls;
   const fault = read.kind === "parsed" ? "unparseable" : read.kind === "absent" ? "no-metadata" : read.kind;

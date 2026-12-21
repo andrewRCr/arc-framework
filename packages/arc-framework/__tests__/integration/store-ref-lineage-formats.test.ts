@@ -4,7 +4,9 @@ import { seed, success, testProvenance } from "../helpers/store/suite-tools.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { RecordReferenceSchema } from "../../src/lib/store/index.js";
 import { canonicalize } from "../../src/lib/kernel/canonical/canonical-json.js";
-import { createRefStore } from "../../src/lib/store/create.js";
+import { createRefStore, withRefReadSession } from "../../src/lib/store/create.js";
+import { LineageRecordSchema, writeLineageRecord } from "../../src/lib/store/kinds/lineage/index.js";
+import { LINEAGE_REGISTRATION } from "../../src/lib/store/kinds/lineage/registration.js";
 
 describe.each(["default", "separate"] as const)("independent lineage format versions (%s)", (layout) => {
   it("reads and lists each origin's own format, including an absent initial-version entry", async () => {
@@ -51,6 +53,41 @@ describe.each(["default", "separate"] as const)("independent lineage format vers
       formatVersion: 2, version: retained.version });
     expect(success(await f.store.read({ reference: third })).formatVersion).toBe(1);
     expect(await f.store.read({ reference: removed.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
+  });
+
+  it("keeps the transition version when only its registry aliases change", async () => {
+    const f = await createRefFixture({ "lineage/transition": LINEAGE_REGISTRATION }, layout);
+    const uid = "abcdef12-1234-4234-8234-123456789abc", name = "ended";
+    const reference = RecordReferenceSchema.parse({ kind: "lineage/transition", owner: { type: "work-item", uid, name } });
+    const content = writeLineageRecord(LineageRecordSchema.parse({
+      schemaVersion: 2, origin: { uid, name }, kind: "abandon", successors: [], incoming: [],
+    }));
+    const registry = "refs/arc/project/registry", path = `lineage/${uid}.json`;
+    const registryEntry = (aliases: string[]) => ({ path: "metadata-registry.json", content: canonicalize({
+      formatVersion: 1, formats: {}, lineage: { [uid]: name }, lineageFormerSlugs: { [uid]: aliases },
+    }) });
+    const first = await plantRef(f.root, registry, [registryEntry(["former"]), { path, content }],
+      { gitDir: f.gitDir });
+    const before = success(await f.store.version());
+    const original = success(await f.store.read({ reference }));
+    expect(original.aliases).toEqual(["former"]);
+    const oid = first.blobs.get(path);
+    if (!oid) throw new Error("Expected a transition blob");
+    await plantRef(f.root, registry, [registryEntry(["earliest", "former"]), { path, oid, mode: "100644" }],
+      { gitDir: f.gitDir, parents: [first.tip] });
+    const after = success(await f.store.version());
+    expect(after).not.toBe(before);
+
+    await withRefReadSession(f.ports, async store => {
+      for (const [label, asOf, aliases] of [
+        ["before", before, ["former"]], ["after", after, ["earliest", "former"]], ["live", undefined, ["earliest", "former"]],
+      ] as const) {
+        const expected = { ...original, aliases };
+        expect.soft(success(await store.read({ reference, asOf })), `${label} point read`).toEqual(expected);
+        expect.soft(success(await store.list({ family: "lineage", asOf })), `${label} listing`)
+          .toMatchObject({ status: "complete", diagnostics: [], records: [expected] });
+      }
+    });
   });
 
   it("isolates an unknown newer format and reads it after a supporting registry retry", async () => {

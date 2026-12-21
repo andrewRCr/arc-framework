@@ -1,13 +1,17 @@
 /** The sole composition point for operational state backends. */
 
 import type { Store, ReadOnlyStore } from "./contract.js";
+import type { GitExec } from "../git/exec.js";
 import type { StoreConflictInput, StoreConflictResult, StoreCreationDesignationResult, StoreMigrateInput, StoreMigrateResult,
   StoreRemoteInput, StoreRemoteResult } from "./commands.js";
 import type { StorePorts, RefStorePorts } from "./ports.js";
+import { createCommandStore, type CommandReadSession } from "./handle-sessions.js";
+import type { PullResult, StoreSyncPort } from "./operational-sync.js";
+import type { StoreMovedRefusal } from "./refusal.js";
 import { withFanOut } from "./projection/with-fan-out.js";
 import { createProjectionFanOutDependencies } from "./projection/fan-out-binding.js";
 import { recordComposedStoreCapability } from "./projection/process-state.js";
-import { composeRefStorePorts, findTrackedStateRefusal, IN_REPO_STORE_OVERRIDE, refusingStore } from "./selection.js";
+import { composeRefStorePorts, findTrackedStateRefusal, IN_REPO_STORE_OVERRIDE, refusingStore, type TrackedStateRefusal } from "./selection.js";
 
 /** Compose a checkout's default store through the backend selection, beneath the projection's fan-out.
  * @param ports - The caller's ports, which the selection uses as they are or composes into the ref backend's.
@@ -24,17 +28,63 @@ export function createStore(ports: StorePorts): Store {
  *   `HEAD` that tracks ARC state, the ref backend is never built: every operation returns the tracked-state refusal.
  */
 export function selectStore(ports: StorePorts, environment: Readonly<Record<string, string | undefined>> = process.env): Store {
+  return selectStoreBinding(ports, environment).store;
+}
+
+/** a command's store and the lifetime of its captured reads */
+export interface StoreHandle {
+  readonly store: Store;
+  /** pulls whose notices still need to be written if the command stops */
+  readonly unwrittenPulls: () => readonly PullResult[];
+  /** end the command's reads and report a move in place of its composed results */
+  readonly close: () => Promise<StoreMovedRefusal | undefined>;
+  /** synchronize through the live store, ending any open read session before a pull */
+  readonly sync: StoreSyncPort;
+  /** wrap a sync port that operates on the live store */
+  readonly wrapSync: (sync: StoreSyncPort) => StoreSyncPort;
+  /** run Git through the active read session when one is open */
+  readonly wrapExec: (exec: GitExec) => GitExec;
+  /** hold the first read until a pull on the live store settles, fulfilled or rejected */
+  readonly openAfter: (pull: Promise<unknown>) => void;
+}
+
+/** compose a store whose first read opens a snapshot for the command */
+export function createStoreHandle(ports: StorePorts): StoreHandle {
+  const { store, openReadSession } = selectStoreBinding(ports, process.env);
+  const live = withFanOut(store, createProjectionFanOutDependencies(ports.checkoutRoot));
+  return createCommandStore(live, openReadSession);
+}
+
+interface StoreBinding {
+  store: Store;
+  openReadSession?: (prior?: CommandReadSession) => Promise<CommandReadSession | undefined>;
+}
+
+function selectStoreBinding(ports: StorePorts, environment: Readonly<Record<string, string | undefined>>): StoreBinding {
   if ((environment[IN_REPO_STORE_OVERRIDE] ?? "") !== "") {
-    return lazyStore(ports.checkoutRoot, { stateOffBranch: false, batchedReads: false }, () => import("./in-repo/backend.js")
-      .then(({ createInRepoBackend }) => createInRepoBackend(ports)));
+    return { store: lazyStore(ports.checkoutRoot, { stateOffBranch: false, batchedReads: false }, () => import("./in-repo/backend.js")
+      .then(({ createInRepoBackend }) => createInRepoBackend(ports))) };
   }
-  return lazyStore(ports.checkoutRoot, { stateOffBranch: true, batchedReads: true }, async () => {
-    const refusal = await findTrackedStateRefusal((cmd, args, options) =>
-      ports.exec(cmd, args, { ...options, cwd: ports.checkoutRoot }));
-    if (refusal !== null) return refusingStore(refusal);
+  let selection: Promise<RefStorePorts | TrackedStateRefusal> | undefined;
+  const selectRef = () => selection ??= selectRefPorts(ports);
+  const store = lazyStore(ports.checkoutRoot, { stateOffBranch: true, batchedReads: true }, async () => {
+    const selected = await selectRef();
+    if ("code" in selected) return refusingStore(selected);
     const { createRefBackend } = await import("./ref/backend.js");
-    return createRefBackend(await composeRefStorePorts(ports));
+    return createRefBackend(selected);
   });
+  return { store, openReadSession: async (prior) => {
+    const selected = await selectRef();
+    if ("code" in selected) return undefined;
+    const { openRefBackendReadSession } = await import("./ref/backend.js");
+    return openRefBackendReadSession(selected, prior);
+  } };
+}
+
+async function selectRefPorts(ports: StorePorts): Promise<RefStorePorts | TrackedStateRefusal> {
+  const refusal = await findTrackedStateRefusal((cmd, args, options) =>
+    ports.exec(cmd, args, { ...options, cwd: ports.checkoutRoot }));
+  return refusal ?? composeRefStorePorts(ports);
 }
 
 /** Construct the dark ref backend without consulting any dependency. */
@@ -43,9 +93,16 @@ export function createRefStore(ports: RefStorePorts): Store {
     .then(({ createRefBackend }) => createRefBackend(ports)));
 }
 
+/** run reads against one capture of the ref store and close its reader when the callback settles */
+export async function withRefReadSession<T>(ports: RefStorePorts, read: (store: Store) => Promise<T>): Promise<T> {
+  const { withRefBackendReadSession } = await import("./ref/backend.js");
+  return withRefBackendReadSession(ports, read);
+}
+
 /** Construct a lazy read-only view of one remote's acquired project state. */
 export function createReadSourceStore(ports: RefStorePorts, remote: string): ReadOnlyStore {
-  return lazyReadStore({ stateOffBranch: true, batchedReads: true }, () => import("./ref/backend.js")
+  let backend: Promise<ReadOnlyStore> | undefined;
+  return readOperations({ stateOffBranch: true, batchedReads: true }, () => backend ??= import("./ref/backend.js")
     .then(({ createRefReadSourceBackend }) => createRefReadSourceBackend(ports, remote)));
 }
 
@@ -59,7 +116,7 @@ function lazyStore(checkoutRoot: string, options: LazyStoreOptions, construct: (
   let backend: Promise<Store> | undefined;
   const get = (): Promise<Store> => backend ??= construct();
   return {
-    ...lazyReadStore(options, get),
+    ...readOperations(options, get),
     write: async (input) => (await get()).write(input),
     batch: async (input) => (await get()).batch(input),
     push: async (input) => (await get()).push(input),
@@ -68,9 +125,7 @@ function lazyStore(checkoutRoot: string, options: LazyStoreOptions, construct: (
   };
 }
 
-function lazyReadStore({ stateOffBranch, batchedReads }: LazyStoreOptions, construct: () => Promise<ReadOnlyStore>): ReadOnlyStore {
-  let backend: Promise<ReadOnlyStore> | undefined;
-  const get = (): Promise<ReadOnlyStore> => backend ??= construct();
+function readOperations({ stateOffBranch, batchedReads }: LazyStoreOptions, get: () => Promise<ReadOnlyStore>): ReadOnlyStore {
   return {
     capabilities: { stateOffBranch },
     read: async (input) => (await get()).read(input),

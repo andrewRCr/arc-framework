@@ -7,6 +7,7 @@ import { StoredUidSchema } from "../identity.js";
 import type { StoreCommandRefusal } from "../commands.js";
 import type { Remedy } from "../refusal.js";
 import type { RefBackendContext } from "./context.js";
+import { contentParseChannel, type ContentParseEvent } from "../diagnostics.js";
 import { readBatchObjects } from "./batch-read.js";
 
 /** The remote control ref is distinct from every manifested store ref. */
@@ -24,6 +25,9 @@ export async function readForwardingRecord(context: RefBackendContext, tip: stri
   if (tip === undefined) return { status: "ok", result: null };
   const query = `${tip}:moved.json`;
   const object = (await readBatchObjects(context, [query])).get(query);
+  if (contentParseChannel.hasSubscribers && object?.type === "blob") {
+    contentParseChannel.publish({ blobId: object.oid, check: "forwarding-record", kept: false, session: null } satisfies ContentParseEvent);
+  }
   let parsed: ReturnType<typeof ForwardingRecordSchema.safeParse> | undefined;
   try { parsed = ForwardingRecordSchema.safeParse(object?.type === "blob"
     ? JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(object.bytes)) : null); }

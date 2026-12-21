@@ -195,7 +195,7 @@ it("keeps a stub blocked on an abandoned origin and names its reconciliation", a
   expect(result.warnings[0]?.rendered).toContain("arc design-unit reconcile --apply");
 });
 
-it("authenticates a retired origin's former slug through its primary history", async () => {
+it("authenticates a retired origin's former slug through listed lineage aliases", async () => {
   const h = await retiredOriginFixture("abandoned", true);
   const result = await project(h.store);
   expect(result.warnings[0]).toMatchObject({ code: "dependency-retired", workUnit: "dependent", dependency: "former-origin" });
@@ -217,14 +217,14 @@ it("retains a refused slug lookup's condition and remedy instead of calling it m
   expect(result.facts.find(fact => fact.slug === "dependent")?.readiness).toBe("blocked");
 });
 
-it("retains a refused terminal-history read's condition and remedy", async () => {
+it("reports a retired origin when its history is unavailable", async () => {
   const h = await retiredOriginFixture("abandoned", true);
   const store = Object.create(h.store) as Store;
   store.history = async () => ({ status: "refused", refusal: { code: "namespace-corrupt", class: "terminal", namespace: "history",
     condition: "Terminal history unavailable.", remedy: { text: "Restore the history and retry." } } });
   const result = await project(store);
-  expect(result.warnings).toEqual([{ code: "store-read-failed", workUnit: "dependent", dependency: "former-origin",
-    rendered: "Terminal history unavailable. Restore the history and retry." }]);
+  expect(result.warnings[0]).toMatchObject({ code: "dependency-retired", workUnit: "dependent", dependency: "former-origin" });
+  expect(result.warnings[0]?.rendered).toContain("Abandoned origin origin");
 });
 
 it("shares one incomplete lineage observation and warns for every dependent reaching it", async () => {

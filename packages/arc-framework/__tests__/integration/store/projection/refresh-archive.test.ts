@@ -372,3 +372,21 @@ it("rechecks the migration after an older index replaces an acknowledged archive
   await expect(stat(old)).rejects.toMatchObject({ code: "ENOENT" });
   expect(parseStampedFile(await readFile(current, "utf8")).content).toBe(h.description.content);
 });
+
+it.each([
+  { layout: "flat", legacyCompleted: true, listings: 1 },
+  { layout: "grouped", legacyCompleted: false, listings: 0 },
+])("lists the archive for the move only while the index holds a flat description ($layout)", async ({ legacyCompleted, listings }) => {
+  const h = await createErrandAdoptionFixture({ completed: true, legacyCompleted });
+  directories.push(h.f.root);
+  const list = vi.spyOn(h.f.store, "list");
+  const command = { checkout: h.f.root, store: h.f.store };
+  expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+  await endProjection(command);
+
+  const archive = list.mock.calls.filter(([{ kind, filter }]) => kind === "work-item/record" && filter?.locations?.includes("completed"));
+  expect(archive).toHaveLength(listings);
+  await expect(stat(join(h.f.root, h.canonicalPath))).resolves.toBeDefined();
+  await expect(readFile(join(h.projected.location.stateDir, "completed-errands-by-close-v1"), "utf8")).resolves
+    .toContain(".arc/completed/2026-q4");
+});
