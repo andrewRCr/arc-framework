@@ -18,13 +18,9 @@ import {
 import {
   resolveOptionalCommit,
   tearDownExactBranchGeneration,
-  type ExactBranchTeardownLockResult,
 } from "./exact-branch-generation.js";
 import { pinRemoteBaseHead } from "./identity-claims.js";
-import {
-  acquireErrandCloseBranchDeletionHeadLocks,
-  recoverFinalizedErrandCloseHeadLock,
-} from "./close-head-lock.js";
+import { recoverFinalizedErrandCloseHeadLock } from "./close-head-lock.js";
 import {
   closeOrdinaryErrand,
   type CloseAuthorityGuard,
@@ -87,6 +83,7 @@ export async function closeOrdinaryErrandAtRuntime(
   const runtimeOptions = { ...options, exec };
   const identityIO = { exec, execInput, identity: options.identity };
   let removalNotice: string | undefined;
+  let lockNotice: string | undefined;
   const occupancyIO = createTerminalOccupancyIO(exec, { restorePrimaryTo: options.base,
     onRemovalNotice: (text) => { removalNotice = text; } });
   const lifecyclePort = createGhChangeRequestLifecyclePort(exec, undefined, options.store?.capabilities.stateOffBranch);
@@ -100,15 +97,7 @@ export async function closeOrdinaryErrandAtRuntime(
       : Promise.reject(new Error("An unchanged-base close has no change request lifecycle.")),
     readOccupancy: (target) => readCloseOccupancy(runtimeOptions, target, occupancyIO, (path) => { fallbackCwd = path; }),
     retainTarget: (target) => retainCloseTarget(identityIO, options.base, remote, target, options),
-    cleanupRefs: (target, guard) => cleanupOrdinaryErrandRefs(
-      exec,
-      target,
-      guard,
-      guard === null ? undefined : () => Promise.resolve({
-        kind: "acquired",
-        release: () => Promise.resolve(),
-      }),
-    ),
+    cleanupRefs: (target, guard) => cleanupOrdinaryErrandRefs(exec, target, guard),
     removeInbox: options.removeInbox,
     retire: async (target, lifecycle) => {
       let transition: OrdinaryErrandTransition;
@@ -137,7 +126,10 @@ export async function closeOrdinaryErrandAtRuntime(
       const landing = await readCloseLandingCommit({ ...options, exec }, target, lifecycle);
       if (landing.kind === "refused") return landing;
       const result = await transitionRuntimeErrand(options, identityIO, transition, `arc: finalize errand ${options.slug}`, remote, landing.capture);
-      if (result.kind === "applied" || result.kind === "idempotent") return { kind: result.kind };
+      if (result.kind === "applied" || result.kind === "idempotent") {
+        lockNotice = await recoverRetiredCloseHeadLock(exec, options.slug, target.record.claimId);
+        return { kind: result.kind };
+      }
       if (result.kind === "error") writeDebugErrorStack(result.error);
       return result.kind === "refused"
         ? { kind: "refused", reason: result.reason }
@@ -149,8 +141,28 @@ export async function closeOrdinaryErrandAtRuntime(
     protection: options.protection,
     dependencies,
   });
-  return removalNotice === undefined ? result
-    : { ...result, recommendedPromptText: `${result.recommendedPromptText} ${removalNotice}` };
+  const notices = [removalNotice, lockNotice].filter((notice) => notice !== undefined);
+  return notices.length === 0 ? result
+    : { ...result, recommendedPromptText: [result.recommendedPromptText, ...notices].join(" ") };
+}
+
+/**
+ * remove lock receipts an earlier-build close of this Errand left when interrupted before it
+ * retired the identity; once this close has retired it, they are as finalized as the receipts the
+ * entry path recovers when it finds the identity gone
+ */
+async function recoverRetiredCloseHeadLock(exec: GitExec, slug: string, claimId: string): Promise<string | undefined> {
+  let recovery: Awaited<ReturnType<typeof recoverFinalizedErrandCloseHeadLock>>;
+  try {
+    recovery = await recoverFinalizedErrandCloseHeadLock({ exec, slug, claimId });
+  } catch (error) {
+    recovery = { kind: "error", message: error instanceof Error ? error.message : String(error) };
+  }
+  if (recovery.kind === "blocked" || recovery.kind === "error") {
+    return `A HEAD lock an interrupted earlier close of this Errand left behind remains: ${recovery.message} `
+      + "Running the close again retries its removal.";
+  }
+  return recovery.kind === "recovered" ? "Removed the HEAD locks an interrupted earlier close of this Errand left behind." : undefined;
 }
 
 async function retainCloseTarget(
@@ -380,30 +392,25 @@ export async function cleanupOrdinaryErrandRefs(
   exec: GitExec,
   target: CloseTarget,
   guard: CloseAuthorityGuard | null = null,
-  acquireLocalDelete: () => Promise<ExactBranchTeardownLockResult> = () =>
-    acquireErrandCloseBranchDeletionHeadLocks({
-      exec,
-      identity: { slug: target.record.slug, claimId: target.record.claimId },
-      branch: target.record.branch,
-      guard,
-    }),
 ): Promise<CloseRefCleanupResult> {
+  const local = { deleteAuthorized: false };
   const result = await tearDownExactBranchGeneration(exec, {
     branch: target.record.branch,
     expectedHead: closeTargetHead(target),
     subject: "Errand",
     temporaryRefNamespace: "refs/arc/tmp/errand-close",
+    // like git branch -d, the roster read just before the delete is the occupancy check; a
+    // checkout switching onto the branch after it is reported when the close finishes
     authorizeLocalDelete: async () => {
       const roster = await scanRegisteredWorktrees(exec);
       if (!roster.ok) {
         return { kind: "refused" as const, message: `Local Errand branch occupancy cannot be proven: ${roster.message}` };
       }
       const occupied = findErrandBranchOccupant(roster.worktrees, target.record.branch);
-      return occupied === undefined
-        ? { kind: "authorized" as const }
-        : { kind: "refused" as const, message: describeErrandBranchOccupant(occupied) };
+      if (occupied !== undefined) return { kind: "refused" as const, message: describeErrandBranchOccupant(occupied) };
+      local.deleteAuthorized = true;
+      return { kind: "authorized" as const };
     },
-    acquireLocalDelete,
     ...(guard === null ? {} : {
       authorizeDelete: async () => {
         const authorization = await guard.revalidate();
@@ -417,8 +424,10 @@ export async function cleanupOrdinaryErrandRefs(
   if (result.kind === "authorization-refused") {
     return { kind: "refused", reason: "role-conflict", message: result.message };
   }
-  return result.kind === "refused"
-    ? { kind: "refused", reason: "preservation-unproven", message: result.message }
+  if (result.kind === "refused") return { kind: "refused", reason: "preservation-unproven", message: result.message };
+  // an applied teardown runs its local delete right after that delete's authorization
+  return result.kind === "applied" && local.deleteAuthorized
+    ? { kind: "applied", deletedLocalHead: closeTargetHead(target) }
     : result;
 }
 
@@ -439,27 +448,12 @@ function createPostSettlementCloseGuard(
     const roster = await scanRegisteredWorktrees(exec);
     if (!roster.ok) return { kind: "error", message: roster.message };
     const occupied = findErrandBranchOccupant(roster.worktrees, target.record.branch);
-    return occupied === undefined
-      ? { kind: "valid" }
-      : {
-          kind: "refused",
-          reason: "role-conflict",
-          message: describeErrandBranchOccupant(occupied),
-        };
+    if (occupied === undefined) return { kind: "valid" };
+    const local = await resolveOptionalCommit(exec, `refs/heads/${target.record.branch}`);
+    if (local.kind === "error") return { kind: "error", message: local.message };
+    // with the local ref gone a refusal would keep nothing, so the close finishes and reports the checkout
+    if (local.kind === "absent") return { kind: "valid", displacedCheckout: occupied.path };
+    return { kind: "refused", reason: "role-conflict", message: describeErrandBranchOccupant(occupied) };
   };
-  return {
-    checkoutPath,
-    revalidate,
-    acquire: async () => {
-      const acquired = await acquireErrandCloseBranchDeletionHeadLocks({
-        exec,
-        identity: { slug: target.record.slug, claimId: target.record.claimId },
-        branch: target.record.branch,
-        guard: null,
-      });
-      return acquired.kind === "refused"
-        ? { kind: "refused", reason: "role-conflict", message: acquired.message }
-        : acquired;
-    },
-  };
+  return { checkoutPath, revalidate };
 }

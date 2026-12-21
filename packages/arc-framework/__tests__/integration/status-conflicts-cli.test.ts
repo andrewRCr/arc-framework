@@ -60,8 +60,8 @@ it("emits listed conflict records with tokens and string warnings as the registe
     const scoped = kind === "personal/conflict-record" ? { ...reference, owner: { ...reference.owner, name: "alice" } } : reference;
     records.push(await seedStatusConflict(f, RecordReferenceSchema.parse(scoped), shape));
   }
-  // The projection materializes the checkout at its first command; start it first, so the listing compares status's
-  // own writes.
+  // Let projection materialization and the first refresh finish before measuring the listing's writes.
+  await runHandlerAt(f.cwd, () => dispatchRegisteredCli(["--no-input", "config", "status", "--json"]));
   await runHandlerAt(f.cwd, () => dispatchRegisteredCli(["--no-input", "config", "status", "--json"]));
   const before = await readdir(f.cwd, { recursive: true });
   const output = await f.run(["--conflicts", "--json"]);

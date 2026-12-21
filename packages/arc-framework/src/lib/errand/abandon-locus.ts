@@ -23,7 +23,6 @@ export type AbandonStepResult =
 export type AbandonBranchCleanupResult = {
   kind: "removed" | "preserved";
   reason?: string;
-  releaseError?: string;
 };
 
 type RetirementResult =
@@ -119,9 +118,7 @@ export async function abandonOrdinaryErrand(
     recommendedPromptText: `Abandoned Errand '${slug}', retained its capture, and retired its identity.`
       + (branchCleanup.kind === "removed"
         ? " Removed its zero-delta local branch."
-        : branchCleanup.reason === undefined ? "" : ` Local branch remains: ${branchCleanup.reason}`)
-      + (branchCleanup.releaseError === undefined
-        ? "" : ` Checkout lock release failed: ${branchCleanup.releaseError}`),
+        : branchCleanup.reason === undefined ? "" : ` Local branch remains: ${branchCleanup.reason}`),
   });
 }
 

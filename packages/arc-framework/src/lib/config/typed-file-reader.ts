@@ -1,4 +1,4 @@
-/** Locate and validate project-authored structured configuration files. */
+/** locate and validate project-authored structured configuration files */
 
 import { readFile } from "node:fs/promises";
 import { join, posix } from "node:path";
@@ -19,12 +19,12 @@ export type TypedFileResult<T> =
   | { readonly status: "invalid"; readonly location: string; readonly message: string };
 
 /**
- * Read a structured project file through the configuration location boundary.
+ * read a structured project file through the configuration location boundary
  *
- * @param root - Absolute repository root
- * @param identity - Configuration file identity
- * @param schema - The file's exported runtime schema
- * @returns Validated data and location, absence, or an actionable diagnostic
+ * @param root - absolute repository root
+ * @param identity - configuration file identity
+ * @param schema - the file's exported runtime schema
+ * @returns validated data and location, absence, or an actionable diagnostic
  */
 export async function readTypedProjectFile<T>(
   root: string,

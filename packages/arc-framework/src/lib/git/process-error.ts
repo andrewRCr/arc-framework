@@ -41,6 +41,8 @@ export interface GitProcessErrorInit {
   readonly expectedOutcome?: GitExpectedOutcome;
   readonly descendantsUnconfirmed?: boolean;
   readonly cause?: unknown;
+  /** what to do about the failure, which the message carries ahead of Git's own output */
+  readonly hint?: string;
 }
 
 const CODE_BY_KIND = {
@@ -71,6 +73,8 @@ export class GitProcessError extends ArcError {
   readonly expectedOutcome?: GitExpectedOutcome;
   /** A canceled process whose descendants could not be confirmed ended, because the platform's process utility failed. */
   readonly descendantsUnconfirmed: boolean;
+  /** what to do about the failure, when the caller knows */
+  readonly hint?: string;
 
   /**
    * Create a stable Git process failure.
@@ -108,7 +112,35 @@ export class GitProcessError extends ArcError {
     this.commandLine = init.commandLine === undefined ? undefined : Object.freeze({ ...init.commandLine });
     this.expectedOutcome = init.expectedOutcome;
     this.descendantsUnconfirmed = init.descendantsUnconfirmed ?? false;
+    this.hint = init.hint;
   }
+}
+
+/**
+ * rebuild a Git process failure with a hint its message carries ahead of Git's own output
+ *
+ * @param error - the failure, whose streams, status and cause stay unchanged
+ * @param hint - what to do about it
+ * @returns the same failure with the hint
+ */
+export function withGitProcessHint(error: GitProcessError, hint: string): GitProcessError {
+  return new GitProcessError({
+    kind: error.kind,
+    command: error.command,
+    args: error.args,
+    ...(error.exitCode === undefined ? {} : { exitCode: error.exitCode }),
+    ...(error.signal === undefined ? {} : { signal: error.signal }),
+    isCanceled: error.isCanceled,
+    timedOut: error.timedOut,
+    isMaxBuffer: error.isMaxBuffer,
+    stdout: error.stdout,
+    stderr: error.stderr,
+    ...(error.commandLine === undefined ? {} : { commandLine: error.commandLine }),
+    ...(error.expectedOutcome === undefined ? {} : { expectedOutcome: error.expectedOutcome }),
+    descendantsUnconfirmed: error.descendantsUnconfirmed,
+    ...(error.cause === undefined ? {} : { cause: error.cause }),
+    hint,
+  });
 }
 
 /**
@@ -226,7 +258,8 @@ function buildMessage(init: GitProcessErrorInit, stderr: string, stdout: string)
     : init.signal !== undefined ? `signal ${singleLine(init.signal)}` : undefined;
   const unconfirmed = init.descendantsUnconfirmed ? ", descendant processes not confirmed ended" : "";
   const capacity = init.commandLine ? ` (${init.commandLine.units} UTF-16 units, limit ${init.commandLine.limit}; process did not start)` : "";
-  const identity = `${invocation || "git"}: ${init.kind}${status === undefined ? "" : ` (${status})`}${unconfirmed}${capacity}`;
+  const outcome = `${invocation || "git"}: ${init.kind}${status === undefined ? "" : ` (${status})`}${unconfirmed}${capacity}`;
+  const identity = init.hint === undefined ? outcome : `${outcome}: ${singleLine(init.hint)}`;
   const evidence = singleLine(stderr || stdout);
   if (evidence === "") return truncate(identity, GIT_ERROR_MESSAGE_MAX_CHARS);
   const separator = ": ";

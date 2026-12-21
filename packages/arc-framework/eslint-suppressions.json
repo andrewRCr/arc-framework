@@ -780,11 +780,6 @@
       "count": 1
     }
   },
-  "src/lib/errand/close-head-lock.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/lib/errand/close-locus.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 2

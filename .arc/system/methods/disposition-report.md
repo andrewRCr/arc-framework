@@ -30,13 +30,13 @@ condition does not hold, and never render an element only to say it does not app
 ```markdown
 **<review position>** · <verified grade counts, then any unsupported count>
 
-| # | Grade | Finding | Action |                          [two or more findings]
-|---|---|---|---|
-| F{ordinal} | <verified grade, or —> | <title> | <FIX, DEFER, or REJECT, with a fix tag when supplied> |
+| # | Grade | Trigger | Finding | Action |                [two or more findings]
+|---|---|---|---|---|
+| F{number} | <verified grade, or —> | <trigger class, or —> | <title> | <FIX, DEFER, or REJECT, with a fix tag when supplied> |
 
-### F{ordinal} — <title>
+### F{number} — <title>
 
-<verified grade, or —> · <action> · fails <rubric anchor>
+<verified grade, or —> · <trigger class in words> · <action> · fails <rubric anchor>
 
 **Finding:** <what is wrong and why it matters>               [when supplied]
 
@@ -55,7 +55,7 @@ No critical or major findings at any look.                  [none found]
 **Decisions**                                               [something left to decide]
 - After the fix: <the looks the lane admits>. Recommended: <the choice and why>   [a fix]
 - Recommended: <the choice and why>                         [no fix]
-- F{ordinal}: <open question>
+- F{number}: <open question>
 
 Approve: <what approval releases>?
 ```
@@ -71,18 +71,22 @@ a zero count: `**Standard code review — pass 2, CodeRabbit (hosted)** · 🟠 
 not mark the result provisional or converged: every proposal is provisional, and its fixes show whether the look
 converged.
 
-**Labels and order.** Assign labels `F1`, `F2`, and onward in canonical decision order before sorting for display:
-blocking findings first, then verified grade, unsupported findings last, then canonical source order. Keep a nit
-after other minor findings. A label remains the same in the proposal, approved report, replay, open questions, and
-evidence for one set. The labels replace no producer-native identity. Where tags are supplied, display new-design
-fixes first within their grade, retaining each canonical label; without tags, display the canonical order.
+**Labels and order.** Label each finding by the number its reviewer gave it, which ends its ID: `pass-2-F4` is `F4`.
+When any finding's ID ends in no such number, or two findings share one, label the whole set `F1`, `F2`, and onward in
+the order the reviewer reported them. A label remains the same in the proposal, approved report, replay, open questions,
+and evidence for one set, and replaces no producer-native identity. Display blocking findings first, then by verified
+grade with unsupported findings last, then in canonical source order, and keep a nit after other minor findings. Where
+tags are supplied, display new-design fixes first within their grade. The display order never changes a label.
 
 **Table.** Render it only when the set has two or more findings; one finding's status line carries the same facts.
-Grade is `🔴 critical`, `🟠 major`, or `🟡 minor`, with `nit` when supplied; an unsupported finding shows `—`. A fix's
+Grade is `🔴 critical`, `🟠 major`, or `🟡 minor`, with `nit` when supplied; an unsupported finding shows `—`. Trigger is
+the class the triage gave a verified finding — `seen`, `normal use`, `unusual`, or `contrived` — and `—` for an
+unsupported one. Leave out the column, and the words in the status line, where the triage classes no triggers. A fix's
 action is `FIX (new design)` or `FIX (local correction)` where tags are supplied; other actions take no tag.
 
-**Finding sections.** The status line mirrors the row — grade and action — and adds only what departs from a finding
-confirmed at its reviewer's grade:
+**Finding sections.** The status line mirrors the row — grade, trigger, and action — and adds only what departs from a
+finding confirmed at its reviewer's grade. It gives the trigger class in words, as `trigger already seen`, `triggered in
+normal use`, `unusual trigger`, or `contrived trigger`, and says nothing for an unsupported finding. Then:
 
 - after the grade, `Not supported · reviewer graded <grade>` for a refuted finding, or `reviewer graded <grade>` when
   verification changed the grade;
@@ -119,15 +123,16 @@ the dispositions alone, as in `Approve: 2 fixes, 1 defer?`.
 State each fact once. Do not repeat the header's counts, restate an ask, or label the agent's judgments as advisory.
 
 An approved or replay report uses the reduced shape: a header naming the approved set and its verification scope, then
-the tagged table and sections, with no rubric anchor, Trend, Decisions, or closing question. Omit missing source fields
-rather than invent them.
+the tagged table and sections, with no Trigger column, trigger in the status line, rubric anchor, Trend, Decisions, or
+closing question. A valid finding's **Action** still names its trigger and class. Omit missing source fields rather than
+invent them.
 
 Hold each finding's locus and source-verification references outside the report. Give the evidence when asked,
 using the same label and display order:
 
 ```markdown
 **Evidence**
-- F{ordinal} · <locus> · verified at <source-verification references>
+- F{number} · <locus> · verified at <source-verification references>
 ```
 
 Show the report as text where the approver reads it, never a file path, link, or summary in its place. A caller may
@@ -140,11 +145,11 @@ extend a status or evidence line with fields its source supplies.
 
 ### F1 — Keep left and right delimiter alignment distinct
 
-🟠 major · FIX (local correction) · fails Correctness and failure behavior
+🟠 major · triggered in normal use · FIX (local correction) · fails Correctness and failure behavior
 
 **Finding:** Removing every delimiter hyphen turns left-aligned `:---` and right-aligned `---:` cells into the same token, so opposing alignment edits merge silently instead of conflicting.
 
-**Action:** Collapse each hyphen run to one hyphen, keeping colon positions, and add delimiter-only conflict regressions.
+**Action:** Collapse each hyphen run to one hyphen, keeping colon positions, and add delimiter-only conflict regressions. Trigger: two branches align the same column differently and merge; normal use.
 
 **Detail:** A delimiter-only probe with left and right alignment returns the current side with no conflict. No other delimiter normalization exists in the reviewed code.
 
@@ -157,23 +162,23 @@ extend a status or evidence line with fields its source supplies.
 Approve: 1 fix → focused verification → commit → push?
 ```
 
-A later round of a hosted review with two findings adds the table and the Trend, and its approval settles both threads:
+A later pass of a hosted review with two findings adds the table and the Trend, and its approval settles both threads:
 
 ```text
-**Standard code review — fix check, round 1 since pass 2, Codex (hosted)** · 🟠 1 major · 🟡 1 minor
+**Standard code review — pass 2, Codex (hosted)** · 🟠 1 major · 🟡 1 minor
 
-| # | Grade | Finding | Action |
-|---|---|---|---|
-| F1 | 🟠 major | Retry skips the lock it was meant to hold | FIX (local correction) |
-| F2 | 🟡 minor | Remedy names a removed flag | FIX (local correction) |
+| # | Grade | Trigger | Finding | Action |
+|---|---|---|---|---|
+| F1 | 🟠 major | contrived | Retry skips the lock it was meant to hold | FIX (local correction) |
+| F2 | 🟡 minor | normal use | Remedy names a removed flag | FIX (local correction) |
 
 ### F1 — Retry skips the lock it was meant to hold
 
-🟠 major · FIX (local correction) · fails Correctness and failure behavior
+🟠 major · contrived trigger · FIX (local correction) · fails Correctness and failure behavior
 
-**Finding:** The round-one retry re-reads the record outside the lock, so two writers can both pass the version check.
+**Finding:** The retry pass 1's fix added re-reads the record outside the lock, so two writers can both pass the version check.
 
-**Action:** Move the re-read inside the locked section and add a two-writer regression.
+**Action:** Move the re-read inside the locked section, a two-line change, and add a two-writer regression. Trigger: a second writer saves while the first retries; contrived, but worth fixing because it loses a saved record.
 
 **Detail:** Traced both call paths; the second writer's check runs against the pre-lock read.
 
@@ -181,24 +186,24 @@ A later round of a hosted review with two findings adds the table and the Trend,
 
 ### F2 — Remedy names a removed flag
 
-🟡 minor · FIX (local correction) · fails Coherence and maintainability
+🟡 minor · triggered in normal use · FIX (local correction) · fails Coherence and maintainability
 
 **Finding:** The refusal tells the operator to pass `--force-retry`, which no longer exists, so the remedy cannot be followed.
 
-**Action:** Name the current flag in the remedy text.
+**Action:** Name the current flag in the remedy text. Trigger: anyone who follows the refusal's remedy; normal use.
 
 **Detail:** The flag was removed with the retry rewrite; the parser rejects it.
 
 ---
 
-**Trend:** converging — one major finding is left, in the round-one repair, and no new defect class appeared.
+**Trend:** converging — one major finding is left, in pass 1's own repair, and no new defect class appeared.
 
 Critical and major findings, those sharing a cause key counted once, each full pass then its fix checks:
-- Standard pass 1: 4
-- Standard pass 2: 2 → 1 (this look)
+- Standard pass 1: 4 → 2
+- Standard pass 2: 1 (this look)
 
 **Decisions**
-- After the fix: fix check, round 2 since pass 2, where its chain is proven. Recommended: the repair is local, and a fix check costs little.
+- After the fix: fix check, round 1 since pass 2, where its chain is proven. Recommended: the repair is local, and a fix check costs little.
 - F2: Should the remedy also name the configuration key?
 
 Approve: 2 fixes → focused verification → commit → push → settle 2 threads?

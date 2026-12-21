@@ -30,6 +30,6 @@ it("creates the identity beside every adoption write, then retires beside every 
  const ended = await h.context.store.lookup({kind:"slug",slug:SlugSchema.parse("fix-it")});
  if(ended.status!=="ok")throw new Error(ended.refusal.condition);
  expect(await h.context.store.read({reference:ended.result.reference})).toMatchObject({status:"ok",result:{placement:{kind:"completed"}}});
- expect(await h.context.store.read({reference:recordReferences["work-item/description"](ended.result.reference.owner)})).toMatchObject({status:"ok",result:{content:"## Description\n\n"}});
+ expect(await h.context.store.read({reference:recordReferences["work-item/description"](ended.result.reference.owner)})).toMatchObject({status:"ok",result:{content:"## Description\n"}});
  expect(await listInbox({list:"project"},h.context)).toMatchObject({entries:[{id:"12345678",fields:{Created:"2026-01-01"}}]});
 });

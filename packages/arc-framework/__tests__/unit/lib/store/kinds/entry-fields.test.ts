@@ -11,7 +11,7 @@ describe("shared entry fields", () => {
     expect(readEntryField(raw, "WU_Target")).toBe("unit (planned)");
     expect(readEntryField(raw, "Shapes")).toBe("Section 2");
     expect(writeEntryFields(raw, { Created: "2026-01-01", WU_Target: "unit", Shapes: "Section 2" }))
-      .toBe('### **Title**\n- _WU_Target:_ `unit`\n- _Shapes:_ `Section 2`\n- _Created:_ `2026-01-01`\n\n- _Why:_ prose');
+      .toBe('### **Title**\n\n- _WU_Target:_ `unit`\n- _Shapes:_ `Section 2`\n- _Created:_ `2026-01-01`\n\n- _Why:_ prose');
   });
   it("reads the managed target field whether or not its value is backticked", () => {
     expect(readEntryField("### **Title**\n\n- _WU_Target:_ unit (planned)\n", "WU_Target")).toBe("unit (planned)");

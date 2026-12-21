@@ -14,6 +14,7 @@ import type { InteractionContext } from "../command-input/interaction-context.js
 import type { RawGitExec } from "./exec.js";
 import { PUSH_GATE_ID_VARIABLE, type GitExec, type GitExecInput, type GitExecOptions } from "./exec.js";
 import { gitExecutable } from "./executable.mjs";
+import { ensureRepositoryLongPaths, withLongPathsHint, worktreeChange } from "./long-paths.js";
 import { runCancelableGitProcess } from "./process-cancellation.js";
 import { assertNativeGitCommandLineCapacity } from "./command-line-capacity.js";
 import { normalizeGitRejection } from "./process-error.js";
@@ -112,13 +113,40 @@ function withRecordedParents(environment: NodeJS.ProcessEnv | undefined,
 }
 
 /**
- * Construct the captured-output execa adapter without changing the live binding.
+ * construct the captured-output execa adapter without changing the live binding. on Windows, a call that creates,
+ * removes or moves a worktree first sets `core.longpaths` in the repository's own config when no config scope sets it.
  *
- * @param maxBuffer - Captured-output ceiling; injectable only for focused process-boundary tests.
- * @param environment - Optional snapshot used by this binding without changing process.env.
- * @returns A plain-Promise {@link GitExec} implementation.
+ * @param maxBuffer - captured-output ceiling; injectable only for focused process-boundary tests
+ * @param environment - optional snapshot used by this binding without changing process.env
+ * @returns a plain-Promise {@link GitExec} implementation
  */
 export function createExecaGitExec(maxBuffer = MAX_GIT_OUTPUT_BYTES, environment?: NodeJS.ProcessEnv): GitExec {
+  const run = createCapturedGitRun(maxBuffer, environment);
+  return async (command, args, options) => {
+    const change = command === "git" && process.platform === "win32" ? worktreeChange(args) : undefined;
+    if (change === undefined) return run(command, args, options);
+    // other Git clients in the checkout read long paths only from config, never from this call's own flags; GIT_CONFIG
+    // redirects `git config` alone, so the key is read and written where the worktree change reads it, and trace output
+    // beside an unset key would read as a failed read
+    const configRun = createCapturedGitRun(maxBuffer, configCallEnvironment(environment ?? process.env));
+    const longPaths = await ensureRepositoryLongPaths(configRun, change.options, options);
+    try {
+      return await run(command, args, options);
+    } catch (error) {
+      throw withLongPathsHint(error, longPaths);
+    }
+  };
+}
+
+function configCallEnvironment(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(environment).filter(([name]) => {
+    const upper = name.toUpperCase();
+    return upper !== "GIT_CONFIG" && !upper.startsWith("GIT_TRACE");
+  }));
+}
+
+// run one Git or other command with captured output, as every captured-output call does
+function createCapturedGitRun(maxBuffer: number, environment: NodeJS.ProcessEnv | undefined): GitExec {
   const boundEnvironment = environment === undefined ? undefined : { ...environment };
   return async (command, args, options) => {
     const environment = environmentForGitCwd(options?.cwd, boundEnvironment);

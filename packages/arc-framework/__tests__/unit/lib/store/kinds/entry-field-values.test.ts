@@ -20,7 +20,7 @@ describe("entry field value contracts", () => {
   it("keeps existing managed fields grouped and always puts the identity last", () => {
     const raw = '### **Title**\n- _Hold:_ `true`\n\n- _Why:_ prose';
     expect(writeEntryFields(raw, { Id: "12345678", Created: "2026-01-01" }))
-      .toBe('### **Title**\n- _Hold:_ `true`\n- _Created:_ `2026-01-01`\n- _Id:_ `12345678`\n\n- _Why:_ prose');
+      .toBe('### **Title**\n\n- _Hold:_ `true`\n- _Created:_ `2026-01-01`\n- _Id:_ `12345678`\n\n- _Why:_ prose');
   });
   it("reads a probe field only from a line that starts with it and escapes field labels literally", () => {
     expect(managedFieldValue("prose _Hold:_ `true`", "Hold")).toBeUndefined();

@@ -82,7 +82,8 @@ continuation; leave its public typed result or explicit stop.
 Launch only from `ready / launch-review`. An evaluator in a separate session starts in the returned review root. The
 evaluator returns its status, result, findings, run identity, and disclosure to the caller, which submits them to
 `arc review local attest -` from its own checkout, whatever the outcome. Runtime-owned bindings come from the immutable
-operation. Each finding refers to the report that explains it by its run's `reviewRunId`, not by a path. Keep each
+operation. Each finding refers to the report that explains it by its run's `reviewRunId`, not by a path, and its
+`findingId` ends in the number its reviewer gave it, as `pass-2-F4`, which labels it in the findings report. Keep each
 returned report outside the review root, where that `reviewRunId` finds it, for as long as its findings are unanswered,
 and leave no copy in the root. Resume with `arc review local resume -` and reduce with `arc review reduce -`, preserving
 the caller's exact target and admitted source/scope. A chunked action first follows the [chunk gate][chunk-gate]; only
@@ -103,8 +104,10 @@ failure the Owner accepted; otherwise it returns one of three stops and records 
 
 For a rerun by a fresh evaluator of the same kind, call `arc review local prepare -` again: it returns the pending
 review with its stored instructions. For another kind of evaluator, cancel the review and prepare it again. A recorded
-result returns its `disclosureLine`, as do resume for an ended review and reduce; show it to the Owner in the
-[findings round][findings-round] and beside a clean result.
+result returns its `disclosureLine`, as do resume for an ended review and reduce. The line says in plain words when the
+evaluator read something that may hold the author's notes, or a review it was not assigned, and is null when it read
+neither. Show one that is not null to the Owner in the [findings round][findings-round] and beside a clean result. The
+receipt keeps the whole disclosure, for when the Owner asks.
 
 A run that was not recorded (a stopped run that was rerun, or a chunk or seam report replaced before attest) has no
 producer, and its findings are still observed defects. Keep its report. Once no review is in flight and no further pass
@@ -257,14 +260,14 @@ never reapprove or replay a new producer merely to resume. Otherwise:
 Run [review-triage][review-triage] to verify source and compose the complete proposal, including effective
 `proposal.severityGatingPolicy`, recommended `proposal.proposedVerification`, and separate advisory `report` inputs.
 Submit it through the first `arc review respond -` call. Emit `payload.dispositionReportText` verbatim unless the
-effective triage override changes presentation; its header, Decisions block, and closing approval question already carry
-the assessment, the successor recommendation, and what approval releases. For a local result, show its `disclosureLine`
-with the report. Obtain complete-set approval over the exact report and canonical set before any mutation or commitment.
-A complete no-action record-only set also needs approval for its exact target before continuing. The approver need not
-repeat the digest. Submit the exact approved set and its advisory fix tags through the second call, with the lane's
-resolve request as `policyRequest`: set its lane, target, scope mode and `completedPasses` as the first call's
-`payload.approvalPolicyBinding` gives them, and end its attempts in that binding's findings attempt. Follow only the
-returned action through [review-response][review-response].
+effective triage override changes presentation; its header, Decisions block, and closing approval question already
+carry the assessment, the successor recommendation, and what approval releases. For a local result, show a
+`disclosureLine` that is not null with the report. Obtain complete-set approval over the exact report and canonical
+set before any mutation or commitment. A complete no-action record-only set also needs approval for its exact target
+before continuing. The approver need not repeat the digest. Submit the exact approved set and its advisory fix tags
+through the second call, with the lane's resolve request as `policyRequest`: set its lane, target, scope mode and
+`completedPasses` as the first call's `payload.approvalPolicyBinding` gives them, and end its attempts in that
+binding's findings attempt. Follow only the returned action through [review-response][review-response].
 
 That approval is the fix round's structured gate under [DEV-RULES.ARC's review-increment
 invariant][review-increment-invariant]. Apply only the approved fixes, preserving

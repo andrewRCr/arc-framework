@@ -9,6 +9,7 @@ import { nameAsideFile, parseAsideFile, type AsideWriterInput } from "./aside.js
 import { retriedMoves, type SwapMoves } from "./aside-moves.js";
 import { gitBlobId, type ObjectFormat } from "./blob-id.js";
 import { readStat, sameProjectionFile } from "./change-detection.js";
+import { readProjectionLinkBoundary } from "./discovery-links.js";
 import type { AsideCopyRecord, RecordEntry } from "./index-schema.js";
 import { gateRead, SYSTEM_READ_GATE, type ReadGateDependencies, type ReadGateVerdict } from "./read-gate.js";
 import { unshownConflicts } from "./held-conflicts.js";
@@ -219,25 +220,30 @@ export async function putBack(
   const { checkout, path, copy } = input;
   const moves = retriedMoves(input);
   const at = { copy: join(checkout, copy.name), path: join(checkout, path) };
-  const holding = await readPathHolding(at.path, input.format);
   const aside: CopySettlement = { kind: "held-aside", entry: sent.entry, path, copy: copy.name, held: sent.answer };
-  if (hasPathMovedOn(copy, holding)) return aside;
+  const boundary = await readProjectionLinkBoundary(checkout, [path]);
+  if (boundary(path) !== null) return aside;
+  const holding = await readPathHolding(at.path, input.format);
+  if (holding.kind === "not-a-file" || hasPathMovedOn(copy, holding)) return aside;
   const refused = "mark" in sent.result ? sent.result.mark : sent.entry.refused;
   const marked: RecordEntry = {
     ...restoreCopyRendering(sent.entry, copy, sent.result.openConflicts), pending: true, refused, copies: sent.entry.copies,
   };
-  if (holding.kind !== "file") {
-    if (!await moves.linkOnto(at.copy, at.path)) return aside;
+  if (holding.kind === "absent") {
+    if ((await moves.linkProjectionPath(at.copy, checkout, path)).kind !== "linked") return aside;
     return { kind: "returned", entry: marked, held: sent.answer, how: "linked-back", replacement: null };
   }
   const replacement = nameAsideFile({ path, base: sent.entry.base.blob, writer: input.writer, role: "aside" });
+  const replacementPath = join(checkout, replacement);
   await input.checkpoint?.();
-  await mkdir(dirname(join(checkout, replacement)), { recursive: true });
-  await moves.rename(at.path, join(checkout, replacement));
+  await mkdir(dirname(replacementPath), { recursive: true });
+  if (!await moves.moveProjectionPathAside(checkout, path, replacementPath)) return aside;
   const record: AsideCopyRecord = { name: replacement, moving: holding.blob, linked: sent.blob, writeBackSent: false, landed: null,
     rendering: { markers: sent.entry.markers, notices: sent.entry.notices } };
   // A save that recreated the path in between wins it; the copy stays aside, and the replacement beside it.
-  if (!await moves.linkOnto(at.copy, at.path)) return { ...aside, entry: { ...sent.entry, copies: [...sent.entry.copies, record] } };
+  if ((await moves.linkProjectionPath(at.copy, checkout, path)).kind !== "linked") {
+    return { ...aside, entry: { ...sent.entry, copies: [...sent.entry.copies, record] } };
+  }
   return {
     kind: "returned", entry: { ...marked, copies: [...marked.copies, record] }, held: sent.answer, how: "swapped-back",
     replacement,

@@ -4,6 +4,8 @@ import { ENTRY_CONFIGS, type EntryKind } from "../store/kinds/entry-configs.js";
 import { ENTRY_FIELDS, matchInboxEntryTitle, writeEntryFields, writeRoutedFrom } from "../store/kinds/entry-fields.js";
 import type { RoutingCoordinate } from "./receipts.js";
 
+const TRAILING_LINE_ENDS = /(?:\r?\n[ \t]*)+$/u;
+
 /** Apply the destination's field rules while retaining every unowned prose descriptor.
  * @param raw - Existing entry bytes.
  * @param kind - Destination grammar.
@@ -39,21 +41,24 @@ function describeOrigin(source: RoutingCoordinate): string {
   return `${source.list}${source.list === "personal" ? ` (${source.identity ?? "unknown"})` : ""}${source.section === undefined ? "" : ` \u00a7 ${source.section}`}`;
 }
 
-/** Remove exactly one identity-bearing entry from the caller's observed document.
- * @param content - Observed complete list.
- * @param kind - Its declared grammar.
- * @param id - Entry identity.
- * @returns Remaining original bytes.
+/** remove exactly one identity-bearing entry from the caller's observed document
+ * @param content - observed complete list
+ * @param kind - its declared grammar
+ * @param id - entry identity
+ * @returns the remaining original bytes, with any blank lines at its end reduced to one newline once an entry is removed
  */
 export function withoutEntry(content: string, kind: EntryKind, id: string): string {
   const split = splitEntryList(content, ENTRY_CONFIGS[kind]);
-  return rejoinEntryList({ parts: split.parts.filter((part) => part.kind !== "entry" || part.id !== id) });
+  const parts = split.parts.filter((part) => part.kind !== "entry" || part.id !== id);
+  const remaining = rejoinEntryList({ parts });
+  // the entry before a removed last one keeps its separator, which would leave the list ending in blank lines
+  return parts.length === split.parts.length ? remaining : remaining.replace(TRAILING_LINE_ENDS, remaining.includes("\r\n") ? "\r\n" : "\n");
 }
-/** Insert an entry in the explicitly selected section, preserving every existing byte.
- * @param content - Destination list, empty for a newly created list.
- * @param section - Declared section name.
- * @param raw - Entry bytes without surrounding separators.
- * @returns List with the new entry at its section's end.
+/** insert an entry in the explicitly selected section, preserving every existing byte but blank lines at the join
+ * @param content - destination list, empty for a newly created list
+ * @param section - declared section name
+ * @param raw - entry bytes without surrounding separators
+ * @returns the list with the new entry at its section's end, set apart by one blank line
  */
 export function appendEntry(content: string, section: string, raw: string): string {
   const visible = [...maskComments(content).matchAll(/[^\n]*(?:\n|$)/gu)].filter((line) => line[0].length > 0);
@@ -61,7 +66,8 @@ export function appendEntry(content: string, section: string, raw: string): stri
   if (header < 0) return `${separate(content)}## ${section}\n\n${raw}\n`;
   const boundary = visible.slice(header + 1).find((line) => /^## |^---\s*$/u.test(line[0].trimEnd()));
   const position = boundary?.index ?? content.length;
-  return `${separate(content.slice(0, position))}${raw}\n\n${content.slice(position)}`;
+  const rest = content.slice(position);
+  return `${separate(content.slice(0, position))}${raw}${rest.length === 0 ? "\n" : `\n\n${rest}`}`;
 }
 
-function separate(content: string): string { return content.length === 0 || content.endsWith("\n\n") ? content : `${content}${content.endsWith("\n") ? "\n" : "\n\n"}`; }
+function separate(content: string): string { return content.length === 0 ? content : `${content.replace(TRAILING_LINE_ENDS, "")}\n\n`; }

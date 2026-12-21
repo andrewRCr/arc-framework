@@ -151,6 +151,7 @@ const rawGitCommandPaths = [
   "stub",
   "task close",
   "task defer",
+  "task uncapture",
   "teardown",
   "user reconcile-references",
   "design-unit reconcile",
