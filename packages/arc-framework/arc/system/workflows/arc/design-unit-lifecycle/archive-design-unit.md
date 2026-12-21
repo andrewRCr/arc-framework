@@ -7,9 +7,9 @@ audience: agent
 
 Archival mechanics for a shipped design unit — state flip `Integrating → Shipped`, the move of its records to their
 dated archive placement, and cohort closeout when the shipped design unit is the final member. Body is invariant across
-invocation contexts: invoked inline from [`integrate-design-unit.md`][integrate-design-unit] under `archive.cadence:
-with-integration` (default), or standalone post-merge under `manual` cadence per [Work Organization
-Strategy][work-org] § Archival.
+invocation contexts: invoked inline from [`integrate-design-unit.md`][integrate-design-unit] once the merge is confirmed
+under `archive.cadence: with-integration` (default), or standalone post-merge under `manual` cadence per [Work
+Organization Strategy][work-org] § Archival.
 
 **When to use:** Composition is complete (Release Notes Entry + Completion Notes composed and saved into the meta per
 `integrate-design-unit.md` Steps 5–7). Use this workflow for the initial archive or to finish publication and cohort
@@ -27,9 +27,11 @@ Query the design unit's authoritative lifecycle state:
 arc status {name} --json
 ```
 
-For a first archive, require `state: "integrating"` and saved upstream composition. For recovery, require
-`state: "shipped"` in `completed` for the same design unit. Halt on a failed query or any other state. Surface the
-observed condition, follow any reported remedy, and rerun `arc status {name} --json` before continuing.
+For a first archive, require `state: "integrating"`, saved upstream composition, and, when the design unit has an
+integration PR, its confirmed merge: a `merged` result from `arc integrate merge`, or `merged-at-head` from
+`arc review change-request resolve`. For recovery, require `state: "shipped"` in `completed` for the same design unit.
+Halt on a failed query or any other state. Surface the observed condition, follow any reported remedy, and rerun
+`arc status {name} --json` before continuing.
 
 ### 2) Run the archive — `arc archive`
 
@@ -49,13 +51,13 @@ arc archive {name} --pr-url "$(gh pr view {branch} --json url --jq .url)"
 # Bare `arc archive` context-defaults to the current worktree's design unit.
 ```
 
-Source `--pr-url` from the integration PR (opened earlier this ceremony). Omit it when no PR exists yet (offline /
-pre-PR / standalone). The command writes a `[none]` placeholder and warns. Once the PR exists, have the Owner
-locate the archived meta with `arc view meta --for {name} --path`, open it with `arc edit <path>`, and set its `PR URL`.
-Run `arc save`. If it refuses, surface the condition and apply the reported remedy. If the remedy saves the edit,
-continue to verification. Otherwise, retry the save after repair. Verify the saved value with
-`arc view meta --for {name}` and report if the URL is still missing. `--completed` defaults to today (the ship day).
-Pass it only on the initial archive when recording a past ship date.
+Source `--pr-url` from the integration PR. Omit it when no PR exists (offline / standalone). The command writes a
+`[none]` placeholder and warns. Once the PR exists, have the Owner locate the archived meta with
+`arc view meta --for {name} --path`, open it with `arc edit <path>`, and set its `PR URL`. Run `arc save`. If it
+refuses, surface the condition and apply the reported remedy. If the remedy saves the edit, continue to verification.
+Otherwise, retry the save after repair. Verify the saved value with `arc view meta --for {name}` and report if the URL
+is still missing. `--completed` defaults to today (the ship day). Pass it only on the initial archive, when the merge
+landed on an earlier day.
 
 `{dated}` follows `YYYY-q*` (e.g., `2026-q2`); `{NN}` is the next completion-order index in that quarter,
 reset per quarter — both computed by the command. The write is published by the command itself, with nothing to commit
@@ -107,8 +109,8 @@ origin-linked design unit, since no verb reopens archived work. No mechanical en
 
 ## Next step
 
-- **Initial pre-merge archive under `with-integration`:** Return to [`integrate-design-unit.md`][integrate-design-unit]
-  Step 9 — the final integration push covers the candidate tail.
+- **Initial archive under `with-integration`:** Return to [`integrate-design-unit.md`][integrate-design-unit]
+  Step 10 — the landing-link check and delivery closeout.
 - **Integration recovery:** Return to the integration resume point that invoked archival.
 - **Post-merge archive under `manual`:** Resume integration Step 11 at teardown.
 

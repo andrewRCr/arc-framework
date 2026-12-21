@@ -1,6 +1,6 @@
 ---
 purpose: Integrate a published design unit — push, change request, hosted review,
-  composition, checkpoint, merge, and cleanup.
+  composition, checkpoint, merge, archive, and cleanup.
 audience: agent
 arc:
   methods:
@@ -15,7 +15,7 @@ arc:
 
 Integrate a publicly scheduled design unit through the single merge-to-main moment. Private Candidate preparation has
 settled; this workflow pushes the published branch, opens and reviews the change request, composes the final
-candidate tail, checkpoints, merges, and cleans up.
+candidate tail, checkpoints, merges, archives, and cleans up.
 
 **When to use:** `arc view meta` shows `**State:** Integrating`, or a shipped candidate still has an incomplete merge
 tail.
@@ -28,8 +28,8 @@ tail.
 
 1. **Phase 1: Open + iterate** — push, open the change request, and settle hosted review. Composition and archival
    do **not** fire here.
-2. **Phase 2: Compose + archive + ship** — post-review-approval, final-form composition, the review copy's removal,
-   and, by cadence, archival complete before merge.
+2. **Phase 2: Compose + ship + archive** — post-review-approval, final-form composition and the review copy's removal
+   complete before merge. By cadence, archival follows the confirmed merge.
 
 ---
 
@@ -91,10 +91,10 @@ Preserve saved composition and resume the first incomplete candidate-tail step. 
 Step 8 recovery. Steps 10–11 can run again individually.
 
 Before selecting the merged-PR tail, verify the meta contains Completion Notes and any applicable Release Notes. Under
-`with-integration`, the resolver reports `shipped` in `completed`. A merged PR proves only that the merge ran, not that
-composition or archival ran. If a required product is absent, preserve the branch and worktree and do not invoke
-`arc teardown`. Write the missing composition into the meta and save it with `arc save`, running `arc check increment`
-first while the meta is not yet archived, and run [`archive-design-unit.md`][archive-design-unit] under
+`with-integration`, the resolver reports `shipped` in `completed` once the archive has run. A merged PR proves only that
+the merge ran, not that composition or archival ran. If a required product is absent, preserve the branch and worktree
+and do not invoke `arc teardown`. Write the missing composition into the meta and save it with `arc save`, running `arc
+check increment` first while the meta is not yet archived, and run [`archive-design-unit.md`][archive-design-unit] under
 `with-integration` when the archive has not run. Under `manual`, the archive awaits its own invocation, as Step 11
 describes. Before a merged `with-integration` resume enters the Step 10 tail, use Step 8's archive recovery route if
 completion of archive publication or cohort Closeout is unconfirmed.
@@ -322,7 +322,7 @@ The design unit stays in `**State:** Integrating` throughout this phase. Composi
 
 ---
 
-## Phase 2: Compose, archive, ship
+## Phase 2: Compose, ship, archive
 
 ### 3) Confirm review coordination
 
@@ -423,21 +423,12 @@ Context: meta-{name}.md (integration)
 
 See [DEV-RULES.ARC][dev-rules-arc] § Commit format and the [`commit-footer` method][commit-footer].
 
-### 8) Cadence dispatch — `archive.cadence`
+### 8) Persisted archive recovery
 
-Read `archive.cadence` from [`arc-config.yml`][arc-config]:
+An `integrating` unit has no archive yet: proceed to Step 9. The archive follows the merge, in Step 10.
 
-- **`with-integration`** (default): Invoke [`archive-design-unit.md`][archive-design-unit] inline. Its `arc archive`
-  write flips `Integrating → Shipped`, moves the design unit's records to their dated archive placement, records the
-  logical `Branch → [none]` and the `PR URL` / `Completed` finalize facts (sourcing the PR URL from this ceremony's
-  open PR), and closes any cohort the unit completes. Physical branch/worktree teardown is **not** archive's:
-  it is Step 11's post-merge cleanup. Resume at Step 9 on return.
-- **`manual`**: Skip inline invocation and proceed to Step 9. The archive then awaits its own invocation after landing;
-  Step 11 does not run it.
-
-**Persisted archive recovery:** For the same Shipped unit in completed placement, run
-[`archive-design-unit.md`][archive-design-unit]'s recovery. Require its successful report and save outstanding
-Closeout at each reported cohort path.
+For a Shipped unit in completed placement, run [`archive-design-unit.md`][archive-design-unit]'s recovery. Require its
+successful report and save outstanding Closeout at each reported cohort path.
 
 - **No PR:** Use Step 1's idempotent push and exact-head PR opening for the resolved branch and head. Honor its
   typed actions and interlocks. Once the PR is open, follow the next bullet.
@@ -557,8 +548,8 @@ settlement remain authoritative; Candidate applicability supplies neither verdic
 `payload.attestArgv` unchanged. Require its unchanged `delivery-status-required` locus, then restart this step at the
 review-copy check. A `blocked / establish-new-root` result has no locus: render its `recommendedActionText` and `delta`,
 then stop. When the change is not intended, set it aside from both the index and the working tree, for example with
-`git stash`, then restart this step; an intended change is not a refresh and stops for direction. This shipped
-continuation does not enter private pre-publication review or invoke `arc publish`.
+`git stash`, then restart this step; an intended change is not a refresh and stops for direction. This continuation
+does not enter private pre-publication review or invoke `arc publish`.
 
 `terminal-rebind-required / reconcile-delivery-state` invokes its supplied `remedy.argv` with `remedy.stdin`
 unchanged. `rebound / rerun-checkpoint` restarts this step; every other typed result stops.
@@ -633,8 +624,9 @@ review on the host.
 > plan, and the Owner direction obtained for any `hostReview` blocker.
 > State that completed responses are not re-approved at this gate; approval executes the exact remaining plan,
 > settles the review-response channel — hosted settlement already ran at Step 2 — ends review, and authorizes merge
-> of the checkpointed head. Approval authorizes that exact request; it does not satisfy required checks and is not
-> an instruction to invoke merge this turn while those checks are pending. Close with `Approve (or redirect)?`.
+> of the checkpointed head and, under `with-integration`, the archive that follows the confirmed merge. Approval
+> authorizes that exact request; it does not satisfy required checks and is not an instruction to invoke merge this
+> turn while those checks are pending. Close with `Approve (or redirect)?`.
 
 If direction requests a composition correction instead of merge authorization, keep the candidate unmerged. Edit
 the requested correction into the meta, in place once it is archived, and save it with `arc save`, running
@@ -649,6 +641,17 @@ green at the interlock, invoke:
 ```bash
 arc integrate merge {name} --checkpoint {payload.checkpointHandle}
 ```
+
+**Archive at the merge.** Read `archive.cadence` from [`arc-config.yml`][arc-config] once the merge is confirmed, by
+`merged / complete` or by Step 1's `merged-at-head`:
+
+- **`with-integration`** (default): Run [`archive-design-unit.md`][archive-design-unit] inline, before the landing-link
+  check. The merge's approval covers it. On a `merged-at-head` resume whose archive already ran, use Step 8's recovery
+  instead. Require its successful report before teardown.
+- **`manual`**: The archive awaits its own invocation, as Step 11 describes.
+
+Never archive on any other merge result: the unit stays `Integrating`, and the merge is retried, corrected, or
+withdrawn from there.
 
 On `merged / complete`, check `payload.landingLink.state` before closeout. For `written` or `not-applicable`,
 retain the result for the exact landed head and proceed to delivery closeout. For `not-written`, surface
@@ -696,11 +699,11 @@ non-delivery design unit.
 
 Under `manual`, the archive awaits its own invocation: stop after delivery closeout, keeping the checkout, and report
 that [`archive-design-unit.md`][archive-design-unit] runs when invoked for this design unit; it resumes
-here at teardown once the archive and any reported cohort Closeout are complete. Under `with-integration`, archival
-completes before merge.
+here at teardown once the archive and any reported cohort Closeout are complete. Under `with-integration`, Step 10
+archived the unit when its merge was confirmed.
 
 After archival and delivery closeout succeed, run `arc teardown <design-unit-name>` under the pre-merge
-`integration-interlock` approval. This is the **physical** branch/worktree teardown the archive (Step 8) leaves: it
+`integration-interlock` approval. This is the **physical** branch/worktree teardown the archive (Step 10) leaves: it
 runs post-merge, since a merged branch can only be reaped once its PR lands. The verb resolves the shipped
 design unit's branch and composes the cleanup deterministically, presence-guarded throughout — a resume after partial
 teardown skips completed steps:

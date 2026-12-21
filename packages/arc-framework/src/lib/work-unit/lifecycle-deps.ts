@@ -1,20 +1,18 @@
 /**
- * The dep-state read — the read half of dep-edge discharge.
+ * the dep-state read — the read half of dep-edge discharge.
  *
- * A third projection over the lifecycle-complete index: for a work unit's
+ * a third projection over the lifecycle-complete index: for a work unit's
  * `**Depends On:**` edges, it answers "is dependency `X` landed?" per edge via
- * the `shipped?` slug→state query ({@link isShipped}). Landed means **merged**
- * (`Shipped` / in `completed/`); an `integrating` dependency (PR open, unmerged)
- * reads not-landed. This closes the state-blind dependency-edge read hazard — a
+ * the `shipped?` slug→state query ({@link isShipped}). landed means **merged
+ * and archived** (`Shipped` / in `completed/`); an `integrating` dependency reads
+ * not-landed. this closes the state-blind dependency-edge read hazard — a
  * raw `Depends On: X` edge names a dependency without signaling whether `X` has
  * shipped.
  *
- * Read half only. The **write** half — rewriting a landed edge inside
- * `activate`'s mutator sequence — and any policy permitting a dependent to start
- * at its dependency's *integration* rather than its merge (the team-review-latency
- * case) belong to `lifecycle-transition-core`, which composes that readiness
- * judgment over the enum this resolver exposes. This module exposes per-edge
- * landed facts, not an aggregate readiness verdict.
+ * read half only. the **write** half, which removes a landed edge from the
+ * dependent, is the current work-unit reconcile's, and it reads "landed" the same
+ * way. this module exposes per-edge landed facts, not an aggregate readiness
+ * verdict.
  *
  * @module
  */

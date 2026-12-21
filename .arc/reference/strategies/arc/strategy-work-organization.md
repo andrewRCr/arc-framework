@@ -484,15 +484,16 @@ The four phase values below trace the design unit's progress.
 
 ### State Enum
 
-| Value         | Set By                                              | Meaning                                                                      |
-| ------------- | --------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `Planning`    | [init-design-unit][init-design-unit]                | Spec and task list being authored; task execution not yet begun              |
-| `Active`      | [activate-design-unit][activate-design-unit] Step 3 | Implementation or private preparation underway; publication has not begun    |
-| `Integrating` | [prepare-design-unit][prepare-design-unit] Step 3   | Publication/public integration underway until the archive transition         |
-| `Shipped`     | [archive-design-unit][archive-design-unit]          | Archived final form; the default cadence may retain an incomplete merge tail |
+| Value         | Set By                                              | Meaning                                                                   |
+| ------------- | --------------------------------------------------- | ------------------------------------------------------------------------- |
+| `Planning`    | [init-design-unit][init-design-unit]                | Spec and task list being authored; task execution not yet begun           |
+| `Active`      | [activate-design-unit][activate-design-unit] Step 3 | Implementation or private preparation underway; publication has not begun |
+| `Integrating` | [prepare-design-unit][prepare-design-unit] Step 3   | Publication/public integration underway until the archive transition      |
+| `Shipped`     | [archive-design-unit][archive-design-unit]          | Merged and archived in final form                                         |
 
-With the default `archive.cadence: with-integration`, archival records `Shipped` before the final push and merge.
-Under `manual`, the design unit stays `Integrating` through merge and becomes `Shipped` when archive runs afterward.
+Under either `archive.cadence`, the design unit stays `Integrating` through merge and becomes `Shipped` when archive runs
+afterward: inside integration under the default `with-integration`, or on its own invocation under `manual`. A
+`Depends On` edge to the unit stays open until then.
 
 ### Readiness ladder
 
@@ -767,8 +768,8 @@ and its recovery path.
 `archive.cadence` in `arc-config.yml` sets when the [integrate-design-unit][integrate-design-unit] workflow dispatches
 the same store operation:
 
-- **`with-integration`** (default) — archive inline after the closeout is composed and saved, before the final push and
-  merge. A design unit can be `Shipped` in the store while its PR awaits merge.
+- **`with-integration`** (default) — archive inline once the merge is confirmed. A refused or failed merge leaves the unit
+  `Integrating`, to retry, correct, or withdraw.
 - **`manual`** — archive on explicit invocation after merge. The unit stays `Integrating` until that invocation
   records it as `Shipped`.
 
@@ -798,9 +799,9 @@ change and restore read-only access.
 
 ### `Class` and async-merge accommodations
 
-The archive operation is uniform across `Class` values. With inline archival, a saved archive can precede merge
-during a review wait. With manual archival, the integration workflow keeps the checkout after delivery closeout
-until archive and any cohort closeout are complete. Teardown follows those steps and the code landing.
+The archive operation is uniform across `Class` values. During a review wait, the unit stays `Integrating` in its
+checkout. With manual archival, the integration workflow keeps the checkout after delivery closeout until archive and
+any cohort closeout are complete. Teardown follows those steps and the code landing.
 
 ---
 

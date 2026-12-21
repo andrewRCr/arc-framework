@@ -1461,19 +1461,18 @@ export async function checkpointIntegration(
   try {
     const publication = await dependencies.readCandidatePublication(request.workUnit, drift.baseOid);
     if (publication.status === "refresh-required") {
-      const shipped = lifecycle.state === "shipped";
-      const shippedDelivery = shipped && publication.kind === "delivery";
+      const publishedDelivery = publication.kind === "delivery";
       return IntegrationCheckpointResultSchema.parse({
         ...base,
         state: "candidate-publication-required",
-        nextAction: shippedDelivery ? "refresh-shipped-delivery" : "resume-pre-publication",
+        nextAction: publishedDelivery ? "refresh-shipped-delivery" : "resume-pre-publication",
         reason: "candidate-publication-stale",
         detail: "The recognized Candidate boundary must be refreshed before checkpoint composition.",
         coordinates,
         payload: {
           attestArgv: [...attestArgv(request.workUnit), "--json"],
-          recommendedActionText: shippedDelivery
-            ? "Refresh the recognized shipped delivery boundary, then rerun checkpoint."
+          recommendedActionText: publishedDelivery
+            ? "Refresh the recognized delivery boundary, then rerun checkpoint."
             : "Refresh the recognized Candidate boundary, then commit a publication it keeps or settle ordinary "
               + "pre-publication review, and rerun checkpoint.",
         },

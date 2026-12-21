@@ -228,7 +228,8 @@ it("refuses activation on a branch linked by its completed namesake", async () =
 
 it("activation reconciles the live namesake's records through the real store ceremony", async () => {
   const h = await harness({ branch: "main", archived: true });
-  await h.seedMeta("done", { state: "Integrating", currentWorkflow: "integrate-work-unit" });
+  await h.seedMeta("done", { state: "Shipped", currentWorkflow: null },
+    { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
   const blockers = "`done` must land first (`Depends On`).";
   const content = setMetaBulletFields(writeMetaDependsOn(h.meta.content, ["done"]), { Blockers: blockers });
   lifecycleSuccess(await h.store.write({ ...recordPut(h.meta, { content }), provenance: { verb: "edit", lifecycleAction: "edit" } }));

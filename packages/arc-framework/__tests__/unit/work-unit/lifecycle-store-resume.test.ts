@@ -1,7 +1,7 @@
 /** Store engine admission and finalization inspect complete logical record state. */
 import { expect, it } from "vitest";
 import { executeTransition, resumeTransitionFinalization, type ExecuteTransitionContext } from "../../../src/lib/work-unit/lifecycle-executor.js";
-import { SlugSchema } from "../../../src/lib/kernel/index.js";
+import { ArchiveQuarterSchema, SlugSchema } from "../../../src/lib/kernel/index.js";
 import { buildStoreCurrentWuReconcile } from "../../../src/lib/work-unit/store-current-wu-reconcile.js";
 import { renderMetaFile, writeMetaCurrentWorkflow, writeMetaPause } from "../../../src/lib/store/kinds/meta/writers.js";
 import { recordReferences, OwnerIdentitySchema } from "../../../src/lib/store/identity.js";
@@ -75,7 +75,8 @@ it("rejects a mismatched creation and a supplied primary on an absent-item creat
 
 it.each([true, false])("paused reconcile prepare proceeds but apply refuses even when edits=%s", async (edits) => {
   const h = createLifecycleHarness();
-  if (edits) await h.seedMeta("done", { state: "Integrating", currentWorkflow: "integrate-work-unit" });
+  if (edits) await h.seedMeta("done", { state: "Shipped", currentWorkflow: null },
+    { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
   const primary = await h.seedMeta("example", { dependsOn: edits ? ["done"] : [] });
   lifecycleSuccess(await h.store.write({ action: "put", reference: primary.reference, expected: primary.version, placement: { kind: "active" },
     content: writeMetaPause(primary.content, { pausedBy: SlugSchema.parse("test-user"), since: "2026-10-14T00:00:00Z", reason: "Wait.", waitsOn: null, resumeNotes: null, open: false }),

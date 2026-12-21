@@ -68,7 +68,8 @@ async function resolveEdge(input: StoreInput, edge: string, target: string | Wor
 
 async function resolveWorkUnit(input: StoreInput, edge: string, name: string,
   resolution: Extract<DependencyResolution, { kind: "work-unit" }>, byUid: boolean): Promise<EdgeResult> {
-  if (resolution.state === "integrating" || resolution.state === "shipped") return { ...empty(), discharged: [name] };
+  // an integrating dependency may not have merged, so its edge stays until it ships
+  if (resolution.state === "shipped") return { ...empty(), discharged: [name] };
   const current = resolution.reference.owner.name;
   const renamed = current !== name;
   if (!renamed && !byUid) return { ...empty(), targets: [current] };

@@ -326,6 +326,15 @@ before running the branch leg independently (`finishStoreSync` in `handlers/sync
 `arc status --project` renders the roadmap on demand from stored records and dependency links through
 `readStoreProjectViewInput` in `lib/status/store-project-input.ts`. The rendered view has no `ROADMAP.md` file.
 
+**Amendment (2026-12-21):** The archive now follows the merge under both `archive.cadence` values. Under
+`with-integration`, the integration workflow runs `arc archive` once the merge is confirmed, so `Shipped` means landed and
+a refused or failed merge leaves the work unit `Integrating`, where it can be retried, corrected, or reopened. Under
+`manual`, the archive still waits for its own invocation. This replaces the before-merge order the 2026-12-01 amendment
+describes, which dated from archives that were commits in the integration pull request.
+`readStoredLifecycleSummary` in `scripts/integration/lifecycle-record.ts` accepts an `Integrating` work unit before merge,
+and under `with-integration` also one already archived. A `Depends On` edge is satisfied, and the current work-unit
+reconcile removes it, only once the work unit it names is `Shipped`.
+
 ---
 
 [adr-035]: adr-035-keep-operational-state-in-repository-refs.md
