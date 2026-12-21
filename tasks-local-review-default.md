@@ -192,23 +192,16 @@ _Exit criterion:_ The spec's success criteria 10 and 11 hold.
 - _Goal:_ Every shipped text a project reads about review sources states the same six points, and
   `code-review.md` § Local operation says the lane is not skipped when no fresh context can run the evaluator.
 
-- _Note:_ These texts and the remedies in 2.2, 4.1 and 4.2 describe current behavior only: no design-unit name, planned
-  change or "until".
-
     - `[ ]` **5.2.a The config comments on `review.standard_sources`**
-        - In the package source, then the same comment edit in `.arc/system/arc-config.yml`, which keeps its own
-          value; a configurable file takes targeted edits in each copy, never a copy.
+        - Both copies carry the same comment stating the six points; this repository's copy keeps its own value.
 
     - `[ ]` **5.2.b Both review-sources passages of the setup workflow**
-        - In `01_verify-and-configure.md`, package source then the identical `.arc/` copy: the initial-setup passage and
-          the review of an existing configuration each state the six points, and "default off" becomes standard review
-          on by default with the merge lock off.
-        - `review-gate-workflows.test.ts`'s "offers review-source and merge-lock setup as independent default-off
-          choices" asserts the new wording against both copies.
+        - Both passages state the six points and say standard review is on by default with the merge lock off.
+          `review-gate-workflows.test.ts` asserts that wording in both copies.
 
     - `[ ]` **5.2.c `code-review.md` § Local operation**
-        - Package source, then the identical `.arc/` copy: when no fresh context can run the evaluator, the lane is not
-          skipped, and the session reports that it could not run.
+        - Both copies say the lane is not skipped when no fresh context can run the evaluator, and that only the project
+          turns standard review off.
 
 ### `[ ]` **5.3 A new ADR records local review by default — D8**
 
