@@ -1,0 +1,135 @@
+findings:
+  - title: Turning review off cannot complete the host-failure remedy
+    severity: critical
+    locus: "Task 4.1, lines 272–295; Task 2.2, lines 116–127; spec D4, host lookup"
+    evidence: >-
+      Task 4.1 offers two repairs but gives both the same command, `arc review local prepare -` with the original stdin.
+      Both workflows dispatch command errors through `arc/system/methods/code-review.md:88–89`, which permits continuation only through that command.
+      On a fresh, unreserved subject, choosing `[]` makes Task 2.2 refuse that very command. If the bound lookup fails first, prepare can instead repeat the original host failure.
+      The standard-lane `no-op` is returned by `resolveReviewPolicy` in `policy/review-policy-driver.ts:740–751`.
+    rationale: >-
+      A caller can follow the advertised off option exactly and still have no route forward. The added retry test repairs the host, so it cannot detect this.
+      Preserve the prepare retry for host repair and give the off choice an executable route back through the owning policy command. Exercise both choices from the original refusal.
+    fails: "closure and new failure — the approved single-command remedy cannot deliver one of D4's two recoveries."
+
+  - title: A committed configuration repair can invalidate the prepare request that Task 2.2 promises to retry
+    severity: major
+    locus: "Task 2.2, lines 116–123 and 142; notes, Test discipline, lines 474–476"
+    evidence: >-
+      `hosts/local/repository-target.ts:117–120` rejects a dirty worktree. Committing the tracked setting moves the head.
+      `runtime/local-prepare.ts:894–897` rejects an incremental correction scope naming the old head.
+      The shipped `local-prepare-current-pass.test.ts:85–93` also rejects additional-pass authority for another head without recording an attempt.
+      A probe of `invalidAdditionalPassReason` accepted the same grant at its original head and returned `target-mismatch` after changing only the head.
+    rationale: >-
+      An unbound first-pass request can succeed after the setting changes, allowing the required test to pass. Replaying unchanged stdin containing an exact correction scope or additional-pass grant cannot give the promised admission after the same repair.
+      Distinguish requests that can be retried directly from those that need fresh scope or authority, and verify the latter continuation without silently transferring approval.
+    fails: "closure and propagation and completeness — the tracked-config consequence recognized in Task 3.3 also applies to Task 2.2's public retry."
+
+  - title: Task 2.1 still removes source uniqueness within a logical pass
+    severity: major
+    locus: "Task 2.1, lines 85–103; validateConfiguredAttempts"
+    evidence: >-
+      In `policy/review-policy-driver.ts:293–321`, the comparison `sourceIndex <= previousSourceIndex` enforces uniqueness as well as configured order and membership.
+      `policy/review-policy-evidence.ts:448–459` sends a terminal unavailable outcome directly to that schema.
+      In an in-memory probe bypassing only the named comparison for an empty standard list, two `transient-unavailable` attempts from `delegated-agent` returned `no-op`.
+      An attempt after `terminal-failure` still failed, so the new negative test would pass. `local-prepare-current-pass.test.ts:69–82` explicitly treats duplicate fallback sources in one logical pass as invalid.
+    rationale: >-
+      A repeated source can be detected from the attempts themselves even when the configured list is empty. Preserve that check independently and exercise two fall-through attempts from the same source.
+    fails: "closure and behavioral grounding — the fix preserves the named non-fall-through check while admitting another malformed sequence."
+
+  - title: An unchanged head is insufficient to attest directly from a pre-upgrade prepare reply
+    severity: major
+    locus: "Task 3.3, lines 246–254; spec D4, lines 219–225; companion test inventory"
+    evidence: >-
+      `runtime/local-prepare-composition.ts:328–331` binds the runtime identity to the CLI version.
+      `runtime/local-attest-command.ts:397–409` checks that identity. With identical head, target, operation and result, the attestation probe recorded one receipt under the original identity and returned `invalid-input` with zero receipts under a changed identity.
+      `replayReadyLocalAdmission` in `runtime/local-prepare.ts:400–429` can refresh the identity on the existing operation.
+    rationale: >-
+      D4 offers either the original reply or a replay for the upgrade case. A config-read seam exercises the failed-read case but cannot establish that upgrade claim.
+      Model an old admission with `[]` on both sides of a version change, then distinguish direct attestation from replay followed by attestation of the same operation.
+    fails: "closure and behavioral grounding — the same-head correction omits an independent attestation precondition."
+
+  - title: The post-readiness test can refuse publication before the additional pass under test
+    severity: major
+    locus: "Task 3.3, lines 236–245, post-readiness route"
+    evidence: >-
+      `publication-post-ready-pass.e2e.test.ts:206–230` saves readiness, prepares and completes a first pass, then admits the additional pass.
+      `publicationProgressFailure` in `src/lib/work-unit/verbs/publish.ts:131–141` compares the saved lane version or digest.
+      Probing `authorizeSubmission` with the shipped version-zero boundary returned `authorized` at version zero and the same progress-change refusal at versions one and two.
+    rationale: >-
+      Re-entry can identify the second operation even though the first operation had already invalidated publication. Both required assertions can therefore pass without proving the racing admission caused the refusal.
+      Bind readiness after the predecessor settles, or establish that the saved boundary still authorizes publication immediately before the additional admission.
+    fails: "closure — the amended event order and recovery assertions still allow the post-readiness case to pass for the wrong reason."
+
+  - title: Task 3.3 drops the configuration change between policy admission and recording the attempt
+    severity: major
+    locus: "Reviewed Task 3.3 versus settled Task 3.3, lines 232–254; spec D3, lines 114–119"
+    evidence: >-
+      The reviewed task explicitly included a prepare that reads an enabled list and records its attempt after the list empties. The settled notes still name that case at lines 320–324.
+      `runtime/local-prepare-composition.ts:145–158` reads settings during admission. `runtime/local-prepare.ts:776–808` subsequently admits the operation and records the lane attempt.
+      The settled task orders the attempt against publication readiness and names failed-read, upgrade and committed-switch cases. None requires the configuration to change between those two prepare steps.
+    rationale: >-
+      Every listed case can run with the change either before prepare starts or after its attempt is durable. Restore the intervening change through the config seam and verify that the recorded operation is observed and recoverable.
+    fails: "propagation and completeness — a case retained by D3 and the notes disappeared from the executable task."
+
+  - title: The shared test rules require refusal fields and a recovery outcome that several commands cannot return
+    severity: major
+    locus: "Notes, Test discipline, lines 466–479, as imported by Tasks 3.3, 4.1 and 4.2"
+    evidence: >-
+      The rules require `error.code` and `remedy` for a refusal, then exactly one admitted pass after repair.
+      For the Task 3.3 publication race, `src/handlers/lifecycle-shared.ts:230–240` emits a lifecycle rejection with `reason` and `remedy`.
+      Task 4.1 lines 295–296 explicitly requires other blocked and ambiguous lookups to omit the remedy.
+      For Task 4.2, `projectPrePublicationReview` in `policy/pre-publication-procedure.ts:217–245` can return `candidate-publish-ready` with no reservation after repair with `[]`.
+    rationale: >-
+      Applying the shared rules literally would fail correct public behavior or induce changes to unrelated command contracts. Scope the one-pass assertion to successful local preparation. Verify each other command's actual envelope and retry outcome, including the same refused delivery member reaching readiness with zero admissions.
+    fails: "new failure — the newly mandatory assertions contradict the tasks that import them and the public interfaces those tasks exercise."
+
+  - title: The shared guard rule treats preserved behavior as a defective test
+    severity: major
+    locus: "Notes, Test discipline, line 471; Task 3.3, lines 226–230"
+    evidence: >-
+      The notes say a case that passes before its change is a finding about the case. Task 3.3 imports that rule and calls its cases guards of behavior the change keeps.
+      The shipped `publication-post-ready-pass.e2e.test.ts:230–243` already expects publication to refuse and re-entry to identify the pending operation.
+    rationale: >-
+      A preservation guard can reach the intended operation and pass on both revisions. Require a newly fixed regression to fail beforehand, and require a preservation guard to demonstrate that it reached the intended path.
+    fails: "new failure — a correct guard cannot satisfy the shared interpretation of its passing result."
+
+  - title: The default sweep has no category for an intentional explicit source list that remains valid
+    severity: minor
+    locus: "Task 1.1.b, lines 51–65"
+    evidence: >-
+      The revised instruction requires classifying every writer, including green fixtures. `__tests__/integration/store-publication-selection.test.ts:44` writes `[codex-pr]` directly.
+      It neither relies on the old default nor rewrites the packaged literal. The task gives an exception for an unclassified failure but says nothing about an unaffected writer.
+    rationale: >-
+      The search correctly reaches this fixture. An explicit category for an intentional setting that stays unchanged would let the implementer account for it without an unrelated edit.
+    fails: "propagation and completeness — the classification was widened to all writers without covering a shipped example."
+
+  - title: The self-review fixture inventory describes only one storage backend
+    severity: minor
+    locus: "Notes, Default-dependent tests, lines 452–454"
+    evidence: >-
+      `publication-spine.e2e.test.ts:124–132` writes only `branch.base` on the in-repo arm. The other arm runs `arc init` and receives the packaged config.
+      The self-review resume case at line 1188 runs inside `describe.each(ARMS)` and calls `createAttestableRepo(store)`.
+    rationale: >-
+      Both arms will owe local review after the flip, for different reasons. The inventory's description points an implementer to the handwritten config alone, leaving the initialized arm dependent on the new default.
+    fails: "behavioral grounding — the identified regression is real, but the account of its fixture is only true on one arm."
+
+  - title: The companion decision record still describes a base-only landing check
+    severity: minor
+    locus: "Notes, Decisions at the skeleton, lines 417–419; Task 5.4, lines 393–398"
+    evidence: >-
+      The notes say Task 5.4 checks the base branch and repeats if the base moves. Settled Task 5.4 also checks a combined change when the units land together and repeats if the revision that will land changes.
+      The later pass record mentions a co-landing check without marking the earlier instruction superseded.
+    rationale: >-
+      A combined candidate can change while the base stays fixed. Mark the earlier account historical at that passage or point it to the settled rule so the two records give the same integration instruction.
+    fails: "propagation and completeness — the task correction did not reach its companion decision record."
+
+withstood:
+  - >-
+    The production change-request resolver and GitHub adapter exercised both the branch and exact-head queries against `attachOriginWithoutPr`. The probe returned `none` with the expected repository bound. That fixture closes the specific Errand lookup failure from pass 1.
+  - >-
+    Task 2.2 now identifies the reservation read inside the admission lock. `runtime/local-prepare.ts:754–777` reads `currentProjection` after the concurrent replay check and before policy admission. The matching-reservation case distinguishes it from the earlier snapshot.
+  - >-
+    Task 3.2 now addresses the original envelope blocker at both the producer and the schema refinement. Its required cases distinguish a standard material `review-off` from `lane-closes` and reject `review-off` on the frontline lane.
+
+verdict: "Pass 1 was only partly fixed, and the fixes introduce recovery and verification defects. Scope fold. Runner separation-failure because the required settled notes at lines 490–495 supplied the author's self-verification and conclusion that each cause was fixed. No session files were loaded."
