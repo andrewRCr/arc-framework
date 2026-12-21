@@ -188,7 +188,16 @@ name an actionable remedy, and keep the normal success path reachable after repa
 verification must cover both the refusal and successful continuation after the condition is repaired. Do not add
 guard-only dead ends.
 
-**Execution relaxation** (project-wide; the Owner, 2026-12-01): the implementation work of a work unit's or Errand's
+**Cost at scale:** a change, whatever its purpose, must not add work that grows with a project's history to session
+start, `arc status`, `agenda`, `locus`, `inbox`, `save`, `sync` or any projection refresh, and a one-time step must cost
+nothing once it has run. Growth already there ([ADR-049][adr-049]) is no license to add more. A design or completion
+report that adds work there names what makes it grow (finished units, live units, checkouts, inbox entries) and what
+bounds it. Test that a one-time step does nothing on a later run, including after more work finishes.
+`store-cli-counts.e2e.test.ts` covers only finished units, on nine read commands; raising one of its rows needs the
+Owner's approval, given both counts and the reason. A review finding about cost names the command, what grows and the
+code path.
+
+**Execution relaxation** (project-wide): the implementation work of a work unit's or Errand's
 task list — code, tests, and the documentation that lands with them — may be built by a delegated agent of another
 model. Planning artifacts (drafts, specs, task lists) and every judgment step stay with the primary. Ends at the
 prerelease, when the Owner re-reads it, or sooner if the Owner revokes it. [DEV-RULES.ARC][dev-rules-arc] § Sub-agent
@@ -384,6 +393,7 @@ Strategy][adr-methodology] for decision criteria, the three-tier stability model
 [quality-gates]: ../../reference/strategies/arc/strategy-quality-gates.md
 [adr-methodology]: ../../reference/strategies/arc/strategy-adr-methodology.md
 [adr-047]: ../../reference/adr/adr-047-keep-stored-records-readable-across-builds.md
+[adr-049]: ../../reference/adr/adr-049-check-store-latency-and-work-counts.md
 [commit-format]: ../methods/commit-format.md
 [commit-footer]: ../methods/commit-footer.md
 [package-sync]: ../../reference/strategies/project/strategy-package-project-sync.md
