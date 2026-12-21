@@ -30,28 +30,3 @@
   next worked, leaving dated history as written. On resuming, update the checkout as the sweep's landing notice says
   (`notes-naming-conventions.md` § Landing notice, in `.arc/completed/2026-q4/46_naming-conventions/`).
 - _Captured during:_ `project-manager.ARC`, forwarding the sweep's landing notice to parked units, 2026-12-11.
-
-### `[ ]` **Let the project's configuration set standard review's obligation and retrigger, not only raise them (host-strictness audit)**
-- _Shapes:_ `D4.4, where arc review resolve takes routingFacts and derives the routed obligation: the project's say over when a standard review is owed, how it is retriggered, and what a recommended review no reader can run reports`
-- _Created:_ `2026-12-14`
-- _Id:_ `7394c70a`
-
-- _Observation:_ audit of `main` at `2e79aaaa37` (2026-12-14), audit claim, unverified: standard review's obligation
-  and retrigger mode come from ARC's risk routing (`review-gate/policy/routing.ts`, about 216–245), where a project's
-  promotions can only raise them, so the project's configuration cannot lower an obligation ARC chose; and a
-  `recommended` review that no reader can run still stops progress. `review-orchestration-right-sizing` checked the
-  entry against its spec (2026-12-14): it settles forced local checks and complete re-review after fixes, takes the
-  review terms as routing gives them, and exits an owed review no reader can run through an accepted stop at zero
-  passes; these two parts are routing's, and the cohort record names this unit as owner of code review's default.
-- _Approach:_ the Owner (2026-12-14, 11:44 am CT, "as recommended on all, agreed"): follow the project's configuration
-  where ARC is stricter only by its own choice. Let the project specify the obligation and retrigger by change
-  category, keeping this repository's chosen non-author review; and report a recommended review that cannot run as
-  incomplete, without inventing a clean one, rather than stopping. If routing stops owing it, right-sizing follows with
-  no change.
-- _Captured during:_ `project-manager.ARC`, the host-strictness audit, 2026-12-14. Moved from `local-review-default`'s
-  inbound list at its task generation (the Owner, 2026-12-21, 11:06 am CT). Read at `90c0efa2ec`: `resolveReviewRouting`
-  takes a `projectPolicy` that no production caller passes, so no configuration reaches routing today, to raise an
-  obligation or lower it. An Errand's `arc review resolve` takes the caller's projection and does not call routing until
-  D4.4. `local-review-default`'s D2 gives code review no session skip, which the recommended-review part has to be squared
-  with.
-
