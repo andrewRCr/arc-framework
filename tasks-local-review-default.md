@@ -182,7 +182,7 @@ unit's pre-publication nor an Errand's resolve.
           routed obligation completes the standard lane at that head, for the reason its detail gives: review carried
           from an earlier reviewed head, review converged at that head, or standard review off. Shipped text.
 
-### `[ ]` **3.2 The findings response projects no successor with review off — D3**
+### `[x]` **3.2 The findings response projects no successor with review off — D3**
 
 - _Goal:_ With `[]` and no stored reservation, a findings response whose fix would otherwise project a next pass or a
   ceiling decision projects neither, and `arc review respond` returns it; with a stored hosted-first reservation it
