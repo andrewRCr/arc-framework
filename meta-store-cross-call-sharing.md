@@ -74,32 +74,32 @@ reads the project's stored records once and shares the result across the whole c
 
 ## Completion Notes
 
-**Delivered.** Each bound read command (`arc agenda session-init`, the four `arc status` forms, `arc locus` and the three
-`arc inbox` selectors) reads the store through one command-lived session that shares its capture, decodes and parses
-across store calls, and ends at a write or pull. Listings choose by placement before decoding, reports take former names
-from the project registry instead of walking histories, and a pull skips refs whose tips are equal. One store call reuses
-one `git update-ref --stdin` process across its transactions. The end-to-end tier holds each bound command to exact
-counts of Git starts, decodes and parses at 200 and 2,000 units, and the portability jobs hold its median time to a bound
-for each platform. ADR-048 records the sharing and supersedes ADR-043; ADR-049 records the latency bar and its check.
-About 13,400 added and 800 removed lines across 198 files.
+**Delivered.** Each bound read command (`arc agenda session-init`, the four `arc status` forms, `arc locus` and the
+three `arc inbox` selectors) reads the store through one command-lived session that shares its capture, decodes and
+parses across store calls, and ends at a write or pull. Listings choose by placement before decoding, reports take
+former names from the project registry instead of walking histories, and a pull skips refs whose tips are equal. One
+store call reuses one `git update-ref --stdin` process across its transactions. The end-to-end tier holds each bound
+command to exact counts of Git starts, decodes and parses at 200 and 2,000 units, and the portability jobs hold its
+median time to a bound for each platform. ADR-048 records the sharing and supersedes ADR-043; ADR-049 records the
+latency bar and its check. About 13,400 added and 800 removed lines across 198 files.
 
 **Deviations.** Thirteen amendments, A1 to A13. The larger ones: the ten-file fan-out is held to hosted bounds, Linux's
 above its 750 ms bar (A1); at 2,000 units the state pull misses 2 s by itself and goes to `state-pull-scaling` (A3); on
 macOS the command medians are reported without failing (A4); a command compares only its store directory for a move, not
-the common Git directory (A8); and a resumed rename reads the renamed unit's own history, archived or not (A12, A13). SC6
-is superseded by SC15, and SC8 by SC17 and SC18. Three criteria are met with a deviation note.
+the common Git directory (A8); and a resumed rename reads the renamed unit's own history, archived or not (A12, A13).
+SC6 is superseded by SC15, and SC8 by SC17 and SC18. Three criteria are met with a deviation note.
 
 **Evidence.** Verification at `b9993e8144` met 18 of 19 criteria, SC6 superseded: the forced merge gate passed 24 checks
-and CI run `50156853918` passed on its second attempt. Hosted Linux's 200-unit medians were 1.56 s and 1.48 s for the two
-session starts, 0.80 s for handoff and 0.37 to 0.67 s for the rest. Pre-publication standard review ran on the delegated
-local source, chunked. Complete pass 1 had 14 findings (7 fixed, 7 rejected), and its two fix checks had 7 (5 fixed, 2
-rejected) and 3 (rejected). Complete pass 2 had 12 (5 fixed, 7 rejected), and its fix check had 3 (2 fixed, 1 rejected).
-The Owner then accepted the stop, so no independent reviewer read those last two fixes. At the converged head
-`44217fc831` the forced merge gate passed 24 checks and CI run `50408296972` passed on its fourth attempt. The first three
-missed command timing bounds only, on Linux twice and Windows three times, and no bound changed. The misses are not
-attributed to this work: seven of the nine timed commands run none of the code changed since `b9993e8144`, among them
-every large-store case that missed twice, the exact counts passed, and a same-machine Linux comparison of two of those
-commands stayed within 2.5%. A same-machine Windows comparison was inconclusive, since other work overlapped it. Timing
-bounds that follow the runner's speed are `test-cost-budgets`' `090d802c`.
+and CI run `50156853918` passed on its second attempt. Hosted Linux's 200-unit medians were 1.56 s and 1.48 s for the
+two session starts, 0.80 s for handoff and 0.37 to 0.67 s for the rest. Pre-publication standard review ran on the
+delegated local source, chunked. Complete pass 1 had 14 findings (7 fixed, 7 rejected), and its two fix checks had 7 (5
+fixed, 2 rejected) and 3 (rejected). Complete pass 2 had 12 (5 fixed, 7 rejected), and its fix check had 3 (2 fixed, 1
+rejected). The Owner then accepted the stop, so no independent reviewer read those last two fixes. At the converged head
+`44217fc831` the forced merge gate passed 24 checks and CI run `50408296972` passed on its fourth attempt. The first
+three missed command timing bounds only, on Linux twice and Windows three times, and no bound changed. The misses are
+not attributed to this work: seven of the nine timed commands run none of the code changed since `b9993e8144`, among
+them every large-store case that missed twice, the exact counts passed, and a same-machine Linux comparison of two of
+those commands stayed within 2.5%. A same-machine Windows comparison was inconclusive, since other work overlapped it.
+Timing bounds that follow the runner's speed are `test-cost-budgets`' `090d802c`.
 
 ---
