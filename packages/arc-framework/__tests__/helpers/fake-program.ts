@@ -10,7 +10,7 @@ interface FakeProgram {
   basePath: string;
 }
 
-/** Write a fake program in an existing directory and return the PATH that finds it first */
+/** write a fake program in an existing directory and return the PATH that finds it first */
 export async function writeFakeProgram(directory: string, name: string, program: FakeProgram): Promise<string> {
   const { runtime, body, basePath } = program;
   const file = join(directory, name);
@@ -25,7 +25,7 @@ export async function writeFakeProgram(directory: string, name: string, program:
   return [directory, basePath].join(delimiter);
 }
 
-/** Resolve a program to its absolute path before a fake shadows it on PATH */
+/** resolve a program to its absolute path before a fake shadows it on PATH */
 export function resolveRealProgram(name: string, basePath: string): string {
   const executable = whichCommandSync(name, { path: basePath });
   if (executable === undefined) throw new Error(`Could not resolve ${name} on the base PATH`);
