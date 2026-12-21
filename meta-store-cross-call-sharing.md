@@ -1,8 +1,8 @@
 # Metadata: store-cross-call-sharing
 
-| **State** | **Owner** | **Branch**                       | **Class** | **Priority** |
-| --------- | --------- | -------------------------------- | --------- | ------------ |
-| `Active`  | `andrew`  | `chore/store-cross-call-sharing` | `Heavy`   | `P2`         |
+| **State**     | **Owner** | **Branch**                       | **Class** | **Priority** |
+| ------------- | --------- | -------------------------------- | --------- | ------------ |
+| `Integrating` | `andrew`  | `chore/store-cross-call-sharing` | `Heavy`   | `P2`         |
 
 - **Cohort:** [none]
 - **Depends On:** [none]
@@ -12,12 +12,12 @@
 - **Task List:** `tasks-store-cross-call-sharing.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `prepare-work-unit`
+- **Current Workflow:** `integrate-work-unit`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Candidate review pending — run pre-publication review
+- **Next Action:** Resume publication at the idempotent push, then resolve or open the change request.
 
 - **State at Handoff:** `465cd581e51fec81f5e36d983120d6a48a24c472`
 - **Commit at Handoff:** `588d90f482824b802e223d2f04323f13d937c282`
