@@ -660,8 +660,9 @@ with the CLI carrying every step between asks.
   read goes to a local source that can run, else a complete hosted pass where the vehicle has a pull request and its
   request is admitted, else only an accepted stop; and a review under way when the source list is emptied holds.
 
-- _Note:_ At this phase's entry, re-check its findings from Task 2.1.b's re-audit against the code
-  (`notes-review-orchestration-right-sizing.md` § Task 2.1.b's re-audit and the sections after it).
+- _Note:_ Phase 5 is built in the order 5.1, 5.3, 5.4, 5.5 with 5.R, then 5.2, whose ask shows what the others produce.
+  Until then a bullet that names an ask is built and tested as the fact its command returns or stores, and Task 5.2
+  shows it. `notes-review-orchestration-right-sizing.md` § Phase 5's entry re-check has the findings settled here.
 
 - _Note:_ Holds a proposed answer to check against the code before building on it:
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
@@ -729,7 +730,8 @@ with the CLI carrying every step between asks.
             - the dispositions, with the two reads' counts shown apart
             - each fix's read, the next look, and at the last allowed pass the choice at the ceiling where Task 5.4.a
               calls for one
-            - where it offers an accepted stop, the base that stop takes and what the fixes would otherwise trigger
+            - where it offers an accepted stop, the base that stop takes, what the fixes would otherwise trigger, and the
+              criteria the stop would leave unconfirmed, shown before the Owner answers
             - each local review cancelled before a result
             - after publication, whether each fix changes a shipped outcome or adds a deferral
             - what `arc review respond`'s report shows of each local code read's disclosure, with nothing added (A2),
@@ -740,14 +742,14 @@ with the CLI carrying every step between asks.
 
     - `[ ]` **5.2.b Identities and grouping**
         - Build `test-first` (one behavior at a time):
-            - each finding is shown by its stable identity or a label the result maps back to it, in place of
-              position numbers (`reportEntries` in `src/scripts/review-gate/core/disposition-report.ts`)
             - a reference to an earlier look's finding names that look
             - a large set is grouped by chunk or by fix area and can be answered per group in one reply, and no fix
               starts until every group is answered
             - one disposition can be changed without proposing the set again
             - an ask has a reference and a revision; each group and finding maps back to its read and the finding's
               stable identity, and a reply to an earlier revision after a one-finding change is refused
+            - one scenario over both reads: they run together, return in either order, and an interruption between their
+              two records recovers the same answer; the fixes are released once, after both records
 
     - `[ ]` **5.2.c When an ask is raised again**
         - Build `test-first` (one behavior at a time):
@@ -782,6 +784,8 @@ with the CLI carrying every step between asks.
               fix's own change less any edit base already holds, and where base moved, the whole difference; it is
               authorized by the review terms with no new approval
             - it reports on what it was given and carries forward no finding outside it
+            - its brief names the findings whose approved fixes it reads, minor ones included, and no verified finding that
+              was not fixed (`readIncrementalPredecessorResponseEvidence` takes material findings only, fixed or not)
             - a repair that did not hold shows as a new finding citing the original; a hosted finding that repeats a
               local one gets the citation when the session verifies it
             - `incrementalBasis` (`review-next-pass.ts`) no longer returns `null` under `full-final` for a converged
@@ -806,6 +810,10 @@ with the CLI carrying every step between asks.
               requested only where a head is published and at the checkpoint, never per fix or forced
             - the second request reuses the first's pass only where the checks are cacheable and the key matches
             - the performed response's new target keeps the approved target's diff base (`consumeFixAuthorization`)
+            - an approved set of code fixes is performed and read once, however many commits it took; a criteria fix
+              keeps its own read
+            - the `arc check` result a verified fix carries is a passing one for the exact tree of the fix's head; a
+              missing or failed result, or another tree's, is refused with the check to run
             - in one change on these vehicles, the writer stops proposing `proposedVerification`, a new approval's
               digest omits `approvedVerification`, the interrupted-fix remedy (`FIX_NOT_PERFORMED_INTERACTION_TEXT`) and
               the moved-head remedy for a resumed Errand (`staleErrandResponseEnvelope`) ask for no scope, a verified
@@ -822,10 +830,19 @@ with the CLI carrying every step between asks.
         - Build `test-first` (one behavior at a time):
             - the stop offers approving the wider fix, rejecting the growth, deferring it to a design unit, or
               promoting the Errand
+            - growth found after the fix is recorded is settled forward: the recorded approval stands, and rejected or
+              deferred growth comes out in a further commit that the next read covers
             - promoting a full Errand ends its review: its looks become history, the promotion's ask lists any
               approved fix not yet made, and the unit's review starts over under its own binding
+            - the store keeps the owner's UID through a promotion, so every reader of live review takes only looks,
+              stops, holds and grants bound to the unit itself (`readReviewClosure` reads its vehicle from the first
+              launch); tested through the store's promotion at an unmoved head, and resumed after its role write
             - a full Errand awaiting its merge can be promoted (`promoteOrdinaryErrand` accepts only an open one
               today): its pull request is closed, and the promoted unit's own is opened in Task 6.2.a
+            - the pull request closed is the Errand's own, found by its branch and confirmed closed and unmerged; an
+              interrupted promotion resumes at that pull request, and a merged or unclear one stops with its repair
+            - the promoted unit's local review never takes the Errand's pull request: a branch lookup that finds none
+              falls back to a search by commit today, which returns another branch's (`resolveChangeRequest`)
             - kept work transfers and the old lane retires
 
 ### `[ ]` **5.4 What ends a review lane — D2.7**
@@ -839,6 +856,9 @@ with the CLI carrying every step between asks.
             - the bar counts the code pass's critical and major findings only; a criteria read's findings make no
               lane progress, so a clean code pass beside a major criteria gap, fixed and read clean, meets it
             - a lane meeting the bar ends wherever the ceiling stands, with no ceiling ask
+            - under `full-final` routing a critical or major finding verified at source misses the bar below the ceiling
+              too, also where it was deferred or rejected and nothing is fixed: the ask offers another complete pass or
+              an accepted stop, where the lane completes today (`projectConcludedAttempt`)
             - at the last allowed pass, minor findings get a disposition ask, with the ceiling choice only where a
               required complete hosted read would pass the ceiling; tested at the ask, not only at closure
             - at the last allowed pass with a critical or major finding, the ask offers another complete pass or an
@@ -855,9 +875,10 @@ with the CLI carrying every step between asks.
               base lets it admit
             - under `incremental` routing the lane closes once fix reads converge, and the ask shows the pass's
               critical and major count with the session's recommendation
-            - under `full-final` routing a met bar lets the earlier complete pass stand for the moved head by rule,
-              derived from the concluded reads since (`deriveVerifiedTerminalSignal`,
-              `projectHostedReservationDischarge`)
+            - under either routing a met bar lets the earlier complete pass stand for the moved head by rule, derived
+              from the concluded reads since (`deriveVerifiedTerminalSignal`, `projectHostedReservationDischarge`), a
+              clean read of a difference with no fix among them; a singleton's pre-publication and an Errand's act
+              then ask for no further pass or coverage
 
     - `[ ]` **5.4.b One counter and the recurrence stop**
         - Build `test-first` (one behavior at a time):
@@ -888,7 +909,8 @@ with the CLI carrying every step between asks.
           (`terminal-failure`, `consumedPass: false`)
         - the policy driver reads the mark from the unit's decisions on a singleton and an Errand, an Errand's supplied
           attempts included (`bindReviewPolicyEvidence`); a stack member keeps today's cancel
-        - attestation refuses a marked attempt, and a failed attestation arriving between the cancel's writes is refused
+        - attestation refuses a marked attempt, naming the cancel to finish, and a failed attestation arriving between the
+          cancel's writes is refused
         - a cancel interrupted between its writes finishes when run again; releasing the source and its retry are named
           apart from writing the outcome
         - mark, outcome and release are separately recoverable steps under the local review lock: a failure after the
@@ -897,21 +919,26 @@ with the CLI carrying every step between asks.
           held additional pass
         - an attestation and a cancel racing in either order, and a replacement cancelled twice that cannot reuse the
           original approval
+        - once the one replacement is cancelled too, a new approval admits a fresh pass: today the same person's second
+          yes to the same approved fix gets the first one's key (`reviewDecisionKey`), which is spent
         - an older build's sweep reads a cancelled look's outcome as it reads a failed run's; Task 4.2.c's run of `main`'s
           build is repeated over this phase's stored shapes, a hosted completion's observations and a criteria pass
           record's launch
         - the approval stays good for one replacement that keeps every term `conditional-retry-contract.ts` compares;
           changing any is a new ask
         - an attested `failed` run still blocks another source and a stop at that head
-        - a hosted request ended as a terminal failure blocks no accepted stop on a singleton and an Errand, and a stop
-          naming a held pass ends it there, the adapter failing later requests on the pull request included; otherwise
-          the failure blocks at that head as today (`resolveReviewPolicy`)
+        - after a hosted request ends as a terminal failure, status on a singleton and an Errand names the accepted stop
+          beside a new head, a held pass by its key where there is one, and the stop offered from there is accepted and
+          closes the lane after a resume; otherwise the failure blocks at that head as today (`resolveReviewPolicy`)
 
 ### `[ ]` **5.R A cancel's mark decides a look that ended with no receipt — D1.16, D2.8**
 
 - _Goal:_ A cancel's mark decides a look that ended with no receipt, whichever build wrote its outcome, and a look with
   a recorded receipt ends as attested (A1), so an older build's attester writing between Task 5.5's mark and outcome
   leaves the look cancelled rather than failed.
+
+- _Note:_ Tests only, built in Task 5.5's commit: Task 5.5's reading of the mark already decides these cases. Seed the
+  records; run no older build.
 
     - Build `test-first` (one behavior at a time):
         - an older build's failed attestation written between a cancel's mark and its outcome, as today's attester
