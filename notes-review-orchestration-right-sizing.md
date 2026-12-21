@@ -2433,6 +2433,17 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   starts, 946 fall outside every review lock, 519 repeat one under the same lock (117 of them identity, version and
   common directory, which the command may keep) and 65 are first under a new lock. The merge alone removed none, since
   no review command opens a session yet.
+- **Task 4.3 as built (2026-12-21).** Traced on one base with the projection on: 2,092 Git starts to 1,310, and 1,530
+  repeats to 740. Outside a review lock 946 became 259; under the same lock 519 became 432, nearly all store reads,
+  which ADR-048 keeps live. Identity, common-directory and Git version repeats are gone. Per command, starts before and
+  after: local prepare 154 and 127, attest 132 and 103, pre-publication 207 and 75, publish 201 and 154, checkpoint 200
+  and 100, merge 168 and 112; an Errand's status 119 and 53, merge ask 83 and 41, merge 156 and 91.
+- **Where 4.3 went past its brief, and why it stands.** Five sites held one base tip for a whole command; two of them
+  could serve a tip read before a lock under it, which D1.17 rules out. All five now read it at each use, and the
+  measured commands read it no more often than before. Pre-publication keeps one observation, because an existing test
+  asserts it; only a stack member's path reaches that reader, which this unit leaves as it is.
+- **What a stack member's checkpoint now repeats.** It held its computed Candidate target for the command. No derived
+  answer is kept now, so it is computed at each of up to three uses, over Git answers that are.
 - **What this clone's review state holds (2026-12-18).** Written since the storage cutover of 2026-11-30: `in-flight`
   (370 records, 361 of archived or removed owners), the hosted-request entries in `identity`, and `sources`. Not written
   since 2026-11-27 or earlier, and naming no UID: `operations`, `evidence`, `outcomes`, `retired` and `quarantine`,
