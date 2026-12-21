@@ -1,0 +1,86 @@
+findings:
+  - title: The race barrier hides a worker failure behind a later timeout
+    severity: critical
+    locus: packages/arc-framework/__tests__/e2e/true-race.ts:88
+    evidence: >-
+      runRound waits for the barrier before reading any worker result. If another worker never arrives,
+      line 181 throws TestTimeLimitError. The caller in
+      packages/arc-framework/__tests__/e2e/state-ref-race.e2e.test.ts:97 checks worker exits only after
+      runRound returns. review-probes/b/time-limit-probe.mjs reproduced worker exit 7 followed by the
+      barrier error. A record containing that error alone was green under
+      packages/arc-framework/src/lib/portability-check/rule.ts:145.
+    rationale: >-
+      The barrier can discard a real failure that occurred before the deadline. Preserve the earlier
+      worker failure when the round aborts so the check can report it.
+    fails: 3
+
+  - title: The ref writer holds a malformed report until its process deadline
+    severity: critical
+    locus: packages/arc-framework/__tests__/helpers/store/ref-process.ts:25
+    evidence: >-
+      The line handler stores parseFailure without rejecting ready or result. Both can stay pending
+      until child exit or the helper's 60-second default deadline.
+      packages/arc-framework/__tests__/integration/store-ref-processes.test.ts:66 awaits readiness
+      and a lifecycle result inside a 30-second Vitest case. The probe observed the malformed line,
+      an earlier enclosing deadline, and only then the helper's rejection with the original SyntaxError.
+      packages/arc-framework/src/lib/portability-check/rule.ts:114 classifies a first Vitest timeout
+      as a time limit.
+    rationale: >-
+      The enclosing test can record an excused timeout while a known protocol failure is still pending.
+      Reject the affected promises when the first malformed line arrives.
+    fails: 3
+
+  - title: Some fixture subprocess deadlines still lose their error type
+    severity: critical
+    locus: packages/arc-framework/__tests__/integration/restricted-git-path.test.ts:53
+    evidence: >-
+      The restricted PATH tests use raw Execa with reject false and a 10-second timeout for each linked
+      program and again for the push at line 78. Both sites assert on the returned exit data.
+      packages/arc-framework/__tests__/helpers/gate-qualification/child.ts:23 maps an unsuccessful
+      15-second query to plain Error, which the controller reduces to telemetry text. In
+      packages/arc-framework/__tests__/helpers/hook-manager-tools.ts:77, pinnedPreCommit catches
+      TestTimeLimitError and returns false, causing line 61 to remove and rebuild the cached environment.
+    rationale: >-
+      A restricted PATH deadline can surface as a program assertion failure, a provider deadline
+      becomes telemetry text, and a version-probe deadline can disappear after a successful rebuild.
+      Preserve the named error through these fixture boundaries.
+    fails: 3
+
+  - title: A clean projection-writer close can leave readiness pending forever
+    severity: major
+    locus: packages/arc-framework/__tests__/helpers/store/projection-process.ts:41
+    evidence: >-
+      settleExit clears the timer and resolves on an acknowledged close with exit 0 even when announced
+      is false. That path never settles ready. The fixture at
+      packages/arc-framework/__tests__/integration/helpers/store-process-time-limits.test.ts:63
+      acknowledges close without sending READY, and its test at line 84 observes only close.
+      A probe confirmed that ready stayed pending beyond the original deadline after close succeeded.
+    rationale: >-
+      An exit before READY must settle the readiness promise. A successful close acknowledgment
+      supplies no readiness message.
+    fails: 3
+
+  - title: Separate shell deadline paths lack the required early-exit proof
+    severity: major
+    locus: packages/arc-framework/__tests__/integration/helpers/e2e-process-time-limits.test.ts:82
+    evidence: >-
+      The inherited-output cases cover runArcNoTty and runArcWithStdin. The separate runWithIgnoredInput
+      implementation at packages/arc-framework/__tests__/e2e/helpers.ts:126 handles Windows anchoring
+      and BSD pseudo-terminals. Its process-limit cases cover the timeout arm. The separate runShell
+      deadline at packages/arc-framework/__tests__/e2e/release-commit.e2e.test.ts:110 has a blocked-process
+      test at line 399 and lacks an early shell exit with output held open by a descendant.
+    rationale: >-
+      Task 1.2 requires each output-reading site to show that an early exit keeps its status and captured
+      output when the pipes remain open. The two pipe-launch tests do not exercise these shell implementations.
+    fails: 3
+
+withstood:
+  - >-
+    A Node probe exercised execFileWithTimeLimit with real children. A live child produced
+    TestTimeLimitError, and an exited child whose descendant held stderr open returned exit 7 and its
+    captured diagnostic when the deadline closed the output.
+  - >-
+    The anchored-sequence test explicitly opts into the timeout result and checks prompt settlement
+    with captured output. A separate case checks exit 7 and confirms the next step does not run.
+
+verdict: "Criterion 3 fails in this partition. Focused Node probes ran. The clone lacked dependencies for the committed test files. Hosted evidence for criteria 1 and 13 and overall integration readiness remain unverified."
