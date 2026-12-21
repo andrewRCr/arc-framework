@@ -385,6 +385,9 @@ against `ci.yml`, the check and the verify, prepare and integrate workflows; its
   list is not reopened.
 - **Verification (Task 6.1).** Criterion 12 is read with spec § 2's rule that the whole first line is kept when no
   line names what failed; 127 `per-file` entries keep such a line, as `expected 1 to be +0 // Object.is equality`.
+  29 of them show no content of their own, only bare values or elided objects. The Owner accepted these entries on
+  2026-12-21, with Criterion 12 marked met under a deviation note giving both counts: the errors hold nothing better to
+  match, so a tighter entry needs a better assertion in its test, which the per-file Errands supply.
   Spec § 4's duplicate-name rule is read against Task 2.3's outcome, which takes duplicates from each shard's last
   attempt.
 
