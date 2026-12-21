@@ -14,6 +14,7 @@ import type { InteractionContext } from "../lib/command-input/interaction-contex
 import type { CommandInputRegistration } from "../lib/command-input/registry.js";
 import { resolveIdentity } from "../lib/git/index.js";
 import { requireUnreplacedGitObjects } from "../lib/git/replacement-refs.js";
+import { ReviewCommandReads } from "../scripts/review-gate/runtime/command-reads.js";
 import { createGitExec } from "../lib/io-context.js";
 import { SlugSchema } from "../lib/kernel/schema/slug.js";
 import { resolveArcRoot } from "../lib/paths.js";
@@ -164,16 +165,23 @@ function defaultDependencies(
   interaction: InteractionContext | undefined,
 ): ErrandMergeHandlerDependencies {
   const exec = createGitExec(interaction?.subprocess);
+  const command = interaction?.reviewReads ?? new ReviewCommandReads(exec);
   return {
     readText: (source) => source === "-" ? readStdin() : readFile(source, "utf8"),
     resolveRoot: () => resolveArcRoot(),
-    resolveIdentity: () => resolveIdentity({ exec }),
-    merge: async (root, identity, request) => {
-      await requireUnreplacedGitObjects(exec, root, "Errand merge");
-      return mergeErrand(request, createErrandMergeDependencies({ cwd: root, exec, identity, slug: request.identity.slug }));
+    resolveIdentity: () => {
+      const root = resolveArcRoot();
+      return root === null ? resolveIdentity({ exec }) : command.forCheckout(root).identity();
     },
-    reconcile: (root, identity, input) => runErrandBaseReconcile(input, {
-      cwd: root, exec, identity, authority: createErrandMergeDependencies({ cwd: root, exec, identity, slug: input.request.identity.slug }),
+    merge: (root, identity, request) => command.run(async () => {
+      await requireUnreplacedGitObjects(exec, root, "Errand merge");
+      const reads = command.forCheckout(root, { readIdentity: () => Promise.resolve(SlugSchema.parse(identity)) });
+      return mergeErrand(request, createErrandMergeDependencies({ cwd: root, exec: reads.exec, store: reads.store, reads, identity, slug: request.identity.slug }));
+    }),
+    reconcile: (root, identity, input) => command.run(() => {
+      const reads = command.forCheckout(root, { readIdentity: () => Promise.resolve(SlugSchema.parse(identity)) });
+      const bound = { cwd: root, exec: reads.exec, store: reads.store, reads, identity };
+      return runErrandBaseReconcile(input, { ...bound, authority: createErrandMergeDependencies({ ...bound, slug: input.request.identity.slug }) });
     }),
     write: (text, stream) => {
       const output = text.endsWith("\n") ? text : `${text}\n`;

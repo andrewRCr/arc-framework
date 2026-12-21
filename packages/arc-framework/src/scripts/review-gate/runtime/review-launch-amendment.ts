@@ -203,7 +203,7 @@ export async function prepareCriteriaAmendment(input: LaunchOwner, artifacts: Re
 }
 
 /** serialize publication against another launch that could change the amendment's preceding version */
-export async function publishCriteriaAmendment<T>(input: LaunchOwner & Pick<ReviewInvocationInput, "cwd" | "exec">,
+export async function publishCriteriaAmendment<T>(input: LaunchOwner & Pick<ReviewInvocationInput, "cwd" | "exec" | "reads">,
   previousLaunchId: string, publish: () => Promise<T>): Promise<T> {
   const { owner } = input;
   if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("An amendment requires the exact design unit generation.");
@@ -214,7 +214,7 @@ export async function publishCriteriaAmendment<T>(input: LaunchOwner & Pick<Revi
         { text: "Continue from the latest launch, or size the current inputs and launch again." });
     }
     return publish();
-  });
+  }, input.reads);
 }
 
 /** recover a bounded read's scope from the launches as of the read, even after later edits */

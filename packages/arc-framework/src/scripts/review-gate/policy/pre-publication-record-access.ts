@@ -16,7 +16,7 @@ export function createPrePublicationRecordAccess(input: ReviewInvocationInput & 
     ? undefined : createReviewCompositionContext(input);
   const bound = () => (context ??= createReviewCompositionContext(input)).family;
   const family = () => bound().ports;
-  const publisher = context?.publisher ?? new RepositoryGitCommonStatePublisher(input.exec, input.cwd);
+  const publisher = context?.publisher ?? input.reads?.publisher ?? new RepositoryGitCommonStatePublisher(input.exec, input.cwd);
   let resultReader: ReviewResultReader | undefined;
   return { publisher,
     operationStore: {

@@ -180,7 +180,7 @@ function prepareMarksOnlyLaunch(source: LaunchSource, request: ReviewLaunchReque
       repositoryId: target.repositoryId, artifacts: basis.artifacts, criteria, criteriaMarking: "re-marked" as const,
       binding: { kind: "singleton" as const, singleton: { workUnit, uid, headSha: target.headSha } } };
     return recordedEnvelope(await createReviewLaunch(input.store, basis.owner, launch, observed));
-  });
+  }, input.reads);
 }
 
 async function priorCriteria(source: LaunchSource, plan: LaunchPlan): Promise<PriorCriteria | undefined> {

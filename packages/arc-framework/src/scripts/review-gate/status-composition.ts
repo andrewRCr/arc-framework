@@ -19,7 +19,7 @@ import type { GitExec, RawGitExec } from "../../lib/git/exec.js";
 import { observeGitMergeFeasibility } from "../../lib/git/merge-feasibility.js";
 import { isGitProcessError } from "../../lib/git/process-error.js";
 import { isGitObjectId } from "../../lib/git/object-id.js";
-import { createRawGitExec } from "../../lib/io-context.js";
+import { createRawGitExec, readGitBlobEntries } from "../../lib/io-context.js";
 import { SlugSchema } from "../../lib/kernel/schema/slug.js";
 import { RecordVersionSchema } from "../../lib/store/identity.js";
 import { resolveReviewInvocation, type ReviewInvocationInput, type ReviewInvocationOptions } from "./runtime/invocation.js";
@@ -52,6 +52,7 @@ import {
   type DeliveryTerminalRecordLookup,
 } from "./core/delivery-member-lookup.js";
 import { resolveReviewSubject } from "./core/review-subject.js";
+import { readDeliveryReviewTargets } from "./hosts/local/repository-target.js";
 import { readErrandRoutedObligation } from "./status-errand.js";
 import { optionalReviewStatusJudgment, type ReviewStatusPolicyJudgment } from "./status-judgment.js";
 import { deliveryHeadRef, selectDeliveryReviewStatusTarget } from "./status-delivery-target.js";
@@ -524,7 +525,9 @@ export async function readRoutedObligation(
         record,
         exec,
         rawExec,
-        target: { revision: candidateHead, currentBase: targetBase.base },
+        target: { revision: candidateHead, currentBase: targetBase.base, observedMergeBase: true },
+        readEntries: invocation.reads === undefined ? undefined
+          : (root, ref, paths) => readGitBlobEntries(root, ref, paths, { objectAccess: "local-only" }, rawExec),
       });
       if (!projectedCurrent.ok) return { state: "blocked", detail: projectedCurrent.detail };
       effective = projectedCurrent.effective;
@@ -554,16 +557,9 @@ export async function readRoutedObligation(
       return grants?.additionalPassAuthorization?.basis === undefined ? readUnreservedObligation(boundary)
         : { state: "review-required", detail: "The Owner's complete pass is still owed. Resolve the review lane to continue." };
     }
-    const readDischarge = createHostedReservationDischargeReader({
-      ...invocation,
-      cwd,
-      exec,
-      rawExec,
-      ...(options.remote === undefined ? {} : { remote: options.remote }),
-      observedBaseTipSha: currentBaseRevision,
-      delivery: memberLookup,
-      host,
-    });
+    const dischargeReader = (observedDeliveryTargets?: Awaited<ReturnType<typeof readDeliveryReviewTargets>>) =>
+      createHostedReservationDischargeReader({ ...invocation, cwd, exec, rawExec, remote: options.remote,
+        observedBaseTipSha: currentBaseRevision, delivery: memberLookup, host, observedDeliveryTargets });
     if (reservation.target.kind === "delivery") {
       const resolution = await resolveHostedReservationTargets({
         workUnitId: workUnit,
@@ -625,6 +621,11 @@ export async function readRoutedObligation(
                   proof,
                 }];
           }))).flat();
+      const { publisher, family } = createReviewCompositionContext({ ...invocation, cwd, exec });
+      const repositoryId = await resolveRepositoryIdentity(publisher, undefined, invocation);
+      const observedDeliveryTargets = await readDeliveryReviewTargets({ cwd, exec, repositoryId, baseRef: baseBranch,
+        members: deliveryTargets.map(member => ({ headSha: member.headSha, diffBaseSha: member.baseRevision })) });
+      const readDischarge = dischargeReader(observedDeliveryTargets);
       const discharges = await Promise.all(deliveryTargets.map((memberTarget) => readDischarge({
         reservation,
         baseRevision: memberTarget.baseRevision,
@@ -636,12 +637,10 @@ export async function readRoutedObligation(
         vehicle: memberTarget.vehicle,
         candidate: record,
       })));
-      const { publisher, family } = createReviewCompositionContext({ ...invocation, cwd, exec });
       const store = family.ports.inFlight;
       const dispositionStore = family.ports.dispositions;
       const resultReader = createRepositoryReviewResultReader(publisher, invocation);
       const snapshot = await store.readOperationSnapshot();
-      const repositoryId = await resolveRepositoryIdentity(publisher, undefined, invocation);
       const policy = resolveConfiguredLanePolicy({
         lane: "standard",
         settings,
@@ -694,6 +693,7 @@ export async function readRoutedObligation(
       composedDischarges = nativeGrants.composedDischarges;
       const firstOutstandingIndex = findOutstandingIndex();
       const firstTarget = deliveryTargets[firstOutstandingIndex];
+      const currentReviewTarget = observedDeliveryTargets[firstOutstandingIndex];
       const statusRoute = options.statusRoute ?? { kind: "target", target } as const;
       const passFailure = await readDeliveryStatusPassFailure({ cwd, exec, store, repositoryId, route: statusRoute, target: firstTarget });
       const rawFirstOutstanding = discharges[firstOutstandingIndex];
@@ -723,9 +723,10 @@ export async function readRoutedObligation(
       if (passFailure === null && firstOutstanding !== undefined && firstTarget !== undefined && coverageSelection?.state !== "refused"
         && (firstOutstanding.coverageSelectionAction === undefined || forcedSourceWithOffer)
         && (firstOutstanding.nextSource !== null || forcedSourceWithOffer)) {
-        const admission = await resolveDeliveryStatusAdmission({ ...invocation, cwd, exec, rawExec, settings,
+        if (currentReviewTarget === undefined) throw new Error("The selected delivery-member target was not observed.");
+        const admission = await resolveDeliveryStatusAdmission({ ...invocation, rawExec, settings,
           repositoryId, reservation, record, snapshot, maxPasses: policy.maxPasses, firstTarget, firstOutstanding,
-          rawFirstOutstanding, selectedCoverage, judgment, resultReader, dispositionStore, store, readDischarge });
+          rawFirstOutstanding, selectedCoverage, judgment, resultReader, dispositionStore, store, readDischarge, currentReviewTarget });
         if (admission.status === "blocked") return admission.obligation;
         composedDischarges = composedDischarges.map((discharge, index) =>
           index === firstOutstandingIndex ? admission.discharge : discharge);
@@ -758,7 +759,7 @@ export async function readRoutedObligation(
       baseRevision: singletonDiffBase,
       target: { repository: target.repository, pullRequest, headSha: target.headSha },
       ...(judgment === undefined ? {} : { judgment }),
-      readDischarge,
+      readDischarge: dischargeReader(),
     };
     return await readSingletonStatusPassFailure({ ...singleton, baseTipSha: currentBaseRevision })
       ?? await composePublishedSingletonReview(singleton);
@@ -826,7 +827,7 @@ export function createReviewStatusPort(
   },
 ): ReviewStatusPort {
   const input = { ...options, ...resolveReviewInvocation(options) };
-  const rawExec = input.rawExec ?? createRawGitExec(input.cwd);
+  const rawExec = input.reads?.rawExec(input.rawExec) ?? input.rawExec ?? createRawGitExec(input.cwd);
   const reviewRecordStore = input.store;
   return {
     observe: async (target, ceilingOverride, coverage, sourceId, additionalPassAuthorization) => {
@@ -1000,7 +1001,7 @@ export async function resolveReviewStatusForWorkUnit(options: ReviewInvocationIn
     headSha: terminalStateMember.coordinates.head,
   };
   let terminalAdvance: { readonly stateHead: string; readonly currentHead: string } | undefined;
-  const rawExec = createRawGitExec(input.cwd);
+  const rawExec = input.reads?.rawExec() ?? createRawGitExec(input.cwd);
   const routed = await readRoutedObligation(
     input.cwd,
     input.exec,

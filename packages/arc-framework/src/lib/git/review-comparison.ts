@@ -21,6 +21,7 @@ export interface ReviewComparisonOptions {
   readonly startingPoint: ReviewStartingPoint;
   readonly baseTipSha: string;
   readonly currentHeadSha: string;
+  readonly observedMergeBase?: { readonly baseTipSha: string; readonly headSha: string };
   readonly cwd: string;
   /** the owning work unit and its projected paths, when the caller has them */
   readonly treatmentContext?: PathTreatmentContext;
@@ -119,6 +120,8 @@ async function verifyEndpoints(options: ReviewComparisonOptions, exec: GitExec):
 }
 
 async function verifyMergeBase(options: ReviewComparisonOptions, exec: GitExec): Promise<ComparisonRefusal | null> {
+  const prior = options.observedMergeBase;
+  if (prior?.baseTipSha === options.baseTipSha && prior.headSha === options.currentHeadSha) return null;
   const base = await resolveSoleMergeBase({
     exec: (cmd, args, controls) => exec(cmd, args, { ...controls, objectAccess: "local-only" }),
     leftRevision: options.baseTipSha,

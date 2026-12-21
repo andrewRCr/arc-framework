@@ -80,7 +80,7 @@ export interface LocalAttestDependencies {
     deliveryAdmission?: DeliveryLocalReviewAdmission,
   ): Promise<LocalReviewAuthority>;
   resolveGuidanceDigest(authority: LocalReviewAuthority, state: LocalReviewState): Promise<string>;
-  confirmTarget(target: ReviewTarget): Promise<LocalTargetConfirmation>;
+  confirmTarget(target: ReviewTarget, confirmed?: ReviewTarget): Promise<LocalTargetConfirmation>;
   recordConfirmation?(operationId: string): Promise<void>;
   inspectMaterialization(source: NonNullable<Awaited<ReturnType<LocalReviewSourceStore["readSource"]>>>): Promise<
     "materialized" | "absent"
@@ -472,7 +472,7 @@ async function attestLocalReviewFromWorkingState(
   if (stop !== null) return stop;
   const appended = await publishAttestReceipt(dependencies, state, receipt, ledger.ledgerVersion);
   await dependencies.releaseMaterialization(request.operationId);
-  const afterAppend = await dependencies.confirmTarget(state.target);
+  const afterAppend = await dependencies.confirmTarget(state.target, beforeAppend.target);
   if (afterAppend.state === "current") await dependencies.recordConfirmation?.(request.operationId);
   if (afterAppend.state === "stale-target") {
     return LocalAttestEnvelopeSchema.parse({

@@ -18,7 +18,7 @@ interface LocalReviewSourceSweepContext {
 /** Enumerate pins first, then inspect their actual retained owners and release completed materializations. */
 export async function sweepLocalReviewMaterializations(input: ReviewInvocationInput & ReviewInvocationContext,
   context: LocalReviewSourceSweepContext): Promise<void> {
-  const adapter = new RepositoryLocalReviewSourceSweepAdapter(input.exec, input.cwd);
+  const adapter = new RepositoryLocalReviewSourceSweepAdapter(input.exec, input.cwd, input.reads);
   await withRepositoryLocalReviewLock(input.exec, input.cwd, async () => {
     const operationIds = await adapter.listOperationIds();
     if (operationIds.length === 0) return;
@@ -29,5 +29,5 @@ export async function sweepLocalReviewMaterializations(input: ReviewInvocationIn
     await sweepLocalReviewSources({ listOperationIds: () => Promise.resolve(operationIds), ...records,
       readReceipts: targetId => context.readReceipts(targetId), release: operationId => adapter.releaseWithinLock(operationId),
       now: () => context.now() });
-  });
+  }, input.reads);
 }

@@ -62,7 +62,7 @@ function unfinishedCriteriaReads(launches: readonly CriteriaLaunch[], completed:
 }
 
 type ClosureOwner = { store: Store; owner: OwnerIdentity; repositoryId: string };
-type ClosureInput = ClosureOwner & Pick<ReviewInvocationInput, "cwd" | "exec"> &
+type ClosureInput = ClosureOwner & Pick<ReviewInvocationInput, "cwd" | "exec" | "reads"> &
   { readHead?: () => Promise<string>; expectedHeadSha?: string; baseTipSha?: string; act?: "publish" | "merge"; ownerAccepted?: boolean;
     expectsCodeRead?: boolean; deferCodeReadToPullRequest?: boolean; readOnly?: boolean;
     hostedReservationHead?: string;
@@ -263,7 +263,7 @@ async function codeFixReadRemedy(input: ClosureInput, standing: Awaited<ReturnTy
   if (standing.kind === "unavailable") return `${standing.detail} Restore the reviewed commits, then retry.`;
   const rerun = "Use arc review local prepare for the code fix's read at the current head, or obtain an Owner-accepted stop.";
   if (standing.startingPoint === null) return rerun;
-  const verdict = await compareReviewToHead({ ...input, currentHeadSha: headSha, startingPoint: standing.startingPoint,
+  const verdict = await compareReviewToHead({ ...input, rawExec: input.reads?.rawExec(), currentHeadSha: headSha, startingPoint: standing.startingPoint,
     baseTipSha: input.baseTipSha ?? await readLocalReviewBaseTip({ ...input, baseRef }),
     treatmentContext: singleton ? workUnitPathTreatmentContext(input.owner.name) : {} });
   if (verdict.kind === "carries") return null;

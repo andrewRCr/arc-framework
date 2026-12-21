@@ -247,6 +247,31 @@ export async function deriveLocalReviewTargetFromCoordinates(input: {
   });
 }
 
+/** Observe the exact shared endpoint commits once for this step of a stack review. */
+export async function readDeliveryReviewTargets(input: GitBoundary & {
+  repositoryId: string;
+  baseRef: string;
+  members: readonly DeliveryMemberCoordinates[];
+}): Promise<readonly ReviewTarget[]> {
+  const baseRef = input.baseRef.trim();
+  await readGit(input, ["check-ref-format", `refs/heads/${baseRef}`], "invalid-base");
+  const endpoints = new Map<string, string>();
+  for (const member of input.members) {
+    for (const [oid, reason] of [[member.headSha, "non-commit-head"], [member.diffBaseSha, "unresolved-base"]] as const) {
+      if (endpoints.has(oid)) continue;
+      const commit = await resolveObject(input, oid, reason);
+      if (commit.type !== "commit") throw new LocalTargetDerivationError(reason);
+      endpoints.set(oid, await readGit(input, ["rev-parse", `${commit.oid}^{tree}`], reason));
+    }
+  }
+  return input.members.map(({ headSha, diffBaseSha }) => {
+    const headTree = endpoints.get(headSha), diffBaseTree = endpoints.get(diffBaseSha);
+    if (headTree === undefined || diffBaseTree === undefined) throw new Error("A delivery review endpoint was not observed.");
+    return createReviewTarget({ schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "delivery-member",
+      repositoryId: input.repositoryId, baseRef, headSha, diffBaseSha, headTree, diffBaseTree });
+  });
+}
+
 /**
  * Derives an exact review target from clean repository state, or from supplied member coordinates.
  *
@@ -332,25 +357,32 @@ export async function confirmLocalReviewTarget(input: {
   exec: GitExec;
   cwd: string;
   attemptedTarget: ReviewTarget;
+  confirmed?: ReviewTarget;
 }): Promise<LocalTargetConfirmation> {
   const attemptedTarget = ReviewTargetSchema.parse(input.attemptedTarget);
   if (attemptedTarget.kind === "delivery-member") {
+    if (input.confirmed?.targetId === attemptedTarget.targetId) return { state: "current", target: attemptedTarget };
     await verifyMemberCommits(input, {
       headSha: attemptedTarget.headSha,
       diffBaseSha: attemptedTarget.diffBaseSha,
     });
     return { state: "current", target: attemptedTarget };
   }
-  const head = await resolveObject(input, "HEAD", "unborn-repository");
-  if (head.type !== "commit") throw new LocalTargetDerivationError("non-commit-head");
-  const headTree = await readGit(input, ["rev-parse", `${head.oid}^{tree}`], "non-commit-head");
-  if (head.oid === attemptedTarget.headSha && headTree === attemptedTarget.headTree) {
+  const headSha = await readGit(input, ["rev-parse", "--verify", "HEAD"], "unborn-repository");
+  const headTree = input.confirmed?.headSha === headSha ? input.confirmed.headTree : await readHeadCommitTree(input, headSha);
+  if (headSha === attemptedTarget.headSha && headTree === attemptedTarget.headTree) {
     return { state: "current", target: attemptedTarget };
   }
   const { targetId: admittedId, ...admitted } = attemptedTarget;
   void admittedId;
   return { state: "stale-target", attemptedTarget,
-    currentTarget: createReviewTarget({ ...admitted, headSha: head.oid, headTree }) };
+    currentTarget: createReviewTarget({ ...admitted, headSha, headTree }) };
+}
+
+async function readHeadCommitTree(input: GitBoundary, headSha: string): Promise<string> {
+  const type = await readGit(input, ["cat-file", "-t", headSha], "unborn-repository");
+  if (type !== "commit") throw new LocalTargetDerivationError("non-commit-head");
+  return readGit(input, ["rev-parse", `${headSha}^{tree}`], "non-commit-head");
 }
 
 function parsePorcelainPaths(stdout: string): string[] {

@@ -3,14 +3,12 @@ import { z } from "zod";
 import { resolveCurrentHostedReviewErrand } from "../../handlers/review-locus-context.js";
 import { resolvePushInterlock, resolveReleaseOptedIn } from "../../lib/config/resolved-settings.js";
 import { readConfigSettings } from "../../lib/config/status-reader.js";
-import type { GitExec } from "../../lib/git/exec.js";
 import { admitHostedReview } from "../../lib/git/hosted-review-starting-point.js";
 import { readMergeTreeComposition } from "../../lib/git/merge-tree.js";
 import { createRawGitExec } from "../../lib/io-context.js";
 import { resolveReleaseRouting } from "../../lib/release/routing.js";
 import { compareReviewToHead, type ReviewStartingPoint } from "../../lib/git/review-comparison.js";
 import { buildLocalCompleteReviewInput, LocalCompleteReviewInputSchema } from "../../lib/git/review-read-input.js";
-import type { OwnerIdentity } from "../../lib/store/identity.js";
 import { readLatestReviewStartingPoint } from "../../lib/store/kinds/review/launch/starting-point.js";
 import { BaseMergeInputSchema, MergedBaseResultSchema } from "../base/merge.js";
 import { readRepositoryIdentity } from "../review-gate/hosts/local/git-common-state.js";
@@ -56,7 +54,7 @@ export const ResolvedErrandConflictSchema = MergedBaseResultSchema.extend({
   review: ConflictReviewSchema,
 });
 
-type ReviewContext = { cwd: string; exec: GitExec; workItem?: OwnerIdentity };
+type ReviewContext = import("../review-gate/runtime/invocation.js").ReviewInvocationInput;
 type ComparisonContext = ReviewContext & { baseTipSha: string; currentHeadSha: string };
 type ReviewRoutingInput = {
   target: IntegrationMergeTarget;
@@ -83,7 +81,7 @@ async function readStandingReview(input: ComparisonContext, baseRef: string) {
 async function compareStandingReview(context: ComparisonContext, startingPoint: ReviewStartingPoint | null) {
   if (startingPoint === null) {
     const composition = await readMergeTreeComposition({
-      exec: createRawGitExec(context.cwd), left: context.baseTipSha, right: context.currentHeadSha,
+      exec: context.reads?.rawExec() ?? createRawGitExec(context.cwd), left: context.baseTipSha, right: context.currentHeadSha,
     });
     if (composition.state === "conflict") {
       throw new Error(`The resolution conflicts with the observed base ${context.baseTipSha} in ${composition.paths.join(", ")}. Preserve the resolution and restart the Errand reconcile from its original head against the new base, or retry this continuation once the conflict is cleared on base.`);
@@ -151,7 +149,7 @@ async function hostedConflictLaunch(input: ReviewRoutingInput, context: Comparis
   const launchBasis = await readReviewLaunchSizingBasis({ ...context, ...bound }, target);
   const sizing = await resolveReviewChunkingCommand({ schemaVersion: 1, target, launchBasis,
     scopeSelection: { mode: "whole-target", target } }, {
-    exec: createRawGitExec(context.cwd),
+    exec: context.reads?.rawExec() ?? createRawGitExec(context.cwd),
     readSettings: () => readConfigSettings(context.cwd),
     readDeliveryBinding: () => Promise.resolve({ status: "authoritative-unbound" }),
   });

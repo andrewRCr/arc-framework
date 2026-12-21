@@ -19,10 +19,10 @@ import { reviewDecisionKey } from "../decision/key.js";
 
 type AcceptedStop = NonNullable<Awaited<ReturnType<typeof readAcceptedStop>>>;
 type StartingPointResult = { kind: "read"; startingPoint: null }
-  | { kind: "read"; startingPoint: ReviewStartingPoint; outcome: ReviewOutcome }
+  | { kind: "read"; startingPoint: ReviewStartingPoint; outcome: ReviewOutcome; observedMergeBase?: { baseTipSha: string; headSha: string } }
   | { kind: "unavailable"; detail: string };
 
-type LocalGit = { cwd: string; exec: GitExec };
+type LocalGit = { cwd: string; exec: GitExec; beforeMergeBase?: () => Promise<unknown> };
 
 type StartingPointInput = LocalGit & {
   store: Store;
@@ -107,9 +107,11 @@ Promise<StartingPointResult> {
   }
   if (outcome.effectiveCoverage === "incremental") return creditExactCorrection(outcome, codeRead.baseTipSha, standing);
   if (outcome.effectiveCoverage !== "complete") return { kind: "read", startingPoint: null };
+  await git.beforeMergeBase?.();
   const result = await deriveLocalReadStartingPoint({ ...git, admittedHeadSha: headSha, observedBaseTipSha: codeRead.baseTipSha,
     read: { kind: "code-complete", comparison: null, input: buildLocalCompleteReviewInput(outcome.target.diffBaseSha, headSha) } });
-  if (result.kind === "credited") return { kind: "read", startingPoint: result.startingPoint, outcome };
+  if (result.kind === "credited") return { kind: "read", startingPoint: result.startingPoint, outcome,
+    observedMergeBase: { baseTipSha: codeRead.baseTipSha, headSha } };
   return result.reason === "admission-unavailable"
     ? { kind: "unavailable", detail: result.detail }
     : { kind: "read", startingPoint: null };
@@ -131,9 +133,10 @@ async function creditOrderedRead(git: LocalGit, outcome: ReviewOutcome, observed
   if (outcome.effectiveCoverage !== ("wholeChange" in input ? "complete" : "incremental")) {
     return { kind: "read", startingPoint: null };
   }
+  await git.beforeMergeBase?.();
   const result = await deriveLocalReadStartingPoint({ ...git, admittedHeadSha: headSha, observedBaseTipSha, read });
   if (result.kind === "credited" && result.startingPoint.diffBaseSha === outcome.target.diffBaseSha) {
-    return { kind: "read", startingPoint: result.startingPoint, outcome };
+    return { kind: "read", startingPoint: result.startingPoint, outcome, observedMergeBase: { baseTipSha: observedBaseTipSha, headSha } };
   }
   return result.kind === "not-credited" && result.reason === "admission-unavailable"
     ? { kind: "unavailable", detail: result.detail }

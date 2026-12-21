@@ -838,7 +838,7 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
   const exec: GitExec = (command, args, options) => input.exec(command, args, { ...options, cwd: input.cwd });
   let errandSelected = false;
   try {
-    const identity = await resolveIdentity({ exec });
+    const identity = await (input.reads?.identity() ?? resolveIdentity({ exec }));
     if (identity === null) return null;
     const selected = await selectErrandStatus(input, identity, exec, input.target);
     if (selected.kind === "none") return null;

@@ -1,6 +1,6 @@
 /** own native Git processes for one public ref-store operation */
 import { GitBatchReadScope } from "../../git/batch-reader.js";
-import type { GitExec } from "../../git/exec.js";
+import { gitSubcommandIndex, type GitExec } from "../../git/exec.js";
 import { GitRefUpdateSession } from "../../git/ref-update-session.js";
 import { basename, dirname, join, resolve } from "node:path";
 import { readStoreGitDirectories } from "../checkout-location.js";
@@ -71,7 +71,7 @@ export class RefOperationScope {
   }
 
   private async invoke<T>(args: string[], operation: () => Promise<T>, coordinateMaintenance?: CoordinateMaintenance): Promise<T> {
-    const index = subcommandIndex(args), command = args[index];
+    const index = gitSubcommandIndex(args), command = args[index];
     if (command && ["fetch", "maintenance", "gc"].includes(command)) {
       const afterReset = async () => {
         await this.batchReader.reset();
@@ -169,12 +169,6 @@ export async function withRefOperation<T>(context: RefBackendContext,
   if (context.operationScope) return operation(context);
   const operationScope = new RefOperationScope();
   return finishOperation(() => operation(operationScope.bind(context)), () => operationScope.close());
-}
-
-function subcommandIndex(args: readonly string[]): number {
-  let index = 0;
-  while (args[index]?.startsWith("-")) index += args[index] === "-c" ? 2 : 1;
-  return index;
 }
 
 /** Remember a parsed lookup only inside its current operation, never a rejected lookup. */

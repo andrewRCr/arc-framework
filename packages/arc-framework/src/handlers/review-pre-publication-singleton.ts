@@ -62,7 +62,7 @@ export async function reviewSingletonPrePublication(input: SingletonPrePublicati
   const saved = snapshot.boundary?.schemaVersion === 3 ? snapshot.boundary : null;
   const carriesReadiness = saved !== null && saved.locus !== "review-pending" && saved.headSha === headSha
     && saved.readinessBinding === progress.digest;
-  const closureInput = { cwd, exec, store, owner, workUnit, repositoryId, act: "publish" as const, expectedHeadSha: headSha,
+  const closureInput = { cwd, exec, store, reads: input.reads, owner, workUnit, repositoryId, act: "publish" as const, expectedHeadSha: headSha,
     hostedReservationHead: saved?.reservation?.target.kind === "pinned-head" ? saved.headSha : undefined };
   const closure = await readSingletonLandingClosure(closureInput);
   const blocker = closure.blockers[0];

@@ -13,6 +13,17 @@ import type { GitCommonStatePublisher } from "../../../../lib/git-common-state.j
 import { canonicalDigest } from "../../../../lib/kernel/index.js";
 import { withAdvisoryLock, releaseAdvisoryLock } from "../../../../lib/advisory-lock.js";
 import { resolveGitCommonDir } from "../../../../lib/git/exec.js";
+import type { ReviewCheckoutReads } from "../../runtime/command-reads.js";
+
+type ReviewLockReads = Pick<ReviewCheckoutReads, "publisher" | "withLiveReads">;
+
+async function lockCommonDir(exec: GitExec, cwd: string, scope?: string | ReviewLockReads): Promise<string> {
+  return typeof scope === "string" ? scope : scope?.publisher.resolveCommonDir() ?? resolveGitCommonDir(exec, cwd);
+}
+
+function liveLockAction<T>(action: () => Promise<T>, scope?: string | ReviewLockReads): () => Promise<T> {
+  return scope && typeof scope !== "string" ? () => scope.withLiveReads(action) : action;
+}
 
 const RepositoryIdentityRecordSchema = z.strictObject({
   schemaVersion: z.literal(1),
@@ -39,11 +50,11 @@ export async function withRepositoryLocalReviewLock<T>(
   exec: GitExec,
   cwd: string,
   action: () => Promise<T>,
-  commonDir?: string,
+  scope?: string | ReviewLockReads,
 ): Promise<T> {
-  const root = join(commonDir ?? await resolveGitCommonDir(exec, cwd), "arc", "review-gate");
+  const root = join(await lockCommonDir(exec, cwd, scope), "arc", "review-gate");
   await mkdir(root, { recursive: true, mode: 0o700 });
-  return withAdvisoryLock(join(root, ".sweep.lock"), action);
+  return withAdvisoryLock(join(root, ".sweep.lock"), liveLockAction(action, scope));
 }
 
 /** Serialize a review operation across repository-local callers. */
@@ -53,16 +64,16 @@ export async function withRepositoryReviewOperationLock<T>(
   operationId: string,
   maxWaitMs: number,
   action: () => Promise<T>,
-  commonDir?: string,
+  scope?: string | ReviewLockReads,
 ): Promise<T> {
-  const root = join(commonDir ?? await resolveGitCommonDir(exec, cwd), "arc", "review-gate", "operation-locks");
+  const root = join(await lockCommonDir(exec, cwd, scope), "arc", "review-gate", "operation-locks");
   await mkdir(root, { recursive: true, mode: 0o700 });
   const lockId = canonicalDigest({
     domain: "arc.review-gate.operation-lock/v1",
     operationId,
   }).slice("sha256:".length);
-  return withAdvisoryLock(join(root, `${lockId}.lock`), action, { maxWaitMs }, {
-    // The operation-specific wait has always applied only to acquisition.
+  return withAdvisoryLock(join(root, `${lockId}.lock`), liveLockAction(action, scope), { maxWaitMs }, {
+    // the operation-specific wait applies only to acquisition
     releaseLock: (handle) => releaseAdvisoryLock(handle),
   });
 }

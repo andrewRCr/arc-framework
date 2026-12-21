@@ -8,7 +8,7 @@ import { bindNativeReviewOperationReference } from "../core/review-operation-ref
 import { createReviewCompositionContext } from "../runtime/composition-context.js";
 import type { ReviewInvocationInput } from "../runtime/invocation.js";
 import { composeHostedCorrectionProof, confirmHostedCurrentCorrection } from "./hosted-correction-proof.js";
-import { bindReviewBaseTip, readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
+import { readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
 import { createHostedApplicabilityContext } from "./hosted-applicability-context.js";
 import { compareSingletonReviewProducer } from "../runtime/standing-review-comparison.js";
 import { deriveHostedReviewTarget } from "./hosted-review-target.js";
@@ -620,6 +620,7 @@ function acceptedReservationDischarge(): HostedReservationDischarge {
  */
 export function createHostedReservationDischargeReader(options: ReviewInvocationInput & {
   rawExec?: RawGitExec;
+  observedDeliveryTargets?: readonly ReviewResult["target"][];
   /** Selected remote for singleton base freshness; defaults to origin. */
   remote?: string;
   observedBaseTipSha?: string;
@@ -646,8 +647,8 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
     return repositoryIdPromise;
   };
   const rawExec = input.rawExec ?? createRawGitExec(input.cwd);
-  const readObservedBaseTip = bindReviewBaseTip(async () => input.observedBaseTipSha
-    ?? readLocalReviewBaseTip({ ...input, baseRef: (await readConfigSettings(input.cwd)).settings["branch.base"] }));
+  const readObservedBaseTip = async () => input.observedBaseTipSha
+    ?? readLocalReviewBaseTip({ ...input, baseRef: (await readConfigSettings(input.cwd)).settings["branch.base"] });
 
   const createApplicabilityContext = (args: Omit<HostedReservationDischargeReaderArgs, "workUnitId" | "reservation">) => {
     const owner = context.family.mode === "stored" ? input.workItem : undefined;
@@ -723,7 +724,8 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
     });
     const observeCurrentTarget = () => deriveHostedReviewTarget({ ...input, currentRepositoryId,
       approvedHeadSha: approvedHead, baseRevision, vehicle });
-    const currentTarget = await observeCurrentTarget();
+    const currentTarget = (vehicle === undefined ? undefined : input.observedDeliveryTargets?.find(target =>
+      target.headSha === approvedHead && target.diffBaseSha === baseRevision)) ?? await observeCurrentTarget();
     const readResponsePerformance = (predecessor: ReviewResult) => readLaneResponsePerformance(store, predecessor);
     const resolveTerminalPolicy = (terminal: HostedTerminalProducer) => resolveHostedTerminalPolicy({
       terminal, operationStore: store, repositoryId: currentRepositoryId, lineage, currentTarget, changeRequest,

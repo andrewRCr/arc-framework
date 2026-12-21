@@ -7,12 +7,15 @@ import { createStore } from "../../../lib/store/create.js";
 import { createDefaultStorePorts } from "../../../lib/store/default-store-ports.js";
 import { retryEndedItemHistory } from "../../../lib/store/history-retry.js";
 import { createProjectIdentityReader } from "../../../lib/store/project-identity.js";
+import type { ReviewCheckoutReads, ReviewCommandReads } from "./command-reads.js";
 
 /** Optional authority carried from an already selected invocation. */
 export interface ReviewInvocationOptions {
   store?: Store;
   projectId?: () => Promise<string>;
   workItem?: OwnerIdentity;
+  commandReads?: ReviewCommandReads;
+  reads?: ReviewCheckoutReads;
 }
 
 /** The originating checkout, before any source materialization changes its path. */
@@ -23,16 +26,20 @@ export interface ReviewInvocationInput extends ReviewInvocationOptions {
 
 /** Bound operational authority retained across nested dependency builders. */
 export interface ReviewInvocationContext {
+  exec: GitExec;
   store: Store;
   projectId: () => Promise<string>;
   workItem?: OwnerIdentity;
+  reads?: ReviewCheckoutReads;
 }
 
 /** Open one checkout backend or retain the caller's exact selection, either retrying an ended item's history. */
 export function resolveReviewInvocation(input: ReviewInvocationInput, references?: ReviewGrantReferences): ReviewInvocationContext {
-  const store = retryEndedItemHistory(input.store ?? createStore(createDefaultStorePorts({ checkoutRoot: input.cwd, exec: input.exec })));
+  const reads = input.reads ?? input.commandReads?.forCheckout(input.cwd, { store: input.store });
+  const store = retryEndedItemHistory(input.store ?? reads?.store
+    ?? createStore(createDefaultStorePorts({ checkoutRoot: input.cwd, exec: input.exec })));
   requireNativeReviewDecisionReferences(store.capabilities.stateOffBranch, references);
-  return { store, projectId: input.projectId ?? createProjectIdentityReader(store),
+  return { store, exec: reads?.exec ?? input.exec, reads, projectId: input.projectId ?? createProjectIdentityReader(store),
     ...(input.workItem === undefined ? {} : { workItem: input.workItem }) };
 }
 

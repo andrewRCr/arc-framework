@@ -89,10 +89,11 @@ export async function createLocalReviewSourceDescriptor(input: {
   cwd: string;
   operationId: string;
   target: ReviewTarget;
+  reads?: import("../../runtime/command-reads.js").ReviewCheckoutReads;
   correctionScope?: IncrementalReviewScope;
 }): Promise<LocalReviewSource> {
   const operationId = ReviewIdentifierSchema.parse(input.operationId);
-  const commonDir = await resolveGitCommonDir(input.exec, input.cwd);
+  const commonDir = await (input.reads?.publisher.resolveCommonDir() ?? resolveGitCommonDir(input.exec, input.cwd));
   const objectFormat = await git(input.exec, input.cwd, ["rev-parse", "--show-object-format"]);
   if (objectFormat !== "sha1" && objectFormat !== "sha256") {
     throw new LocalReviewMaterializationError("unsupported-object-format");

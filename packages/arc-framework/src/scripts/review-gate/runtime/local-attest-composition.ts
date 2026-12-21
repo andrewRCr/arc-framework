@@ -24,8 +24,8 @@ import { bindLocalResultConfirmation } from "./local-outcome-receipts.js";
 export function createLocalAttestDependencies(options: ReviewInvocationInput): LocalAttestDependencies {
   const input = { ...options, ...resolveReviewInvocation(options) };
   const prepare = createLocalPrepareDependencies(input);
-  const publisher = new RepositoryGitCommonStatePublisher(input.exec, input.cwd);
-  const sweepAdapter = new RepositoryLocalReviewSourceSweepAdapter(input.exec, input.cwd);
+  const publisher = input.reads?.publisher ?? new RepositoryGitCommonStatePublisher(input.exec, input.cwd);
+  const sweepAdapter = new RepositoryLocalReviewSourceSweepAdapter(input.exec, input.cwd, input.reads);
   let receiptStore: Promise<ForwardReviewReceiptStore> | null = null;
   const receipts = async () => {
     receiptStore ??= resolveRepositoryIdentity(publisher, undefined, input)
@@ -35,7 +35,7 @@ export function createLocalAttestDependencies(options: ReviewInvocationInput): L
   return {
     ...(input.workItem === undefined ? {} : { workItem: input.workItem }),
     bindSourceReference: reference => bindReviewSourceReferenceForInvocation(input, reference),
-    withLocalReviewLock: (action) => withRepositoryLocalReviewLock(input.exec, input.cwd, action),
+    withLocalReviewLock: (action) => withRepositoryLocalReviewLock(input.exec, input.cwd, action, input.reads),
     operationStore: prepare.operationStore,
     ...(prepare.outcomes === undefined ? {} : { outcomes: prepare.outcomes }),
     sourceStore: prepare.sourceStore,
@@ -63,7 +63,7 @@ export function createLocalAttestDependencies(options: ReviewInvocationInput): L
       }
       return assurance.guidance.guidanceDigest;
     },
-    confirmTarget: (target) => prepare.confirmTarget(target),
+    confirmTarget: (target, confirmed) => confirmed === undefined ? prepare.confirmTarget(target) : prepare.confirmTarget(target, confirmed),
     recordConfirmation: bindLocalResultConfirmation(input, prepare.outcomes),
     inspectMaterialization: (source) => inspectLocalReviewSourceMaterialization({
       exec: input.exec,

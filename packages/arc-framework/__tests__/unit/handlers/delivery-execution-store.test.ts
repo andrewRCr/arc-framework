@@ -74,7 +74,7 @@ it("continues a Shipped work unit from its own checkout while a live work unit r
 it.each(["fix/example-correction", null])(
   "binds delivery to the generation its checkout's marker names on branch %s, beside a live namesake", async branch => {
     const h = await fixture("Shipped", "tasks-example.md", true, true, branch);
-    const invocation: ReviewInvocationContext = { store: h.store, projectId: h.projectId };
+    const invocation: ReviewInvocationContext = { store: h.store, projectId: h.projectId, exec: h.exec };
     await bindDeliveryWorkItem(h.cwd, h.exec, invocation, "example");
     expect(invocation.workItem).toEqual(h.primary.reference.owner);
   });
@@ -82,7 +82,7 @@ it.each(["fix/example-correction", null])(
 it("refuses an unbound delivery's owner typed without arc.identity, naming how to set it, and binds once set", async () => {
   const identity = { configured: false };
   const h = await fixture("Shipped", "tasks-example.md", true, true, "fix/example-correction", identity);
-  const invocation: ReviewInvocationContext = { store: h.store, projectId: h.projectId };
+  const invocation: ReviewInvocationContext = { store: h.store, projectId: h.projectId, exec: h.exec };
   const refusal = await bindDeliveryWorkItem(h.cwd, h.exec, invocation, "example").then(() => null, (error: unknown) => error);
   expect(refusal).toBeInstanceOf(ReviewOwnerSelectionError);
   expect(refusal).toMatchObject({ code: "invalid-input",

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { canonicalDigest } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema } from "../../src/lib/store/identity.js";
-import { HostedAwaitCommandResultSchema } from "../../src/scripts/review-gate/hosted/await.js";
+import { HostedAwaitCommandResultSchema, HostedAwaitResultSchema } from "../../src/scripts/review-gate/hosted/await.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
 import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
@@ -19,7 +19,7 @@ import { readLaneProgress, readLaneProgressOwner, recordLaneAttempt } from "../.
 import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
 import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
 import { localOutcome } from "../fixtures/review-outcome.js";
-import { createReviewLaunch } from "../../src/lib/store/kinds/review/launch/access.js";
+import { createReviewLaunch, listReviewLaunches } from "../../src/lib/store/kinds/review/launch/access.js";
 import { readLatestReviewStartingPoint } from "../../src/lib/store/kinds/review/launch/starting-point.js";
 import { reviewLaunchRequestId, reviewOutcomeLaunchRequestId } from "../../src/lib/store/kinds/review/launch/request-id.js";
 import { projectHostedReservationDischarge } from "../../src/scripts/review-gate/policy/hosted-reservation-discharge.js";
@@ -27,6 +27,9 @@ import { createStandardReviewReservation } from "../../src/scripts/review-gate/p
 import { resolveEvidenceBoundReviewPolicy } from "../../src/scripts/review-gate/policy/review-policy-evidence.js";
 import { createReviewStatusPort } from "../../src/scripts/review-gate/status-composition.js";
 import { continuation } from "../helpers/review-protocol.js";
+import { ReviewCommandReads } from "../../src/scripts/review-gate/runtime/command-reads.js";
+import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
+import { observeHostedCompletion } from "../../src/scripts/review-gate/runtime/hosted-completion-observation.js";
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
 import { olderCandidate } from "../helpers/review-closure-e2e.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
@@ -46,6 +49,29 @@ it("observes the remote base after the provider receipt", async () => {
     kind: "starting-point", observation: { baseTipSha: tip, pullRequestHeadSha: fixture.headSha },
     startingPoint: { diffBaseSha: fixture.mergeBase, headSha: fixture.headSha },
   } });
+}, testTimeout);
+
+it("observes a hosted completion behind an earlier store capture", async () => {
+  const fixture = await hostedCheckout();
+  const command = new ReviewCommandReads(fixture.exec);
+  const reads = command.forCheckout(fixture.cwd);
+  await command.run(async () => {
+    expect(await listReviewLaunches(reads.store, fixture.workItem)).toEqual([]);
+    const requested = requestResult(await fixture.request({ launch: await fixture.launchInput() }));
+    const tip = await fixture.completeOnBase();
+    const completed = await fixture.awaitReview(requested.action);
+    expect(completed.exitCode, completed.stdout + completed.stderr).toBe(0);
+    const terminal = HostedAwaitCommandResultSchema.parse(JSON.parse(completed.stdout));
+    if (terminal.state !== "clean") throw new Error(completed.stdout);
+    const { completion, responseSourceRef, hostedResultId, attempt, ...observed } = terminal;
+    void [completion, responseSourceRef, hostedResultId, attempt];
+    const context = { cwd: fixture.cwd, exec: reads.exec, reads, store: reads.store, workItem: fixture.workItem };
+    const { family } = createReviewCompositionContext(context);
+    const result = await observeHostedCompletion({ ...context, family }, {
+      readPullRequestCoordinates: async () => ({ pullRequestHeadSha: fixture.headSha, pullRequestBase: "main" }),
+    }, HostedAwaitResultSchema.parse(observed));
+    expect(result).toMatchObject({ state: "clean", completion: { kind: "starting-point", observation: { baseTipSha: tip } } });
+  });
 }, testTimeout);
 
 it("reads a hand-resolved base merge on an awaiting Errand before its push", async () => {

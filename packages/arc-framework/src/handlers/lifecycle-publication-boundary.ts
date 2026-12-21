@@ -19,7 +19,7 @@ import { recordReferences, RecordVersionSchema } from "../lib/store/identity.js"
 interface PublicationReviewInput {
   cwd: string;
   exec: GitExec;
-  invocation: ReviewInvocationContext;
+  invocation: Omit<ReviewInvocationContext, "exec">;
   candidateId: CanonicalDigest;
 }
 
@@ -49,7 +49,7 @@ export async function openPublicationReviewContext(input: PublicationReviewInput
 interface PublicationBoundaryInput {
   cwd: string;
   exec: GitExec;
-  invocation: ReviewInvocationContext;
+  invocation: Omit<ReviewInvocationContext, "exec">;
   snapshot: Awaited<ReturnType<typeof readSubmissionBoundaryVersioned>> & { boundary: ReviewIntegrationBoundary };
   readStandardLaneOwnerVersion: () => Promise<number>;
   readReadinessBinding?: () => Promise<ReviewReadinessBinding>;

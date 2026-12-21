@@ -8,7 +8,7 @@ it("retains the injected project and work-item state across a nested invocation"
   const { harness, owner, original, fixture, evidence } = await storedLocalApproval();
   const exec = scriptGitExec([]).exec;
   const first = resolveReviewInvocation({ cwd: "/unavailable", exec, store: harness.store, workItem: owner });
-  const nested = resolveReviewInvocation({ cwd: "/different-materialization", exec, ...first });
+  const nested = resolveReviewInvocation({ cwd: "/different-materialization", ...first });
   expect(await nested.projectId()).toBe(fixture.state.repositoryId);
   const approvals = createReviewEvidencePort(nested.store, nested.workItem!);
   expect(await approvals.readDispositionRecord(original.operationId)).toEqual(await evidence.readDispositionRecord(original.operationId));

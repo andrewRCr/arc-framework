@@ -14,7 +14,7 @@ import type { LaneProgressState } from "../core/operation-state-schema.js";
 import type { LaneSubjectLineage } from "../core/lane-admission.js";
 import { readLocalReviewLiveContext, type ResolvedLocalReviewLiveContext } from "../hosts/local/live-context.js";
 import { readRepositoryIdentity } from "../hosts/local/git-common-state.js";
-import { bindReviewBaseTip, deriveLocalReviewTarget, deriveLocalReviewTargetFacts, readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
+import { deriveLocalReviewTarget, deriveLocalReviewTargetFacts, readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
 import { LocalReviewAuthorityError } from "../hosts/local/review-authority.js";
 import { createReadOnlyRepositoryReviewResultReader } from "../hosts/local/review-result-reader-composition.js";
 import { countCompleteLogicalPasses, readLaneResponsePerformance } from "../lane-progress.js";
@@ -84,7 +84,7 @@ async function readResolvedLane(request: ReviewLaneReadRequest, input: LaneReadB
   const workUnitId = vehicle.kind === "work-unit" ? vehicle.identity : member?.workUnitId;
   const settings = (await readConfigSettings(input.cwd)).settings;
   const baseRef = settings["branch.base"];
-  const readObservedBaseTip = bindReviewBaseTip(() => readLocalReviewBaseTip({ ...input, baseRef }));
+  const readObservedBaseTip = () => readLocalReviewBaseTip({ ...input, baseRef });
   const coordinates = await deriveLocalReviewTargetFacts({ ...input, baseRef,
     ...(member === null ? { observedBaseTipSha: await readObservedBaseTip() }
       : { memberCoordinates: { headSha: member.head, diffBaseSha: member.base } }) });

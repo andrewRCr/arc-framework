@@ -5,11 +5,11 @@ import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { readConfigSettings } from "../../lib/config/status-reader.js";
 import { atomicWriteJson } from "../../lib/fs.js";
-import { resolveCheckoutGitDir, type GitExec } from "../../lib/git/exec.js";
+import { resolveCheckoutGitDir } from "../../lib/git/exec.js";
 import { readRemoteHeadSnapshot } from "../../lib/git/remote-ref-reader.js";
 import { requireReviewRepository } from "../../handlers/review-handler.js";
 import { createBaseMergePort, mergeInProgress, resolveBaseMergeParents } from "../base/merge-composition.js";
-import { resolveReviewInvocation } from "../review-gate/runtime/invocation.js";
+import { resolveReviewInvocation, type ReviewInvocationInput } from "../review-gate/runtime/invocation.js";
 import { selectErrandStatus } from "../review-gate/status-errand.js";
 import {
   BaseMergeInputSchema, BaseMergeResultSchema, blockedBaseMergeResult, mergeExpectedBase, readBaseMergeDependencyChange, type BaseMergeResult,
@@ -39,9 +39,7 @@ export type ErrandBaseReconcileInput = z.infer<typeof ErrandBaseReconcileInputSc
 export const ErrandBaseReconcileResultSchema = z.union([ResolvedErrandConflictSchema, BaseMergeResultSchema]);
 export type ErrandBaseReconcileResult = z.infer<typeof ErrandBaseReconcileResultSchema>;
 
-type ReconcileContext = {
-  cwd: string;
-  exec: GitExec;
+type ReconcileContext = ReviewInvocationInput & {
   identity: string;
   authority: Pick<ErrandMergeDependencies, "readCurrentIdentity" | "refreshTarget">;
 };
@@ -186,7 +184,7 @@ async function continueConflict(input: ConflictContinue, context: ReconcileConte
     afterPush: afterPush ? undefined : retry({ ...input, kind: "after-conflict-push", resolutionHead: actualHead },
       "Hosted review requires this exact resolution on the open change request.",
       "After the quality gates and the push interlock release its push, continue at the published resolution"),
-  }, { cwd, exec, workItem, baseTipSha: observedBase, currentHeadSha: actualHead });
+  }, { ...context, workItem, baseTipSha: observedBase, currentHeadSha: actualHead });
   if (await port.refreshHead() !== actualHead) throw new Error("The Errand branch moved during comparison. Restore the resolution commit and retry.");
   return {
     schemaVersion: 1, mode: "base-merge", state: "merged", nextAction: afterPush ? "continue-review" : "run-quality-gates",

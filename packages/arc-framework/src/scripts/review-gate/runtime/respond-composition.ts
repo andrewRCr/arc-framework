@@ -73,7 +73,6 @@ import { LocalReviewAuthorityError } from "../hosts/local/review-authority.js";
 import { ReviewVehicleUnresolvedError } from "../../../lib/store/kinds/review/errors.js";
 import { RepositoryDeliveryMemberLookup } from "../hosts/local/delivery-member-lookup.js";
 import {
-  bindReviewBaseTip,
   composeDeliveryMemberTarget,
   confirmLocalReviewCorrectionTarget,
   deriveLocalReviewTarget,
@@ -572,7 +571,7 @@ function codeFixWithdrawalReader(input: ReviewInvocationContext): RespondCommand
 /** Share the response invocation's operational store with prepare, policy, and publication. */
 function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInvocationContext & { rawGit?: RawGitExec }): RespondCommandDependencies {
   const { publisher, family } = createReviewCompositionContext(input);
-  const rawGit = input.rawGit ?? createRawGitExec(input.cwd);
+  const rawGit = input.reads?.rawExec(input.rawGit) ?? input.rawGit ?? createRawGitExec(input.cwd);
   const prepare = createLocalPrepareDependencies(input);
   const { dispositionStore, confirmResponseHeadContinuation } = responseDispositionDependencies(
     input, { family }, prepare.operationStore);
@@ -583,8 +582,8 @@ function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInv
     settingsPromise ??= readConfigSettings(input.cwd);
     return (await settingsPromise).settings;
   };
-  const readObservedBaseTip = bindReviewBaseTip(async () =>
-    readLocalReviewBaseTip({ ...input, baseRef: (await settings())["branch.base"] }));
+  const readObservedBaseTip = async () =>
+    readLocalReviewBaseTip({ ...input, baseRef: (await settings())["branch.base"] });
   const readConfiguredLanePolicy: RespondCommandDependencies["readConfiguredLanePolicy"] = async (lane) => {
     return resolveConfiguredLanePolicy({ lane, settings: await settings() });
   };
@@ -639,7 +638,7 @@ function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInv
       input.cwd,
       operationId,
       10_000,
-      action,
+      action, input.reads,
     ),
     resultReader: createRepositoryReviewResultReader(publisher, input),
     dispositionStore,

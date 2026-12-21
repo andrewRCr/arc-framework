@@ -34,7 +34,6 @@ import { createRawGitExec } from "../../../lib/io-context.js";
 import { SlugSchema, validateManagedPath, type CanonicalDigest } from "../../../lib/kernel/index.js";
 import { materializeArcPath, resolveArcPath } from "../../../lib/layout/index.js";
 import { resolveReviewActiveWu, resolveNamedReviewWorkUnitInvocation } from "../runtime/review-work-unit.js";
-import { resolveGitCommonDir } from "../../../lib/git/exec.js";
 import {
   CandidateConvergenceProjectionSchema,
   candidateReviewResponses,
@@ -71,9 +70,9 @@ import {
   createLocalReviewRubricBindingPort,
 } from "../hosts/local/method-files.js";
 import {
+  bindReviewBaseTip,
   composeDeliveryMemberTarget,
   deriveLocalReviewTargetFromCoordinates,
-  bindReviewBaseTip,
   readLocalReviewBaseTip,
   resolveObservedReviewDiffBase,
 } from "../hosts/local/repository-target.js";
@@ -445,7 +444,7 @@ async function readAssuranceMeta(input: ReviewInvocationInput, workUnit: string)
  */
 export function createPreBindingDeliveryReviewTargetDependencies(options: ReviewInvocationInput): PreBindingDeliveryReviewTargetDependencies {
   const input = { ...options, ...resolveReviewInvocation(options) };
-  const publisher = new RepositoryGitCommonStatePublisher(input.exec, input.cwd);
+  const publisher = input.reads?.publisher ?? new RepositoryGitCommonStatePublisher(input.exec, input.cwd);
   const plans = new RepositoryDeliveryPlanStore(publisher, DeliveryPlanV1Codec);
   const states = new RepositoryDeliveryStateStore(publisher);
   const lookup = new RepositoryDeliveryMemberLookup(input);
@@ -459,7 +458,7 @@ export function createPreBindingDeliveryReviewTargetDependencies(options: Review
       workUnitId,
       { status: "established", ref: protectedBaseRef },
     ),
-    resolveGitCommonDir: () => resolveGitCommonDir(input.exec, input.cwd),
+    resolveGitCommonDir: () => publisher.resolveCommonDir(),
     resolveOriginatingTop: async (plan) => {
       const [active, branch] = await Promise.all([
         resolveReviewActiveWu(input),

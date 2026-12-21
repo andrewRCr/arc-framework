@@ -25,7 +25,7 @@ import {
   rerunDevCommand,
 } from "./lib/dev-check.js";
 import { reviewRequestAction } from "./lib/command-input/review-request-action.js";
-import { withInteractionContext } from "./lib/command-input/interaction-context.js";
+import { bindReviewCommandCheckout, withInteractionContext } from "./lib/command-input/interaction-context.js";
 import { isDecomposeMachineReadableInvocation } from "./lib/work-unit/decompose-command-routing.js";
 import { throwCheckParserResult, writeCheckParserDiagnostic } from "./lib/checks/usage.js";
 import type { InitOptions } from "./handlers/init.js";
@@ -2356,7 +2356,17 @@ program.hook("postAction", async () => {
   process.exitCode = 1;
 });
 
-registerProjectionHooks(program, { mint: async input => (await import("./handlers/projection-stub.js")).mintProjectionStub(input) });
+registerProjectionHooks(program, {
+  mint: async input => (await import("./handlers/projection-stub.js")).mintProjectionStub(input),
+  bindNativeStore: async (action, checkout) => {
+    const path = formatCommandPath(action).slice(program.name().length + 1);
+    if (!path.startsWith("review ") && path !== "publish" && !path.startsWith("integrate ") && path !== "errand merge") {
+      return undefined;
+    }
+    return bindReviewCommandCheckout(action, checkout,
+      path.startsWith("review ") || path.startsWith("integrate ") || action.opts<{ json?: boolean }>().json === true);
+  },
+});
 
 // --- Entry ---
 

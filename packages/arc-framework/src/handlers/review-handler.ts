@@ -10,6 +10,7 @@ import { FrontlineReviewWorkError } from "../lib/store/kinds/review/stored-front
 import { reviewCommandError, type ReviewFamilyMode, type ReviewHandlerErrorPhase } from "./review-handler-errors.js";
 import type { GitExec } from "../lib/git/exec.js";
 import { requireUnreplacedGitObjects } from "../lib/git/replacement-refs.js";
+import type { ReviewCommandReads } from "../scripts/review-gate/runtime/command-reads.js";
 
 /** require the original Git object view before deriving coordinates or returning a saved review */
 export async function requireReviewRepository(exec: GitExec, cwd: string): Promise<void> {
@@ -72,6 +73,7 @@ export async function executeReviewHandler(input: {
   errorSchema?: ZodType;
   dependencies: ReviewHandlerBoundary;
   execute(request: unknown, root: string): Promise<unknown>;
+  commandReads?: ReviewCommandReads;
   checkRepository?(root: string): Promise<void>;
   /** Corrective continuation for an execution refusal, given the request exactly as submitted. */
   remedyFor?(error: unknown, submittedRequest: unknown): SpineRemedy | undefined;
@@ -102,14 +104,17 @@ export async function executeReviewHandler(input: {
       ? input.requestSchema.parse(submittedRequest)
       : await input.parseRequest(submittedRequest, root);
   } catch (error) {
-    const remedy = reviewFailureRequestRemedy(input.mode, error, submittedRequest);
-    emitReviewCommandError(input.mode, error, "request", input.dependencies, errorSchema, remedy, submittedRequest);
+    const failure = input.commandReads === undefined ? error
+      : await input.commandReads.run(() => Promise.resolve(error)).catch((cause: unknown) => cause);
+    const remedy = reviewFailureRequestRemedy(input.mode, failure, submittedRequest);
+    emitReviewCommandError(input.mode, failure, "request", input.dependencies, errorSchema, remedy, submittedRequest);
     return;
   }
 
   let rawResult: unknown;
   try {
-    rawResult = await input.execute(request, root);
+    const execute = () => input.execute(request, root);
+    rawResult = await (input.commandReads?.run(execute) ?? execute());
   } catch (error) {
     if (error instanceof FrontlineReviewWorkError) await error.completeVehicle();
     const remedy = reviewFailureRequestRemedy(input.mode, error, submittedRequest)

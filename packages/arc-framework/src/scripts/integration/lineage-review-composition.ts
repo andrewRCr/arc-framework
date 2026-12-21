@@ -169,7 +169,7 @@ function createLineageReviewContext(options: ReviewInvocationInput) {
  * operation is unavailable cannot be placed in any span and is left out when it is unrelated.
  *
  * @param options - The repository root and its Git boundary.
- * @returns A composer memoized per work unit, approved head, and checkpoint-validated base.
+ * @returns A composer for the work unit, approved head, and checkpoint-validated base
  */
 export function createLineageReviewComposer(options: ReviewInvocationInput): (
   workUnit: string,
@@ -178,9 +178,7 @@ export function createLineageReviewComposer(options: ReviewInvocationInput): (
 ) => Promise<LineageReviewComposition> {
   const { input, store: reviewRecordStore, publisher, dispositionIndex, operationStore, resultReader } =
     createLineageReviewContext(options);
-  const compositions = new Map<string, Promise<LineageReviewComposition>>();
-
-  const compose = async (
+  return async (
     workUnit: string,
     approvedHead: string,
     approvedBase: string,
@@ -196,7 +194,7 @@ export function createLineageReviewComposer(options: ReviewInvocationInput): (
       baseBranch,
       record,
       exec: input.exec,
-      rawExec: createRawGitExec(input.cwd),
+      rawExec: input.reads?.rawExec() ?? createRawGitExec(input.cwd),
       target: { revision: approvedHead, currentBase: approvedBase },
     });
     if (effective.state !== "current" || effective.recognizedTarget.revision !== approvedHead) {
@@ -249,16 +247,6 @@ export function createLineageReviewComposer(options: ReviewInvocationInput): (
     const actions = scoped.map(([, { approved, source, origin }]) =>
       composeApprovedSettlementAction({ approved, source, origin, fixTarget }));
     return { dispositionIds: scoped.map(([dispositionId]) => dispositionId), actions };
-  };
-
-  return (workUnit, approvedHead, approvedBase) => {
-    const key = `${workUnit} ${approvedHead} ${approvedBase}`;
-    let value = compositions.get(key);
-    if (value === undefined) {
-      value = compose(workUnit, approvedHead, approvedBase);
-      compositions.set(key, value);
-    }
-    return value;
   };
 }
 

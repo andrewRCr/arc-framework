@@ -17,7 +17,7 @@ import type { StoredReviewFamilyPorts } from "./family-ports.js";
 type LaneAttempt = LaneProgressState["attempts"][number];
 type Lane = { state: LaneProgressState; attempt: LaneAttempt };
 type Look = { launchId: string; headSha: string; requestId: `sha256:${string}`; kind: "local" | "hosted" };
-type Context = Pick<ReviewCompositionContext, "publisher" | "workItem"> & {
+type Context = Pick<ReviewCompositionContext, "publisher" | "workItem" | "reads"> & {
   cwd: string; exec: GitExec; ports: StoredReviewFamilyPorts; readHead(): Promise<string>;
 };
 
@@ -95,16 +95,16 @@ async function retire(input: Context, lane: Lane, atAcceptedHead = false): Promi
   const admission = attempt.hosted?.admission;
   const retireCurrent = () => retireIfPending(input, lane, atAcceptedHead);
   const ownerLock = inFlight.withReviewAdmissionLock;
-  const lockLocal = () => withRepositoryLocalReviewLock(exec, cwd, retireCurrent);
+  const lockLocal = () => withRepositoryLocalReviewLock(exec, cwd, retireCurrent, input.reads);
   const laneLock = laneContinuationOperationId({ ...state, headSha: attempt.headSha });
   if (admission === undefined) {
     const local = () => ownerLock === undefined ? lockLocal() : ownerLock(lockLocal);
-    return atAcceptedHead ? withRepositoryReviewOperationLock(exec, cwd, laneLock, 10_000, local) : local();
+    return atAcceptedHead ? withRepositoryReviewOperationLock(exec, cwd, laneLock, 10_000, local, input.reads) : local();
   }
   const indexLock = new HostedRequestOwnerIndex(input.publisher).lockId(state.repositoryId, retirementHostedRequest(admission));
   return withRepositoryReviewOperationLock(exec, cwd, indexLock, 10_000,
     () => withRepositoryReviewOperationLock(exec, cwd, laneLock, 10_000,
-      () => ownerLock === undefined ? retireCurrent() : ownerLock(retireCurrent)));
+      () => ownerLock === undefined ? retireCurrent() : ownerLock(retireCurrent), input.reads), input.reads);
 }
 
 /** persist retirement under the caller's admission locks, retaining the physical lane until cleanup */

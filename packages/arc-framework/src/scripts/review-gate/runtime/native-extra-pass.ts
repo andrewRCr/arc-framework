@@ -210,7 +210,7 @@ export async function resolveNativeInvocationExtraPassJudgment(
 }
 
 function invocationIdentity(invocation: ReviewInvocationInput) {
-  return resolveIdentity({ exec: (command, args, options) => invocation.exec(command, args, { ...options, cwd: invocation.cwd }) });
+  return invocation.reads?.identity() ?? resolveIdentity({ exec: (command, args, options) => invocation.exec(command, args, { ...options, cwd: invocation.cwd }) });
 }
 
 function holdRequest(input: NativeExtraPassInput) {
@@ -269,7 +269,7 @@ async function resolveInvocationHold(change: HoldCheckout, input: NativeExtraPas
     return state;
   }
   return withRepositoryReviewOperationLock(change.exec, change.cwd, `review-held-pass/${change.ownerUid}`, 10_000,
-    () => recordInvocationHeldPass(change, input, request));
+    () => recordInvocationHeldPass(change, input, request), change.reads);
 }
 
 type HoldCheckout = ReviewInvocationInput & Required<Pick<ReviewInvocationInput, "store">> & {

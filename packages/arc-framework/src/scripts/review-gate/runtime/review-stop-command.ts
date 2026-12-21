@@ -199,8 +199,9 @@ async function acceptStop(input: StopCheckout, request: Extract<ReviewStopReques
   const decisions = createReviewDecisionPort(input.store, owner);
   const prior = await decisions.read(reviewDecisionKey(decision));
   if (prior !== null) return recordedStop(input, prior);
-  const unconfirmedCriteria = await requireApprovedFixes(input, offer);
-  const current = await observeOffer(input, offer);
+  const live = { ...input, store: input.reads?.live ?? input.store };
+  const unconfirmedCriteria = await requireApprovedFixes(live, offer);
+  const current = await observeOffer(live, offer);
   if (offerId !== offerIdentity(current)) throw changedOffer("The checkout or review progress changed since the offer.");
   const finalDecision = { ...decision, decidedAt: new Date().toISOString(),
     choice: { ...choice, ...(unconfirmedCriteria.length === 0 ? {} : { unconfirmedCriteria }) } };

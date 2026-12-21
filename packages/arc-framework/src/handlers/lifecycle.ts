@@ -134,7 +134,7 @@ import {
 } from "../lib/command-input/interaction-context.js";
 import type { CommandInputRegistration } from "../lib/command-input/registry.js";
 import {
-  buildExecutor,
+  buildExecutor, withPublicationReads,
   lifecycleFs,
   materializeActiveMetaPath,
   openDefaultStore,
@@ -1223,12 +1223,12 @@ export async function handlePublish(
   const base = await resolveVerbBase(context, input.json === true);
   if (base === null || !await checkPublicationObjects(base, input)) return;
 
-  const { executor } = await buildExecutor(base);
-  const bound = { ...base, store: executor.store };
-  const target = await resolvePublicationTarget(bound, "publish", input.slug, input.json === true);
-  if (target === null) return;
+  await withPublicationReads(base, context, input.json === true, async bound => {
+    const target = await resolvePublicationTarget(bound, "publish", input.slug, input.json === true);
+    if (target === null) return;
 
-  await publishCandidateWithReviewBoundary(bound, target.name, input, target.record, input.slug === undefined ? undefined : target.record?.reference);
+    await publishCandidateWithReviewBoundary(bound, target.name, input, target.record, input.slug === undefined ? undefined : target.record?.reference);
+  });
 }
 
 // ---------------------------------------------------------------------------

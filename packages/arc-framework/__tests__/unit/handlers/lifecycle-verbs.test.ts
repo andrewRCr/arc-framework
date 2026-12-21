@@ -101,9 +101,17 @@ vi.mock("../../../src/lib/io-context.js", () => ({
 const storeBinding = vi.hoisted(() => ({ store: undefined as unknown }));
 vi.mock("../../../src/lib/store/create.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../src/lib/store/create.js")>();
+  const { createCommandStore } = await import("../../../src/lib/store/handle-sessions.js");
   type Created = ReturnType<typeof actual.createStore>;
-  return { ...actual, createStore: (...args: Parameters<typeof actual.createStore>): Created =>
-    (storeBinding.store as Created | undefined) ?? actual.createStore(...args) };
+  const bound = () => storeBinding.store as Created | undefined;
+  return {
+    ...actual,
+    createStore: (...args: Parameters<typeof actual.createStore>) => bound() ?? actual.createStore(...args),
+    createStoreHandle: (...args: Parameters<typeof actual.createStoreHandle>) => {
+      const store = bound();
+      return store === undefined ? actual.createStoreHandle(...args) : createCommandStore(store);
+    },
+  };
 });
 
 const mockReadConfigSettings = vi.fn();

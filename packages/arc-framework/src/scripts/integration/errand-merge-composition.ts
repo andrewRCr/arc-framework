@@ -163,6 +163,7 @@ export function createErrandMergeDependencies(input: {
   readonly hostedRunner?: HostedProcessRunner;
   readonly changeRequestPort?: ChangeRequestResolutionPort;
   readonly store?: Store;
+  readonly reads?: import("../review-gate/runtime/command-reads.js").ReviewCheckoutReads;
   readonly projectId?: () => Promise<string>;
 }): ErrandMergeDependencies {
   const slug = SlugSchema.parse(input.slug);
@@ -173,14 +174,14 @@ export function createErrandMergeDependencies(input: {
     cwd: input.cwd,
     exec: input.exec,
     store,
-    projectId,
+    projectId, reads: input.reads,
     workUnit: slug,
     hostedRunner: runner,
     // An Errand records no landing link, so its merged read needs no exact merge identity.
     confirmMergeIdentity: false,
     ...(input.changeRequestPort === undefined ? {} : { changeRequestPort: input.changeRequestPort }),
   });
-  const rawExec = createRawGitExec(input.cwd);
+  const rawExec = input.reads?.rawExec() ?? createRawGitExec(input.cwd);
   const treatment = createCurrentBaseDriftAdapters(input.exec, store);
   const mergeObservationPort = createGhChangeRequestMergeObservationPort(runner);
   const lockPort = (errand?: CurrentErrandMergeIdentity) => new GhMergeLockPort(

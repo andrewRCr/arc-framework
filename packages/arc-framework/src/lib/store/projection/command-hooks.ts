@@ -26,6 +26,7 @@ export interface ProjectionHookInput extends ProjectionCommandInput {
 /** Command bindings and output boundary, native when omitted. */
 export interface ProjectionHookOptions {
   readonly input?: () => ProjectionHookInput | Promise<ProjectionHookInput>;
+  readonly bindNativeStore?: (action: Command, checkout: string) => Promise<{ store: ProjectionCommandInput["store"]; exec: GitExec } | undefined>;
   readonly mint?: ProjectionStubMintPort;
   readonly writeError?: (text: string) => void;
 }
@@ -38,7 +39,7 @@ export function registerProjectionHooks(program: Command, options: ProjectionHoo
   let input: ProjectionCommandInput | undefined;
   let report: (() => void) | undefined;
   program.hook("preAction", async (_root, action) => {
-    const { findTrackedState, ...bound } = await (options.input ?? nativeProjectionInput)();
+    const { findTrackedState, ...bound } = await (options.input?.() ?? nativeProjectionInput(action, options.bindNativeStore));
     // Evaluated before the start, which takes the projection lock and reads the store.
     const trackedState = bound.store.capabilities.stateOffBranch ? await findTrackedState?.() ?? null : null;
     if (trackedState !== null && !runsFromGitHook(program, action)) throw new StoreRefusalError(trackedState, true);
@@ -76,7 +77,7 @@ function runsFromGitHook(program: Command, action: Command): boolean {
   return action.parent?.parent === program && action.parent.name() === "check" && GIT_HOOK_CHECKS.has(action.name());
 }
 
-async function nativeProjectionInput(): Promise<ProjectionHookInput> {
+async function nativeProjectionInput(action: Command, bind?: ProjectionHookOptions["bindNativeStore"]): Promise<ProjectionHookInput> {
   const cwd = process.cwd();
   const ports = createDefaultStorePorts({ checkoutRoot: cwd });
   const store = createStore(ports);
@@ -85,8 +86,9 @@ async function nativeProjectionInput(): Promise<ProjectionHookInput> {
   const installed = arcRoot !== null && (arcRoot === cwd || await insideWorktree(ports.exec, arcRoot));
   const checkout = installed ? arcRoot : cwd;
   const boundPorts = checkout === cwd ? ports : createDefaultStorePorts({ checkoutRoot: checkout });
-  return { checkout, store: checkout === cwd ? store : createStore(boundPorts), unprojected: !installed,
-    findTrackedState: () => findTrackedStateRefusal(boundPorts.exec) };
+  const selected = installed ? await bind?.(action, checkout) : undefined;
+  return { checkout, store: selected?.store ?? (checkout === cwd ? store : createStore(boundPorts)), unprojected: !installed,
+    findTrackedState: () => findTrackedStateRefusal(selected?.exec ?? boundPorts.exec) };
 }
 
 /** An enclosing ARC installation belongs to this command only if it lies within the caller's worktree. */

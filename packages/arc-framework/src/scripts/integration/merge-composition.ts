@@ -174,14 +174,14 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
   };
   const runner = input.hostedRunner ?? hostedGhRunner;
   const hostedPort = new GhHostedReviewPort(runner);
-  const rawExec = createRawGitExec(input.cwd);
+  const rawExec = input.reads?.rawExec() ?? createRawGitExec(input.cwd);
   const changeRequestPort = input.changeRequestPort
     ?? createGhChangeRequestResolutionPort(input.exec, input.cwd);
   const mergeObservationPort = createGhChangeRequestMergeObservationPort(runner);
   // Settlement alone binds the review family, so a merge that settles no response needs no bound work item.
   let respondDependencies: ReturnType<typeof createRespondDependencies> | undefined;
   const respond = () => respondDependencies ??= createRespondDependencies(input);
-  const deliveryMemberLookup = new RepositoryDeliveryMemberLookup({ exec: input.exec, cwd: input.cwd });
+  const deliveryMemberLookup = new RepositoryDeliveryMemberLookup(input);
   const rootExec: GitExec = (command, args, options) => input.exec(command, args, {
     ...options,
     cwd: input.cwd,
@@ -324,7 +324,7 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
         projectId: input.projectId, workUnit, owner: await nativeCheckpointOwner(checkpoint, input.projectId), sha }),
     } : {}),
     readCheckpoint: async (workUnit, handle) => {
-      const identity = await resolveIdentity({ exec: input.exec });
+      const identity = await (input.reads?.identity() ?? resolveIdentity({ exec: input.exec }));
       if (identity === null) throw new Error("An ARC identity is required to read the integration checkpoint.");
       return readIntegrationCheckpointComposition(
         await integrationCheckpointLocation({ cwd: input.cwd, identity, workUnit, store: input.store, exec: input.exec }),
@@ -352,7 +352,7 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
       ]);
       const snapshot = await lifecycleStorage.readSnapshot();
       if (input.store.capabilities.stateOffBranch) {
-        const observed = await readStoredLifecycleSummary({ cwd: input.cwd, store: input.store, workUnit, owner: input.workItem,
+        const observed = await readStoredLifecycleSummary({ cwd: input.cwd, store: input.reads?.live ?? input.store, workUnit, owner: input.workItem,
           archiveCadence: cadence, storageVersion: snapshot.version });
         return { actualHead, lifecycleComplete: observed.summary.complete, lifecycleVersion: observed.recordVersion, target };
       }

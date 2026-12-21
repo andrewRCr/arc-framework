@@ -38,7 +38,6 @@ import {
   ensureOrderedLocalReadObjects,
 } from "../hosts/local/review-materialization.js";
 import {
-  bindReviewBaseTip,
   composeDeliveryMemberTarget,
   deriveLocalReviewTarget,
   confirmLocalReviewTarget,
@@ -151,8 +150,7 @@ async function validateLocalPolicyAdmission(
 
       const settings = (await readConfigSettings(context.input.cwd)).settings;
       const baseRef = settings["branch.base"];
-      const readObservedBaseTip = request.readObservedBaseTip ?? bindReviewBaseTip(() =>
-        readLocalReviewBaseTip({ ...context.input, baseRef }));
+      const readObservedBaseTip = request.readObservedBaseTip ?? (() => readLocalReviewBaseTip({ ...context.input, baseRef }));
       const policy = resolveConfiguredLanePolicy({
         lane: "standard",
         settings,
@@ -305,11 +303,7 @@ function createBoundLocalPrepareDependencies(input: LocalReviewInvocationInput &
       .then((repositoryId) => new LocalForwardReviewReceiptStore(publisher, repositoryId));
     return receiptStore;
   };
-  let liveContext: Promise<ResolvedLocalReviewLiveContext> | null = input.localLiveContext ?? null;
-  const readLive = () => {
-    liveContext ??= readLocalReviewLiveContext(input);
-    return liveContext;
-  };
+  const readLive = () => readLocalReviewLiveContext(input);
   const memberLookup = new RepositoryDeliveryMemberLookup(input);
   const methodFiles = createLocalReviewMethodFilePort({ cwd: input.cwd });
   const rubricPort = createLocalReviewRubricBindingPort({ cwd: input.cwd });
@@ -345,7 +339,7 @@ function createBoundLocalPrepareDependencies(input: LocalReviewInvocationInput &
       input.cwd,
       laneContinuationOperationId(coordinates),
       10_000,
-      action,
+      action, input.reads,
     ),
     confirmResponseHeadContinuation: createCandidateResponseHeadContinuationReader({ ...input, dispositionStore, operationStore }),
     confirmDispositionSetCurrent: (producerId, dispositionSetId) => confirmCurrentDispositionSet(
@@ -353,7 +347,7 @@ function createBoundLocalPrepareDependencies(input: LocalReviewInvocationInput &
       producerId,
       dispositionSetId,
     ),
-    withLocalReviewLock: (action) => withRepositoryLocalReviewLock(input.exec, input.cwd, action),
+    withLocalReviewLock: (action) => withRepositoryLocalReviewLock(input.exec, input.cwd, action, input.reads),
     sweep: () => sweepLocalReviewMaterializations(input, { publisher, operationStore,
       readReceipts: async targetId => (await receipts()).readReceipts(targetId), now: () => new Date().toISOString() }),
     readReceipts: async (targetId) => readLocalReviewReceipts({ receiptStore: await receipts(),
@@ -365,10 +359,10 @@ function createBoundLocalPrepareDependencies(input: LocalReviewInvocationInput &
     deriveTarget,
     readBaseTip,
     ...compareOrderDependencies,
-    confirmTarget: (target) => confirmLocalReviewTarget({
+    confirmTarget: (target, confirmed) => confirmLocalReviewTarget({
       exec: input.exec,
       cwd: input.cwd,
-      attemptedTarget: target,
+      attemptedTarget: target, confirmed,
     }),
     resolveAuthority: (evaluatorIdentity, memberHeadObjectId, deliveryAdmission) => resolveLocalReviewAuthority(
       {
@@ -431,7 +425,7 @@ function createBoundLocalPrepareDependencies(input: LocalReviewInvocationInput &
       exec: input.exec,
       cwd: input.cwd,
       operationId,
-      target,
+      target, reads: input.reads,
       ...(coverageAdmission.correctionScope === undefined
         ? {}
         : { correctionScope: coverageAdmission.correctionScope }),
@@ -443,7 +437,8 @@ function createBoundLocalPrepareDependencies(input: LocalReviewInvocationInput &
 function localComparisonDependencies(input: LocalReviewInvocationInput & ReturnType<typeof createReviewCompositionContext>,
   readLive: () => Promise<ResolvedLocalReviewLiveContext>, readBaseTip: (baseRef: string) => Promise<string>):
   Pick<LocalPrepareDependencies, "readComparisonOrder" | "ensureOrderedObjects"> {
-  const { workItem: owner, family, cwd, exec, rawGit } = input;
+  const { workItem: owner, family, cwd, exec } = input;
+  const rawGit = input.reads?.rawExec(input.rawGit) ?? input.rawGit;
   if (owner === undefined || family.mode !== "stored") return {};
   const treatment = async () => localComparisonTreatment(owner, (await readLive()).meta !== null);
   return {

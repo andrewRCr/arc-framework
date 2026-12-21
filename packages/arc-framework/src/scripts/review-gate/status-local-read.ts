@@ -57,7 +57,7 @@ async function readLocalStatusOwner(input: LocalStatusInput): Promise<LocalStatu
   const { target } = input.advance;
   if (isErrandBranchType(target.headRef.split("/", 1)[0] ?? "")) {
     const exec: typeof input.exec = (command, args, options) => input.exec(command, args, { ...options, cwd: input.cwd });
-    const identity = await resolveIdentity({ exec });
+    const identity = await (input.reads?.identity() ?? resolveIdentity({ exec }));
     const selection = identity === null ? { kind: "none" as const } : await selectErrandStatus(input, identity, exec, target);
     if (selection.kind === "blocked") throw new Error(selection.detail);
     if (selection.kind === "matched") return readErrandOwner({ ...input, exec }, selection);

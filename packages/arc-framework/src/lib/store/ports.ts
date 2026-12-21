@@ -33,6 +33,8 @@ export interface StorePorts {
   identity: () => Promise<Slug | null>;
   remote: () => Promise<string | null>;
   locks: { tracked: StoreWriteLock; notes: StoreWriteLock };
+  /** version probe shared only when the caller binds the same Git for all adapters */
+  gitFloor?: import("../git/version-floor.js").GitFloorGate;
 }
 
 /** Signal-ended retry waits and independently scheduled deadline bounds. */

@@ -14,7 +14,7 @@ import { workUnitPathTreatmentContext } from "../../../lib/base-drift/current-ad
 
 type StandingComparison = ReviewComparisonVerdict | { kind: "none" };
 type ComparisonInput = Parameters<typeof readLatestReviewStartingPointEvidence>[0]
-  & Omit<ReviewComparisonOptions, "startingPoint" | "baseTipSha">
+  & Omit<ReviewComparisonOptions, "startingPoint" | "baseTipSha" | "observedMergeBase">
   & { baseTipSha?: string; readBaseTip?: () => Promise<string> };
 
 /** derive the comparison freshly, preserving the difference between absent and unreadable evidence */
@@ -25,22 +25,29 @@ export async function compareStandingReview(input: ComparisonInput): Promise<Sta
 /** bind the verdict to its original read so that callers can verify a carried producer */
 export async function compareStandingReviewEvidence(input: ComparisonInput):
 Promise<{ comparison: StandingComparison; credited?: ReviewOutcome; startingPoint?: ReviewStartingPoint }> {
-  const standing = await readLatestReviewStartingPointEvidence(input);
+  let observedTip: Promise<string | undefined> | undefined;
+  const readTip = () => observedTip ??= observeComparisonTip(input);
+  const standing = await readLatestReviewStartingPointEvidence({ ...input, beforeMergeBase: readTip });
   if (standing.kind === "unavailable") {
     return { comparison: { kind: "could-not-run", reason: "git-failure", detail: standing.detail,
       recovery: { kind: "retry", remedy: "Restore access to the reviewed commits and retry the comparison." } } };
   }
   if (standing.startingPoint === null) return { comparison: { kind: "none" } };
-  const baseTipSha = input.baseTipSha ?? await input.readBaseTip?.().catch((error: unknown) => {
-    if (error instanceof LocalTargetDerivationError && error.reason === "unavailable-base-tip") return undefined;
-    throw error;
-  });
+  const baseTipSha = await readTip();
   if (baseTipSha === undefined) {
     return { comparison: { kind: "could-not-run", reason: "unverified-endpoints", detail: "The live base tip is unavailable.",
       recovery: { kind: "retry", remedy: "Fetch the base branch and retry the comparison." } } };
   }
-  const comparison = await compareReviewToHead({ ...input, baseTipSha, startingPoint: standing.startingPoint });
+  const comparison = await compareReviewToHead({ ...input, baseTipSha, startingPoint: standing.startingPoint,
+    observedMergeBase: standing.observedMergeBase });
   return { comparison, credited: standing.outcome, startingPoint: standing.startingPoint };
+}
+
+async function observeComparisonTip(input: ComparisonInput): Promise<string | undefined> {
+  return input.baseTipSha ?? await input.readBaseTip?.().catch((error: unknown) => {
+    if (error instanceof LocalTargetDerivationError && error.reason === "unavailable-base-tip") return undefined;
+    throw error;
+  });
 }
 
 /** project which earlier singleton producer may retain review coverage */

@@ -4,6 +4,7 @@ import { SessionActionsSchema } from "../lib/session-init/actions.js";
 import type { UnboundMarkerClassification } from "../lib/locus/unbound-marker.js";
 import { readFile, readdir } from "node:fs/promises";
 import { StoreRefusalSchema, type Remedy, type StoreRefusal } from "../lib/store/refusal.js";
+import { isOffBranchStoreRefusal } from "../lib/store/refusal-error.js";
 import type { RecordReference } from "../lib/store/identity.js";
 import { quoteShellArgument } from "../lib/release/commit-message-retry.js";
 import { createStore } from "../lib/store/create.js";
@@ -62,6 +63,8 @@ export interface VerbBase {
   locusPorts?: LocusPorts;
   /** Optional store injection preserved through executor binding. */
   store?: Store;
+  /** Command-owned observations for publication. */
+  reads?: import("../scripts/review-gate/runtime/command-reads.js").ReviewCheckoutReads;
   /** Already resolved project identity shared with nested operations. */
   projectId?: () => Promise<string>;
   /** Exact work-item generation selected by the invocation. */
@@ -81,6 +84,9 @@ export interface VerbBase {
  */
 export async function resolveVerbBase(context?: InteractionContext, json = false): Promise<VerbBase | null> {
   const io = createUserIOContext(context?.subprocess);
+  const reviewRoot = context?.reviewReads === undefined ? null : resolveArcRoot();
+  const reads = reviewRoot === null ? undefined : context?.reviewReads?.forCheckout(reviewRoot);
+  if (reads !== undefined) io.exec = reads.exec;
   if (json) {
     const cwd = resolveArcRoot();
     if (cwd === null) {
@@ -96,7 +102,7 @@ export async function resolveVerbBase(context?: InteractionContext, json = false
       return null;
     }
     try {
-      const identity = await resolveUserIdentity(io.exec);
+      const identity = await resolveUserIdentity(io.exec, reads?.identity);
       return bindDefaultVerbStore({ identity, cwd, io });
     } catch {
       refuseWithRemedy(
@@ -113,7 +119,7 @@ export async function resolveVerbBase(context?: InteractionContext, json = false
   }
   let identity: string;
   try {
-    identity = await resolveUserIdentity(io.exec);
+    identity = await resolveUserIdentity(io.exec, reads?.identity);
   } catch (err) {
     if (isHandledError(err)) return null;
     throw err;
@@ -129,6 +135,23 @@ export function openDefaultStore(cwd: string, exec: GitExec, identity?: Slug): S
 function bindDefaultVerbStore(base: Pick<VerbBase, "identity" | "cwd" | "io">): VerbBase {
   const store = openDefaultStore(base.cwd, base.io.exec);
   return { ...base, store, defaultStoreBinding: { store, reopen: openDefaultStore } };
+}
+
+/** Run publication with the checkout's command reads and surface any store movement. */
+export async function withPublicationReads(base: VerbBase, context: InteractionContext | undefined,
+  json: boolean, action: (bound: VerbBase) => Promise<void>): Promise<void> {
+  const { ReviewCommandReads } = await import("../scripts/review-gate/runtime/command-reads.js");
+  const command = context?.reviewReads ?? new ReviewCommandReads(base.io.exec);
+  try {
+    await command.run(async () => {
+      const store = base.defaultStoreBinding?.store === base.store ? undefined : base.store;
+      const reads = command.forCheckout(base.cwd, { store, readIdentity: () => Promise.resolve(SlugSchema.parse(base.identity)) });
+      await action({ ...base, reads, store: reads.store, io: { ...base.io, exec: reads.exec } });
+    });
+  } catch (error) {
+    if (!isOffBranchStoreRefusal(error)) throw error;
+    refuseWithRemedy(error.refusal.condition, error.refusal.remedy, json, error.refusal);
+  }
 }
 
 /**

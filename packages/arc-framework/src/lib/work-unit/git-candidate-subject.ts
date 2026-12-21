@@ -26,6 +26,8 @@ export interface CollectGitCandidateTargetInput {
   baseBranch: string;
   /** Exact authoritative base coordinate; otherwise use the best materialized configured-base ref. */
   baseRevision?: string;
+  /** Exact sole merge base observed with this revision during the same step. */
+  observedMergeBase?: string;
   exec: GitExec;
   /** An exact committed target to collect instead of the current index. */
   revision?: string;
@@ -209,7 +211,8 @@ export async function collectGitCandidateSubject(
   // leaving two, the ancestor that read picks decides which half of the branch's work the subject reports,
   // and names neither the choice nor the alternative — so what an attestation binds as the contribution
   // depends on a selection nothing recorded. Refusing is what keeps that half from being bound at all.
-  const sole = await resolveSoleMergeBase({
+  const sole = input.observedMergeBase !== undefined ? { status: "resolved" as const, mergeBase: input.observedMergeBase }
+    : await resolveSoleMergeBase({
     exec: (command, args) => input.exec(command, args, options),
     leftRevision: head,
     rightRevision: baseRevision,
@@ -219,7 +222,7 @@ export async function collectGitCandidateSubject(
   }
   // A base that cannot be read, and one the branch shares no lineage with, both already reached the caller
   // as a raised failure and still do; only the choice made silently is converted here.
-  if (sole.status !== "resolved") throw new Error("Cannot resolve the Candidate base revision");
+  if (sole.status !== "resolved" || !isGitObjectId(sole.mergeBase)) throw new Error("Cannot resolve the Candidate base revision");
   const base = sole.mergeBase;
   // Rename detection would report a deleted path whose content reappears elsewhere only under the new path,
   // so the deletion would leave the subject whenever an evidence-neutral copy happened to resemble it.

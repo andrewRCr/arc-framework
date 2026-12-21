@@ -25,6 +25,7 @@ export interface PromptStreams {
 
 /** Resolved command interaction and affirmative-authority contract. */
 export interface InteractionContext {
+  readonly reviewReads?: import("../../scripts/review-gate/runtime/command-reads.js").ReviewCommandReads;
   readonly interaction: "allowed" | "forbidden";
   /** Raw CI/stream capability, independent from explicit no-input and machine modes. */
   readonly terminal: "interactive" | "non-interactive";
@@ -46,6 +47,7 @@ function isCiEnvironment(): boolean {
 
 /** Commander surface needed to resolve inherited and command-local options. */
 export interface InteractionCommand {
+  reviewReads?: InteractionContext["reviewReads"];
   readonly opts: () => Readonly<Record<string, unknown>>;
   readonly optsWithGlobals: () => Readonly<Record<string, unknown>>;
 }
@@ -171,7 +173,21 @@ export function withInteractionContext<Args extends readonly unknown[], Result>(
     const command = args.at(-1) as InteractionCommand | undefined;
     if (command === undefined) throw new TypeError("Interaction action requires a Commander action command");
     const context = resolveCommandInteractionContext(command, policy);
-    const run = (): Result => action(context, ...args.slice(0, -1) as unknown as Args);
+    const run = (): Result => action({ ...context, reviewReads: command.reviewReads }, ...args.slice(0, -1) as unknown as Args);
     return context.machineReadable ? runWithMachineOutput(run) : run();
   };
+}
+
+
+/** Bind the selected CLI checkout so projection and its action share command-owned Git facts */
+export async function bindReviewCommandCheckout(command: InteractionCommand, checkout: string, machineReadable: boolean):
+Promise<{ store: import("../store/contract.js").Store; exec: import("../git/exec.js").GitExec }> {
+  const [{ ReviewCommandReads }, { createGitExec }] = await Promise.all([
+    import("../../scripts/review-gate/runtime/command-reads.js"), import("../io-context.js"),
+  ]);
+  const policy = resolveCommandInteractionContext(command, { machineReadable });
+  const reads = new ReviewCommandReads(createGitExec(policy.subprocess));
+  command.reviewReads = reads;
+  const binding = reads.forCheckout(checkout);
+  return { store: binding.live, exec: binding.exec };
 }

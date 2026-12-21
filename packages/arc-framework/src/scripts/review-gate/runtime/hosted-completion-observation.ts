@@ -19,7 +19,7 @@ async function readHostedCompletionLaunch(input: CompletionContext, handle: Host
   }
   const { repositoryId, admissionId, logicalPass } = handle.admission;
   const requestId = reviewLaunchRequestId({ kind: "hosted", hostedAdmissionId: admissionId, logicalPass, retryGeneration: 0 });
-  const launches = await listReviewLaunches(input.store, input.workItem);
+  const launches = await listReviewLaunches(input.reads?.live ?? input.store, input.workItem);
   return launches.map(record => record.value).find(({ repositoryId: repository, codeRead }) =>
     repository === repositoryId && codeRead?.kind === "hosted" && codeRead.requestId === requestId);
 }
@@ -40,10 +40,11 @@ export async function observeHostedCompletion(input: CompletionContext,
   const coords = await host.readPullRequestCoordinates(handle.target)
     .catch((error: unknown) => completionNotObserved(error instanceof Error ? error.message : String(error)));
   if ("kind" in coords) return unobservedResult(handle, coords);
-  const verdict = await completeHostedReview({ ...input,
+  const observe = () => completeHostedReview({ ...input, rawExec: input.reads?.rawExec(),
     ...(launch.binding.kind === "singleton" && input.workItem !== undefined
       ? { treatmentContext: workUnitPathTreatmentContext(input.workItem.name) } : {}),
   }, request, { ...coords, kind: "live", readBaseTip: () => readLocalReviewBaseTip({ ...input, baseRef: request.admittedBase }) });
+  const verdict = await (input.reads?.withLiveObjects(observe) ?? observe());
   if (verdict.kind === "completion-not-observed") return unobservedResult(handle, verdict);
   return result.state === "clean" && verdict.kind === "refused-completion"
     ? { ...result, nextAction: "review-again", completion: verdict } : { ...result, completion: verdict };

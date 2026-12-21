@@ -177,7 +177,6 @@ export function createCheckpointCandidateContext(input: {
   }>;
 }): CheckpointCandidateContext {
   const records = new Map<string, Promise<VersionedCandidateRecord>>();
-  const effective = new Map<string, Promise<CachedCandidate | null>>();
   const readRecord = (workUnit: string): Promise<VersionedCandidateRecord> => {
     let record = records.get(workUnit);
     if (record === undefined) {
@@ -188,28 +187,11 @@ export function createCheckpointCandidateContext(input: {
   };
   return {
     readRecord,
-    readEffective: (workUnit, baseRevision) => {
-      const cacheKey = `${workUnit}\0${baseRevision}`;
-      let value = effective.get(cacheKey);
-      if (value === undefined) {
-        value = (async () => {
-          const versioned = await readRecord(workUnit);
-          if (versioned.record === null || versioned.version === null) return null;
-          const projected = await input.project({
-            workUnit,
-            baseRevision,
-            record: versioned.record,
-            recordVersion: versioned.version,
-          });
-          return {
-            record: versioned.record,
-            recordVersion: versioned.version,
-            ...projected,
-          };
-        })();
-        effective.set(cacheKey, value);
-      }
-      return value;
+    readEffective: async (workUnit, baseRevision) => {
+      const { record, version } = await readRecord(workUnit);
+      if (record === null || version === null) return null;
+      const projected = await input.project({ workUnit, baseRevision, record, recordVersion: version });
+      return { record, recordVersion: version, ...projected };
     },
     assertRecordVersion: async (workUnit) => {
       const expected = await readRecord(workUnit);
@@ -516,10 +498,10 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
     settingsPromise ??= readConfigSettings(input.cwd);
     return settingsPromise;
   };
-  const rawExec = input.rawExec ?? createRawGitExec(input.cwd);
+  const rawExec = input.reads?.rawExec(input.rawExec) ?? input.rawExec ?? createRawGitExec(input.cwd);
   const candidateContext = createCheckpointCandidateContext({
     readRecord: (workUnit) => readCandidateRecordVersioned(input.cwd, workUnit, { store: reviewRecordStore, owner: input.workItem }),
-    readVersion: (workUnit) => readCandidateRecordVersion(input.cwd, workUnit, { store: reviewRecordStore, owner: input.workItem }),
+    readVersion: (workUnit) => readCandidateRecordVersion(input.cwd, workUnit, { store: input.reads?.live ?? reviewRecordStore, owner: input.workItem }),
     project: async ({ workUnit, baseRevision, record }) => {
       const config = await settings();
       const effective = await projectGitCandidateEffectiveTarget({
@@ -539,11 +521,11 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
   });
   let identityPromise: ReturnType<typeof resolveIdentity> | null = null;
   const identity = () => {
-    identityPromise ??= resolveIdentity({ exec: input.exec });
+    identityPromise ??= input.reads?.identity() ?? resolveIdentity({ exec: input.exec });
     return identityPromise;
   };
   const composeLineageReview = createLineageReviewComposer({ ...input, store: reviewRecordStore });
-  const deliveryLookup = new RepositoryDeliveryMemberLookup({ exec: input.exec, cwd: input.cwd, store: reviewRecordStore });
+  const deliveryLookup = new RepositoryDeliveryMemberLookup(input);
   const deliveryHost = new GhDeliveryHostPort(hostedGhRunner);
   const readHostedReservationDischarge = createHostedReservationDischargeReader({
     ...input,
@@ -552,11 +534,7 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
   });
   const changeRequestPort = createGhChangeRequestResolutionPort(input.exec, input.cwd);
   const mergeObservationPort = createGhChangeRequestMergeObservationPort(hostedGhRunner);
-  let openChangeRequestPromise: ReturnType<typeof resolveOpenChangeRequest> | null = null;
-  const openChangeRequest = () => {
-    openChangeRequestPromise ??= resolveOpenChangeRequest(input.exec, input.cwd, reviewRecordStore);
-    return openChangeRequestPromise;
-  };
+  const openChangeRequest = () => resolveOpenChangeRequest(input.exec, input.cwd, reviewRecordStore);
   const lifecycleStorage = input.lifecycleStorage ?? createStoreLifecycleStorage({
     store: reviewRecordStore,
     checkoutRoot: input.cwd,
@@ -576,9 +554,9 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
   };
 
   const singletonVersions = new Map<string, { version: string; digest: CanonicalDigest }>();
-  const singletonSnapshot = (workUnit: string) => readStoredSubmissionBoundaryVersioned(input.cwd, workUnit,
-    { store: reviewRecordStore, owner: input.workItem });
-  const singletonReadiness = async () => readSingletonPublicationReadiness({ store: reviewRecordStore,
+  const singletonSnapshot = (workUnit: string, store = reviewRecordStore) => readStoredSubmissionBoundaryVersioned(input.cwd, workUnit,
+    { store, owner: input.workItem });
+  const singletonReadiness = async (store = reviewRecordStore) => readSingletonPublicationReadiness({ store,
     workItem: requireReviewWorkItem(input.workItem, "Singleton checkpoint"), repositoryId: await input.projectId(),
     inFlight: context.family.ports.inFlight });
   const readSingleton: IntegrationCheckpointDependencies["readSingleton"] = async (workUnit) => {
@@ -602,8 +580,9 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
   const singletonGuard = async (workUnit: string, verificationVersion?: string) => {
     const expected = singletonVersions.get(workUnit);
     if (expected === undefined) throw new Error("The singleton boundary was not observed.");
-    const [snapshot, readiness, verification] = await Promise.all([singletonSnapshot(workUnit), singletonReadiness(),
-      verificationVersion === undefined ? undefined : readVerificationTask(reviewRecordStore,
+    const live = input.reads?.live ?? reviewRecordStore;
+    const [snapshot, readiness, verification] = await Promise.all([singletonSnapshot(workUnit, live), singletonReadiness(live),
+      verificationVersion === undefined ? undefined : readVerificationTask(live,
         requireReviewWorkItem(input.workItem, "Singleton checkpoint"))]);
     const verificationUnchanged = verification === undefined || verification.task.version === verificationVersion;
     return verificationUnchanged && snapshot.version === expected.version && readiness.status === "complete" && readiness.digest === expected.digest
@@ -1479,52 +1458,51 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
         : await composeSingletonSettlement(input, composition.approvedHead)).actions,
     ),
     createHandle: async ({ workUnit, approvedHead, approvedBase, statusSummary, settlementPlan, mergeMethod, verificationVersion }) => {
-      const recordVersion = approvedBase === undefined ? await candidateContext.assertRecordVersion(workUnit)
-        : await singletonGuard(workUnit);
-      if (recordVersion.status === "moved") {
-        return {
-          status: "recompose-required",
-          expectedRecordVersion: recordVersion.expectedRecordVersion,
-          observedRecordVersion: recordVersion.observedRecordVersion,
-        };
-      }
-      const lifecycleVersion = lifecycleRecordVersions.get(JSON.stringify([workUnit, statusSummary.lifecycle.storageVersion]));
-      if (lifecycleVersion === undefined || lifecycleVersion === null) {
-        throw new Error("The design unit's lifecycle record version was not established."
-          + " Read its lifecycle snapshot and recompose the checkpoint before retrying.");
-      }
-      const resolvedIdentity = await identity();
-      if (resolvedIdentity === null) {
-        throw new Error("An ARC identity is required to persist the integration checkpoint.");
-      }
-      const nativeOwnership = await checkpointNativeOwnership(input);
-      const location = await integrationCheckpointLocation({
-        cwd: input.cwd, identity: resolvedIdentity, workUnit, store: input.store, exec: input.exec,
-      });
-      const persist = () => persistIntegrationCheckpointComposition(location, {
-          workUnit,
-          approvedHead,
-          target: {
-            repository: statusSummary.changeRequest.repository,
-            pullRequest: statusSummary.changeRequest.pullRequest,
-            baseRef: statusSummary.changeRequest.baseRef,
-            headRef: statusSummary.changeRequest.headRef,
-            headSha: statusSummary.changeRequest.headSha,
+      const create = async (): ReturnType<IntegrationCheckpointDependencies["createHandle"]> => {
+        const recordVersion = approvedBase === undefined ? await candidateContext.assertRecordVersion(workUnit)
+          : await singletonGuard(workUnit, verificationVersion);
+        if (recordVersion.status === "moved") {
+          return {
+            status: "recompose-required",
+            expectedRecordVersion: recordVersion.expectedRecordVersion,
+            observedRecordVersion: recordVersion.observedRecordVersion,
+          };
+        }
+        const lifecycleVersion = lifecycleRecordVersions.get(JSON.stringify([workUnit, statusSummary.lifecycle.storageVersion]));
+        if (lifecycleVersion === undefined || lifecycleVersion === null) {
+          throw new Error("The design unit's lifecycle record version was not established."
+            + " Read its lifecycle snapshot and recompose the checkpoint before retrying.");
+        }
+        const resolvedIdentity = await identity();
+        if (resolvedIdentity === null) {
+          throw new Error("An ARC identity is required to persist the integration checkpoint.");
+        }
+        const nativeOwnership = await checkpointNativeOwnership(input);
+        const location = await integrationCheckpointLocation({
+          cwd: input.cwd, identity: resolvedIdentity, workUnit, store: input.store, exec: input.exec,
+        });
+        const handle = await persistIntegrationCheckpointComposition(location, {
+            workUnit,
+            approvedHead,
+            target: {
+              repository: statusSummary.changeRequest.repository,
+              pullRequest: statusSummary.changeRequest.pullRequest,
+              baseRef: statusSummary.changeRequest.baseRef,
+              headRef: statusSummary.changeRequest.headRef,
+              headSha: statusSummary.changeRequest.headSha,
+            },
+            lifecycleVersion,
+            ...(nativeOwnership === undefined ? {} : { nativeOwnership }),
+            settlementPlan,
+            mergeMethod: ValidatedMergeMethodSchema.parse(mergeMethod),
           },
-          lifecycleVersion,
-          ...(nativeOwnership === undefined ? {} : { nativeOwnership }),
-          settlementPlan,
-          mergeMethod: ValidatedMergeMethodSchema.parse(mergeMethod),
-        },
-      );
-      if (approvedBase === undefined) return { status: "created", handle: await persist() };
+        );
+        return { status: "created", handle };
+      };
+      if (approvedBase === undefined) return create();
       const lock = context.family.ports.inFlight.withReviewAdmissionLock;
       if (lock === undefined) throw new Error("The singleton admission lock is unavailable.");
-      return lock(async () => {
-        const latest = await singletonGuard(workUnit, verificationVersion);
-        return latest.status === "moved" ? { ...latest, status: "recompose-required" }
-          : { status: "created", handle: await persist() };
-      });
+      return lock(create);
     },
   };
 }

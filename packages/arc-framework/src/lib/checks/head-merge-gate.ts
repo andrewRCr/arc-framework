@@ -6,7 +6,7 @@ import { isGitObjectId } from "../git/object-id.js";
 
 /** Repository and check-execution boundaries for a merge-gate observation. */
 export interface HeadMergeGatePort {
-  readHeadTree(head: string): Promise<string>;
+  readHeadTree(head: string, observedTree?: string): Promise<string>;
   run(): Promise<RunDeclaredChecksResult>;
 }
 
@@ -36,21 +36,21 @@ export class HeadMergeGateRefusal extends Error {
 const CLEAN_AND_RERUN = "Commit the intended changes or clean the checkout, then run the merge gate again.";
 
 /** Resolve the named tree only while the checkout is on its expected commit. */
-export async function readCheckedOutHeadTree(exec: GitExec, cwd: string, head: string): Promise<string> {
+export async function readCheckedOutHeadTree(exec: GitExec, cwd: string, head: string, observedTree?: string): Promise<string> {
   const options = { cwd, objectAccess: "local-only" as const };
   const actual = (await exec("git", ["rev-parse", "--verify", "HEAD"], options)).stdout.trim();
   if (actual !== head) {
     throw new HeadMergeGateRefusal("The checkout moved from the approved head.",
       "Return to the approved head or refresh review, then retry.");
   }
-  return (await exec("git", ["rev-parse", "--verify", `${head}^{tree}`], options)).stdout.trim();
+  return observedTree ?? (await exec("git", ["rev-parse", "--verify", `${head}^{tree}`], options)).stdout.trim();
 }
 
 /** Request the gate and confirm its reported tree and execution result. */
 export async function observeHeadMergeGate(port: HeadMergeGatePort, head: string): Promise<HeadMergeGateEvidence> {
   const tree = await port.readHeadTree(head);
   const outcome = await port.run();
-  await port.readHeadTree(head);
+  await port.readHeadTree(head, tree);
   if (outcome.kind !== "result") {
     throw new HeadMergeGateRefusal(`The merge gate could not run. ${outcome.error.message}`, "Repair the reported condition and retry.");
   }

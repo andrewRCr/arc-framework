@@ -26,8 +26,9 @@ export function olderCandidate(owner: OwnerIdentity, attestedBy: string, baseRev
 /** Install a GitHub double whose pull request and merge read real remote refs. */
 export async function installReviewScenarioHost(input: {
   directory: string; origin: string; repository: string; branch: string; pull: number;
+  stackTip?: { branch: string; pull: number };
 }) {
-  const { directory: bin, origin, repository, branch, pull } = input;
+  const { directory: bin, origin, repository, branch, pull, stackTip } = input;
   await mkdir(bin);
   const host = `#!/usr/bin/env node
 const fs = require("node:fs");
@@ -48,6 +49,7 @@ const url = "https://github.com/" + repository + "/pull/${pull}";
 const pr = { number: ${pull}, url, state: merged ? "MERGED" : "OPEN", baseRefName: "main", headRefName: branch,
   headRefOid: head };
 const print = value => console.log(JSON.stringify(value));
+const stackTip = ${JSON.stringify(stackTip ?? null)};
 if (command === "repo view") print({ nameWithOwner: repository, defaultBranchRef: { name: "main" } });
 else if (command === "pr ready") process.exitCode = 0;
 else if (command === "pr list") print(hasPr ? [pr] : []);
@@ -59,6 +61,12 @@ else if (command === "api repos/" + repository + "/commits/" + testMerge) print(
 else if (command === "api repos/" + repository + "/pulls/${pull}") print({ number: ${pull}, state: merged ? "closed" : "open",
   merged: Boolean(merged), draft: false, head: { ref: branch, sha: head, repo: { full_name: repository } },
   base: { ref: "main", sha: base, repo: { full_name: repository } }, merge_commit_sha: merged || testMerge, mergeable: true });
+else if (stackTip && command === "api repos/" + repository + "/pulls/" + stackTip.pull) print({
+  number: stackTip.pull, state: "open", merged: false, draft: false,
+  head: { ref: stackTip.branch, sha: git("rev-parse", "refs/heads/" + stackTip.branch), repo: { full_name: repository } },
+  base: { ref: branch, sha: head, repo: { full_name: repository } }, mergeable: true,
+});
+else if (stackTip && command === "api graphql") print({ data: { repository: { pullRequest: { reviewDecision: null } } } });
 else if (command === "api --paginate") print([[]]);
 else if (command === "api repos/" + repository + "/pulls/${pull}/merge") {
   fs.appendFileSync(attempts, base + "\\n");

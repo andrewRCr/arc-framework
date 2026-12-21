@@ -31,6 +31,7 @@ export class RepositoryLocalReviewSourceSweepAdapter {
   constructor(
     private readonly exec: GitExec,
     private readonly cwd: string,
+    private readonly reads?: import("../../runtime/command-reads.js").ReviewCheckoutReads,
   ) {}
 
   async listOperationIds(): Promise<string[]> {
@@ -50,13 +51,13 @@ export class RepositoryLocalReviewSourceSweepAdapter {
   async release(operationIdInput: string): Promise<void> {
     await withRepositoryLocalReviewLock(this.exec, this.cwd, async () => {
       await this.releaseWithinLock(operationIdInput);
-    });
+    }, this.reads);
   }
 
   /** Release one materialization while the caller holds the repository review source lock. */
   async releaseWithinLock(operationIdInput: string, exact?: { commonDir: string; pruneMissing: false }): Promise<void> {
     const operationId = ReviewIdentifierSchema.parse(operationIdInput);
-    const commonDir = exact?.commonDir ?? await resolveGitCommonDir(this.exec, this.cwd);
+    const commonDir = exact?.commonDir ?? await (this.reads?.publisher.resolveCommonDir() ?? resolveGitCommonDir(this.exec, this.cwd));
     const reviewRoot = join(commonDir, ...LOCAL_REVIEW_ROOT_SEGMENTS, operationId);
     if (await pathExists(reviewRoot)) {
       // Cleaning deletes a worktree made inside the root but leaves its registration, which keeps its branch taken.

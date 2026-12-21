@@ -9,6 +9,7 @@ import type { CommandInputDeclaration } from "../lib/command-input/declaration.j
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
 import type { CommandInputRegistration } from "../lib/command-input/registry.js";
 import { GitReplacementRefError, requireUnreplacedGitObjects } from "../lib/git/replacement-refs.js";
+import { ReviewCommandReads } from "../scripts/review-gate/runtime/command-reads.js";
 import { createGitExec } from "../lib/io-context.js";
 import { resolveArcRoot } from "../lib/paths.js";
 import {
@@ -128,17 +129,18 @@ export async function handleIntegrationCheckpoint(
   invocation: ReviewInvocationOptions = {},
 ): Promise<void> {
   const exec = createGitExec(interaction?.subprocess);
+  const commandReads = interaction?.reviewReads ?? new ReviewCommandReads(exec);
   const dependencies: IntegrationCheckpointHandlerDependencies = {
     resolveRoot: () => resolveArcRoot(),
-    checkpoint: async (root, workUnit) => {
+    checkpoint: (root, workUnit) => commandReads.run(async () => {
       await requireUnreplacedGitObjects(exec, root, "checkpoint");
-      const bound = await resolveIntegrationReviewInvocation({ ...invocation, cwd: root, exec }, workUnit);
+      const bound = await resolveIntegrationReviewInvocation({ ...invocation, commandReads, cwd: root, exec }, workUnit);
       return checkpointIntegration({ schemaVersion: 1, workUnit }, {
         ...createIntegrationCheckpointDependencies(bound),
-        mergeGate: { run: async () => (await import("./check/run-cli.js")).runMergeGate(root), readHeadTree: head => readCheckedOutHeadTree(exec, root, head) },
+        mergeGate: { run: async () => (await import("./check/run-cli.js")).runMergeGate(root), readHeadTree: (head, tree) => readCheckedOutHeadTree(bound.exec, root, head, tree) },
         verification: bound,
       });
-    },
+    }),
     write: (text) => process.stdout.write(text),
     setExitCode: (code) => { process.exitCode = code; },
     ...overrides,
@@ -183,15 +185,16 @@ export async function handleIntegrationMerge(
   invocation: ReviewInvocationOptions = {},
 ): Promise<void> {
   const exec = createGitExec(interaction?.subprocess);
+  const commandReads = interaction?.reviewReads ?? new ReviewCommandReads(exec);
   const dependencies: IntegrationMergeHandlerDependencies = {
     resolveRoot: () => resolveArcRoot(),
-    merge: async (root, workUnit, checkpoint) => {
+    merge: (root, workUnit, checkpoint) => commandReads.run(async () => {
       await requireUnreplacedGitObjects(exec, root, "integration merge");
       return mergeIntegration(
         { schemaVersion: 1, workUnit, checkpointHandle: checkpoint },
-        createIntegrationMergeDependencies({ ...invocation, cwd: root, exec, workUnit }),
+        createIntegrationMergeDependencies({ ...invocation, commandReads, cwd: root, exec, workUnit }),
       );
-    },
+    }),
     write: (text) => process.stdout.write(text),
     setExitCode: (code) => { process.exitCode = code; },
     ...overrides,

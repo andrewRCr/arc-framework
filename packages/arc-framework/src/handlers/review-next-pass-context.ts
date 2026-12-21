@@ -50,14 +50,15 @@ export async function readResolveNextPassContext(input: ReviewInvocationOptions 
   readonly dispositionStore: ApprovedDispositionRecordReader;
 }): Promise<ReviewNextPassContext> {
   const { request, root, exec, operationStore, resultReader, dispositionStore } = input;
-  const invocation = { cwd: root, exec, ...resolveReviewInvocation({ ...input, cwd: root }) };
+  const invocation = { cwd: root, ...resolveReviewInvocation({ ...input, cwd: root }) };
   const terminal = request.attempts.at(-1);
   const terminalResult = terminal?.outcome === "clean" || terminal?.outcome === "findings"
     ? await resultReader.readResult(terminal.reviewOperationId) : null;
+  const publisher = invocation.reads?.publisher ?? new RepositoryGitCommonStatePublisher(exec, root);
   const repositoryId = invocation.store.capabilities.stateOffBranch
-    ? await resolveRepositoryIdentity(new RepositoryGitCommonStatePublisher(exec, root), undefined, invocation)
+    ? await resolveRepositoryIdentity(publisher, undefined, invocation)
     : terminalResult?.repositoryId
-      ?? await resolveRepositoryIdentity(new RepositoryGitCommonStatePublisher(exec, root), undefined, invocation);
+      ?? await resolveRepositoryIdentity(publisher, undefined, invocation);
   const settings = (await readConfigSettings(root)).settings;
   const observedBaseTipSha = await input.readObservedBaseTip?.();
   const target = await deriveLocalReviewTarget({ exec, cwd: root, repositoryId, baseRef: settings["branch.base"], observedBaseTipSha });

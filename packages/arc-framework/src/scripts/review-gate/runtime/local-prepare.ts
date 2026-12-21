@@ -129,7 +129,7 @@ export interface LocalPrepareDependencies {
     member?: LocalReviewMemberCoordinates,
     readObservedBaseTip?: (baseRef: string) => Promise<string>,
   ): Promise<ReviewTarget>;
-  confirmTarget(target: ReviewTarget): Promise<LocalTargetConfirmation>;
+  confirmTarget(target: ReviewTarget, confirmed?: ReviewTarget): Promise<LocalTargetConfirmation>;
   resolveAuthority(
     evaluatorIdentity: string,
     memberHeadObjectId?: string,
