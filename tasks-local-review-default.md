@@ -80,40 +80,11 @@ _Mode:_ `layer` through Phase 3 — closes on the off value settled across every
   local review on, and the review step run again follows the setting as it then stands, while an admitted operation
   still replays and a design unit's stored reservation keeps today's prepare.
 
-- _Approach:_ The refusal is a typed error whose `code` is `invalid-input`, with no `remedy` field;
-  `LocalPrepareCommandError` would report `corrupt-state`, and a bare `Error` `unexpected-failure`. Its message says
-  standard review is off, that adding `delegated-agent` to `review.standard_sources` turns local review on, and to run
-  the review step again after the choice. `code-review.md` § Local operation gives an error without a remedy no
-  dispatchable state, so the session stops there for the project's choice. The refusal falls at fresh admission, after
-  both pending-replay reads. The empty-list fallback to `delegated-agent` in `createLocalPolicyRequest` and
-  `validateLocalPolicyAdmission` applies only to a subject the locked admission check finds holding a stored reservation
-  (`currentProjection`), passed down to the policy admission, which cannot see it today; the earlier unlocked read
-  (`admittedProjection`) can miss a reservation made in between.
-
-- _Context:_ `arc-config.yml` is reviewable content (`classifyPathTreatment`), so committing a change to the list on a
-  verified design unit first brings pre-publication's Candidate refusal. A test here, in 3.3 or in 4.1 that changes the
-  list on a verified design unit follows that refusal's remedy, then runs the review step.
-
-- _Note:_ The remedy is shipped text: it names no design unit, planned change or "until".
-
-- **Additional Context:** `notes-local-review-default.md` § Test inventory from the spec review
-
-    - Build `test-first` (one behavior at a time):
-        - a fresh design unit gets `invalid-input` with no `remedy` field and a message naming
-          `review.standard_sources`, and records no pass
-        - a fresh full-protection Errand is refused the same way
-        - an unreserved design unit with a recorded pass after material fixes is refused, with no new attempt recorded
-        - an Errand with a recorded pass after material fixes is refused the same way, through the command:
-          `review-status-errand-correction.test.ts`'s "keeps local prepare's empty-source fallback after material
-          fixes" changes to expect the refusal
-        - after a refusal, adding `delegated-agent` and running the review step again admits exactly one pass:
-          `arc review pre-publication` then prepare for a design unit, `arc review resolve` then prepare for an Errand
-        - after a refusal with the list left at `[]`, the same step settles the lane: pre-publication reaches
-          `candidate-publish-ready`, and resolve returns `no-op`
-        - an admitted operation whose lane attempt is recorded replays as today
-        - an operation record with no lane attempt, as an interrupted write leaves, meets the refusal
-        - a singleton design unit holding a stored hosted reservation prepares as today, including one whose matching
-          reservation appears between the unlocked read and the locked admission check
+- _Outcome:_ With an empty list and no stored reservation, `validateLocalPolicyAdmission` throws
+  `LocalPrepareInputError` before any attempt, operation or source is written and after both pending-replay reads. The
+  locked admission check passes it whether the subject holds a reservation, and only then does the empty list stand
+  for `delegated-agent`. Covered through the command by `review-local-prepare-empty-sources.test.ts`; the Errand
+  correction case that asserted the old fallback now asserts the refusal.
 
 ## **Phase 3:** Off for Errand status, the findings response and a review under way
 
