@@ -626,7 +626,7 @@ Errand's close clears the unit's in-flight review state. The landing through the
               materialization included, and reads afresh after a direct store write and after a hosted receipt that
               arrives behind an earlier observation; two owners at one head stay apart
 
-### `[ ]` **4.4 In-flight review state ends with its unit — D1.18**
+### `[x]` **4.4 In-flight review state ends with its unit — D1.18**
 
 - _Goal:_ At `arc teardown` and an Errand's `arc errand close` or `abandon`, the unit's in-flight review state and its
   hosted-request owner entries leave the clone's Git common directory, as do archived owners' ended records, without
