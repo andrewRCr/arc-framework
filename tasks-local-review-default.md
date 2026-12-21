@@ -241,28 +241,10 @@ _Exit criterion:_ The spec's success criteria 8 and 9 hold through `arc review p
 - _Goal:_ When the lookup has bound a repository and comes back blocked or ambiguous, local prepare's refusal says what
   the lookup returned, and a `host-failure` refusal also lists what to check, without claiming which one failed.
 
-- _Approach:_ The refusal is a typed `invalid-input` error with no `remedy` field, as in 2.2, where today's bare `Error`
-  in `resolveLocalPolicyTarget` reports `unexpected-failure`. Its message carries what the lookup returned, the lookup's
-  own remedy text included where it gives one, and, for a `host-failure`, the checks and the `[]` alternative. Prepare
-  returns it wherever it meets the lookup, its pass-judgment step ahead of replay
-  (`createNativeLocalPassJudgmentResolver`) included. The lookup's other caller, the lane read, gets the richer message
-  and keeps its own handling.
-
-- _Note:_ The remedy is shipped text: an authenticated `gh`, a reachable origin, and the commits the detail names in
-  the local repository; or turning standard review off with `review.standard_sources: []`, which does not end a
-  review under way where a stop observes it, nor a stored hosted reservation.
-
-    - Build `test-first` (one behavior at a time):
-        - a `host-failure` from the host reports the lookup's detail and carries the remedy
-        - a `host-failure` from a local `git merge-base` error, after `gh` returned the pull request, reports and
-          carries the same
-        - after a `host-failure` from the host, with no pull request open, repairing the failing condition and preparing
-          again admits exactly one pass, the refusal having recorded none
-        - after a `host-failure` refusal, setting `[]` and running the review step again settles the lane
-        - any other blocked result reports its reason and detail, without the checks
-        - an ambiguous result reports its candidate pull requests and the lookup's own remedy text, such as pushing the
-          branch or waiting for the host to observe the pushed head, without the checks
-        - a lookup that binds no repository, `host-failure` included, leaves prepare on a local target as today
+- _Outcome:_ `resolveLocalPolicyTarget` throws the new `LocalPrepareInputError` (`invalid-input`, no remedy field) with
+  the lookup's reason and detail or its candidate pull requests, and the lookup's own remedy text. A `host-failure` also
+  lists the checks and the `[]` alternative. Fresh prepare and the pass-judgment step ahead of replay both return it; the
+  lane read keeps its own code and carries the detail. Covered by `review-local-prepare-change-request.test.ts`.
 
 ### `[ ]` **4.2 Pre-publication refuses a private delivery member bound for local review — D4**
 
