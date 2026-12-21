@@ -627,7 +627,9 @@ describe("scheduled nightly cleanup", () => {
     expect(result.errors).toEqual([]);
     expect(result.timeLimits).toEqual([]);
     expect(result.history).toMatchObject({ judged: true, previousTimeLimitCount: 1 });
-    expect(formatSummary(result)).not.toContain(unexpectedError.message);
+    const summary = formatSummary(result);
+    expect(summary.split("\n")[0]).toContain("· time limits 0 (previous scheduled nightly 1) · history judged");
+    expect(summary).not.toContain(unexpectedError.message);
   });
 
   it("keeps the previous count when only the older predecessor is unavailable", () => {
