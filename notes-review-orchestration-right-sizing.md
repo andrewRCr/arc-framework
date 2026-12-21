@@ -2474,10 +2474,17 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   tests, the tests of its changed modules, those importing its changed fixtures and the reruns owed, 298 in all, sent as
   three dispatches in turn. The planner has recorded times for few of them and would put them all in one shard. Eleven
   more import a changed fixture only and already fail on `main`'s Windows nightly (`50769072205`): left to it.
+- **The first of the runs (`50877732282`).** macOS ran all 74 files and failed four cases, all in
+  `store-lifecycle-storage`, with the text of `main`'s nightly `50769072205`. Windows was cut off at 60 minutes with 33
+  files reported. The planner had weighed the 74 files at 3.9 minutes; those 33 alone held 135. Three of this branch's own
+  cases passed their limits: one in `errand-review-comparison` (60 s) and two in `errand-review-closure` (120 s), at
+  about 5.5 times their Linux time. Three more files failed that also fail on `main`'s nightly. "reroutes changed
+  reviewable content…" passed. The rest is repacked by nightly durations into four runs of about 89 minutes of file time
+  each, with the two files whose limits changed run again.
 - **Windows and macOS runs start after 5 pm CT until Wednesday night, 2026-12-23** (the Owner, 2026-12-21, 2:00 pm CT, to
   project-manager.ARC: "yes, I agree with your proposal here overall"). It covers a phase's selection; a run of one or
-  two files is fine at any time. The first of the three (`50877732282`, 74 files) was already running. The other two
-  start this evening, after `test-suite-contention-hardening`'s.
+  two files is fine at any time. The four that remain start this evening, after
+  `test-suite-contention-hardening`'s.
 
 #### Phase 5's entry re-check (2026-12-21)
 
@@ -2519,6 +2526,21 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
 - **Task 5.3 is built in four parts.** Promoting an Errand whose pull request is open or awaiting its merge (5.3.c's
   pull-request bullets) shares no file with Task 5.1 and builds beside it. The rest follow 5.1 in turn: 5.3.b, 5.3.a, then
   5.3.c's review side: whose looks count after a promotion, growth after a fix is recorded, and fixes not yet made.
+- **A pull request merged after the promotion's role write (for the Owner, contrived).** The promotion had already
+  confirmed it closed, so someone has to reopen and merge it before the interrupted promotion is run again. The rerun
+  then stops, as Task 5.3.c says, with nothing lost, but no command finishes the promotion from there: the Errand is
+  already a design unit, so `arc errand close` refuses it. Recommended: let that one rerun complete, since a merged pull
+  request is no longer a second live one; about three lines. Left as built until the Owner answers.
+- **What a promotion stores for its pull request.** The re-entry and role writes name the pull request they confirmed
+  closed in their commit provenance (`Arc-Promotion-Pull`), which is what an interrupted promotion checks against when it
+  resumes. An older build skips the line.
+- **A promotion with approved fixes not yet made (decided for the build).** It stops before writing, lists them, and
+  offers `--keep-fixes` and `--withdraw-fixes`, which together name each once. No approval carries over: a kept fix is
+  named in the promoted unit's Next Action as work, and a withdrawn one is dropped. Set aside: listing them only in the
+  result, after the Owner had already approved the promotion.
+- **Whose looks count after a promotion (decided for the build).** Launches, stops, holds and grants already name their
+  vehicle, so live review for an owner is the records of the vehicle it is now, through one function, with no stored
+  marker. A design unit never becomes an Errand again, so nothing has to come back.
 - **Who closes a promoted Errand's pull request.** The command never does: it stops before writing anything with the
   close command and its own retry, and the session closes it, as reopening and deactivating a unit already do. Set
   aside: a host write inside the promotion, which would add a half-done state to recover from.
