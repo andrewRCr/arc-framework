@@ -46,7 +46,7 @@ passes with its source-list rewrite removed.
 - _Outcome:_ A config without the key and a new install both get local review, and every existing test keeps its
   subject.
 
-### `[ ]` **1.2 The shipped default, exercised end to end** — validate exit criterion at segment scope
+### `[x]` **1.2 The shipped default, exercised end to end** — validate exit criterion at segment scope
 
 - _Goal:_ The phase's exit criterion is shown by the scenarios it names, run at the segment's close.
 
