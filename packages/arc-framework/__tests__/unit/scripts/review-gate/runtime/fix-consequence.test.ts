@@ -35,6 +35,7 @@ function input(options: {
     verifiedSeverity: options.materialFix ? "major" : "minor", disposition: "fix" }], options.verification ?? "focused");
   return { result, proposal: proposeDispositionSet(approved.approvedDispositionLineage[0]!.approvedDisposition.dispositionSet),
     materialFix: options.materialFix ?? false, belowCeiling: options.belowCeiling ?? true,
+    standardReviewOff: false,
     chainAdequate: options.chainAdequate ?? coverage === "complete", delegatedAgentSelectable: options.local !== false };
 }
 

@@ -17,6 +17,7 @@ import {
 import {
   projectLocalReviewGuidance,
 } from "../../../../../src/scripts/review-gate/policy/local-review-guidance.js";
+import { assertSchemaAccepts, assertSchemaRefuses } from "../../../../helpers/schema-assertion.js";
 
 const digest: `sha256:${string}` = `sha256:${"a".repeat(64)}`;
 const target = {
@@ -129,6 +130,22 @@ const provisionalPassAssessment = {
   positionText: "Standard code review — pass 2 (limit reached), Codex (hosted)",
   nextActivityText: "another complete pass, which needs a ceiling decision",
 } as const;
+
+function responseWithFixConsequence(kind: "review-off" | "lane-closes") {
+  return {
+    ...header("review-respond"),
+    state: "awaiting-approval", nextAction: "obtain-approval",
+    payload: {
+      operationId: "local-1", proposal: dispositionProposal, showReportWhole: "Show it whole.",
+      dispositionReportText, dispositionEvidenceText, approvalPolicyBinding,
+      provisionalPassAssessment: {
+        ...provisionalPassAssessment, fixConsequence: { kind }, potentialStopReason: null,
+        summaryText: "Approving a FIX moves the head. No further review runs at the fixed head.",
+        nextActivityText: "no further review",
+      },
+    },
+  };
+}
 
 describe("review command envelopes", () => {
   it.each([
@@ -363,7 +380,6 @@ describe("review command envelopes", () => {
       fixConsequence: { kind: "lane-closes" },
     }],
     ["a material fix at the ceiling without a stop", { potentialStopReason: null }],
-    ["a material fix that closes the lane", { fixConsequence: { kind: "lane-closes" }, potentialStopReason: null }],
     ["a next pass at the ceiling", {
       fixConsequence: { kind: "next-pass", coverage: "complete" },
       potentialStopReason: null,
@@ -379,6 +395,16 @@ describe("review command envelopes", () => {
         provisionalPassAssessment: { ...provisionalPassAssessment, ...change }, approvalPolicyBinding,
       },
     })).toThrow();
+  });
+
+  it("accepts review off with a material fix", () => {
+    expect(assertSchemaAccepts(RespondEnvelopeSchema, responseWithFixConsequence("review-off")))
+      .toMatchObject({ payload: { provisionalPassAssessment: { fixConsequence: { kind: "review-off" } } } });
+  });
+
+  it("still rejects a material fix that closes the lane", () => {
+    assertSchemaRefuses(RespondEnvelopeSchema, responseWithFixConsequence("lane-closes"),
+      ["payload", "provisionalPassAssessment", "fixConsequence"]);
   });
 
   it("accepts a ceiling decision for a fix that is not material", () => {
