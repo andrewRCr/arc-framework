@@ -17,18 +17,18 @@ returns `ready / local-prepare` for a verified design unit, `arc review resolve`
 changed `full`-protection Errand and `arc review local prepare` admits its pass, and `publication-spine.e2e.test.ts`
 passes with its source-list rewrite removed.
 
-### `[ ]` **1.1 The shipped default is `[delegated-agent]` — D1, D6**
+### `[x]` **1.1 The shipped default is `[delegated-agent]` — D1, D6**
 
 - _Goal:_ A config without `review.standard_sources` and a new install both get local review, an explicit `[]` still
   reads as `[]`, and every existing test keeps asserting what it was written to assert.
 
-    - `[ ]` **1.1.a Flip the catalog default and the packaged config**
+    - `[x]` **1.1.a Flip the catalog default and the packaged config**
         - `schema.ts` and the packaged `arc-config.yml` name `[delegated-agent]`; an explicit `[]` still reads as
           `[]`. `config.test.ts` and `schema.test.ts` cover the setting, and on `arc init` projects with nothing else
           configured `publication-spine.e2e.test.ts` and `errand-standard-review-default.e2e.test.ts` cover the design
           unit's and the Errand's local pass.
 
-    - `[ ]` **1.1.b Bring default-dependent tests and fixtures onto the new default**
+    - `[x]` **1.1.b Bring default-dependent tests and fixtures onto the new default**
         - Fixtures whose subject is not a review the default owes state `[]`, and those that only restated the new
           default lost their rewrite, `review-candidate-supersession` and `publication-post-ready-pass` among them.
         - Three failures fit none of the listed classes and were changed on approval. Each records a hosted review
@@ -39,7 +39,7 @@ passes with its source-list rewrite removed.
           expects `blocked` in place of `review-required`: any configured list refuses an extra-pass grant at a
           freshly reconciled head, and only an empty list skipped that check.
 
-    - `[ ]` **1.1.c The end-to-end helpers run on the shipped default**
+    - `[x]` **1.1.c The end-to-end helpers run on the shipped default**
         - `createAtCapPublicationRepo` and `errand.e2e.test.ts` use the installed list as it ships. The origin helper
           both end-to-end suites need moved to `origin-without-pr.ts`.
 
