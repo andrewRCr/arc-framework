@@ -447,7 +447,10 @@ that reached it:
 `review-orchestration-right-sizing`'s branch changes eight source files this plan also edits, `resolveReviewPolicy`'s
 empty-list branch among them: there, an accepted stop bound to the head is honored on an empty list. Both rules owe no
 pass, so Task 2.1 changes only the list checks and leaves that branch as the base has it. Both units also change
-`validateConfiguredAttempts`.
+`validateConfiguredAttempts` and the change-request lookup's refusal in `resolveLocalPolicyTarget` (Task 4.1), where
+that branch already carries the lookup's detail in a bare `Error`: whichever lands second re-reads the other's version.
+That unit will also keep an Errand closed while a review is open at its head after the list empties; Task 3.1.a says
+what follows if it lands first.
 
 **Inbound entries at this stage:**
 
@@ -526,6 +529,15 @@ hash in the identity's internal reviewed-versions folder for this unit.
       that matches two pull requests, which carries no remedy text.
     - REJECT F6 and F10 (won't fix): a case isolating the source-eligibility check that 2.1 keeps; and 2.2's count of
       the replay reads, a third of which runs under the admission lock.
+
+**Fix check, round 1 since pass 2.** Prompt `09014c0b…`, report `923c4758…`; reviewed task list `c1ee018d…`, spec
+`c25175c6…`, notes `ed8c7bc2…`, given as a copy without the review records. Codex (xhigh), 608 s. 1 major as reported.
+
+- **Runner:** `independent`.
+- **Approved** (the Owner, 2026-12-21, 12:55 pm CT): 1 fix, and the review ends here, at its limit of 2 passes.
+    - FIX F1: 3.2's Errand case names focused verification.
+- **Approved beside it:** 3.1.a's note on the other landing order, and the shared code named in § Brought up to date
+  with main.
 
 ## Design context from the draft
 
