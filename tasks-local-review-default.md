@@ -23,26 +23,28 @@ passes with its source-list rewrite removed.
   reads as `[]`, and every existing test keeps asserting what it was written to assert.
 
     - `[ ]` **1.1.a Flip the catalog default and the packaged config**
-        - `schema.ts` and the packaged `arc-config.yml` name `[delegated-agent]`; an explicit `[]` still reads as `[]`.
-          `config.test.ts` and `schema.test.ts` cover the setting, and on `arc init` projects with nothing else configured
-          `publication-spine.e2e.test.ts` and `errand-standard-review-default.e2e.test.ts` cover the design unit's and the
-          Errand's local pass.
+        - `schema.ts` and the packaged `arc-config.yml` name `[delegated-agent]`; an explicit `[]` still reads as
+          `[]`. `config.test.ts` and `schema.test.ts` cover the setting, and on `arc init` projects with nothing else
+          configured `publication-spine.e2e.test.ts` and `errand-standard-review-default.e2e.test.ts` cover the design
+          unit's and the Errand's local pass.
 
     - `[ ]` **1.1.b Bring default-dependent tests and fixtures onto the new default**
-        - Fixtures whose subject is not a review the default owes state `[]`, and those that only restated the new default
-          lost their rewrite, `review-candidate-supersession` and `publication-post-ready-pass` among them.
-        - Two failures fit none of the listed classes and were changed on approval. Both record a hosted review whose
-          source their config never named, and both fail before the flip under any list that omits it. The delivery-member
-          fix case in `review-fan-out-lifecycle.test.ts` now names its source. The Errand carry case in
-          `review-status-errand-base-movement.test.ts` names its source and expects `blocked` in place of
-          `review-required`: a configured list refuses an extra-pass grant at a freshly reconciled head, and only an
-          empty list skipped that check.
+        - Fixtures whose subject is not a review the default owes state `[]`, and those that only restated the new
+          default lost their rewrite, `review-candidate-supersession` and `publication-post-ready-pass` among them.
+        - Three failures fit none of the listed classes and were changed on approval. Each records a hosted review
+          whose source its config never named, and each fails before the flip under an explicit `[delegated-agent]`.
+          The delivery-member fix case in `review-fan-out-lifecycle.test.ts` and the hosted-fix convergence case in
+          `candidate-lineage-suite.ts` now name their sources, with nothing else changed.
+        - The third, the Errand carry case in `review-status-errand-base-movement.test.ts`, names its source and
+          expects `blocked` in place of `review-required`: any configured list refuses an extra-pass grant at a
+          freshly reconciled head, and only an empty list skipped that check.
 
     - `[ ]` **1.1.c The end-to-end helpers run on the shipped default**
-        - `createAtCapPublicationRepo` and `errand.e2e.test.ts` use the installed list as it ships. The origin helper both
-          end-to-end suites need moved to `origin-without-pr.ts`.
+        - `createAtCapPublicationRepo` and `errand.e2e.test.ts` use the installed list as it ships. The origin helper
+          both end-to-end suites need moved to `origin-without-pr.ts`.
 
-- _Outcome:_ A config without the key and a new install both get local review, and every existing test keeps its subject.
+- _Outcome:_ A config without the key and a new install both get local review, and every existing test keeps its
+  subject.
 
 ### `[ ]` **1.2 The shipped default, exercised end to end** — validate exit criterion at segment scope
 
@@ -165,10 +167,10 @@ unit's pre-publication nor an Errand's resolve.
   ceiling decision projects neither, and `arc review respond` returns it; with a stored hosted-first reservation it
   projects as today.
 
-- _Outcome:_ `projectFixConsequence` returns the new kind `review-off` ahead of its next-pass and ceiling branches when
-  the configured list is empty and the boundary holds no reservation, a fact `readRespondProvisionalPassFacts` reports as
-  `standardReviewOff`. The envelope admits it with a material fix, still rejects `lane-closes` with one, and both
-  response texts say standard review is off. The kind stays out of stored records.
+- _Outcome:_ `projectFixConsequence` returns the new kind `review-off` ahead of its next-pass and ceiling branches
+  when the configured list is empty and the boundary holds no reservation, a fact `readRespondProvisionalPassFacts`
+  reports as `standardReviewOff`. The envelope admits it with a material fix, still rejects `lane-closes` with one,
+  and both response texts say standard review is off. The kind stays out of stored records.
 
 ### `[ ]` **3.3 A review under way keeps the stops that observe it — D3**
 
@@ -218,10 +220,11 @@ _Exit criterion:_ The spec's success criteria 8 and 9 hold through `arc review p
 - _Goal:_ When the lookup has bound a repository and comes back blocked or ambiguous, local prepare's refusal says what
   the lookup returned, and a `host-failure` refusal also lists what to check, without claiming which one failed.
 
-- _Outcome:_ `resolveLocalPolicyTarget` throws the new `LocalPrepareInputError` (`invalid-input`, no remedy field) with
-  the lookup's reason and detail or its candidate pull requests, and the lookup's own remedy text. A `host-failure` also
-  lists the checks and the `[]` alternative. Fresh prepare and the pass-judgment step ahead of replay both return it; the
-  lane read keeps its own code and carries the detail. Covered by `review-local-prepare-change-request.test.ts`.
+- _Outcome:_ `resolveLocalPolicyTarget` throws the new `LocalPrepareInputError` (`invalid-input`, no remedy field)
+  with the lookup's reason and detail or its candidate pull requests, and the lookup's own remedy text. A
+  `host-failure` also lists the checks and the `[]` alternative. Fresh prepare and the pass-judgment step ahead of
+  replay both return it; the lane read keeps its own code and carries the detail. Covered by
+  `review-local-prepare-change-request.test.ts`.
 
 ### `[ ]` **4.2 Pre-publication refuses a private delivery member bound for local review — D4**
 
