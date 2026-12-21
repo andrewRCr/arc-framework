@@ -123,7 +123,7 @@ unit's pre-publication nor an Errand's resolve.
   reports as `standardReviewOff`. The envelope admits it with a material fix, still rejects `lane-closes` with one,
   and both response texts say standard review is off. The kind stays out of stored records.
 
-### `[ ]` **3.3 A review under way keeps the stops that observe it — D3**
+### `[x]` **3.3 A review under way keeps the stops that observe it — D3**
 
 - _Goal:_ Emptying the list removes no stop the code computes for a review under way, apart from the list checks:
   where a stop observes the review it fails closed with its recovery, and cancelling the pending pass frees the
