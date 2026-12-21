@@ -131,7 +131,7 @@ it("prints the status snapshot before the end hook takes in a late edit", async 
   const traceFile = join(f.root, "status-end.json");
   const late = "Opening\nLate editor save\nClosing\nMore text\n";
   let copy: string | undefined;
-  const output = await readSessionCli(f.root, ["status", "--json"], { traceFile, project: true, beforeEnd: async () => {
+  const output = await readSessionCli(f.root, ["status", "--json"], { traceFile, project: true, beforeAction: async () => {
     const disk = await readProjectionIndex(projection.location, false, { groups: "all" });
     if (disk.kind !== "index") throw new Error("The start hook left no projection index.");
     const entry = disk.index.entries[path], original = projection.index.entries[path];
@@ -139,7 +139,9 @@ it("prints the status snapshot before the end hook takes in a late edit", async 
       throw new Error("The start hook did not move the original file aside.");
     }
     copy = entry.copies[0].name;
+    // the edit reaches the copy before status reads it, since status lists only a copy that may hold one
     await writeFile(join(f.root, copy), renderStampedFile({ content: late, stamp: original.base.blob }));
+  }, beforeEnd: async () => {
     const events = await readGitTrace(traceFile);
     const readers = events.filter(({ event, argv }) => event === "start" && argv?.includes("cat-file") && argv.includes("--batch"));
     expect.soft(readers).toHaveLength(1);

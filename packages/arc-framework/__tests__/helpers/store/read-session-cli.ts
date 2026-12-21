@@ -27,12 +27,14 @@ export async function readSessionFixture() {
 
 interface ReadSessionInvocation {
   traceFile?: string;
+  /** runs once the start hook is done, before the command's action */
+  beforeAction?: () => Promise<void>;
   beforeEnd?: () => Promise<void>;
   project?: boolean;
 }
 
 export async function readSessionCli(cwd: string, args: readonly string[], options: ReadSessionInvocation = {}) {
-  const { traceFile, beforeEnd, project } = options;
+  const { traceFile, beforeAction, beforeEnd, project } = options;
   const previousTrace = process.env.GIT_TRACE2_EVENT;
   const restoreTrace = () => {
     if (previousTrace === undefined) delete process.env.GIT_TRACE2_EVENT;
@@ -41,7 +43,8 @@ export async function readSessionCli(cwd: string, args: readonly string[], optio
   try {
     return await runHandlerAt(cwd, () => dispatchRegisteredCli(["--no-input",
       ...(project ? [] : ["--skip-projection"]), ...args], program => {
-      program.hook("preAction", () => {
+      program.hook("preAction", async () => {
+        await beforeAction?.();
         if (traceFile !== undefined) process.env.GIT_TRACE2_EVENT = traceFile;
       });
       program.commands.find(command => command.name() === args[0])?.hook("postAction", async () => {
