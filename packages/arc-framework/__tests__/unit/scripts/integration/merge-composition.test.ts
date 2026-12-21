@@ -455,6 +455,8 @@ describe("integration merge composition", () => {
         workUnit: "example", store: harness.store, hostedRunner: { run: confirmation(target.headSha) },
         changeRequestPort: { ...merged, listByHead: async () => [{ ...landed, baseRefName }] } });
       await expect(at(below).readMerged(target)).resolves.toEqual({ merged: false, providerMergeId: null });
+      await expect(at(below).readMerged({ ...target, baseRef: below }), "an approval that kept the branch below")
+        .resolves.toEqual({ merged: false, providerMergeId: null });
       await expect(at("main").readMerged(target)).resolves.toEqual({ merged: true, providerMergeId: oid("d") });
     });
 
