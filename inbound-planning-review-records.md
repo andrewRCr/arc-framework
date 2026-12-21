@@ -69,3 +69,19 @@
   through `--schema` or the help.
 - _Captured during:_ `frontline-lane-removal` create-spec, recording spec-finalization passes 1 and 2 (2026-12-11)
 
+### `[ ]` **Take the render half out of D3.5, which landed as `arc review report` (#1569)**
+
+- _Shapes:_ `D3.5`
+- _Created:_ `2026-12-21`
+- _Id:_ `8d748c5a`
+
+- _Observation:_ D3.5 asks for a reader and a render verb. The render verb has landed. `arc review report` takes typed
+  finding judgments for design, spec, task-list and amendment reviews, criteria verification and standalone code-review
+  reports, and returns the report and evidence texts. The report's composition is separated from code review's
+  disposition set, and both commands use it. It stores nothing and reads no record, so the session supplies the look's
+  position and the earlier looks' counts from its notes.
+- _Observation:_ Still this unit's: the reader that lists a work unit's looks and shows one record, and the change to
+  the notes rule in `adversarial-review` § Pass record and `planning-review`.
+- _Approach:_ Cut the render verb from D3.5. Consider filling the command's position and earlier counts from the stored
+  looks once the reader exists, since a session types them today.
+- _Captured during:_ the Errand that added `arc review report`.
