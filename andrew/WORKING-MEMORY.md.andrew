@@ -222,17 +222,4 @@ Under `archive.cadence: with-integration` a unit's record reaches `completed` wh
 before the merge. Until the merge, `arc status` reports `shipped: true` beside `stage: integration`, and `Depends On`
 counts its dependents unblocked. Treat a dependency as landed only once its pull request shows merged into `main`.
 
-**Work that runs on every ARC command must not grow with a project's history, and a one-time step must cost nothing once
-it has run:**
-_Remove when: `0e212f6d` lands (the rule is in `DEV-RULES.PROJECT`)._
-_Id:_ `1788b883`
-
-This covers session start, `arc status`, `arc agenda`, `arc locus`, `arc inbox`, `arc save`, `arc sync` and every
-projection refresh, whatever the change is for. When a change adds work there, its design or completion report names
-what makes that work grow (finished units, live units, checkouts, inbox entries) and what bounds it. For a one-time
-step, test that the command does none of its work on a later run, including after more work finishes.
-`store-cli-counts.e2e.test.ts`, once #1567 lands, checks nine read commands as finished units grow, and nothing else.
-Raising one of its rows needs the Owner's approval, with the old and new counts and the reason. A review finding about
-cost names the command, what grows and the code path. (Owner, 2026-12-21.)
-
 ---
