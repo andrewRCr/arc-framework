@@ -50,7 +50,10 @@ passes with its source-list rewrite removed.
 
 - _Goal:_ The phase's exit criterion is shown by the scenarios it names, run at the segment's close.
 
-    - Run the exit criterion's scenarios and `arc check segment`, and record each result.
+- _Outcome:_ The exit criterion holds at `5581383a7b`. With nothing configured, `publication-spine.e2e.test.ts` takes an
+  attested design unit to `ready / local-prepare` in both store arms and `errand-standard-review-default.e2e.test.ts`
+  takes a changed `full`-protection Errand through resolve to an admitted complete pass; the first suite passes whole with
+  its rewrite of the installed list removed.
 
 ## **Phase 2:** Off at the policy and at local prepare
 
