@@ -74,7 +74,7 @@ _Mode:_ `layer` through Phase 3 — closes on the off value settled across every
   fallback attempt. Covered through the commands by `review-resolve-empty-sources.test.ts` and
   `pre-publication-empty-sources.test.ts`.
 
-### `[ ]` **2.2 Local prepare refuses a fresh admission with review off — D3**
+### `[x]` **2.2 Local prepare refuses a fresh admission with review off — D3**
 
 - _Goal:_ With `[]`, `arc review local prepare` admits no new pass for a design unit or an Errand and says how to turn
   local review on, and the review step run again follows the setting as it then stands, while an admitted operation
