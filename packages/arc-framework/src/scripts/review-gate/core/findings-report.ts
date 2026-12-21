@@ -48,6 +48,8 @@ export interface ReportEntry {
 /** how one caller's reports treat their text and name a finding's first grade */
 export interface ReportStyle {
   text(value: string): string;
+  /** whether that text is Markdown, so a block that opens a field needs its own line to read as one */
+  markdown: boolean;
   firstGrade: "reviewer graded" | "first graded";
 }
 
@@ -216,6 +218,17 @@ function renderTrend({ reading, series }: ReportTrend, style: ReportStyle): stri
   return [`**Trend:** ${style.text(reading)}`, counts].join("\n\n");
 }
 
+/** whether Markdown opens with a list, quote, table or code fence, which reads as one only at the start of a line */
+export function startsWithBlock(value: string): boolean {
+  return /^(?:(?:[-*+]|\d{1,9}[.)])[ \t]|>|\||`{3}|~{3})/u.test(value);
+}
+
+/** one labelled field of a finding's section */
+function renderField(label: string, value: string, style: ReportStyle): string {
+  const text = style.text(value);
+  return `**${label}:**${style.markdown && startsWithBlock(text) ? "\n\n" : " "}${text}`;
+}
+
 /** one paragraph per descriptor field, so each scans on its own line once rendered */
 function renderSection({ label, item, fails, tag, trigger }: ReportEntry, style: ReportStyle): string {
   const title = item.title === undefined ? "" : ` — ${style.text(item.title)}`;
@@ -224,8 +237,8 @@ function renderSection({ label, item, fails, tag, trigger }: ReportEntry, style:
     renderAction(item, tag), cause,
     fails === undefined ? undefined : renderAnchor(fails, style)].filter(part => part !== undefined);
   const paragraphs = [`### ${label}${title}`, status.join(" · ")];
-  if (item.issue !== undefined) paragraphs.push(`**Finding:** ${style.text(item.issue)}`);
-  paragraphs.push(`**Action:** ${style.text(item.recommendation)}`, `**Detail:** ${style.text(item.rationale)}`);
+  if (item.issue !== undefined) paragraphs.push(renderField("Finding", item.issue, style));
+  paragraphs.push(renderField("Action", item.recommendation, style), renderField("Detail", item.rationale, style));
   return paragraphs.join("\n\n");
 }
 

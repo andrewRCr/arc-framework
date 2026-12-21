@@ -12,7 +12,8 @@ import { findingLabels, orderReportEntries, renderFindingsEvidence, renderFindin
 import type { ReviewFixTags, ReviewTriggers } from "./review-report-inputs.js";
 
 /** a provider may have written any of a code review's text, so none of it is shown as Markdown */
-const CODE_REVIEW_STYLE: ReportStyle = { text: escapeReviewFindingDisplayText, firstGrade: "reviewer graded" };
+const CODE_REVIEW_STYLE: ReportStyle = { text: escapeReviewFindingDisplayText, markdown: false,
+  firstGrade: "reviewer graded" };
 
 function validateCorrespondence(item: DispositionReportItem, finding: NormalizedReviewFinding): void {
   if (item.locus !== finding.locus

@@ -2,13 +2,14 @@
 import { z } from "zod";
 import { DispositionCauseSchema, DispositionTitleSchema } from "./disposition-records.js";
 import { ReviewFindingIdentitySchema } from "./finding-records.js";
+import { startsWithBlock } from "./findings-report.js";
 import { reviewCommandEnvelopeVariant } from "./review-command-envelope-base.js";
 import { FindingDispositionSchema, ReviewSeveritySchema } from "./review-primitives.js";
 import { ReviewFixTagSchema, ReviewTriggerClassSchema, RubricAnchorSchema, TrendReadingSchema } from "./review-report-inputs.js";
 
 /** whether text leaves the report's own structure alone; a closed code fence may hold anything */
 function keepsReportShape(value: string): boolean {
-  const prose = value.replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n(?:[^\n]*\n)*? {0,3}\1[ \t]*$/gmu, "");
+  const prose = value.replace(/^ {0,3}(([`~])\2{2,})(?!\2)[^\n]*\n(?:[^\n]*\n)*? {0,3}\1\2*[ \t]*$/gmu, "");
   return !/^ {0,3}(?:#{1,6}(?:[ \t]|$)|(?:[-*_][ \t]*){3,}$|[-=]+[ \t]*$|`{3}|~{3})/mu.test(prose);
 }
 
@@ -18,6 +19,9 @@ const ONE_LINE = "keep this to one line";
 /** Markdown the report shows as written */
 const ReportTextSchema = z.string().trim().min(1).refine(keepsReportShape,
   "leave out headings, divider lines and unclosed code fences, which would read as the report's own structure");
+/** Markdown that follows other words on its line, where an opening block would not read as one */
+const ReportSentenceSchema = ReportTextSchema.refine(value => !startsWithBlock(value),
+  "start with a sentence, since this follows other words on its line; a list, quote, table or code block can come after it");
 const ReportLineSchema = z.string().trim().min(1).refine(oneLine, ONE_LINE);
 const PositiveIntSchema = z.int().positive();
 
@@ -31,7 +35,7 @@ const ReportedFindingShape = {
   issue: ReportTextSchema,
   recommendation: ReportTextSchema,
   rationale: ReportTextSchema,
-  openQuestions: z.array(ReportTextSchema),
+  openQuestions: z.array(ReportSentenceSchema),
   fails: RubricAnchorSchema.refine(oneLine, ONE_LINE),
 };
 
@@ -74,16 +78,17 @@ const StandaloneCodeReviewSchema = z.strictObject({
 const ReviewReportFieldsSchema = z.strictObject({
   schemaVersion: z.literal(1),
   review: z.discriminatedUnion("kind", [ReviewLoopPositionSchema, StandaloneCodeReviewSchema]),
-  findings: z.array(ReportedFindingSchema).min(1),
+  findings: z.array(ReportedFindingSchema).min(1, "a look that found nothing needs no report: instead, tell the approver in one line its "
+    + "position, that it is clean, and each earlier look's critical and major count"),
   trend: z.strictObject({
     reading: TrendReadingSchema,
-    rationale: ReportTextSchema,
+    rationale: ReportSentenceSchema,
     earlierLooks: z.array(z.strictObject({
       pass: PositiveIntSchema,
       counts: z.array(z.int().nonnegative().nullable()).min(1),
     })),
   }).optional(),
-  recommendation: ReportTextSchema.optional(),
+  recommendation: ReportSentenceSchema.optional(),
   decisions: z.array(ReportTextSchema).optional(),
   releases: z.array(ReportLineSchema).optional(),
 });
@@ -113,9 +118,19 @@ function checkFindings({ review, findings }: ReviewReportRequest, refuse: Refuse
   }
 }
 
-/** the looks before this one, as the pass each belongs to and how many it had */
-function earlierLooks({ pass, round }: ReviewLoopPosition): { pass: number; looks: number | null }[] {
-  const before = Array.from({ length: pass - 1 }, (_, index) => ({ pass: index + 1, looks: null }));
+/** whether a fix leaves the approver a next look to decide; a stop reason has already ended its loop */
+export function leavesNextLook(review: ReviewReportRequest["review"], findings: readonly ReportedFinding[]): review is ReviewLoopPosition {
+  return review.kind !== "code" && review.stopReason === undefined && findings.some(({ disposition }) => disposition === "fix");
+}
+
+function checkPosition({ review }: ReviewReportRequest, refuse: Refuse): void {
+  if (review.kind === "criteria" && review.round !== undefined) refuse(["review", "round"], "criteria verification has no fix check; "
+    + "remove the round, and give a later look as its own pass");
+}
+
+/** the looks before this one, as the pass each belongs to and how many it had, where the position settles it */
+function earlierLooks({ kind, pass, round }: ReviewLoopPosition): { pass: number; looks: number | null }[] {
+  const before = Array.from({ length: pass - 1 }, (_, index) => ({ pass: index + 1, looks: kind === "criteria" ? 1 : null }));
   return round === undefined ? before : [...before, { pass, looks: round }];
 }
 
@@ -130,19 +145,19 @@ function checkTrend({ review, trend }: ReviewReportRequest, refuse: Refuse): voi
       && (looks === null || trend.earlierLooks[index].counts.length === looks));
   if (matches) return;
   const entries = expected.map(({ pass, looks }) => looks === null ? `pass ${pass} with a count for it and each fix check after it`
-    : `pass ${pass} with ${looks} count${looks === 1 ? "" : "s"}, for it and each fix check before this round`);
+    : looks === 1 ? `pass ${pass} with 1 count` : `pass ${pass} with ${looks} counts, for it and each fix check before this round`);
   refuse(trend === undefined ? ["trend"] : ["trend", "earlierLooks"], "this look needs a trend whose `earlierLooks` give the critical "
     + `and major findings at each earlier look, in order: ${entries.join("; ")}. Count findings that share a cause once, and use `
     + "null for a count no note holds");
 }
 
 function checkRecommendation({ review, findings, recommendation }: ReviewReportRequest, refuse: Refuse): void {
-  if (review.kind === "code" || recommendation !== undefined || findings.every(({ disposition }) => disposition !== "fix")) return;
-  refuse(["recommendation"], "a fix leaves the next look to decide; say which you recommend and why");
+  if (recommendation === undefined && leavesNextLook(review, findings)) refuse(["recommendation"], "a fix leaves the next look to decide; say which you recommend and why");
 }
 
 export const ReviewReportRequestSchema = ReviewReportFieldsSchema.superRefine((request, context) => {
   const refuse: Refuse = (path, message) => { context.addIssue({ code: "custom", path, message }); };
+  checkPosition(request, refuse);
   checkFindings(request, refuse);
   checkTrend(request, refuse);
   checkRecommendation(request, refuse);

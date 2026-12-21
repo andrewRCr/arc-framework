@@ -272,15 +272,18 @@ The primary-facing report distinguishes clean convergence, convergence with sett
 findings, or material ones deferred or rejected — and non-convergence. The approved disposition set decides which one
 the completed pass established; performing the response never changes it.
 
-**Presenting the set.** Render each pass and fix-check round with `arc review report -` and show the report it returns
-whole; [disposition-report][disposition-report] gives the request and the shape. Its judgments are the primary's:
+**Presenting the set.** Render each pass and fix-check round that has findings with `arc review report -` and show the
+report it returns whole; [disposition-report][disposition-report] gives the request and the shape. One that found
+nothing has no set to present: say in one line its position, that it is clean, and each earlier look's critical and
+major count. The report's judgments are the primary's:
 
 - `review` — `design` for a `draft`; `spec`, `task-list`, or `amendment` for the planning artifact of that name; or
-  `criteria` for criteria verification. Give the pass, its round for a fix check, the pass cap as `passLimit`, and any
-  stop reason but the cap, which the position already shows.
-- `findings` — every reported finding under its reviewer's ID, in the reviewer's order. A fix in place is `fix`, durable
-  carry-forward `defer`, a drop `reject`, and a refuted finding `not-supported`, which takes no grade. `fails` is the
-  supplied rubric item, in the rubric's own terms, or `none` with the source-verified reason; verify it with the
+  `criteria` for criteria verification. Give the pass, its round for a planning fix check, the pass cap as `passLimit`,
+  and the stop reason once the loop has ended, unless that is the cap, which the position already shows.
+- `findings` — every reported finding under its reviewer's ID, in the reviewer's order. One returned without an ID, or
+  with one another finding has, takes its pass and its place in that order, as `pass-2-F1`. A fix in place is `fix`,
+  durable carry-forward `defer`, a drop `reject`, and a refuted finding `not-supported`, which takes no grade. `fails`
+  is the supplied rubric item, in the rubric's own terms, or `none` with the source-verified reason; verify it with the
   finding. `issue` says what is wrong and why it matters, and `rationale` how the primary verified it.
 - `trend` — once the loop has two or more looks: one [trend reading][review-model-trend] saying where the review stands,
   and the critical and major count at each earlier look. For planning, take those counts from the [planning review

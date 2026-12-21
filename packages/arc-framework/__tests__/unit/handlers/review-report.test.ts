@@ -126,8 +126,8 @@ Approve: 2 fixes, 1 reject?`);
   it("counts this look's findings once per cause, and says unknown where no note holds an earlier count", async () => {
     const findings = [verified("F1", { cause: "a" }), verified("F2", { cause: "a", verifiedSeverity: "critical" }), verified("F3"),
       verified("F4", { verifiedSeverity: "minor" })];
-    expect(await report(request({ review: pass({ kind: "criteria", pass: 3 }), findings, trend: trend([2, null], [0]) })))
-      .toContain("- Criteria pass 1: 2 → unknown\n- Criteria pass 2: 0\n- Criteria pass 3: 2 (this look)\n");
+    expect(await report(request({ review: pass({ kind: "task-list", pass: 3 }), findings, trend: trend([2, null], [0]) })))
+      .toContain("- Task-list pass 1: 2 → unknown\n- Task-list pass 2: 0\n- Task-list pass 3: 2 (this look)\n");
   });
 
   it("says so in one line when no look found a critical or major finding", async () => {
@@ -157,7 +157,42 @@ Approve: 2 fixes, 1 reject?`);
     expect(written).toContain("\n- **Split it?**\n  - no\n");
   });
 
-  it.each(["## Heading", "above\n---\nbelow", "- - -", "Title\n===", "```sh\nunclosed"])("refuses %j, which would read as the report's structure",
+  it.each(["- one\n- two", "1. one\n2. two", "> quoted", "| a |\n|---|\n| b |", "```sh\nnpm test\n```", "~~~\ntext\n~~~"])(
+    "starts %j below its label, where it still reads as a block", async block => {
+      expect(await report(request({ findings: [verified("F1", { issue: block, recommendation: block, rationale: block })] })))
+        .toContain(`\n\n**Finding:**\n\n${block}\n\n**Action:**\n\n${block}\n\n**Detail:**\n\n${block}\n\n---\n`);
+    });
+
+  it.each<[string, Fields]>([
+    ["recommendation", { recommendation: "- the fix check" }],
+    ["rationale", { review: pass({ round: 1 }), trend: { ...trend([1]), rationale: "```\nx\n```" } }],
+    ["openQuestions", { findings: [verified("F1", { openQuestions: ["1. Which owner?"] })] }],
+  ])("refuses a block at the start of %s, which follows other words on its line", async (field, over) => {
+    const { envelope, exitCode } = await run(request(over));
+    expect(exitCode).toBe(1);
+    expect(envelope.error.message).toContain(`"${field}"`);
+    expect(envelope.error.message).toContain("start with a sentence");
+  });
+
+  it("offers criteria verification its next complete pass and no fix check", async () => {
+    const findings = [verified("F1", { tag: undefined })];
+    expect(await report(request({ review: pass({ kind: "criteria" }), findings, recommendation: "pass 2." })))
+      .toContain("- After the fix: complete pass 2. Recommended: pass 2.\n");
+    expect(await report(request({ review: pass({ kind: "criteria", pass: 2 }), findings, trend: trend([1]), recommendation: "stop." })))
+      .toContain("- After the fix: complete pass 3, which is over the limit. Recommended: stop.\n");
+  });
+
+  it("offers no look once a stop reason has ended the loop, and asks for no recommendation", async () => {
+    const written = await report(request({ review: pass({ stopReason: "re-entered" }), recommendation: undefined }));
+    expect(written).not.toMatch(/Decisions|After the fix/u);
+    expect(written.endsWith("Approve: 1 fix?")).toBe(true);
+  });
+
+  it.each(["````md\n```sh\nx\n```\n````", "```sh\nx\n````", "~~~\nx\n~~~~~"])("accepts %j, whose fence closes", async fence => {
+    expect(await report(request({ findings: [verified("F1", { issue: `See:\n\n${fence}` })] }))).toContain(fence);
+  });
+
+  it.each(["## Heading", "above\n---\nbelow", "- - -", "Title\n===", "```sh\nunclosed", "````md\nx\n```", "~~~~\nx\n~~~", "```\nx\n~~~"])("refuses %j, which would read as the report's structure",
     async issue => {
       const { envelope, exitCode } = await run(request({ findings: [verified("F1", { issue })] }));
       expect(exitCode).toBe(1);
@@ -173,6 +208,11 @@ Approve: 2 fixes, 1 reject?`);
     ["a later look has no trend", { review: pass({ pass: 2 }) }, "pass 1 with a count for it and each fix check after it"],
     ["the trend misses an earlier round", { review: pass({ round: 2 }), trend: trend([3]) }, "pass 1 with 2 counts"],
     ["a first look has a trend", { trend: trend([3]) }, "a first look and a standalone code report have no trend"],
+    ["criteria verification names a fix-check round", { review: pass({ kind: "criteria", round: 1 }), trend: trend([1]) },
+      "criteria verification has no fix check"],
+    ["an earlier criteria pass has more than one count", { review: pass({ kind: "criteria", pass: 2 }), trend: trend([2, 1]) },
+      "pass 1 with 1 count"],
+    ["the review found nothing", { findings: [] }, "a look that found nothing needs no report"],
     ["a fix has no recommendation", { recommendation: undefined }, "say which you recommend and why"],
   ])("refuses when %s, naming the correction and the retry", async (_case, over, message) => {
     const { envelope, exitCode } = await run(request(over));

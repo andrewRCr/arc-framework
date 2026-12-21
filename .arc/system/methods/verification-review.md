@@ -92,10 +92,10 @@ adversarial-review:
 Each finding names the exact criterion it fails on its `**Fails:**` line; an out-of-scope finding identifies that
 boundary instead of becoming a criterion gap.
 
-After each returned pass, apply the method's complete-disposition and bounded-continuation protocol, and present the set
-with `arc review report -` under the review kind `criteria`. Retain the complete source-verified finding/account/action
-set, the pass number and its cap, stop reason, and any conditional next-pass decision alongside the criteria report as
-ordinary closing-task evidence. This advisory evidence creates no lane-progress record.
+After each returned pass, apply the method's complete-disposition and bounded-continuation protocol, and present any
+findings with `arc review report -` under the review kind `criteria`. Retain the complete source-verified
+finding/account/action set, the pass number and its cap, stop reason, and any conditional next-pass decision alongside
+the criteria report as ordinary closing-task evidence. This advisory evidence creates no lane-progress record.
 
 ---
 

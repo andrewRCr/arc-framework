@@ -1,7 +1,8 @@
 /** write the findings report for a review that has no recorded result to answer */
 import { approvalQuestion, findingLabels, gradeCounts, orderReportEntries, renderFindingsEvidence, renderFindingsReport,
   type ReportEntry, type ReportItem, type ReportStyle, type ReportTrend } from "../core/findings-report.js";
-import type { ReportedFinding, ReviewLoopPosition, ReviewReportEnvelope, ReviewReportRequest } from "../core/review-report-command-schema.js";
+import { leavesNextLook, type ReportedFinding, type ReviewLoopPosition, type ReviewReportEnvelope,
+  type ReviewReportRequest } from "../core/review-report-command-schema.js";
 import { materialCount } from "../policy/next-pass-facts.js";
 import { limitNote } from "./provisional-pass-assessment.js";
 import { SHOW_REPORT_WHOLE } from "./response-report.js";
@@ -31,15 +32,15 @@ function positionText(review: ReviewReportRequest["review"]): string {
     + (stopReason === undefined ? "" : `, ${stopReason}`);
 }
 
-/** the looks a fix leaves open, which a recommendation then chooses between */
-function nextLooks({ pass, round = 0, passLimit }: ReviewLoopPosition): string {
-  return `fix check, round ${round + 1} since pass ${pass}, or complete pass ${pass + 1}${pass < passLimit ? "" : ", which is over the limit"}`;
+/** the looks a fix leaves open, which a recommendation then chooses between; only a planning review has fix checks */
+function nextLooks({ kind, pass, round = 0, passLimit }: ReviewLoopPosition): string {
+  const fixCheck = kind === "criteria" ? "" : `fix check, round ${round + 1} since pass ${pass}, or `;
+  return `${fixCheck}complete pass ${pass + 1}${pass < passLimit ? "" : ", which is over the limit"}`;
 }
 
 function decisionLines({ review, findings, recommendation, decisions = [] }: ReviewReportRequest): string[] {
   if (recommendation === undefined) return decisions;
-  const fixes = findings.some(({ disposition }) => disposition === "fix");
-  const next = review.kind === "code" || !fixes ? "" : `After the fix: ${nextLooks(review)}. `;
+  const next = leavesNextLook(review, findings) ? `After the fix: ${nextLooks(review)}. ` : "";
   return [`${next}Recommended: ${recommendation}`, ...decisions];
 }
 
@@ -77,7 +78,7 @@ export function composeReviewReport(request: ReviewReportRequest): ReviewReportE
   })));
   const authorGraded = review.kind === "code" && (review.run === "author-self-review" || review.run === "author-run");
   // the session wrote this text itself, so its Markdown is shown rather than escaped
-  const style: ReportStyle = { text: value => value, firstGrade: authorGraded ? "first graded" : "reviewer graded" };
+  const style: ReportStyle = { text: value => value, markdown: true, firstGrade: authorGraded ? "first graded" : "reviewer graded" };
   return {
     schemaVersion: 1, diagnostics: [], mode: "review-report", state: "rendered", nextAction: "show-report",
     payload: {
