@@ -441,7 +441,11 @@ after a test cut at its limit. The first run's 16 are settled.
 - **Exposure:** 299 tests were cut in this run, in 72 files, and 97 tests that were not cut started straight after one.
   A setup-file prototype that refuses a cut test's later process starts removes the shared-variable and late-assertion
   routes, but a test cut while it builds a template its file shares then breaks every later test in the file. A general
-  stop is `test-suite-contention-hardening`'s to weigh; the Owner had it routed there through the PM (2026-12-21).
+  stop is `test-suite-contention-hardening`'s to weigh; the Owner had it routed there through the PM (2026-12-21), as
+  its inbound entry `1ee102bb`.
+- **Entries to drop at the next merge of `main`:** `config-validate.e2e`'s, cause `00635ed8`, whose fix landed as #1566
+  (`8c3ab53733`) after this branch's last merge; and `delivery-position.e2e`'s, cause `197a67e7`, once a run shows it
+  pass. #1560 fixed its cause, but it reached its time limit in run `50811642615`.
 
 ## Amendments
 
