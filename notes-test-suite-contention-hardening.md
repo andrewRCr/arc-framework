@@ -272,11 +272,12 @@ as a sample, so dropping one is an amendment. 5.6 counts the errors in cases tha
 
 Measured that day over the first three branch-head runs and the seven nightlies from `49092206196` to `50469876954`.
 Report rows keep their file's order, so a sample's place after a cut case can be read from the reports as they are.
-Each run cuts 154 to 268 Windows cases, 2 to 8 macOS cases at most, and one Linux case in the three runs. On Windows,
-a passing sample right after a cut case takes a median 1.36 times that case's median in runs whose file had no cut
-(350 samples). Samples before the first cut in the same files take 1.24 times, so about a tenth of the slowdown goes
-with the cut itself and the rest with the slow run. Of 199 Windows cases of 1 s or more sampled both right after a cut
-and elsewhere, 64 have their slowest sample there by over 25%, and a class covers the slowest sample.
+Each run cuts 154 to 268 Windows cases and 0 to 8 macOS cases; the three branch-head runs cut one Linux case between
+them. On Windows, a passing sample right after a cut case takes a median 1.36 times that case's median in runs whose
+file had no cut (350 samples). Samples before the first cut in the same files take 1.24 times, so most of the slowdown
+goes with the slow run, and following a cut case adds about 10% to a sample. Of 199 Windows cases of 1 s or more
+sampled both right after a cut and elsewhere, 64 have their slowest sample there by over 25%, and a class covers the
+slowest sample.
 
 ## Task-list review, loop 1
 
