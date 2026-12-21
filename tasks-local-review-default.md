@@ -187,19 +187,19 @@ _Exit criterion:_ The spec's success criteria 10 and 11 hold.
 - _Outcome:_ `buildPostInitMessage` ends with a code-review section stating the six points, after the next step and
   the team note. One test per point in `init.test.ts`.
 
-### `[ ]` **5.2 The shipped Markdown states the posture — D2, D5**
+### `[x]` **5.2 The shipped Markdown states the posture — D2, D5**
 
 - _Goal:_ Every shipped text a project reads about review sources states the same six points, and
   `code-review.md` § Local operation says the lane is not skipped when no fresh context can run the evaluator.
 
-    - `[ ]` **5.2.a The config comments on `review.standard_sources`**
+    - `[x]` **5.2.a The config comments on `review.standard_sources`**
         - Both copies carry the same comment stating the six points; this repository's copy keeps its own value.
 
-    - `[ ]` **5.2.b Both review-sources passages of the setup workflow**
+    - `[x]` **5.2.b Both review-sources passages of the setup workflow**
         - Both passages state the six points and say standard review is on by default with the merge lock off.
           `review-gate-workflows.test.ts` asserts that wording in both copies.
 
-    - `[ ]` **5.2.c `code-review.md` § Local operation**
+    - `[x]` **5.2.c `code-review.md` § Local operation**
         - Both copies say the lane is not skipped when no fresh context can run the evaluator, and that only the project
           turns standard review off.
 
