@@ -658,13 +658,13 @@ code a stack member shares states the singleton's and the full Errand's behavior
 _Mode:_ `slice` through Phase 7 — closes on a landing that runs end to end on each vehicle through the two workflows,
 with the CLI carrying every step between asks.
 
-### `[ ]` **5.1 The reads and the read-source rule — D2.2**
+### `[x]` **5.1 The reads and the read-source rule — D2.2**
 
 - _Goal:_ After the launch, the criteria read and the code pass read the same head and share one ask; each later
   read goes to a local source that can run, else a complete hosted pass where the vehicle has a pull request and its
   request is admitted, else only an accepted stop; and a review under way when the source list is emptied holds.
 
-    - `[ ]` **5.1.a Where the code pass runs**
+    - `[x]` **5.1.a Where the code pass runs**
         - Most of it stood from Tasks 2.3 to 3.4: the criteria read by default with its skip and the walk named as the
           only check, code review off, a hosted first pass on the pull request, a routed review with no reader held for
           an accepted stop, and an unrecorded criteria read kept open. Added: a hosted look's await and replay say
@@ -672,7 +672,7 @@ with the CLI carrying every step between asks.
           a chunked pass that cannot run names its exits (`chunkedCodeRead`) instead of falling to a hosted source; host
           discovery pinned at the local target.
 
-    - `[ ]` **5.1.b Which reader performs each read**
+    - `[x]` **5.1.b Which reader performs each read**
         - One rule picks every later read's reader on a singleton and a full Errand (`selectLaterReviewSource`): a local
           source that can run, else a whole-target complete hosted pass where there is a pull request, else only an
           accepted stop. It ignores which source ran first and the list's order, and the session states a local reader
@@ -680,7 +680,7 @@ with the CLI carrying every step between asks.
           status, closure, hosted admission (re-checked under its lock) and the Errand conflict review all use it; the
           refusals for a missing local source stay on stack paths only.
 
-    - `[ ]` **5.1.c A review under way when the source list is emptied**
+    - `[x]` **5.1.c A review under way when the source list is emptied**
         - Closure and both Errand acts already read launches, not the list. Added: an Errand's status reports a look open
           at the exact head (`routedObligation.openLook`: pending, undisposed or unperformed) apart from review owed, and
           stops there instead of running review.
