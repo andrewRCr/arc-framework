@@ -492,8 +492,8 @@ hash in the identity's internal reviewed-versions folder for this unit.
 **Fix check, round 1.** Prompt `56585f9b…`, report `c256384d…`; reviewed task list `dca47ceb…`, notes `9f9961f6…`, spec
 `d5fafabe…`. Codex (xhigh), 854 s. 1 critical, 7 major, 3 minor as reported.
 
-- **Runner:** `separation-failure`, accepted by the Owner (2026-12-21, 11:06 am CT) with this note: these notes' pass-1
-  entry, as the reviewer read it, named the author's shared causes and said each was fixed.
+- **Runner:** `separation-failure`, accepted by the Owner (2026-12-21, 11:06 am CT) with this note: the notes, as the
+  reviewer read them, held the author's reading of pass 1's findings and fixes.
 - **Approved** (the same time): 8 fixes, 3 rejects.
     - FIX F1 (new design) and F2: local prepare's refusals carry no command, and the review step runs again: D3, D4,
       criteria 5 and 9; 2.2 and 4.1.
