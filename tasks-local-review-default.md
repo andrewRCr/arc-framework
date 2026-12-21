@@ -209,8 +209,8 @@ _Exit criterion:_ The spec's success criteria 10 and 11 hold.
   default, hosted review as an opt-in, no session skip with the off value as the way out, and the off value's reach,
   with a review under way keeping its stops and a stored hosted reservation its sources.
 
-    - ADR-052 under `.arc/reference/adr/`, following `strategy-adr-methodology.md`: written `Proposed` and accepted in
-      the change that merges this work.
+- _Outcome:_ `adr-052-review-code-locally-by-default.md`, written `Proposed`, records the four decisions with the
+  alternatives set aside. It is accepted in the change that merges this work.
 
 ## **Phase 6:** Verification
 
