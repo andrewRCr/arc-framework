@@ -3087,6 +3087,11 @@
   session, so the roster was readable there. The warnings fill a single-unit answer with four unrelated lines and
   train the reader to skip warnings.
 
+- _Update (2026-12-21):_ the cause: `defaultWarnings` in `src/handlers/status/store-locus.ts` calls
+  `deriveStoreInFlight` without a `roster`, and `unknownCheckoutEvidence` in `src/lib/git/in-flight-store.ts` reports a
+  missing roster as unavailable. So the warning shows for every live Errand, whatever the checkouts' state. Still
+  reproduces on `main` at `8c3ab53733`, and the same code is there at `90c0efa2ec`.
+
 - _Approach:_ find why the per-slug status reads the roster as unavailable where `arc locus` reads it, and report a
   transient's location only when the query concerns it.
 
