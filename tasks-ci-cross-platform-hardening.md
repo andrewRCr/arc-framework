@@ -528,7 +528,7 @@ hook at its time limit.
   passes with raised limits (`50346360881`). A test that follows one cut at its limit can still fail on what the
   abandoned operation does; capture `615ef867` holds that.
 
-### `[ ]` **5.7 Land the whole-suite run at the head — D1**
+### `[x]` **5.7 Land the whole-suite run at the head — D1**
 
 - _Goal:_ The branch's head has a whole-suite pair run green under the check with both timing jobs passing, on a list
   whose every cause is `per-file` or a capture.
@@ -552,7 +552,7 @@ hook at its time limit.
           leave no failure outside the list but time limits. `review-gate-packaging`'s npm cause shows only under
           `npm run`, so its evidence is the desktop's Windows.
 
-    - `[ ]` **5.7.c Run again at the new head**
+    - `[x]` **5.7.c Run again at the new head**
         - Run `50818514287` at `b1c5d5355a` is green, with no red error, all 23 shards reporting and both timing jobs
           passing. No prepared-copy removal failed and no prepared-copy hook reached its limit.
         - Run `50431218301` at `24f00a3484` before it was red on two Windows errors, each from a test cut at its limit
