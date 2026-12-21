@@ -553,8 +553,12 @@ hook at its time limit.
           `npm run`, so its evidence is the desktop's Windows.
 
     - `[ ]` **5.7.c Run again at the new head**
-        - Repeat until a run at the head is green and both timing jobs pass on it; a timing miss gets the one free
-          look `DEV-RULES.ARC` § Quality gate failure gives, and the stop reports both results.
+        - Run `50818514287` at `b1c5d5355a` is green, with no red error, all 23 shards reporting and both timing jobs
+          passing. No prepared-copy removal failed and no prepared-copy hook reached its limit.
+        - Run `50431218301` at `24f00a3484` before it was red on two Windows errors, each from a test cut at its limit
+          that ran on: `teardown.e2e`'s tests now keep their folders in variables of their own, and the
+          candidate-lineage helpers start nothing once their case is cut. Its Windows timing job missed one bound, and
+          the free rerun `50442149047` passed at the same head. Causes: § Landing findings in the notes.
 
 ### `[ ]` **5.8 Read the landing run** — validate exit criterion at segment scope
 
