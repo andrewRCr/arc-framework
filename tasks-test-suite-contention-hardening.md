@@ -15,8 +15,8 @@ _Exit criterion:_ The workflow contract tests pin the Linux leg, its job-level `
 `--includeTaskLocation` on every shard and timing job, and the two documents state the leg.
 
 _Design decisions:_ The branch-head dispatches (4.1) begin the evening this phase is pushed and run one an evening
-alongside Phases 2 and 3, five in all. The first is the leg's first real run, so a defect it shows reopens this phase.
-See `notes-test-suite-contention-hardening.md` § Task generation, 2026-12-17.
+alongside Phases 2 and 3, five in all (A1: four). The first is the leg's first real run, so a defect it shows reopens
+this phase. See `notes-test-suite-contention-hardening.md` § Task generation, 2026-12-17.
 
 ### `[x]` **1.1 Add the Linux leg to the nightly's shard matrix — § 5**
 
@@ -295,6 +295,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
     - For each run, its ID, head and date go into `notes-test-suite-contention-hardening.md`. Its Linux reports are
       present as `full-portability-report-Linux-<shard>-<attempt>`, and only Windows and macOS set its conclusion.
     - A defect in the leg that a run shows is corrected in a revision parent of Phase 1.
+    - Four runs complete the task, not the five its goal names (A1, § 5).
 
 ### `[ ]` **4.2 Take in the known-failures change — § 12, § 13**
 
@@ -492,8 +493,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
     - `[ ]` **5.5.b Run the first derivation**
         - Over `main`'s nights in the window, the branch-head dispatches (4.1), the head's dispatch (5.5.a) and the
-          lifted run (4.5), the last three by run ID. When the nights-read default proposed here exceeds the
-          branch-head dispatches run, the difference is dispatched first (§ 5), and the window read goes into the notes.
+          lifted run (4.5), the last three by run ID. The window read goes into the notes.
         - The session edits each row the script lists, and the diff names those edits. The session proposes each named
           setting's default from the measurement, and the same diff's review settles them.
         - No interim class or `nestedRunLimit` remains: `call-limit.ts`'s callers name classes, and each mock of
