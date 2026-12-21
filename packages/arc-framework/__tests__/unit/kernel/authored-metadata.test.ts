@@ -50,6 +50,7 @@ describe("authored schema metadata", () => {
       "review-local-resume-request",
       "review-readiness-request",
       "review-reduce-request",
+      "review-report-request",
       "review-resolve-request",
       "review-respond-request",
       "review-terminus-accept-request",

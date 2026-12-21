@@ -272,27 +272,26 @@ The primary-facing report distinguishes clean convergence, convergence with sett
 findings, or material ones deferred or rejected — and non-convergence. The approved disposition set decides which one
 the completed pass established; performing the response never changes it.
 
-**Presenting the set.** Render each pass and fix-check round through [disposition-report][disposition-report],
-following its conditions for the table, Trend, and Decisions block. A fix in place is `FIX`, durable carry-forward
-`DEFER`, a drop `REJECT`, and a refuted finding `Not supported`. Label each finding by its reviewer's number, as that
-method says, and display new-design folds first within their grade.
+**Presenting the set.** Render each pass and fix-check round that has findings with `arc review report -` and show the
+report it returns whole; [disposition-report][disposition-report] gives the request and the shape. One that found
+nothing has no set to present: say in one line its position, that it is clean, and each earlier look's critical and
+major count. The report's judgments are the primary's:
 
-Bold the position under the review's kind — design review for a `draft`, spec, task-list, or amendment review for
-the planning artifact of that name, or criteria verification — as `Spec review — pass N` for a complete pass or
-`Spec review — fix check, round R since pass N` for a round, followed by the finding counts by verified grade; add a
-stop reason when the look has one. Keep unsupported findings ungraded. Each finding's status line ends with the
-supplied rubric item it fails, in the rubric's own terms, or `none` with the source-verified reason; the primary
-verifies it with the finding. Write each Finding as what is wrong and why it matters, and each Detail as how the
-primary verified it.
-
-Once the loop has two or more looks, render the Trend after the finding sections: one
-[trend reading][review-model-trend] saying where the review stands, then the critical and major findings at each look,
-each line naming the kind briefly, as `Spec pass 1: 3 → 1`. For planning, use the [planning review
-history](planning-review.md#findings-and-pass-record) for prior pass and fix-check counts.
-
-Put each decision in the Decisions block — the decision a fix creates about the next round or pass, and open questions,
-each with its recommendation — then end with the one question asking for complete-set approval, as `Approve: 2 fixes,
-1 defer?`. It names what approval releases and never the next pass, which approval does not authorize.
+- `review` — `design` for a `draft`; `spec`, `task-list`, or `amendment` for the planning artifact of that name; or
+  `criteria` for criteria verification. Give the pass, its round for a planning fix check, and the pass cap as
+  `passLimit`.
+- `findings` — every reported finding under its reviewer's ID, in the reviewer's order. One returned without an ID, or
+  with one another finding has, takes its pass and its place in that order, as `pass-2-F1`. A fix in place is `fix`,
+  durable carry-forward `defer`, a drop `reject`, and a refuted finding `not-supported`, which takes no grade. `fails`
+  is the supplied rubric item, in the rubric's own terms, or `none` with the source-verified reason; verify it with the
+  finding. `issue` says what is wrong and why it matters, and `rationale` how the primary verified it.
+- `trend` — once the loop has two or more looks: one [trend reading][review-model-trend] saying where the review stands,
+  and the critical and major count at each earlier look. For planning, take those counts from the [planning review
+  history](planning-review.md#findings-and-pass-record).
+- `recommendation` and `decisions` — the next round or pass you recommend, or none, when a fix leaves one to decide,
+  then anything else left to decide, each with its recommendation.
+- `releases` — what approval releases beyond the dispositions, never the next round or pass: approving the set
+  authorizes neither, so each stays a decision.
 
 **`Class`-scaled pass cap.** Use `Light` 1, `Heavy` 2, and `Novel` 3 as the default pass caps. Present every
 completed result under its review kind as `pass N`, adding `(limit reached)` at the cap and `(over limit)` for an

@@ -211,11 +211,11 @@ failure is not a deterministic same-concern correction, host state is ambiguous,
 
 Author self-review and a run that was not recorded are non-producer paths. Identify the standalone report as what it is:
 author self-review, an author's run, a run whose runner was not established, a separation failure that was not accepted,
-or a replaced chunk or seam report. Compose it in the [disposition-report][disposition-report] shape as the command
-renders it. Omit rather than fabricate a provider grade, native label, producer ordinal, source receipt, or
-producer-bound identity. Preserve an initial/revised author grade distinction when one exists without implying a
-separate evaluator. Its governing caller obtains complete-set approval directly and does not invoke the response
-command.
+or a replaced chunk or seam report. Render it with `arc review report -`, whose `run` names which, by
+[disposition-report][disposition-report]. Omit rather than fabricate a provider grade, native label, producer ordinal,
+source receipt, or producer-bound identity. Preserve an initial/revised author grade distinction when one exists without
+implying a separate evaluator. Its governing caller obtains complete-set approval directly and does not invoke the
+response command.
 
 After approval, `review-response` performs the selected author leaf. Preserve every approved fate in the
 audience-visible record supplied by the caller. For a producer-backed fix commit, its body records
