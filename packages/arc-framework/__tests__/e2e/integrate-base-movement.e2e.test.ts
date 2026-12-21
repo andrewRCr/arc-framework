@@ -653,6 +653,10 @@ describe("the archive that follows the merge under the default cadence", () => {
       const refused = await runMerge(fixture, await mintHandle(fixture));
 
       expect(refused, JSON.stringify(refused)).toMatchObject({ state: "blocked", reason: "host-refused" });
+      const archive = ["archive", WORK_UNIT, "--pr-url", `https://example.test/pull/${String(PULL_REQUEST)}`];
+      const early = await runArc(archive, repository, { env });
+      expect(early.exitCode, early.stdout + early.stderr).toBe(1);
+      expect(early.stdout + early.stderr).toContain("depend on it: `dependent`.");
       expect(await readLanding(fixture, "dependent")).toEqual(waiting);
 
       await rm(refusal);
@@ -663,8 +667,7 @@ describe("the archive that follows the merge under the default cadence", () => {
 
       const off = await runArc(["store", "remote", "origin", "off"], repository, { env });
       expect(off.exitCode, off.stdout + off.stderr).toBe(0);
-      const archived = await runArc(
-        ["archive", WORK_UNIT, "--pr-url", `https://example.test/pull/${String(PULL_REQUEST)}`], repository, { env });
+      const archived = await runArc(archive, repository, { env });
       expect(archived.exitCode, archived.stdout + archived.stderr).toBe(0);
       expect(await readLanding(fixture, "dependent")).toEqual({ state: "shipped", shipped: true, landed: true });
       // the archive keeps the landing link, so replaying the merge still confirms the same landing
@@ -686,7 +689,7 @@ async function shippedAfterOverlappingMerge(): Promise<{ fixture: LandingFixture
     expect(run.exitCode, run.stdout + run.stderr).toBe(0);
   };
   await arc(["store", "remote", "origin", "off"]);
-  await arc(["archive", WORK_UNIT, "--pr-url", `https://example.test/pull/${String(PULL_REQUEST)}`]);
+  await arc(["archive", WORK_UNIT, "--pr-url", `https://example.test/pull/${String(PULL_REQUEST)}`, "--yes"]);
   await advanceBase({
     cwd: repository, paths: [SHARED_SURFACE], landing: "merge",
     contents: { [SHARED_SURFACE]: sharedSurface({ last: "moved" }) },

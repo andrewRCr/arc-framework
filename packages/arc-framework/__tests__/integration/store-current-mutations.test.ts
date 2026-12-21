@@ -107,7 +107,7 @@ it("refuses spec finalization when the checkout's selected name has been reused"
   expect(checkout).toMatchObject({ status: "resolved", candidate: { reference: f.live.reference } });
   const renamed = await repairCli(f, ["rename", f.name, "renamed"], { store: f.store });
   expect(renamed.exitCode ?? 0, renamed.stdout + renamed.stderr).toBe(0);
-  const archived = await repairCli(f, ["archive", "renamed"], { store: f.store });
+  const archived = await repairCli(f, ["archive", "renamed", "--yes"], { store: f.store });
   expect(archived.exitCode ?? 0, archived.stdout + archived.stderr).toBe(0);
   const replacement = await f.seedMeta(f.name, { state: "Planning", currentWorkflow: "create-spec", design: ["draft-example.md"] });
   const owner = replacement.reference.owner;

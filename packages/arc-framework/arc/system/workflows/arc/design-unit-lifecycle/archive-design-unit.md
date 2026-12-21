@@ -59,6 +59,10 @@ Otherwise, retry the save after repair. Verify the saved value with `arc view me
 is still missing. `--completed` defaults to today (the ship day). Pass it only on the initial archive, when the merge
 landed on an earlier day.
 
+When the unit's record shows no merge, the command changes nothing and names the design units the archive would release.
+Repeat it with `--yes` only when Step 1 confirmed the merge through `merged-at-head`, the merge reported its landing
+link `not-written`, or the unit has no integration PR.
+
 `{dated}` follows `YYYY-q*` (e.g., `2026-q2`); `{NN}` is the next completion-order index in that quarter,
 reset per quarter — both computed by the command. The write is published by the command itself, with nothing to commit
 or push. The command reports the archived meta's path and each cohort document it closed — the final-member signal

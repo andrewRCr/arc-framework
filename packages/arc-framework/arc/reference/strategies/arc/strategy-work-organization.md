@@ -759,9 +759,9 @@ pointer, which keeps the purpose in one place as the design develops.
 ## Archival
 
 `arc archive` records an `Integrating` design unit as `Shipped` and places its records in the store's dated archive.
-The archive operation retains item history and attempts to publish the archived state. The integration workflow
-handles code delivery and physical teardown separately. See [archive-design-unit][archive-design-unit] for the operation
-and its recovery path.
+The archive operation retains item history and attempts to publish the archived state. For a design unit whose record
+shows no merge, the command asks for `--yes` first. The integration workflow handles code delivery and physical teardown
+separately. See [archive-design-unit][archive-design-unit] for the operation and its recovery path.
 
 ### Sweep-as-you-go default
 

@@ -87,7 +87,7 @@ it("archives the last other member while two clashed members keep their cohort o
   const first = await f.seedMeta("first", { cohort: "group" }), second = await f.seedMeta("second", { cohort: "group" });
   const subject = await f.seedMeta("subject", { cohort: "group" });
   const store = createClashDouble(f.store, { slug: "clashed", holders: [first.reference, second.reference] });
-  const result = await repairCli(f, ["archive", "subject"], { store });
+  const result = await repairCli(f, ["archive", "subject", "--yes"], { store });
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
   expect(lifecycleSuccess(await f.store.read({ reference: subject.reference }))).toMatchObject({ placement: { kind: "completed" }, fields: { state: "Shipped" } });
   expect(lifecycleSuccess(await f.store.read({ reference: cohort.reference })).placement).toBeUndefined();

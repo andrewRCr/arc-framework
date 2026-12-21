@@ -96,6 +96,7 @@ import {
 } from "../lib/work-unit/transition-record-store.js";
 import { runReopen } from "../lib/work-unit/verbs/reopen.js";
 import { runArchive } from "../lib/work-unit/verbs/archive.js";
+import { unlandedArchive } from "../lib/work-unit/verbs/archive-landing.js";
 import {
   runBranchTeardown,
   type TeardownContext,
@@ -347,6 +348,7 @@ export const ArchiveCommandInputSchema = z.object({
   slug: z.union([SlugSchema, z.uuid()]).optional(),
   prUrl: z.string().trim().min(1).optional(),
   completed: z.iso.date().optional(),
+  yes: z.boolean().optional(),
 }).strict();
 export const TeardownCommandInputSchema = z.object({
   name: z.union([SlugSchema, z.uuid()]).optional(),
@@ -476,7 +478,7 @@ export const lifecycleCommandInputRegistrations = [
   {
     commandPath: "archive",
     schema: ArchiveCommandInputSchema,
-    schemaFields: { "operand.slug": "slug", "option.pr-url": "prUrl", "option.completed": "completed" },
+    schemaFields: { "operand.slug": "slug", "option.pr-url": "prUrl", "option.completed": "completed", "option.yes": "yes" },
   },
   {
     commandPath: "teardown",
@@ -608,6 +610,15 @@ export const lifecycleCommandInputPolicyDeclarations = [
       acquisition: "protected-confirmation", schemaOwnership: "none", cancellation: "not-applicable",
       automation: { noInput: "require-authority", flags: ["--yes"], acceptedSyntax: [] },
       mutationBoundary: "abandon handler", subprocess: "none",
+    })],
+  },
+  {
+    commandPath: "archive",
+    aliases: [],
+    sites: [declareCliOptionSite("yes", {
+      acquisition: "protected-confirmation", schemaOwnership: "owned", schemaField: "yes", cancellation: "not-applicable",
+      automation: { noInput: "require-authority", flags: ["--yes"], acceptedSyntax: [] },
+      mutationBoundary: "archive without a recorded merge", subprocess: "none",
     })],
   },
 ] satisfies readonly CommandInputDeclaration[];
@@ -1458,6 +1469,8 @@ export interface ArchiveOptions {
   prUrl?: string;
   /** Completion date (`YYYY-MM-DD`) → meta `Completed`; defaults to today. */
   completed?: string;
+  /** archive even though the record shows no merge */
+  yes?: boolean;
 }
 
 /**
@@ -1491,6 +1504,12 @@ export async function handleArchive(
   const target = selected.name;
 
   const { executor } = await buildExecutor(base);
+  const unlanded = input.yes === true || executor.store === undefined || !usesOffBranchState(executor.store) ? null
+    : await unlandedArchive(executor.store, base.cwd, selected);
+  if (unlanded !== null) {
+    refuse(unlanded.reason, undefined, unlanded.remedy);
+    return;
+  }
   const result = await runArchive(
     { executor, fs: { readdir: (path) => readdir(path) }, clock: () => new Date() },
     { ...selected, prUrl: input.prUrl, completed: input.completed },

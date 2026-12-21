@@ -648,8 +648,9 @@ program
   )
   .option("--pr-url <url>", "Integration PR URL → meta `PR URL` (absent writes a placeholder + warns)")
   .option("--completed <date>", "Completion date YYYY-MM-DD → meta `Completed` (defaults to today)")
+  .option("-y, --yes", "Confirm the archive of a design unit with no recorded merge")
   .action(withInteractionContext(
-    {},
+    { yes: "authority" },
     async (context, slug: string | undefined, opts: ArchiveOptions) => {
       await (await import("./handlers/lifecycle.js")).handleArchive(slug, opts, context);
     },

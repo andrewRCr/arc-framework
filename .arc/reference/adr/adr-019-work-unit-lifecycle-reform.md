@@ -333,7 +333,8 @@ a refused or failed merge leaves the work unit `Integrating`, where it can be re
 describes, which dated from archives that were commits in the integration pull request.
 `readStoredLifecycleSummary` in `scripts/integration/lifecycle-record.ts` accepts an `Integrating` work unit before merge,
 and under `with-integration` also one already archived. A `Depends On` edge is satisfied, and the current work-unit
-reconcile removes it, only once the work unit it names is `Shipped`.
+reconcile removes it, only once the work unit it names is `Shipped`. `arc archive` run on a work unit with no recorded
+landing commit refuses without `--yes`, through `unlandedArchive` in `lib/work-unit/verbs/archive-landing.ts`.
 
 ---
 
