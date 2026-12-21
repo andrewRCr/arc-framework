@@ -162,30 +162,12 @@ _Exit criterion:_ The spec's success criteria 8 and 9 hold through `arc review p
   any local pass is prepared, with a remedy naming the two settings that work, instead of reviewing the root Candidate
   while the member stays pending, and without pre-empting a carried reservation or an earlier stop.
 
-- _Approach:_ A new pre-publication refusal code, `delivery-member-local-review`, with its entry in the pre-publication
-  remedy table. It binds to the standard lane's effective `ready / local-prepare` for a private member: after a carried
-  reservation is restored and after the author-review stop that takes precedence, not at composition's first read of the
-  live list. The code passes through the composition refusal's type (`PrePublicationComposition`) and the handler's
-  emitter (`emitFailure` in `handleReviewPrePublication`), which today let only some codes reach the public envelope.
-
-- _Note:_ The remedy is shipped text naming `review.standard_sources` and two settings: `[]`, at any review scope; or a
-  hosted source listed ahead of `delegated-agent`, with the review run whole-target. It also says to prepare the members
-  again after the change. `arc delivery publish` is not changed.
-
-    - Build `test-first` (one behavior at a time):
-        - under the default list, a private member's pre-publication refuses before any local pass is prepared, with
-          the public `error.code` `delivery-member-local-review` and a remedy naming `review.standard_sources` and both
-          settings
-        - with the author review pending, its stop comes first, and the refusal follows once it is settled
-        - with a carried hosted reservation and the default list live, recomposed from a pending boundary, the
-          reservation's route wins and no refusal is raised, the envelope naming the member's target
-        - with a hosted source ahead of `delegated-agent` and whole-target review, the selected member reaches
-          `candidate-publish-ready` with a reservation for that hosted source bound to the delivery plan, in the
-          envelope and in the stored boundary, and the stored reservation keeps the whole list, `delegated-agent`
-          included, which the pass after material fixes selects (`selectMaterialFixReviewSources`)
-        - after the refusal, with `[]` committed, the Candidate settled again and the members prepared again from the
-          changed branch (`deliver-stack.md` § Prepare private delivery candidates), the selected member reaches
-          `candidate-publish-ready` under chunked review, with no reservation
+- _Outcome:_ `handleReviewPrePublication` refuses with `delivery-member-local-review` when the projected envelope
+  selects `ready / local-prepare` for a private member, before anything is saved. The effective policy first exists
+  there, with a carried reservation restored and the author-review stop already ahead of it, so
+  `PrePublicationComposition` needed no new code. The remedy names both settings and preparing the members again.
+  Covered by `prepublication-delivery-review-policy.test.ts`, its last two cases through the real delivery preparation
+  commands.
 
 ## **Phase 5:** What the shipped texts say and the ADR
 
