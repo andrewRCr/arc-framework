@@ -1,7 +1,7 @@
 /** Integration coverage for the installed commit-msg delegation shim. */
 
 import { execFile, spawn } from "node:child_process";
-import { access, chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -59,21 +59,9 @@ async function createFixture(config = "hooks.commit_msg: enabled\n"): Promise<Ho
   return { capturePath, configPath, messagePath, root };
 }
 
-async function installFakeArc(path: string): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, `#!/bin/sh\n${fakeArcBody}`);
-  await chmod(path, 0o755);
-}
-
-async function installArcWithoutCheckVerb(path: string): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, [
-    "#!/bin/sh",
-    "echo \"error: unknown command 'check'\" >&2",
-    "exit 1",
-    "",
-  ].join("\n"));
-  await chmod(path, 0o755);
+async function installFakeArc(directory: string, body = fakeArcBody): Promise<void> {
+  await mkdir(directory, { recursive: true });
+  await writeFakeProgram(directory, "arc", { runtime: "shell", body, basePath: process.env.PATH ?? "" });
 }
 
 async function restrictedHookPath(): Promise<string> {
@@ -116,7 +104,7 @@ afterEach(async () => {
 describe("commit-msg shim gating", () => {
   it("skips disabled validation without resolving the CLI", async () => {
     const fixture = await createFixture("hooks.commit_msg: disabled\n");
-    await installFakeArc(join(fixture.root, "node_modules/.bin/arc"));
+    await installFakeArc(join(fixture.root, "node_modules/.bin"));
 
     const result = await runHook(fixture, { exitCode: 1 });
 
@@ -131,7 +119,7 @@ describe("commit-msg shim gating", () => {
     await execFileAsync("git", ["-C", fixture.root, "commit", "--allow-empty", "-m", "initial"]);
     const { stdout } = await execFileAsync("git", ["-C", fixture.root, "rev-parse", "HEAD"]);
     await writeFile(join(fixture.root, ".git/MERGE_HEAD"), stdout);
-    await installFakeArc(join(fixture.root, "node_modules/.bin/arc"));
+    await installFakeArc(join(fixture.root, "node_modules/.bin"));
 
     const result = await runHook(fixture, { exitCode: 1 });
 
@@ -143,7 +131,7 @@ describe("commit-msg shim gating", () => {
 describe("commit-msg shim CLI resolution", () => {
   it("prefers the repository-local CLI", async () => {
     const fixture = await createFixture();
-    await installFakeArc(join(fixture.root, "node_modules/.bin/arc"));
+    await installFakeArc(join(fixture.root, "node_modules/.bin"));
 
     const result = await runHook(fixture);
 
@@ -172,7 +160,7 @@ describe("commit-msg shim CLI resolution", () => {
 
   it.each([0, 1, 2])("forwards delegated exit code %i", async (exitCode) => {
     const fixture = await createFixture();
-    await installFakeArc(join(fixture.root, "node_modules/.bin/arc"));
+    await installFakeArc(join(fixture.root, "node_modules/.bin"));
 
     const result = await runHook(fixture, { exitCode });
 
@@ -181,7 +169,7 @@ describe("commit-msg shim CLI resolution", () => {
 
   it("forwards the unknown-command failure from a CLI without the check verb", async () => {
     const fixture = await createFixture();
-    await installArcWithoutCheckVerb(join(fixture.root, "node_modules/.bin/arc"));
+    await installFakeArc(join(fixture.root, "node_modules/.bin"), "echo \"error: unknown command 'check'\" >&2\nexit 1\n");
 
     const result = await runHook(fixture);
 

@@ -6,6 +6,7 @@ import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
 import { execa } from "execa";
 import { afterEach, expect, it } from "vitest";
+import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
 import { restrictedGitPath } from "../helpers/restricted-git-path.js";
 
 const execute = promisify(execFile);
@@ -50,7 +51,7 @@ it("starts each linked program with only the returned directory on PATH", async 
   };
   const failures: Record<string, string> = {};
   for (const [name, args] of Object.entries(invocations)) {
-    const result = await execa(name, args, {
+    const result = await execaWithTimeLimit(name, args, {
       cwd: root, env: { ...process.env, PATH: bin }, stdin: "ignore", reject: false, timeout: 10_000,
     });
     if (result.exitCode !== 0) {
@@ -75,7 +76,7 @@ it("pushes to a local repository with only the returned directory on PATH", asyn
   await execa("git", ["add", "file.txt"], { cwd: work, env });
   await execa("git", ["commit", "-m", "first"], { cwd: work, env });
 
-  const push = await execa("git", ["push", origin, "main"], { cwd: work, env, reject: false, timeout: 10_000 });
+  const push = await execaWithTimeLimit("git", ["push", origin, "main"], { cwd: work, env, reject: false, timeout: 10_000 });
 
   expect(push.exitCode, push.stderr).toBe(0);
 });
