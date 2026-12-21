@@ -86,32 +86,11 @@ _Mode:_ `layer` through Phase 3 — closes on the off value settled across every
   so `arc review resolve` and pre-publication's composition settle the lane instead of failing the list check, while an
   attempt after a non-fall-through outcome is still refused.
 
-- _Approach:_ Only the checks against the list give way to an empty list: in `ReviewPolicyRequestSchema`'s refinement,
-  `validateConfiguredAttempts`'s order-and-membership check and the standard force check's two refusals, of a forced
-  source the list does not name and of one preceding recorded progress; and the evidence binder's corrected-request
-  suggestion (`correctedTerminalRequest`) must not fail an empty list either.
-  `validateConfiguredAttempts`'s other two checks, no attempt after a non-fall-through outcome and the source's
-  eligibility for its lane, scope and target, still run, as do the policy's other refinements and the evidence check
-  in `bindReviewPolicyEvidence`.
-
-- _Note:_ `resolveReviewPolicy`'s empty-list branch stays as the base branch has it when this task starts, its order
-  against an Owner-accepted stop included: where the base honors an accepted stop on an empty list, that stays.
-
-- **Additional Context:** `notes-local-review-default.md` § Test inventory from the spec review
-
-    - Build `test-first` (one behavior at a time):
-        - an Errand's `arc review resolve` with a recorded attempt that passes the evidence check returns `no-op`
-        - an Errand's `arc review resolve` whose caller keeps the Owner's forced source returns `no-op`
-        - a request with an attempt after a non-fall-through outcome is still refused with review off
-        - a findings result with no approved dispositions keeps today's refusal on the Errand route
-        - a design unit's direct `arc review resolve` carrying a forced standard source while it holds a stored hosted
-          reservation returns `no-op`
-        - a design unit that retains a local attempt reaches `candidate-publish-ready` from `arc review
-          pre-publication`, with no reservation
-        - a design unit holding a stored hosted reservation, recomposed from a pending boundary, gets an envelope whose
-          reservation keeps its sources in order
-        - a stored publish-ready boundary replays without composing: `target: null` on the replay, and the resolved
-          target when the same design unit recomposes
+- _Outcome:_ The order-and-membership check in `validateConfiguredAttempts` and the standard force check's two refusals
+  give way when the source list is empty; the non-fall-through, eligibility and evidence checks still run.
+  `correctedTerminalRequest` takes the attempts' own order as the source order there, so its suggestion keeps every
+  fallback attempt. Covered through the commands by `review-resolve-empty-sources.test.ts` and
+  `pre-publication-empty-sources.test.ts`.
 
 ### `[ ]` **2.2 Local prepare refuses a fresh admission with review off — D3**
 
