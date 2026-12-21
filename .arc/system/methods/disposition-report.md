@@ -51,9 +51,11 @@ releases:          # the steps approval releases, in order; never the next round
 
 `arc review report --schema` prints the exact fields, and a refusal names each one to correct. The command counts this
 look's findings, labels and orders them, names the looks a fix leaves open, and writes the approval question. It shows
-the Markdown in your text as written: use code spans and short lists where they help, and leave out headings, divider
-lines, code blocks, and HTML. Start the recommendation, the trend's rationale, and each open question with a sentence,
-since each follows other words on its line. A look that found nothing has no set, so it gets no report.
+the Markdown in your text as written: use code spans and short lists where they help. It refuses headings, divider
+lines, fenced code blocks, and lines that start an HTML comment or a `pre`, `script`, `style`, or `textarea` block. That
+catches likely slips, not everything that can hide the rest of a report, so leave out other HTML yourself. Start the
+recommendation, the trend's rationale, and each open question with a sentence, since each follows other words on its
+line. A look that found nothing has no set, so it gets no report.
 
 Both commands return `dispositionReportText`. Show it whole, as `showReportWhole` says, unless a configured override of
 this method replaces or extends the presentation. What follows is the shape they render and what each field says. An

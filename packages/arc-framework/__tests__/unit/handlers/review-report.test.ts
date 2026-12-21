@@ -193,7 +193,7 @@ Approve: 2 fixes, 1 reject?`);
     "refuses %j, which can hide the findings after it", async issue => {
       const { envelope, exitCode } = await run(request({ findings: [verified("F1", { issue })] }));
       expect(exitCode).toBe(1);
-      expect(envelope.error).toMatchObject({ code: "invalid-input", message: expect.stringContaining("use a code span, or name the file and line") });
+      expect(envelope.error).toMatchObject({ code: "invalid-input", message: expect.stringContaining("leave out fenced code blocks, and lines that start an HTML comment") });
     });
 
   it("says what to do instead of a report, and nothing else, when a later look found nothing", async () => {

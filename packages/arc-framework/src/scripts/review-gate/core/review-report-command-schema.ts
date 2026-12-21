@@ -13,10 +13,10 @@ function keepsReportShape(value: string): boolean {
 }
 
 /**
- * whether text can't hide what follows it. a fenced block or one of these HTML openers, closed wrongly, takes in every
- * later finding, and telling a good close from a bad one needs a Markdown parser.
+ * whether text avoids the openers likeliest to hide every later finding when closed wrongly. this catches slips in a
+ * session's own text and does not prove that the rest of the report shows, which would take a Markdown parser.
  */
-function hidesNothing(value: string): boolean {
+function opensNoHidingBlock(value: string): boolean {
   return !/^(?:[ \t>]|[-*+][ \t]|\d{1,9}[.)][ \t])*(?:`{3}|~{3}|<(?:[!?]|(?:pre|script|style|textarea)\b))/imu.test(value);
 }
 
@@ -26,7 +26,8 @@ const ONE_LINE = "keep this to one line";
 /** Markdown the report shows as written */
 const ReportTextSchema = z.string().trim().min(1)
   .refine(keepsReportShape, "leave out headings and divider lines, which would read as the report's own structure")
-  .refine(hidesNothing, "leave out code blocks and HTML, which can hide what follows; use a code span, or name the file and line");
+  .refine(opensNoHidingBlock, "leave out fenced code blocks, and lines that start an HTML comment or a pre, script, style or textarea "
+    + "block, which can hide what follows; use a code span, or name the file and line");
 /** Markdown that follows other words on its line, where an opening block would not read as one */
 const ReportSentenceSchema = ReportTextSchema.refine(value => !startsWithBlock(value),
   "start with a sentence, since this follows other words on its line; a list, quote or table can come after it");
