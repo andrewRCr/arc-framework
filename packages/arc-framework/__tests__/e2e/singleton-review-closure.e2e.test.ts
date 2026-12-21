@@ -29,8 +29,9 @@ const slug = "reviewed-unit";
 const branch = `feat/${slug}`;
 const repository = "owner/repo";
 const pull = 42;
-const testTimeout = 120_000;
-const adoptionTimeout = 240_000;
+// hosted Windows runs these about six times slower than Linux, whose slowest case takes 25 s
+const testTimeout = 360_000;
+const adoptionTimeout = 480_000;
 const reviewedPath = "src/reviewed.ts";
 
 async function singleton(options: { adopt?: boolean; seed?: boolean; incremental?: boolean; watch?: boolean; binary?: boolean } = {}) {

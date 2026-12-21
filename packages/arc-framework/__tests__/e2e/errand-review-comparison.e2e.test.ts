@@ -35,7 +35,8 @@ const repositoryId = "123e4567-e89b-42d3-a456-426614174099";
 const repository = "owner/repo";
 const pullRequest = 42;
 const timestamp = "2026-10-19T12:00:00Z";
-const testTimeout = 60_000;
+// hosted Windows runs these about six times slower than Linux, whose slowest case takes 8 s
+const testTimeout = 180_000;
 const standardReview = { obligation: "required", reasons: ["sensitive-change-set"], count: 1, retrigger: "full-final",
   rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest };
 

@@ -22,8 +22,9 @@ import { seedStore } from "../helpers/store/seed-store.js";
 import { runArc, runArcWithStdin } from "./helpers.js";
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 
-const scenarioTimeout = 120_000;
-const adoptionTimeout = 180_000;
+// hosted Windows runs these about six times slower than Linux, whose slowest case takes 16 s
+const scenarioTimeout = 300_000;
+const adoptionTimeout = 360_000;
 const reviewedPath = "change.ts";
 const reviewRequest = { ...localPrepareRequest(), routingFacts: { ...localPrepareRequest().routingFacts, reviewRisk: "sensitive" } };
 const standardReview = { obligation: "required", reasons: ["sensitive-change-set"], count: 1, retrigger: "full-final",
