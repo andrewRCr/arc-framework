@@ -129,32 +129,11 @@ unit's pre-publication nor an Errand's resolve.
   where a stop observes the review it fails closed with its recovery, and cancelling the pending pass frees the
   subject.
 
-- _Context:_ These are guard tests of behavior the change keeps; each should pass once Phase 2 lands. A case that fails
-  is a finding about the change, not a test to adjust.
-
-- **Additional Context:** `notes-local-review-default.md` § Test inventory from the spec review
-
-    - The off value's main recovery, end to end: a pass prepared under `[delegated-agent]`, the list then set to `[]`,
-      and the pass cancelled with `arc review local cancel`; the design unit's `arc review pre-publication`, its
-      Candidate verified again after the change, then reaches `candidate-publish-ready` with no reservation, and an
-      Errand's `arc review resolve` returns `no-op`.
-    - With a pending lane review, pre-publication keeps today's stop. With a pending findings response it keeps today's
-      stop too, through the response's approval and until the response is performed; the same call then settles the
-      lane, the list still `[]`.
-    - The two routes that leave a pass under way at its own head once the list reads `[]`, each changing the config
-      read without moving the target and asserting the same head, target and operation ID across the change:
-        - a pass admitted on a failed config read, while the file says `[]`;
-        - a pass admitted under today's `[]` fallback before the upgrade; once the CLI's version has changed, attest
-          accepts it only after a replay.
-    - Each such pass stops a design unit's pre-publication while pending, and can still be run and attested, or
-      cancelled; an Errand's lane no longer waits on it, its resolve returning `no-op` and its status reading
-      `settled`.
-    - The ordinary route, the list emptied by a commit on the subject's branch, moves the head: attest of the earlier
-      pass returns `stale-target`, and `arc review local cancel` still ends it.
-    - With `arc-config.yml` unreadable, the catalog default applies: resolve asks for a local pass, and neither resolve
-      nor prepare reports the read's warning.
-    - Not tested, stated limits: a pending pass in another clone of the same design unit, and a pass admitted after
-      `arc publish` released its lane lock and before a resumed `integrate-design-unit` opens the pull request.
+- _Outcome:_ `review-under-way-empty-sources.test.ts` guards each listed stop through the public commands, and every
+  guard was shown to fail when the behavior it protects is broken. No guard failed on the finished source, so none is
+  a finding. Both same-head routes, a failed config read and the older `[]` fallback, are admitted through the real
+  command before the list changes. The two stated limits stay untested. The suites for local prepare and Errand status
+  with review off now share its fixtures.
 
 ## **Phase 4:** The refusals the local default reaches
 
