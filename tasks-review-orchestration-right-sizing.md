@@ -664,58 +664,30 @@ with the CLI carrying every step between asks.
   read goes to a local source that can run, else a complete hosted pass where the vehicle has a pull request and its
   request is admitted, else only an accepted stop; and a review under way when the source list is emptied holds.
 
-- _Note:_ Phase 5 is built in the order 5.1, 5.3, 5.4, 5.5 with 5.R, then 5.2, whose ask shows what the others produce.
-  Until then a bullet that names an ask is built and tested as the fact its command returns or stores, and Task 5.2
-  shows it. `notes-review-orchestration-right-sizing.md` § Phase 5's entry re-check has the findings settled here.
-
-- _Note:_ Holds a proposed answer to check against the code before building on it:
-  `notes-review-orchestration-right-sizing.md` § Proposed answers.
-
     - `[ ]` **5.1.a Where the code pass runs**
-        - Build `test-first` (one behavior at a time):
-            - the criteria read runs by default and is not an offer; it is skipped only where the project turns it
-              off or no fresh reader can run, and the ask then says the walk was the only verification
-            - code review off: no code pass, and the ask says so
-            - only hosted sources, a hosted source selected first, or a local source that cannot run beside a hosted
-              one: the code pass runs on the pull request after publication with its own ask
-            - a routed review that cannot run at all has an accepted stop at zero passes as its only exit
-            - a hosted reader is given the pull request alone, and the ask says whether its diff held the design
-              copy, read from the diff
-            - a chunked pass does not fall to a hosted source by itself
-            - a host that cannot be reached once the repository is known blocks a local review; a failure while the
-              repository is being found gives a local-only target with no pull request, as today
-        - Until `review-activity-contracts` ships its setting, the criteria read runs wherever a reader can.
-        - From Task 2.4, built with the shared ask:
-            - a criteria read's record is written at the look's dispositions ask, a clean criteria read sharing it with
-              the code pass's findings, or where nothing is left to decide at the publication ask; the ask that writes
-              it is where the read ends, and the act the ask approves needs the record
-            - a read that returned and is unrecorded is unfinished: a session resuming before the ask runs it again,
-              and a commit before its ask does not retire it
+        - Most of it stood from Tasks 2.3 to 3.4: the criteria read by default with its skip and the walk named as the
+          only check, code review off, a hosted first pass on the pull request, a routed review with no reader held for
+          an accepted stop, and an unrecorded criteria read kept open. Added: a hosted look's await and replay say
+          whether its admitted comparison held the design copy (`reviewCopyInDiff`: held, not held, could not be read);
+          a chunked pass that cannot run names its exits (`chunkedCodeRead`) instead of falling to a hosted source; host
+          discovery pinned at the local target.
 
     - `[ ]` **5.1.b Which reader performs each read**
-        - Build `test-first` (one behavior at a time):
-            - a criteria finding's fix is read by the criteria reader bounded to it, whatever the comparison finds,
-              with code review off too
-            - a code fix's read and a read of a difference go to a local source that can run, whatever ran the first
-              pass
-            - otherwise, where the vehicle has a pull request, a complete hosted pass counted against the ceiling
-              (`selectDeltaReviewSources`, `hosted-incremental-unsupported`), where its request is admitted
-            - otherwise the only exit is an accepted stop
-            - the first source reservation and a later read's source are chosen apart: where a local range read
-              cannot run, the read is an explicit complete hosted pass admitted through Task 2.5, never a chunked pass
-              turned whole by itself, and a source safely unavailable is told from a recorded attempt that needs action
-            - a hosted request refused at admission and one refused at completion are tested apart
-            - a criteria fix whose reader can no longer run after its approval: the launch at the head holding the fix
-              witnesses that it was made, and the ask says it had no read
+        - One rule picks every later read's reader on a singleton and a full Errand (`selectLaterReviewSource`): a local
+          source that can run, else a whole-target complete hosted pass where there is a pull request, else only an
+          accepted stop. It ignores which source ran first and the list's order, and the session states a local reader
+          that cannot run (`--local-code-reader-unavailable`, as at a launch). Resolve, local prepare, the lane read,
+          status, closure, hosted admission (re-checked under its lock) and the Errand conflict review all use it; the
+          refusals for a missing local source stay on stack paths only.
 
     - `[ ]` **5.1.c A review under way when the source list is emptied**
-        - Build `test-first` (one behavior at a time):
-            - closure reads every look the launches name for the change (Task 3.1.a), not the list as it stands,
-              before publication and the merge
-            - a pending look, or one whose findings have no performed response, keeps an Errand's publication and
-              merge closed as it keeps a design unit's
-            - an Errand's status tells a look open at the exact head from review merely owed, and its route stops on
-              the first where `run-errand` completed the lane on a `no-op` resolution
+        - Closure and both Errand acts already read launches, not the list. Added: an Errand's status reports a look open
+          at the exact head (`routedObligation.openLook`: pending, undisposed or unperformed) apart from review owed, and
+          stops there instead of running review.
+
+- _Outcome:_ Each fact Task 5.2 will show is a typed member of the command that returns it, listed in
+  `notes-review-orchestration-right-sizing.md` § Task 5.1 as built. `validateConfiguredAttempts` and the empty-list
+  branch are untouched, so `local-review-default` needs no word.
 
 ### `[ ]` **5.2 One ask per look — D2.5**
 
