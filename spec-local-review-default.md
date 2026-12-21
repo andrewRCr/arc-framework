@@ -92,7 +92,8 @@ change, so with an empty list it returns `no-op` for a reserved design unit too;
 - **The policy.** With an empty list, `resolveReviewPolicy` resolves the standard lane `no-op` before it checks the
   request against the list: neither recorded attempts (`validateConfiguredAttempts`) nor a forced source fail it. That
   settles `arc review resolve` for an Errand, including one whose caller keeps the Owner's forced source, and
-  pre-publication's composition for a design unit, with or without recorded attempts.
+  pre-publication's composition for a design unit, with or without recorded attempts. How that `no-op` ranks against an
+  Owner-accepted stop is not changed here; no pass is owed either way.
 - **Local prepare.** `arc review local prepare` refuses a fresh admission. Its remedy names `review.standard_sources`:
   standard review is off, and adding `delegated-agent` turns local review on. The remedy is text in the refusal's
   message and hands back no command, since whether review runs is the project's choice; the review step
