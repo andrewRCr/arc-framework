@@ -1,7 +1,8 @@
 ---
 name: assess-draft-readiness
 description: Evaluate whether a planning draft is formalization-ready against one shared four-criterion bar.
-override-active: false
+override-active: true
+override-mode: extend
 ---
 
 # Method: assess-draft-readiness
@@ -18,7 +19,13 @@ override-active: false
 
 ## assess-draft-readiness.override
 
-[No override configured]
+**A fifth criterion, for this project: the cost of added work is stated.** Ask of every design whether it adds work
+anywhere `DEV-RULES.PROJECT` § Engineering Standards, Cost at scale, covers. Where it does, the draft, or the
+determinacy confirmation when there is no draft, says what makes that work grow and what bounds it, and how a one-time
+step will be shown to do nothing on a later run. Otherwise it needs no statement.
+
+- A missing statement is a `needs-detail` gap.
+- Growth with finished units and no bound is a `needs-design` gap.
 
 ## assess-draft-readiness.default
 
