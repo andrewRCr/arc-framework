@@ -156,7 +156,7 @@ _Exit criterion:_ The spec's success criteria 8 and 9 hold through `arc review p
   replay both return it; the lane read keeps its own code and carries the detail. Covered by
   `review-local-prepare-change-request.test.ts`.
 
-### `[ ]` **4.2 Pre-publication refuses a private delivery member bound for local review — D4**
+### `[x]` **4.2 Pre-publication refuses a private delivery member bound for local review — D4**
 
 - _Goal:_ A design unit whose selected target is a private delivery member stops at `arc review pre-publication` before
   any local pass is prepared, with a remedy naming the two settings that work, instead of reviewing the root Candidate
