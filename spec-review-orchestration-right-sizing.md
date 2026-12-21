@@ -1234,17 +1234,18 @@ exact-head fact within a lock scope and between fetches; and a new read of it ac
 Stored review records stay as they are. Outcomes, evidence and decisions belong to the work item and archive with it,
 and the store refuses to remove a planning pass. They cost nothing there and block no other unit.
 
-The in-flight state in the Git common directory gets a terminal owner. Its operation, evidence, outcome, source and
-in-flight records for a unit are removed at `arc teardown` for a design unit and at `arc errand close` or `abandon` for
-an Errand. Nothing removes them today, and landed residue once blocked an unrelated unit because integration parsed the
-whole directory before scoping by lineage. A review source that another live owner's unfinished review still holds
-stays, as the sweep decides today (`createNativeLocalSourceSweepRecords`). The same step removes the in-flight records
-of every owner the store shows as archived, so what units left behind before this lands goes at the first teardown or
-close after it, and so does what a crash skipped. Archived is not landed: under `archive.cadence: with-integration` a
-unit is archived before its merge, and the merge can still call for a read (D1.7). So a record of another owner's look
-still pending is never taken, nor a record of a live unit or of an owner the store cannot read, and a record that a
-pinned source still depends on is left to the sweep. A terminal act first ends its own unit's pending looks, as a cancel
-ends a local one (D2.8), and any local operation it published and never admitted (D1.2), then removes their records. On
+The in-flight state in the Git common directory gets a terminal owner. A unit's in-flight records, and the review
+sources only they name, are removed at `arc teardown` for a design unit and at `arc errand close` or `abandon` for an
+Errand. Records in the formats unused since the store cutover name no exact owner, so no terminal act removes them (A5).
+Nothing removes them today, and landed residue once blocked an unrelated unit because integration parsed the whole
+directory before scoping by lineage. A review source that another live owner's unfinished review still holds stays, as
+the sweep decides today (`createNativeLocalSourceSweepRecords`). The same step removes the in-flight records of every
+owner the store shows as archived, so what units left behind before this lands goes at the first teardown or close after
+it, and so does what a crash skipped. Archived is not landed: under `archive.cadence: with-integration` a unit is
+archived before its merge, and the merge can still call for a read (D1.7). So a record of another owner's look still
+pending is never taken, nor a record of a live unit or of an owner the store cannot read, and a record that a pinned
+source still depends on is left to the sweep. A terminal act first ends its own unit's pending looks, as a cancel ends a
+local one (D2.8), and any local operation it published and never admitted (D1.2), then removes their records. On
 2026-12-10 one clone held 243 in-flight records from 96 owners, 94 of them archived. Removal is best effort: a crash
 before it, or a teardown in another clone, leaves the state where it was. Keeping retained records out of another unit's
 read is `review-operation-state-isolation`'s.
@@ -2238,5 +2239,7 @@ through its amendment route.
   _Supersedes:_ D1.16, a unit mid-review; Rollout. _Trigger:_ 4.2.b door. _Work:_ none. _Revalidated:_ pending → 7.6.
 - **A4** — 2026-12-18 — design: an older build names the CLI update for a new boundary, not a new decision or evidence.
   _Supersedes:_ D1.16, the older checkout's remedy. _Trigger:_ 4.2.c door. _Work:_ none. _Revalidated:_ pending → 7.6.
+- **A5** — 2026-12-18 — design: a terminal act removes in-flight state only, not formats unused since the store cutover.
+  _Supersedes:_ D1.18, the kinds it removes. _Trigger:_ 4.4 door. _Work:_ none. _Revalidated:_ pending → 7.6.
 
 ---
