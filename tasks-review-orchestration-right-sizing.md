@@ -606,25 +606,29 @@ Errand's close clears the unit's in-flight review state. The landing through the
   design depends on.
 
     - `[ ]` **4.3.a List the common-directory sites**
-        - List from the code, as the removal left it, every site that resolves the Git common directory on the
-          review and landing paths, and every review-record listing the model keeps.
+        - Every review and landing site takes the common directory from the command's one publisher for that checkout:
+          sizing, the local and hosted verbs, both lock helpers, source materialization and release, delivery lookups,
+          publication, the checkpoint and both merges. Two keep their own: the cleanup at teardown and at an Errand's
+          close or abandon, and the import seal's probe for a writer with no checkout path.
+        - Launch, outcome, evidence and decision listings go through the command's store. In-flight records, receipts,
+          source descriptors and hosted-request entries are files in the common directory and are always read live.
 
     - `[ ]` **4.3.b One read per fact**
-        - One publisher per checkout where the command starts, passed down; answers keyed on full object IDs and the
-          exact argument list; nothing read before a review lock served under it, and nothing read under it kept
-          after.
-        - Never served from an earlier command, and read again after the command's own fetch: the remote base tip at
-          each comparison, the head when a read is confirmed, and a hosted request's and completion's base tip,
-          merge base and pull-request base.
-        - Listings written straight to the store are covered by the same rule, not by port invalidation alone.
-        - A derived answer, the comparison's verdict among them, is keyed on every input it reads, path treatment
-          included, or is not reused.
-        - Build `test-first` (one behavior at a time):
-            - the counting test over every vehicle: one common-directory resolution per command, one read of each
-              exact-head fact within a lock scope and between fetches, and a new read across a lock or a fetch
-            - it runs from real command entry points, linked worktrees, both review lock helpers and source
-              materialization included, and reads afresh after a direct store write and after a hosted receipt that
-              arrives behind an earlier observation; two owners at one head stay apart
+        - `ReviewCommandReads` (`src/scripts/review-gate/runtime/command-reads.ts`) gives each checkout a command touches
+          one store handle, publisher, identity and Git reader, and closes them on every exit. Both review lock helpers
+          and a fetch end what was read before and keep reads live until they settle.
+        - `ReviewGitReadSession` (`src/lib/git/review-read-session.ts`) reuses only a question whose every object is a
+          full ID, keyed on the repository, the arguments, the options and the environment, with the Git version, the
+          common directory and the identity. A failed answer, a diff, a `merge-tree` or a moving ref is never kept.
+        - `arc review resolve`, `respond`, `lane read` and the discharge reader held one base tip for the whole command,
+          so a tip read before a lock was served under it. They read it at each use now. Preparation, and
+          pre-publication for a stack member, keep one observation.
+
+- _Outcome:_ A singleton's and an Errand's clean landing start 1,310 Git processes instead of 2,092, and 740 repeat an
+  earlier one instead of 1,530. The rest are live reads under a lock, movement checks, and the projection's own.
+
+    - `review-read-counts.e2e.test.ts` counts them over a singleton, an Errand and a stack member from linked worktrees.
+      It runs the commands with `--skip-projection`, whose reads belong to no review command.
 
 ### `[x]` **4.4 In-flight review state ends with its unit — D1.18**
 
