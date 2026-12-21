@@ -4,6 +4,7 @@ import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import type { Store } from "../../src/lib/store/contract.js";
 import type { StoreRecord } from "../../src/lib/store/read.js";
 import { mergeLifecycleLinks, recordPut } from "../../src/lib/store/lifecycle-write.js";
+import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { repairCli, repairCliFixture } from "../helpers/repair-cli.js";
 import { createDecomposeHarness } from "../helpers/store/decompose-harness.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
@@ -74,8 +75,10 @@ it("leaves a work unit the archive refuses to that refusal", async () => {
   expect(refused.output).not.toContain("No merge is recorded");
 }, 60_000);
 
-it.each(["read", "list"] as const)("archives nothing without --yes, whichever %s fails once and would then succeed", async (operation) => {
+it.each(["read", "list", "lookup"] as const)("archives nothing without --yes, whichever %s fails once and would then succeed", async (operation) => {
   const f = await fixture(), before = await f.read();
+  await f.seedStub("elsewhere");
+  await f.seedMeta("unrelated", { dependsOn: ["elsewhere"] });
   const failingAt = (position: number) => {
     let calls = 0;
     const store = Object.create(f.store) as Store;
@@ -92,7 +95,31 @@ it.each(["read", "list"] as const)("archives nothing without --yes, whichever %s
   for (let position = 1; position <= whole.calls(); position++) {
     const held = await f.archiveFrom(failingAt(position).store);
     expect(held.exitCode, `${operation} ${String(position)}: ${held.output}`).toBe(1);
+    expect(held.output, `${operation} ${String(position)}`).toMatch(/The state refs are locked\.|No merge is recorded/u);
     expect(await f.read(), `${operation} ${String(position)}`).toEqual(before);
+  }
+}, 60_000);
+
+it("never ships a work unit that another command starts while the archive runs", async () => {
+  const startedBefore = async (position: number) => {
+    const f = await fixture("Planning");
+    let calls = 0;
+    const store = Object.create(f.store) as Store;
+    store.read = async (input) => {
+      if (++calls === position) lifecycleSuccess(await f.store.write({ ...recordPut(f.unit, {
+        content: makeMetaFixture("example", { state: "Active", currentWorkflow: workflows.Active }) }),
+      provenance: { verb: "start", lifecycleAction: "start" } }));
+      return f.store.read(input);
+    };
+    return { calls: () => calls, result: await f.archiveFrom(store), unit: await f.read() };
+  };
+  const whole = await startedBefore(0);
+  expect(whole.calls(), "The archive must read the record").toBeGreaterThan(0);
+
+  for (let position = 1; position <= whole.calls(); position++) {
+    const { result, unit } = await startedBefore(position);
+    expect(result.exitCode, `read ${String(position)}: ${result.output}`).toBe(1);
+    expect(unit, `read ${String(position)}`).toMatchObject({ placement: { kind: "active" }, fields: { state: "Active" } });
   }
 }, 60_000);
 

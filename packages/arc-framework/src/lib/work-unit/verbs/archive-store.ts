@@ -29,6 +29,7 @@ import { observeOpenCohorts, observeCohortHoldings, describeCohortHoldings, coho
 import { consumePull, pullOutcomeNotices, renderExplained } from "../../store/pull-consumption.js";
 import { memberCohortReadRefusal } from "../../store/cohort-membership-refusal.js";
 import type { ArchiveContext, ArchiveParams, ArchiveResult } from "./archive.js";
+import { unlandedArchive } from "./archive-landing.js";
 
 const EDIT_PR_URL = "arc edit <path>";
 const SAVE_PR_URL = "run `arc save`";
@@ -51,14 +52,11 @@ export async function runStoreArchive(ctx: ArchiveContext & { executor: ArchiveC
     return settleStoredArchive(ctx.executor.cwd, store, primary, completedOutcome(), meta.prUrl);
   }
   const date = ctx.clock(), quarter = ArchiveQuarterSchema.parse(`${date.getFullYear()}-q${Math.floor(date.getMonth() / 3) + 1}`);
-  const view = await readLifecycleView(ctx.executor.cwd, store);
-  if (view.status === "refused") return { status: "rejected", reason: view.refusal.condition, refusal: view.refusal };
-  try { requireCompleteInventory(store, view.result.listing); }
-  catch (error) { return { status: "rejected", reason: String(error) }; }
-  if (!view.result.entries.some(entry => sameReference(entry.reference, primary.reference))) {
-    return { status: "rejected", reason: "The archive subject is absent from complete lifecycle inventory." };
-  }
-  const prospective = archiveMemberCandidates(view.result.entries, primary.reference);
+  const inventory = await readArchiveInventory(ctx.executor.cwd, store, primary);
+  if (inventory.status === "rejected") return inventory;
+  const unlanded = params.confirmLanding === true ? await unlandedArchive(store, primary, meta.state, inventory.entries) : null;
+  if (unlanded !== null) return { status: "rejected", ...unlanded };
+  const prospective = archiveMemberCandidates(inventory.entries, primary.reference);
   const cohorts = await prepareArchiveCohorts(store, primary, prospective, quarter);
   if (cohorts.status === "rejected") return cohorts;
   const { writes } = cohorts;
@@ -74,6 +72,19 @@ export async function runStoreArchive(ctx: ArchiveContext & { executor: ArchiveC
     ...("refusal" in outcome && outcome.refusal !== undefined ? { refusal: outcome.refusal } : {}),
     ...("remedy" in outcome && outcome.remedy !== undefined ? { remedy: outcome.remedy } : {}) };
   return settleStoredArchive(ctx.executor.cwd, store, primary, outcome, facts.prUrl);
+}
+
+/** the complete inventory an archive writes from, with its subject in it */
+async function readArchiveInventory(checkoutRoot: string, store: Store, primary: StoreRecord): Promise<
+  { status: "ready"; entries: readonly LifecycleEntry[] } | Extract<ArchiveResult, { status: "rejected" }>> {
+  const view = await readLifecycleView(checkoutRoot, store);
+  if (view.status === "refused") return { status: "rejected", reason: view.refusal.condition, refusal: view.refusal };
+  try { requireCompleteInventory(store, view.result.listing); }
+  catch (error) { return { status: "rejected", reason: String(error) }; }
+  if (!view.result.entries.some(entry => sameReference(entry.reference, primary.reference))) {
+    return { status: "rejected", reason: "The archive subject is absent from complete lifecycle inventory." };
+  }
+  return { status: "ready", entries: view.result.entries };
 }
 
 // Settlement notices become archive warnings or accompany a rejection after the archive persisted.

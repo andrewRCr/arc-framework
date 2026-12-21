@@ -96,7 +96,6 @@ import {
 } from "../lib/work-unit/transition-record-store.js";
 import { runReopen } from "../lib/work-unit/verbs/reopen.js";
 import { runArchive } from "../lib/work-unit/verbs/archive.js";
-import { unlandedArchive } from "../lib/work-unit/verbs/archive-landing.js";
 import {
   runBranchTeardown,
   type TeardownContext,
@@ -1501,15 +1500,9 @@ export async function handleArchive(
   const target = selected.name;
 
   const { executor } = await buildExecutor(base);
-  const unlanded = input.yes === true || executor.store === undefined || !usesOffBranchState(executor.store) ? null
-    : await unlandedArchive(executor.store, base.cwd, selected);
-  if (unlanded !== null) {
-    refuse(unlanded.reason, unlanded.refusal, unlanded.remedy);
-    return;
-  }
   const result = await runArchive(
     { executor, fs: { readdir: (path) => readdir(path) }, clock: () => new Date() },
-    { ...selected, prUrl: input.prUrl, completed: input.completed },
+    { ...selected, prUrl: input.prUrl, completed: input.completed, confirmLanding: input.yes !== true },
   );
   if (result.status === "rejected") {
     if (result.remedy !== undefined) refuseWithRemedy(result.reason, result.remedy);
