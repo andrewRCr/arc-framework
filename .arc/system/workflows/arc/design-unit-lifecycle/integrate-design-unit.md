@@ -71,8 +71,11 @@ this entry dispatch on the `shipped` tail, which has already crossed initial pub
 
 Set `{branch}` to the `context.branch` that `arc locus --json` reports on the row whose subject is this design unit;
 activation can keep a linked branch whose name is not `{type}/{name}`. When no row holds the unit or its branch is null,
-stop and report that the unit's branch link is missing, and never construct the name. Resolve the branch head, then
-invoke `arc review change-request resolve --head-ref {branch} --head-sha {head-sha}`. Follow its typed state:
+stop and report that the unit's branch link is missing, and never construct the name. Resolve the branch head. The
+exception is a `shipped` unit whose merge is recorded, which has no branch there: take `{branch}` and `{head-sha}` from
+the `PR URL` that `arc view meta --for {name}` shows, with `gh pr view {pr-url} --json headRefName,headRefOid`, and stop
+only when that URL is missing too. Then invoke `arc review change-request resolve --head-ref {branch} --head-sha
+{head-sha}`. Follow its typed state:
 
 | Resolver and change-request state              | Demonstrably already ran     | Resume at                                                      |
 | ---------------------------------------------- | ---------------------------- | -------------------------------------------------------------- |
@@ -643,7 +646,7 @@ arc integrate merge {name} --checkpoint {payload.checkpointHandle}
 ```
 
 **Archive at the merge.** Read `archive.cadence` from [`arc-config.yml`][arc-config] once the merge is confirmed, by
-`merged / complete` or by Step 1's `merged-at-head`:
+`merged / complete` or by Step 1's `merged-at-head` into the project's base branch:
 
 - **`with-integration`** (default): Run [`archive-design-unit.md`][archive-design-unit] inline, before the landing-link
   check. The merge's approval covers it. On a `merged-at-head` resume whose archive already ran, use Step 8's recovery

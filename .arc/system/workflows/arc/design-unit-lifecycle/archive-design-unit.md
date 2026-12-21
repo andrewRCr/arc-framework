@@ -29,9 +29,10 @@ arc status {name} --json
 
 For a first archive, require `state: "integrating"`, saved upstream composition, and, when the design unit has an
 integration PR, its confirmed merge: a `merged` result from `arc integrate merge`, or `merged-at-head` from
-`arc review change-request resolve`. For recovery, require `state: "shipped"` in `completed` for the same design unit.
-Halt on a failed query or any other state. Surface the observed condition, follow any reported remedy, and rerun
-`arc status {name} --json` before continuing.
+`arc review change-request resolve` whose `candidate.baseRefName` is the project's `branch.base`. A stacked PR can also
+merge into the branch below it: that ships nothing, so halt and report the branch it landed on. For recovery, require
+`state: "shipped"` in `completed` for the same design unit. Halt on a failed query or any other state. Surface the
+observed condition, follow any reported remedy, and rerun `arc status {name} --json` before continuing.
 
 ### 2) Run the archive — `arc archive`
 

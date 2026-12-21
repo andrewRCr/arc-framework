@@ -1,6 +1,6 @@
 /** Production integration-merge target refresh coverage. */
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import * as baseDistance from "../../../../src/lib/git/base-distance.js";
 import type { BaseDriftResult } from "../../../../src/lib/git/base-drift-types.js";
@@ -9,6 +9,8 @@ import type { ChangeRequestResolutionPort } from
   "../../../../src/scripts/review-gate/change-request.js";
 import { HostedProcessError } from
   "../../../../src/scripts/review-gate/hosted/gh-process.js";
+import { RepositoryDeliveryMemberLookup } from
+  "../../../../src/scripts/review-gate/hosts/local/delivery-member-lookup.js";
 import {
   composeIntegrationFinalPlan,
   createIntegrationMergeDependencies,
@@ -439,6 +441,21 @@ describe("integration merge composition", () => {
         hostedRunner: { run: async args => { calls.push([...args]); return await unavailable(); } } });
       await expect(dependencies.readMerged(target)).resolves.toEqual({ merged: true, providerMergeId: null });
       expect(calls).toEqual([]);
+    });
+
+    it("reads no merge when a stacked change request landed on the branch below it", async () => {
+      const below = "delivery/plan-1/member-1";
+      const lookup = vi.spyOn(RepositoryDeliveryMemberLookup.prototype, "resolveMemberByHead").mockResolvedValue({ status: "resolved",
+        member: { planId: "plan-1", deliverableId: "member-2", workUnitId: "example", base: oid("b"), baseRef: below,
+          headRef: target.headRef, head: target.headSha, candidateHead: target.headSha, successorHeads: [], isFinalMember: true } });
+      onTestFinished(() => { lookup.mockRestore(); });
+      const harness = createReviewHarness(), landed = (await merged.listByHead(target.repository, "feat/example"))[0];
+      if (landed === undefined) throw new Error("Expected the merged change request");
+      const at = (baseRefName: string) => createIntegrationMergeDependencies({ cwd: "/candidate", exec: vi.fn() as unknown as GitExec,
+        workUnit: "example", store: harness.store, hostedRunner: { run: confirmation(target.headSha) },
+        changeRequestPort: { ...merged, listByHead: async () => [{ ...landed, baseRefName }] } });
+      await expect(at(below).readMerged(target)).resolves.toEqual({ merged: false, providerMergeId: null });
+      await expect(at("main").readMerged(target)).resolves.toEqual({ merged: true, providerMergeId: oid("d") });
     });
 
     it("fills the native merge identity from exact confirmation", async () => {

@@ -599,7 +599,7 @@ const CHECKPOINT_REMEDIES: Record<CheckpointRemedyReason, (workUnit: string) => 
   ),
   "lifecycle-incomplete": (workUnit) => spineRemedy(
     "Completion Notes and the lifecycle position are verified before merge.",
-    "Compose the reported lifecycle artifacts or complete the archive move, then re-run",
+    "Compose the reported lifecycle artifacts, or publish the design unit if it is not Integrating yet, then re-run",
     checkpointResumeArgv(workUnit),
   ),
   "candidate-missing": (workUnit) => spineRemedy(
