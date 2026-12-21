@@ -41,6 +41,7 @@ findings:          # in the reviewer's order, each with:
                    #   sourceVerification: verified, with verifiedSeverity, disposition, trigger, any verifiedNit or
                    #     cause, and a planning fix's tag
                    #   or sourceVerification: not-supported, with disposition: reject
+                   #   a nit, reported or verified, only for kind: code
 trend:             # from the second look on: reading, rationale, and earlierLooks, one { pass, counts } per pass, its
                    #   count and then each fix check's, with null for a count no note holds
 recommendation:    # the next look you recommend, or none, and why; required when a planning or criteria set carries a

@@ -196,6 +196,22 @@ Approve: 2 fixes, 1 reject?`);
       expect(envelope.error).toMatchObject({ code: "invalid-input", message: expect.stringContaining("leave out fenced code blocks, and lines that start an HTML comment") });
     });
 
+  it.each(["pass", "round", "loop", "passLimit"])("refuses a mistyped %s in one short correction", async field => {
+    const { envelope, exitCode } = await run(request({ review: pass({ [field]: Number.MAX_SAFE_INTEGER }) }));
+    expect(exitCode).toBe(1);
+    expect(envelope.error.code).toBe("invalid-input");
+    expect(envelope.error.message.match(/"message":/gu)).toHaveLength(1);
+    expect(envelope.error.message).toContain(`"${field}"`);
+    expect(envelope.error.message).toContain("from 1 to 99");
+  });
+
+  it("shows a code review's nit, and a `none` anchor with its reason", async () => {
+    const written = await report(request({ review: { kind: "code", run: "author-run" }, recommendation: undefined,
+      findings: [verified("F1", { tag: undefined, reportedSeverity: "minor", reportedNit: true, verifiedSeverity: "minor", verifiedNit: true,
+        fails: "none: wording only" })] }));
+    expect(written).toContain("🟡 minor nit · triggered in normal use · FIX · none: wording only\n");
+  });
+
   it("says what to do instead of a report, and nothing else, when a later look found nothing", async () => {
     const { envelope, exitCode } = await run(request({ review: pass({ kind: "criteria", pass: 2 }), findings: [], recommendation: undefined }));
     expect(exitCode).toBe(1);
@@ -209,7 +225,13 @@ Approve: 2 fixes, 1 reject?`);
     ["a planning fix has no tag", { findings: [verified("F1", { tag: undefined })] }, "`local-correction` or `new-design`"],
     ["a tag is on something other than a fix", { findings: [verified("F1", { disposition: "defer" })] }, "only a fix takes a tag"],
     ["two findings share an ID", { findings: [verified("F1"), verified("F1")] }, "'F1' is already used"],
-    ["a nit is not minor", { findings: [verified("F1", { verifiedNit: true })] }, "only a minor finding can be a nit"],
+    ["a nit is not minor", { review: { kind: "code", run: "author-run" }, findings: [verified("F1", { verifiedNit: true })] },
+      "only a minor finding can be a nit"],
+    ["a planning finding is a nit", { findings: [verified("F1", { verifiedSeverity: "minor", verifiedNit: true })] }, "only a code review grades a nit"],
+    ["a criteria reviewer's grade is a nit", { review: pass({ kind: "criteria" }), findings: [verified("F1", { tag: undefined,
+      reportedSeverity: "minor", reportedNit: true })] }, "only a code review grades a nit"],
+    ["a `none` anchor has no reason", { findings: [verified("F1", { fails: "none: " })] }, "`none` requires its reason"],
+    ["a `none` anchor has only a dash", { findings: [verified("F1", { fails: "None —" })] }, "`none` requires its reason"],
     ["a later look has no trend", { review: pass({ pass: 2 }) }, "pass 1 with a count for it and each fix check after it"],
     ["the trend misses an earlier round", { review: pass({ round: 2 }), trend: trend([3]) }, "pass 1 with 2 counts"],
     ["a first look has a trend", { trend: trend([3]) }, "a first look and a standalone code report have no trend"],

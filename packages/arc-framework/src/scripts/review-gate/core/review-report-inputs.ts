@@ -19,7 +19,7 @@ export type ReviewTriggers = z.infer<typeof ReviewTriggersSchema>;
 
 /** the rubric item a finding fails, in the rubric's own terms, or `none` with its reason */
 export const RubricAnchorSchema = z.string().trim().min(1)
-  .refine(value => value.toLowerCase() !== "none", "`none` requires its reason, as in `none: <why no rubric item covers it>`");
+  .refine(value => !/^none[\s\p{P}\p{S}]*$/iu.test(value), "`none` requires its reason, as in `none: <why no rubric item covers it>`");
 /** where a review stands across its looks */
 export const TrendReadingSchema = z.enum(["baseline", "converging", "discovering", "sustained non-convergence"]);
 

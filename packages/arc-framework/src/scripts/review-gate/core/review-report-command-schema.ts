@@ -22,6 +22,7 @@ function opensNoHidingBlock(value: string): boolean {
 
 const oneLine = (value: string): boolean => !/[\r\n]/u.test(value);
 const ONE_LINE = "keep this to one line";
+const LOOP_NUMBER = { error: "give a whole number from 1 to 99", abort: true };
 
 /** Markdown the report shows as written */
 const ReportTextSchema = z.string().trim().min(1)
@@ -32,7 +33,8 @@ const ReportTextSchema = z.string().trim().min(1)
 const ReportSentenceSchema = ReportTextSchema.refine(value => !startsWithBlock(value),
   "start with a sentence, since this follows other words on its line; a list, quote or table can come after it");
 const ReportLineSchema = z.string().trim().min(1).refine(oneLine, ONE_LINE);
-const PositiveIntSchema = z.int().positive();
+/** a place in a review loop. a mistyped one stops validation here, before a check that walks every earlier pass */
+const LoopNumberSchema = z.int().min(1, LOOP_NUMBER).max(99, LOOP_NUMBER);
 
 const ReportedFindingShape = {
   findingId: ReviewFindingIdentitySchema,
@@ -70,10 +72,10 @@ export type ReportedFinding = z.infer<typeof ReportedFindingSchema>;
 /** a planning or criteria review's place in its loop */
 const ReviewLoopPositionSchema = z.strictObject({
   kind: z.enum(["design", "spec", "task-list", "amendment", "criteria"]),
-  loop: PositiveIntSchema.optional(),
-  pass: PositiveIntSchema,
-  round: PositiveIntSchema.optional(),
-  passLimit: PositiveIntSchema,
+  loop: LoopNumberSchema.optional(),
+  pass: LoopNumberSchema,
+  round: LoopNumberSchema.optional(),
+  passLimit: LoopNumberSchema,
 });
 export type ReviewLoopPosition = z.infer<typeof ReviewLoopPositionSchema>;
 
@@ -92,7 +94,7 @@ const ReviewReportFieldsSchema = z.strictObject({
     reading: TrendReadingSchema,
     rationale: ReportSentenceSchema,
     earlierLooks: z.array(z.strictObject({
-      pass: PositiveIntSchema,
+      pass: LoopNumberSchema,
       counts: z.array(z.int().nonnegative().nullable()).min(1),
     })),
   }).optional(),
@@ -104,11 +106,14 @@ export type ReviewReportRequest = z.infer<typeof ReviewReportFieldsSchema>;
 
 type Refuse = (path: PropertyKey[], message: string) => void;
 
-const NIT_HELP = "only a minor finding can be a nit";
+function checkNit(field: "reportedNit" | "verifiedNit", severity: string | undefined, kind: ReviewReportRequest["review"]["kind"],
+  refuse: (field: string, message: string) => void): void {
+  if (kind !== "code") refuse(field, "only a code review grades a nit; remove it");
+  else if (severity !== "minor") refuse(field, "only a minor finding can be a nit");
+}
 
 function checkJudgments(finding: Extract<ReportedFinding, { sourceVerification: "verified" }>, planning: boolean,
   refuse: (field: string, message: string) => void): void {
-  if (finding.verifiedNit === true && finding.verifiedSeverity !== "minor") refuse("verifiedNit", NIT_HELP);
   const fix = finding.disposition === "fix";
   if (!fix && finding.tag !== undefined) refuse("tag", "only a fix takes a tag; remove it");
   if (fix && planning && finding.tag === undefined) refuse("tag", "a planning fix needs its tag: `local-correction` or `new-design`");
@@ -121,8 +126,10 @@ function checkFindings({ review, findings }: ReviewReportRequest, refuse: Refuse
     const refuseField = (field: string, message: string): void => { refuse(["findings", index, field], message); };
     if (seen.has(finding.findingId)) refuseField("findingId", `'${finding.findingId}' is already used; give each finding its own ID`);
     seen.add(finding.findingId);
-    if (finding.reportedNit === true && finding.reportedSeverity !== "minor") refuseField("reportedNit", NIT_HELP);
-    if (finding.sourceVerification === "verified") checkJudgments(finding, planning, refuseField);
+    if (finding.reportedNit === true) checkNit("reportedNit", finding.reportedSeverity, review.kind, refuseField);
+    if (finding.sourceVerification === "not-supported") continue;
+    if (finding.verifiedNit === true) checkNit("verifiedNit", finding.verifiedSeverity, review.kind, refuseField);
+    checkJudgments(finding, planning, refuseField);
   }
 }
 
