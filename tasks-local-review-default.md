@@ -178,7 +178,7 @@ _Mode:_ `layer` — closes on the texts and the ADR settled.
 
 _Exit criterion:_ The spec's success criteria 10 and 11 hold.
 
-### `[ ]` **5.1 `arc init`'s closing note states the posture — D5**
+### `[x]` **5.1 `arc init`'s closing note states the posture — D5**
 
 - _Goal:_ A new install learns from `arc init`'s output that code review runs locally by default, what it reaches,
   how to turn it off, how hosted review is added, the delivery-plan settings and the origin and host access it needs,
