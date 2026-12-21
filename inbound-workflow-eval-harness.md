@@ -246,3 +246,25 @@
     differ. Entry routed the same day to `composable-workflows` depends on the answer.
 - _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), at the Owner's direction.
 
+### `[ ]` **Make each eval decide something: keep, fix or drop a part of ARC**
+
+- _Shapes:_ `§ Proposed Direction and § Release Posture: what the first slice measures, and what its results are for`
+- _Created:_ `2026-12-21`
+- _Id:_ `9be9e64d`
+
+- _Observation:_ a public benchmark of 18 workflow tools (Kiruban, 2026-11-07) found that plain Claude Code matched every
+  tool on outcome, at 1.15 to 11.6 times lower cost. ARC was not among them. It could not show a gain: the plain agent
+  scored full marks in 50 of 52 full-spec runs, the specification was written and frozen before any run, a fixed policy
+  answered every question, and the agent played every human gate. Two of its results still bear on ARC: with a
+  thinned-out specification the tools guessed no better and only recorded more, and the extra cost came from execution
+  and repeated review. A harness that repeats its setup would repeat its blind spot. Separately, agents do much better
+  on unclear requests when they ask (Ambig-SWE, arXiv 2502.13069), and are poor at noticing that a request is unclear.
+- _Approach:_ the first slice answers which parts of ARC earn their cost.
+    - Tie each scenario to one part of ARC and write its keep, fix or drop rule before any run, with the result that
+      would cut the part.
+    - Give a simulated person facts the request leaves out, given only when asked, so eliciting requirements is
+      measured.
+    - Compare with two plain agents, one of them told to ask, plan, test and review.
+    - Drop or harden any task the plain agent nearly always passes.
+    - Report cost, time, ties and losses beside wins.
+- _Captured during:_ the review of the release plan's scope, 2026-12-21.
