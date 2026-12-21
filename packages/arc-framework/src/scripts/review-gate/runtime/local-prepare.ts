@@ -207,6 +207,7 @@ export interface LocalPrepareDependencies {
     target: ReviewTarget;
     lineage: LaneSubjectLineage;
     workUnitId?: string;
+    hasStoredReservation?: boolean;
     standardReview: StandardReviewObligationProjection;
     completedPasses: number;
     completePasses: number;
@@ -491,6 +492,7 @@ async function resolveSettlementPolicyAdmission(
   owner: LocalLaneOwner | null,
   currentAttempts: LocalLaneAttempt[],
   retryingLocalAttempt: LocalLaneAttempt | undefined,
+  hasStoredReservation: boolean,
 ) {
   const { request, dependencies, repositoryId, target, lineage, projection } = input;
   if (request.deliveryAdmission !== undefined) {
@@ -533,6 +535,7 @@ async function resolveSettlementPolicyAdmission(
     ...(input.authority.vehicle.kind === "work-unit"
       ? { workUnitId: input.authority.vehicle.identity }
       : {}),
+    hasStoredReservation,
     standardReview: projection,
     completePasses: inherited.inheritedCompletePasses + countCompleteLogicalPasses(owner?.attempts ?? []),
     completedPasses: inherited.inheritedCompletedPasses + (owner?.completedPasses ?? 0),
@@ -778,7 +781,7 @@ async function settleLocalPreparation(input: LocalAdmissionSettlementInput) {
     const currentAttempts = currentLocalPolicyAttempts(owner, target);
     const retryingLocalAttempt = retryingLocalAttemptFor(owner?.attempts ?? [], input);
     const policyAdmission = await resolveSettlementPolicyAdmission(
-      input, owner, currentAttempts, retryingLocalAttempt,
+      input, owner, currentAttempts, retryingLocalAttempt, currentProjection !== undefined,
     );
     if (policyAdmission.state === "coverage-required") {
       return { state: "coverage-required" as const, action: policyAdmission.action };
