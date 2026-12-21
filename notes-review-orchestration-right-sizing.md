@@ -2450,6 +2450,38 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   Likely mid-review then: `test-suite-contention-hardening`, perhaps `ci-cross-platform-hardening`, and one or two
   Errands; no project outside this repository.
 
+#### Phase 5's entry re-check (2026-12-21)
+
+The 20 Phase 5 findings the re-audit left to this phase's entry, re-checked at `35191d13f0` by a headless reviewer
+(gpt-6.2-sol, xhigh effort) on a disposable clone. The author verified the deciding claim of each fix at source.
+Approved by the Owner, 2026-12-21, 10:08 am CT ("yes, agreed"), as proposed. Every fix makes a task produce what the
+spec already states (gate steps 1 and 2): no amendment row, no spec edit, no stored field beyond D1.16's table.
+
+- **Fixed, each reached by an ordinary landing:** a promoted Errand's old looks counting as the unit's (D1: 5.3.c);
+  which pull request a promotion closes, and its resume (D2: 5.3.c); growth found after the fix is recorded (S1:
+  5.3.c); one performance and one read per approved code set (I3: 5.3.b); a fix's check result bound to the fix's tree
+  (I5: 5.3.b); the brief naming the fixed findings, minor ones included (I6: 5.3.a); a verified major finding deferred
+  or rejected below the ceiling (A1: 5.4.a); the criteria a stop leaves unconfirmed, shown before the answer (A2:
+  5.2.a); one scenario over both reads (V1: 5.2.b); the build order (O1).
+- **Fixed, seen in Task 3.6's scenarios:** the bar takes a clean read of a difference under `incremental` as under
+  `full-final` (5.4.a). The comparison's evidence is already there under both; the readiness decision did not use it.
+- **Smaller fixes, each unusual, all in 5.5:** a new approval after the one replacement is cancelled too (I9); an
+  attestation of a marked look names the cancel to finish (V3); status names the accepted stop after a hosted failure
+  (V4).
+- **The build order:** 5.1, 5.3, 5.4, 5.5 with 5.R, then 5.2. The rule of § Asks built after the facts they show holds in
+  Phase 5 too: a bullet that names an ask is built as the fact the ask will show, and 5.2 shows it.
+- **Cut, already built:** 5.2.b's labels (#1564 labels a finding by its own number, and otherwise by the reviewer's
+  order, each mapped back by identity); 5.5's rule that a hosted failure blocks no accepted stop (Task 3.2.b), and that a
+  stop naming a held pass ends it (Task 3.3).
+- **Won't fix (the Owner, 2026-12-21).** A guard on withdrawing a cancel's mark by hand (V3's rest): contrived.
+  Old attempts resubmitted once the source list is emptied are refused as invalid input (G3's rest): unusual, and
+  the same request without them passes.
+- **Covered as written:** G3 (5.1.c), U2 (5.1.a, 5.1.b, 5.4.a), U3 (5.1.a, 5.2.a), I2 (5.2.b), I8 (5.4.b), V2 (5.2.c),
+  M1 (wording). § Proposed answers' Phase 5 rows are supported; how often an approved reader is lost stays unmeasured.
+  Each Phase 5 builder gets the re-check report.
+- **Task 5.R under the pre-release rule:** no code of its own, so nothing to cut; it stays as three tests over seeded
+  records in 5.5's commit, and criterion 29 rests on them.
+
 #### A2 — the landing asks show no disclosure line (2026-12-18)
 
 - **The decision.** The Owner, to project-manager.ARC at 2:27 pm CT: "yes, agreed on both errands and the RORS change";
