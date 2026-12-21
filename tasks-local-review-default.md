@@ -94,6 +94,9 @@ _Mode:_ `layer` through Phase 3 — closes on the off value settled across every
   eligibility for its lane, scope and target, still run, as do the policy's other refinements and the evidence check
   in `bindReviewPolicyEvidence`.
 
+- _Note:_ `resolveReviewPolicy`'s empty-list branch stays as the base branch has it when this task starts, its order
+  against an Owner-accepted stop included: where the base honors an accepted stop on an empty list, that stays.
+
 - **Additional Context:** `notes-local-review-default.md` § Test inventory from the spec review
 
     - Build `test-first` (one behavior at a time):
@@ -188,7 +191,8 @@ unit's pre-publication nor an Errand's resolve.
 
     - `[ ]` **3.1.b A design unit's status reads `settled` once pre-publication settled it with review off**
         - A design unit with no stored reservation, including one that retains a local attempt, reads `settled` once its
-          pull request is open; covered by a test, with no change to the status code expected.
+          pull request is open (`readUnreservedObligation`); covered by a test, with no change to the status code
+          expected.
 
     - `[ ]` **3.1.c `run-errand` follows a `settled` result after a base reconcile and gives its reason**
         - In the package source, then the same edit in the `.arc/` copy: after an approved base reconcile, a `settled`
@@ -197,8 +201,8 @@ unit's pre-publication nor an Errand's resolve.
 
 ### `[ ]` **3.2 The findings response projects no successor with review off — D3**
 
-- _Goal:_ With `[]` and no stored reservation, a findings response proposing a material fix projects neither a next
-  pass nor a ceiling decision, and `arc review respond` returns it; with a stored hosted-first reservation it
+- _Goal:_ With `[]` and no stored reservation, a findings response whose fix would otherwise project a next pass or a
+  ceiling decision projects neither, and `arc review respond` returns it; with a stored hosted-first reservation it
   projects as today.
 
 - _Approach:_ A new fix-consequence kind, `review-off`: the fixed head needs no pass because standard review is off. The
@@ -215,6 +219,8 @@ unit's pre-publication nor an Errand's resolve.
     - Build `test-first` (one behavior at a time):
         - with no stored reservation, `arc review respond` for a result admitted before the list emptied, its proposal
           carrying a material fix, returns the projection `review-off`: no next pass and no ceiling decision
+        - so does an Errand's response at its pass ceiling whose proposal carries only a minor fix, since every Errand
+          fix projects a pass or a ceiling decision today
         - the envelope schema admits `review-off` with a material fix, and still rejects `lane-closes` with one
         - with a stored hosted-first reservation whose saved route includes `delegated-agent`, the same response
           projects as today
@@ -234,7 +240,9 @@ unit's pre-publication nor an Errand's resolve.
       and the pass cancelled with `arc review local cancel`; the design unit's `arc review pre-publication`, its
       Candidate verified again after the change, then reaches `candidate-publish-ready` with no reservation, and an
       Errand's `arc review resolve` returns `no-op`.
-    - With a pending lane review or a pending findings response, pre-publication keeps today's stop.
+    - With a pending lane review, pre-publication keeps today's stop. With a pending findings response it keeps today's
+      stop too, through the response's approval and until the response is performed; the same call then settles the
+      lane, the list still `[]`.
     - The two routes that leave a pass under way at its own head once the list reads `[]`, each changing the config
       read without moving the target and asserting the same head, target and operation ID across the change:
         - a pass admitted on a failed config read, while the file says `[]`;
@@ -268,8 +276,9 @@ _Exit criterion:_ The spec's success criteria 8 and 9 hold through `arc review p
 - _Approach:_ The refusal is a typed `invalid-input` error with no `remedy` field, as in 2.2, where today's bare `Error`
   in `resolveLocalPolicyTarget` reports `unexpected-failure`. Its message carries what the lookup returned, the lookup's
   own remedy text included where it gives one, and, for a `host-failure`, the checks and the `[]` alternative. Prepare
-  returns it wherever it meets the lookup, its pass-judgment step ahead of replay included. The lookup's other caller,
-  the lane read, gets the richer message and keeps its own handling.
+  returns it wherever it meets the lookup, its pass-judgment step ahead of replay
+  (`createNativeLocalPassJudgmentResolver`) included. The lookup's other caller, the lane read, gets the richer message
+  and keeps its own handling.
 
 - _Note:_ The remedy is shipped text: an authenticated `gh`, a reachable origin, and the commits the detail names in
   the local repository; or turning standard review off with `review.standard_sources: []`, which does not end a
@@ -295,9 +304,9 @@ _Exit criterion:_ The spec's success criteria 8 and 9 hold through `arc review p
 
 - _Approach:_ A new pre-publication refusal code, `delivery-member-local-review`, with its entry in the pre-publication
   remedy table. It binds to the standard lane's effective `ready / local-prepare` for a private member: after a carried
-  reservation is restored and after the author-review and pending-response stops that take precedence, not at
-  composition's first read of the live list. The code passes through the composition refusal's type and the handler's
-  emitter, which today let only some codes reach the public envelope.
+  reservation is restored and after the author-review stop that takes precedence, not at composition's first read of the
+  live list. The code passes through the composition refusal's type (`PrePublicationComposition`) and the handler's
+  emitter (`emitFailure` in `handleReviewPrePublication`), which today let only some codes reach the public envelope.
 
 - _Note:_ The remedy is shipped text naming `review.standard_sources` and two settings: `[]`, at any review scope; or a
   hosted source listed ahead of `delegated-agent`, with the review run whole-target. It also says to prepare the members
@@ -307,9 +316,9 @@ _Exit criterion:_ The spec's success criteria 8 and 9 hold through `arc review p
         - under the default list, a private member's pre-publication refuses before any local pass is prepared, with
           the public `error.code` `delivery-member-local-review` and a remedy naming `review.standard_sources` and both
           settings
-        - with a pending findings response, the response's stop wins over the refusal
-        - with a carried hosted reservation and different live settings, the reservation's route wins and no refusal
-          is raised
+        - with the author review pending, its stop comes first, and the refusal follows once it is settled
+        - with a carried hosted reservation and the default list live, recomposed from a pending boundary, the
+          reservation's route wins and no refusal is raised, the envelope naming the member's target
         - with a hosted source ahead of `delegated-agent` and whole-target review, the selected member reaches
           `candidate-publish-ready` with a reservation for that hosted source bound to the delivery plan, in the
           envelope and in the stored boundary, and the stored reservation keeps the whole list, `delegated-agent`
