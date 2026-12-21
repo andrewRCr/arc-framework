@@ -831,6 +831,12 @@ with the CLI carrying every step between asks.
               tested through their normal command results
 
     - `[ ]` **5.3.c A fix that grows**
+        - _Note:_ The bullets on the pull request, the awaiting Errand, the interrupted promotion's pull request and the
+          lookup's fallback are built: `arc errand promote` reads the Errand's own pull request before it writes
+          anything, stops on an open one with its close command and the retry, re-enters an awaiting Errand once its pull
+          request is closed and unmerged, and names the one it confirmed closed in its result. What remains is whose looks
+          count after a promotion, the approved fixes not yet made, and the four choices with growth after a fix is
+          recorded.
         - Build `test-first` (one behavior at a time):
             - the stop offers approving the wider fix, rejecting the growth, deferring it to a design unit, or
               promoting the Errand
