@@ -9,7 +9,7 @@
  */
 
 import * as p from "../lib/terminal.js";
-import { join, resolve } from "node:path";
+import { join, posix, resolve } from "node:path";
 
 import {
   buildConfigSessionInitSummary,
@@ -51,7 +51,7 @@ export async function handleConfigValidate(opts: ConfigValidateCliOptions): Prom
     if (!root) return;
     const relativePath = resolveArcPath({ kind: "arc-root" });
     readPath = join(materializeArcPath(root, relativePath), ...ARC_CONFIG_SUFFIX);
-    displayPath = join(relativePath, ...ARC_CONFIG_SUFFIX);
+    displayPath = posix.join(relativePath, ...ARC_CONFIG_SUFFIX);
   } else {
     readPath = resolve(process.cwd(), selectedPath);
     displayPath = selectedPath;
