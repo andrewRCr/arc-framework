@@ -1,6 +1,8 @@
 /** production ports for exact ordinary-v3 Errand completion */
 import { writeDebugErrorStack } from "../errors.js";
 import { describeErrandBranchOccupant, findErrandBranchOccupant } from "./branch-occupancy.js";
+import type { OwnerIdentity } from "../store/identity.js";
+import { cleanTerminalErrandReview, type ErrandTerminalReviewOptions } from "./terminal-review.js";
 import { readRuntimeErrand, transitionRuntimeErrand, type ErrandRuntimeStorageOptions } from "../store/errand-runtime-transactions.js";
 
 import type { RawGitExec } from "../git/exec.js";
@@ -42,7 +44,7 @@ import { authorizeErrandTerminal } from "./terminal-authority.js";
 import { createTerminalOccupancyIO, settleTerminalOccupancy, type TerminalOccupancyIO } from "./terminal-occupancy.js";
 import { deserializeTransientIdentityRecord, type TransientIdentityRecord } from "./identity-record.js";
 
-export interface CloseOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageOptions {
+export interface CloseOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageOptions, ErrandTerminalReviewOptions {
   readonly projectionRemovalSlots?: ProjectionRemovalSlots;
   readonly execRaw?: RawGitExec;
   readonly slug: string;
@@ -87,6 +89,7 @@ export async function closeOrdinaryErrandAtRuntime(
   const runtimeOptions = { ...options, exec };
   const identityIO = { exec, execInput, identity: options.identity };
   let removalNotice: string | undefined;
+  let retiredOwner: OwnerIdentity | undefined;
   const occupancyIO = createTerminalOccupancyIO(exec, { restorePrimaryTo: options.base,
     onRemovalNotice: (text) => { removalNotice = text; } });
   const lifecyclePort = createGhChangeRequestLifecyclePort(exec, undefined, options.store?.capabilities.stateOffBranch);
@@ -136,7 +139,8 @@ export async function closeOrdinaryErrandAtRuntime(
       }
       const landing = await readCloseLandingCommit({ ...options, exec }, target, lifecycle);
       if (landing.kind === "refused") return landing;
-      const result = await transitionRuntimeErrand(options, identityIO, transition, `arc: finalize errand ${options.slug}`, remote, landing.capture);
+      const result = await transitionRuntimeErrand({ ...options, onRetired: owner => { retiredOwner = owner; } },
+        identityIO, transition, `arc: finalize errand ${options.slug}`, remote, landing.capture);
       if (result.kind === "applied" || result.kind === "idempotent") return { kind: result.kind };
       if (result.kind === "error") writeDebugErrorStack(result.error);
       return result.kind === "refused"
@@ -149,8 +153,11 @@ export async function closeOrdinaryErrandAtRuntime(
     protection: options.protection,
     dependencies,
   });
-  return removalNotice === undefined ? result
-    : { ...result, recommendedPromptText: `${result.recommendedPromptText} ${removalNotice}` };
+  const reviewNotice = await cleanTerminalErrandReview({ ...options, exec, outcome: result, operation: "close",
+    primary: fallbackCwd, retiredOwner });
+  const notices = [removalNotice, reviewNotice].filter(notice => notice !== undefined);
+  return notices.length === 0 ? result
+    : { ...result, recommendedPromptText: `${result.recommendedPromptText} ${notices.join(" ")}` };
 }
 
 async function retainCloseTarget(

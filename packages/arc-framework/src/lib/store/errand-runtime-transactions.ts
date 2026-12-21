@@ -8,7 +8,7 @@ import type { ErrandRecordIO } from "../errand/ref-tree.js";
 import { transactTransientIdentities, type IdentityTransactionOutcome } from "../errand/identity-transaction.js";
 import { ordinaryErrandTransform, type OrdinaryErrandTransition, type OrdinaryErrandRecord } from "../errand/identity-transitions.js";
 import type { TransientIdentityRecord } from "../errand/identity-record.js";
-import { readStoreErrand, transitionStoreErrand } from "../errand/store-runtime.js";
+import { readStoreErrand, transitionStoreErrand, type ErrandStoreOptions } from "../errand/store-runtime.js";
 
 /** Optional invocation-bound store and backend synchronization operations. */
 export interface ErrandRuntimeStorageOptions {
@@ -25,6 +25,7 @@ export interface ErrandRuntimeStorageOptions {
   readonly rollbackCompanionWrites?: () => Promise<readonly Mutation[]>;
   /** Whether the read serves `arc errand open`, which may take a slug that only completed work items hold. */
   readonly opening?: boolean;
+  readonly onRetired?: ErrandStoreOptions["onRetired"];
 }
 /** Select the record reader without changing the transaction result consumed by runtime cores. */
 export async function readRuntimeErrand(options: ErrandRuntimeStorageOptions, io: ErrandRecordIO,

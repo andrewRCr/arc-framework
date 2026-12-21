@@ -25,8 +25,10 @@ import { authorizeErrandTerminal } from "./terminal-authority.js";
 import { createTerminalOccupancyIO, settleTerminalOccupancy, type TerminalOccupancyIO } from "./terminal-occupancy.js";
 import { acquireErrandCloseBranchDeletionHeadLocks } from "./close-head-lock.js";
 import { resolveOptionalCommit } from "./exact-branch-generation.js";
+import type { OwnerIdentity } from "../store/identity.js";
+import { cleanTerminalErrandReview, type ErrandTerminalReviewOptions } from "./terminal-review.js";
 
-export interface AbandonOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageOptions {
+export interface AbandonOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageOptions, ErrandTerminalReviewOptions {
   readonly projectionRemovalSlots?: ProjectionRemovalSlots;
   readonly slug: string;
   readonly protection: "full";
@@ -61,6 +63,7 @@ export async function abandonOrdinaryErrandAtRuntime(
   const lifecyclePort = createGhChangeRequestLifecyclePort(exec);
   let preservedHead: string | null = null;
   let removalNotice: string | undefined;
+  let retiredOwner: OwnerIdentity | undefined;
   const occupancyIO = createTerminalOccupancyIO(exec, { restorePrimaryTo: options.base,
     onRemovalNotice: (text) => { removalNotice = text; } });
   const result = await abandonOrdinaryErrand({
@@ -103,7 +106,7 @@ export async function abandonOrdinaryErrandAtRuntime(
         return options.clearExecuteBound(record, primaryCheckoutPath);
       },
       retire: async (record, lifecycle) => {
-        const result = await transitionRuntimeErrand(options, identityIO, lifecycle === null
+        const result = await transitionRuntimeErrand({ ...options, onRetired: owner => { retiredOwner = owner; } }, identityIO, lifecycle === null
           ? { kind: "retire", previous: record, reason: "abandon", authorization: "local" }
           : { kind: "retire", previous: record, reason: "abandon", lifecycle }, `arc: abandon errand ${options.slug}`, remote);
         if (result.kind === "applied" || result.kind === "idempotent") return { kind: result.kind };
@@ -117,8 +120,11 @@ export async function abandonOrdinaryErrandAtRuntime(
       ),
     },
   });
-  return removalNotice === undefined ? result
-    : { ...result, recommendedPromptText: `${result.recommendedPromptText} ${removalNotice}` };
+  const reviewNotice = await cleanTerminalErrandReview({ ...options, exec, outcome: result, operation: "abandon",
+    primary: primaryCheckoutPath, retiredOwner });
+  const notices = [removalNotice, reviewNotice].filter(notice => notice !== undefined);
+  return notices.length === 0 ? result
+    : { ...result, recommendedPromptText: `${result.recommendedPromptText} ${notices.join(" ")}` };
 }
 
 async function cleanupOccupancy(

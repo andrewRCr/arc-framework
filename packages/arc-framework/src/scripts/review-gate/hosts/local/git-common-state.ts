@@ -39,8 +39,9 @@ export async function withRepositoryLocalReviewLock<T>(
   exec: GitExec,
   cwd: string,
   action: () => Promise<T>,
+  commonDir?: string,
 ): Promise<T> {
-  const root = join(await resolveGitCommonDir(exec, cwd), "arc", "review-gate");
+  const root = join(commonDir ?? await resolveGitCommonDir(exec, cwd), "arc", "review-gate");
   await mkdir(root, { recursive: true, mode: 0o700 });
   return withAdvisoryLock(join(root, ".sweep.lock"), action);
 }
@@ -52,8 +53,9 @@ export async function withRepositoryReviewOperationLock<T>(
   operationId: string,
   maxWaitMs: number,
   action: () => Promise<T>,
+  commonDir?: string,
 ): Promise<T> {
-  const root = join(await resolveGitCommonDir(exec, cwd), "arc", "review-gate", "operation-locks");
+  const root = join(commonDir ?? await resolveGitCommonDir(exec, cwd), "arc", "review-gate", "operation-locks");
   await mkdir(root, { recursive: true, mode: 0o700 });
   const lockId = canonicalDigest({
     domain: "arc.review-gate.operation-lock/v1",

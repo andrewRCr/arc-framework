@@ -54,9 +54,9 @@ export class RepositoryLocalReviewSourceSweepAdapter {
   }
 
   /** Release one materialization while the caller holds the repository review source lock. */
-  async releaseWithinLock(operationIdInput: string): Promise<void> {
+  async releaseWithinLock(operationIdInput: string, exact?: { commonDir: string; pruneMissing: false }): Promise<void> {
     const operationId = ReviewIdentifierSchema.parse(operationIdInput);
-    const commonDir = await resolveGitCommonDir(this.exec, this.cwd);
+    const commonDir = exact?.commonDir ?? await resolveGitCommonDir(this.exec, this.cwd);
     const reviewRoot = join(commonDir, ...LOCAL_REVIEW_ROOT_SEGMENTS, operationId);
     if (await pathExists(reviewRoot)) {
       // Cleaning deletes a worktree made inside the root but leaves its registration, which keeps its branch taken.
@@ -66,7 +66,7 @@ export class RepositoryLocalReviewSourceSweepAdapter {
       await git(this.exec, reviewRoot, ["reset", "--hard"]);
       await git(this.exec, reviewRoot, ["clean", "-ffdx"]);
       await git(this.exec, this.cwd, ["worktree", "remove", reviewRoot]);
-    } else {
+    } else if (exact?.pruneMissing !== false) {
       await git(this.exec, this.cwd, ["worktree", "prune"]);
     }
     const scopePrefix = `${LOCAL_SCOPE_PIN_PREFIX}${operationId}/`;

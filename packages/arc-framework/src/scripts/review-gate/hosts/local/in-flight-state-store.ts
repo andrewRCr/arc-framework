@@ -25,7 +25,8 @@ interface InFlightContext { withReviewAdmissionLock?: ReviewInFlightPort["withRe
   projectId: () => Promise<string>; readLaunches?: () => Promise<readonly ReviewLaunch[]>; evidence: ReviewEvidencePort; decisions: ReviewDecisionPort; responses: ReviewResponsePort }
 const location = { root: "review-gate", namespace: "in-flight" } as const;
 
-function recordPrefix(uid: string): string { return `operation-${canonicalDigest({ uid }).slice(7)}-`; }
+/** match records named for the exact owner UID */
+export function nativeReviewInFlightRecordPrefix(uid: string): string { return `operation-${canonicalDigest({ uid }).slice(7)}-`; }
 
 /** The part of an execution record's name that every work item's record of one operation shares. */
 export function nativeReviewInFlightOperationPart(operationId: string): string {
@@ -34,7 +35,7 @@ export function nativeReviewInFlightOperationPart(operationId: string): string {
 
 /** Name one clone-local execution record by its exact admitted UID and operation. */
 export function nativeReviewInFlightRecordName(uid: string, operationId: string): string {
-  return `${recordPrefix(uid)}${nativeReviewInFlightOperationPart(operationId)}`;
+  return `${nativeReviewInFlightRecordPrefix(uid)}${nativeReviewInFlightOperationPart(operationId)}`;
 }
 
 /** A damaged or foreign native execution record, refused as the repository arm refuses a malformed operation record. */
@@ -60,7 +61,7 @@ export class NativeReviewInFlightStateStore implements ReviewInFlightPort {
       throw new LocalOperationStateStoreError("work-item-uid-required");
     }
     this.uid = input.workItem.uid;
-    this.prefix = recordPrefix(this.uid);
+    this.prefix = nativeReviewInFlightRecordPrefix(this.uid);
   }
 
   private recordName(operationId: string): string {

@@ -117,6 +117,7 @@ import type { TeardownWorktreeTransactionDriver } from "../teardown-worktree-tra
 
 /** The seams `runTeardown` drives — the git executor (pinned to cwd), the index scan, and the locus-hop. */
 export interface TeardownContext {
+  cleanReview?: import("../../store/terminal-review-cleanup.js").TerminalReviewCleanup;
   /** Resolved personal preference supplied by the teardown command. */
   selfTeardownMode?: SelfTeardownMode;
   /** Host-platform boundary for the occupied-directory fallback. */

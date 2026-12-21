@@ -8,6 +8,7 @@ import { readLifecycleView } from "../lib/store/lifecycle-view.js";
 import { requireCompleteInventory } from "../lib/store/lifecycle-storage.js";
 import { readWorkUnit } from "../lib/store/lifecycle-write.js";
 import { runStoreAbandon } from "../lib/work-unit/verbs/abandon-store.js";
+import { cleanTerminalReview } from "./terminal-review-cleanup.js";
 import { createStoreTeardownContext } from "../lib/work-unit/store-teardown-context.js";
 import type { ExecuteTransitionContext } from "../lib/work-unit/lifecycle-executor.js";
 import { refuse, reportOutcome, type VerbBase } from "./lifecycle-shared.js";
@@ -31,7 +32,7 @@ export async function handleStoreAbandon(base: VerbBase, executor: ExecuteTransi
         + `depends on ${canonical}; coordinate its in-flight PR.`),
     ].join("\n"), `Abandon ${canonical} — impact plan`);
     if (!confirmed) { refuse(`Refusing to abandon ${canonical} without --yes. Re-run with --yes to proceed.`); return; }
-    const result = await runStoreAbandon({ executor, baseBranch, storeTeardown: createStoreTeardownContext(base, executor), removal: { exec: base.io.exec } }, { name: canonical, confirmed: true });
+    const result = await runStoreAbandon({ executor, baseBranch, storeTeardown: { ...createStoreTeardownContext(base, executor), cleanReview: cleanTerminalReview }, removal: { exec: base.io.exec } }, { name: canonical, confirmed: true });
     if (result.status === "rejected") { refuse(result.reason, result.refusal, result.remedy); return; }
     for (const notice of result.notices ?? []) p.log.info(notice);
     reportOutcome("Abandoned", [`Design unit: ${canonical}`], result.outcome);

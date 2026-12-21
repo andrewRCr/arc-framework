@@ -1,7 +1,10 @@
 /** inspect and retire exact pending admissions belonging to launched reads */
 import { reviewAttemptLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import type { ReviewLaunch } from "../../../lib/store/kinds/review/launch/schema.js";
-import type { LaneProgressState } from "../core/operation-state-schema.js";
+import type { LaneProgressState, LocalReviewState } from "../core/operation-state-schema.js";
+import type { ReviewOutcomePort } from "../core/ports.js";
+import type { ReviewOutcome } from "../../../lib/store/kinds/review/outcome/schema.js";
+import { publishEndedLaneOutcome } from "../lane-progress-outcomes.js";
 import type { ReviewClosure } from "../review-closure-schema.js";
 import type { GitExec } from "../../../lib/git/exec.js";
 import { withRepositoryLocalReviewLock, withRepositoryReviewOperationLock } from "../hosts/local/git-common-state.js";
@@ -75,11 +78,14 @@ function pendingRemedy(kind: Look["kind"], attempt?: LaneAttempt): string {
     : "Resume the exact launch with arc review hosted request.";
 }
 
-function hostedRequest(admission: HostedAdmission): HostedRequestEnvelope {
+/** restore the request terms that determine the hosted admission lock */
+export function retirementHostedRequest(admission: HostedAdmission): HostedRequestEnvelope {
   const { target, sourceId, requestedCoverage, correctionScope, vehicle } = admission;
   return { schemaVersion: 1, target, provider: sourceId, coverage: requestedCoverage,
     ...(correctionScope === undefined ? {} : { correctionScope }),
-    ...(vehicle?.kind === "errand" ? { vehicle: { kind: "errand", standardReview: vehicle.standardReview } } : {}) };
+    ...(vehicle === undefined ? {} : {
+      vehicle: vehicle.kind === "errand" ? { kind: "errand", standardReview: vehicle.standardReview } : vehicle,
+    }) };
 }
 
 async function retire(input: Context, lane: Lane, atAcceptedHead = false): Promise<boolean> {
@@ -95,10 +101,25 @@ async function retire(input: Context, lane: Lane, atAcceptedHead = false): Promi
     const local = () => ownerLock === undefined ? lockLocal() : ownerLock(lockLocal);
     return atAcceptedHead ? withRepositoryReviewOperationLock(exec, cwd, laneLock, 10_000, local) : local();
   }
-  const indexLock = new HostedRequestOwnerIndex(input.publisher).lockId(state.repositoryId, hostedRequest(admission));
+  const indexLock = new HostedRequestOwnerIndex(input.publisher).lockId(state.repositoryId, retirementHostedRequest(admission));
   return withRepositoryReviewOperationLock(exec, cwd, indexLock, 10_000,
     () => withRepositoryReviewOperationLock(exec, cwd, laneLock, 10_000,
       () => ownerLock === undefined ? retireCurrent() : ownerLock(retireCurrent)));
+}
+
+/** persist retirement under the caller's admission locks, retaining the physical lane until cleanup */
+export async function recordPendingReviewRetirement(outcomeWriter: ReviewOutcomePort, lane: Lane,
+  localState?: LocalReviewState): Promise<ReviewOutcome> {
+  const saved = await publishEndedLaneOutcome({ outcomeWriter }, {
+    lane: lane.state, attempt: staleAttempt(lane.attempt), endedAt: new Date().toISOString(),
+    ...(localState === undefined ? {} : { local: { state: localState } }),
+  });
+  if (saved === undefined) throw new Error("Missing durable review retirement outcome.");
+  return saved.value;
+}
+
+function staleAttempt(attempt: LaneAttempt): LaneAttempt {
+  return { ...attempt, outcome: "stale-target", terminalProducer: false };
 }
 
 async function retireIfPending(input: Context, lane: Lane, atAcceptedHead: boolean): Promise<boolean> {
@@ -116,8 +137,8 @@ async function retireIfPending(input: Context, lane: Lane, atAcceptedHead: boole
     throw new Error("Restore the pending local review's admitted operation, then retry closure.");
   }
   await recordLaneAttempt(inFlight, {
-    ...pending, lane: state.lane, repositoryId: state.repositoryId, lineage: state.lineage,
-    outcome: "stale-target", advancePendingAttempt: true, consumedPass: false,
+    ...staleAttempt(pending), lane: state.lane, repositoryId: state.repositoryId, lineage: state.lineage,
+    advancePendingAttempt: true, consumedPass: false,
     ...(localState?.kind === "local-review" ? { localOutcome: { state: localState } } : {}),
     now: new Date().toISOString(), expectedOwnerVersion: latest.version,
   });

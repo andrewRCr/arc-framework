@@ -25,6 +25,7 @@ const IndexRecordSchema = z.strictObject({
 });
 
 export type HostedRequestOwnerIndexRecord = z.infer<typeof IndexRecordSchema>;
+export type HostedRequestOwnerEntry = { record: HostedRequestOwnerIndexRecord; content: string };
 
 const indexLocation = { root: "review-gate", namespace: "identity" } as const;
 const indexPrefix = "hosted-request-owner-";
@@ -64,6 +65,31 @@ export class HostedRequestOwnerIndex {
 
   lockId(repositoryId: string, request: HostedRequestEnvelope): string {
     return `hosted-request-owner/${fingerprint(repositoryId, request)}`;
+  }
+
+  /** read the clone's exact hosted reservations without opening other identity records */
+  async listOwnedEntries(repositoryId: string): Promise<readonly HostedRequestOwnerEntry[]> {
+    const entries = await this.publisher.snapshot(indexLocation, indexPrefix);
+    return entries.flatMap(entry => {
+      if (!entry.name.startsWith(indexPrefix) || entry.kind !== "file") return [];
+      const parsed = IndexRecordSchema.safeParse(tryDecodeIndex(entry.content));
+      if (!parsed.success || parsed.data.repositoryId !== repositoryId || parsed.data.workItem?.type !== "work-item"
+        || parsed.data.workItem.uid === undefined
+        || name(parsed.data.fingerprint) !== entry.name) return [];
+      return [{ record: parsed.data, content: entry.content }];
+    });
+  }
+
+  /** verify that recovered admission terms prove this storage key and lane */
+  matchesAdmission(record: HostedRequestOwnerIndexRecord, request: HostedRequestEnvelope, launchRequestId: CanonicalDigest | null): boolean {
+    return record.operationId === expectedOperationId(record.repositoryId, request, record.lineage)
+      && (record.fingerprint === launchRequestId || record.fingerprint === fingerprint(record.repositoryId, request));
+  }
+
+  /** remove only the observed version while the caller holds the original reservation lock */
+  async removeObserved(entry: HostedRequestOwnerEntry): Promise<boolean> {
+    return this.publisher.update(indexLocation, name(entry.record.fingerprint), current => current === entry.content
+      ? { kind: "delete", result: true } : { kind: "keep", result: current === null });
   }
 
   /** read reservations for an exact work-item generation before looking at pending attempts */

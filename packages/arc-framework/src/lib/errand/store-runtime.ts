@@ -31,6 +31,8 @@ export interface ErrandStoreOptions {
   /** owner UID of the Errand generation the command's plan was made against; a read that finds another live
    * generation under the slug refuses, and so does a transition that finds any other */
   plannedGeneration?: string;
+  /** receive the exact owner bound by a successful retirement transaction */
+  onRetired?: (owner: StoreRecord["reference"]["owner"]) => void;
 }
 /** exact readable active record, or an actionable expected failure */
 export type StoreErrandRead = { kind: "ready"; record: TransientIdentityRecord | null }
@@ -74,8 +76,12 @@ export async function transitionStoreErrand(options: ErrandStoreOptions, request
   if (planned !== null) return planned;
   const owned = request.kind === "create" ? { ...request, record: { ...request.record, owner: SlugSchema.parse(options.identity) } } : request;
   const transitionOptions = request.kind === "resume" ? { ...options, companionWrites: [] } : options;
-  return applyTransform(transitionOptions, slug, basis, ordinaryErrandTransform(owned), request.kind === "retire" ? request.previous : undefined,
+  const result = await applyTransform(transitionOptions, slug, basis, ordinaryErrandTransform(owned), request.kind === "retire" ? request.previous : undefined,
     request.kind === "create" ? request.ownerUid : undefined);
+  if (request.kind === "retire" && basis.saved !== null && (result.kind === "applied" || result.kind === "idempotent")) {
+    options.onRetired?.(basis.saved.reference.owner);
+  }
+  return result;
 }
 /** restore an exact prior generation after provisioning fails, with the same version-bound admission
  * @param options - selected operational store

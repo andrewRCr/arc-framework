@@ -19,6 +19,7 @@
  * @module
  */
 import { createProjectionRemovalSlots } from "../lib/store/projection/removal-slots.js";
+import { cleanTerminalReview } from "./terminal-review-cleanup.js";
 import { runTeardownForOperand } from "./teardown-operand.js";
 import { quoteShellArgument } from "../lib/release/commit-message-retry.js";
 import { resolveSelfTeardownMode } from "../lib/config/self-teardown-mode.js";
@@ -26,7 +27,6 @@ import { handleTeardownHuskSweep } from "./teardown-husk-sweep.js";
 import type { UnboundMarkerClassification } from "../lib/locus/unbound-marker.js";
 import { handleStoreAbandon } from "./abandon-store.js";
 import { warnSpawnLock } from "./spawn-lock.js";
-
 
 import { collaborationCommandInputRegistrations, handleStoreResume } from "./lifecycle-collaboration.js";
 export { handlePause, handleHandover } from "./lifecycle-collaboration.js";
@@ -1677,6 +1677,7 @@ export async function handleTeardown(
     warn: message => { p.log.warn(message); } })).value;
   const operational = branchArg === undefined && usesOffBranchState(base.store) ? await buildExecutor(base) : undefined;
   const teardownContext: TeardownContext = {
+    cleanReview: cleanTerminalReview,
     store: operational?.executor.store ?? store, projectionRemovalSlots, execInput: base.io.execInput,
     projectId: operational?.executor.projectId, locusPorts: operational?.executor.locusPorts,
     cwd: base.cwd, exec, indexFs: lifecycleFs,

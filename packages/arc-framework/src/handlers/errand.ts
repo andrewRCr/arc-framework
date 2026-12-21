@@ -75,6 +75,7 @@ import {
   closeOrdinaryErrandAtRuntime,
 } from "../lib/errand/close-runtime.js";
 import { settlePartialErrandAtRuntime } from "../lib/errand/partial-settle-runtime.js";
+import { cleanTerminalReview } from "./terminal-review-cleanup.js";
 import { abandonOrdinaryErrandAtRuntime } from "../lib/errand/abandon-runtime.js";
 import {
   completeErrandTerminalResult,
@@ -1284,6 +1285,8 @@ async function runErrandCloseHandler(
   try {
     if (protection === "partial") {
       result = await settlePartialErrandAtRuntime({
+        store,
+        cleanReview: cleanTerminalReview,
         slug: selected.slug,
         action: "close",
         projectionRemovalSlots,
@@ -1328,6 +1331,8 @@ async function runErrandCloseHandler(
     } else {
       result = await closeOrdinaryErrandAtRuntime({
         store,
+        cleanReview: cleanTerminalReview,
+        cleanupCwd: cwd,
         projectionRemovalSlots,
         selectedRecord: selected.selectedRecord,
         operand: slug,
@@ -1557,6 +1562,8 @@ async function runErrandAbandonHandler(
     returnPlan = await prepareHandlerErrandReturn(input.slug, protection, { store, identity, now: () => new Date() });
     if (protection === "partial") {
       result = await settlePartialErrandAtRuntime({
+        store,
+        cleanReview: cleanTerminalReview,
         slug: selected.slug,
         action: "abandon",
         projectionRemovalSlots,
@@ -1582,6 +1589,8 @@ async function runErrandAbandonHandler(
     } else {
       result = await abandonOrdinaryErrandAtRuntime({
         store,
+        cleanReview: cleanTerminalReview,
+        cleanupCwd: cwd,
         projectionRemovalSlots,
         selectedRecord: selected.selectedRecord,
         operand: input.slug,
