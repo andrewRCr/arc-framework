@@ -2412,7 +2412,7 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
 - **One pending case no command ends at its head.** A hosted request whose process died after it was recorded as
   admitted and before its provider answered has no saved handle. The await needs one, and repeating the request stops
   with `ambiguous-delivery`. It takes a crash in that window, on an older build, in a unit still mid-review when it
-  merges `main`. Class: contrived. Proposed to the Owner as "Won't fix".
+  merges `main`. Class: contrived. Won't fix (the Owner, 2026-12-21).
 - **Task 4.3 measured before it is built (2026-12-18, at `7163462d69`).** Every Git process that each command of a
   singleton's and an Errand's clean landing starts, traced (`GIT_TRACE2_EVENT`). Starts, then exact repeats: local
   prepare 154 and 104, attest 132 and 94, pre-publication 207 and 167, publish 201 and 159, a resumed publish 160 and
@@ -2431,10 +2431,9 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   about 3,100 files. Task 4.4's rule takes a record only on proof of its exact owner, so no terminal act could remove
   those; D1.18 still names them. Proposed to the Owner (A5): the removal covers the first three only, and these are
   cleared once by hand, on the Owner's word, after this unit lands.
-- **Task 4.4 as built, not committed (2026-12-18).** It removes the three current kinds only, as A5 proposes, and waits
-  for the Owner's answer to it. A source descriptor names no owner, so it goes with the last in-flight record that names
-  it. Of this clone's hosted-request entries 134 name an owner and 695 don't, and of its 483 sources 299 are named by no
-  in-flight record; those are kept.
+- **Task 4.4 as built (2026-12-18).** It removes the three current kinds only (A5). A source descriptor names no owner,
+  so it goes with the last in-flight record that names it. Of this clone's hosted-request entries 134 name an owner and
+  695 don't, and of its 483 sources 299 are named by no in-flight record; those are kept.
 - **Tried on a copy of this clone's real review state.** The copy was mounted at the clone's own path, since a source
   records where its checkout sits and one at another path is refused. The first run took 24 s and removed 359 of 370
   in-flight records, 133 hosted-request entries and 177 sources; the second took 0.2 s and removed nothing. It kept
@@ -2443,8 +2442,8 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
 - **A limit at `arc abandon` and `arc decompose`, for the Owner.** Both move a design unit's records into history before
   teardown runs, and the store accepts no new outcome there, so the unit's own pending look can't be ended and its
   record and source stay, with a notice. Ended ones go. It takes abandoning a unit with a review still running; what
-  stays blocks nothing, and the general sweep releases the source's checkout once it expires. Class: unusual. Proposed:
-  leave it. The other way is a store rule that admits one kind of write after retirement.
+  stays blocks nothing, and the general sweep releases the source's checkout once it expires. Class: unusual. Won't fix
+  (the Owner, 2026-12-21). The other way was a store rule that admits one kind of write after retirement.
 - **The PM's notice at this unit's merge** asks each live session, before it merges `main`, to finish or cancel pending
   reviews, settle findings already shown, make approved fixes and answer open hosted threads, and carries the review
   terms for units past the gate that shows them. This unit sends the PM those terms, as shipped, before its merge ask.
@@ -2521,6 +2520,19 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   4's entry re-check.
 - **Superseded text, D1.16:** "An older checkout holding that change stops on a newer build's published integration or
   new decision choices with updating its CLI as the remedy; one without it reads the restore remedy alone."
+
+#### A5 — a terminal act removes in-flight state only (2026-12-18)
+
+- **The read.** Gate step 4: D1.18 named operation, evidence and outcome records, which were last written before the
+  store cutover and name no UID, so the task's own rule, proof of the exact owner, could never remove one. Depth `low`,
+  so no independent pass is offered and no corrective parent is made. What the clone holds is in § Phase 4's entry
+  re-check.
+- **Approved** by the Owner on 2026-12-21, 7:04 am CT ("yes, agreed as proposed"), with "Won't fix" for two cases: a
+  hosted request whose process died after it was admitted and before its provider answered (Task 4.2), and a review
+  still pending when its design unit is abandoned or decomposed (Task 4.4). Clearing the older files by hand stays a
+  separate question for the Owner, after this unit lands.
+- **Superseded text, D1.18:** "Its operation, evidence, outcome, source and in-flight records for a unit are removed at
+  `arc teardown` for a design unit and at `arc errand close` or `abandon` for an Errand."
 
 ## From the draft
 
