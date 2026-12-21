@@ -203,7 +203,7 @@ _Exit criterion:_ The spec's success criteria 10 and 11 hold.
         - Both copies say the lane is not skipped when no fresh context can run the evaluator, and that only the project
           turns standard review off.
 
-### `[ ]` **5.3 A new ADR records local review by default — D8**
+### `[x]` **5.3 A new ADR records local review by default — D8**
 
 - _Goal:_ The decisions D8 lists have a durable home: local review before publication by a non-author evaluator by
   default, hosted review as an opt-in, no session skip with the off value as the way out, and the off value's reach,
