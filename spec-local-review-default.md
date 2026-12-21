@@ -406,7 +406,7 @@ cases found in review for criteria 5 to 9, each with its command.
 5. With `review.standard_sources: []` and no admitted operation, `arc review local prepare` refuses a fresh admission
    for a design unit and for an Errand, records no pass, and its remedy names `review.standard_sources`, for a fresh
    subject and for one with a recorded pass after material fixes. With an admitted operation, its lane attempt recorded,
-   it replays that operation as today; an operation record with no lane attempt meets the refusal.  For a design unit
+   it replays that operation as today; an operation record with no lane attempt meets the refusal. For a design unit
    holding a stored standard-review reservation, it behaves as today.
 6. With `review.standard_sources: []` and an exact pull request open at the subject's head, review status reports
    `routedObligation.state` as `settled` for a `full`-protection Errand claim in place of `review-required` and
@@ -435,7 +435,7 @@ cases found in review for criteria 5 to 9, each with its command.
     - with `[]` and chunked review, a fresh private member reaches `candidate-publish-ready` with no reservation.
 9. When the change-request lookup has bound a repository and returns `host-failure`, `arc review local prepare`'s
    refusal reports the lookup's detail and carries D4's remedy, for a host error and for a local `git merge-base` error
-   alike. Any other blocked or ambiguous result refuses with what the lookup returned, without that remedy.  A lookup
+   alike. Any other blocked or ambiguous result refuses with what the lookup returned, without that remedy. A lookup
    that binds no repository leaves prepare on a local target, as today.
 10. `arc init`'s closing note states D5's six points. A read of the config's comments and of both setup-workflow
     passages, in the package and in the `.arc/` copies, finds the same six points in each, and a read of
