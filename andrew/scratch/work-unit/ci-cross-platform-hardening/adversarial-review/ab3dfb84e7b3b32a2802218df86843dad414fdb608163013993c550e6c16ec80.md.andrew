@@ -1,0 +1,66 @@
+findings:
+  - title: Vitest can excuse a compaction-hook failure after the switch to an async launcher
+    severity: critical
+    locus: "packages/arc-framework/__tests__/e2e/store-session-personal-recovery.e2e.test.ts:175"
+    evidence: >-
+      The test awaits repository setup and seed writes before launching the hook at line 183.
+      The async call and the enclosing test at line 201 each get 90 seconds, so Vitest's timer
+      expires first. A scaled probe in review-probes/probe-source.mjs used Vitest's withTimeout,
+      a stand-in child, both launch forms, and decidePortability. A child that exited 7 after
+      the test deadline but within its own budget produced a red verdict with spawnSync.
+      With execaWithTimeLimit, the same exit produced a Vitest timeout in the record, which
+      packages/arc-framework/src/lib/portability-check/rule.ts:114 classified as green.
+    rationale: >-
+      Slow setup can leave so little test time that Vitest ends the case before the hook's
+      nonzero exit reaches the assertion. The async conversion needs to preserve ordinary
+      exits and named process timeouts within the governing limits.
+    fails: "New failure and behavioral grounding. Task-plan criteria 3 and 4 and specification § 4."
+
+  - title: First-list hook fixtures still bypass the shared local ARC writer
+    severity: critical
+    locus: "packages/arc-framework/__tests__/e2e/commit-message-consumers.e2e.test.ts:88"
+    evidence: >-
+      Both repaired commit-msg files now call writeFakeProgram. The first list at 8a9a4f9808
+      also names commit-message-consumers.e2e.test.ts and check-pre-commit-hook.e2e.test.ts.
+      Their installers still write and chmod node_modules/.bin/arc directly at lines 100 and 19.
+      The same pattern remains in __tests__/fixtures/checks/hook-manager.ts:53 and
+      __tests__/fixtures/checks/repository.ts:50, used by the listed hook-manager and check-merge
+      suites. The shipped commit-msg and pre-commit hooks resolve that repository-local executable.
+    rationale: >-
+      The migration criterion covers every first-list file and shared fake writer. These fixtures
+      still bypass the helper that supplies the extensionless launcher and its Windows companion.
+    fails: "Propagation and completeness. Task-plan criterion 7 and specification criterion 5."
+
+  - title: The anchor test leaves the BSD launcher's early-exit deadline behavior unproved
+    severity: major
+    locus: "packages/arc-framework/__tests__/integration/helpers/e2e-process-time-limits.test.ts:95"
+    evidence: >-
+      The new test asserts only an upper time bound. On macOS, runArcAnchored reaches
+      runBsdPseudoTerminal and runWithIgnoredInput through packages/arc-framework/__tests__/e2e/helpers.ts:88.
+      The entire focused macOS file took 5,916 ms, with the other eight cases accounting for
+      about 5,846 ms. The anchor case finished well before its 2,000 ms deadline. A Linux probe
+      reproduced every anchor assertion in 33 ms with the early-exit deadline branch disabled.
+      On Windows the anchor case reached the deadline in 2,009 ms.
+    rationale: >-
+      The BSD case can pass on ordinary process close. Its proof needs output held open across
+      the deadline and an assertion that the launcher preserves the exit code and partial output.
+    fails: "Closure, behavioral grounding, and propagation. Task 1.2 and task-plan criterion 3."
+
+withstood:
+  - >-
+    The nightly summary names the failed listing or each affected predecessor on its first line,
+    including multiline errors. All 75 focused tests passed. A clock-injected probe separately
+    exhausted the budget at listing, metadata, job, artifact, download, and confirmation reads.
+  - >-
+    Every local installer in the two repaired commit-msg files uses writeFakeProgram, including
+    the fake that lacks the check verb. The helper emits the extensionless path the hook opens,
+    and both focused Linux files passed.
+  - >-
+    Both restricted-PATH calls propagate TestTimeLimitError with reject false. A direct helper
+    probe preserved exit 7 and partial output with inherited pipes. The focused restricted-PATH
+    and compaction recovery files passed on Linux.
+  - >-
+    The release-commit runShell case reached its deadline and returned exit 7 with both output
+    streams. The Windows anchor case reached its deadline and retained both streams in merged output.
+
+verdict: "Andrew, the independent fold review found an incomplete fake-writer migration, missing BSD deadline proof, and a new path that can report a failing compaction hook as green. The nightly-summary and restricted-PATH fixes resolved their reported defects. No author session files were loaded."
