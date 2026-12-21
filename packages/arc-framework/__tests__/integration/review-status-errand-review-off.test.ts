@@ -23,6 +23,7 @@ import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/p
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { resolveReviewStatus, type ReviewStatusTargetInput } from "../../src/scripts/review-gate/status.js";
 import { createReviewStatusPort } from "../../src/scripts/review-gate/status-composition.js";
+import { fakeReviewStatusHost } from "../fixtures/review-status-host.js";
 import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { makeGitExec } from "../helpers/integration.js";
@@ -53,34 +54,6 @@ const settledWithReviewOff = {
 afterEach(() => {
   vi.restoreAllMocks();
 });
-
-function fakeHost(input: { headRef: string; headSha: string; baseSha: string; open: boolean }) {
-  const { headRef, headSha, baseSha, open } = input;
-  const repo = { full_name: repository };
-  const candidate = { number: pullRequest, url, state: "OPEN", baseRefName: "main",
-    headRefName: headRef, headRefOid: headSha };
-  const pull = { number: pullRequest, state: "open", merged: false, draft: false,
-    head: { ref: headRef, sha: headSha, repo }, base: { ref: "main", sha: baseSha, repo } };
-  const routes: Record<string, unknown> = {
-    "pr:list": open ? [candidate] : [],
-    "pr:checks": [],
-    "api:user": { id: 1 },
-    [`api:repos/${repository}/pulls/${pullRequest}`]: pull,
-    [`api:repos/${repository}/branches/main`]: { protected: false },
-    [`api:repos/${repository}/rules/branches/main?per_page=100`]: [[]],
-    [`api:repos/${repository}/commits/${headSha}/check-runs?filter=all&per_page=100`]: [{ check_runs: [] }],
-    [`api:repos/${repository}/commits/${headSha}/statuses?per_page=100`]: [[]],
-    "api:graphql": { data: { repository: { pullRequest: { reviewDecision: null,
-      latestOpinionatedReviews: { nodes: [] },
-      reviewThreads: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } },
-    } } } },
-  };
-  return async (args: readonly string[]) => {
-    const route = args[1] === "--paginate" ? `api:${args[3]}` : args.slice(0, 2).join(":");
-    if (!(route in routes)) throw new Error(`Unexpected host invocation: ${args.join(" ")}`);
-    return { stdout: JSON.stringify(routes[route]), stderr: "" };
-  };
-}
 
 async function errand(options: { native?: boolean; maxPasses?: number; sources?: readonly string[] } = {}) {
   const { native = false, maxPasses = 2, sources = [] } = options;
@@ -134,7 +107,7 @@ async function errand(options: { native?: boolean; maxPasses?: number; sources?:
   const headSha = await advance("initial change\n");
   const context = createReviewCompositionContext({ cwd, exec: gitExec, ...(workItem === undefined ? {} : { workItem }) });
   const repositoryId = await resolveRepositoryIdentity(context.publisher, undefined, context);
-  const hostAt = (head: string, open = true) => fakeHost({ headRef, headSha: head, baseSha, open });
+  const hostAt = (head: string, open = true) => fakeReviewStatusHost({ repository, pullRequest, headRef, headSha: head, baseSha, open });
   const status = async (options: { head?: string; open?: boolean;
     override?: ReviewStatusTargetInput["ceilingOverride"] } = {}) => {
     const { head = headSha, open = true, override } = options;
