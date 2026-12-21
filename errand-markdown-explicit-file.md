@@ -22,3 +22,5 @@
 - _Files:_ `packages/arc-framework/src/scripts/lint-markdown-file.ts`, `lint-markdown-underwrap.ts`.
 
 - _Captured during:_ `cutover-documentation` generate-tasks finalize, 2026-11-30 (Owner-approved friction capture).
+
+Planted MD009 test. 
