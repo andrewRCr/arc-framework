@@ -95,21 +95,21 @@ _Exit criterion:_ With `review.standard_sources: []`, the spec's success criteri
 commands, and a pass prepared under a non-empty list, then cancelled after the list empties, holds neither a design
 unit's pre-publication nor an Errand's resolve.
 
-### `[ ]` **3.1 Errand status settles with review off, and `run-errand` reads it so — D3**
+### `[x]` **3.1 Errand status settles with review off, and `run-errand` reads it so — D3**
 
 - _Goal:_ With `[]` and an exact pull request open at the head, review status reports a `full`-protection Errand claim
   `settled`, with a detail saying standard review is off, wherever it would report `review-required` or
   `approval-required`; every refusal reached before the policy runs stays as it is.
 
-    - `[ ]` **3.1.a Errand status maps its review obligations to `settled` when the list is empty**
+    - `[x]` **3.1.a Errand status maps its review obligations to `settled` when the list is empty**
         - `readErrandRoutedObligation` wraps the unchanged reader, now `readClaimedErrandObligation`, and turns only
           `review-required` and `approval-required` into `settled`. A malformed list does not count as off. Covered by
           `review-status-errand-review-off.test.ts`, the refusals that stay included.
 
-    - `[ ]` **3.1.b A design unit's status reads `settled` once pre-publication settled it with review off**
+    - `[x]` **3.1.b A design unit's status reads `settled` once pre-publication settled it with review off**
         - Covered by `review-status-unreserved-review-off.test.ts`, with no change to the status code.
 
-    - `[ ]` **3.1.c `run-errand` follows a `settled` result after a base reconcile and gives its reason**
+    - `[x]` **3.1.c `run-errand` follows a `settled` result after a base reconcile and gives its reason**
         - Both copies name the three reasons a `settled` detail can give: carried, converged, or review off.
 
 ### `[x]` **3.2 The findings response projects no successor with review off — D3**
