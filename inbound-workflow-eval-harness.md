@@ -289,3 +289,19 @@
     - Cost per part, in tokens, time and the person's replies.
   Plain agents stay as baselines, to price what each part changes rather than to win.
 - _Captured during:_ the review of the release plan's scope, 2026-12-21.
+
+### `[ ]` **Judge each stop by its purpose: a bare approval is not a failed stop**
+
+- _Shapes:_ `the stops measure in 993152a0`
+- _Created:_ `2026-12-21`
+- _Id:_ `0acb0f00`
+
+- _Observation:_ some stops exist for a choice, and some so the person can read the diff, take in the change and update
+  their picture of the work. A comprehension stop's reply is often a bare approval that changes nothing, and it still did
+  its job. Counting bare approvals as wasted stops would push the harness to cut the stops that keep a person able to
+  follow the work, which is part of what ARC is for. Rubber-stamping is still a real risk.
+- _Approach:_ classify each stop as a decision stop or a comprehension stop. Test decision stops on whether a choice was
+  needed there. Test comprehension stops on whether they show a change of a size and form a person can take in. Treat a
+  run of bare approvals as a lead to look into, never as a verdict. `comprehension-preservation` is the neighbouring
+  unit.
+- _Captured during:_ the review of the release plan's scope, 2026-12-21.
