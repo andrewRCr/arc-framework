@@ -345,6 +345,7 @@ export async function readRoutedObligation(
     target,
     pullRequest,
     ...(judgment?.sourceId === undefined ? {} : { sourceId: judgment.sourceId }),
+    ...(judgment?.localCodeReaderUnavailable === true ? { localCodeReaderUnavailable: true as const } : {}),
     ...(judgment?.ceilingOverride === undefined ? {}
       : { ceilingOverride: judgment.ceilingOverride }),
     ...(judgment?.additionalPassAuthorization === undefined ? {}
@@ -830,7 +831,7 @@ export function createReviewStatusPort(
   const rawExec = input.reads?.rawExec(input.rawExec) ?? input.rawExec ?? createRawGitExec(input.cwd);
   const reviewRecordStore = input.store;
   return {
-    observe: async (target, ceilingOverride, coverage, sourceId, additionalPassAuthorization) => {
+    observe: async (target, ceilingOverride, coverage, sourceId, additionalPassAuthorization, localCodeReaderUnavailable) => {
       try {
         const remote = input.remote ?? "origin";
         const port = createGhChangeRequestResolutionPort(input.exec, input.cwd, remote);
@@ -851,7 +852,8 @@ export function createReviewStatusPort(
         });
         if (detail !== undefined) throw new Error(detail);
         if (advance !== undefined) {
-          return await readAheadReviewStatus({ ...input, advance, subject, baseRef, remote, port, rawExec, repository: target.repository });
+          return await readAheadReviewStatus({ ...input, advance, subject, baseRef, remote, port, rawExec,
+            localCodeReaderUnavailable, repository: target.repository });
         }
         if (
           resolution.state !== "open"
@@ -893,7 +895,7 @@ export function createReviewStatusPort(
               resolution.candidate.number,
               memberLookup,
               base.currentBaseOid ?? undefined,
-              optionalReviewStatusJudgment({ ceilingOverride, additionalPassAuthorization, coverage, sourceId }),
+              optionalReviewStatusJudgment({ ceilingOverride, additionalPassAuthorization, coverage, sourceId, localCodeReaderUnavailable }),
               undefined,
               {
                 ...input,

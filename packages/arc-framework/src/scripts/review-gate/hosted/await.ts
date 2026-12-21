@@ -28,6 +28,7 @@ import { HostedGitHubReadError } from "./github.js";
 import { AWAIT_POLL_INTERVAL_LIMIT_MS, AWAIT_TIMEOUT_LIMIT_MS } from "../await-timing.js";
 import { ReviewCommandDiagnosticSchema } from "../core/review-command-diagnostic.js";
 import { HostedCompletionSchema, UnobservedHostedCompletionSchema } from "./completion.js";
+import { ReviewCopyInDiffSchema } from "../core/review-primitives.js";
 
 const HostedFindingNavigationShape = {
   sourceOrdinal: ReviewFindingSourceOrdinalSchema,
@@ -369,8 +370,8 @@ export type HostedAwaitResult = z.infer<typeof HostedAwaitResultSchema>;
 /** Public terminal output carries the sealed producer reference accepted by the policy command. */
 export const HostedAwaitCommandResultSchema = z.union([
   HostedAwaitNonTerminalResultSchema,
-  HostedAwaitCleanResultSchema.safeExtend({ attempt: ReviewAttemptSchema }),
-  HostedAwaitFindingsResultSchema.safeExtend({ attempt: ReviewAttemptSchema }),
+  HostedAwaitCleanResultSchema.safeExtend({ attempt: ReviewAttemptSchema, reviewCopyInDiff: ReviewCopyInDiffSchema.optional() }),
+  HostedAwaitFindingsResultSchema.safeExtend({ attempt: ReviewAttemptSchema, reviewCopyInDiff: ReviewCopyInDiffSchema.optional() }),
 ]).superRefine(validateHostedTerminalCoverage).superRefine((result, context) => {
   if (result.state !== "clean" && result.state !== "findings") return;
   const attempt = result.attempt;

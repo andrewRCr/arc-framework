@@ -2,18 +2,23 @@
 import type { z } from "zod";
 import { runBaseDrift } from "../../../lib/git/base-distance.js";
 import { readConfigSettings } from "../../../lib/config/status-reader.js";
+import type { OwnerIdentity } from "../../../lib/store/identity.js";
+import type { GitExec } from "../../../lib/git/exec.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import { spineRemedy } from "../../integration/spine-refusal.js";
 import { resolveChangeRequest } from "../change-request.js";
 import { createGhChangeRequestResolutionPort } from "../hosts/github/change-request.js";
 import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
 import type { ErrandReviewActSchema, StandardReviewPolicyCommandRequestSchema } from "../policy/review-policy-driver.js";
-import { REVIEW_SOURCE_CAPABILITIES } from "../policy/review-source-eligibility.js";
+import { REVIEW_SOURCE_CAPABILITIES, selectLaterReviewSource } from "../policy/review-source-eligibility.js";
 import { readLocalReviewLiveContext, corroborateLocalReviewOwner } from "../hosts/local/live-context.js";
-import { readActReviewClosure } from "./review-closure.js";
+import { readActReviewClosure, readReviewClosure } from "./review-closure.js";
+import type { OpenCodeLook, ReviewClosure } from "../review-closure-schema.js";
 import { readReviewLaunchHead } from "./review-launch-source.js";
 import type { ReviewInvocationContext, ReviewInvocationInput } from "./invocation.js";
 import { StaleReviewTargetError } from "./review-policy-remedy.js";
+import { projectLaterReviewStatus } from "../status-driver-refusal.js";
+import type { RoutedReviewObligation } from "../status.js";
 
 type Request = z.infer<typeof StandardReviewPolicyCommandRequestSchema>;
 type Act = z.infer<typeof ErrandReviewActSchema>;
@@ -52,6 +57,63 @@ async function readErrandBaseTip({ cwd, exec }: Invocation, baseBranch: string, 
   return drift.baseOid;
 }
 
+function isOpenLook(look: ReviewClosure["blockers"][number]): look is OpenCodeLook {
+  return look.kind === "code-read-pending" || look.kind === "findings-undisposed" || look.kind === "response-unperformed";
+}
+
+/** confirm an Errand's exact head from a local, tracking, or advertised branch ref */
+export async function errandReviewBranchAtHead(exec: GitExec, branch: string, remote: string, headSha: string): Promise<boolean> {
+  for (const ref of [`refs/remotes/${remote}/${branch}`, `refs/heads/${branch}`]) {
+    try {
+      const { stdout } = await exec("git", ["rev-parse", "--verify", "--end-of-options", `${ref}^{commit}`]);
+      if (stdout.trim() === headSha) return true;
+    } catch {
+      // either ref may be absent, and an exact local branch may be ahead of tracking
+    }
+  }
+  const remoteRef = `refs/heads/${branch}`;
+  const { stdout } = await exec("git", ["ls-remote", "--heads", remote, remoteRef]);
+  return stdout.trim() === `${headSha}\t${remoteRef}`;
+}
+
+/** read an open look at the exact Errand head even after review is turned off */
+export async function readOpenErrandLook(input: Invocation & {
+  target: { headSha: string; headRef: string }; remote?: string; repositoryId: string; owner?: OwnerIdentity;
+}): Promise<OpenCodeLook | undefined> {
+  if (input.owner === undefined || !input.store.capabilities.stateOffBranch) return undefined;
+  const { settings } = await readConfigSettings(input.cwd);
+  if (settings["branch.protection"] !== "full" || resolveConfiguredLanePolicy({ lane: "standard", settings }).sources.length > 0) {
+    return undefined;
+  }
+  const { headSha, headRef } = input.target;
+  const closure = await readReviewClosure({ ...input, owner: input.owner, readOnly: true,
+    expectedHeadSha: headSha, readHead: () => Promise.resolve(headSha) });
+  const open = closure.blockers.filter(isOpenLook).find(look => look.headSha === headSha);
+  const confirm = () => errandReviewBranchAtHead(input.exec, headRef, input.remote ?? "origin", headSha);
+  if (open !== undefined && !await (input.reads?.withLiveObjects(confirm) ?? confirm())) {
+    throw wrongErrand("The Errand identity's branch moved during review status composition.");
+  }
+  return open;
+}
+
+/** project the full Errand's reader after an exact comparison orders a later read */
+export async function readErrandDifferenceRoute(input: Invocation & {
+  comparison: NonNullable<ReviewClosure["comparison"]>; target: { repository: string; headRef: string; headSha: string };
+  pullRequest: number; sourceId?: string; localCodeReaderUnavailable?: true;
+}): Promise<RoutedReviewObligation | undefined> {
+  const { comparison } = input;
+  if (!input.store.capabilities.stateOffBranch || (comparison.kind !== "difference" && comparison.kind !== "conflicted-reapplication")) {
+    return undefined;
+  }
+  const { settings } = await readConfigSettings(input.cwd);
+  if (settings["branch.protection"] !== "full") return undefined;
+  const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
+  if (sources.length === 0) return { state: "settled", detail: "Standard review is off.", comparison };
+  const route = projectLaterReviewStatus({ ...input, target: { ...input.target, pullRequest: input.pullRequest },
+    sources, laterRead: "difference", route: { kind: "target", target: input.target } });
+  return "reason" in route ? route : { ...route, comparison };
+}
+
 /** project the closure before a push or merge ask while leaving ordinary lane routing available */
 export async function resolveErrandActClosure(input: Invocation, request: Request, errandAct: Act) {
   const [live, { branch, headSha }, { settings }] = await Promise.all([
@@ -69,11 +131,13 @@ export async function resolveErrandActClosure(input: Invocation, request: Reques
   const baseTipSha = await readErrandBaseTip(input, baseRef, headSha);
   const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
   const expectsCodeRead = request.standardReview.obligation !== "exempt";
-  const deferCodeReadToPullRequest = errandAct === "push" && expectsCodeRead && sources.length > 0
-    && sources.every(source => REVIEW_SOURCE_CAPABILITIES[source]?.requiresPullRequest === true);
+  const afterPublication = selectLaterReviewSource({ sources, hasPullRequest: true,
+    localCodeReaderUnavailable: request.localCodeReaderUnavailable });
+  const deferCodeReadToPullRequest = errandAct === "push" && expectsCodeRead && afterPublication.kind === "hosted";
   const closure = await readActReviewClosure({
     ...input, owner, repositoryId: await input.projectId(), baseTipSha, expectedHeadSha: headSha,
     act: errandAct === "push" ? "publish" : "merge", expectsCodeRead, deferCodeReadToPullRequest,
+    hasPullRequest: request.target.pullRequest !== null, localCodeReaderUnavailable: request.localCodeReaderUnavailable,
     subject: { lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: errand.claimId, headSha },
       headSha, subjectDigest: null },
   });
@@ -89,7 +153,8 @@ export async function resolveErrandActClosure(input: Invocation, request: Reques
       ["arc", "review", "resolve", "-"], request),
   };
   const deferredSources = errandAct === "push" ? closure.owedOnPullRequest?.sources
-    ?? (deferCodeReadToPullRequest && closure.comparison?.kind !== "carries" ? [...sources] : undefined) : undefined;
+    ?? (deferCodeReadToPullRequest && closure.comparison?.kind !== "carries"
+      ? sources.filter(source => REVIEW_SOURCE_CAPABILITIES[source]?.requiresPullRequest === true) : undefined) : undefined;
   return { ...facts, state: "act-ready", nextAction: errandAct === "push" ? "push" : "request-approval",
     ...(deferredSources === undefined ? {} : { deferredSources }) };
 }

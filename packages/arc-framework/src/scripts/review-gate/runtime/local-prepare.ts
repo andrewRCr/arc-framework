@@ -83,7 +83,8 @@ import {
   sharedLogicalPassCoverageMatches,
 } from "../policy/local-review-coverage-selection.js";
 import { cleanupExpired, retryLaneOwnerConflicts } from "./local-prepare-retry.js";
-import { LocalPrepareCommandError } from "./local-prepare-error.js";
+import { LocalPrepareCommandError, localPrepareDiagnostics as diagnostics, unavailableLocalPreparation } from "./local-prepare-error.js";
+import { ReviewDriverAdmissionError } from "../policy/review-execution-admission.js";
 import { completedReplayAttemptMatches, localReplayAdmissionMatches, localRequestScope, matchesLocalLaunchReplay, replayAttemptCoverage, resolveStableLocalReplay,
   type StablePendingReplayContext } from "./local-pending-replay.js";
 import { replayCompletedNativeLocalAdmission, replayEndedLocalLaunch } from "./local-completed-replay.js";
@@ -176,6 +177,7 @@ export interface LocalPrepareDependencies {
     coverageAdmission?: LocalReviewCoverageAdmission;
     judgment?: ReviewLaneJudgment;
     order?: LocalComparisonOrder;
+    localCodeReaderUnavailable?: true;
   }): Promise<
     | { readonly state: "ready"; readonly pass: number; readonly coverageAdmission: LocalReviewCoverageAdmission;
         readonly incrementalBasis?: "fix-check" | "delta-check" | "ordered-read" }
@@ -211,21 +213,6 @@ export interface LocalPrepareDependencies {
   ): Promise<LocalReviewSource>;
   materialize(source: LocalReviewSource): Promise<{ reviewRoot: string }>;
   now(): string;
-}
-
-function diagnostics(messages: readonly string[]) {
-  return messages.map((message) => ({ code: "local-prepare", message }));
-}
-
-function unavailableLocalPreparation(messages: readonly string[]) {
-  return LocalPrepareEnvelopeSchema.parse({
-    schemaVersion: 1,
-    mode: "review-local-prepare",
-    diagnostics: diagnostics(messages),
-    state: "unavailable",
-    nextAction: "operator-repair",
-    payload: {},
-  });
 }
 
 type PendingLocalReplayInput = StablePendingReplayContext & {
@@ -521,6 +508,7 @@ async function resolveSettlementPolicyAdmission(
     coverageAdmission: request.coverageAdmission,
     judgment: request.policyJudgment,
     order,
+    localCodeReaderUnavailable: request.localCodeReaderUnavailable ?? request.launch?.localCodeReaderUnavailable,
   });
 }
 
@@ -931,6 +919,9 @@ export async function prepareLocalReview(
   try {
     return await prepareLocalReviewRequest(request, bindLocalPrepareObservation(dependencies));
   } catch (error) {
+    if (error instanceof ReviewDriverAdmissionError && error.laterRead !== undefined && error.laterRead.kind !== "local") {
+      return unavailableLocalPreparation(error.diagnostics.map(({ message }) => message), error.laterRead);
+    }
     if (error instanceof LocalTargetDerivationError
       && (error.reason === "unavailable-base-tip" || error.reason === "merge-base-unavailable")) {
       return unavailableLocalPreparation([error.message]);

@@ -53,8 +53,10 @@ import {
 } from "./incremental-coverage-basis.js";
 import type { LaneSubjectLineage } from "../core/lane-admission.js";
 import { readStandardPassCounts } from "../runtime/lane-pass-counts.js";
-import { projectHostedConvergedComplete, projectHostedCorrectionCoverageSelection, projectHostedCorrectionDefault, projectHostedDeltaCheck } from "./hosted-coverage-selection.js";
+import { projectHostedConvergedComplete, projectHostedCorrectionCoverageSelection, projectHostedCorrectionDefault, projectHostedDeltaCheck, projectHostedLaterRead } from "./hosted-coverage-selection.js";
 import type { ReviewNextPassContext } from "./review-next-pass-schema.js";
+import { hasHeadBoundLaterReads } from "./review-source-eligibility.js";
+import { resolveConfiguredLanePolicy } from "./lane-policy-config.js";
 
 import {
   ProjectedLaneAttempt,
@@ -145,6 +147,8 @@ export async function projectHostedReservationDischarge(input: {
   singleton?: boolean;
   ownerAccepted?: boolean;
   nextPassContext?: ReviewNextPassContext;
+  laterSources?: readonly string[];
+  localCodeReaderUnavailable?: true;
   invocation?: HostedRequestEnvelope["invocation"];
   span: readonly string[];
   target: {
@@ -201,6 +205,8 @@ export async function projectHostedReservationDischarge(input: {
     )));
   }
   const allAttempts = [...attemptsByHead.values()].flat();
+  const evidenceSources = input.onlyLaunched === true && input.singleton === true
+    ? [...new Set([...reservation.sources, ...allAttempts.map(attempt => attempt.sourceId)])] : reservation.sources;
   const currentAttemptHistory = attemptsByHead.get(target.headSha) ?? [];
   const currentAttempts = currentAttemptHistory;
   const producer = latestCompletedLaneAttempt(allAttempts);
@@ -228,14 +234,15 @@ export async function projectHostedReservationDischarge(input: {
     ...(requestInvocation === undefined ? {} : { invocation: requestInvocation }),
     ...(requestCoverage === null ? {} : { requestCoverage }),
   });
-  const currentFindingRoutes = reservation.sources.flatMap((sourceId) => (
+  const currentFindingRoutes = evidenceSources.flatMap((sourceId) => (
     currentAttempts
       .filter((attempt) => attempt.sourceId === sourceId && attempt.outcome === "findings")
       .map(attempt => currentFindingRoute(attempt, sourceId, input))
   ));
   const currentFindings = projectPendingFindings(currentFindingRoutes, "current");
   if (currentFindings !== null) return currentFindings;
-  const pending = pendingHostedReservationReview(currentAttempts, reservation, "current", input.bindCurrentOperationRef);
+  const pending = pendingHostedReservationReview(currentAttempts, { ...reservation, sources: evidenceSources },
+    "current", input.bindCurrentOperationRef);
   if (pending !== null) return pending;
   if (input.ownerAccepted === true) return acceptedReservationDischarge();
   const earlierReader = input.readEarlierAttemptApplicability;
@@ -327,6 +334,11 @@ export async function projectHostedReservationDischarge(input: {
   });
   const dischargeAfterRetained = async (detail: string): Promise<HostedReservationDischarge> =>
     await retainedFindingsBeforeRequest() ?? { discharged: true, detail, nextSource: null };
+  const later = input.laterSources === undefined || activeCurrentAttempts.some(attempt =>
+    attempt.outcome === "terminal-failure" || attempt.outcome === "ambiguous-delivery") ? null
+    : projectHostedLaterRead({ sources: input.laterSources, target, nextPassContext: input.nextPassContext,
+      invocation: input.invocation, localCodeReaderUnavailable: input.localCodeReaderUnavailable });
+  if (later !== null) return await retainedFindingsBeforeRequest() ?? { ...requestContext(), ...later };
   const completion = producer?.hosted?.sealedResult?.completion;
   if (completion?.kind === "refused-completion") {
     return await retainedFindingsBeforeRequest() ?? {
@@ -347,7 +359,7 @@ export async function projectHostedReservationDischarge(input: {
       && (attempt.local.deliveryAdmission !== undefined
         || (target.vehicle === undefined && attempt.local.vehicle.kind === "work-unit"))
     ));
-    for (const sourceId of selectedClean === undefined ? reservation.sources : [selectedClean.sourceId]) {
+    for (const sourceId of selectedClean === undefined ? evidenceSources : [selectedClean.sourceId]) {
       const sourceAttempts = currentAttemptHistory.filter((attempt) => (
         attempt.sourceId === sourceId && attempt.logicalPass === latestTerminal.logicalPass
       ));
@@ -624,6 +636,7 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
   /** Selected remote for singleton base freshness; defaults to origin. */
   remote?: string;
   observedBaseTipSha?: string;
+  localCodeReaderUnavailable?: true;
   delivery?: DeliveryDischargeTargetLookup;
   host?: Pick<DeliveryHostPort, "readRequest">;
   selectLaunchOwner?: NonNullable<Parameters<typeof readLaneProgressAcrossLineage>[1]["selectOwner"]>;
@@ -771,6 +784,7 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
     const selectOwner = vehicle === undefined
       ? input.selectLaunchOwner ?? await readLaunchedPolicyOwner(input, currentRepositoryId) : undefined;
     const nextPassInputs = {
+      headBoundLaterReads: hasHeadBoundLaterReads(lineage, context.family.mode === "stored", false),
       readLaunchedPassProgress: store.nativeFacts?.readLaunchedPassProgress,
       readPassCounts: async (currentLineage: LaneSubjectLineage) => selectOwner !== undefined
         ? await store.nativeFacts?.readLaunchedPassProgress?.() ?? { completePasses: 0, completedPasses: 0 }
@@ -800,6 +814,10 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
       progress: await Promise.all(span.map(readProgress)) });
     const discharge = await projectHostedReservationDischarge({
       reservation, nextPassContext,
+      ...(nextPassContext.laterRead === undefined ? {} : {
+        laterSources: resolveConfiguredLanePolicy({ lane: "standard", settings: (await readConfigSettings(input.cwd)).settings }).sources,
+        localCodeReaderUnavailable: input.localCodeReaderUnavailable,
+      }),
       singleton: singletonOwnerUid !== undefined,
       onlyLaunched: context.family.mode === "stored" && vehicle === undefined,
       ownerAccepted: vehicle === undefined && await hasAcceptedReservationStop({ ...input, repositoryId: currentRepositoryId,

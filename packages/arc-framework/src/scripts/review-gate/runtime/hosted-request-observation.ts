@@ -9,6 +9,7 @@ import { requireReviewWorkItem } from "../../../lib/store/kinds/review/access-sh
 import { readLatestReviewStartingPoint } from "../../../lib/store/kinds/review/launch/starting-point.js";
 import type { ReviewCompositionContext } from "./composition-context.js";
 import type { GitExec } from "../../../lib/git/exec.js";
+import { selectLaterReviewSource } from "../policy/review-source-eligibility.js";
 import {
   admitHostedReview,
   type AdmittedHostedReviewRequest,
@@ -20,7 +21,7 @@ import {
 
 export class HostedRequestObservationError extends Error {
   readonly code = "invalid-input";
-  constructor(readonly refusal: HostedReviewNotAdmitted) {
+  constructor(readonly refusal: HostedReviewNotAdmitted, readonly localExit = true) {
     super(refusal.detail);
   }
 }
@@ -73,6 +74,8 @@ export async function checkHostedEarlierCoverage(input: {
   workItem?: OwnerIdentity;
   repositoryId: string;
   workUnit?: string;
+  sources?: readonly string[];
+  localCodeReaderUnavailable?: true;
 }, admission: AdmittedHostedReviewRequest | undefined) {
   if (admission === undefined || input.family.mode !== "stored") return admission;
   const owner = requireReviewWorkItem(input.workItem, "Reading the hosted review starting point");
@@ -82,11 +85,16 @@ export async function checkHostedEarlierCoverage(input: {
   }
   if (standing.startingPoint === null) return admission;
   const { headSha, admittedBase, observation } = admission;
-  return requireHostedRequestObservation({ cwd: input.cwd, exec: input.exec,
+  const localExit = input.sources === undefined || selectLaterReviewSource({
+    sources: input.sources, hasPullRequest: false, localCodeReaderUnavailable: input.localCodeReaderUnavailable,
+  }).kind === "local";
+  const next = await admitHostedReview({ cwd: input.cwd, exec: input.exec,
     ...(input.workUnit === undefined ? {} : { treatmentContext: workUnitPathTreatmentContext(input.workUnit) }),
   }, { headSha, admittedBase, earlierStartingPoint: standing.startingPoint },
   { kind: "observed", baseTipSha: observation.baseTipSha, pullRequestBase: observation.pullRequestBase,
     mergeBase: { status: "resolved", mergeBase: observation.mergeBaseSha } });
+  if (next.kind === "not-admitted") throw new HostedRequestObservationError(next, localExit);
+  return next.request;
 }
 
 
@@ -100,10 +108,10 @@ export function projectHostedRequestRefusal(error: HostedRequestObservationError
       exits: [{ kind: "attest" }, { kind: "cancel" }] });
   }
   const { reason, detail, remedy } = error.refusal;
-  return HostedRequestRefusalSchema.parse({ ...header, reason, exits: hostedObservationExits(detail, remedy, submittedRequest) });
+  return HostedRequestRefusalSchema.parse({ ...header, reason, exits: hostedObservationExits(detail, remedy, submittedRequest, error.localExit) });
 }
 
-function hostedObservationExits(detail: string, remedy: HostedReviewNotAdmitted["remedy"], submittedRequest: unknown) {
+function hostedObservationExits(detail: string, remedy: HostedReviewNotAdmitted["remedy"], submittedRequest: unknown, localExit: boolean) {
   switch (remedy.kind) {
     case "retry":
       return [{ kind: remedy.kind, command: spineRemedy(detail, "Observe the hosted request again with",
@@ -116,6 +124,6 @@ function hostedObservationExits(detail: string, remedy: HostedReviewNotAdmitted[
     case "restore-admitted-base":
       return [remedy];
     case "local-read-or-accepted-stop":
-      return [{ kind: "local-read" }, { kind: "accepted-stop" }];
+      return localExit ? [{ kind: "local-read" }, { kind: "accepted-stop" }] : [{ kind: "accepted-stop" }];
   }
 }

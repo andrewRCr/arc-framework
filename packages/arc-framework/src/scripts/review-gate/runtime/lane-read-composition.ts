@@ -31,8 +31,10 @@ import { nativeRefusalReport } from "../../../lib/store/native-refusal.js";
 import { FrontlineReviewWorkError } from "../../../lib/store/kinds/review/stored-frontline.js";
 import { completeFrontlineReviewVehicle } from "../../../lib/store/review-refusal-vehicle.js";
 import { reviewFailureSpineRemedy } from "./project-identity-remedy.js";
+import { hasHeadBoundLaterReads, type selectReviewSources } from "../policy/review-source-eligibility.js";
 
 type LaneReadBoundary = ReviewInvocationInput & { rawGit?: RawGitExec };
+type LaneNextContext = { nextPassContext: ReviewNextPassContext; policyTarget?: Parameters<typeof selectReviewSources>[0]["target"] };
 
 async function readNextContext(input: LaneReadBoundary & {
   candidateReader: ReturnType<typeof createLocalReviewCandidateReader>;
@@ -40,12 +42,13 @@ async function readNextContext(input: LaneReadBoundary & {
   workUnitId?: string; sources: readonly string[]; operationStore: ReviewInFlightPort;
   dispositionStore: ApprovedDispositionRecordReader; publisher: RepositoryGitCommonStatePublisher;
   readObservedBaseTip: () => Promise<string>;
-}): Promise<ReviewNextPassContext> {
+  fullErrand: boolean;
+}): Promise<LaneNextContext> {
   const completePasses = input.progress
     .reduce((count, owner) => count + countCompleteLogicalPasses(owner.attempts), 0);
   const terminal = input.progress.flatMap(owner => owner.attempts)
     .filter(attempt => attempt.terminalProducer).at(-1);
-  if (terminal === undefined) return { completePasses, convergence: "none", responseDue: false, incremental: null };
+  if (terminal === undefined) return { nextPassContext: { completePasses, convergence: "none", responseDue: false, incremental: null } };
   const resultReader = createReadOnlyRepositoryReviewResultReader(input.publisher, input.target.repositoryId, input);
   const predecessor = await resultReader.readResult(terminal.attemptId);
   const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = predecessor.requirement;
@@ -59,7 +62,8 @@ async function readNextContext(input: LaneReadBoundary & {
   const context = { input, dispositionStore: input.dispositionStore, operationStore: input.operationStore };
   const confirm = createLocalContributionConfirmation({ context, repositoryId: input.target.repositoryId,
     baseRef: input.target.baseRef, policyTarget, candidate, readObservedBaseTip: input.readObservedBaseTip });
-  return deriveReviewNextPassContext({ predecessor, completePasses,
+  const nextPassContext = await deriveReviewNextPassContext({ predecessor, completePasses,
+    headBoundLaterReads: hasHeadBoundLaterReads(input.lineage, input.store?.capabilities.stateOffBranch === true, input.fullErrand),
     completedPasses: input.progress.reduce((sum, owner) => sum + owner.completedPasses, 0), currentTarget: input.target, currentLineage: input.lineage,
     standardReview, resultReader, dispositionStore: input.dispositionStore, rangeProof: input,
     readResponsePerformance: result => readLaneResponsePerformance(input.operationStore, result),
@@ -69,6 +73,7 @@ async function readNextContext(input: LaneReadBoundary & {
       deriveLocalReviewTarget({ ...input, repositoryId: input.target.repositoryId, baseRef: input.target.baseRef, observedBaseTipSha }) },
     deltaAdmission: { sources: input.sources, surface: await readLocalDeltaAdmissionSurface({ ...input,
       pullRequest: policyTarget.pullRequest }) } });
+  return { nextPassContext, policyTarget: { ...policyTarget, headSha: input.target.headSha } };
 }
 
 async function readResolvedLane(request: ReviewLaneReadRequest, input: LaneReadBoundary): Promise<ReviewLaneReadEnvelope> {
@@ -99,10 +104,11 @@ async function readResolvedLane(request: ReviewLaneReadRequest, input: LaneReadB
   const target = repositoryId === null ? null : createReviewTarget({ schemaVersion: 2,
     semanticsVersion: "review-gate/v2", repositoryId, ...coordinates });
   const sources = parseReviewSourceIds(settings["review.standard_sources"]);
-  const nextPassContext = target === null ? { completePasses: 0, convergence: "none" as const, responseDue: false, incremental: null }
+  const next = target === null ? { nextPassContext: { completePasses: 0, convergence: "none" as const, responseDue: false, incremental: null } }
     : await readNextContext({ ...input, ...history, target, lineage, workUnitId, candidateReader,
-      sources, operationStore, dispositionStore, publisher, readObservedBaseTip });
-  return projectReviewLaneRead({ ...history, lineage, nextPassContext, target: coordinates, sources,
+      sources, operationStore, dispositionStore, publisher, readObservedBaseTip, fullErrand: settings["branch.protection"] === "full" });
+  return projectReviewLaneRead({ ...history, ...next, lineage, target: coordinates, sources,
+    localCodeReaderUnavailable: request.localCodeReaderUnavailable,
     ceiling: Number(settings["review.standard_max_passes"]), exec: input.rawGit ?? createRawGitExec(input.cwd) });
 }
 

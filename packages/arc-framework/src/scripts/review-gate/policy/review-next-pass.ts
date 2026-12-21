@@ -25,6 +25,7 @@ export interface ReviewCorrectionLegInput extends PerformedResponseProofInput {
 
 /** Current target and record readers shared by convergence and correction-chain confirmation. */
 export interface ReviewNextPassInput extends Omit<ReviewCorrectionLegInput, "predecessor" | "currentResult" | "currentTarget"> {
+  readonly headBoundLaterReads?: true;
   /** Caller-owned source and lifecycle admission; omission keeps delta checks unavailable. */
   readonly deltaAdmission?: {
     readonly sources: readonly string[];
@@ -55,7 +56,7 @@ async function approvedDispositionSet(input: Pick<PerformedResponseProofInput, "
  */
 async function predecessorFacts(input: Pick<PerformedResponseProofInput,
   "predecessor" | "dispositionStore" | "readResponsePerformance"
->): Promise<Pick<ReviewNextPassContext, "convergence" | "responseDue"> & { readonly behavioralFix: boolean }> {
+>): Promise<Pick<ReviewNextPassContext, "convergence" | "responseDue"> & { readonly performedFix: boolean; readonly behavioralFix: boolean }> {
   const { predecessor } = input;
   const response = await readIncrementalPredecessorResponseEvidence(
     predecessor, input.dispositionStore, input.readResponsePerformance,
@@ -64,10 +65,12 @@ async function predecessorFacts(input: Pick<PerformedResponseProofInput,
   const findings = predecessor.originalOutcome === "clean" ? [] : set?.findings ?? null;
   const convergence = findings !== null && fixesMaterialFinding(findings) ? "unconverged"
     : response.status === "performed" ? "converged" : "pending";
+  const performedFix = response.status === "performed" && response.hasFix;
   return {
     convergence,
     responseDue: predecessor.originalOutcome === "findings" && response.status !== "performed",
-    behavioralFix: response.status === "performed" && response.hasFix && set?.proposedVerification === "full",
+    performedFix,
+    behavioralFix: performedFix && set?.proposedVerification === "full",
   };
 }
 
@@ -157,7 +160,10 @@ export async function deriveReviewNextPassContext(input: ReviewNextPassInput): P
     },
   });
   const basis = incrementalBasis(input, currentLeg.ground, facts);
-  return { completePasses, convergence, responseDue, incremental: scope === null || basis === null ? null : { basis, scope } };
+  const laterRead = input.headBoundLaterReads !== true || predecessor.target.headSha === currentTarget.headSha
+    ? undefined : facts.performedFix ? "fix" : currentLeg.ground === "range-proven" ? "difference" : undefined;
+  return { completePasses, convergence, responseDue, incremental: scope === null || basis === null ? null : { basis, scope },
+    ...(laterRead === undefined ? {} : { laterRead }) };
 }
 
 /** Select a referenced terminal or an owning composition's earlier-head producer before deriving the next look. */

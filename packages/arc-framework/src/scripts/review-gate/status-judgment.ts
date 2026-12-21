@@ -8,6 +8,7 @@ export interface ReviewStatusPolicyJudgment {
   readonly additionalPassAuthorization?: ReviewPolicyCommandRequest["additionalPassAuthorization"];
   readonly coverage?: HostedReviewCoverage;
   readonly sourceId?: string;
+  readonly localCodeReaderUnavailable?: true;
 }
 
 /**
@@ -19,13 +20,14 @@ export interface ReviewStatusPolicyJudgment {
 export function optionalReviewStatusJudgment(
   input: ReviewStatusPolicyJudgment,
 ): ReviewStatusPolicyJudgment | undefined {
-  const { ceilingOverride, additionalPassAuthorization, coverage, sourceId } = input;
+  const { ceilingOverride, additionalPassAuthorization, coverage, sourceId, localCodeReaderUnavailable } = input;
   if (ceilingOverride === undefined && additionalPassAuthorization === undefined
-    && coverage === undefined && sourceId === undefined) return undefined;
+    && coverage === undefined && sourceId === undefined && localCodeReaderUnavailable === undefined) return undefined;
   return {
     ...(ceilingOverride === undefined ? {} : { ceilingOverride }),
     ...(additionalPassAuthorization === undefined ? {} : { additionalPassAuthorization }),
     ...(coverage === undefined ? {} : { coverage }),
     ...(sourceId === undefined ? {} : { sourceId }),
+    ...(localCodeReaderUnavailable === undefined ? {} : { localCodeReaderUnavailable }),
   };
 }

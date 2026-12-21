@@ -1,7 +1,7 @@
 /** Compose the actionable review status of one published singleton Candidate. */
 
 import { selectReviewSources } from "./policy/review-source-eligibility.js";
-import { projectSingletonLocalCoverageRefusal, projectReviewSourceRefusal } from "./status-driver-refusal.js";
+import { projectLaterReviewStatus, projectSingletonLocalCoverageRefusal, projectReviewSourceRefusal } from "./status-driver-refusal.js";
 import type { ReviewStatusRoute } from "./status-route.js";
 import { readGitCandidateTargetBase } from "../../lib/work-unit/git-candidate-effective-target.js";
 import type { SingletonPublicationBoundary } from "../../lib/store/kinds/review/integration-boundary/singleton.js";
@@ -25,6 +25,7 @@ import { readHeldAdditionalPass } from "../../lib/store/kinds/review/decision/he
 import { composeNativePublishedStatusGrants } from "./runtime/native-published-status-grants.js";
 import { projectAcceptedStopStatus, readAcceptedStopComparison } from "./runtime/accepted-stop-policy.js";
 import { compareStandingReview } from "./runtime/standing-review-comparison.js";
+import { laterCodeReadBasis, readReviewClosure } from "./runtime/review-closure.js";
 import { workUnitPathTreatmentContext } from "../../lib/base-drift/current-adapters.js";
 import { readLocalReviewBaseTip } from "./hosts/local/repository-target.js";
 import { singletonPublicationLineage } from "./runtime/singleton-publication.js";
@@ -229,13 +230,16 @@ export async function readHeadBoundSingletonStatus(input: ReviewInvocationInput 
   const accepted = input.judgment?.additionalPassAuthorization === undefined
     ? await readSingletonAcceptedStopStatus({ ...input, headSha: target.headSha }) : undefined;
   if (accepted !== undefined) return accepted;
+  const later = await readSingletonLaterStatus(input);
+  if (later !== undefined) return later;
   const { reservation } = boundary;
   if (reservation === null) return { state: "settled", detail: "No hosted review is reserved at the published head." };
   const { settings } = await readConfigSettings(input.cwd);
   const base = await readGitCandidateTargetBase({ ...input, revision: target.headSha,
     baseBranch: settings["branch.base"], baseRevision: input.baseTipSha });
   if (base.status !== "resolved") return { state: "blocked", detail: base.detail };
-  const readDischarge = createHostedReservationDischargeReader({ ...input, observedBaseTipSha: input.baseTipSha });
+  const readDischarge = createHostedReservationDischargeReader({ ...input, observedBaseTipSha: input.baseTipSha,
+    localCodeReaderUnavailable: input.judgment?.localCodeReaderUnavailable });
   const dischargeInput = { reservation, baseRevision: base.base, approvedHead: target.headSha, changeRequest: target,
     singletonOwnerUid: boundary.ownerUid };
   const observed = await readDischarge(dischargeInput);
@@ -250,6 +254,21 @@ export async function readHeadBoundSingletonStatus(input: ReviewInvocationInput 
     statusRoute: input.statusRoute, discharge, request,
     publication: { workUnitId: boundary.workUnit, ownerUid: boundary.ownerUid, headSha: boundary.headSha },
   });
+}
+
+async function readSingletonLaterStatus(input: Parameters<typeof readHeadBoundSingletonStatus>[0]):
+Promise<RoutedReviewObligation | undefined> {
+  if (input.workItem === undefined || input.judgment?.additionalPassAuthorization !== undefined) return undefined;
+  const bound = resolveReviewInvocation(input);
+  const headSha = input.target.headSha;
+  const closure = await readReviewClosure({ ...input, ...bound, owner: input.workItem, repositoryId: await bound.projectId(),
+    expectedHeadSha: headSha, readHead: () => Promise.resolve(headSha), compareForSelection: true, readOnly: true,
+    baseTipSha: input.baseTipSha });
+  const laterRead = laterCodeReadBasis(closure);
+  if (laterRead === undefined || closure.blockers.some(blocker => blocker.kind !== "code-fix-read-owed")) return undefined;
+  const { settings } = await readConfigSettings(input.cwd);
+  const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
+  return projectLaterReviewStatus({ ...input.judgment, sources, target: input.target, laterRead, route: input.statusRoute });
 }
 
 async function readSingletonStatusGrants(input: Parameters<typeof readHeadBoundSingletonStatus>[0],

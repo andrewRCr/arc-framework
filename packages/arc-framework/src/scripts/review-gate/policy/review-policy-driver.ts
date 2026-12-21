@@ -33,7 +33,7 @@ import {
 } from "./review-terminus.js";
 import { StandardReviewObligationProjectionSchema } from "./standard-review-projection-schema.js";
 import { HostedRequestActionSchema } from "../hosted/request.js";
-import { changeRequestContinuation, REVIEW_SOURCE_CAPABILITIES, selectReviewSources, sourceDiagnostic } from "./review-source-eligibility.js";
+import { changeRequestContinuation, LaterReviewSourceSchema, REVIEW_SOURCE_CAPABILITIES, selectReviewSources, sourceDiagnostic } from "./review-source-eligibility.js";
 export { sourceDiagnostic } from "./review-source-eligibility.js";
 import { ReviewNextPassContextSchema, incrementalNextPass, nextLookCoverage, validateReviewNextPassContext,
   withCeilingFixCheck } from "./review-next-pass-schema.js";
@@ -257,6 +257,7 @@ export const ErrandReviewActSchema = z.enum(["push", "merge"]);
 export const StandardReviewPolicyCommandRequestSchema = z.strictObject({
   ...ReviewPolicyRequestBaseShape,
   errandAct: ErrandReviewActSchema.optional(),
+  localCodeReaderUnavailable: z.literal(true).optional(),
   lane: z.literal("standard"),
   invocation: StandardReviewSourceInvocationSchema.optional(),
   attempts: z.array(StandardReviewAttemptSchema).readonly(),
@@ -349,6 +350,8 @@ export const ReviewPolicyRequestSchema = z.strictObject({
   verifiedTerminalSignal: InternalVerifiedTerminalReviewSignalSchema.optional(),
   nextPassContext: ReviewNextPassContextSchema.optional(),
   chosenCoverage: z.enum(["complete", "incremental"]).optional(),
+  localCodeReaderUnavailable: z.literal(true).optional(),
+  laterReadSource: ReviewSourceIdSchema.optional(),
   /** Repository-proven settlement of the terminal findings response; never a command input. */
   terminalResponseSettled: z.literal(true).optional(),
   /** Backend context supplied by the owning composition; never a command input. */
@@ -400,6 +403,7 @@ export type ReviewPolicyRequest = z.infer<typeof ReviewPolicyRequestSchema>;
 const ReviewResolveHeaderShape = {
   schemaVersion: z.literal(1),
   mode: z.literal("review-resolve"),
+  laterRead: LaterReviewSourceSchema.optional(),
   diagnostics: z.array(z.strictObject({
     code: z.string().min(1),
     message: z.string().min(1),
@@ -839,10 +843,18 @@ function projectConcludedAttempt(request: ReviewPolicyRequest, scope: PolicyScop
 }
 
 function resolveNextReviewPass(request: ReviewPolicyRequest, scope: PolicyScope): ReviewResolveEnvelope {
+  const selection = selectReviewSources(request.nextPassContext?.laterRead === undefined
+    ? withCeilingFixCheck(request, ceilingPassCount(request) >= request.maxPasses) : request);
+  const selected = selection.laterRead?.kind === "hosted" ? { ...request, chosenCoverage: "complete" as const } : request;
+  const result = resolveSelectedReviewPass(selected, scope, selection);
+  return selection.laterRead === undefined ? result : { ...result, laterRead: selection.laterRead };
+}
+
+function resolveSelectedReviewPass(request: ReviewPolicyRequest, scope: PolicyScope,
+  selection: ReturnType<typeof selectReviewSources>): ReviewResolveEnvelope {
   const ceilingOverrideApplied = !incrementalNextPass(request) && (request.ceilingOverride !== undefined
     || ((request.additionalPassAuthorization !== undefined || request.heldAdditionalPass === true)
       && ceilingPassCount(request) >= request.maxPasses));
-  const selection = selectReviewSources(withCeilingFixCheck(request, ceilingPassCount(request) >= request.maxPasses));
   if (selection.refusal !== null) return sourceSelectionRefusal(request, scope, selection.refusal);
   if (ceilingPassCount(request) >= request.maxPasses
     && !incrementalNextPass(request) && !ceilingOverrideApplied) {

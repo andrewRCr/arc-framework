@@ -9,6 +9,7 @@ import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/la
 import { createReviewOutcomePort } from "../../../lib/store/kinds/review/outcome/access.js";
 import type { ReviewOutcome } from "../../../lib/store/kinds/review/outcome/schema.js";
 import type { EarlierCodePass } from "../core/adversarial-record-schema.js";
+import type { ReviewCopyInDiff } from "../core/review-primitives.js";
 import type { ReviewInvocationInput } from "./invocation.js";
 import type { SingletonLaunch } from "./review-launch-amendment.js";
 
@@ -24,11 +25,21 @@ function completedCodeRead(value: ReviewOutcome, launch: SingletonLaunch) {
 async function earlierContext(checkout: Checkout, previous: SingletonLaunch, outcome: ReviewOutcome): Promise<EarlierCodePass> {
   const identity = { launchId: previous.id, attemptId: outcome.attemptId };
   if (outcome.hosted === undefined) return { ...identity, kind: "local", design: previous.artifacts.design };
-  const path = resolveWorkUnitSpecExportPath(previous.binding.singleton.workUnit);
-  const { diffBaseSha, headSha } = outcome.target;
-  const { stdout } = await checkout.exec("git", ["diff", "--name-only", "--no-renames", diffBaseSha, headSha, "--", path],
-    { cwd: checkout.cwd });
-  return { ...identity, kind: "hosted", reviewCopyInDiff: stdout.trim().length > 0 };
+  return { ...identity, kind: "hosted",
+    reviewCopyInDiff: await readReviewCopyInDiff(checkout, previous.binding.singleton.workUnit, outcome.target) };
+}
+
+/** read whether the admitted PR diff shows a design copy at the head */
+export async function readReviewCopyInDiff(checkout: Checkout, workUnit: Parameters<typeof resolveWorkUnitSpecExportPath>[0],
+  { diffBaseSha, headSha }: Pick<ReviewOutcome["target"], "diffBaseSha" | "headSha">): Promise<ReviewCopyInDiff> {
+  const path = resolveWorkUnitSpecExportPath(workUnit);
+  try {
+    const { stdout } = await checkout.exec("git",
+      ["diff", "--name-only", "--no-renames", "--diff-filter=d", diffBaseSha, headSha, "--", path], { cwd: checkout.cwd });
+    return stdout.trim().length > 0 ? "held" : "not-held";
+  } catch {
+    return "could-not-read";
+  }
 }
 
 /** return the earlier context of still-standing code results without changing their coverage */

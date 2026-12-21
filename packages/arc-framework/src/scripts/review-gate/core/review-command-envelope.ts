@@ -3,6 +3,7 @@
 import { HostedRequestRefusalSchema } from "./hosted-request-refusal.js";
 import { ReviewClosureSchema } from "../review-closure-schema.js";
 import { z } from "zod";
+import { LaterReviewSourceSchema } from "../policy/review-source-eligibility.js";
 import { OrderedReviewInputSchema, ReviewDifferenceInputSchema } from "../../../lib/git/review-read-input.js";
 import { NextPassFactsSchema } from "../policy/next-pass-facts-schema.js";
 import { ReviewLaunchBasisSchema } from "./review-launch-basis.js";
@@ -240,7 +241,7 @@ export const LocalPrepareEnvelopeSchema = z.union([
       sourceDigest: CanonicalDigestSchema,
     }),
   ),
-  envelopeVariant("review-local-prepare", "unavailable", "operator-repair", z.strictObject({})),
+  envelopeVariant("review-local-prepare", "unavailable", "operator-repair", z.strictObject({ laterRead: LaterReviewSourceSchema.optional() })),
   envelopeVariant(
     "review-local-prepare",
     "stale-target",

@@ -14,6 +14,8 @@ export async function projectReviewLaneRead(input: Omit<Parameters<typeof derive
   readonly inheritedLineages?: readonly LaneSubjectLineage[];
   readonly dispositions: readonly ApprovedDispositionRecord[];
   readonly sources: readonly string[];
+  readonly policyTarget?: Parameters<typeof selectReviewSources>[0]["target"];
+  readonly localCodeReaderUnavailable?: true;
 }): Promise<ReviewLaneReadEnvelope> {
   const lineages = [input.lineage, ...(input.inheritedLineages ?? [])];
   const progress = input.progress.filter(owner => owner.lane === "standard"
@@ -31,11 +33,13 @@ export async function projectReviewLaneRead(input: Omit<Parameters<typeof derive
   // The same sources, context, ceiling, and source selection the policy driver reads: it admits no look on a lane with
   // no sources, an incremental look only from a proven scope, a complete pass at the ceiling only with an override,
   // and no look its sources refuse.
-  const { refusal } = selectReviewSources({ sources: input.sources, nextPassContext: input.nextPassContext });
+  const { refusal, laterRead } = selectReviewSources({ sources: input.sources, nextPassContext: input.nextPassContext,
+    target: input.policyTarget, localCodeReaderUnavailable: input.localCodeReaderUnavailable });
   const nextLooks = input.sources.length === 0 ? { state: "disabled" } : { state: "enabled",
     incremental: input.nextPassContext.incremental?.basis ?? null,
     completePass: input.nextPassContext.completePasses < input.ceiling ? "admitted" : "ceiling-decision",
     responseDue: input.nextPassContext.responseDue,
+    ...(laterRead === undefined ? {} : { laterRead }),
     refusal: refusal === null ? null : { code: refusal.code, message: refusal.message } };
   return ReviewLaneReadEnvelopeSchema.parse({ schemaVersion: 1, mode: "review-lane-read", state: "ready",
     nextAction: "none", diagnostics: [], payload: { lineage: input.lineage, rejections, facts, lastLook, nextLooks } });

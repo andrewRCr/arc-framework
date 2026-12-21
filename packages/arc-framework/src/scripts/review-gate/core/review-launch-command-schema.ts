@@ -35,6 +35,12 @@ export const CriteriaAmendmentSchema = z.strictObject({
   marksOnly: z.boolean(),
 });
 export type CriteriaAmendment = z.infer<typeof CriteriaAmendmentSchema>;
+const ChunkedCodeReadChoicesSchema = z.strictObject({
+  hostedSources: z.array(StandardReviewSourceIdSchema),
+  recoverLocalReader: z.literal(true),
+  acceptedStop: z.literal(true),
+});
+export type ChunkedCodeReadChoices = z.infer<typeof ChunkedCodeReadChoicesSchema>;
 
 export const RecordedReviewLaunchEnvelopeSchema = reviewCommandEnvelopeVariant("review-launch", "recorded", "none", z.strictObject({
   reference: RecordReferenceSchema,
@@ -42,8 +48,11 @@ export const RecordedReviewLaunchEnvelopeSchema = reviewCommandEnvelopeVariant("
   launch: ReviewLaunchSchema,
   criteriaMarks: ReviewLaunchCriteriaMarkingSchema.optional(),
   criteriaAmendment: CriteriaAmendmentSchema.optional(),
+  chunkedCodeRead: ChunkedCodeReadChoicesSchema.optional(),
 }));
 export const ReviewLaunchEnvelopeSchema = z.discriminatedUnion("state", [
   RecordedReviewLaunchEnvelopeSchema,
-  reviewCommandEnvelopeVariant("review-launch", "no-reads", "none", z.strictObject({})),
+  reviewCommandEnvelopeVariant("review-launch", "no-reads", "none", z.strictObject({
+    chunkedCodeRead: ChunkedCodeReadChoicesSchema.optional(),
+  })),
 ]);

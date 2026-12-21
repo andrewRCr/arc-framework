@@ -11,13 +11,14 @@ import { readConfigSettings } from "../../../lib/config/status-reader.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import type { ReviewLaunchReadSkip } from "../../../lib/store/kinds/review/launch/schema.js";
 import type { ReviewLaunchBasis } from "../core/review-launch-basis.js";
-import type { ReviewLaunchRequest } from "../core/review-launch-command-schema.js";
+import type { ChunkedCodeReadChoices, ReviewLaunchRequest } from "../core/review-launch-command-schema.js";
 import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
 import { StandardReviewSourceIdSchema } from "../policy/review-source-id.js";
 import { REVIEW_SOURCE_CAPABILITIES } from "../policy/review-source-eligibility.js";
 import type { z } from "zod";
 
 type LaunchRouting = { skippedReads: ReviewLaunchReadSkip[];
+  chunkedCodeRead?: ChunkedCodeReadChoices;
   owedCodeRead?: { sources: z.infer<typeof StandardReviewSourceIdSchema>[] } };
 
 /** record availability separately for the independently routed criteria and code reads */
@@ -38,10 +39,23 @@ export async function readReviewLaunchRouting(cwd: string, basis: ReviewLaunchBa
   });
   if (sources.length > 0 && eligible.length === 0) skips.push({ read: "code", reason: "no-reader" });
   const first = eligible[0];
-  const permitsWhole = scope === "whole-target" || (scope === undefined
-    && request.sizing.state !== "consider-chunks" && request.sizing.state !== "scope-selected");
+  const permitsWhole = launchPermitsWholeTarget(request);
   return { skippedReads: skips, ...(first !== undefined && permitsWhole && REVIEW_SOURCE_CAPABILITIES[first]?.requiresPullRequest === true
-    ? { owedCodeRead: { sources: eligible } } : {}) };
+    ? { owedCodeRead: { sources: eligible } } : {}),
+    ...(!permitsWhole ? chunkedReaderChoices(sources, eligible) : {}) };
+}
+
+/** a sized chunked launch needs an explicit whole-target choice before a hosted request can use it */
+export function launchPermitsWholeTarget(request: ReviewLaunchRequest): boolean {
+  const scope = request.sizing.payload.selectedScope;
+  return scope === "whole-target" || (scope === undefined
+    && request.sizing.state !== "consider-chunks" && request.sizing.state !== "scope-selected");
+}
+
+function chunkedReaderChoices(sources: readonly string[], eligible: readonly string[]): Pick<LaunchRouting, "chunkedCodeRead"> {
+  if (sources.length === 0 || eligible.includes("delegated-agent")) return {};
+  return { chunkedCodeRead: { hostedSources: sources.filter(source => REVIEW_SOURCE_CAPABILITIES[source]?.requiresPullRequest === true),
+    recoverLocalReader: true, acceptedStop: true } };
 }
 
 function selectedLaunchSources(sources: readonly string[], source: string | undefined): readonly string[] {

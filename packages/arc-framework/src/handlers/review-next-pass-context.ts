@@ -25,6 +25,9 @@ import type { ReviewNextPassContext } from "../scripts/review-gate/policy/review
 import { selectErrandCorrectionPredecessor } from "../scripts/review-gate/status-errand.js";
 import { requireSettledErrandPredecessor } from "../scripts/review-gate/hosted-settlement-stop.js";
 import { readCarriedErrandPredecessor } from "../scripts/review-gate/runtime/standing-review-comparison.js";
+import { laterCodeReadBasis } from "../scripts/review-gate/runtime/review-closure.js";
+import type { ReviewClosure } from "../scripts/review-gate/review-closure-schema.js";
+import { hasHeadBoundLaterReads } from "../scripts/review-gate/policy/review-source-eligibility.js";
 
 async function readCandidateContext(input: ReviewInvocationInput, workUnit: string | undefined) {
   if (workUnit === undefined) return { candidate: null, ancestors: [] };
@@ -41,6 +44,7 @@ export async function readResolveNextPassContext(input: ReviewInvocationOptions 
   readonly readObservedBaseTip?: () => Promise<string>;
   readonly request: ReviewPolicyCommandRequest;
   readonly singletonLineage?: SingletonPublicationLineage;
+  readonly closure?: ReviewClosure;
   readonly configuredSources: readonly string[];
   readonly confirmApplicability?: (predecessor: ReviewResult, current: ReviewResult) => Promise<IncrementalPredecessorApplicability>;
   readonly root: string;
@@ -94,7 +98,8 @@ export async function readResolveNextPassContext(input: ReviewInvocationOptions 
     ? null : await resultReader.readResult(earlier.attemptId));
   const launched = predecessor === null || lineage.kind === "delivery-member" ? undefined
     : await operationStore.nativeFacts?.readLaunchedPassProgress?.(predecessor.producerId);
-  return deriveReviewNextPassContext({ predecessor, completedPasses: request.completedPasses,
+  const context = await deriveReviewNextPassContext({ predecessor, completedPasses: request.completedPasses,
+    headBoundLaterReads: hasHeadBoundLaterReads(lineage, invocation.store.capabilities.stateOffBranch, settings["branch.protection"] === "full"),
     predecessorLogicalPass: carried?.admission.logicalPass ?? launched?.terminal,
     ...(carried === null ? {} : { predecessorCarries: true }),
     completePasses: launched?.completePasses ?? countCompleteLogicalPasses(owner?.attempts ?? []) + (inherited?.inheritedCompletePasses ?? 0),
@@ -106,6 +111,12 @@ export async function readResolveNextPassContext(input: ReviewInvocationOptions 
     readResponsePerformance: result => readLaneResponsePerformance(operationStore, result),
     candidateProof: { candidate, cwd: root, baseRef: settings["branch.base"], exec,
       readObservedBaseTip: input.readObservedBaseTip, observeTarget: () => Promise.resolve(target) } });
+  return composeLaterReadBasis(context, input.closure);
+}
+
+function composeLaterReadBasis(context: ReviewNextPassContext, closure?: ReviewClosure): ReviewNextPassContext {
+  const laterRead = laterCodeReadBasis(closure);
+  return laterRead === undefined ? context : { ...context, laterRead };
 }
 
 /** Derive hosted Errand admission from its same-head attempts or its claim-wide earlier producer. */

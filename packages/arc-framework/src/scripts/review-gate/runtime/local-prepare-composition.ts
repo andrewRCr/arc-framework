@@ -96,6 +96,7 @@ import {
 } from "../lane-progress.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { ReviewResult } from "../core/review-result.js";
+import { hasHeadBoundLaterReads } from "../policy/review-source-eligibility.js";
 
 const LOCAL_STANDARD_SOURCE = {
   sourceKind: "agent",
@@ -181,6 +182,7 @@ async function validateLocalPolicyAdmission(
         confirmTarget: (attemptedTarget: ReviewTarget) => Promise.resolve(attemptedTarget),
       };
       const nextPassInput: Omit<ReviewNextPassInput, "predecessor"> = {
+        headBoundLaterReads: hasHeadBoundLaterReads(lineage, context.operationStore.stateOffBranch === true, settings["branch.protection"] === "full"),
         predecessorLogicalPass: request.predecessorLogicalPass, completedPasses: request.completedPasses, completePasses: request.completePasses,
         currentTarget: target, currentLineage: lineage, standardReview, rangeProof: context.input,
         deltaAdmission: { sources: evidenceDependencies.sources,
@@ -203,6 +205,8 @@ async function validateLocalPolicyAdmission(
       const selectedCoverage = held ? { requestedCoverage: "complete" as const } : coverageAdmission;
       const coverageContext = held ? { ...nextPassContext, incremental: null } : nextPassContext;
       const policyDependencies = { ...evidenceDependencies, selectionSources: evidenceDependencies.sources,
+        localCodeReaderUnavailable: request.localCodeReaderUnavailable,
+        configuredSources: nextPassContext.laterRead === undefined ? undefined : policy.sources,
         nextPassContext: coverageContext, chosenCoverage: selectedCoverage?.requestedCoverage,
         ...(held ? { heldAdditionalPass: true as const } : {}) };
       const unresolved = await resolveEvidenceBoundReviewPolicyContinuation(policyRequest, {
@@ -247,7 +251,8 @@ async function resolveLocalNextPass({ order, nextPassInput, context, policyTarge
     const requiredFindings = predecessor === undefined || predecessor.outcome === "clean" ? []
       : (await readIncrementalPredecessorResponseEvidence(await context.resultReader.readResult(predecessor.attemptId),
         context.dispositionStore, nextPassInput.readResponsePerformance)).requiredFindings;
-    return orderedLocalNextPass(order, nextPassInput.completePasses, requiredFindings);
+    const next = orderedLocalNextPass(order, nextPassInput.completePasses, requiredFindings);
+    return nextPassInput.headBoundLaterReads === true ? { ...next, laterRead: "difference" as const } : next;
   }
   const { currentTarget: target, currentLineage: lineage } = nextPassInput;
   const carried = attempts.length !== 0 || target === null ? null : await readCarriedErrandPredecessor({

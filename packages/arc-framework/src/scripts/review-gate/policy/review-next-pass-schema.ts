@@ -9,6 +9,7 @@ export const ReviewNextPassContextSchema = z.strictObject({
   completePasses: z.number().int().nonnegative(),
   convergence: z.enum(["none", "converged", "pending", "unconverged"]),
   responseDue: z.boolean(),
+  laterRead: z.enum(["fix", "difference"]).optional(),
   carriedPredecessor: z.strictObject({
     producerId: ReviewIdentifierSchema, headSha: GitObjectIdSchema, logicalPass: ReviewPassSchema,
   }).optional(),

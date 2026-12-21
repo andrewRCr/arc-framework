@@ -14,6 +14,7 @@ import type { StandardReviewObligationProjection } from "./standard-review-proje
 
 /** Read the latest completed look in one subject's projected span and derive its next scope. */
 export async function deriveHostedNextPassContext(input: {
+  readonly headBoundLaterReads?: true;
   readonly readPassCounts: (lineage: LaneSubjectLineage) => Promise<{ completePasses: number; completedPasses: number }>;
   readonly target: ReviewTarget;
   readonly lineage?: LaneSubjectLineage;
@@ -45,6 +46,7 @@ export async function deriveHostedNextPassContext(input: {
     : await input.readLaunchedPassProgress?.(producerId);
   const { completePasses, completedPasses } = launched ?? await input.readPassCounts(lineage);
   return deriveReviewNextPassContext({ predecessor, completePasses, completedPasses: launched?.completedPasses ?? input.completedPasses ?? completedPasses,
+    headBoundLaterReads: input.headBoundLaterReads,
     predecessorLogicalPass: launched?.terminal, currentTarget: input.target, currentLineage: lineage,
     standardReview: input.standardReview, resultReader: input.evidence.resultReader,
     rangeProof: { cwd: input.cwd, exec: input.exec },

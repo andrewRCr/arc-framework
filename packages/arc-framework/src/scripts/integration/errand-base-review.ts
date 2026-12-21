@@ -13,10 +13,11 @@ import { readLatestReviewStartingPoint } from "../../lib/store/kinds/review/laun
 import { BaseMergeInputSchema, MergedBaseResultSchema } from "../base/merge.js";
 import { readRepositoryIdentity } from "../review-gate/hosts/local/git-common-state.js";
 import { deriveLocalReviewTarget, resolveObservedReviewDiffBase } from "../review-gate/hosts/local/repository-target.js";
-import { HostedProviderIdSchema, type HostedProviderId } from "../review-gate/hosted/request.js";
+import type { HostedProviderId } from "../review-gate/hosted/request.js";
 import { HostedRequestInputSchema } from "../review-gate/runtime/hosted-request-input.js";
 import { observeHostedRequestBase } from "../review-gate/runtime/hosted-request-observation.js";
 import { resolveConfiguredLanePolicy } from "../review-gate/policy/lane-policy-config.js";
+import { selectLaterReviewSource } from "../review-gate/policy/review-source-eligibility.js";
 import { resolveReviewChunkingCommand } from "../review-gate/policy/review-chunking-command.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../review-gate/policy/standard-review.js";
 import { readReviewLaunchSizingBasis } from "../review-gate/runtime/review-launch-source.js";
@@ -113,8 +114,10 @@ export async function planErrandConflictReview(
   const { settings } = await readConfigSettings(context.cwd);
   const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
   if (sources.length === 0) return { kind: "not-required", reason: "review-off", acceptedStop };
-  if (!sources.includes("delegated-agent") || input.localCodeReaderUnavailable === true) {
-    return { ...await routeHostedConflictReview(input, context, sources, startingPoint), acceptedStop };
+  const route = selectLaterReviewSource({ sources, hasPullRequest: true, localCodeReaderUnavailable: input.localCodeReaderUnavailable });
+  if (route.kind !== "local") {
+    return { ...await routeHostedConflictReview(input, context, route.kind === "hosted" ? route.sources[0] : undefined, startingPoint),
+      acceptedStop };
   }
   const diffBase = await resolveObservedReviewDiffBase({ ...context, headSha: context.currentHeadSha });
   const reviewInput = buildLocalCompleteReviewInput(diffBase, comparison === null ? context.currentHeadSha : {
@@ -157,11 +160,9 @@ async function hostedConflictLaunch(input: ReviewRoutingInput, context: Comparis
     codeSource: provider, ...(input.localCodeReaderUnavailable === true ? { localCodeReaderUnavailable: true as const } : {}) };
 }
 
-async function routeHostedConflictReview(input: ReviewRoutingInput, context: ComparisonContext, sources: readonly string[],
+async function routeHostedConflictReview(input: ReviewRoutingInput, context: ComparisonContext, provider: HostedProviderId | undefined,
   earlierStartingPoint: ReviewStartingPoint | null): Promise<z.infer<typeof ConflictReviewSchema>> {
-  const providerId = sources.find(source => HostedProviderIdSchema.safeParse(source).success);
-  const provider = HostedProviderIdSchema.safeParse(providerId);
-  if (!provider.success) {
+  if (provider === undefined) {
     return { kind: "accepted-stop", reason: "no-hosted-source", detail: "No configured reader can review the conflict resolution." };
   }
   if (input.afterPush !== undefined) return planConflictPush(context, input.target, input.afterPush);
@@ -178,9 +179,9 @@ async function routeHostedConflictReview(input: ReviewRoutingInput, context: Com
     return { kind: "accepted-stop", reason: "hosted-errand-unavailable",
       detail: error instanceof Error ? error.message : String(error) };
   }
-  const launch = await hostedConflictLaunch(input, context, provider.data);
+  const launch = await hostedConflictLaunch(input, context, provider);
   const request = HostedRequestInputSchema.parse({
-    schemaVersion: 1, target: { repository, pullRequest, headSha }, provider: provider.data, coverage: "complete",
+    schemaVersion: 1, target: { repository, pullRequest, headSha }, provider, coverage: "complete",
     vehicle: { kind: "errand", standardReview: { obligation: "required", reasons: ["unknown-change-set"],
       retrigger: "full-final", count: 1, rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version,
       rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest } },

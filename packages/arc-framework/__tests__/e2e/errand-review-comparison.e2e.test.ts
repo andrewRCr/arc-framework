@@ -83,7 +83,7 @@ const print = value => console.log(JSON.stringify(value));
 const fs = require("node:fs");
 const mergedFile = ${JSON.stringify(join(bin, "merged"))};
 const merged = fs.existsSync(mergedFile);
-if (command === "pr list") print(${JSON.stringify([candidate])});
+if (command === "pr list") print(process.env.ARC_TEST_NO_PR === "1" ? [] : ${JSON.stringify([candidate])});
 else if (command === "pr view") print(${JSON.stringify({ ...candidate, isCrossRepository: false })});
 else if (command === "repo view") print({ nameWithOwner: ${JSON.stringify(repository)}, defaultBranchRef: { name: "main" } });
 else if (command === "api user") print({ id: 123 });
@@ -671,6 +671,12 @@ it("defers a hosted fix read at a push with an open pull request and requires it
   const request = { schemaVersion: 1, lane: "standard", standardReview, completedPasses: 0, attempts: [],
     target: { repository, pullRequest, headSha } };
 
+  const privatePush = await fixture.invoke(["review", "resolve"], { ...request, errandAct: "push",
+    target: { ...request.target, pullRequest: null } }, { ARC_TEST_NO_PR: "1" });
+  expect(JSON.parse(privatePush.stdout), privatePush.stdout + privatePush.stderr).toMatchObject({
+    state: "closure-open", closure: { blockers: [{ kind: "code-read-owed", headSha, laterRead: { kind: "accepted-stop" } }] },
+  });
+
   const push = await fixture.invoke(["review", "resolve"], { ...request, errandAct: "push" });
   expect(JSON.parse(push.stdout), push.stdout + push.stderr).toMatchObject({
     state: "act-ready", nextAction: "push", errandAct: "push", headSha, baseTipSha: deletion,
@@ -682,7 +688,8 @@ it("defers a hosted fix read at a push with an open pull request and requires it
   expect(JSON.parse(merge.stdout), merge.stdout + merge.stderr).toMatchObject({
     state: "closure-open", errandAct: "merge", headSha, baseTipSha: deletion,
     closure: { comparison: { kind: "difference", currentHeadSha: headSha },
-      blockers: [{ kind: "code-read-owed", headSha }] },
+      blockers: [{ kind: "code-read-owed", headSha,
+        laterRead: { kind: "hosted", sources: ["codex-pr"], scope: "whole-target", coverage: "complete" } }] },
   });
 }, testTimeout);
 
@@ -720,3 +727,35 @@ it("keeps a pending hosted look blocking both Errand acts", async () => {
     });
   }
 }, testTimeout);
+
+it("distinguishes review owed from an Errand's open look after sources are turned off", async () => {
+  const fixture = await hostedCheckout();
+  const owed = await fixture.status();
+  expect(JSON.parse(owed.stdout), owed.stdout + owed.stderr).toMatchObject({
+    routedObligation: { state: "review-required" },
+  });
+  const requested = requestResult(await fixture.request({ launch: await fixture.launchInput() }));
+  await writeFile(join(fixture.cwd, ".arc", "system", "arc-config.yml"),
+    "branch.base: main\nbranch.protection: full\nreview.standard_sources: []\n");
+  const checkOpen = async (kind: string) => {
+    const status = await fixture.status();
+    expect(JSON.parse(status.stdout), status.stdout + status.stderr).toMatchObject({
+      state: "blocked", nextAction: "stop",
+      routedObligation: { scope: "errand", openLook: { kind, headSha: fixture.headSha } },
+    });
+    for (const errandAct of ["push", "merge"]) {
+      const result = await fixture.resolve({
+        schemaVersion: 1, errandAct, lane: "standard", standardReview, completedPasses: 0, attempts: [],
+        target: fixture.action.target,
+      });
+      expect(JSON.parse(result.stdout), result.stdout + result.stderr).toMatchObject({
+        state: "closure-open", errandAct, closure: { blockers: [{ kind, headSha: fixture.headSha }] },
+      });
+    }
+  };
+  await checkOpen("code-read-pending");
+  await fixture.deliverReceipt({ finding: true });
+  const result = await fixture.awaitReview(requested.action);
+  expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+  await checkOpen("findings-undisposed");
+}, 120_000);

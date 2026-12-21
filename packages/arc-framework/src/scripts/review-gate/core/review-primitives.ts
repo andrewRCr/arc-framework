@@ -10,6 +10,9 @@ export type ReviewSeverity = z.infer<typeof ReviewSeveritySchema>;
 export const ReviewScopeModeSchema = z.enum(["whole-target", "chunked"]);
 export type ReviewScopeMode = z.infer<typeof ReviewScopeModeSchema>;
 
+export const ReviewCopyInDiffSchema = z.enum(["held", "not-held", "could-not-read"]);
+export type ReviewCopyInDiff = z.infer<typeof ReviewCopyInDiffSchema>;
+
 export const FindingDispositionSchema = z.enum(["fix", "defer", "reject"]);
 export type FindingDisposition = z.infer<typeof FindingDispositionSchema>;
 

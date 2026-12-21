@@ -2,7 +2,8 @@
 
 import { ContinueSingletonReviewActionSchema } from "../../lib/store/kinds/review/integration-boundary/singleton.js";
 import { projectDeliveryReviewCursor } from "./status-delivery-cursor.js";
-import { ReviewComparisonSchema, StandingAcceptedStopSchema } from "./review-closure-schema.js";
+import { OpenCodeLookSchema, ReviewComparisonSchema, StandingAcceptedStopSchema } from "./review-closure-schema.js";
+import { LaterReviewSourceSchema } from "./policy/review-source-eligibility.js";
 import { projectDeliveryTerminusOffer, type DeliveryTerminusOfferBinding } from "./status-terminus-offer.js";
 import { singletonNeedsLocalPrepare, SingletonLocalPrepareActionSchema, projectSingletonLocalPrepareAction } from "./singleton-local-prepare-action.js";
 import type { StandardReviewObligationProjection } from "./policy/standard-review-projection-schema.js";
@@ -102,6 +103,7 @@ export const ReviewStatusTargetInputSchema = z.strictObject({
   additionalPassAuthorization: ReviewAdditionalPassAuthorizationSchema.optional(),
   coverage: HostedReviewCoverageSchema.optional(),
   sourceId: ReviewStatusSourceIdSchema.optional(),
+  localCodeReaderUnavailable: z.literal(true).optional(),
 });
 export type ReviewStatusTargetInput = z.infer<typeof ReviewStatusTargetInputSchema>;
 export const ReviewStatusWorkUnitInputSchema = z.strictObject({
@@ -289,11 +291,14 @@ const PrePublicationContinuationSchema = z.discriminatedUnion("kind", [
 ]);
 
 export const RoutedReviewObligationSchema = z.union([
+  z.strictObject({ state: z.literal("blocked"), scope: z.literal("errand"),
+    detail: z.string().min(1), openLook: OpenCodeLookSchema }),
   z.strictObject({
     state: z.enum(["settled", "review-required", "blocked"]),
     detail: z.string().min(1),
     comparison: ReviewComparisonSchema.optional(),
     acceptedStop: StandingAcceptedStopSchema.optional(),
+    laterRead: LaterReviewSourceSchema.optional(),
   }),
   z.strictObject({
     state: z.literal("review-required"),
@@ -1188,7 +1193,7 @@ const ReviewStatusBlockedSchema = z.strictObject({
   ...ReviewStatusBaseShape,
   state: z.literal("blocked"),
   nextAction: z.literal("stop"),
-  reason: z.enum(["stale-target", "checks-failed", "status-unavailable", "base-unrelated"]),
+  reason: z.enum(["stale-target", "checks-failed", "status-unavailable", "base-unrelated", "review-look-open"]),
   detail: z.string().trim().min(1),
   remedy: SpineRemedySchema,
 });
@@ -1327,6 +1332,7 @@ export interface ReviewStatusPort {
     coverage?: HostedReviewCoverage,
     sourceId?: string,
     additionalPassAuthorization?: ReviewAdditionalPassAuthorization,
+    localCodeReaderUnavailable?: true,
   ): Promise<ReviewStatusObservation>;
 }
 
@@ -1377,12 +1383,14 @@ function projectLocalReadStatus(base: z.infer<z.ZodObject<typeof ReviewStatusBas
     return { ...local, state: "review-required", nextAction: "review-local-resume", localReadRequired: true,
       action: obligation.localResumeAction };
   }
-  if (obligation.state === "review-required" && Object.keys(obligation).length === 2 && base.currentBaseOid !== null) {
+  if (obligation.state === "review-required" && (Object.keys(obligation).length === 2
+    || ("laterRead" in obligation && obligation.laterRead?.kind === "local")) && base.currentBaseOid !== null) {
     return { ...local, state: "review-required", nextAction: "run-review", localReadRequired: true };
   }
   const detail = obligation.state === "blocked" ? obligation.detail
     : "Review actions requiring the host need the current local head published and reported by the change request.";
-  return { ...local, routedObligation: obligation.state === "blocked" ? obligation : { state: "blocked", detail }, state: "blocked", nextAction: "stop",
+  return { ...local, routedObligation: obligation.state === "blocked" || "laterRead" in obligation
+    ? { ...obligation, state: "blocked", detail } : { state: "blocked", detail }, state: "blocked", nextAction: "stop",
     reason: "status-unavailable", detail, remedy: reviewStatusRetryRemedy(base.target) };
 }
 
@@ -1398,6 +1406,7 @@ export async function resolveReviewStatus(
     request.coverage,
     request.sourceId,
     request.additionalPassAuthorization,
+    ...(request.localCodeReaderUnavailable === undefined ? [] : [request.localCodeReaderUnavailable] as const),
   );
   const actualHeadSha = ObjectIdSchema.parse(observation.actualHeadSha);
   const conjunction = "conjunction" in observation.routedObligation
@@ -1626,7 +1635,7 @@ export async function resolveReviewStatus(
       ...base,
       state: "blocked",
       nextAction: "stop",
-      reason: "status-unavailable",
+      reason: "openLook" in base.routedObligation ? "review-look-open" : "status-unavailable",
       detail: base.routedObligation.detail,
       remedy: reviewStatusRetryRemedy(request.target),
     };

@@ -1973,6 +1973,7 @@ reviewCmd
   .option("--additional-pass <authorization>", "Exact JSON Owner authorization for review after convergence")
   .option("--coverage <coverage>", "Requested review coverage (complete or incremental; hosted sources require complete)")
   .option("--source <source-id>", "Explicit standard-review source for this status invocation")
+  .option("--local-code-reader-unavailable", "State that the local code reader cannot run a later read")
   .addOption(new Option("--json").hideHelp())
   .on("option:json", rejectUnsupportedReviewOutputJson)
   .action(withInteractionContext(

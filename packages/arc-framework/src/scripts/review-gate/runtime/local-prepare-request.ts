@@ -14,6 +14,7 @@ export const LocalPrepareRequestSchema = z.strictObject({
   routingFacts: LocalReviewRoutingInputSchema,
   launch: ReviewLaunchRequestSchema.optional(),
   launchId: z.uuid().optional(),
+  localCodeReaderUnavailable: z.literal(true).optional(),
   retryOfLaunchId: z.uuid().optional(),
   freshnessMs: z.number().int().positive().optional(),
   /** exact head of the delivery member to review, or omit it to review the work-unit branch */

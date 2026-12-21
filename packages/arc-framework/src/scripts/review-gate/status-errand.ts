@@ -48,6 +48,7 @@ import { resolveConfiguredLanePolicy } from "./policy/lane-policy-config.js";
 import { projectReviewPolicyAttempt } from "./policy/review-policy-driver.js";
 import { compareStandingReviewEvidence } from "./runtime/standing-review-comparison.js";
 import { projectAcceptedStopStatus, readAcceptedStopComparison } from "./runtime/accepted-stop-policy.js";
+import { errandReviewBranchAtHead as branchAtHead, readOpenErrandLook, readErrandDifferenceRoute } from "./runtime/errand-act-closure.js";
 import type {
   ReviewAdditionalPassAuthorization, ReviewCeilingOverride, ReviewResolveEnvelope,
 } from "./policy/review-policy-driver.js";
@@ -93,25 +94,6 @@ interface ErrandPolicyTarget {
 
 function blocked(detail: string): RoutedReviewObligation {
   return { state: "blocked", detail };
-}
-
-async function branchAtHead(
-  exec: GitExec,
-  branch: string,
-  remote: string,
-  headSha: string,
-): Promise<boolean> {
-  for (const ref of [`refs/remotes/${remote}/${branch}`, `refs/heads/${branch}`]) {
-    try {
-      const { stdout } = await exec("git", ["rev-parse", "--verify", "--end-of-options", `${ref}^{commit}`]);
-      if (stdout.trim() === headSha) return true;
-    } catch {
-      // Either ref may be absent; an exact local branch may outpace remote tracking.
-    }
-  }
-  const remoteRef = `refs/heads/${branch}`;
-  const { stdout } = await exec("git", ["ls-remote", "--heads", remote, remoteRef]);
-  return stdout.trim() === `${headSha}\t${remoteRef}`;
 }
 
 async function isAncestor(exec: GitExec, ancestor: string, descendant: string): Promise<boolean> {
@@ -689,6 +671,7 @@ async function nextErrandPassObligation(input: {
   readonly ceilingOverride?: ReviewCeilingOverride;
   readonly additionalPassAuthorization?: ReviewAdditionalPassAuthorization;
   readonly sourceId?: string;
+  readonly localCodeReaderUnavailable?: true;
   readonly statusTarget: ExactErrandStatusTarget;
   readonly automaticGrants?: NativeAutomaticGrants;
 }): Promise<RoutedReviewObligation> {
@@ -831,6 +814,7 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
   readonly ceilingOverride?: ReviewCeilingOverride;
   readonly additionalPassAuthorization?: ReviewAdditionalPassAuthorization;
   readonly sourceId?: string;
+  readonly localCodeReaderUnavailable?: true;
 }): Promise<RoutedReviewObligation | null> {
   const input = { ...options, ...resolveReviewInvocation(options, options) };
   // The branch vocabulary only avoids an impossible identity read; the record still grants authority.
@@ -864,6 +848,8 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
       headSha: input.target.headSha, baseTipSha: input.currentBaseOid, route: { kind: "target", target: input.target },
       lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: selected.record.claimId, headSha: input.target.headSha } });
     if (failure !== null) return failure;
+    const openLook = await readOpenErrandLook({ ...input, exec, repositoryId, owner: selected.workItem });
+    if (openLook !== undefined) return { state: "blocked", scope: "errand", detail: openLook.remedy, openLook };
     const { progress, grants, selectOwner } = await readErrandStatusPassGrants({ ...input, exec,
       operationStore: store, repositoryId, claimId: selected.record.claimId });
     const stop = await readErrandAcceptedStopStatus({ ...input, exec, owner: selected.workItem, repositoryId });
@@ -877,12 +863,8 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
     const selectCorrectionSource = (actComparison?.kind === "difference" || actComparison?.kind === "conflicted-reapplication")
       && input.sourceId !== undefined && progress.status === "recorded" && progress.attempts.length === 0
       && progress.completedPasses > 0;
-    if (!selectCorrectionSource && actComparison !== undefined && actComparison.kind !== "carries" && actComparison.kind !== "none") {
-      if (!await branchAtHead(exec, input.target.headRef, input.remote ?? "origin", input.target.headSha)) {
-        return blocked("The Errand identity's branch moved during review status composition.");
-      }
-      return projectErrandComparisonRefusal(actComparison);
-    }
+    const comparisonRoute = await routeErrandComparison({ ...input, exec, comparison: actComparison, selectCorrectionSource });
+    if (comparisonRoute !== undefined) return comparisonRoute;
     if (progress.status === "unrecorded") {
       return { state: "review-required", detail: "No standard review is recorded for this Errand head.", comparison };
     }
@@ -1076,4 +1058,16 @@ function projectErrandComparisonRefusal(
   };
   return { state: "review-required", comparison, acceptedStop, detail: acceptedStop?.kind === "ended"
     ? "The difference from the accepted stop needs review." : "The difference from the last read needs review." };
+}
+
+async function routeErrandComparison(input: ReviewInvocationInput & ReviewInvocationContext & {
+  comparison?: ErrandStandingReview["comparison"]; target: ExactErrandStatusTarget; pullRequest: number;
+  selectCorrectionSource: boolean; remote?: string; sourceId?: string; localCodeReaderUnavailable?: true;
+}): Promise<RoutedReviewObligation | undefined> {
+  const { comparison } = input;
+  if (comparison === undefined || comparison.kind === "carries" || comparison.kind === "none") return undefined;
+  const route = await readErrandDifferenceRoute({ ...input, comparison });
+  if (route === undefined && input.selectCorrectionSource) return undefined;
+  return await branchAtHead(input.exec, input.target.headRef, input.remote ?? "origin", input.target.headSha)
+    ? route ?? projectErrandComparisonRefusal(comparison) : blocked("The Errand identity's branch moved during review status composition.");
 }

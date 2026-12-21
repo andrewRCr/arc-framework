@@ -7,6 +7,7 @@ import { ReviewAdversarialActivitySchema, ReviewAdversarialPassHeaderShape, vali
 import { ReviewLaunchCriterionIdentitySchema } from "../../../lib/store/kinds/review/launch/criteria.js";
 import { ReviewLaunchArtifactsSchema } from "../../../lib/store/kinds/review/launch/artifacts.js";
 import { ReviewCommandHeaderShape, reviewCommandEnvelopeVariant } from "./review-command-envelope-base.js";
+import { ReviewCopyInDiffSchema } from "./review-primitives.js";
 
 export const ReviewAdversarialRecordRequestSchema = z.strictObject({
   ...ReviewAdversarialPassHeaderShape, workUnit: SlugSchema, activity: ReviewAdversarialActivitySchema,
@@ -20,7 +21,7 @@ export type ReviewAdversarialRecordRequest = z.infer<typeof ReviewAdversarialRec
 const passIdentity = { launchId: z.uuid(), attemptId: z.string().min(1) };
 const EarlierCodePassSchema = z.discriminatedUnion("kind", [
   z.strictObject({ ...passIdentity, kind: z.literal("local"), design: ReviewLaunchArtifactsSchema.shape.design }),
-  z.strictObject({ ...passIdentity, kind: z.literal("hosted"), reviewCopyInDiff: z.boolean() }),
+  z.strictObject({ ...passIdentity, kind: z.literal("hosted"), reviewCopyInDiff: ReviewCopyInDiffSchema }),
 ]);
 export type EarlierCodePass = z.infer<typeof EarlierCodePassSchema>;
 

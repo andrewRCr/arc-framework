@@ -49,6 +49,8 @@ export interface EvidenceBoundReviewPolicyDependencies {
   readonly maxPasses: number;
   readonly nextPassContext?: ReviewNextPassContext;
   readonly chosenCoverage?: ReviewPolicyRequest["chosenCoverage"];
+  readonly localCodeReaderUnavailable?: true;
+  readonly laterReadSource?: string;
   readonly completedTerminalPasses?: number;
   readonly passNumbers?: ReviewPolicyRequest["passNumbers"];
   readonly resultReader: ReviewResultReader;
@@ -424,13 +426,15 @@ async function deriveVerifiedTerminalSignal(
 function provenSubjectFacts(
   dependencies: EvidenceBoundReviewPolicyDependencies,
 ): Pick<ReviewPolicyRequest, "stateOffBranch" | "errandVehicle" | "nextPassContext" | "selectionSources" | "configuredSources"
-  | "chosenCoverage" | "passNumbers" | "heldAdditionalPass"> {
+  | "chosenCoverage" | "passNumbers" | "heldAdditionalPass" | "localCodeReaderUnavailable" | "laterReadSource"> {
   return {
     ...(dependencies.passNumbers === undefined ? {} : { passNumbers: dependencies.passNumbers }),
     ...(dependencies.selectionSources === undefined ? {} : { selectionSources: dependencies.selectionSources }),
     ...(dependencies.configuredSources === undefined ? {} : { configuredSources: dependencies.configuredSources }),
     ...(dependencies.nextPassContext === undefined ? {} : { nextPassContext: dependencies.nextPassContext }),
     ...(dependencies.chosenCoverage === undefined ? {} : { chosenCoverage: dependencies.chosenCoverage }),
+    ...(dependencies.localCodeReaderUnavailable === true ? { localCodeReaderUnavailable: true as const } : {}),
+    ...(dependencies.laterReadSource === undefined ? {} : { laterReadSource: dependencies.laterReadSource }),
     ...(dependencies.stateOffBranch === true ? { stateOffBranch: true } : {}),
     ...(dependencies.errandVehicle === true ? { errandVehicle: true } : {}),
     ...(dependencies.heldAdditionalPass === true ? { heldAdditionalPass: true } : {}),

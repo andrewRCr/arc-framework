@@ -7,6 +7,24 @@ import { singletonNeedsLocalPrepare } from "./singleton-local-prepare-action.js"
 import { reviewStatusRouteArgv, type ReviewStatusRoute } from "./status-route.js";
 import { hostedSettlementRemedy, pendingHostedSettlementDetail } from "./hosted-settlement-stop.js";
 import type { PendingHostedSettlement } from "./hosted-response-completion.js";
+import { laterReadRemedy, selectReviewSources, type LaterReviewSource } from "./policy/review-source-eligibility.js";
+
+/** project the choice of reader for an exact later read without attempting dispatch */
+export function projectLaterReviewStatus(input: {
+  sources: readonly string[]; target: NonNullable<Parameters<typeof selectReviewSources>[0]["target"]>;
+  localCodeReaderUnavailable?: true; sourceId?: string; laterRead: "fix" | "difference"; route: ReviewStatusRoute;
+}): z.infer<typeof ReviewDriverRefusalSchema> | { state: "blocked" | "review-required"; laterRead: LaterReviewSource; detail: string } {
+  const selection = selectReviewSources({
+    sources: input.sources, target: input.target, localCodeReaderUnavailable: input.localCodeReaderUnavailable,
+    ...(input.sourceId === undefined ? {} : { invocation: { mode: "force", sourceId: input.sourceId } }),
+    nextPassContext: { completePasses: 0, convergence: "none", responseDue: false, incremental: null, laterRead: input.laterRead },
+  });
+  const refused = projectReviewSourceRefusal({ diagnostic: selection.refusal, route: input.route });
+  if (refused !== null) return refused;
+  const laterRead = selection.laterRead;
+  if (laterRead === undefined) throw new Error("Missing reader selection for the owed review.");
+  return { state: laterRead.kind === "accepted-stop" ? "blocked" : "review-required", laterRead, detail: laterReadRemedy(laterRead) };
+}
 
 export const ReviewDriverRefusalReasonSchema = z.enum([
   "material-fix-local-review-required", "material-fix-local-source-unconfigured", "hosted-incremental-unsupported", "singleton-local-coverage-required",

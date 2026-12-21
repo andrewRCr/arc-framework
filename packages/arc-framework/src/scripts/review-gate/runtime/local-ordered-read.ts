@@ -13,6 +13,7 @@ import type { IncrementalReviewFindingInstruction } from "../core/incremental-re
 import type { LocalReviewCoverageAdmission } from "../core/local-review-coverage.js";
 import type { ReviewOutcomePort } from "../core/ports.js";
 import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
+import { selectLaterReviewSource } from "../policy/review-source-eligibility.js";
 import { LocalPrepareCommandError } from "./local-prepare-error.js";
 import { compareStandingReviewEvidence } from "./standing-review-comparison.js";
 import { readAcceptedStopComparison } from "./accepted-stop-policy.js";
@@ -45,14 +46,18 @@ export function orderedLocalNextPass(order: LocalComparisonOrder, completePasses
 
 /** read the order from the standing pair and the base observation used for admission */
 export async function readLocalComparisonOrder(
-  input: Omit<Parameters<typeof compareStandingReviewEvidence>[0], "baseTipSha" | "currentHeadSha" | "repositoryId" | "outcomes">,
+  input: Omit<Parameters<typeof compareStandingReviewEvidence>[0], "baseTipSha" | "currentHeadSha" | "repositoryId" | "outcomes">
+    & { sizing?: true },
   target: ReviewTarget,
   outcomes: ReviewOutcomePort,
 ): Promise<LocalComparisonOrder | undefined> {
   if (target.kind !== "change-set") return undefined;
   const { settings } = await readConfigSettings(input.cwd);
+  if (target.baseRef !== settings["branch.base"]) return undefined;
   const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
-  if (!sources.includes("delegated-agent") || target.baseRef !== settings["branch.base"]) return undefined;
+  if (sources.length === 0 || (input.sizing === true && selectLaterReviewSource({ sources, hasPullRequest: false }).kind !== "local")) {
+    return undefined;
+  }
   await requireUnreplacedGitObjects(input.exec, input.cwd, "local review comparison");
   const stop = await readAcceptedStopComparison({ ...input, repositoryId: target.repositoryId, headSha: target.headSha,
     baseRef: target.baseRef, readObservedBaseTip: input.readBaseTip });
@@ -80,7 +85,7 @@ export async function readCommittedReviewDifference(input: ReviewInvocationInput
   if (owner === undefined) return undefined;
   const { family, store } = createReviewCompositionContext({ ...input, workItem: owner });
   if (family.mode !== "stored") return undefined;
-  const order = await readLocalComparisonOrder({ ...input, store, owner,
+  const order = await readLocalComparisonOrder({ ...input, store, owner, sizing: true,
     treatmentContext: localComparisonTreatment(owner, live.meta !== null),
     readBaseTip: () => readLocalReviewBaseTip({ ...input, baseRef: target.baseRef }) }, target, family.ports.outcomes);
   return order === undefined ? undefined : buildReviewDifferenceInput(order.comparison);

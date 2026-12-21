@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { GitObjectIdSchema, ReviewCanonicalDigestSchema } from "./core/gate-contract-v2-schema.js";
 import { AcceptedReviewRiskSchema, type AcceptedReviewRisk } from "../../lib/store/kinds/review/decision/accepted-stop-schema.js";
+import { LaterReviewSourceSchema } from "./policy/review-source-eligibility.js";
 
 const ReviewDifferenceShape = {
   trees: z.tuple([GitObjectIdSchema, GitObjectIdSchema]).readonly(),
@@ -58,15 +59,20 @@ const PendingCodeBlockerSchema = CriteriaReadBlockerSchema.extend({
   kind: z.literal("code-read-pending"),
   requestId: ReviewCanonicalDigestSchema,
 });
+export const OpenCodeLookSchema = z.discriminatedUnion("kind", [
+  PendingCodeBlockerSchema, CodeFindingBlockerSchema, ResponseBlockerSchema,
+]);
+export type OpenCodeLook = z.infer<typeof OpenCodeLookSchema>;
 const OwedCodeBlockerSchema = CriteriaReadBlockerSchema.extend({
   launchId: ClosureLookShape.launchId.optional(),
   kind: z.enum(["code-read-owed", "code-reader-unavailable", "code-comparison-unavailable", "base-reconcile-owed"]),
+  laterRead: LaterReviewSourceSchema.optional(),
 });
 const CodeFixReadSchema = z.strictObject({
   ...ClosureLookShape, dispositionSetId: ReviewCanonicalDigestSchema,
 });
 const CodeFixBlockerSchema = CodeFixReadSchema.extend({
-  kind: z.literal("code-fix-read-owed"), remedy: z.string(),
+  kind: z.literal("code-fix-read-owed"), remedy: z.string(), laterRead: LaterReviewSourceSchema.optional(),
 });
 const AdditionalPassBlockerSchema = CodeFindingBlockerSchema.extend({
   kind: z.literal("additional-pass-owed"),

@@ -80,7 +80,7 @@ function hostedCommands(cwd: string, bin: string) {
 }
 
 export async function hostedCheckout(history?: History, ceiling = maxPasses, vehicle: "errand" | "awaiting-errand" | "singleton" = "errand",
-  sources = "codex-pr", fileThreshold?: number) {
+  sources = "codex-pr", fileThreshold?: number, singletonStartsLocal = false) {
   const { sibling: cwd, origin, cleanup } = await setupWorktreeSiblings({ siblingBranch: branch });
   onTestFinished(cleanup);
   const exec = makeGitExec(cwd);
@@ -100,7 +100,7 @@ export async function hostedCheckout(history?: History, ceiling = maxPasses, veh
   await git("add", ".");
   await git("commit", "-m", "Configure review");
   const { mergeBase, baseTipSha, headSha, readTarget, olderTarget, ambiguousTip } = await prepareHistory(cwd, exec, git, history);
-  const workItem = vehicle === "singleton" ? await seedHostedSingleton(cwd, headSha)
+  const workItem = vehicle === "singleton" ? await seedHostedSingleton(cwd, headSha, singletonStartsLocal)
     : await seedHostedErrand(cwd, vehicle === "awaiting-errand" ? headSha : undefined);
   const target = { repository, pullRequest, headSha };
   const policy = resolveReviewPolicy(withReviewNextPassContext({
@@ -228,7 +228,7 @@ export async function seedHostedErrand(cwd: string, retainedHead?: string) {
   return errand.reference.owner;
 }
 
-export async function seedHostedSingleton(cwd: string, headSha: string) {
+export async function seedHostedSingleton(cwd: string, headSha: string, startsLocal = false) {
   const [meta] = await seedStore(cwd, identity, [{
     reference: recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name: slug })),
     content: makeMetaFixture(slug, { owner: identity, branch: null, workClass: "Light",
@@ -265,7 +265,7 @@ export async function seedHostedSingleton(cwd: string, headSha: string) {
 ` },
     { reference: recordReferences["review/integration-boundary"](owner), content: canonicalize(SingletonPublicationBoundarySchema.parse({
       schemaVersion: 3, mode: "integration-boundary", workUnit: slug, ownerUid: owner.uid, headSha,
-      locus: "publication-claimed", readinessBinding: readiness.digest, reservation,
+      locus: "publication-claimed", readinessBinding: readiness.digest, reservation: startsLocal ? null : reservation,
       nextAction: { kind: "continue-publication", command: `git push origin ${branch}`, interactionText: "Continue publication." },
     })) },
   ]);

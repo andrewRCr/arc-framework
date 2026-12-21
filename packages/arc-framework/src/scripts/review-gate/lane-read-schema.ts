@@ -6,9 +6,10 @@ import { ReviewFindingIdentitySchema } from "./core/finding-records.js";
 import { DispositionTitleSchema } from "./core/disposition-records.js";
 import { NextPassFactsSchema } from "./policy/next-pass-facts-schema.js";
 import { SpineRemedySchema } from "../integration/spine-refusal.js";
+import { LaterReviewSourceSchema } from "./policy/review-source-eligibility.js";
 
 export const ReviewLaneReadRequestSchema = z.strictObject({
-  schemaVersion: z.literal(1), memberHeadObjectId: GitObjectIdSchema.optional(),
+  schemaVersion: z.literal(1), memberHeadObjectId: GitObjectIdSchema.optional(), localCodeReaderUnavailable: z.literal(true).optional(),
 });
 export type ReviewLaneReadRequest = z.infer<typeof ReviewLaneReadRequestSchema>;
 const RejectionSchema = z.strictObject({
@@ -26,6 +27,7 @@ const LastLookSchema = z.strictObject({ producerId: z.string().min(1),
 const NextLooksSchema = z.discriminatedUnion("state", [
   z.strictObject({ state: z.literal("disabled") }),
   z.strictObject({ state: z.literal("enabled"), incremental: z.enum(["fix-check", "delta-check"]).nullable(),
+    laterRead: LaterReviewSourceSchema.optional(),
     completePass: z.enum(["admitted", "ceiling-decision"]), responseDue: z.boolean(),
     refusal: z.strictObject({ code: z.string().min(1), message: z.string().min(1) }).nullable() }),
 ]);

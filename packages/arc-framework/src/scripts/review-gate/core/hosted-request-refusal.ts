@@ -26,8 +26,9 @@ export const HostedRequestRefusalSchema = z.discriminatedUnion("reason", [
   z.strictObject({ ...header, reason: z.literal("ambiguous-merge-base"), exits: z.tuple([reconcile]) }),
   z.strictObject({ ...header, reason: z.literal("base-unrelated"), exits: z.tuple([confirm]) }),
   z.strictObject({ ...header, reason: z.literal("base-mismatch"), exits: z.tuple([restore]) }),
-  z.strictObject({ ...header, reason: z.literal("earlier-coverage-changed"), exits: z.tuple([
-    z.strictObject({ kind: z.literal("local-read") }), z.strictObject({ kind: z.literal("accepted-stop") }),
+  z.strictObject({ ...header, reason: z.literal("earlier-coverage-changed"), exits: z.union([
+    z.tuple([z.strictObject({ kind: z.literal("local-read") }), z.strictObject({ kind: z.literal("accepted-stop") })]),
+    z.tuple([z.strictObject({ kind: z.literal("accepted-stop") })]),
   ]) }),
 ]);
 

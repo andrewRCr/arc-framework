@@ -53,7 +53,7 @@ export async function recordApprovedAdversarialPass(request: ReviewAdversarialRe
     ...(codeHead === undefined ? {} : { codeHead }), ...(launchId === undefined ? {} : { launchId }) });
   const amendment = launch === undefined ? undefined : await readAmendmentCriteriaScope(input.store, owner, launch);
   const earlierCodePasses = launch === undefined || amendment === undefined ? []
-    : await readEarlierCodePasses(options, input.store, owner, launch, amendment.launches);
+    : await readEarlierCodePasses({ ...options, ...input }, input.store, owner, launch, amendment.launches);
   const result = await savePass(input.store, owner, pass);
   return amendment === undefined ? result : { ...result, payload: { ...result.payload, criteriaReadScope: amendment.affected,
     ...(earlierCodePasses.length === 0 ? {} : { earlierCodePasses }) } };

@@ -21,6 +21,9 @@ import { selectErrandStatus } from "./status-errand.js";
 import type { ErrandStatusSelection } from "./status-errand-selection.js";
 import type { ReviewStatusObservation } from "./status.js";
 import { projectAcceptedStopStatus, readAcceptedStopComparison } from "./runtime/accepted-stop-policy.js";
+import { readConfigSettings } from "../../lib/config/status-reader.js";
+import { resolveConfiguredLanePolicy } from "./policy/lane-policy-config.js";
+import { projectLaterReviewStatus } from "./status-driver-refusal.js";
 
 type LocalStatusInput = ReviewInvocationInput & {
   readonly advance: LocalHeadAdvance;
@@ -30,6 +33,7 @@ type LocalStatusInput = ReviewInvocationInput & {
   readonly repository: string;
   readonly port: LocalChangeRequestResolutionPort;
   readonly rawExec?: RawGitExec;
+  readonly localCodeReaderUnavailable?: true;
 };
 
 type LocalStatusOwner = { readonly workItem?: OwnerIdentity; readonly workUnitId?: string };
@@ -106,8 +110,14 @@ Promise<ReviewStatusObservation["routedObligation"]> {
   });
   if (comparison.kind === "could-not-run") throw new Error(`${comparison.detail} ${comparison.recovery.remedy}`);
   if (comparison.kind === "reconcile-first") throw new Error(`${comparison.detail} ${comparison.remedy}`);
-  return comparison.kind === "carries"
-    ? { state: "settled", detail: "The standing review carries to the current checkout head." } : localRead;
+  if (comparison.kind === "carries") return { state: "settled", detail: "The standing review carries to the current checkout head." };
+  const { settings } = await readConfigSettings(input.cwd);
+  if (owner.workUnitId === undefined && settings["branch.protection"] !== "full") return localRead;
+  const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
+  if (sources.length === 0) return { state: "settled", detail: "Standard review is off." };
+  const { target, candidate } = input.advance;
+  return projectLaterReviewStatus({ sources, target: { ...target, pullRequest: candidate?.number ?? null },
+    localCodeReaderUnavailable: input.localCodeReaderUnavailable, laterRead: "difference", route: { kind: "target", target } });
 }
 
 /** read the branch's owner and observed base before exposing a local-only review obligation */
@@ -132,7 +142,8 @@ export async function readAheadReviewStatus(input: LocalStatusInput): Promise<Re
   if (localHead !== target.headSha) throw new Error("The local branch moved during the read. Recompose status for its new head.");
   return {
     actualHeadSha: ancestorSha,
-    localRead: { headSha: target.headSha, required: routedObligation.state !== "settled" },
+    localRead: { headSha: target.headSha, required: routedObligation.state !== "settled"
+      && (!("laterRead" in routedObligation) || routedObligation.laterRead?.kind === "local") },
     requiredChecks: "unavailable",
     routedObligation,
     currentBaseOid,

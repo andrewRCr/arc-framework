@@ -11,7 +11,7 @@ import { readReviewLaunchHead, readReviewLaunchSource } from "./review-launch-so
 import { bindReviewLaunchCriteria, invalidCriteria } from "./review-launch-criteria.js";
 import { prepareCriteriaAmendment, publishCriteriaAmendment } from "./review-launch-amendment.js";
 import { bindCriteriaFixRead, bindCriteriaFixWitness, readAcceptedCriteriaFixMarks } from "./review-launch-criteria-fixes.js";
-import { readReviewLaunchRouting } from "./review-launch-routing.js";
+import { launchPermitsWholeTarget, readReviewLaunchRouting } from "./review-launch-routing.js";
 import { compareLaunchMarks, hasAcceptedFixMarks, observeMarksWitness, readMarkingToResume, readPriorLaunchMarks } from "./review-launch-marks.js";
 import { readLocalReviewBaseTip, resolveObservedReviewDiffBase } from "../hosts/local/repository-target.js";
 import { withRepositoryReviewOperationLock } from "../hosts/local/git-common-state.js";
@@ -43,12 +43,13 @@ function launchRecordedAt(previousRecordedAt: string | undefined): string {
 }
 
 function recordedEnvelope(written: StoredReviewFact<ReviewLaunch>,
-  diagnostics: LaunchResult["diagnostics"] = [], criteriaAmendment: { criteriaAmendment?: CriteriaAmendment } = {}): LaunchResult {
+  diagnostics: LaunchResult["diagnostics"] = [],
+  facts: { criteriaAmendment?: CriteriaAmendment; chunkedCodeRead?: LaunchRouting["chunkedCodeRead"] } = {}): LaunchResult {
   const { reference, version, value: launch } = written;
   return { schemaVersion: 1, mode: "review-launch", state: "recorded", nextAction: "none", diagnostics,
     payload: { reference, version, launch,
       ...("criteriaMarking" in launch && launch.criteriaMarking !== undefined ? { criteriaMarks: launch.criteriaMarking } : {}),
-      ...criteriaAmendment } };
+      ...facts } };
 }
 
 function findLaunchAmendment(source: LaunchSource, request: ReviewLaunchRequest, input: LaunchInput, target: ReviewTarget,
@@ -61,6 +62,10 @@ function findLaunchAmendment(source: LaunchSource, request: ReviewLaunchRequest,
 }
 
 function requireCodeReadRoute(routing: LaunchRouting, request: ReviewLaunchRequest, admission?: CodeReadAdmission): void {
+  if (admission?.codeRead.kind === "hosted" && !launchPermitsWholeTarget(request)) {
+    throw new ReviewOwnerSelectionError("invalid-input", "The launch does not select the whole target for hosted review.",
+      { text: "Choose a whole-target complete hosted pass, recover the local reader, or obtain an Owner-accepted stop." });
+  }
   if (admission !== undefined && (routing.skippedReads.some(skip => skip.read === "code")
     || (admission.codeRead.kind === "local" && request.localCodeReaderUnavailable === true)
     || (admission.codeRead.kind === "local" && request.codeSource !== undefined && request.codeSource !== "delegated-agent"))) {
@@ -127,8 +132,9 @@ export async function prepareReviewLaunch(request: ReviewLaunchRequest, options:
     ? await readReviewLaunchRouting(input.cwd, source.basis, request)
     : { skippedReads: request.criteriaReaderUnavailable === true ? [{ read: "criteria", reason: "no-reader" }] : [] };
   requireCodeReadRoute(routing, request, admission);
+  const chunked = routing.chunkedCodeRead === undefined ? {} : { chunkedCodeRead: routing.chunkedCodeRead };
   if (source.basis.kind === "errand" && admission === undefined && routing.owedCodeRead === undefined) {
-    return () => Promise.resolve({ schemaVersion: 1, mode: "review-launch", state: "no-reads", nextAction: "none", payload: {},
+    return () => Promise.resolve({ schemaVersion: 1, mode: "review-launch", state: "no-reads", nextAction: "none", payload: chunked,
       diagnostics: [{ code: "no-review-reads", message: "No review reads ran or are owed for this Errand." }] });
   }
   const launch = await composeReviewLaunch(source, { request, input, routing, target, admission, amendment });
@@ -138,7 +144,7 @@ export async function prepareReviewLaunch(request: ReviewLaunchRequest, options:
   const publish = async (): Promise<z.infer<typeof ReviewLaunchEnvelopeSchema>> => {
     await confirmReviewLaunchSizing(request, input);
     const written = await createReviewLaunch(input.store, source.basis.owner, launch, source.observed);
-    return recordedEnvelope(written, diagnostics, amendmentPayload(amendment, request));
+    return recordedEnvelope(written, diagnostics, { ...amendmentPayload(amendment, request), ...chunked });
   };
   return amendment === undefined ? publish : () => publishCriteriaAmendment({
     ...input, owner: source.basis.owner, repositoryId, headSha: target.headSha,

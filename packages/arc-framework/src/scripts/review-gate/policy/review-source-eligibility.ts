@@ -1,7 +1,8 @@
 /** Registered review-source capabilities and lane, scope, and target eligibility. */
-import type { z } from "zod";
+import { z } from "zod";
 import { STORED_FRONTLINE_SOURCE_ELIGIBILITY } from "../../../lib/store/kinds/review/stored-frontline.js";
 import type { ReviewScopeModeSchema } from "../core/review-primitives.js";
+import type { LaneSubjectLineage } from "../core/lane-admission.js";
 import type { ReviewPolicyCommandRequest, ReviewPolicyRequest, ReviewResolveEnvelope } from "./review-policy-driver.js";
 type ReviewDiagnostic = ReviewResolveEnvelope["diagnostics"][number];
 type ReviewSourceLane = ReviewPolicyCommandRequest["lane"];
@@ -59,7 +60,74 @@ type ReviewSourceSelection = {
   sources: readonly string[];
   refusal: ReviewDiagnostic | null;
   reason?: ReviewDiagnostic;
+  laterRead?: LaterReviewSource;
 };
+
+const LaterHostedSourceSchema = z.enum(["codex-pr", "coderabbit-pr"]);
+
+export const LaterReviewSourceSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("local"), source: z.literal("delegated-agent") }),
+  z.strictObject({ kind: z.literal("hosted"), sources: z.array(LaterHostedSourceSchema).min(1),
+    scope: z.literal("whole-target"), coverage: z.literal("complete") }),
+  z.strictObject({ kind: z.literal("accepted-stop") }),
+]);
+export type LaterReviewSource = z.infer<typeof LaterReviewSourceSchema>;
+
+/** identify the native vehicles whose later reads are chosen independently of the reservation */
+export function hasHeadBoundLaterReads(lineage: LaneSubjectLineage | undefined, native: boolean, fullErrand: boolean): true | undefined {
+  return native && lineage?.kind === "head-bound"
+    && (lineage.vehicleKind === "singleton" || (lineage.vehicleKind === "errand" && fullErrand)) ? true : undefined;
+}
+
+/** select the available reader independently of the first pass and of hosted source rank */
+export function selectLaterReviewSource(input: {
+  sources: readonly string[]; hasPullRequest: boolean; localCodeReaderUnavailable?: true;
+}): LaterReviewSource {
+  if (input.localCodeReaderUnavailable !== true && input.sources.includes("delegated-agent")) {
+    return { kind: "local", source: "delegated-agent" };
+  }
+  const hosted = LaterHostedSourceSchema.options.filter(source => input.sources.includes(source));
+  return input.hasPullRequest && hosted.length > 0
+    ? { kind: "hosted", sources: hosted, scope: "whole-target", coverage: "complete" }
+    : { kind: "accepted-stop" };
+}
+
+/** state the continuation available for an owed later read */
+export function laterReadRemedy(source: LaterReviewSource): string {
+  switch (source.kind) {
+    case "local": return "Run arc review local prepare on delegated-agent for the owed read.";
+    case "hosted": return "Submit an explicit whole-target complete pass through arc review hosted request, "
+      + "recover the local reader, or obtain an Owner-accepted stop.";
+    case "accepted-stop": return "Obtain an Owner-accepted stop through arc review stop.";
+  }
+}
+
+type SourceSelectionRequest = Pick<ReviewPolicyRequest, "invocation" | "sources" | "selectionSources" | "configuredSources"
+  | "nextPassContext" | "chosenCoverage" | "heldAdditionalPass" | "laterReadSource"> & {
+    target?: ReviewPolicyRequest["target"]; scopeSelection?: ReviewPolicyRequest["scopeSelection"]; localCodeReaderUnavailable?: true;
+  };
+
+function laterReviewSelection(request: SourceSelectionRequest, configured: readonly string[], forced?: string): ReviewSourceSelection {
+  const laterRead = selectLaterReviewSource({ sources: configured, hasPullRequest: request.target?.pullRequest != null,
+    localCodeReaderUnavailable: request.localCodeReaderUnavailable });
+  const refuse = (code: string, message: string) => ({ sources: [], laterRead, refusal: { code, message } });
+  if (laterRead.kind === "accepted-stop") return refuse("later-read-accepted-stop",
+    "No configured reader can run this read. Obtain an Owner-accepted stop through arc review stop.");
+  if (laterRead.kind === "local") {
+    if (forced === undefined || forced === laterRead.source) return { sources: [laterRead.source], laterRead, refusal: null };
+    return request.nextPassContext?.laterRead === "difference"
+      ? refuse("delta-check-local-review-required", "Run the delta check locally on delegated-agent.")
+      : refuse("material-fix-local-review-required", "Run the fix's read locally on delegated-agent.");
+  }
+  if (request.scopeSelection?.mode === "chunked" || request.chosenCoverage === "incremental") {
+    return refuse("hosted-incremental-unsupported",
+      "Choose an explicit whole-target complete hosted pass, recover a local reader, or obtain an Owner-accepted stop.");
+  }
+  const sources = laterRead.sources.filter(source => forced === undefined || source === forced);
+  return sources.length === 1 ? { sources, laterRead, refusal: null }
+    : refuse("later-read-hosted-selection-required",
+      "Select a configured hosted source for an explicit whole-target complete pass, recover a local reader, or obtain an Owner-accepted stop.");
+}
 
 function selectMaterialFixReviewSources(configured: readonly string[], selection: readonly string[],
   forced: string | undefined): ReviewSourceSelection {
@@ -76,12 +144,13 @@ function selectMaterialFixReviewSources(configured: readonly string[], selection
 }
 
 /** Select fresh-pass candidates without changing the list that binds recorded attempts. */
-export function selectReviewSources(request: Pick<ReviewPolicyRequest,
-  "invocation" | "sources" | "selectionSources" | "configuredSources" | "nextPassContext" | "chosenCoverage">,
-): ReviewSourceSelection {
+export function selectReviewSources(request: SourceSelectionRequest): ReviewSourceSelection {
   const forced = request.invocation?.mode === "force" ? request.invocation.sourceId : undefined;
   const selection = request.selectionSources ?? request.sources;
   const configured = request.configuredSources ?? selection;
+  if (request.heldAdditionalPass !== true && request.nextPassContext?.laterRead !== undefined) {
+    return laterReviewSelection(request, configured, request.laterReadSource ?? forced);
+  }
   if (request.nextPassContext?.incremental?.basis === "delta-check") {
     return selectDeltaReviewSources(configured, forced);
   }

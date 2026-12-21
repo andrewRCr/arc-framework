@@ -56,3 +56,27 @@ it("binds a member policy target through its retained branch rather than the suc
   await expect(resolveLocalPolicyTarget(input, repositoryId, target, "main"))
     .resolves.toEqual({ repository: "owner/repo", pullRequest: 41, headSha });
 });
+
+it("keeps a local-only review target when the repository cannot be discovered", async () => {
+  const { exec } = scriptGitExec([{ match: ["config", "--get", "remote.origin.url"],
+    responses: [{ failure: { exitCode: 1 } }] }]);
+  await expect(resolveLocalPolicyTarget({ cwd: ".", exec, headRef: "feat/change" }, projectId, localTarget, "main"))
+    .resolves.toEqual({ repository: `local/${projectId}`, pullRequest: null, headSha: aheadHead });
+});
+
+it("stops local review when a known repository's host is unreachable and recovers after repair", async () => {
+  const headRef = "feat/change";
+  const reply = (stdout: string) => ({ stdout, stderr: "" });
+  const { exec } = scriptGitExec([
+    { match: ["config", "--get", "remote.origin.url"], responses: [reply("https://github.com/owner/repo.git")] },
+    { match: ["check-ref-format", "--branch", headRef], responses: [reply(headRef)] },
+    { match: ["rev-parse", "--verify", `refs/heads/${headRef}^{commit}`], responses: [reply(aheadHead)] },
+    { match: ["ls-remote", "--heads", "origin", `refs/heads/${headRef}`],
+      responses: [reply(`${aheadHead}\trefs/heads/${headRef}`)] },
+    { command: "gh", match: { prefix: ["pr", "list"] },
+      responses: [{ failure: { exitCode: 1, stderr: "Host unreachable" } }, reply("[]")] },
+  ]);
+  const resolve = () => resolveLocalPolicyTarget({ cwd: ".", exec, headRef }, projectId, localTarget, "main");
+  await expect(resolve()).rejects.toThrow(/Host unreachable.*Restore the matching branch and change request/isu);
+  await expect(resolve()).resolves.toEqual({ repository: "owner/repo", pullRequest: null, headSha: aheadHead });
+});

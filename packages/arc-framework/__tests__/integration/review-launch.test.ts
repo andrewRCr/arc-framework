@@ -1,6 +1,7 @@
 import { reviewDecisionKey } from "../../src/lib/store/kinds/review/decision/key.js";
 import { ReviewStopEnvelopeSchema } from "../../src/scripts/review-gate/core/review-stop-command-schema.js";
 import { expect, it, onTestFinished } from "vitest";
+import { readReviewCopyInDiff } from "../../src/scripts/review-gate/runtime/review-launch-earlier-code.js";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -1098,8 +1099,26 @@ it.each([false, true])("reports a hosted code pass's committed review copy from 
     [{ ...marks[0]!, locus: "Success Criteria > 2" }]));
   const recorded = ReviewAdversarialRecordEnvelopeSchema.parse(await recordCriteria(f, amendment.payload.launch.id));
   expect(recorded.payload.earlierCodePasses).toEqual([
-    { launchId: launch.id, attemptId: outcome.attemptId, kind: "hosted", reviewCopyInDiff: hasCopy },
+    { launchId: launch.id, attemptId: outcome.attemptId, kind: "hosted", reviewCopyInDiff: hasCopy ? "held" : "not-held" },
   ]);
+}, 30_000);
+
+it("distinguishes a removed design copy from an unreadable admitted comparison", async () => {
+  const f = await launchCheckout();
+  const path = resolveWorkUnitSpecExportPath(f.owner.name);
+  const file = join(f.h.native.cwd, path);
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, f.spec.content);
+  await f.git("add", "--", path);
+  await f.git("commit", "-m", "Export the design copy");
+  const diffBaseSha = await f.git("rev-parse", "HEAD");
+  await f.git("rm", "--", path);
+  await f.git("commit", "-m", "Remove the design copy");
+  const headSha = await f.git("rev-parse", "HEAD");
+  await expect(Promise.all([
+    readReviewCopyInDiff(f.h.native, f.owner.name, { diffBaseSha, headSha }),
+    readReviewCopyInDiff(f.h.native, f.owner.name, { diffBaseSha: "a".repeat(40), headSha }),
+  ])).resolves.toEqual(["not-held", "could-not-read"]);
 }, 30_000);
 
 it("replays an approved criteria pass after interruption and refuses a changed replay", async () => {
@@ -1406,6 +1425,14 @@ it("owes a hosted read after explicitly choosing whole-target on a change that t
   await writeFile(join(cwd, "source.ts"), "export const changed = true;\n");
   await f.git("add", "source.ts");
   await f.git("commit", "-m", "Change reviewable source");
+  const chunked = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size("chunked"), "criteria-walk",
+    marks, undefined, undefined, { localCodeReaderUnavailable: true }));
+  expect(chunked).toMatchObject({ state: "recorded", payload: {
+    chunkedCodeRead: { hostedSources: ["codex-pr"], recoverLocalReader: true, acceptedStop: true },
+    launch: { skippedReads: [{ read: "code", reason: "no-reader" }] },
+  } });
+  if (chunked.state !== "recorded") throw new Error("Expected the criteria launch");
+  expect(chunked.payload.launch).not.toHaveProperty("owedCodeRead");
   const sizing = await f.size("whole-target");
   expect(sizing).toMatchObject({ state: "scope-selected" });
   expect(await f.launch(sizing)).toMatchObject({ state: "recorded", payload: { launch: {
