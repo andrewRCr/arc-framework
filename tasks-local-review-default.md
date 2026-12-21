@@ -22,50 +22,27 @@ passes with its source-list rewrite removed.
 - _Goal:_ A config without `review.standard_sources` and a new install both get local review, an explicit `[]` still
   reads as `[]`, and every existing test keeps asserting what it was written to assert.
 
-- _Rationale:_ The flip and the test sweep land as one commit: the flip changes what many existing tests observe, so
-  it cannot pass its commit gate alone.
-
-- **Additional Context:** `notes-local-review-default.md` § Task generation, Default-dependent tests
-
     - `[ ]` **1.1.a Flip the catalog default and the packaged config**
-        - Build `test-first` (one behavior at a time):
-            - with the key absent, `arc config status` reports `review.standard_sources` as `[delegated-agent]`
-            - the packaged `arc-config.yml` writes `review.standard_sources: [delegated-agent]`
-            - an explicit `review.standard_sources: []` still reads as `[]`
-            - on an `arc init` project with an origin and nothing else configured, a verified, attested design unit
-              whose author check has settled gets `ready / local-prepare` for the standard lane from
-              `arc review pre-publication`
-            - on such a project with `branch.protection: full`, `arc review resolve` for a changed Errand returns
-              `ready / local-prepare`, and `arc review local prepare` then admits a complete pass
-        - `registryIdListField("review.standard_sources", …)` in `schema.ts` takes `[delegated-agent]` as its default;
-          `schema.test.ts` and `status-reader.test.ts` assert it.
-        - The design-unit and Errand cases need an origin that names a repository and a `gh` that answers both of the
-          change-request lookup's queries (`listByHead`, `searchByHeadSha`): use `publication-spine.e2e.test.ts`'s
-          `attachOriginWithoutPr`, whose stub answers `[]` to every query, for both. The Errand suite's own stub
-          answers only its merge queries.
-        - This repository's `.arc/system/arc-config.yml` keeps `[codex-pr,delegated-agent]`; its comments change in
-          5.2.
+        - `schema.ts` and the packaged `arc-config.yml` name `[delegated-agent]`; an explicit `[]` still reads as `[]`.
+          `config.test.ts` and `schema.test.ts` cover the setting, and on `arc init` projects with nothing else configured
+          `publication-spine.e2e.test.ts` and `errand-standard-review-default.e2e.test.ts` cover the design unit's and the
+          Errand's local pass.
 
     - `[ ]` **1.1.b Bring default-dependent tests and fixtures onto the new default**
-        - Find every writer of `review.standard_sources` in tests and fixtures by search, whether or not it fails
-          after the flip, and run every tier after the flip. Classify each writer and each failure by what the test
-          was written to assert, never by what makes it pass:
-            - it asserted the old default itself: expect `[delegated-agent]`;
-            - its subject is not standard review, including a test that isolates another review behavior such as the
-              author self-review, and it relied on owing no standard review: set `review.standard_sources: []` in its
-              fixture;
-            - its subject is standard review, and its helper rewrote the packaged `[]` to `[delegated-agent]`: remove
-              the rewrite, which the flip leaves dead or failing, and let the default supply it;
-            - its helper replaces the literal `review.standard_sources: []` with another list: match the key, not the
-              old value;
-            - its subject is a private delivery member, which now meets local review before publication: set `[]`, or a
-              hosted source ahead of `delegated-agent` with whole-target review;
-            - it sets a list on purpose, for the review it tests: leave it.
-        - A failure that fits none of these is a finding for the approval gate, not a fixture edit.
+        - Fixtures whose subject is not a review the default owes state `[]`, and those that only restated the new default
+          lost their rewrite, `review-candidate-supersession` and `publication-post-ready-pass` among them.
+        - Two failures fit none of the listed classes and were changed on approval. Both record a hosted review whose
+          source their config never named, and both fail before the flip under any list that omits it. The delivery-member
+          fix case in `review-fan-out-lifecycle.test.ts` now names its source. The Errand carry case in
+          `review-status-errand-base-movement.test.ts` names its source and expects `blocked` in place of
+          `review-required`: a configured list refuses an extra-pass grant at a freshly reconciled head, and only an
+          empty list skipped that check.
 
     - `[ ]` **1.1.c The end-to-end helpers run on the shipped default**
-        - `publication-spine.e2e.test.ts`'s `createAtCapPublicationRepo` and `errand.e2e.test.ts`'s
-          `setDelegatedStandardReview` call drop their rewrite of the installed list; both suites pass.
+        - `createAtCapPublicationRepo` and `errand.e2e.test.ts` use the installed list as it ships. The origin helper both
+          end-to-end suites need moved to `origin-without-pr.ts`.
+
+- _Outcome:_ A config without the key and a new install both get local review, and every existing test keeps its subject.
 
 ### `[ ]` **1.2 The shipped default, exercised end to end** — validate exit criterion at segment scope
 
