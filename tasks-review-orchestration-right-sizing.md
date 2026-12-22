@@ -762,7 +762,7 @@ with the CLI carrying every step between asks.
           response's existing `verificationRefs`. Shown on a full Errand: a minor-only fix under `full-final`, two
           disjoint repairs closing on the original complete pass, a code fix base already holds carrying.
 
-    - `[ ]` **5.3.b Scope and base of a performed fix**
+    - `[x]` **5.3.b Scope and base of a performed fix**
         - No scope is proposed or approved for a fix on a singleton or a full Errand; one sent is refused. The verified
           fix carries the JSON `arc check` printed (`verifiedFix.checkResult`), accepted only from an automatic request,
           not a dry run or a named one, for the fix head's exact tree, with every enforcement check passed, reused or
