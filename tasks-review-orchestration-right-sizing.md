@@ -853,11 +853,12 @@ continuation, session start follows the split, and the asks read what they show 
               the opaque reference and its lifetime, that it names
 
     - `[ ]` **6.1.b The launch sizes its own target**
-        - Build `test-first` (one behavior at a time):
-            - the launch sizes its target with no command before it, and the same sizing is available before the
-              author's check
-            - the launch checks a pending capture and an unmet or changed criterion, and requests no gate run
-            - the sizing result gives the launch its expected head, and sizing again after an author's fix is exercised
+        - The launch request carries no sizing envelope: the launch derives and sizes its own target
+          (`review-launch-sizing.ts`) and takes its expected head from `sizedAt`, which `arc review changeset resolve -`
+          with `forLaunch: true` returns before the criteria walk; a moved head refuses with re-marking as the remedy,
+          and `previousSizing` still serves a marks-only launch. Before it writes, it refuses a personal capture naming
+          the unit, a pending inbound entry, and an unmet or changed criterion, each with its remedy
+          (`review-launch-captures.ts`, `review-launch-criteria.ts`), and it requests no gate run.
 
     - `[ ]` **6.1.c The fix round carried by one reference**
         - Build `test-first` (one behavior at a time):
