@@ -26,4 +26,3 @@
   `notes-ci-cross-platform-hardening.md` § Landing findings.
 - _Captured during:_ `ci-cross-platform-hardening` Task 5.7, routed by `project-manager.ARC` (Owner, 7:20 am CT
   2026-12-21).
-
