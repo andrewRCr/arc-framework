@@ -113,3 +113,24 @@
   `state-storage` pull-forward filter (it should add no stored record).
 
 - _Captured during:_ Errand `review-driver-convergence`, 2026-10-01.
+
+### `[ ]` **Check which Git content reads lose trailing whitespace to the executor's default trim**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `fb2305a8`
+
+- _Hold rationale:_ waits for `cutover-flip` and its deletion passes. Every reader named below is removed or rewritten there (notes
+  retirement, the ROADMAP and lifecycle-hook register rows, the archive index), so re-scope to the reads that
+  survive it.
+
+- _Observation:_ `createExecaGitExec` returns `stdout.trimEnd()` unless a call passes `preserveOutput: true`, which
+  stripped every three-way merged file's final newline until `gitMergeFile` passed it. About ten other `git show` /
+  `git cat-file -p` reads run without it; most parse JSON, where trimming is harmless, but some return content that may
+  be written back or compared byte for byte, such as `lib/user-sync/notes-ref.ts:460`,
+  `lib/status/roadmap-conflict-auto-remedy.ts:360`, `lib/work-unit/completed-index.ts:238,322`, and
+  `lib/status/roadmap-regeneration-assert.ts:188`.
+
+- _Approach:_ classify each read by what consumes its output; pass `preserveOutput: true` where the bytes matter, and
+  skip readers the storage cutover deletes. Consider whether file-content reads should preserve output by default.
+
+- _Captured during:_ the merge final-newline Errand, 2026-10-23.
