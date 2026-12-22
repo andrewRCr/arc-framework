@@ -436,6 +436,32 @@ Depth `low`. Sweep: § 6's window and § 8.3's run list read the runs by ID and 
 the Cost and Rollout notes state none; no success criterion states one. Phase 1's preamble and 5.5.b named the old
 count and changed with this.
 
+## Amendment A2: a run started on `main` for the lifted run's cases, 2026-12-21
+
+Owner, 2:05 pm CT in `project-manager.ARC` ("yes, agreed" to letting this unit use a run started by hand on `main` if
+the known-failures change misses a nightly), and the exact wording here at 6:12 pm CT. Reason: the Owner works double
+days on 12-22 and 12-23 and is away 12-24 to 12-27, which the lifted run can use unattended, so 4.5.a's dispatch is
+planned for the evening of 12-23 once the known-failures change merges on the night of 12-22. Superseded text: § 7
+"When", "after at least one nightly on `main` carrying the shard record"; "What it lifts", "From the window's nights
+that carry the shard record:"; 4.4's note, "The run needs at least one nightly on `main` carrying the shard record."
+
+A run started by hand writes the same shard record: at that change's head `b8d13f1440`, the shard action sets
+`ARC_PORTABILITY_RECORD` on every run and uploads the record beside the report. The run only chooses cases. A night,
+the window and the first derivation's runs stay as they were, and § 6 already reads a dispatch only by its run ID.
+Depth `low`; sweep: § 6, § 8.3 and § 13 unaffected, no success criterion names the nightly.
+
+Approved and not yet used: if the known-failures change merges after the 3:17 am CT nightly of 12-23 starts, start `gh
+workflow run full-portability.yml --ref main` once it merges, record its run ID here, and let the lifted run's plan
+read it. It takes about 1.5 to 2 hours and can hold up daytime CI.
+
+## Task 4.3 before 4.2, 2026-12-21
+
+Owner, 6:12 pm CT: the half of 4.3 that reads no known-failures code goes ahead before 4.2: fetching a run's report
+artifacts and turning rows into samples (4.3.a without the shard records, 4.3.b). Its full-depth task audit runs
+first, over the code as it stands now, and stops with its findings before any build; the audit of the rest, the
+record, timeout classification and the npm script, follows 4.2 as planned. The cut-case question (inbound `1ee102bb`)
+is part of this audit.
+
 ## Known Windows timeouts in the branch's runs, 2026-12-17
 
 Owner, 4:04 pm CT, after Phase 2's platform dispatch `50142161681` failed them on both attempts: the 13
