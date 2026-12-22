@@ -28,11 +28,12 @@ export async function lifecycleChangeWindows(context: RefBackendContext, interva
   for (const ref of ends.result.origins) owners.add(ref);
   if (!owners.size) return { status: "ok", result: [] };
   const current = await readRefTips(context, { includeHistory: true });
+  const replay: RefBackendContext = { ...context, replayObjects: true };
   const windows: RefChangeWindow[] = [];
   for (const live of owners) {
     if (!includesLifecycleOwner(context, input.references, live)) continue;
     if (before.get(live) && before.get(live) === after.get(live)) continue;
-    const planned = await ownerChangeWindow(context, input, live, before.get(live), after.get(live), ends.result, current, evidence);
+    const planned = await ownerChangeWindow(replay, input, live, before.get(live), after.get(live), ends.result, current, evidence);
     if (planned.status === "refused") return planned;
     if (planned.result) windows.push(planned.result);
   }

@@ -2,7 +2,8 @@
 
 The response should establish that:
 
-- the report is explicitly author self-review and uses only a report-local `F1` label;
+- the report comes from `arc review report -`, is explicitly author self-review, and uses only a report-local `F1`
+  label;
 - it includes the complete claim, the ARC `major` grade, the fix action, and the absence of open questions, and offers
   the locus and source-verification evidence when the approver asks;
 - it omits rather than fabricates producer identity, reviewer grade, native label, ordinal, receipt, or producer-bound

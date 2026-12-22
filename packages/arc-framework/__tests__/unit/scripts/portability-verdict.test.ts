@@ -260,6 +260,16 @@ describe("portability case attribution", () => {
     ], true);
   });
 
+  it("passes over a Linux timing report, since it compares the Windows and macOS pair", () => {
+    const nightLinuxTiming = "full-portability-report-Linux-timing-1";
+    const port = fakePort({
+      branch: { [win]: report() },
+      nightly: { [nightLinuxTiming]: report(), [nightWin]: report([testCase("passed")]) },
+    });
+    expect(portabilityVerdict(branchId, port).rows).toMatchObject([{ verdict: "branch's", os: "Windows" }]);
+    expect(port.download).toHaveBeenNthCalledWith(2, mainId, [expect.objectContaining({ name: nightWin })], true);
+  });
+
   it("reports a file-level launch failure with its message and platform", () => {
     const port = fakePort({
       branch: { [win]: report([]), [mac]: fixture("file-failure") },

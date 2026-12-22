@@ -8,6 +8,7 @@ import type { RefLookupTree } from "./lookup.js";
 import { lookupPrimary } from "./lookup-primary.js";
 import { decodeReference } from "./codec.js";
 import { readRefContent } from "./content-read.js";
+import { parseContentCheck } from "./content-check.js";
 import { refObjectFault } from "./object-fault.js";
 
 /** Match claims against the exact parsed token; partial Errands have no record. */
@@ -50,9 +51,14 @@ function storedClaimId(context: Pick<RefBackendContext, "registry">, tree: RefLo
   const path = expandStoredPath(reference, { registry: context.registry }).path;
   const entry = tree.entries.find((entry) => entry.path === path), object = entry ? tree.objects?.get(entry.oid) : null;
   if (object?.type !== "blob") return undefined;
-  const decoded = readRefContent(context.registry[reference.kind], object.bytes);
+  const decoded = readRefContent(context.registry[reference.kind], object.bytes, object);
   if (!("content" in decoded)) return undefined;
-  const fields: unknown = decoded.fields ?? JSON.parse(decoded.content);
+  return decoded.fields == null
+    ? parseContentCheck(object, "claim-id", object.readMemo?.claimIds, () => claimId(JSON.parse(decoded.content) as unknown))
+    : claimId(decoded.fields);
+}
+
+function claimId(fields: unknown): unknown {
   return typeof fields === "object" && fields !== null && "claimId" in fields ? fields.claimId : undefined;
 }
 

@@ -27,7 +27,6 @@ interface SessionEnvelope {
   baseDistance?: unknown;
   baseBranchSync?: unknown;
   deliveryPosition?: unknown;
-  userReferenceReconcile?: unknown;
   materializableWorkUnits?: {
     ok: boolean;
     value?: {
@@ -148,19 +147,15 @@ describe("session-init E2E — real remote-access boundaries", () => {
           baseDistance: after.baseDistance,
           baseBranchSync: after.baseBranchSync,
           deliveryPosition: after.deliveryPosition,
-          userReferenceReconcile: after.userReferenceReconcile,
         }).toEqual({
           worktree: before.worktree,
           baseDistance: before.baseDistance,
           baseBranchSync: before.baseBranchSync,
           deliveryPosition: before.deliveryPosition,
-          userReferenceReconcile: before.userReferenceReconcile,
         });
         expect(after.deliveryPosition).toEqual({ ok: true, value: null });
-        expect(after.userReferenceReconcile, JSON.stringify(after.userReferenceReconcile)).toMatchObject({
-          ok: true,
-          value: { authority: { remoteEvidence: expect.stringMatching(/^(exact|not-applicable)$/u) } },
-        });
+        expect(before).not.toHaveProperty("userReferenceReconcile");
+        expect(after).not.toHaveProperty("userReferenceReconcile");
       } finally {
         if (commonDir !== undefined) await execFileAsync("chmod", ["-R", "u+rwX", commonDir]);
         await Promise.all([

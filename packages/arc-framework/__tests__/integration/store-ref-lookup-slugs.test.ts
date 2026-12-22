@@ -1,11 +1,14 @@
 /** A slug batch matches each input against the same captured lookup evidence. */
 
+import { channel } from "node:diagnostics_channel";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { GitBatchReadScope } from "../../src/lib/git/batch-reader.js";
 import { SlugSchema, type Slug } from "../../src/lib/kernel/schema/slug.js";
 import type { Store } from "../../src/lib/store/contract.js";
-import { createKindRegistry, createRefStore } from "../../src/lib/store/index.js";
+import { createKindRegistry, createRefStore, RecordReferenceSchema } from "../../src/lib/store/index.js";
+import { withRefReadSession } from "../../src/lib/store/create.js";
+import { PRODUCTION_REGISTRATIONS } from "../../src/lib/store/kinds/registrations.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { createRefReadFixture } from "../helpers/store/ref-read.js";
@@ -31,10 +34,10 @@ function treeQueries(input?: Uint8Array): string[] {
   return new TextDecoder().decode(input).split("\n").filter((query) => query.endsWith("^{tree}"));
 }
 
-async function plantOwner(root: string, uid: string, slug: Slug, options: { gitDir?: string; unreadable?: boolean } = {}) {
+async function plantOwner(root: string, uid: string, slug: Slug, options: { gitDir?: string; unreadable?: boolean; formerSlugs?: Slug[] } = {}) {
   return plantRef(root, `refs/arc/work/${uid}`, [
     { path: `metadata-${uid}.json`, content: options.unreadable ? "not JSON" : JSON.stringify({
-      formatVersion: 1, formats: {}, slug, primary: { role: "work-item/meta", placement: { kind: "active" } },
+      formatVersion: 1, formats: {}, slug, formerSlugs: options.formerSlugs, primary: { role: "work-item/meta", placement: { kind: "active" } },
     }) },
     { path: `meta-${slug}.md`, content: makeMetaFixture(slug) },
   ], { gitDir: options.gitDir });
@@ -73,20 +76,69 @@ it("returns each match, ambiguity, and absence in order from one listing and one
 
 it("keeps an unreadable-holder refusal on the slug that lacks a conclusive match", async () => {
   const f = await createRefReadFixture();
-  await plantOwner(f.root, firstUid, alpha);
+  const former = SlugSchema.parse("former-alpha");
+  await plantOwner(f.root, firstUid, alpha, { formerSlugs: [former] });
   await plantOwner(f.root, secondUid, shared, { unreadable: true });
-  const { store } = f;
-  const results = await lookupSlugs(store, [absent, alpha, shared]);
+  const slugs = [absent, alpha, shared, former];
+  const results = await lookupSlugs(f.store, slugs);
+  const fault = { status: "refused", refusal: { code: "namespace-corrupt", namespace: `refs/arc/work/${secondUid}` } };
   expect(results).toMatchObject([
-    { status: "refused", refusal: { code: "namespace-corrupt", namespace: `refs/arc/work/${secondUid}` } },
+    fault,
     { status: "ok", result: { reference: { owner: { name: alpha } } } },
-    { status: "refused", refusal: { code: "namespace-corrupt", namespace: `refs/arc/work/${secondUid}` } },
+    fault,
+    fault,
   ]);
-  expect(results).toEqual([
-    await store.lookup({ kind: "slug", slug: absent }),
-    await store.lookup({ kind: "slug", slug: alpha }),
-    await store.lookup({ kind: "slug", slug: shared }),
-  ]);
+  await withRefReadSession(f.ports, async store => {
+    for (const [index, slug] of slugs.entries()) {
+      expect.soft(await f.store.lookup({ kind: "slug", slug })).toEqual(results[index]);
+      expect.soft(await store.lookup({ kind: "slug", slug })).toEqual(results[index]);
+      const reference = RecordReferenceSchema.parse({ owner: { type: "work-item", name: slug }, kind: "work-item/meta" });
+      expect.soft(await store.read({ reference })).toEqual(await f.store.read({ reference }));
+    }
+  });
+});
+
+it("builds one name index per session and keeps repeated lookup work independent of unrelated owners", async () => {
+  const f = await createRefReadFixture();
+  const former = SlugSchema.parse("former-alpha");
+  await plantOwner(f.root, firstUid, alpha, { formerSlugs: [former] });
+  const inputs = [alpha, former, absent].map(slug => ({ kind: "slug" as const, slug }));
+  const read = { reference: RecordReferenceSchema.parse({ owner: { type: "work-item", name: former }, kind: "work-item/meta" }) };
+  const liveLookups = await lookupSlugs(f.store, [alpha, former, absent]);
+  const liveRead = await f.store.read(read);
+  const registry = f.ports.registry ?? createKindRegistry(PRODUCTION_REGISTRATIONS);
+  const meta = registry["work-item/meta"];
+  let pathResolutions = 0;
+  const ports = { ...f.ports, registry: { ...registry, "work-item/meta": { ...meta,
+    get ref() {
+      pathResolutions += 1;
+      return meta.ref;
+    },
+  } } };
+  const measure = () => withRefReadSession(ports, async store => {
+    expect(await Promise.all([store.lookup({ kind: "slug", slug: alpha }), store.read(read)])).toEqual([liveLookups[0], liveRead]);
+    const before = pathResolutions;
+    for (let repeat = 0; repeat < 6; repeat += 1) {
+      expect(await Promise.all(inputs.map(input => store.lookup(input)))).toEqual(liveLookups);
+      expect(await store.read(read)).toEqual(liveRead);
+    }
+    return pathResolutions - before;
+  });
+  const indexBuilds = channel("arc:store:lookup-index");
+  const sessions: string[] = [];
+  const collect = (event: unknown) => sessions.push((event as { session: string }).session);
+  indexBuilds.subscribe(collect);
+  try {
+    const small = await measure();
+    for (let owner = 2; owner <= 12; owner += 1) {
+      await plantOwner(f.root, `00000000-0000-4000-8000-${String(owner).padStart(12, "0")}`, SlugSchema.parse(`other-${owner}`));
+    }
+    expect.soft(await measure()).toBe(small);
+    expect(sessions).toEqual([expect.any(String), expect.any(String)]);
+    expect(new Set(sessions)).toHaveLength(2);
+  } finally {
+    indexBuilds.unsubscribe(collect);
+  }
 });
 
 it("skips Git and identity for an empty slug batch", async () => {

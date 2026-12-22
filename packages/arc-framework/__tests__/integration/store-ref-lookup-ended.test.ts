@@ -4,10 +4,10 @@ import { seed, success, update, testProvenance } from "../helpers/store/suite-to
 import { lookupByRoute, pointReadRoutes } from "../helpers/store/point-read-routes.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { makeGitExec } from "../helpers/integration.js";
-import { createRefStore } from "../../src/lib/store/create.js";
+import { createRefStore, withRefReadSession } from "../../src/lib/store/create.js";
 import { LineageRecordSchema } from "../../src/lib/store/kinds/lineage/index.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
-import { RecordReferenceSchema } from "../../src/lib/store/index.js";
+import { RecordReferenceSchema, type RecordReference } from "../../src/lib/store/index.js";
 import { createExecaRawGitExec } from "../../src/lib/git/process-executor.js";
 
 const quarter = ArchiveQuarterSchema.parse("2026-q4");
@@ -27,23 +27,30 @@ describe.each(pointReadRoutes)("lookup across live and completed generations (%s
     const f = await createRefFixture();
     const target = SlugSchema.parse("target");
     const reference = RecordReferenceSchema.parse({ ...f.reference("work-item/meta"), owner: { type: "work-item", name: target } });
+    const expectWinner = async (expected: RecordReference) => {
+      const input = { kind: "slug", slug: target } as const;
+      const live = await lookupByRoute(f, route, target);
+      const session = await withRefReadSession(f.ports, store => store.lookup(input));
+      expect.soft(session).toEqual({ status: "ok", result: { reference: expected } });
+      expect.soft(session).toEqual(live);
+    };
     const former = await seed(f, reference);
     const renamed = RecordReferenceSchema.parse({ ...former.reference, owner: { ...former.reference.owner, name: "ended-former" } });
     success(await f.store.write({ ...update(f, former, former.content), reference: renamed }));
     const renamedRecord = success(await f.store.read({ reference: renamed }));
     success(await f.store.write({ ...update(f, renamedRecord, renamedRecord.content), placement: { kind: "completed", quarter } }));
-    expect(success(await lookupByRoute(f, route, target)).reference).toEqual(renamed);
+    await expectWinner(renamed);
     const completed = await seed(f, reference);
     success(await f.store.write({ ...update(f, completed, completed.content), placement: { kind: "completed", quarter } }));
-    expect(success(await lookupByRoute(f, route, target)).reference).toEqual(completed.reference);
+    await expectWinner(completed.reference);
     const liveFormer = await seed(f, reference);
     const liveRenamed = RecordReferenceSchema.parse({ ...liveFormer.reference, owner: { ...liveFormer.reference.owner, name: "live-former" } });
     success(await f.store.write({ ...update(f, liveFormer, liveFormer.content), reference: liveRenamed }));
-    expect(success(await lookupByRoute(f, route, target)).reference).toEqual(liveRenamed);
+    await expectWinner(liveRenamed);
     const next = await seed(f, f.reference("work-item/meta", "next"));
     const current = RecordReferenceSchema.parse({ ...next.reference, owner: { ...next.reference.owner, name: target } });
     success(await f.store.write({ ...update(f, next, next.content), reference: current }));
-    expect(success(await lookupByRoute(f, route, target)).reference).toEqual(current);
+    await expectWinner(current);
   });
 
   it.each([

@@ -1388,7 +1388,6 @@ describe("runSessionInitStatus — worktree slot", () => {
       "mode",
       "releaseRouting",
       "user",
-      "userReferenceReconcile",
       "worktree",
     ]);
   });

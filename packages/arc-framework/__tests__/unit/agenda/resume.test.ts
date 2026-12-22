@@ -184,7 +184,7 @@ describe("agenda work-unit resume", () => {
     const value = await input({ derivedLocusState: async () => frameWithRow({ ...row, diagnostics: [{ code: "context-unavailable", message: "Inspect a local concern" }] }),
       deliveryPosition: async (_remote, { workUnitId }) => ({ planId: "123e4567-e89b-42d3-a456-426614174000", workUnitId: SlugSchema.parse(workUnitId),
         landedCount: 1, totalCount: 2, activeOperation: null, line: "Delivery position: 1/2 landed; active operation: none." }),
-      worktree: async () => { throw new Error("Worktree probe failed"); },
+      domainRules: async () => { throw new Error("Domain rules probe failed"); },
       currentWuReconcile: async params => ({ ...await cleanCurrentWuReconcile(params), status: "pending",
         dependency: { before: ["old"], after: ["new"], replacements: [], drops: [], discharged: [], live: [], conflicts: [] },
         actions: [{ text: "arc design-unit reconcile work --json", argv: ["arc", "design-unit", "reconcile", "work", "--json"] },

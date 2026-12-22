@@ -2268,6 +2268,15 @@ reviewCmd
     await (await import("./handlers/review.js")).handleReviewRespond(input ?? "", {}, context);
   }));
 
+reviewCmd.command("report").description("Render a findings report from supplied judgments as JSON")
+  .usage("[file | -] [--schema]")
+  .argument("[input]", "Versioned JSON request file, or - for stdin")
+  .option("--schema", "Print the registered public request schema bundle")
+  .addOption(new Option("--json").hideHelp())
+  .hook("preAction", rejectUnsupportedReviewJson)
+  .action(withInteractionContext({ machineReadable: () => true }, reviewRequestAction("review-report-request",
+    async input => (await import("./handlers/review-report.js")).handleReviewReport(input))));
+
 reviewCmd
   .command("reduce")
   .description("Reduce one durable review operation as JSON")

@@ -146,7 +146,7 @@ async function rewriteRequiredPath(file: string, from: string, to: string): Prom
   if (source === undefined) {
     throw new Error(`Prepared repository expected an absolute template reference in ${file}`);
   }
-  await overwrite(file, content.replaceAll(source, to.replaceAll("\\", "/")));
+  await rewriteInPlace(file, content.replaceAll(source, to.replaceAll("\\", "/")));
 }
 
 /** A path as Git and JSON may write it: native, with forward slashes, and with its backslashes and quotes escaped. */
@@ -205,18 +205,15 @@ async function rootForms(root: string, to = root): Promise<[string, string][]> {
 async function rewriteRootForms(file: string, forms: readonly [string, string][]): Promise<void> {
   const content = await readFile(file, "utf8");
   if (!forms.some(([from]) => content.includes(from))) throw new Error(`Prepared repository expected an absolute template reference in ${file}`);
-  await overwrite(file, forms.reduce((text, [from, to]) => text.replaceAll(from, () => to), content));
+  await rewriteInPlace(file, forms.reduce((text, [from, to]) => text.replaceAll(from, () => to), content));
 }
 
-/**
- * replace a file's content in place, which Windows allows for a hidden file where replacing the file does not, as for
- * the `.git` file Git marks hidden in a linked worktree
- */
-async function overwrite(file: string, content: string): Promise<void> {
+/** rewrite in place: Windows refuses to recreate a hidden file, and Git hides a linked checkout's .git file there */
+async function rewriteInPlace(file: string, text: string): Promise<void> {
   const handle = await open(file, "r+");
   try {
     await handle.truncate(0);
-    await handle.writeFile(content, "utf8");
+    await handle.writeFile(text, "utf8");
   } finally {
     await handle.close();
   }

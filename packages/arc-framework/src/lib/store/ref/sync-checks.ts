@@ -6,10 +6,13 @@ import type { KindDefinition } from "../registry.js";
 import type { PullNotice } from "../sync.js";
 import type { RefBackendContext } from "./context.js";
 import type { RefWriteGroup } from "./write-commits.js";
+import { contentParseChannel, type ContentParseEvent } from "../diagnostics.js";
 import { createRefWriteViews } from "./write-views.js";
 
+interface SyncCheckSide { value: ConflictRecordValue; entry: { oid: string } }
+
 /** One kind's before and after record, with absence represented by omission. */
-export interface SyncCheckRecord { reference: RecordReference; prior?: ConflictRecordValue; next?: ConflictRecordValue }
+export interface SyncCheckRecord { reference: RecordReference; prior?: SyncCheckSide; next?: SyncCheckSide }
 
 /** Report every broken rule without changing the prepared tree or refusing its publication. */
 export async function observeSyncChecks(context: RefBackendContext, tips: ReadonlyMap<string, string>, ref: string,
@@ -30,8 +33,14 @@ export async function observeSyncChecks(context: RefBackendContext, tips: Readon
   return notices;
 }
 
-function checkSide(definition: KindDefinition, value: ConflictRecordValue | undefined): { content: string; fields?: unknown } | undefined {
-  if (!value) return undefined;
-  const parsed = definition.parser?.(value.content);
-  return { content: value.content, ...parsed?.success ? { fields: parsed.data } : {} };
+function checkSide(definition: KindDefinition, side: SyncCheckSide | undefined): { content: string; fields?: unknown } | undefined {
+  if (!side) return undefined;
+  const { content } = side.value;
+  const parser = definition.parser;
+  if (contentParseChannel.hasSubscribers && parser) {
+    contentParseChannel.publish({ blobId: side.entry.oid, check: `sync-record:${definition.id}`,
+      kept: false, session: null } satisfies ContentParseEvent);
+  }
+  const parsed = parser?.call(definition, content);
+  return { content, ...parsed?.success ? { fields: parsed.data } : {} };
 }

@@ -9,10 +9,10 @@ import { readLifecycleView } from "../store/lifecycle-view.js";
 import { clashRepair } from "../store/clash-repair.js";
 import type { Store } from "../store/contract.js";
 import { MetaPauseSchema, ParsedMetaRecordSchema, type MetaPause } from "../active/meta-schema.js";
-import { parseLineageRecord } from "../store/kinds/lineage/parser.js";
+import { LineageRecordSchema, parseLineageRecord } from "../store/kinds/lineage/index.js";
 import type { StoreResult } from "../store/refusal.js";
 import { SessionActionsSchema, type SessionAction } from "./actions.js";
-import { readTerminalReferenceAliases } from "../work-unit/terminal-reference-aliases.js";
+import { buildTerminalAliasMap } from "../store/terminal-alias-map.js";
 import type { StoreRecord } from "../store/read.js";
 import { storeInFlightLocationUnavailable, type StoreInFlightEntry } from "../git/in-flight-store.js";
 import { selectWorkBranchLink } from "../store/lifecycle-branch.js";
@@ -152,10 +152,10 @@ async function terminalPrerequisiteRecord(store: Store, slug: string): Promise<S
   if (direct.status === "ok") return unwrap(await store.read({ reference: direct.result.reference }));
   if (direct.refusal.code !== "not-found") throw new Error(`${direct.refusal.condition} ${direct.refusal.remedy.text}`);
   const records = await terminalAliasRecords(store, slug);
-  const targets = unwrap(await readTerminalReferenceAliases(store, records)).get(slug) ?? [];
+  const targets = buildTerminalAliasMap(records).get(slug) ?? [];
   const target = targets[0];
-  if (targets.length > 1) throw new Error(`Ambiguous terminal history for pause prerequisite '${slug}': ${targets.join(", ")}. Name the intended prerequisite, then retry.`);
-  if (target === undefined) throw new Error(`Pause prerequisite '${slug}' has no authenticated terminal former-name history. Repair its prerequisite or restore history, then retry.`);
+  if (targets.length > 1) throw new Error(`Ambiguous terminal lineage for pause prerequisite '${slug}': ${targets.join(", ")}. Name the intended prerequisite, then retry.`);
+  if (target === undefined) throw new Error(`Pause prerequisite '${slug}' has no authenticated terminal former name. Repair its prerequisite or restore its registry aliases, then retry.`);
   const lineage = unwrap(await store.lookup({ kind: "lineage", origin: target }));
   return unwrap(await store.read({ reference: lineage.reference }));
 }
@@ -165,9 +165,9 @@ async function terminalAliasRecords(store: Store, slug: string): Promise<readonl
   if (listing.status === "unreadable") throw new Error(`${listing.condition} ${listing.remedy.text}`);
   if (listing.missed || listing.diagnostics.length > 0) throw new Error(`Pause prerequisite '${slug}' has incomplete terminal lineage. ${listing.diagnostics.map(item => `${item.condition} ${item.remedy.text}`).join(" ")} Repair the lineage inventory and retry pause review.`);
   return listing.records.filter(record => {
-    const terminal = parseLineageRecord(record.content);
-    if (terminal === null || record.conflicts.length > 0) throw new Error(`Pause prerequisite '${slug}' has unresolved terminal lineage for '${record.reference.owner.name}'. Resolve any conflicts or repair the lineage, then retry pause review.${describeRecordConflicts(record.conflicts)}`);
-    return terminal.kind !== "rename";
+    const terminal = LineageRecordSchema.safeParse(record.fields);
+    if (!terminal.success || record.conflicts.length > 0) throw new Error(`Pause prerequisite '${slug}' has unresolved terminal lineage for '${record.reference.owner.name}'. Resolve any conflicts or repair the lineage, then retry pause review.${describeRecordConflicts(record.conflicts)}`);
+    return terminal.data.kind !== "rename";
   });
 }
 function unwrap<T>(result: StoreResult<T>): T {

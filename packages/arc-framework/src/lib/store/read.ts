@@ -38,7 +38,9 @@ export const StoreRecordSchema = z.strictObject({
     context.addIssue({ code: "custom", message: "Invalid completed-cohort read placement" });
   }
   const primary = value.reference.kind === "work-item/meta" || value.reference.kind === "work-item/record";
-  if (!primary && value.aliases !== undefined) context.addIssue({ code: "custom", message: "Only primary records carry aliases" });
+  if (!primary && value.reference.kind !== "lineage/transition" && value.aliases !== undefined) {
+    context.addIssue({ code: "custom", message: "Only primary and transition records carry aliases" });
+  }
   if (!primary && value.links !== undefined) context.addIssue({ code: "custom", message: "Only primary records carry links" });
 });
 /** A record with exact mutation basis and conflict references. */

@@ -77,24 +77,6 @@ function fixture(name: string): Record<string, unknown> {
         recommendedPromptText: "",
       },
     };
-    if ((value.identity as { identity?: string | null }).identity !== null) {
-      value.userReferenceReconcile = {
-        ok: true,
-        value: {
-          status: "clean",
-          authority: {
-            status: "ready",
-            ref: "main",
-            transitions: [],
-            remoteEvidence: "not-applicable",
-          },
-          plan: { status: "clean", edits: [], advisories: [] },
-          recommendedAction: "skip",
-          recommendedCommand: null,
-          recommendedPromptText: "",
-        },
-      };
-    }
   }
   return value;
 }
@@ -378,7 +360,7 @@ describe("session-init envelope schema", () => {
   });
 
   it("accepts typed pending user-reference authority and rejects incomplete unreachable authority", () => {
-    const pending = fixture("active-resume");
+    const pending = fixture("orient");
     setPath(pending, ["userReferenceReconcile", "value"], {
       status: "pending",
       authority: {
@@ -403,7 +385,7 @@ describe("session-init envelope schema", () => {
     });
     expectInvalid(unreachable);
 
-    const crossedReady = fixture("active-resume");
+    const crossedReady = fixture("orient");
     setPath(crossedReady, ["userReferenceReconcile", "value", "authority", "failureReason"], "network");
     expectInvalid(crossedReady);
 
@@ -411,7 +393,7 @@ describe("session-init envelope schema", () => {
     setPath(crossedRecommendation, ["userReferenceReconcile", "value", "recommendedAction"], "apply");
     expectInvalid(crossedRecommendation);
 
-    const emptyPendingPlan = fixture("active-resume");
+    const emptyPendingPlan = fixture("orient");
     setPath(emptyPendingPlan, ["userReferenceReconcile", "value"], {
       status: "pending",
       authority: {
@@ -1022,7 +1004,7 @@ describe("session-init envelope schema", () => {
       ...fixture("orient"),
       worktree: { ok: false, error: { kind: "runtime", message: "degraded" } },
     };
-    for (const key of ["sweep", "orphanBranchSweep", "errandSweep", "inboxState", "pausedWork", "errandState"]) {
+    for (const key of ["sweep", "orphanBranchSweep", "errandSweep", "inboxState", "pausedWork", "errandState", "userReferenceReconcile"]) {
       failedWorktree = withoutKey(failedWorktree, key);
     }
     expectValid(failedWorktree);

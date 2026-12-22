@@ -25,6 +25,7 @@ export const HELP_GROUPS: Readonly<Record<string, readonly (readonly [string, re
     ["Choose review work:", ["pre-publication", "resolve", "changeset", "lane", "adversarial"]],
     ["Run and respond:", ["hosted", "local", "respond", "reduce", "terminus"]],
     ["Check readiness:", ["status", "readiness", "checks", "change-request", "merge-method"]],
+    ["Show findings:", ["report"]],
   ],
   user: [
     ["Prepare an identity:", ["add"]],
@@ -186,6 +187,9 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
     + "interval limit waits at the limit, and the result's diagnostics name what the call used."]] },
   "review reduce": { summary: COMMAND_SUMMARIES["review reduce"], notes: requestNotes },
   "review respond": { summary: COMMAND_SUMMARIES["review respond"], notes: requestNotes },
+  "review report": { summary: COMMAND_SUMMARIES["review report"], notes: [...requestNotes, ["Scope:",
+    "Renders planning, criteria and standalone code-review findings. It stores nothing; arc review respond renders and "
+    + "records a recorded code review's findings."]] },
   "review hosted request": {
     summary: COMMAND_SUMMARIES["review hosted request"],
     examples: [

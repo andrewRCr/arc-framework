@@ -6,6 +6,7 @@ import type { ProjectionCommandInput } from "./engine.js";
 import { startProjection, endProjection } from "./engine.js";
 import { createStore } from "../create.js";
 import { createDefaultStorePorts } from "../default-store-ports.js";
+import { projectionStartChannel, type ProjectionStartEvent } from "../diagnostics.js";
 import { StoreRefusalError } from "../refusal-error.js";
 import { findTrackedStateRefusal, type TrackedStateRefusal } from "../selection.js";
 import { resolveArcRoot } from "../../paths.js";
@@ -13,6 +14,7 @@ import type { GitExec } from "../../git/exec.js";
 import { isGitProcessError } from "../../git/process-error.js";
 import { canonicalCheckout } from "./checkout-identity.js";
 import { createProjectionReporter } from "./report.js";
+import { projectionProcessState } from "./process-state.js";
 import { bindSpawnMaterialization } from "./spawn-materialization.js";
 
 /** A command's store and checkout as the root hook binds them, with the tracked-state predicate over its `HEAD`. */
@@ -45,7 +47,16 @@ export function registerProjectionHooks(program: Command, options: ProjectionHoo
       skipProjection: program.opts<{ skipProjection?: boolean }>().skipProjection === true,
       rebuildProjection: program.opts<{ rebuildProjection?: boolean }>().rebuildProjection === true,
       ...(trackedState === null ? {} : { trackedState }) };
-    await startProjection(input);
+    const started = await startProjection(input);
+    if (projectionStartChannel.hasSubscribers) {
+      const diagnostics = [...projectionProcessState().diagnostics];
+      if (started.kind === "ready") {
+        const { applied, ...outcome } = started;
+        projectionStartChannel.publish({ outcome, applied, diagnostics, session: null } satisfies ProjectionStartEvent);
+      } else {
+        projectionStartChannel.publish({ outcome: started, applied: null, diagnostics, session: null } satisfies ProjectionStartEvent);
+      }
+    }
     bindSpawnMaterialization(input);
     report = createProjectionReporter(input.store, options.writeError);
     report();
