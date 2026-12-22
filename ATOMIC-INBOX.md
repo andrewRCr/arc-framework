@@ -715,3 +715,22 @@
 
 - _Hold rationale:_ deferred at the 2026-12-02 drain: a joint decision with arc-offload's sessions before it is an
   Errand.
+
+### `[ ]` **Retire `strategy-storage-evolution.md` once its last users have landed**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `3e3dced1`
+
+- _Awaiting:_ all of: `history-policy`, `ghost-mode`, and `framework-core-from-package` each landed or dropped.
+- _Hold rationale:_ those three still make choices the check-doc guards, and no cohort's close waits for them, since all
+  three are standalone (Owner, 2026-11-24).
+
+- _Observation:_ the flip makes real the model this forward-compatibility check-doc guided work toward.
+  `cutover-documentation` (its D7) cuts it to what still points forward and keeps the surviving principles' numbers.
+- _Approach:_ move each surviving rule to ADR-035 or `strategy-state-storage.md`, or drop it; search the repository and
+  the store for every remaining citation of the file and re-point or remove each (nineteen backlog drafts cited it on the
+  flip's branch on 2026-11-24; `cutover-documentation` re-points those that cite what its shrink removes). Treat those in ADRs (020, 022, 025, 027, and 035 that day) by `cutover-documentation`'s
+  D4 rules: ADR-022 item 8 and its Coordination still direct work to the file, and a historical link such as
+  ADR-035's is corrected to a commit that holds the cited version (`042066fadc`), its words unchanged. Take the check-doc set from four to three
+  where it is listed (`PROJECT-PRD.md`, `STRATEGY-INDEX.md`, the three siblings).
+- _Captured during:_ `cutover-documentation` draft planning review, fix check round 1.
