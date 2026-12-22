@@ -2494,12 +2494,16 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
     - `store-ref-review-root-selection-snapshot`, "refuses publication when its readiness read meets competing frontline
       roots", fails on every platform, Linux included: its fixture writes a Candidate-backed boundary, which Phase 4
       made the older shape, so publication stops on the boundary before it reaches the frontline refusal. The store
-      suites run only in `test:store`, which the per-task checks leave out, so it went unseen since Phase 4; a full
-      store run is under way at the 5.3.c growth tree to find any like it.
+      suites run only in `test:store`, which the per-task checks leave out, so it went unseen since Phase 4. The full
+      store run at the 5.3.c growth tree (470 files, the full-run-only conformance sets left out) found one more of the
+      kind, `store-ref-checkout-layout`'s Candidate read through the primary checkout's store, now `null` for a single
+      change, and `store-ref-inbox-cli`'s inbound age, a test that reads today in UTC and fails every evening on `main`
+      too (captured, `4d30e307`). The two Phase 4 cases and `active-review-access` are being fixed in tests only.
     - `active-review-access` (four cases, Windows only): Phase 4's singleton check reads the configuration from the
       test's fake `/bound` and `/unavailable` paths, which Windows does not take as a root. A test fix.
-    - 25 time-outs, 7 of them in this branch's `review-accepted-stop.e2e`: rerun as one small dispatch of the eight
-      files at the same head once the fourth batch ends.
+    - 25 time-outs, 7 of them in this branch's `review-accepted-stop.e2e`. The fourth batch (`50964207151`): macOS
+      clean; Windows 39 cases with `main`'s text and 5 more time-outs. The twelve files with a time-out run again at
+      the same head as `50969712732`.
 - **Windows and macOS runs start after 5 pm CT until Wednesday night, 2026-12-23** (the Owner, 2026-12-21, 2:00 pm CT, to
   project-manager.ARC: "yes, I agree with your proposal here overall"). It covers a phase's selection; a run of one or
   two files is fine at any time. The four that remain start this evening, after
