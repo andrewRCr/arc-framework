@@ -1071,8 +1071,6 @@ reproducing contention with concurrent suites, whose local half `local-gate-admi
 serializing suites, contention-aware scheduling and sized limits, settled as derived limits; the audit of non-timeout
 failures, which `ci-cross-platform-hardening` owns. Its rule against loosened assertions stays, in the spec's § 14.
 
----
-
 ## Amendment A3: a cut case's state kept out of later cases, 2026-12-22
 
 The known-failures change's second code-review pass found eight places where a case Vitest cuts at its time limit can
@@ -1158,3 +1156,5 @@ without a third round:
 
 The post-settle reread then corrected three overstatements in place: the Testing line, the log row's summary, and §
 15's sites, which reviews of both changes found. Stop reason: `owner-accepted`.
+
+---
