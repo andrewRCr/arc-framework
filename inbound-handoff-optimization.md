@@ -83,13 +83,12 @@
 - _Captured during:_ `storage-contract` create-spec, 2026-10-01.
 
 ### `[ ]` **Take the handoff fields `storage-seam` settled for the meta's session context**
-- _Shapes:_ `the Inbound Buffer entry "Decide which handoff fields the meta's session context keeps", and its expectation`
+
+- _Shapes:_ `` the Inbound Buffer entry "Decide which handoff fields the meta's session context keeps", and its expectation that `Commit at Handoff` becomes the state-version anchor. ``
 - _Created:_ `2026-10-11`
 - _Id:_ `36ac28a7`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: handoff-optimization`), housekeep drain (2026-10-11).
-
-  that `Commit at Handoff` becomes the state-version anchor.
 
 - _Observation:_ `storage-seam` settled the question before its cut (item 4, 2026-10-09): `seam-record-kinds` builds the
   meta's schema and keeps the item (`spec-seam-record-kinds.md` § 5.5), and `seam-locus` builds the
@@ -108,14 +107,13 @@
 - _Captured during:_ `storage-seam` draft close, 2026-10-09.
 
 ### `[ ]` **Give a between-work-units session somewhere to hand off its intent**
-- _Shapes:_ `§ In scope, "Lightweight entry-mode paths" (errand / housekeep / between-WUs handoffs); inbound "Terminal-WU`
+
+- _Shapes:_ `§ In scope, "Lightweight entry-mode paths" (errand / housekeep / between-WUs handoffs); inbound "Terminal-WU handoff mode, an explicit sync-only handoff tier, and boundary-marker output".`
 - _Created:_ `2026-10-15`
 - _Id:_ `16b25f37`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: handoff-optimization`), housekeep drain (2026-10-15); homed at
   the drain.
-
-  handoff mode, an explicit sync-only handoff tier, and boundary-marker output".
 
 - _Observation:_ session handoff writes `SESSION-NOTES.md` under `user/{identity}/{work-unit}/`, so only a work unit's
   session can leave intent for the next one. On 2026-10-13 a housekeep drain was planned from the primary checkout
@@ -130,13 +128,12 @@
 - _Captured during:_ the List B run, 2026-10-13, at the housekeep-drain recommendation.
 
 ### `[ ]` **Land the routing-shift posture surface as an agenda surface, not a session-init step**
-- _Shapes:_ `item 5, "Routing-shift posture surface for session-init", and its scope bullet, which still names a`
+
+- _Shapes:_ `item 5, "Routing-shift posture surface for session-init", and its scope bullet, which still names a session-init Step 6 that no longer exists.`
 - _Created:_ `2026-11-10`
 - _Id:_ `2d7d6ac7`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-10).
-
-  session-init Step 6 that no longer exists.
 
 - _Observation:_ `strategy-interlock-release-wrappers.md` (§ Opt-in, the session-init orientation bullet, and
   § Interlock setting changes shift routing) says orientation surfaces a routing shift when this session's resolved
