@@ -17,10 +17,10 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Start Task 1.1.a — Flip the catalog default and the packaged config (Task 1.1, the shipped default)
+- **Next Action:** Start Task 6.1 — Complete verification (load and follow verify-design-unit.md)
 
-- **State at Handoff:** `8a7eb9525247f819a2637d632152d2078271affb`
-- **Commit at Handoff:** `37012f09ce48ab014618f2cf706a58f364f3c2ef`
+- **State at Handoff:** `281dc7bf476782f0e4c8bad4884506a393e3795b`
+- **Commit at Handoff:** `2afd699cfc11a4fe2d2cb66c983b4e2028b696f4`
 
 - **PR URL:** [none]
 - **Completed:** [none]
@@ -41,12 +41,21 @@
 
 ### Additional Context
 
+- Phase 1–5's Windows and macOS run is hosted run `50933529788`, dispatched at `2afd699cfc` on 2026-12-21 at 6:17 pm
+  CT with `portability_files` naming 244 files. Its result goes in Task 6.1's first approval report; read it with
+  `npm run -s portability:verdict -- 50933529788`. A further dispatch of `ci.yml` on this branch cancels it, so start
+  verification's CI only after it finishes. The changed config default reaches 2,173 of 3,140 test files, so the
+  selection is the narrowed one: the changed test files, the tests that import a changed module, and the tests that
+  read a changed fixture or helper.
+- Until Wednesday night, 2026-12-23, start a Windows or macOS run that takes several shards after 5 pm CT; one- or
+  two-file runs may start any time (the Owner, through project-manager.ARC, 2026-12-21, 2:00 pm CT).
+- `check-runner-local.test.ts`, "executes captured files and exact explicit bindings with derived coordinates through
+  the actual example", fails when placed on the `linux-box-host` runner, with the old default too, and passes on the
+  remote runners. It is not this unit's.
 - The Owner's choice of reviewer for this unit is Codex, not Claude. It was given for the walk's evaluator runs and used
   for every planning review since; the task-list review's launches were approved with it by name.
-- `review-orchestration-right-sizing` is in Phase 5 on its own branch. Its session said on 2026-12-21 that if this unit
-  lands first, it changes the pending and unanswered Errand cases when it merges `main`, so nothing here waits on it. Its
-  Tasks 5.1 and 5.4 will change `review-policy-driver.ts` again, but not `validateConfiguredAttempts` or the empty-list
-  branch. Before Task 3.1.a, check whether it has landed; that task says what to do if it has.
+- `review-orchestration-right-sizing` had not landed on `main` as of 2026-12-21. Its session said that if this unit
+  lands first, it changes the pending and unanswered Errand cases when it merges `main`, so nothing here waits on it.
 - `arc` commands in this checkout print about 90 "withheld" projection warnings. They name other work items' files left
   from an older layout, none of them this unit's. The Owner was told, and they were left in place.
 
