@@ -66,14 +66,12 @@
 - _Captured during:_ `quality-gate-hooks` task generation, Pass 3 grounding audit, 2026-10-08.
 
 ### `[ ]` **Stage the complete public-docs extension retirement sweep**
-- _Shapes:_ `` § Items to Sweep — item 2, session portability and probe vocabulary (it still lists `arc extensions status` ``
+
+- _Shapes:_ `` § Items to Sweep — item 2, session portability and probe vocabulary (it still lists `arc extensions status` as a shipped surface), and item 6, adopter-facing customization paths; the inbound quality-gate and task-execution demos entry. ``
 - _Created:_ `2026-10-15`
 - _Id:_ `4ec7db0b`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: docs-content-sweep`), housekeep drain (2026-10-15).
-
-  as a shipped surface), and item 6, adopter-facing customization paths; the inbound quality-gate and task-execution
-  demos entry.
 
 - _Observation:_ Retirement removes arc extensions status, system/extensions/, active/.actions hooks, and extension
   fire-point prose. Public docs and mkdocs.yml are deliberately excluded from the retirement implementation and must
@@ -87,13 +85,12 @@
 - _Captured during:_ `retire-extension-points` draft close, 2026-10-13.
 
 ### `[ ]` **Teach explicit dependency-tool setup in contributor onboarding**
-- _Shapes:_ `` § Items to Sweep — a new drift item for contributor onboarding: `docs/contributing.md` still teaches only ``
+
+- _Shapes:_ `` § Items to Sweep — a new drift item for contributor onboarding: `docs/contributing.md` still teaches only `npm install`. ``
 - _Created:_ `2026-10-15`
 - _Id:_ `960ca45e`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: docs-content-sweep`), housekeep drain (2026-10-15).
-
-  `npm install`.
 
 - _Observation:_ Repository installs disable dependency lifecycle scripts through `.npmrc`. The contributor
   bootstrap command is `npm install && npm run setup`: setup checks for an unexpected `lefthook.yml`, rebuilds
