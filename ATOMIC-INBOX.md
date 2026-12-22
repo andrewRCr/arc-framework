@@ -643,3 +643,21 @@
 
 - _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
   the held pool (Owner, 2026-12-02).
+
+### `[ ]` **Drop the delivery position suite's stale end-to-end case name**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `e9c9659c`
+
+- _Observation:_ `E2E_CASES` in `__tests__/helpers/delivery-position-suite.ts` lists "returns settled review to the
+  highest landed teardown after terminal rebind", but no case has that name, so the set selects three cases while
+  naming four. `a2465e41fe` added the name to the set; the case itself left in the merge `2152fc01fc`, which reconciled
+  `main` before a verification, and the entry stayed. A dead entry hides nothing today, but the set reads as the
+  end-to-end tier's coverage list.
+
+- _Approach:_ remove the entry, or restore the case if the merge dropped it by mistake.
+
+- _Captured during:_ `cutover-flip` Task 3.4.d.4, moving the position suites onto the store (Owner-approved).
+
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
