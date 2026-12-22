@@ -259,8 +259,8 @@ export function createDevBuildGuardDeps(cliJsPath: string): DevBuildGuardDeps {
  * whether a build was published after the launcher noted the stamp, so this process may hold an older bundle.
  *
  * publication removes the old stamp before it changes any other file and puts the new one in place last. a stamp that
- * still matches the one noted before loading therefore belongs to the loaded bundle. a stamp absent now belongs to a
- * build not yet published, which has replaced nothing.
+ * still matches the one noted before loading therefore belongs to the loaded bundle. a stamp gone since then may hide a
+ * replacement, because the build being published now can follow one that already replaced the loaded bundle.
  * @param cliJsPath - absolute running CLI entry path
  * @returns false as well when no launcher noted a stamp, as when the bundle is started directly
  */
@@ -268,7 +268,7 @@ export function isLoadedBuildReplaced(cliJsPath: string): boolean {
   const noted = Reflect.get(globalThis, LAUNCH_STAMP) as BigIntStats | null | undefined;
   if (noted === undefined) return false;
   const current = readStampFile(join(dirname(cliJsPath), DEV_BUILD_STAMP_NAME));
-  return current !== null && (current.ino !== noted?.ino || current.mtimeNs !== noted.mtimeNs);
+  return current?.ino !== noted?.ino || current?.mtimeNs !== noted?.mtimeNs;
 }
 
 /** a stamp's file identity, or null when it is absent or, as Windows may report mid-replacement, unreadable */

@@ -57,10 +57,14 @@ it("reports a stamp that was absent at launch and is present now", () => {
   expect(isLoadedBuildReplaced(cli)).toBe(true);
 });
 
-it("reports no replacement while no newer stamp is in place", () => {
+it("reports a stamp that was present at launch and is gone now", () => {
   note(stamp);
   rmSync(stamp);
-  expect(isLoadedBuildReplaced(cli)).toBe(false);
+  expect(isLoadedBuildReplaced(cli)).toBe(true);
+});
+
+it("reports no replacement for a stamp absent both at launch and now", () => {
+  rmSync(stamp);
   note(null);
   expect(isLoadedBuildReplaced(cli)).toBe(false);
 });
