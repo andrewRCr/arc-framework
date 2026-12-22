@@ -2558,6 +2558,17 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
 - **Task 5.3 is built in four parts.** Promoting an Errand whose pull request is open or awaiting its merge (5.3.c's
   pull-request bullets) shares no file with Task 5.1 and builds beside it. The rest follow 5.1 in turn: 5.3.b, 5.3.a, then
   5.3.c's review side: whose looks count after a promotion, growth after a fix is recorded, and fixes not yet made.
+- **Task 5.4.b as built (2026-12-22).** The counter shown is complete passes a launch names, against the ceiling;
+  fix reads sit under their pass uncounted, a refused hosted completion that charged a pass shows its ordinal without
+  counting as an adequate look, and older unlaunched looks on a singleton or an Errand supply neither a look nor a count.
+  The policy driver still decides on its own count, kept apart from the displayed one: returning the displayed count
+  as the driver's changed an older Errand's additional-pass routing from approval-required to ready, which an existing
+  test caught. Resolve's output drops `completedPasses` and the ready result's `maxPasses`; the shipped workflows read
+  the driver's input from `pass` and respond's `approvalPolicyBinding`, which keep theirs. The restart is one optional
+  `restartCause` on the approval, so one ask restarts one cause; two causes recurring at once take an ask each. The
+  build let a look whose findings carried no `cause` key leave a streak standing, so looks 1, 3 and 4 stopped with look
+  2 between them. The spec has the CLI count by the key and the session count what carries none, and a lone finding
+  usually carries none, so that look now ends the streak, as any look without the cause does.
 - **Task 5.4.a as built (2026-12-21).** The facts Task 5.2 shows: `arc review respond`'s
   `payload.provisionalPassAssessment.laneOffer` and `arc review resolve`'s `laneOffer` (verified critical and major
   counts, the complete sources that can run with whether each needs the one-pass override, whether an accepted stop is
