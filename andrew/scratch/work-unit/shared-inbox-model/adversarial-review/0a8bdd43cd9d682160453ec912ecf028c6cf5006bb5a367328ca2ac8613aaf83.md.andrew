@@ -1,0 +1,182 @@
+findings:
+  - id: R1
+    title: A partial Errand can close successfully before the mover restores its origin
+    severity: critical
+    locus: .arc/active/current/draft-shared-inbox-model.md:356, Partial protection and its stated limit
+    evidence: >-
+      `packages/arc-framework/src/lib/errand/partial-settle-runtime.ts:117` settles the inbox before clearing occupancy.
+      `removePartialOrigin` calls `removeInboxEntry`, which returns `absent` when the source is missing
+      (`packages/arc-framework/src/lib/inbox/removal.ts:32`). `packages/arc-framework/src/handlers/errand-entry-storage.ts:84`
+      treats that result as idempotent. `review-probes/fold.ts` exercises the absent result with the original version.
+    rationale: >-
+      A move takes away the source and sees a long-running Errand's marker. Close then accepts the absent source and
+      clears the marker before the mover restores the entry. Completed work reappears. If close clears the marker before
+      the mover reads it, the copy stays at the destination. Either ordering needs only the close to overlap the move.
+      Define how close settles a pending move or state the actual loss, window and recovery.
+    fails: Q7 closure, correctness of the stated limit and the same-clone success criterion.
+
+  - id: R2
+    title: A single latest receipt cannot preserve the return information for two open Errands
+    severity: major
+    locus: .arc/active/current/draft-shared-inbox-model.md:422, Receipt retention
+    evidence: >-
+      `packages/arc-framework/src/lib/inbox/receipts.ts:61` selects the latest receipt for a particular list.
+      `packages/arc-framework/src/lib/inbox/errand-return.ts:46` looks up that receipt by Errand description and uses its
+      source for the holder lookup and return. `review-probes/fold.ts` supplies two project-to-Errand receipts for one ID.
+      Keeping the latest for the project inbox removes the earlier Errand's only eligible receipt.
+    rationale: >-
+      The draft permits two open Errands after unsynced starts. If both remain open for 30 days, retaining one latest
+      receipt per inbox entry can make the earlier Errand's abandon miss the other holder and return a new personal copy.
+      Retention needs to cover the receipt each live Errand's return actually reads as well as the latest receipt for
+      an inbox row.
+    fails: Propagation and new failure in the Q1 and Q2 receipt fold.
+
+  - id: R3
+    title: A departed dependency satisfies both the ready and unresolved rules
+    severity: major
+    locus: .arc/active/current/draft-shared-inbox-model.md:111, Wait readiness
+    evidence: >-
+      The first changed bullet makes a wait ready when nothing named holds it. The next bullet says a named entry outside
+      the three lookup locations has left and keeps its waiter out of ready.
+      `packages/arc-framework/src/lib/inbox/receipts.ts:82` emits no receipt for an inbound-to-inbound move, so the
+      previous receipt chain cannot resolve the unknown location.
+    rationale: >-
+      A wait naming an entry that moved into a design unit and an Errand that has ended has zero holders and a departed
+      dependency. The two rules give different results for that case. Carry the unresolved state into the readiness
+      predicate and into the follow-on queue offer, which skips entries still waiting on something named.
+    fails: Q5 closure and propagation across readiness consumers.
+
+  - id: R4
+    title: Age review can miss a duplicate split between the project inbox and an unstarted unit
+    severity: major
+    locus: .arc/active/current/draft-shared-inbox-model.md:368, Two-clone limit and interim recovery
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/sync-records.ts:40` reconciles one ref at a time.
+      `packages/arc-framework/src/lib/inbox/receipts.ts:82` puts a personal-to-unit receipt only in personal, and
+      `packages/arc-framework/src/lib/inbox/survivors.ts:20` looks for moves out of the listed inbox.
+      `review-probes/fold.ts` supplies both competing receipts for personal-to-project and personal-to-unit routes.
+      The project copy remains unmarked. The draft's age review checks project rows against code.
+    rationale: >-
+      One project copy and one unstarted-unit copy fall outside the stated two-unit exception. Nothing in age review
+      joins those homes. Starting either of two unstarted units likewise exposes only its own inbound row through the
+      owner's pass in `.arc/system/methods/route-discovered-work.md:129`. The follow-on now covers the warning. The
+      interim recovery needs to say which cases can actually be found.
+    fails: Q6 closure and the stated limit's recovery route.
+
+  - id: R5
+    title: Queue conflicts can have identical positions and different inbox references
+    severity: major
+    locus: .arc/active/current/draft-shared-inbox-model.md:347, Conflict listing
+    evidence: >-
+      `packages/arc-framework/src/lib/inbox/queue-storage.ts:67` stores `Inbox` and `Rank` separately.
+      `entryConflict` in `packages/arc-framework/src/lib/store/concurrency/entry-merge.ts:50` keeps both member texts.
+      The production grammar probe in `review-probes/fold.ts` merges two first-place additions with the same ID, one
+      qualified as `personal` and one as `project`. Both alternatives have rank `a0`.
+    rationale: >-
+      Both displayed positions can say first while choosing a side changes which inbox entry can start. The repair
+      needs to show both qualified member references as well as their ordering evidence.
+    fails: Q4 closure and behavioral grounding of the conflict view.
+
+  - id: R6
+    title: The automatic route's window read can refer to an older target than the guarded write
+    severity: major
+    locus: .arc/active/current/draft-shared-inbox-model.md:280, Automatic routes into open scope windows
+    evidence: >-
+      `readStoreSubject` in `packages/arc-framework/src/lib/store/lifecycle-subject.ts:31` reads the lifecycle view and
+      primary separately. `packages/arc-framework/src/handlers/status/lifecycle.ts:251` emits the derived window without
+      an observation token for those reads. `routeEntry` resolves the target independently and `bindPrimaryAuthority`
+      binds the primary from that later read. The probe confirms that an Active target without checkout evidence has
+      no open window and still passes `acceptsEntries`.
+    rationale: >-
+      The second window read can report Planning. Activation can then land before route preparation, which observes
+      the already-Active primary and writes successfully. A status call can also combine an older lifecycle view with
+      a newer primary. Bind automatic admission to a consistent window read and carry its authority through the write
+      and retries.
+    fails: Q8 closure and propagation through route admission and publication.
+
+  - id: R7
+    title: A past removal match cannot establish whether its return has already been reviewed
+    severity: major
+    locus: .arc/active/current/draft-shared-inbox-model.md:248, Returned-entry notice lifetime
+    evidence: >-
+      The draft records removal evidence at lines 227–244 and defines `Reviewed` at lines 191–195 as the last decision
+      date. `chooseEntries` in `packages/arc-framework/src/lib/store/concurrency/entry-merge.ts:40` preserves a changed
+      row against a concurrent removal. `review-probes/fold.ts` shows a later `Reviewed` date surviving a removal
+      without a conflict.
+    rationale: >-
+      Matching every past removal flags the row again after a person knowingly keeps it. Suppressing the match based
+      on a later `Reviewed` date can hide the initial return, because that date can come from someone on an unsynced
+      clone who never saw the decline. The notice needs evidence that a decision covered that removal, or a stated
+      repeat-notice rule with a way to clear it.
+    fails: Q3 closure and completeness of the notice lifetime added in the fold.
+
+  - id: R8
+    title: An ordinary queue set can still resolve conflicts without a repair decision
+    severity: major
+    locus: .arc/active/current/draft-shared-inbox-model.md:347, Seen-conflict rule at the setter boundary
+    evidence: >-
+      `packages/arc-framework/src/lib/inbox/queue.ts:15` accepts members and an expected version.
+      `setErrandQueue` at line 49 passes every stored conflict as resolved. `review-probes/fold.ts` runs a fresh
+      list-and-append and observes the ordinary set submitting conflict resolution. The changed draft stops adds
+      in triage only.
+    rationale: >-
+      A conflict-aware version prevents a stale request from settling a newer conflict. A direct list-and-set caller
+      can still feed back the current version and members without showing the alternatives to a person. A routine
+      append can therefore clear the conflict unless the setter requires a deliberate resolution operation or input.
+    fails: Q4 closure and propagation beyond the triage caller.
+
+  - id: R9
+    title: A queued start can take a newly changed Decide entry through the named-start exception
+    severity: major
+    locus: .arc/active/current/draft-shared-inbox-model.md:120, Decide queue offer and named start
+    evidence: >-
+      `packages/arc-framework/src/lib/inbox/offer.ts:40` sends a qualified ID.
+      `packages/arc-framework/src/commands/agenda/signal-errand.ts:62` forwards it as `fromInbox`, and
+      `.arc/system/workflows/arc/supplemental/run-errand.md:584` opens an accepted continuation with the same
+      `--from-inbox` form as a named start. The probe changes the row after the offer and `prepareErrandAdoption`
+      takes the newer version.
+    rationale: >-
+      If the entry becomes `Decide` between offer and open, binding the start's own initial read still admits it.
+      Accepting the earlier ready offer does not answer the new decision. A queue-originated start needs the offered
+      version or an eligibility recheck that preserves the person's explicit named override.
+    fails: Q9 propagation along the offer-to-start path and new failure at the override boundary.
+
+  - id: R10
+    title: Correction — the session-start housekeeping offer requires the selected primary checkout
+    severity: minor
+    locus: .arc/active/current/draft-shared-inbox-model.md:222, Housekeeping triggers
+    evidence: >-
+      `housekeepRoutes` in `packages/arc-framework/src/commands/agenda/routes.ts:64` requires the selected entering
+      checkout to be primary and `housekeepNeeded` to be true.
+      `.arc/system/workflows/arc/design-unit-lifecycle/planning/init-design-unit.md:78` conditions the fresh-unit
+      advisory on the same inbox signal. `compileHousekeepSignal` provides the direct route.
+    rationale: >-
+      Name the offer actor and its primary-checkout condition, and carry the fresh-unit backstop condition into the
+      main draft. Inbound entry `3427626d` already holds the requirement for a replacement trigger.
+    fails: Q11 behavioral grounding correction.
+
+  - id: R11
+    title: Receipts can expire before a clone that syncs daily ever sees the move
+    severity: major
+    locus: .arc/active/current/draft-shared-inbox-model.md:422–430, Receipt expiry and stated loss
+    evidence: >-
+      `prepareEntryMove` at `packages/arc-framework/src/lib/inbox/mover.ts:37` timestamps the receipt at the local
+      write. Storage contract D12 separates local writes from publication. `reconcileSyncRecords` reconciles the
+      surviving record tips, `chooseEntries` preserves a concurrent edit against the source removal, and
+      `markSurvivors` needs a receipt at the current tip.
+    rationale: >-
+      A clone moves a project entry to a design unit locally and publishes nothing for 31 days. Its next project move
+      prunes the receipt before publication. Another clone can sync daily throughout, edit the original, and get the
+      source row back unmarked on merge. The window depends on how long the move was invisible, including publication
+      lag. The draft also needs to identify how the resulting unmarked duplicate becomes visible.
+    fails: Behavioral grounding and completeness of the Q1 and Q2 expiry limit.
+
+withstood:
+  - The follow-on carries the `Decide` skip and explicitly scopes warnings for two lists or an Errand and a list.
+  - The personal inbox and Errand description inherit the same new fields through `PERSONAL_FIELDS`.
+  - Receipt pruning moves onto the move write path, which serves direct project capture, adoption and return without relying on housekeeping.
+  - Both drafts frame write observations around the shared store of one clone and its worktrees, consistent with ADR-047.
+
+verdict: Andrew, the fold leaves material prior findings open and introduces new defects. Scope `fold`, runner `independent`, no session files loaded. The clone has no `refs/arc/*`, so the draft's measured store counts and timings could not be reproduced.
+
+Findings: 1 critical, 9 major, 1 minor
