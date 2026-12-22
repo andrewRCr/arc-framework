@@ -132,12 +132,12 @@ capture needs neither.
 
 **Kind** is ARC's own fixed list, because each kind changes what happens next:
 
-| Kind     | Meaning                                              | What it changes                              |
-| -------- | ---------------------------------------------------- | -------------------------------------------- |
-| Fix      | Something behaves wrongly                            | Ready to run                                 |
-| Improve  | It works, but could be faster, clearer or simpler    | Ready to run                                 |
-| Find out | The result is an answer                              | Ready to run; its size is unknown            |
-| Decide   | Needs a decision before anyone can build it          | Asked at triage, or waits on a named person  |
+| Kind     | Meaning                                           | What it changes                             |
+| -------- | ------------------------------------------------- | ------------------------------------------- |
+| Fix      | Something behaves wrongly                         | Ready to run                                |
+| Improve  | It works, but could be faster, clearer or simpler | Ready to run                                |
+| Find out | The result is an answer                           | Ready to run; its size is unknown           |
+| Decide   | Needs a decision before anyone can build it       | Asked at triage, or waits on a named person |
 
 **Area** is the project's own list. This repository starts with tests and CI, review, storage and sync, Errands and
 inbox, design-unit lifecycle, session start and status, checks and hooks, guidance and skills, and setup and config. The
@@ -254,11 +254,11 @@ write a moment later. If another session wrote in between, the store does not re
 (`mergeCapturedStaleWrite`), which suits two independent edits and not a decision made from an old list. A throwaway test
 against the store's in-memory model showed both sides:
 
-| Another session, between the check and the write | Today                                       | With the list observed |
-| ------------------------------------------------ | ------------------------------------------- | ---------------------- |
-| Reorders the queue and adds a member             | Succeeds, dropping a member the other kept  | Refused, queue intact  |
-| Moves the same entry somewhere else              | Succeeds; the entry now has two homes       | Refused, one home      |
-| Captures something unrelated                     | Succeeds, correctly                         | Refused, needlessly    |
+| Another session, between the check and the write | Today                                      | With the list observed |
+| ------------------------------------------------ | ------------------------------------------ | ---------------------- |
+| Reorders the queue and adds a member             | Succeeds, dropping a member the other kept | Refused, queue intact  |
+| Moves the same entry somewhere else              | Succeeds; the entry now has two homes      | Refused, one home      |
+| Captures something unrelated                     | Succeeds, correctly                        | Refused, needlessly    |
 
 **The store already has the check.** A batch can carry `observations`, a record's version and its conflicts, and
 `checkRecordObservations` compares them inside the write and refuses the whole batch on a mismatch. A batch may observe
@@ -307,14 +307,14 @@ the operation that fires it (`strategy-knowledge-evolution.md` Principles 1 and 
 
 `DEV-RULES.PROJECT` § Cost at scale bars added work that grows with history from session start and `arc inbox`.
 
-| Where                | Added work                              | Grows with                      | Bound                         |
-| -------------------- | --------------------------------------- | ------------------------------- | ----------------------------- |
-| Session start        | None                                    | —                               | —                             |
-| `arc inbox project`  | One lookup for each distinct named wait | Entries that wait (16 of 144)   | Entries now in the inbox      |
-| Any inbox listing    | Receipts of moves                       | Every move ever made, today     | Fixed below                   |
-| The triage read      | The queue and running Errands           | Work now live                   | Only when asked for           |
-| A queue or entry write | One version check                     | —                               | Three attempts                |
-| Finding a removal    | One search of one list's history        | Writes to that list             | Only when asked for           |
+| Where                  | Added work                              | Grows with                    | Bound                    |
+| ---------------------- | --------------------------------------- | ----------------------------- | ------------------------ |
+| Session start          | None                                    | —                             | —                        |
+| `arc inbox project`    | One lookup for each distinct named wait | Entries that wait (16 of 144) | Entries now in the inbox |
+| Any inbox listing      | Receipts of moves                       | Every move ever made, today   | Fixed below              |
+| The triage read        | The queue and running Errands           | Work now live                 | Only when asked for      |
+| A queue or entry write | One version check                       | —                             | Three attempts           |
+| Finding a removal      | One search of one list's history        | Writes to that list           | Only when asked for      |
 
 **Receipts need a bound.** `markSurvivors` reads every receipt on every inbox listing, 951 on 2026-12-22. That costs at
 most about 80 ms of a 0.7 s listing now, against ADR-049's limit of 1 s. Sending each entry through the project inbox adds
@@ -362,15 +362,15 @@ Every decision is walked through this, since one person's use hides who decides:
 - A month later, 40 entries have had no reader. Who is asked, and what are they shown?
 - The same project later adopts an external tracker for unassigned work.
 
-| Step                             | How the design answers it                                                                    |
-| -------------------------------- | -------------------------------------------------------------------------------------------- |
-| Two captures of one defect       | Triage compares within the area; two people who have not synced can still each send one      |
-| Ana's entry joins Ben's unit     | It waits in Ben's inbound list, shown at his next planning session, for him to accept        |
-| Ana declines one                 | The reason is recorded and found by entry ID                                                 |
-| Ben and Chao pick the same entry | The first start claims it, and the other's next offer skips it                               |
-| Chao goes on leave               | `stalled-work-handover` holds the started Errand; untriaged captures are an accepted limit   |
+| Step                             | How the design answers it                                                                     |
+| -------------------------------- | --------------------------------------------------------------------------------------------- |
+| Two captures of one defect       | Triage compares within the area; two people who have not synced can still each send one       |
+| Ana's entry joins Ben's unit     | It waits in Ben's inbound list, shown at his next planning session, for him to accept         |
+| Ana declines one                 | The reason is recorded and found by entry ID                                                  |
+| Ben and Chao pick the same entry | The first start claims it, and the other's next offer skips it                                |
+| Chao goes on leave               | `stalled-work-handover` holds the started Errand; untriaged captures are an accepted limit    |
 | 40 entries with no reader        | Whoever runs housekeeping reviews about ten, their own first, and is asked only for decisions |
-| An external tracker              | It fills the project inbox's role; every rule names the role                                 |
+| An external tracker              | It fills the project inbox's role; every rule names the role                                  |
 
 Anyone may decide on a project entry, as `mayRemoveEntry` allows today, and the person who captured it sees a decline by
 someone else at their next housekeeping.
@@ -379,23 +379,24 @@ someone else at their next housekeeping.
 
 The 2026-07-02 draft's decisions, and why each is kept or reopened:
 
-| July decision                                         | Now           | Reason                                                             |
-| ----------------------------------------------------- | ------------- | ------------------------------------------------------------------ |
-| Project inbox is durable until claimed                | Kept          | Release plan (2026-12-21) requires it in use                       |
-| Promote by default                                    | Kept          | Shipped in `drain-inbox.md` § 4; the ban's storage cause is gone   |
-| Capture lands personal-first, always                  | Kept, changed | Now for triage ownership; a decided entry may skip it              |
-| Solo and team follow one discipline                   | Kept, tested  | § Test: three people                                               |
-| Hold as a near-term commitment, nudged after two      | Replaced      | In use it meant everything else; the flag is retired               |
-| `_Hold:_` renamed to `_Queued:_`                      | Dropped       | "Queued" names the Errand queue                                    |
-| Coupling and horizon rubric                           | Shipped       | `route-discovered-work`; horizon is advisory there                 |
-| Base-branch serialization, event-log lift             | Dropped       | Superseded by the store's entry merge                              |
-| Errand adoption from the project inbox                | Shipped       | `prepareErrandAdoption`                                            |
-| Completed-entry reorder                               | Dropped       | Finished entries leave the inbox                                   |
-| Discovery sweep when a unit starts                    | Dropped       | `route-discovered-work` covers a starting unit's own concern       |
-| Aggregation: several captures as one Errand or unit   | Split         | The short list proposes clusters; `errand-queue-lists` links them  |
+| July decision                                       | Now           | Reason                                                            |
+| --------------------------------------------------- | ------------- | ----------------------------------------------------------------- |
+| Project inbox is durable until claimed              | Kept          | Release plan (2026-12-21) requires it in use                      |
+| Promote by default                                  | Kept          | Shipped in `drain-inbox.md` § 4; the ban's storage cause is gone  |
+| Capture lands personal-first, always                | Kept, changed | Now for triage ownership; a decided entry may skip it             |
+| Solo and team follow one discipline                 | Kept, tested  | § Test: three people                                              |
+| Hold as a near-term commitment, nudged after two    | Replaced      | In use it meant everything else; the flag is retired              |
+| `_Hold:_` renamed to `_Queued:_`                    | Dropped       | "Queued" names the Errand queue                                   |
+| Coupling and horizon rubric                         | Shipped       | `route-discovered-work`; horizon is advisory there                |
+| Base-branch serialization, event-log lift           | Dropped       | Superseded by the store's entry merge                             |
+| Errand adoption from the project inbox              | Shipped       | `prepareErrandAdoption`                                           |
+| Completed-entry reorder                             | Dropped       | Finished entries leave the inbox                                  |
+| Discovery sweep when a unit starts                  | Dropped       | `route-discovered-work` covers a starting unit's own concern      |
+| Aggregation: several captures as one Errand or unit | Split         | The short list proposes clusters; `errand-queue-lists` links them |
 
-**Promotion posture:** re-enabled on 2026-12-22, ahead of this design landing. Until it lands, a working-memory rule
-says how to move and label an entry by hand.
+**Moving the pool:** done on 2026-12-22, ahead of this design: 136 entries moved with labels, five were merged and five
+removed. Another 49, already queued for a session in files outside ARC, stay in the personal inbox until their Errands
+close. Until this lands, a working-memory rule says how to move and label an entry by hand.
 
 ## External Practice
 
