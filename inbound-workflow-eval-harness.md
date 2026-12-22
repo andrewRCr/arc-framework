@@ -305,3 +305,19 @@
   run of bare approvals as a lead to look into, never as a verdict. `comprehension-preservation` is the neighbouring
   unit.
 - _Captured during:_ the review of the release plan's scope, 2026-12-21.
+
+### `[ ]` **Measure what the independent criteria read adds after a fresh session's walk**
+
+- _Shapes:_ `the review and verification questions in the first slice`
+- _Created:_ `2026-12-21`
+- _Id:_ `faee005e`
+
+- _Observation:_ `review-orchestration-right-sizing`'s spec (D2.2) says the independent criteria read "has nearly
+  always found a gap", without saying whether those gaps followed a walk by the session that built the change or by a
+  fresh session that did not. Under delegated builds the second is now common. If a fresh session's walk already finds
+  what the independent read would, the second read repeats it at full cost.
+- _Approach:_ from records first: for each past independent criteria read that found a gap, note who ran the walk
+  before it (the builder or a fresh session). Then, if the records can't tell, a scenario: one planted criterion gap,
+  walked by a fresh session, then read independently. The result goes to `verification-falsification-contract`, which
+  decides what the second read is worth.
+- _Captured during:_ `local-review-default`'s verification, 2026-12-21.
