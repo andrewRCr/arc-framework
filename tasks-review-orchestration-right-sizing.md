@@ -852,7 +852,7 @@ continuation, session start follows the split, and the asks read what they show 
               the checkpoint and the merge, with their terminal and refusal arms) with the command line and input, or
               the opaque reference and its lifetime, that it names
 
-    - `[ ]` **6.1.b The launch sizes its own target**
+    - `[x]` **6.1.b The launch sizes its own target**
         - The launch request carries no sizing envelope: the launch derives and sizes its own target
           (`review-launch-sizing.ts`) and takes its expected head from `sizedAt`, which `arc review changeset resolve -`
           with `forLaunch: true` returns before the criteria walk; a moved head refuses with re-marking as the remedy,
