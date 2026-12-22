@@ -139,8 +139,6 @@ import type {
   IntegrationBoundaryLocus,
 } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
-import { ARC_CONFIG_SUFFIX } from "../../src/lib/constants.js";
-import { resolveArcPath } from "../../src/lib/layout/index.js";
 import { reviewInFlight } from "../fixtures/review-response-policy.js";
 import { withInRepoStore } from "./in-repo-store-override.js";
 import { readStoreRecord, removeStoreRecord, seedStore } from "./store/seed-store.js";
@@ -971,12 +969,6 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
   async function resumeCandidateFix() {
     const root = await fixture();
     await mockPrivateOrigin(root);
-    const config = join(resolveArcPath({ kind: "arc-root" }), ...ARC_CONFIG_SUFFIX);
-    const configPath = join(root, config);
-    await writeFile(configPath, (await readFile(configPath, "utf8"))
-      .replace("review.standard_sources: []", "review.standard_sources: [delegated-agent]"));
-    await git(root, ["add", "--", config]);
-    await git(root, ["commit", "-m", "configure local standard review"]);
     expect((await runArc(["attest", "example", "--json"], root)).exitCode).toBe(0);
     await commitState(root, "verification");
 
@@ -1864,6 +1856,11 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
 
   it("advances and replays a settled hosted fix through Candidate convergence", async () => {
     const root = await fixture();
+    const configPath = join(root, ".arc", "system", "arc-config.yml");
+    await writeFile(configPath, (await readFile(configPath, "utf8"))
+      .replace(/^review\.standard_sources:.*$/mu, "review.standard_sources: [codex-pr, delegated-agent]"));
+    await git(root, ["add", "--", configPath]);
+    await git(root, ["commit", "-m", "configure hosted review"]);
     expect((await runArc(["attest", "example", "--json"], root)).exitCode).toBe(0);
     await commitState(root, "verification");
 

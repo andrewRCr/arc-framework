@@ -198,7 +198,7 @@ async function publishedAtLanding(
   // the archive runs, never how the base is read, and the base gate is evaluated ahead of it either way.
   await writeFile(
     join(repository, ".arc", "system", "arc-config.yml"),
-    `branch.base: main\narchive.cadence: ${options.archiveCadence ?? "manual"}\n`,
+    `branch.base: main\narchive.cadence: ${options.archiveCadence ?? "manual"}\nreview.standard_sources: []\n`,
   );
   await writeFile(join(repository, ".gitignore"), ".arc/user/\n");
   await writeFile(join(repository, "README.md"), "# Fixture\n");

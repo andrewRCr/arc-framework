@@ -2442,7 +2442,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
     const currentHead = await git(harness.root, ["rev-parse", "HEAD"]);
     expect(currentHead).not.toBe(priorHead);
     const currentTree = await git(harness.root, ["rev-parse", "HEAD^{tree}"]);
-    await rm(join(harness.root, ".arc", "system"), { recursive: true, force: true });
+    await writeFile(join(harness.root, ".arc", "system", "arc-config.yml"), "review.standard_sources: []\n");
     const slug = SlugSchema.parse("review-response"), claimId = "0123456789abcdef0123456789abcdef", branch = `chore/${slug}`;
     await git(harness.root, ["switch", "-c", branch]);
     const createdAt = "2026-09-10T12:00:00.000Z";
@@ -4121,6 +4121,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
 
   it("settles a verified member fix and scopes the required local correction", async () => {
     const harness = await createHarness(["coderabbit-pr", "delegated-agent"]);
+    await writeFile(join(harness.root, ".arc", "system", "arc-config.yml"),
+      "branch.base: main\nreview.standard_sources: [coderabbit-pr, delegated-agent]\n", "utf8");
     const actorIdentity = "44483269";
     const first = member(harness.plan, 0, harness.oldFirst);
     const statusTarget = {

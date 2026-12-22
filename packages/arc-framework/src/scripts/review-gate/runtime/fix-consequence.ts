@@ -24,6 +24,7 @@ export function projectFixConsequence(input: {
   result: ReviewResult;
   chainAdequate: boolean;
   delegatedAgentSelectable: boolean;
+  standardReviewOff: boolean;
   materialFix: boolean;
   belowCeiling: boolean;
 }): ProvisionalFixConsequence {
@@ -38,6 +39,7 @@ export function projectFixConsequence(input: {
     && lineage.kind === "delivery-member" && result.requirement.retrigger === "full-final"
     && result.admission.effectiveCoverage === "incremental";
   if (input.materialFix || errand || convergedFixCheck) {
+    if (input.standardReviewOff) return { kind: "review-off" };
     const coverage = nextPassCoverage(input, errand, convergedFixCheck);
     if (!input.belowCeiling && coverage !== "incremental-when-proven" && coverage !== "complete-or-incremental") {
       return { kind: "ceiling-decision" };
