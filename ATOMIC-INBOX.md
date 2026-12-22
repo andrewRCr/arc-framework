@@ -620,3 +620,26 @@
   § Proposal; Owner decision 2026-11-20.
 
 - _Hold rationale:_ after `cutover-flip` lands.
+
+### `[ ]` **Refuse store review verbs in a repository with no commits rather than fail on a raw Git error**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `7c831ccd`
+
+- _Observation:_ on the ref store, `arc review resolve` in a repository with no commits fails `unexpected-failure` with
+  Git's "ambiguous argument 'HEAD'" error. `resolveReviewPolicyInvocation`
+  (`scripts/review-gate/runtime/local-review-invocation.ts`) reads the checkout's live context to bind a work item, and
+  `readLocalReviewLiveContext` runs `git rev-parse --abbrev-ref HEAD`
+  (`scripts/review-gate/hosts/local/live-context.ts`), which an unborn HEAD fails. The in-repo store answered the same
+  request with its package-default no-op. `resolveLocalReviewInvocation` reads the same context, so the local review
+  verbs likely fail alike; only resolve was observed. No real project meets it often, since nothing is reviewable
+  before a first commit.
+
+- _Approach:_ read an unborn HEAD as a checkout on no work unit's branch, or refuse with a typed condition naming the
+  missing first commit and a remedy to make one, so the stop is recoverable rather than unexpected.
+
+- _Captured during:_ `cutover-flip` Task 3.4.c.4, moving `e2e/review-cli-surfaces.e2e.test.ts`'s package-default
+  no-op case onto the store (Owner-approved).
+
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
