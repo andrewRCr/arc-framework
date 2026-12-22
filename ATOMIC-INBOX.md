@@ -661,3 +661,22 @@
 
 - _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
   the held pool (Owner, 2026-12-02).
+
+### `[ ]` **Name a runnable route in the unreadable retained base's remedy**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `46c719c0`
+
+- _Observation:_ `RetainedBaseUnavailable`'s remedy (`lib/store/projection/taken-in.ts`, shipped in `cacf929690`) reads
+  "Restore the retained base copy or recover a projection from readable stored content, then retry." The first clause
+  works for an unreadable copy, so the hold is not a dead end, but the second names no command and no documented route,
+  so a reader who cannot restore the copy is sent nowhere.
+
+- _Approach:_ name a concrete public route for the second clause, or drop it. `projection-team-scale`'s amendment A8
+  returns the shared `retainedBaseRecoveryMark` helper to this one use, so the wording change lands in one place.
+
+- _Captured during:_ `projection-team-scale` prepublication review, fix check 13, the sibling sweep of
+  `retained-input-mismatch-recovery-unactionable`.
+
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
