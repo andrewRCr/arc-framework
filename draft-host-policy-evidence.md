@@ -11,8 +11,9 @@
   merge approval carries through clean base merges by default, on hosts that require a current base too, for at most
   three rounds. One host read serves each observation. An unexplained `BLOCKED` stops before the ask. The reconcile gate
   on base history goes, ahead of this unit, as its own Errand.
-- **Open:** a pull request whose checks will never run. It is proposed as right-sizing's (its amendment row A9), pending
-  approval there; if it is declined, the case is this unit's to settle.
+- **Open:** two items. Whether ARC holds the ask while the host waits for a required review (leaning: hold; see § What
+  the native merge state decides). And a pull request whose checks will never run, which is proposed as right-sizing's
+  (its amendment row A9), pending approval there; if it is declined, the case is this unit's to settle.
 - **Next:** the inbound dispositions and the readiness check.
 - **Evidence:** `notes-host-policy-evidence.md` holds the probes and the source readings behind this draft.
 
@@ -56,10 +57,10 @@ Read at `main` `a072d7b51f` and at right-sizing's branch `34976d2f24`.
 ### One read of the host's facts for each observation
 
 A merge decision takes its host facts from one GitHub GraphQL query instead of the separate REST reads made today: the
-pull request's head and base, its native merge state, the test merge's parents, the branch's rules with their
-parameters, the merge methods the repository allows, and each check with its provider and whether it is required. One
-query costs one rate-limit point, needs no administrator access, and describes one moment, so the facts cannot disagree
-with each other about the head.
+pull request's head and base, its native merge state and review verdict, the test merge's parents, the branch's rules
+with their parameters, the merge methods the repository allows, and each check with its provider and whether it is
+required. One query costs one rate-limit point, needs no administrator access, and describes one moment, so the facts
+cannot disagree with each other about the head.
 
 - It replaces the reads in `createGhMergeMethodPolicyPort`, `readGhRequiredStatusPolicy` and
   `createGhChangeRequestMergeObservationPort`, and the required-check rows. Each decision keeps its own port and takes
@@ -92,6 +93,15 @@ missing field as not required.
 everything ARC reads is satisfied and the state is still `BLOCKED` after a second read, a rule ARC does not read is
 holding the merge. ARC then stops before asking for approval and names the rules it could not evaluate, since the host
 would refuse the merge that approval is for.
+
+**Open: a required review the host is still waiting for.** ARC reads it (`createGhHostReviewPort`, `approval-required`)
+and names it beside the ask, but makes the ask anyway. The merge command does not check it, so an approval given then is
+spent: the host refuses, and `mergeIntegration` relocks and needs a new checkpoint and a new approval.
+
+Leaning: hold the ask and say which review is missing. A pending check needs nobody and can finish after the approval; a
+review needs another person, may change the work, and makes an earlier approval worthless. The hold is a default, since
+some accounts can bypass the rule (`viewerCanMergeAsAdmin`): the approver can tell ARC to ask anyway. A policy the host
+does not encode stays with `autonomy-levels`.
 
 ### Which provider a required check must come from
 
