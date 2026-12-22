@@ -122,6 +122,31 @@
 - **Next look approved:** a fix check of these changes. If it finds only small corrections, the specification follows
   without a second full pass, after an advisory design review outside this record.
 
+### Draft, loop 2, fix check 1 since pass 1 (2026-12-22)
+
+- **Reviewed:** `c9527d898bd085be85353ab18ba19cbb0783f5fa00f6d9a5d16cc5313e742bed`, with `errand-queue-lists`' draft at
+  `49d8c7abc99bc5ff10c77c6c77a20398d333402fb1d9371f6ebf85d3a26a6ea5`. Runner independent.
+- **Report:** `72dd431407f1026e76ba6197976f9ebca51b85d90818ff02d4aabb8ca975318d`; prompt
+  `7979d43c492df8d94e93da431fafbf0013e71f4a73e5711cb0e294951219dbbf`.
+- **Result:** 10 findings, verified as 2 major and 8 minor. 7 fixed, 3 rejected. Material causes 5, then 2.
+
+| Finding | Grade | Action and tag                                                                                   |
+| ------- | ----- | ------------------------------------------------------------------------------------------------ |
+| R2      | major | Fix, new design: a mark lapses after seven days; a close that keeps an edited entry clears it    |
+| R6      | major | Fix, local: eight hex digits always mean an entry                                                |
+| R1      | minor | Fix, new design: a fold moves the entry to the unit's list first; replaces pass 1's action on F1 |
+| R3      | minor | Fix, local: two closes before a sync leave no sign; added to the stated limit                    |
+| R4      | minor | Fix, local: nothing the offer checks reads finished work                                         |
+| R9      | minor | Fix, local: a start whose queue changed reads the offer again; settles pass 1's F7               |
+| R10     | minor | Fix, local: which receipts a reader reads                                                        |
+| R5      | minor | Won't fix: hundreds of abandoned Errands on one entry keep all its receipts                      |
+| R7      | minor | Won't fix: an abandon after a change of `pm.mode` returns the entry where it came from           |
+| R8      | minor | Reject, left to the build: an Errand already open when a checkout updates has no mark            |
+
+- **Trend:** discovering. Waits, base-branch starts and receipts each drew findings in at least three looks running, so
+  each now has one general rule or an accepted limit.
+- **Next look approved:** one fix check, after the advisory design review, covering these changes and any it leads to.
+
 ## For the specification
 
 ### Triage's stops, agreed with `autonomy-levels`
@@ -147,9 +172,9 @@ The draft states each rule and its reason. The specification settles these cases
 
 - **Old receipts.** How a move tells that an entry is still in an inbox or an open Errand without reading finished work.
   What a move does when another session deleted the same receipts.
-- **Waits.** How a name is told apart as a design unit, a cohort, an Errand or an entry's ID, including one since
-  renamed. What the reader sees when the named entry is in someone else's personal inbox. Which lookup skips finished
-  work.
+- **Waits.** How a name that is not an entry's ID is matched to a design unit, a cohort or an Errand, including one
+  since renamed. What the reader sees when the named entry is in someone else's personal inbox. Which lookup skips
+  finished work.
 - **Queue conflicts.** How a request names the conflict it settles. What starting or closing an Errand does to a queue
   with an open conflict, since each takes only its own entry off. How a conflict differs from a damaged queue.
 - **Partial protection.** What a start undoes when its mark is refused after its checkout marker is written. What an
@@ -157,8 +182,7 @@ The draft states each rule and its reason. The specification settles these cases
   and what the earlier session then finds. What promotion to a design unit does with a marked entry. An Errand opened
   before this lands has a checkout marker and no mark.
 - **A start from an offer.** How `arc errand next` and the session agenda pass on the version they offered, and how
-  that differs from a person naming an entry. What a retried start does when its entry was re-ranked or dropped from
-  the queue in the meantime.
+  that differs from a person naming an entry. 
 - **Triage.** Where the target's scope window is read from just before a move. Which commands set labels, waits and
   dates and split an entry, alone or in a set.
 - **Past removals.** One search serves a whole triage or review batch. An ID is unique only within one list, so a match
