@@ -69,14 +69,12 @@
   guidance that reflects the current health surface.
 
 ### `[ ]` **Decide whether `/arc-plan` earns a skill, and give `--plan` grooming a checkout beside an occupied primary**
-- _Shapes:_ `` that stub's "Codify the skill-door model" and "Make `/arc-plan` self-establish the grooming locus on ``
+
+- _Shapes:_ `` that stub's "Codify the skill-door model" and "Make `/arc-plan` self-establish the grooming locus on ad-hoc (cold) entry" decisions. This observation runs against the second entry's direction: it asks whether the door should exist at all, not whether it should carry more judgment. ``
 - _Created:_ `2026-10-09`
 - _Id:_ `f4ac45f5`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-09).
-
-  ad-hoc (cold) entry" decisions. This observation runs against the second entry's direction: it asks whether the door
-  should exist at all, not whether it should carry more judgment.
 
 - _Observation (redundant door):_ `.claude/skills/arc-plan/SKILL.md` only says to run `draft-design.md`. Every path
   into that workflow already exists without it: a session in a work-unit worktree loads `draft-design` from the
