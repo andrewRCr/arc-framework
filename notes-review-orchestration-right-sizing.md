@@ -2590,6 +2590,10 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
     - The subtask snapshots do not pass the tiers alone (the closure and correction-path repairs came after them), so
       5.2 lands as one commit.
 - **Two questions for the Owner, held at 5.5's commit (2026-12-22, 2:10 am CT).** Both enter `amend-design`'s gate.
+  Answered 7:38 am CT ("yes, agreed as recommended"): the renewal goes, and both refusals after the second cancel name
+  an Owner-accepted stop at that head or a new head, where a fresh approval has its own key (gate step 1: Task 5.5's
+  Goal holds, so not an amendment; this replaces the entry re-check's smaller fix for I9); and a fix's read that does
+  not draw a cause leaves its streak standing (A6, Task 5.R2).
     - The renewal (I9). The entry re-check's disposition said no stored field beyond D1.16's table, and classed I9
       unusual; but a new approval needs a new decision key, and the key comes from content without time, so any fresh
       key needs a stored member. 5.5 adds `precondition.renewal` to an approved-fix decision (gate step 3: D1.16's
@@ -2810,6 +2814,15 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   separate question for the Owner, after this unit lands.
 - **Superseded text, D1.18:** "Its operation, evidence, outcome, source and in-flight records for a unit are removed at
   `arc teardown` for a design unit and at `arc errand close` or `abandon` for an Errand."
+
+#### A6 — a fix's read that does not draw a cause leaves its streak standing (2026-12-22)
+
+- **The read.** Gate step 2: D2.7 already counts "a cause's looks across approved fixes" and bounds fix reads by the
+  recurrence stop, but as built in Task 5.4.b a clean fix read ended the streak (`projectReviewCauseHistory` took every
+  look as breaking it), so pass, fix, clean read, repeated, never stopped. The settled design produces the stop; the
+  derivation missed it. Depth `low`, so no independent pass is offered; the corrective parent is Task 5.R2, and the
+  spec's body is unchanged.
+- **Approved** by the Owner on 2026-12-22, 7:38 am CT ("yes, agreed as recommended"), with the renewal's removal below.
 
 ## From the draft
 
