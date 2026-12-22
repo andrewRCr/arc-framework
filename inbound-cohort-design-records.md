@@ -3,13 +3,12 @@
 ## Inbound
 
 ### `[ ]` **Give a cohort's shared decisions one live place to change after their owner ships**
-- _Shapes:_ `"Give a cohort's group-level design a record form of its own", its "dated history section or forward`
+
+- _Shapes:_ `"Give a cohort's group-level design a record form of its own", its "dated history section or forward relations in place of inline amendments".`
 - _Created:_ `2026-10-24`
 - _Id:_ `eaffe66f`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-24).
-
-  relations in place of inline amendments".
 
 - _Observation:_ the state-storage program records changes to shipped members' decisions as "Forward amendments to
   shipped specifications" sections in later members' specs: `spec-seam-lifecycle.md` § 18 began it (2026-10-13), and
