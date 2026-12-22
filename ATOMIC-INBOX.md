@@ -494,3 +494,31 @@
 
 - _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
   the held pool (Owner, 2026-12-02).
+
+### `[ ]` **Settle the hosted macOS absolute start budget inherited from the worktree projection**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `bf8ed2e5`
+
+- _Observation:_ `projection-team-scale`'s review fix check 7 measured the projection start on hosted macOS at
+  62.591 ms with 800 files and 45.132 ms with 60,320 files against the 45 ms limit `projection-worktrees` set (its
+  § 15.3), and a same-head rerun measured 60.996 and 53.979 ms (job 135984973134), on 3-core VMs under load averages of
+  17 to 31. A matched run on one hosted runner (job 135670676836) measured the code before `projection-team-scale` at
+  51.291 and 50.490 ms, so the miss predates that change. The work beneath Git measured 20 to 26 ms, each Git call 25
+  to 34 ms against 3.4 ms on the Linux reference (15.184 ms, passing); native macOS measured about 20 ms.
+
+- _Approach:_ decide what the hosted macOS start limit should be, given that Git process cost on the hosted VM, rather
+  than the code, sets most of it: a limit relative to a measured Git-call baseline, a hosted-macOS-specific absolute
+  limit, or acceptance on native macOS. `projection-team-scale` deferred the miss here (Owner, 2026-11-19 8:00 pm), and
+  its own paired archive-growth criterion passed. Raw runs:
+  `~/dev/agents/arc-framework/runs/inbox/macos-start-budget-2026-11-19/` under run IDs 44636797674 and 44551744263, with
+  the matched run 44555432767 in `b4fd993f92-hosted-verification.json`.
+
+- _Files:_ the projection timing tripwire's budgets in `packages/arc-framework/__tests__/` and the timing job in
+  `.github/workflows/ci.yml`.
+
+- _Captured during:_ `projection-team-scale` prepublication review, fix check 7 (finding
+  `timing-inherited-macos-absolute-start-round8`).
+
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
