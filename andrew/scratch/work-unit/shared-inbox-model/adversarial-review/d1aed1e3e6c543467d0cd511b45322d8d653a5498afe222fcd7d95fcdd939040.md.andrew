@@ -1,0 +1,140 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Do the work yourself; don't delegate. Advisor: none.
+
+Rubric:
+Gate question: do the changes made since the last review resolve its findings without introducing new defects?
+Attack only what the changes changed, on four axes:
+1. closure: does each fix resolve its finding?
+2. behavioral grounding: `.arc/system/methods/source-grounding.md` at `fold` scope, backed by probes.
+3. propagation and completeness: that method's sweep.
+4. new failure: did a fix introduce a defect?
+Severity follows `.arc/system/methods/adversarial-review.md` § Severity model and source-grounding's own severity section.
+
+This project also grades design reviews by these rules:
+- A wrong or incomplete claim about today's code is a material finding only where a decision would change if it were
+  corrected. Otherwise report it as `minor`, marked as a correction.
+- Where the design states a race or window that ARC cannot observe as a limit, with its loss, its frequency and its route
+  to closing, grade it as a stated limit: check that those three are true.
+- New designs prefer a strong default with an explicit override over a hard invariant.
+- Anything the draft routes to another design unit should be held in scope by that unit's draft or inbound list.
+
+Artifacts (paths — read them directly before forming any finding):
+- Draft, reviewed version: `review-inputs/draft-shared-inbox-model.before.md`
+- Draft, current version: `.arc/active/current/draft-shared-inbox-model.md`
+- Follow-on unit's draft, earlier version: `review-inputs/draft-errand-queue-lists.before.md`
+- Follow-on unit's draft, current version: `.arc/backlog/planned/errand-queue-lists/draft-errand-queue-lists.md`
+- The cases the draft leaves to the specification, an excerpt of the notes file it names:
+  `review-inputs/cases-for-the-specification.md`. Judge whether each is detail the next stage can settle under the
+  draft's rules, or a decision the draft still has to make.
+- A neighbouring unit the follow-on draft names:
+  `.arc/backlog/provisional/stalled-work-handover/draft-stalled-work-handover.md`
+- The draft is the first planning artifact of its design unit, so nothing sits upstream of it. It cites
+  `.arc/completed/2026-q4/04_storage-contract/spec-storage-contract.md`,
+  `.arc/backlog/planned/state-storage/cohort-state-storage.md`, `.arc/backlog/INBOX.PROJECT.md`, and ADR-035, ADR-037,
+  ADR-042, ADR-047 and ADR-049 in `.arc/reference/adr/`.
+- Key files, not necessarily complete: `packages/arc-framework/src/lib/inbox/`,
+  `packages/arc-framework/src/lib/store/`, `packages/arc-framework/src/handlers/`,
+  `.arc/system/workflows/arc/supplemental/drain-inbox.md`, `.arc/system/methods/route-discovered-work.md`,
+  `.arc/reference/strategies/arc/strategy-adr-methodology.md`, and `.arc/system/rules/DEV-RULES.PROJECT.md`
+  § Engineering Standards, Cost at scale.
+
+All paths are relative to this directory, a disposable clone of the repository at a commit of its main branch. The
+artifacts that Git does not track were copied in. The clone holds no ARC store (`refs/arc/*`), so figures measured from
+the store cannot be measured again here; say so where one matters.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The findings as reported are in `review-inputs/prior-findings.md`. Their approved actions:
+- R1, fix: a fold moves the entry to the unit's own list first, in one write, and the text is worked in from there. A new
+  unit is created first and takes the entry the same way.
+- R2, fix: a close that keeps an edited entry clears the mark, and a mark lapses. Both now sit in the follow-on unit's draft.
+- R3, fix: state that two closes before a sync leave no sign of the double work.
+- R4, fix: nothing the queue's offer checks reads finished work.
+- R5, rejected, won't fix: hundreds of abandoned Errands on one entry keep all its receipts until it closes.
+- R6, fix: eight hex digits always mean an entry.
+- R7, rejected, won't fix: an abandon after a change of `pm.mode` returns the entry where it came from.
+- R8, rejected, left to the build: an Errand already open when a checkout updates has no mark.
+- R9, fix: a start from an offer reads the offer again when the queue has changed, and goes ahead only if it is still the
+  same entry.
+- R10, fix: name whose receipts a listing reads.
+
+The author's corrections while folding: none beyond the actions above.
+
+Other approved changes since the reviewed version, from an advisory look at the design as a whole:
+- A1. The mark a start leaves under partial protection moves to the follow-on unit, `errand-queue-lists`, joined there by a
+  start that fetches first and publishes at once. This unit keeps today's protection for partial Errands and states what
+  that does not reach as a limit.
+- A2. The project inbox serves every `pm.mode` except `external`, since `none` would otherwise have no place for decided
+  work once hold is retired.
+- A3. Past half the size cap, housekeeping brings the oldest entries up for review before they are due.
+- A4. Review dates count from capture where no person has decided; the one-time edit sets no shared `Reviewed` date.
+- A5. An entry nobody has chosen in 90 days is proposed for declining unless the agent can say what keeping it protects.
+  Nothing leaves without the person's answer.
+- A6. The periodic agent recheck and its `Checked` date are dropped. An entry is checked against the code when it goes on
+  a short list, when its Errand starts and at a review.
+- A7. A move to a design unit nobody has started goes ahead when the agent can say why nothing is lost by waiting, and
+  otherwise stops. Housekeeping reports how many entries wait on such units and how old the oldest is.
+- A8. Build order: safe writes first, within one unit.
+- § Planning Continuity: readiness and next steps.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+You may write only under `review-probes/`: put small, focused probes there if a behaviour claim is cheaper to run than to
+trace, and keep a running copy of your findings in `review-probes/findings.md` so a stopped run still leaves them. Run no
+whole test suites.
+
+Return exactly this report shape, as your final message, with an `id` (R1, R2, ...) added to each finding:
+
+findings:
+  - id:
+    title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner (source-grounding § Runner) and any session files
+                #   you loaded
+
+Findings: <n> critical, <n> major, <n> minor
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
