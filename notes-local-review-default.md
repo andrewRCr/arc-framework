@@ -789,4 +789,25 @@ Hosted run `50933529788` ran Phases 1 to 5's files at `2afd699cfc`: 218 failing 
   clearer lookup refusal, or by a timeout on `main` where the case here reached its assertion.
 - The two macOS cases, in `candidate-lineage-settlement.e2e.test.ts`, passed in about 12 seconds each on a native Mac.
 
+### Code review (2026-12-21)
+
+One complete pass of the two allowed, at `2b5510c995`, before publication: headless Codex `gpt-6.3-astra` in a prepared
+review root. The saved plan put hosted Codex first; the review ran locally instead (the Owner, 9:10 pm CT), and the
+completed pass discharged the hosted slot.
+
+| Finding                                                                  | Grade | Action | Account                            |
+| ------------------------------------------------------------------------ | ----- | ------ | ---------------------------------- |
+| Removing the source setting mid-review blocks answering hosted findings  | major | defer  | `review-source-authority`,         |
+|                                                                          |       |        | inbound entry `a5a53f8e`           |
+| `review.standard_sources: ""` reads as off to some commands, not to      | minor | reject | invalid, and reported as such;     |
+| Errand status (the reviewer graded it major)                             |       |        | declined twice before              |
+
+- **Approved** (the Owner, 9:26 pm CT, "yes, agreed"): both actions, as disposition set
+  `sha256:d4274587b60ddcb777e777a291b43410bb789f15fb7c230f7be04632d5dbbfaa`. No fix, so the head did not move.
+- **The deferred finding reproduces.** With the source line dropped from "settles a verified member fix and scopes the
+  required local correction", the test fails here. It fails the same way at the merge base when the list is changed to
+  `[delegated-agent]`, so a changed list already did this; the new default adds a missing line as a second way in.
+- **Separation.** The brief named `AGENTS.md`, `DEV-RULES.PROJECT.md` and `DEV-RULES.ARC.md`, which the disclosure check
+  reads as the author steering the reviewer. The result was accepted as it stood (the Owner, 9:24 pm CT).
+
 ---
