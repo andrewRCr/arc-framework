@@ -245,3 +245,28 @@
   that status and a resumed session can show. The smaller fix for today's deferred ranges (`a035ee87`) settles the same
   rule and keeps an "awaiting review" line in the unit's notes until this lands; this work replaces that line.
 - _Captured during:_ `shared-inbox-model` draft design, while settling `a035ee87`.
+
+### `[ ]` **Let a person name exceptions inside a level, record approval as acceptance, and show each range's diff**
+
+- _Shapes:_ `§ Kinds of stop, § What a stop hands the Owner, and § The grant`
+- _Created:_ `2026-12-22`
+- _Id:_ `53c860eb`
+
+- _Observation:_ one level covers a whole unit, but a person batching several phases or a whole task list still wants
+  particular parts to stop: "run it all, but stop after 5.3, and before anything that touches stored formats". The draft
+  has one-off ranges, which widen a span, and nothing that narrows one at a named place. Approving a wide span also
+  usually means reading part of it, and the draft does not say what the approval records. And once each task is
+  committed, the person no longer sees the span by opening the checkout's uncommitted changes.
+- _Approach:_ three additions.
+    - **Exceptions.** Let the person name tasks, or areas of the change, where the run stops, when it starts or partway
+      through. This only tightens, which the draft already leaves free, and it is a request for one run, not the
+      configured protected-path list the draft rules out.
+    - **Approval is acceptance.** Record that the person accepted the span, never that they reviewed all of it. A record
+      of having read an exact revision stays the separate, opt-in one (`c2ed5f9f`).
+    - **The range at every stop.** Give the start and end commits, each task's commits, and a plain Git command that
+      shows the whole span as one diff. A person may set their own command, with placeholders for the two commits, the
+      way `ARC_EDITOR` overrides Git's editor. ARC prints the command and does not run it. Read the setting only from
+      the person's own configuration, never the repository's, since people paste what ARC prints. When a base merge
+      falls inside the span, a plain start-to-end diff also shows the base's changes, so say so and offer the tasks'
+      commits instead.
+- _Captured during:_ `shared-inbox-model` draft design, while settling `a035ee87`.
