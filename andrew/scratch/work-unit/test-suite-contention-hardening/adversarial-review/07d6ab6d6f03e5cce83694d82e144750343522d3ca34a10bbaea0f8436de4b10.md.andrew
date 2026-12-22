@@ -1,0 +1,55 @@
+You are performing one fresh adversarial-review fix check over a design amendment (A3) to a test-suite design unit's spec and task list.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt names them.
+
+Rubric (four axes; attack only what the folds changed, reading the whole artifacts for context):
+- closure: does each fix resolve its finding?
+- behavioral grounding: per .arc/system/methods/source-grounding.md at `fold` scope, probe-backed; every claim about what code does holds at the cited source.
+- propagation and completeness: source-grounding's propagation sweep; the changed statements agree with every section, task and criterion that cites or depends on them.
+- new failure: did a fix introduce a defect?
+Severity: critical / major / minor as .arc/system/methods/adversarial-review.md § Severity model defines. Advisor: none. Do the work yourself; don't delegate.
+
+Artifacts (paths relative to the clone root; read them directly before forming any finding):
+- Kept versions as fix-check round 1 reviewed them: review-inputs/round1/spec-test-suite-contention-hardening.md, review-inputs/round1/tasks-test-suite-contention-hardening.md and review-inputs/round1/notes-amendment-a3.md.
+- Settled versions after round 1's repairs: review-inputs/current/spec-test-suite-contention-hardening.md, review-inputs/current/tasks-test-suite-contention-hardening.md and review-inputs/current/notes-amendment-a3.md (the amendment's reasoning section for the unit's notes).
+- Upstream chain: review-inputs/spec-before-a3.md and review-inputs/tasks-before-a3.md (the records before A3), review-inputs/inbound-9c741a69.md (the finding set behind A3), review-inputs/pass1-report.md (pass 1, for context only), and .arc/system/workflows/arc/supplemental/amend-design.md (the amendment procedure and its log grammar).
+- Code the amendment names is at commit 30af9daa08 (another branch, reachable in this clone): `git show 30af9daa08:packages/arc-framework/__tests__/<path>`. This clone has no installed Vitest runner; for @vitest/runner 4.1.12 behavior use the earlier reports' citations and say so.
+
+Orientation (read directly): .arc/reference/agent-briefs/AGENT-BRIEF.ARC.md, .arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md.
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+Findings as reported: review-inputs/fixcheck1-report.md (fix-check round 1). Approved actions, by that report's order:
+1. Fallback setup can still inherit the cut case's PATH and working directory (major): fix. The first mechanism now covers every read and program launch in a case's setup or body that depends on a shared setting, a child's inherited environment and working directory included; 5.R.b's test covers a program the next case's setup launches.
+2. The dropped TEMP/TMPDIR stub can still land after its case ended (major): fix. The author's earlier grounding correction is reverted; the file stays a site, and § 15 now lists files rather than individual places.
+3. The cleanup rule leaves late allocations without a guaranteed owner (major): fix. The third mechanism adds that a resource arriving after its case's cleanup has run is removed by the code that created it; 5.R.d's test checks it; Errand's case bodies are covered by listing the file.
+4. The count has an unresolved-cause outcome but no missing-evidence outcome (major): fix. A platform whose shard records are missing or incomplete in a run is recorded as not counted, never as zero; only nightlies carrying the record stand beside the count; the notes' claim that 5.5.a cuts as many cases as a nightly is removed.
+5. The folded count loses its Windows and macOS boundary (major): fix. The count reads Windows and macOS only.
+6. Confirmed lifted-run contamination still has two routing instructions (major): fix. § 7's assertion outcome sends a failure traced to a cut case before it to this change (§ 15).
+7. A helper deadline does not establish that its command stopped (major): fix. A helper's limit is not counted because it fails its own case without cutting it; a program it started may still run on.
+Other approved change since the kept versions (Owner, with the dispositions): § 15's sites are cut back to a list of files; 5.R gains a first subtask, 5.R.a, that reads each named file at the merged head against the three mechanisms and lists every place one applies before anything changes; the former 5.R.a–c become 5.R.b–d and name listed places instead of individual sites. Goal 6, Success Criterion 10, the task list's A3 criterion, 5.R's Goal and the Stated limits line follow (files instead of sites; Windows and macOS; not-counted platforms).
+
+Authored partition: None. No authored partition applies to this call.
+Aggregate evidence: None. This is not an authored-partition aggregate call.
+Partition map: None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings: if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the artifact is correct, complete, or cleared. Include it only where the absence of a finding is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result. Do not decide loop state, continuation, or authorization.
+
+Scope: read anything; write only under review-probes/ (the report goes to review-probes/a3-fixcheck2-report.md, written early and kept current). Change no file under review, make no commits, run no arc commands that write. No test suites.
+
+Return exactly this report shape (per .arc/system/methods/source-grounding.md § Return schema): findings (title, severity, locus, evidence with paths and observations, rationale, and which axis fails), withstood, and a one-line verdict naming the scope and the runner (independent).
+
+For each finding, include source-grounded evidence. The primary will verify every finding against source before acting on it.
