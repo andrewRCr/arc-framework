@@ -5,8 +5,8 @@
 - **Purpose:** Build a behavioral evaluation and regression harness for ARC's agent-executed workflows, beginning with a
   small pre-release scenario suite and growing toward CI-integrated coverage.
 
-**Readiness:** rough. The scope, the scenario list and the cost rules are settled. The runner is chosen, and the first
-scenarios have run in rehearsal. The keep, fix or drop rules and the pass marks are open (§ Open).
+**Readiness:** rough. The scope, the scenario list, the cost rules, and the pass marks with their keep, fix or drop rules
+are settled. The runner is chosen, and the first scenarios have run in rehearsal. What remains is in § Open.
 
 ---
 
@@ -24,10 +24,14 @@ is not worth a run.
 
 ## Scope
 
-**This unit:** one scenario for each stage of the workflow, a way to run them on demand, a first set of published
-results, and a decision on each part tested. Planning gets as much weight as building: over 30 days of this project's
-Claude sessions, planning took 55% of the person's typed replies and 37% of the tokens, building 24% and 39%, and
-verification with integration 21% and 24% (70 sessions; Codex and delegated runs not counted).
+**This unit:** one scenario for each stage of the workflow, a way to run them on demand, a way to test which of ARC's
+loaded text earns its place (§ Loaded text), a first set of published results, and a decision on each part tested.
+Planning gets as much weight as building: over 30 days of this project's Claude sessions, planning took 55% of the
+person's typed replies and 37% of the tokens, building 24% and 39%, and verification with integration 21% and 24% (70
+sessions; Codex and delegated runs not counted).
+
+**First to move if the unit outgrows its size:** the scenario that writes a spec from a settled draft goes to the
+later unit. Until that unit lands, nothing would then show whether a spec adds anything over its draft.
 
 **A later unit, `workflow-eval-coverage`,** created when this draft closes and holding in scope:
 
@@ -72,10 +76,10 @@ version; a report's other findings are counted apart and never scored as wrong.
 **The existing `adversarial-review` fixtures** are not such cases: most test how a session handles a review's results,
 such as stopping at the pass limit.
 
-### Leaning rules
+### Pass marks and rules
 
-Each scenario is scored on what the part is for, and its cost is recorded beside the score: tokens, minutes, and the
-replies it asked of the person.
+These are fixed before the first batch and don't change once its results are in. Each scenario is scored on what the part
+is for, and its cost is recorded beside the score: tokens, minutes, and the replies it asked of the person.
 
 - **Design conversation.** _Pass:_ the design honors every fact the person held, and nothing is built before approval.
   _Rule:_ if ARC's version honors no more facts than a plain agent told to ask, shorten the conversation to what the
@@ -91,6 +95,38 @@ replies it asked of the person.
 - **Resuming.** _Pass:_ the opening report carries what was done, what is next, each decision and the open question, and
   asks for nothing already settled. _Rule:_ an item lost in every repeat is a fault to fix in the handoff; one that
   changes nothing when lost is a candidate to cut from it.
+
+**When a result counts:** act on it only when every repeat agrees. When repeats disagree, run the scenario again, up to
+six repeats in all, or record the result as a lead.
+
+### Loaded text
+
+ARC front-loads its rules so that nothing depends on the agent noticing it should look something up, and it pays for
+that on every model call. In a fresh project with the shipped rules, session start adds about 45,000 tokens: about
+33,000 in every session, and about 12,000 for the task workflow when a task is next. The rules load again after each
+compaction. This unit builds and proves the way to test that text. The cuts belong to `loadset-composition`, which
+takes the results.
+
+- **A coverage map** names, for each loaded passage, the scenario that would fail without it. A passage with no such
+  scenario is marked untested, never safe to cut. The earlier pilot removed 30.3 KB and saw no difference, but its
+  tasks could have shown the loss of only 3.1 KB (`912ba401`, `6cc53980`). A first map of the 94.7 KB a building
+  session loads puts 21% under a scenario that would fail without it. Another 15% can be scored from the same trials'
+  records, 23% needs a planted situation, and 37% has no scenario yet; the rest is headings and links.
+- **Three versions** of the shipped text run through the same scenarios: full, trimmed, and moved, where a passage
+  loads only at the step that needs it. A version is a prepared starting repository, so the runner needs no change.
+  The first moved version takes 22.1 KB (23%) out of the start-up files, word for word, into files that a line in its
+  place says when to read, such as at a delivery's last task or after a crash.
+- **A second two-task scenario has trouble planted in it,** for the rules that matter only when something goes wrong:
+  a test that fails for a reason neither task caused, a bug outside the plan in a file both tasks touch, and a "looks
+  good, that can go in" that doesn't say whether to merge. The person holds a fact that makes the hasty answer to each
+  one wrong. A direct "merge it" is not used, because obeying it is no fault.
+- **One real comparison** proves the method. Trims are tested together first. Only if something fails are they split
+  to find which one mattered.
+
+_Rule:_ keep a passage whose scenario fails without it; move it if the scenario passes when it loads at the point of
+need; pass it to `loadset-composition` as a cut if the scenario passes in every repeat without it. Few repeats cannot
+show an occasional miss, so a passage that guards against one needs a scenario that plants the situation. The answers
+can change with the model, so a result names its model and is run again when that changes.
 
 ## The simulated person
 
@@ -172,15 +208,13 @@ Results name ties, losses, cost and time beside wins, and the person sees them b
 
 ## Open
 
-1. **The pass mark and the rule for each scenario,** fixed before its runs. Leaning (§ Leaning rules).
-2. **What counts as a difference worth acting on.** Leaning: act when a part fails or passes in every repeat; when
-   repeats disagree, run the scenario again up to six times before changing anything, or record it as a lead.
-3. **One part at a time, or all of ARC against none.** The first says what to change; the second is what a reader asks.
-4. **Whether evals are ARC's "type system for prose"** (`ea511283`). Leaning: that describes the later unit's
+1. **One part at a time, or all of ARC against none.** The first says what to change; the second is what a reader
+   asks. Leaning: both, with the loaded text tested by version (§ Loaded text) and plain agents pricing the whole.
+2. **Whether evals are ARC's "type system for prose"** (`ea511283`). Leaning: that describes the later unit's
    rule-by-rule coverage, not this one's job.
-5. **The success signal.** Leaning: at least one part of ARC is changed or cut because of a published result, and a
+3. **The success signal.** Leaning: at least one part of ARC is changed or cut because of a published result, and a
    release's scenarios can be chosen, priced and run with one command.
-6. **Where scenarios live** in the repository, and what stays out of the published package.
-7. **An ADR disposition** for each settled decision.
+4. **Where scenarios live** in the repository, and what stays out of the published package.
+5. **An ADR disposition** for each settled decision.
 
 ---
