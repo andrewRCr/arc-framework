@@ -275,6 +275,9 @@ checks:
     gate: commit
     reads_index: true
     inputs:
+      # The recorded hashes, and the customizable copies they are compared with.
+      - .arc/system/**
+      - .arc/reference/**
       - packages/arc-framework/arc/**
       - packages/arc-framework/init-recipe.json
       - packages/arc-framework/src/**
