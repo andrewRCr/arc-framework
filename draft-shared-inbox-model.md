@@ -108,9 +108,9 @@ The store cutover and later units delivered much of the July design and removed 
   decision), and the queue (soon). A `_Hold:_` flag already stored, or written later by an older build, reads as not
   decided yet. The first triage after this lands asks about the entries that carry one as a single group and moves none
   of them by itself. Queued entries and `_Remind:_` work as they do today.
-- **A wait names what it waits for,** as a design unit, an Errand or an entry in backticks, or a date. Every name in
-  backticks on the line counts, and the rest of the line is for people. Each is open, over or unknown:
-    - A design unit or an Errand is over once nothing open has that name.
+- **A wait names what it waits for,** as a design unit, a cohort, an Errand or an entry in backticks, or a date. Every
+  name in backticks on the line counts, and the rest of the line is for people. Each is open, over or unknown:
+    - A design unit, a cohort or an Errand is over once nothing open has that name.
     - An entry is open while it is in the project inbox or the reader's own personal inbox, or an open Errand has it.
       Otherwise it is unknown until a review settles it, since it may still be open in a design unit's list.
     - A date is over once it has passed.
@@ -396,31 +396,31 @@ at the operation that fires it (`strategy-knowledge-evolution.md` Principles 1 a
 
 `DEV-RULES.PROJECT` § Cost at scale bars added work that grows with history from session start and `arc inbox`.
 
-| Where                                              | Added work                                    | Grows with                | Bound                                         |
-| -------------------------------------------------- | --------------------------------------------- | ------------------------- | --------------------------------------------- |
-| Session start, `arc inbox`, sync and every refresh | Receipts of the added moves                   | Moves in the last 30 days | Each move deletes older ones                  |
-| `arc inbox project`                                | One lookup of the names that waits hold       | Work now open             | Only when an entry waits; skips finished work |
-| The queue's next offer, at session start too       | The same lookup, for queued entries that wait | Work now open             | Only until it finds one that is ready         |
-| The triage read                                    | The queue and running Errands                 | Work now open             | Only when asked for                           |
-| A queue or entry write                             | One version check                             | —                         | Three attempts                                |
-| Finding a removal                                  | One search of the store's history             | Every write ever made     | On request, and once a housekeeping           |
-| The 30-day count                                   | One read of the list as it stood then         | Writes in those 30 days   | Once a housekeeping                           |
+| Where                                                                | Added work                                    | Grows with                | Bound                                         |
+| -------------------------------------------------------------------- | --------------------------------------------- | ------------------------- | --------------------------------------------- |
+| Session start, `arc inbox`, sync and every refresh                   | Receipts of the added moves                   | Moves in the last 30 days | Each move deletes older ones                  |
+| `arc inbox project`                                                  | One lookup of the names that waits hold       | Work now open             | Only when an entry waits; skips finished work |
+| The queue's next offer, when a session start or a close asks for one | The same lookup, for queued entries that wait | Work now open             | Only until it finds one that is ready         |
+| The triage read                                                      | The queue and running Errands                 | Work now open             | Only when asked for                           |
+| A queue or entry write                                               | One version check                             | —                         | Three attempts                                |
+| Finding a removal                                                    | One search of the store's history             | Every write ever made     | On request, and once a housekeeping           |
+| The 30-day count                                                     | One read of the list as it stood then         | Writes in those 30 days   | Once a housekeeping                           |
 
 **Receipts need a bound.** `markSurvivors` reads every receipt when it lists an inbox, `readProjectionInventory` lists
-both groups that hold them on a refresh, and a sync that finds both sides changed
-compares them all (`reconcileSyncRecords`). `listCapturedRecords` reads every record's
-content before it filters, so a narrower listing would not help. There were 956 after 22 days, which is cheap now: a
-listing that reads none took as long, and ADR-049's limit is 1 s. But sending each entry through the project inbox adds
-about two receipts per entry, roughly 12,000 a year at the measured rate.
+both groups that hold them on a refresh, and a sync that finds both sides changed compares them all
+(`reconcileSyncRecords`). `listCapturedRecords` reads every record's content before it filters, so a narrower listing
+would not help. There were 956 after 22 days, which is cheap now: a listing that reads none took as long, and ADR-049's
+limit is 1 s. But sending each entry through the project inbox adds about two receipts per entry, roughly 12,000 a year
+at the measured rate.
 
 Each move therefore also deletes, in the same write, the old receipts in every inbox group it writes to.
 `prepareEntryMove` already reads them all, and the verbs that write a receipt may also remove one
-(`checkRefWriterRules`). A throwaway test between two synced clones confirmed both, and the deletions merged cleanly. A
-receipt is old after 30 days, unless something open still depends on it: an entry still in the inbox it left, which the
-receipt marks as moved (`markSurvivors`), or an open Errand that would return its entry by it (`prepareReturnEntry`).
-Only a move adds a receipt, so the set is bounded by the moves of the 30 days before the latest one and by open work.
-What is lost: when more than 30 days pass between a move and the sync that shows it to another clone, an entry edited
-there can come back unmarked and be triaged twice.
+(`checkRefWriterRules`). In a throwaway test between two synced clones, an ordinary move deleted old receipts and the
+deletions merged cleanly. A receipt is old after 30 days, unless something open still depends on it: an entry still in
+the inbox it left, which the receipt marks as moved (`markSurvivors`), or an open Errand that would return its entry by
+it (`prepareReturnEntry`). Only a move adds a receipt, so the set is bounded by the moves of the 30 days before the
+latest one and by open work. What is lost: when more than 30 days pass between a move and the sync that shows it to
+another clone, an entry edited there can come back unmarked and be triaged twice.
 
 **Waits need a lookup that skips finished work.** Both ways to ask today read the archive: `selectLiveListingTips`
 includes it in a listing, even one that asks for open work only, and `selectLookupTips` includes it in a lookup by
@@ -483,7 +483,8 @@ item 7; within one clone a whole-queue set now refuses.
 2. A triage of a mixed batch stops once, for only the entries that need a decision, and moves the rest.
 3. After a month of ordinary housekeeping, no project entry is more than 30 days overdue for review.
 4. Within one clone and its worktrees, a drain, captures and Errand starts run at the same time with nothing lost or
-   duplicated. Once every live checkout has merged this, the habit of pausing Errands during a drain is dropped.
+   duplicated, outside the limits stated for partial protection. Once every live checkout has merged this, the habit
+   of pausing Errands during a drain is dropped.
 5. The working-memory rule that says how to move and label an entry by hand is deleted.
 
 ## Test: three people
