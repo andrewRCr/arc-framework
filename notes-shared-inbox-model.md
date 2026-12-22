@@ -182,7 +182,7 @@ The draft states each rule and its reason. The specification settles these cases
   and what the earlier session then finds. What promotion to a design unit does with a marked entry. An Errand opened
   before this lands has a checkout marker and no mark.
 - **A start from an offer.** How `arc errand next` and the session agenda pass on the version they offered, and how
-  that differs from a person naming an entry. 
+  that differs from a person naming an entry.
 - **Triage.** Where the target's scope window is read from just before a move. Which commands set labels, waits and
   dates and split an entry, alone or in a set.
 - **Past removals.** One search serves a whole triage or review batch. An ID is unique only within one list, so a match
