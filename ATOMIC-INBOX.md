@@ -3459,3 +3459,32 @@
 - _Observation:_ ARC requires a recommendation on every advisory fork and review decision (`DEV-RULES.ARC` § Recommend on advisory forks), but nothing asks for a closing question that one "yes" can answer. A session then asks for each decision separately, and the person answers several times where once would do.
 - _Approach:_ extend `DEV-RULES.ARC` § Recommend on advisory forks, in the package source and its synced copy: an ask that carries recommendations ends with one question whose "yes" accepts every one of them, naming each thing it approves. § A stop with one answer and the merge invariant keep their own stops. The review report's closing question is a separate change in `response-report.ts` and `disposition-report`, which waits for `review-orchestration-right-sizing`.
 - _Captured during:_ `autonomy-levels` draft design, at the cohort re-cut; the first half of `interlock-release-refinement`'s inbound entry `18b2d70b`.
+
+### `[ ]` **Keep sequential landing review current through preparation and no-effect recovery**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `2c8605f8`
+
+- _Observation:_ With Member 2 review discharged and PR #619 checks green, sequential `delivery land prepare`
+  reserved operation `0a7928e6-a935-4782-93f4-06cb48338c2f`, but `delivery land apply` refused at
+  `readiness-revalidation / before-lock-release / review-readiness-refused / review-unsettled`. The exact-target
+  review status said the public delivery continuation was not current: preparation's own reservation had advanced
+  Delivery State beyond that continuation. No lock was released and no merge occurred. `delivery reconcile` proved
+  no effect and cleared the reservation, but advanced the state again; work-unit review remained settled while
+  exact-target status remained blocked. An unchanged `npx arc attest evidence-applicability --json` renewed the
+  continuation without repeating verification or review, but the refusal did not offer that typed remedy.
+
+- _Approach:_ Make sequential prepare-to-apply readiness evaluate the exact operation against a bounded
+  pre-reservation review projection, as native preparation already does, without relaxing state, PR, head, check,
+  or review guards. Cover both a successful sequential prepare-to-apply path and stale or mismatched refusals. On
+  no-effect recovery, surface a typed unchanged-Candidate continuation renewal or explicit Owner-directed escape
+  hatch, rather than stranding a routine retry or demanding new gates when the subject and members did not change.
+
+- _Scope:_ Genuine unlinked sequential delivery and its no-effect recovery. This is separate from the registered
+  native-route guard above; it does not bypass independent verification, review, or merge authority.
+
+- _Files:_ `packages/arc-framework/src/scripts/review-gate/status-composition.ts`,
+  `packages/arc-framework/src/handlers/delivery-execution.ts`, `packages/arc-framework/src/lib/delivery/landing.ts`,
+  and delivery landing/status integration tests; the typed recovery workflow only if needed.
+
+- _Captured during:_ `evidence-applicability` Member 2 landing dogfooding, 2026-09-14.
