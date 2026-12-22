@@ -34,8 +34,8 @@
 
 - **Named lists.** A queue member may carry a list name the person chooses, such as `judgment` or `routine`; without
   one the queue works as it does today. `arc errand next` takes a list name and offers the first member of that list
-  that can start, skipping one already started, as `selectQueueExecutionOffer` does, one still waiting on something
-  named, or one that needs a decision first.
+  that can start, skipping one already started, as `selectQueueExecutionOffer` does, or one that is not ready, by the
+  reading of waits and kinds that `shared-inbox-model` settles.
 - **Why a list and not a label on the entry.** A list serves both sorting by kind of work and running several sessions
   at once. A label would serve only the first, since two sessions can do the same kind of work. ARC records the name
   and never chooses a model.
