@@ -11,12 +11,12 @@
 - **Design:** `spec-ci-cross-platform-hardening.md`
 - **Task List:** `tasks-ci-cross-platform-hardening.md`
 
-- **Current Workflow:** `process-task-loop`
+- **Current Workflow:** `prepare-work-unit`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Start Task 1.1 — Write the shard record from the test runner
+- **Next Action:** Run or resume the typed pre-publication review procedure.
 
 - **State at Handoff:** `a9ece0c52fa7c58c0fb7f380bc7e5566502d0ff9`
 - **Commit at Handoff:** `a0b00e0cd52fcc6d8db31fc16a96d522c9eb2b0c`
