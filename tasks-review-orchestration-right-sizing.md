@@ -787,6 +787,7 @@ with the CLI carrying every step between asks.
 - _Goal:_ A lane ends by itself when a complete pass has no critical or major code finding and its fixes' reads are
   clean; at the last allowed pass the ask offers only what can run and count; the Owner sees one counter; and one
   cause drawing findings in three consecutive looks stops.
+    - _Amended in:_ 5.R2 (A6)
 
     - `[x]` **5.4.a The bar and the ceiling**
         - The bar is the code pass's critical and major findings as verified at source, on the latest credited complete
@@ -821,8 +822,8 @@ with the CLI carrying every step between asks.
   status read it, and a stack member keeps today's cancel. Attest, prepare, resume and reduce refuse a marked look and
   name the cancel to finish; cancel reports its outcome and the source release apart (`finish-cancel` when the release
   is left). The approval admits one replacement on the terms `conditional-retry-contract.ts` compares; once that is
-  cancelled too, `arc review respond` with `conditionalNextPassAuthorization.renewCancelled: true` records a renewal
-  with its own key, and both refusals name it. After a hosted terminal failure, status offers the accepted stop
+  cancelled too, both refusals name an Owner-accepted stop at that head, or a new head where a fresh approval has its
+  own key, and nothing renews the spent approval. After a hosted terminal failure, status offers the accepted stop
   (`stopRemedy`) beside the new-head remedy, with a held pass by its key (`notes-review-orchestration-right-sizing.md`
   § Task 5.5 as built).
 
@@ -836,6 +837,12 @@ with the CLI carrying every step between asks.
   outcome reads as cancelled on a singleton and an Errand, switches source and takes the stop, and running the cancel
   again leaves the stored ending as it was; an ending with a recorded receipt ends as attested, ahead of the mark; an
   unmarked receiptless failure still blocks another source and a stop at that head.
+
+### `[ ]` **5.R2 A fix's read that does not draw a cause leaves its streak standing — D2.7**
+
+- _Goal:_ A cause's looks are counted across approved fixes (A6): a fix's read that does not draw the cause leaves its
+  streak standing and only a complete pass without it ends the streak, so a cause drawn at three complete passes with
+  clean fix reads between them stops at the third.
 
 ## **Phase 6:** The landing carried by the CLI
 
