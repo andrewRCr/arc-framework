@@ -942,3 +942,20 @@
   the record names.
 
 - _Captured during:_ `cutover-flip`'s close (Owner, 2026-11-30).
+
+### `[ ]` **Audit a store sync's blocked branch leg as refused**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `244bbca9`
+
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
+
+- _Observation:_ `storeCellName` (`handlers/sync.ts`) names a blocked branch leg `state+blocked-<reason>`, but
+  `writeSyncAuditEntry` (`handlers/sync-audit.ts`) matches only the unprefixed names in `REFUSED_SYNC_CELLS`, so the
+  audit records the run as `proceeded` with a null refusal code. ADR-017 maps `blocked-*` cells to code 14.
+
+- _Approach:_ classify a `state+blocked-*` cell as refused (strip or match the `state+` prefix), with a test for each
+  blocked reason.
+
+- _Captured during:_ the closing read of `cutover-documentation` (Owner-approved capture, 2026-12-01).
