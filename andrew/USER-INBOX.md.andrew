@@ -1024,26 +1024,6 @@
   it a work unit. Until it runs, an import cycle can pass every gate, as today.
 - _Captured during:_ `ci-cross-platform-hardening` draft-design, 2026-12-09.
 
-### `[ ]` **Decide how `arc-config.yml` reads a double-quoted Windows path**
-- _Hold:_ `true`
-- _Created:_ `2026-12-15`
-- _Id:_ `574bc228`
-- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
-  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
-
-- _Observation:_ `parseArcConfig` (`src/lib/config/index.ts`) strips a value's surrounding quotes the way the shell's
-  `sed` does and unescapes nothing, so a hand-written `storage.backing_repository: "C:\\Users\\…"`, valid YAML for
-  `C:\Users\…`, reads back with doubled backslashes. Windows collapses repeated separators, so the path may still
-  resolve; whether Git and the store then reach the intended repository is this capture's first question. ARC's own
-  writer, `writeBackingRepository` (`src/lib/config/status-reader.ts`), writes the value single-quoted and round-trips.
-  Found when `store-ref-follow-copy-handoff.test.ts` failed at nightly run `48270535003` (2026-12-09): its fixture writes
-  the pointer as `JSON.stringify(path)`. That fixture failure is `ci-cross-platform-hardening`'s (its draft, S4), so no
-  test waits on this capture.
-- _Approach:_ first check on Windows what the doubled path reaches. Then decide whether the reader unescapes a
-  double-quoted value as YAML does, refuses one with a backslash escape and names the single-quoted form, or keeps the
-  shell's reading and documents it; the shell-side readers that `parseArcConfig` mirrors move with it.
-- _Captured during:_ `ci-cross-platform-hardening` draft-design, 2026-12-09.
-
 ### `[ ]` **Give arc-framework its own chunk guard for chunked reviews**
 - _Hold:_ `true`
 - _Created:_ `2026-12-15`
