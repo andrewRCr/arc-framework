@@ -3768,19 +3768,6 @@
 - _Files:_ `packages/arc-framework/__tests__/integration/harness-hooks/codex-cli.test.ts`
 - _Captured during:_ PreCompact timeout verification in #1508.
 
-### `[ ]` **Publish check-runner interruption observations atomically**
-- _Shapes:_ `` `packages/arc-framework/__tests__/e2e/check-runner-interruption.e2e.test.ts`, `packages/arc-framework/__tests__/fixtures/checks/runner-cli.ts` ``
-- _Hold:_ `true`
-- _Created:_ `2026-12-15`
-- _Id:_ `cd5aa96d`
-- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
-  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
-
-- _Observation:_ Linux E2E job `149484989726` in run `48639192391` failed at `check-runner-interruption.e2e.test.ts:147` before sending its first interrupt. `JSON.parse` received empty data for the `preparing` observation. The test adapter writes the observation in place and `waitForRunnerObservation` returns as soon as the file can be read, so a read can race the write. All four cases passed in a focused rerun on the same head, arc-offload run `107edf9980654d39941f4c6d9256e3fa`.
-- _Approach:_ Verify the observation-file race and publish complete JSON in one step, for example by renaming a temporary sibling. Preserve the interrupt ordering and test a reader arriving while the observation is being written.
-- _Files:_ `packages/arc-framework/__tests__/e2e/check-runner-interruption.e2e.test.ts`, `packages/arc-framework/__tests__/fixtures/checks/runner-cli.ts`
-- _Captured during:_ Required CI for the agenda integration-boundary change (#1509).
-
 ### `[ ]` **Have the portability verdict check a new test file's failures against main's known failure text**
 - _Hold:_ `true`
 - _Created:_ `2026-12-15`
