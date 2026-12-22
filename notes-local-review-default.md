@@ -26,6 +26,8 @@
     - [The verification walk (2026-12-21)](#the-verification-walk-2026-12-21)
     - [Criteria report (2026-12-21)](#criteria-report-2026-12-21)
     - [Independent criteria pass (2026-12-21)](#independent-criteria-pass-2026-12-21)
+    - [Windows and macOS (2026-12-21)](#windows-and-macos-2026-12-21)
+    - [Code review (2026-12-21)](#code-review-2026-12-21)
 
 ## Design review
 
