@@ -55,13 +55,12 @@
   hosted-plus-local pre-PR case, not only hosted-only configurations.
 
 ### `[ ]` **Let a hosted review source go on a cooldown that expires on its own**
-- _Shapes:_ `§ Operator Selection Override and § Provider-owned Capabilities: source eligibility, which a cooldown`
+
+- _Shapes:_ `§ Operator Selection Override and § Provider-owned Capabilities: source eligibility, which a cooldown joins as one more reason a source is ineligible.`
 - _Created:_ `2026-10-09`
 - _Id:_ `612fc459`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-09).
-
-  joins as one more reason a source is ineligible.
 
 - _Observation:_ to stop CodeRabbit from being used during a rate-limit hold, the Owner currently has to remember to
   skip it or force another source on every review call. The alternative, reordering the configured source array,
@@ -114,13 +113,12 @@
   CodeRabbit pass ran during the Owner's rate-limit hold, 2026-10-05.
 
 ### `[ ]` **Stop CodeRabbit's next format change from failing a whole hosted review**
-- _Shapes:_ `§ Provider-owned Capabilities: what a provider's unclassified result does to the pass and to fallback;`
+
+- _Shapes:_ `` § Provider-owned Capabilities: what a provider's unclassified result does to the pass and to fallback; the capture names `review-adapter-extensibility` as the other candidate home. ``
 - _Created:_ `2026-10-09`
 - _Id:_ `1fb78f92`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-09).
-
-  the capture names `review-adapter-extensibility` as the other candidate home.
 
 - _Observation:_ a CodeRabbit review body the parser cannot classify ends the whole pass as `terminal-failure / stop`
   (`scripts/review-gate/hosted/coderabbit.ts`, the `parseCodeRabbitReviewBody` and dedup arms), so one format change
@@ -175,13 +173,12 @@
 - _Captured during:_ that Errand, 2026-10-07.
 
 ### `[ ]` **Count CodeRabbit's icon-badge migration as evidence for a recoverable provider-format failure**
-- _Shapes:_ `` the routed entry on a provider format change ending the whole pass as `terminal-failure / stop` — its ``
+
+- _Shapes:_ `` the routed entry on a provider format change ending the whole pass as `terminal-failure / stop` — its recoverable-outcome, fallback-integrity, and structured-surface items. ``
 - _Created:_ `2026-10-24`
 - _Id:_ `7ae2dd86`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-24).
-
-  recoverable-outcome, fallback-integrity, and structured-surface items.
 
 - _Observation:_ a sixth parser fix since 2026-09-28. CodeRabbit moved its inline severity badge from a color emoji to
   an SVG icon image between PR #1105 (2026-10-23T21:53Z) and PR #1112 (2026-10-24T02:35Z), and every CodeRabbit pass
@@ -258,14 +255,12 @@
   Owner rejected both offered frontline scopes.
 
 ### `[ ]` **Confirm before a whole-change review of a change past the chunking thresholds**
-- _Shapes:_ `§ Operator Selection Override (D1.5) — where an Owner's source selection binds, so a later call`
+
+- _Shapes:_ `§ Operator Selection Override (D1.5) — where an Owner's source selection binds, so a later call cannot fall to the default — and the held entry "Give an oversized frontline target a typed route instead of operator reasoning", which this extends to the standard lane as a confirmation rather than a refusal.`
 - _Created:_ `2026-10-11`
 - _Id:_ `8d459e4c`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: TBD`), housekeep drain (2026-10-11).
-
-  cannot fall to the default — and the held entry "Give an oversized frontline target a typed route instead of
-  operator reasoning", which this extends to the standard lane as a confirmation rather than a refusal.
 
 - _Observation:_ `arc review chunking resolve` is read-only by design, and no command that admits a review consults
   it. `frontline resolve` has no chunking check. `review resolve` takes the caller's `scopeSelection` and treats a
@@ -374,13 +369,12 @@
 - _Captured during:_ `review-coverage-cadence` create-spec, second adversarial pass, fix-check round 4 (2026-10-17).
 
 ### `[ ]` **Let an Owner revise an approved disposition after its fix commits move the head**
-- _Shapes:_ `the "Make an Owner-accepted review terminus bind thereafter" item — its sharp form, a decision destroyed by`
+
+- _Shapes:_ `the "Make an Owner-accepted review terminus bind thereafter" item — its sharp form, a decision destroyed by the fix it authorized, has this sibling: a decision the Owner changes mid-fix cannot be recorded at all.`
 - _Created:_ `2026-10-30`
 - _Id:_ `24b54b61`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-30).
-
-  the fix it authorized, has this sibling: a decision the Owner changes mid-fix cannot be recorded at all.
 
 - _Observation:_ during `storage-ref-backend`'s pass 8 fix round (2026-10-29), the Owner changed one finding's
   approved action after fixes had begun: AGG-20 was approved as a fix adding supersession lines to the shipped
@@ -398,14 +392,12 @@
 - _Captured during:_ `storage-ref-backend` pre-publication review, pass 8 and its fix checks, 2026-10-29.
 
 ### `[ ]` **Let a successor disposition set correct a host reply its predecessor already settled**
-- _Shapes:_ `"Let an Owner revise an approved disposition after its fix commits move the head" — its host-side`
+
+- _Shapes:_ `"Let an Owner revise an approved disposition after its fix commits move the head" — its host-side sibling: the record-side supersession succeeds, but the predecessor's posted reply and resolved thread cannot be corrected through settlement.`
 - _Created:_ `2026-10-31`
 - _Id:_ `68d64788`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-31).
-
-  sibling: the record-side supersession succeeds, but the predecessor's posted reply and resolved thread cannot be
-  corrected through settlement.
 
 - _Observation:_ in `store-operation-git-access`'s hosted review of PR #1213 (2026-10-31), a cohort-note finding was
   approved as a rejection, its before-fix settlement posted the reject reply, and CodeRabbit then resolved the thread.
@@ -423,15 +415,13 @@
 - _Captured during:_ `store-operation-git-access` integration, hosted review response round, 2026-10-31.
 
 ### `[ ]` **Let an unacknowledged hosted review request be withdrawn or superseded**
-- _Shapes:_ `"Make an Owner-accepted review terminus bind thereafter, across every lane and every later subject"; decide`
+
+- _Shapes:_ `"Make an Owner-accepted review terminus bind thereafter, across every lane and every later subject"; decide with its local counterpart, "Let a prepared, unlaunched local review be withdrawn or superseded".`
 - _WU_Target:_ `review-source-authority`
 - _Created:_ `2026-11-10`
 - _Id:_ `5d4e2910`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-10).
-
-  with its local counterpart, "Let a prepared, unlaunched local review be withdrawn or superseded".
-
 
 - _Observation:_ once `arc review hosted request -` posts a request, nothing ends it if the provider never answers. `arc
   review hosted` has only request, await, settle and dismiss. `await` reaches `pending / inspect-or-extend` and retains
@@ -486,14 +476,13 @@
 - _Captured during:_ the `frontline-clean-coverage` Errand (#1272), 2026-11-04 (Owner-approved capture).
 
 ### `[ ]` **Record a failed provider-executable probe as not started, so a plain rerun clears it**
-- _Shapes:_ `§ Provider-owned Capabilities, beside the buffered "Stop CodeRabbit's next format change from failing a`
+
+- _Shapes:_ `§ Provider-owned Capabilities, beside the buffered "Stop CodeRabbit's next format change from failing a whole hosted review": what a provider's unlaunched failure does to the pass and to its retry.`
 - _Created:_ `2026-11-16`
 - _Id:_ `61ca6487`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-16), split from "Stop a sandboxed first
   frontline run from becoming a durable failure", whose file-argument half stays an Errand.
-
-  whole hosted review": what a provider's unlaunched failure does to the pass and to its retry.
 
 - _Observation:_ in a sandboxed run, CodeRabbit's executable probe (`coderabbit --version`) fails writing its log
   under its home folder, and the frontline run is stored as `unexpected-adapter-failure`. Since the 11-12 host rule
