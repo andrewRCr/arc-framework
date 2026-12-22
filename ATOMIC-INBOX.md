@@ -134,3 +134,50 @@
   skip readers the storage cutover deletes. Consider whether file-content reads should preserve output by default.
 
 - _Captured during:_ the merge final-newline Errand, 2026-10-23.
+
+### `[ ]` **Profile verified-fix response CPU time on large Candidates**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `7a115f64`
+
+- _Hold rationale:_ until `cutover-flip` lands. Its reader migration retires the Git-history part of this
+  cost and leaves the generic prefix revalidation, so profiling before it would measure code about to change.
+
+- _Observation:_ On 2026-10-27, `npx arc review respond -` performing the approved storage fix response took
+  96.4 seconds locally after the full gate passed. A process sample showed 89 CPU seconds over 88 elapsed seconds
+  (roughly one WSL core). The resulting Candidate record was 6.3 MiB; its contribution to the cost is unproven.
+
+- _Scope:_ Profile this transition at a comparable Candidate size and history depth; identify the dominant parse,
+  validation, copying or graph work before proposing optimization. Route any design change separately.
+
+- _Evidence:_ Source head `bf23c43a561df34c91723dbd397863f4491409e2`; successful response, on this machine, at
+  `~/dev/agents/arc-framework/runs/shared/storage-ref-backend/verification/prepublication/standard-pass-6/respond-verified-fix-result.json`.
+  File birth/last-write timestamps span 15:15:43.544–15:17:19.941 UTC. Result: `candidate-advanced / continue-review`.
+
+- _Second observation:_ during the storage fix checks, native response, lane-read and prepublication calls
+  repeatedly took approximately minutes with an 8.5 MiB Candidate record, while schema calls and private carrier
+  checks were quick. A read-only scout found cumulative transition-prefix schema validation and a full pinned Git
+  subject collection for every prefix in `respond-composition.ts:556-563,740-751`, plus repeated Candidate parsing
+  in lane/currentness readers and supersession-history scans. These are proven repeated operations, not a
+  measured cause of the delay. The next approved storage repair again took minutes for native response and
+  re-entry; its Candidate commit `400e4bd3d8cc737c4a5fdb91f2224b25bcc1c7bc` holds a 9.2 MiB record.
+
+- _Approach:_ measure schema/digest work, prefix projections, blob reads/hashes and ancestry scans independently
+  on a representative large Candidate. Evaluate per-invocation reuse with explicit record-version and endpoint
+  keys; preserve every currentness/authority check. Separate Git-history costs the storage reader migration
+  retires from generic prefix revalidation that remains. No supported public reuse flag was found.
+
+- _Files:_ review runtime response/lane/prepublication composition; `candidate-attestation.ts`,
+  `git-candidate-effective-target.ts`, `git-candidate-subject.ts` and `candidate-record-store.ts`. Exact source
+  loci are in `standard-pass-7-fix-check-4/review-command-cost-source-scout.json` under `storage-ref-backend`'s
+  private verification directory.
+
+- _Captured during:_ storage-ref-backend deferred fix checks, at the Owner's performance question. Merged at
+  the 2026-10-28 housekeep drain with the `§ Work Unit` capture "Measure and bound repeated Candidate validation
+  and subject collection in native review" (storage-ref-backend unattended fix checks, 2026-10-27).
+
+- _Third observation — 2026-11-16:_ `projection-worktrees`' Candidate record reached about 1.3 MiB over three standard
+  passes and the prepublication applicability resolutions. Every transition carries the full subject listing (each
+  reviewable path with its digest), and an applicability transition carries both its prior and current target's, so
+  the record grows by whole subjects. Each commit staging it drew the pre-commit gate's large-file warning. The commit
+  warning ends with the flip; the per-transition growth does not.
