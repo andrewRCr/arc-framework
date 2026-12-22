@@ -2588,7 +2588,13 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
       accepted stop at that head or a new head, and a test takes each). Task 5.2 is rebased over both, its one
       conflict resolved, with typecheck, lint and 166 focused files passing.
     - The subtask snapshots do not pass the tiers alone (the closure and correction-path repairs came after them), so
-      5.2 lands as one commit.
+      5.2 lands as one commit, rebased over Task 5.5's renewal removal (one conflict, where 5.2 had moved the request
+      schema that held it).
+    - 5.2.c's reasons that already raised an ask keep their tests: growth past approval in `singleton-review-closure`'s
+      growth-removal cases and `errand-review-closure`'s "performs the wider Errand successor"; an unresolved finding
+      in "closes two disjoint repair reads"; ambiguous hosted delivery in `review-hosted-admission`'s await-only retry
+      and `review-fix-reader`'s held Errand completion; nothing else raising one in "closes at the ceiling after a major
+      criteria gap" beside the new replacement cases.
 - **Two questions for the Owner, held at 5.5's commit (2026-12-22, 2:10 am CT).** Both enter `amend-design`'s gate.
   Answered 7:38 am CT ("yes, agreed as recommended"): the renewal goes, and both refusals after the second cancel name
   an Owner-accepted stop at that head or a new head, where a fresh approval has its own key (gate step 1: Task 5.5's
