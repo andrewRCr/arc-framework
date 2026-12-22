@@ -3,14 +3,13 @@
 ## Inbound
 
 ### `[ ]` **Fold Owner direction and the cost of repeated CI runs into merge-queue landing's design**
-- _Shapes:_ `its Planning Seed entry "Land through a configured merge queue": which checks run on the merge group and`
+
+- _Shapes:_ `its Planning Seed entry "Land through a configured merge queue": which checks run on the merge group and which on the head, and whether a green result carries across heads.`
 - _Created:_ `2026-10-09`
 - _Id:_ `b6d5ba10`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-09). Re-grounded there: the capture's fixed-capacity
   premise went with the self-hosted runners.
-
-  which on the head, and whether a green result carries across heads.
 
 - _Owner direction (2026-10-05):_ ARC should align with merge queues and compose with them without friction, as the
   industry's answer to integration churn. The work comes after the storage cutover. The draft's "not urgent" reads
