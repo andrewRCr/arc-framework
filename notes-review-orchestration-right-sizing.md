@@ -2558,6 +2558,19 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
 - **Task 5.3 is built in four parts.** Promoting an Errand whose pull request is open or awaiting its merge (5.3.c's
   pull-request bullets) shares no file with Task 5.1 and builds beside it. The rest follow 5.1 in turn: 5.3.b, 5.3.a, then
   5.3.c's review side: whose looks count after a promotion, growth after a fix is recorded, and fixes not yet made.
+- **Two questions for the Owner, held at 5.5's commit (2026-12-22, 2:10 am CT).** Both enter `amend-design`'s gate.
+    - The renewal (I9). The entry re-check's disposition said no stored field beyond D1.16's table, and classed I9
+      unusual; but a new approval needs a new decision key, and the key comes from content without time, so any fresh
+      key needs a stored member. 5.5 adds `precondition.renewal` to an approved-fix decision (gate step 3: D1.16's
+      table gains a row). The smaller fix the findings rule gives an unusual case stores nothing: after both cancels,
+      the refusal names the accepted stop at that head, or a new head, where a new approval has its own key. 5.5 and
+      5.R stay open and uncommitted until the answer; `main`'s build reads beside the renewed decision as beside the
+      other new choices.
+    - Fix reads in the recurrence count. D2.7 counts "three consecutive looks", a look includes a fix's read, and as
+      built a clean fix read ends a cause's streak; so pass, fix, clean read, pass, repeated, never stops, though D2.7
+      says approving a repair does not restart the count and fix reads are bounded by the stop. Leaving a streak
+      standing across a fix read that does not draw the cause, and ending it only on a complete pass without it, stops
+      the third such pass. Either answer keeps `recurrenceStops`' shape, so 5.2 builds meanwhile.
 - **Task 5.5 as built (2026-12-22).** The mark is a `local-dispatch-cancelled` choice keyed by content and bound to
   the exact launch (operation, repository and request, so the logical pass and retry generation), written under the
   local review lock before the outcome, which keeps its shape. The cancel's result now separates the outcome
