@@ -1,0 +1,239 @@
+findings:
+  - title: "F1. The missing-review exception has no safe rule for a PR with several simultaneous blockers"
+    severity: critical
+    locus: "review-inputs/draft-host-policy-evidence.md:62–65, 80–84, 121–125, 192–201"
+    evidence: >-
+      `hostReviewStatus` in `packages/arc-framework/src/scripts/review-gate/hosts/github/host-review.ts:63–76`
+      establishes that a review is outstanding. GitHub's [GraphQL schema](https://raw.githubusercontent.com/github/docs/main/src/graphql/data/fpt/schema.docs.graphql)
+      defines `BLOCKED` as an aggregate state. Neither observation establishes that the review is the only blocker.
+      On right-sizing, `mergePinned` in `scripts/integration/merge-composition.ts:474–484` sends the head and method,
+      without a condition limiting any bypass to reviews. `run-errand.md:454–460,470–474` keeps required checks independent of approval.
+    rationale: >-
+      A review alone and a review plus an unsatisfied deployment rule can produce the same observations on both reads.
+      The draft directs ARC to send the merge after the exceptional ask, yet also makes the host verdict decisive.
+      One implementation sends despite the remaining block, potentially exercising broader bypass authority.
+      Another waits indefinitely for the very review the approver accepted proceeding without.
+      Settle the authority of the exception when the blocker cannot be isolated, including on retry.
+    fails: "Draft readiness criterion 1, needs-design. Design-audit efficacy, mechanism validity and an unsettled authorization decision."
+    trigger: "Unusual — an approver directs ARC to ask despite a missing review while another host requirement is outstanding."
+
+  - title: "F2. The bypass-account fallback reinstates the check authority the design explicitly excludes"
+    severity: critical
+    locus: "review-inputs/draft-host-policy-evidence.md:101–103, 169–172, 194–195"
+    evidence: >-
+      On right-sizing, `ownsRun` and `bindPublishedRequiredChecks` in
+      `scripts/review-gate/hosts/github/published-head-runs.ts:26–31,89–98` exclude push runs and return pending for
+      unmatched Actions jobs. `hosts/github/checks-await.ts:352–362` uses that result. GitHub's
+      [required-check documentation](https://raw.githubusercontent.com/github/docs/main/content/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks.md)
+      describes eligible push results and test-merge precedence. The [GitHub CLI implementation](https://raw.githubusercontent.com/cli/cli/trunk/pkg/cmd/pr/merge/merge.go)
+      tests the state when offering an override, which does not establish what ARC's REST mutation will enforce.
+    rationale: >-
+      If the proposed probe finds a bypass-sensitive verdict, the specified fallback makes ARC's check interpretation
+      a veto again. The existing implementation can then hold a merge GitHub allows. Making the fallback agree with
+      GitHub would reopen the excluded provider, trigger and attempt decisions. The design needs an outcome consistent
+      with the agreed authority boundary when the host cannot supply the required verdict.
+    fails: "Draft readiness criterion 1, needs-design. Design-audit efficacy, goal coverage and failure behavior. Conflicts with the supplied Owner decision."
+    trigger: "Unusual, conditional — the merging account can bypass rules and GitHub returns an affirmative state despite an unmet rule. I could not establish that this occurs."
+
+  - title: "F3. The singleton settlement plan cannot discharge the thread blocker the draft exempts"
+    severity: major
+    locus: "review-inputs/draft-host-policy-evidence.md:67–69, 80–83"
+    evidence: >-
+      On right-sizing, `composeSingletonSettlement` and `composeApprovedSettlementAction` in
+      `scripts/integration/lineage-review-composition.ts:119–144,254–274` produce review-response actions.
+      `merge-composition.ts:334–342` passes their settled target to `respondToReviewCommand`.
+      `scripts/review-gate/runtime/respond-command.ts:1726–1779,2880–2898` verifies an already performed response
+      and returns `already-settled`. It performs no thread resolution. `integrate-design-unit.md:625–630` explicitly
+      places hosted settlement earlier. `run-errand.md:437–442` requires separate direction for outstanding thread actions after a review stop.
+    rationale: >-
+      A disposition associated with a thread cannot prove that the merge approval will close that thread.
+      An implementation inferring that promise from the existing plan can ask over a blocker that survives settlement.
+      Implementing an actual deferred resolution would change the effect being authorized. Establish which concrete
+      remaining actions qualify for the exception and how an unresolved thread without one stops the ask.
+    fails: "Draft readiness criterion 1, needs-design. Design-audit efficacy and system coherence. Source-grounding behavior-grade failure that changes the exception."
+    trigger: "Unusual — a thread is reopened after settlement, or an unresolved conversation remains when review ends by direction."
+
+  - title: "F4. Releasing the draft lock can itself invalidate the final merge-state observation"
+    severity: major
+    locus: "review-inputs/draft-host-policy-evidence.md:67–70, 86–88, 95–99, 163"
+    evidence: >-
+      Commit `b1c3682401` and `.github/workflows/ci.yml:6–16` document this repository removing `ready_for_review`
+      because every draft-lock release restarted required CI on an already green head. On right-sizing,
+      `scripts/integration/merge.ts:960–965,993–1001` and `errand-merge.ts:712–750,883–907` release immediately
+      before mutation and restore the lock after refusal. `scripts/review-gate/merge-lock.ts:344–370` confirms the
+      head after the transition.
+    rationale: >-
+      The draft handles a check that has never run. This case starts green. Reading before release can authorize
+      a call against newly pending checks. Restoring draft state and retrying can restart the same check repeatedly.
+      Waiting after release instead leaves the PR ready during the wait. The choice affects lock protection, progress
+      and retry behavior. Establish that policy and describe any residual event-delivery window. The general rare
+      race involving someone else acting does not describe a transition ARC causes on every landing.
+    fails: "Draft readiness criterion 1, needs-design. Design-audit efficacy, known failure mode and fit with the lock contract."
+    trigger: "Seen — a repository runs required CI on ready_for_review as well as on the original PR or push."
+
+  - title: "F5. A green draft PR can reach the ask when ARC has no configured release transition"
+    severity: major
+    locus: "review-inputs/draft-host-policy-evidence.md:69–78, 86–88 and review-inputs/notes-host-policy-evidence.md:24–25,35–36"
+    evidence: >-
+      `lib/config/schema.ts:230` defaults `merge.lock` to `none`. `reopen-design-unit.md:54–74` and
+      `lib/work-unit/side-effects/withdraw-pr.ts:49–60` support turning an open PR into a draft with `--keep-pr`.
+      `integrate-design-unit.md:120–132` reuses an existing open PR. `scripts/review-gate/merge-lock.ts:236–248`
+      returns `no-lock` when disabled, even though `hosts/github/merge-lock.ts:79–94` reads the draft bit.
+      Both merge commands accept `no-lock`. GitHub's [draft PR documentation](https://raw.githubusercontent.com/github/docs/main/content/pull-requests/how-tos/create-pull-requests/changing-the-stage-of-a-pull-request.md)
+      requires readiness before merge.
+    rationale: >-
+      The draft's own evidence includes a draft reporting `CLEAN`. The table therefore permits an ask for a PR ARC
+      will leave in draft state. The design needs to distinguish actual draft status from ARC's lock setting and
+      establish whether a readiness transition is authorized or requires the person to act first.
+    fails: "Draft readiness criterion 1, needs-design. Design-audit efficacy and source-grounding propagation through the reopen path."
+    trigger: "Unusual — a project with locking disabled reuses a PR retained as a draft, or someone manually converts the PR to a draft."
+
+  - title: "F6. Right-sizing's Errand CLI can recommend requesting approval without reading host admission"
+    severity: major
+    locus: "review-inputs/draft-host-policy-evidence.md:121–122, 187–188"
+    evidence: >-
+      On `origin/feat/review-orchestration-right-sizing`, `handlers/review.ts:1443–1446` sends `errandAct` directly
+      to `resolveErrandActClosure`. `scripts/review-gate/runtime/errand-act-closure.ts:119–161` checks the target,
+      base and review closure and returns `act-ready / request-approval` for merge. It does not use the host review
+      read in `status-composition.ts:912–925`. `spec-review-orchestration-right-sizing.md:1605–1619` assigns
+      continuations to the CLI and directs workflows to follow them.
+    rationale: >-
+      The draft names the workflow's status read as the Errand hold point. That leaves a second, machine-readable
+      instruction to ask when a required approval is missing. Decide whether the CLI's merge continuation includes
+      host admission or leads to a distinct admission step before it can recommend asking. The push continuation
+      has different obligations.
+    fails: "Source-grounding propagation. Design-audit fit with the prerequisite's dispatch contract. Draft readiness criterion 1, needs-design."
+    trigger: "Normal use — an Errand reaches the merge-act closure check with ARC review finished and a GitHub review still required."
+
+  - title: "F7. The standalone waiter serves two different purposes that the proposed verdict table cannot distinguish"
+    severity: major
+    locus: "review-inputs/draft-host-policy-evidence.md:62–65, 80–90, 157–165, 194–195, 223"
+    evidence: >-
+      `run-errand.md:476–500` requires a successful `arc review checks await` result before invoking merge.
+      `.arc/system/methods/code-review.md:337–354` invokes the same command as a diagnostic while hosted review is
+      pending. Right-sizing's `handlers/review.ts:1253–1280` selects the published-head reader for ordinary PRs.
+      `scripts/review-gate/status.ts:1736–1751` independently turns check observations into pending or blocked
+      continuations. Inbound `1d2e3836` explicitly identifies these consumers at lines 19–22.
+    rationale: >-
+      Keeping the existing waiter as an independent prerequisite can hold the push-only case indefinitely even after
+      the merge commands adopt GitHub's verdict. Applying the whole verdict to every waiter can instead turn an
+      outstanding review into a failed diagnostic while obtaining that review. Settle which consumers make admission
+      decisions, which report check evidence, and how a non-check blocker affects each continuation.
+    fails: "Draft readiness criterion 1, needs-design. Source-grounding propagation and design-audit system coherence."
+    trigger: "Normal use — an Errand uses the prescribed waiter or a pending hosted review invokes its check diagnostic on a protected branch."
+
+  - title: "F8. The unconditional DIRTY stop loses the existing generated-conflict repair path"
+    severity: major
+    locus: "review-inputs/draft-host-policy-evidence.md:72–78, 146–155"
+    evidence: >-
+      `strategy-integration.md:97–105` permits local repair before final host admission for generated-only conflicts.
+      Right-sizing's `scripts/integration/checkpoint.ts:187–204,248–255` expressly admits a known movement with
+      `not-mergeable` and `regenerable-conflict` to `reconcile-regenerable`. `merge.ts:1198–1210` and
+      `errand-merge.ts:457–490` supply the repair. `__tests__/unit/scripts/integration/checkpoint-movement.test.ts:43–51`
+      covers that combination. Right-sizing D1.7 at lines 717–719 preserves reconcile planning.
+    rationale: >-
+      A generated-only conflict is neither locally clean nor a substantive conflict. The new table stops it without
+      saying whether the typed repair remains available. A smaller credible alternative is to retain the existing
+      feasibility classification and repair continuation, requiring fresh host admission and approval for the
+      repaired head. This preserves the distinction between authority to repair and authority to land.
+    fails: "Design proportionality, adequacy-regression. Design-audit fit with the integration strategy. Draft readiness criterion 1, needs-design."
+    trigger: "Unusual — both branches change a tracked regenerable artifact and Git reports conflicts confined to that artifact."
+
+  - title: "F9. Same-head approval validity lacks a comparable settlement and lifecycle boundary across the two vehicles"
+    severity: major
+    locus: "review-inputs/draft-host-policy-evidence.md:128–141 and review-inputs/draft-merge-approval-carry.md:47–48,165–167"
+    evidence: >-
+      Right-sizing's `scripts/integration/checkpoint-store.ts:37–49` stores the singleton lifecycle version and
+      settlement plan. `errand-merge.ts:48–65` stores identity, target, lane and method. Its composition at
+      `errand-merge-composition.ts:121–155,212–223` checks claim generation and review closure.
+      `run-errand.md:447–463` places final settlement outside the merge request.
+      `lineage-review-composition.ts:254–274` composes approved responses from live looks, while `merge.ts:715–731,938–947`
+      replays the saved plan and checks closure. Right-sizing D1.7 at lines 710–715 allows further review at the same head.
+    rationale: >-
+      A subsequent review can add an already performed non-fix disposition without changing the head. Comparing a
+      newly composed full plan can require another approval, while checking the saved authorized actions and current
+      closure can retain it. The Errand has no equivalent pair of stored fields to compare. Define what constitutes
+      changed authorized settlement for each vehicle, including how a completed additional response is treated.
+      The split unit explicitly depends on this list.
+    fails: "Draft readiness criterion 1, needs-design. Design-audit efficacy and forward compatibility. Source-grounding propagation across retry and the split boundary."
+    trigger: "Normal use — base movement requires a further review at an unchanged approved head, and that review concludes with an additional disposition."
+
+  - title: "F10. Branch permission for rebase does not establish that this pull request can be rebased"
+    severity: major
+    locus: "review-inputs/draft-host-policy-evidence.md:62–78, 105–113, 196–197"
+    evidence: >-
+      `lib/config/schema.ts:229` permits rebase. `lib/git/base-overlap.ts:179–207` compares the changed paths at
+      the two tips and `lib/git/merge-feasibility.ts:39–59` tests merge-tree composition. In a disposable Git probe,
+      the feature changed x, then restored x and added y, while base changed x. The final path sets were disjoint,
+      `git merge-tree --write-tree` succeeded, and rebase conflicted on the first feature commit.
+      GitHub exposes `PullRequest.canBeRebased` separately in its [GraphQL schema](https://raw.githubusercontent.com/github/docs/main/src/graphql/data/fpt/schema.docs.graphql)
+      and documents [rebase-specific restrictions](https://raw.githubusercontent.com/github/docs/main/content/pull-requests/reference/pull-request-merges.md).
+    rationale: >-
+      Repository flags, branch allowlists and a clean ordinary merge do not establish applicability of the selected
+      rebase operation. The draft does not say whether ARC considers the host's PR-specific rebase fact or accepts
+      a possible method-specific refusal after approval. This decision can be made using host evidence without
+      implementing a local rebase judge.
+    fails: "Design-audit efficacy, unaddressed method-specific failure mode. Draft readiness criterion 1, needs-design."
+    trigger: "Unusual — rebase is selected and an intermediate commit conflicts despite clean final trees. Reproduced locally, with GitHub's exact verdict unverified."
+
+  - title: "F11. Correction — the baseline overstates which failed reads invalidate an approval"
+    severity: minor
+    locus: "review-inputs/draft-host-policy-evidence.md:53, 141–144 and review-inputs/notes-host-policy-evidence.md:105–106"
+    evidence: >-
+      On main, `scripts/integration/merge.ts:738–769` returns `awaiting-checks / retry` with the same checkpoint
+      handle for unavailable check evidence. Lines 770–772 invalidate a failed check. `invalidated` at lines 568–613
+      restores the lock and constructs a result. The refusal path at lines 925–951 returns `host-refused` after that
+      restoration. The function does not persist a checkpoint revocation.
+    rationale: >-
+      Separate reads that already retain the checkpoint from invalidating results and distinguish lock restoration
+      from durable invalidation. The proposed same-effect retry policy still holds.
+    fails: "Source-grounding behavior-grade correction. No design decision changes."
+    trigger: "Normal use — the required-check read becomes temporarily unavailable or the host refuses an unchanged target."
+
+  - title: "F12. Correction — the stated maximum of two additional host reads is unsupported"
+    severity: minor
+    locus: "review-inputs/draft-host-policy-evidence.md:67–70, 78, 162, 205–207"
+    evidence: >-
+      On right-sizing, `scripts/review-gate/status-composition.ts:912–919` performs the existing host-review query
+      in review status. The independent Errand closure and terminal merge paths do not already make it.
+      `handlers/review.ts:688–696` on main constructs the repository-only method resolver. The draft also permits
+      repeated `UNKNOWN` reads and a second `BLOCKED` read at more than one decision point.
+    rationale: >-
+      Adding a field can be free on an existing request. The claimed landing-wide maximum does not follow from
+      the described call sites or retry policy. Qualify the estimate by path and attempts. I found no added
+      history-growing work on the surfaces covered by the project's cost-at-scale override.
+    fails: "Source-grounding correction and design-audit rationale coherence. No design decision changes."
+    trigger: "Normal use — the host needs additional computation reads or the landing uses a path without a pre-existing host-review query."
+
+withstood:
+  - >-
+    The general last-read limit at draft lines 95–99 identifies the possible loss, expected frequency and provider
+    capability needed to close it. `mergePinned` sends the head and method without a base condition, matching the
+    integration strategy's residual race. The lock transition in F4 has a different trigger.
+  - >-
+    The history-gate explanation is supported by `lib/git/base-integration-evidence.ts`, `lib/base-drift/current-adapters.ts`
+    and `composeCheckpointMovementPlan`. The first-parent coverage test can bar a feasible reconcile. The separate
+    Errand and the explicit build-order fallback give that removal an owner.
+  - >-
+    Right-sizing's `mergeIntegration` and `mergeErrand` reobserve base movement during refusal classification.
+    The draft's division of that work and its retention of exact-head approval until the carry unit changes it
+    agree with the adjacent designs.
+  - >-
+    The draft provides observable success signals, records outcomes for all six supplied inbound entries and assigns
+    ADR dispositions to its principal decisions. The proposed use of GitHub's aggregate verdict avoids duplicating
+    provider and attempt selection in the ordinary admission path.
+
+unchecked:
+  - >-
+    I could inspect published GitHub schemas, documentation and CLI source, but could not independently establish
+    live bypass-account behavior, ARC's REST mutation behavior under those permissions, verdict propagation timing,
+    supported GitHub Enterprise Server versions, or the exact GitHub verdict for the rebase probe.
+  - >-
+    I could not reproduce the notes' historical PR observations, repository-specific protection settings, sampling
+    counts, non-administrator field visibility or GraphQL query costs. Those measurements remain reported evidence.
+  - >-
+    The supplied inbound entries have recorded outcomes. I could not verify the required live zero-pending
+    `arc inbox host-policy-evidence` count from this dependency-free disposable clone. I did not load personal
+    records or session context.
+
+verdict: "Andrew, host-policy-evidence is not ready to formalize. The ordinary host-verdict approach fits the problem, but the exception, admission and retry decisions still permit materially different implementations. Scope artifact, runner independent, session files loaded none."
