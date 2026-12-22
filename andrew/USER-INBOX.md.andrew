@@ -4411,19 +4411,6 @@
 - _Approach:_ Refuse by the run's kind, saying the script reads only `portability_files` dispatches and that a whole-suite run's verdict is its "Check full portability" job summary; or read the whole-suite pair's reports too.
 - _Captured during:_ `ci-cross-platform-hardening` Phase 3–4 platform feedback
 
-### `[ ]` **Compute the inbox CLI test's expected age by the local date, as the command does**
-- _Created:_ `2026-12-17`
-- _Id:_ `ca6058c8`
-
-- _Observation:_ `store-ref-inbox-cli.test.ts`'s "lists a work unit's inbound entries with their pending count and
-  oldest age" computes the expected age from the UTC date (`new Date().toISOString().slice(0, 10)`), while the command
-  counts by the local date, so on a runner in a US time zone it fails each evening once UTC has passed midnight: an
-  arc-offload run at 11:30 pm CT on 2026-12-17 returned 350 against an expected 351. Hosted CI runs in UTC and never
-  sees it.
-- _Approach:_ derive the expected age from the local calendar date, or pin the clock in the test.
-- _Files:_ `packages/arc-framework/__tests__/integration/store-ref-inbox-cli.test.ts`.
-- _Captured during:_ `review-orchestration-right-sizing`'s deferred-review batch (Task 3.5.b's checks, 2026-12-17).
-
 ### `[ ]` **Read every line of a dispatch's `portability_files`**
 
 - _Hold:_ `true`
