@@ -567,3 +567,22 @@
 
 - _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
   the held pool (Owner, 2026-12-02).
+
+### `[ ]` **Name the expected evaluator identity when local attest refuses a mismatch**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `c64ed2ed`
+
+- _Observation:_ `arc review local attest -` refuses `local review result evaluator identity mismatch` with no remedy
+  and without naming the identity the operation was prepared with, and the reviewer payload `arc review local prepare`
+  returns carries no evaluator identity. A delegated evaluator that attests for itself must guess:
+  `projection-team-scale`'s fix check 8 took two refused attempts before the author supplied the prepared identity
+  (`claude-code/opus-5-5-subagent`).
+
+- _Approach:_ name the expected identity in the refusal's remedy, or carry it in the reviewer payload so the evaluator
+  attests with it from the start.
+
+- _Captured during:_ `projection-team-scale` prepublication review, fix check round 8.
+
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
