@@ -14,7 +14,7 @@ without the agent judging what it may do or the Owner being surprised.
 
 ## Grooming Status
 
-- **Readiness:** maturing. The October model stands; eight inbound entries still to fold and three neighboring
+- **Readiness:** maturing. The October model stands; six inbound entries still to fold and three neighboring
   designs (`review-orchestration-right-sizing`, `host-policy-evidence`, `shared-inbox-model`) reopen parts of it. A
   section below reads as groomed in October where no open item has been folded into it yet.
 - **Depth:** `high`, `Novel` — the model is invented, not composed; the prior-art search served as the research
@@ -62,7 +62,10 @@ without the agent judging what it may do or the Owner being surprised.
       person's word.
     - **Third inbound set.** A team's human review and the owner's sign-off are one opt-in record, a confirmation a
       person gives at an exact head (§ A person's confirmation before merge). It rides the merge ask, carries across
-      a clean base merge, and is released by no level and supplied by no grant.
+      a clean base merge, and is released by no level and supplied by no grant. It is built in part 1, not after the
+      first public release: part 1 is what takes away the person's look at a granted Errand's change before the merge
+      ask. That takes part 1 to an estimated 14 to 20 of the person's hours; if the part's forecast passes the size
+      marks at the cut, this is the piece that becomes its own part, still before the release.
 - **Open:**
     - Whether a grant covers a finding left unfixed (`796c4af3`, `232b0d07`, `dab8a580`). In the same sample, 12 of 19
       review rounds rejected or deferred a finding, 18 rejections to 1 deferral, and 5 of the 12 followed the session
@@ -94,11 +97,8 @@ without the agent judging what it may do or the Owner being surprised.
       spec takes no new configuration axis and lets project routing only raise the ceiling (`applyProjectPromotion`).
       At the ceiling its ask offers another complete pass or an accepted stop, which is the person's choice, so a
       lower ceiling under a grant reaches that choice sooner and needs an input the spec does not give.
-    - Eight inbound entries. `232b0d07`, `796c4af3`, `0af0ef83`, `7a040e87`, `dab8a580` and `7eeb8405` go with the
-      grant questions. `c15b2509` and `c2ed5f9f` are folded and stay listed until their placement settles.
-    - Where the confirmation before merge is built: inside part 1, or as its own part. It is not to wait for the
-      later parts. Sized at 2 to 4 of the person's hours inside part 1, which takes that part to 14 to 20, or 3 to 6
-      as its own part.
+    - Six inbound entries. `232b0d07`, `796c4af3`, `0af0ef83`, `7a040e87`, `dab8a580` and `7eeb8405` go with the
+      grant questions.
 - **Next:** settle the open items in small sets, the three grant questions after the first `workflow-eval-harness`
   batch is read; fold each into the sections below; then the cut-map and the cohort re-cut, and create-spec for this
   unit.
@@ -414,7 +414,8 @@ project or a person wants more than acceptance before a merge, one opt-in record
 
 - **One record, two statements.** A person confirms at an exact head either that they read the revision, with feedback
   or with none, or that the team's review policy is met. ARC records the confirmation. It models no reviewers,
-  approvals or counts, and never judges a policy.
+  approvals or counts, and never judges a policy; who may give one is the host's to enforce. A confirmation is never
+  presented as independent review or as review by a second person.
 - **Who owes one.** Nothing is built in. A project setting names the changes that owe one, all of them or those
   touching named paths (the pattern form a named exception uses), with the policy's text where it states one; or the
   person says so for one work item. The agent may recommend one in its ask. It never records or waives one: a waiver
@@ -607,7 +608,8 @@ The model is settled in this draft and then delivered in four parts, each its ow
   row), with the fields later parts use (the open span's start, named exceptions, room for a named waiver); the
   boundary result; the autonomy log; stop reports with the range and its diff command; the grant and the open span's
   log in the recovery and session-start load sets, with the rule that a recovery stop holds under every grant; the
-  Approval-Gate Invariant and the ADR dispositions; and the Errand level with its tiers (§ Errands). It comes first
+  Approval-Gate Invariant and the ADR dispositions; the Errand level with its tiers (§ Errands); and a person's
+  confirmation before merge, on the Errand's merge path and the design unit's. It comes first
   because the asks that change nothing fall mostly on Errands: in a sample of 53 Errand asks, 18 were the commit of a
   finished change, 19 a review round and 16 a merge, nearly all answered with a short yes. An Errand's level also
   exercises the whole grant path on two or three stops. Its release of review rounds needs a policy-authorized arm in
@@ -619,10 +621,12 @@ The model is settled in this draft and then delivered in four parts, each its ow
 - **Part 3 — `merge-ready` and above for design units:** publication under a level, `design-delegated` and
   `hands-off`.
 - **Part 4 — relays,** with `execution-delegation-doctrine`: relay automation and assignment configuration.
-- **A person's confirmation before merge,** on both merge paths. Its placement is to settle: inside part 1, or its own
-  part. Either way it does not wait for the later parts, and it lands before anything can release a merge ask. Left
-  to the spec that builds it: the record's fields, how a project's setting names the changes, what the merge ask
-  shows, and whether a waived recommended pass in `review-orchestration-right-sizing` shares the record's shape.
+- **A person's confirmation before merge is in part 1,** since part 1 is what takes away the person's look at a
+  granted Errand's change before the merge ask, and nothing may release a merge ask before it exists. If part 1's
+  forecast passes the size marks at the cut, this is the piece that becomes its own part, still before the first
+  public release. Left to the spec: the record's fields, how a project's setting names the changes and sits beside
+  `review-orchestration-right-sizing`'s review routing, what the merge ask shows, how the draft lock's release orders
+  with it (ADR-031), and whether a waived recommended pass in that unit shares the record's shape.
 - **What waits.** Only part 1 is planned before the first public release. Until part 2 lands, design units keep
   today's deferred review, granted by hand and with no record that survives a handoff. In the same sample that hand
   grant already covered most task approvals: 8 of 104 design-unit replies were a task or phase approval.
@@ -696,8 +700,8 @@ register row).
 | `852bd4fb`              | fold, and a hold on a sibling | § The grant; the seam answer held on `rule-overrides` (`38ef89c2`)                                                                                                                                                                                                                                                                              | 1                                 |
 | `7eeb8405`              | fold, in part                 | § Detecting a break-out (park, don't halt), § Commits and pushes inside a span (temporary levels), § The grant (recovery, the load set). Its never-list is covered by § Kinds of stop's break-outs and § Scope Boundary, and its log and return summary by the autonomy log and the span-end report. Its provisional design calls stay an entry | 2; recovery and the load set in 1 |
 | `7eeb8405`, measurement | dismiss                       | Resolved by `DEV-RULES.ARC` § Quality gate failure: a failed timing or performance bound gets one free look, keeps every raw result and leaves the bound unchanged                                                                                                                                                                              | none                              |
-| `c15b2509`              | fold                          | § A person's confirmation before merge; the half a host encodes is `host-policy-evidence`'s. The entry stays listed until its placement settles                                                                                                                                                                                                 | to settle                         |
-| `c2ed5f9f`              | fold                          | § A person's confirmation before merge; the half a host encodes is `host-policy-evidence`'s. The entry stays listed until its placement settles                                                                                                                                                                                                 | to settle                         |
+| `c15b2509`              | fold                          | § A person's confirmation before merge; the half a host encodes is `host-policy-evidence`'s                                                                                                                                                                                                                                                     | 1                                 |
+| `c2ed5f9f`              | fold                          | § A person's confirmation before merge; the half a host encodes is `host-policy-evidence`'s                                                                                                                                                                                                                                                     | 1                                 |
 | `dab8a580`              | fold, in part                 | § Staging takes the build order; its question about findings left unfixed stays an entry                                                                                                                                                                                                                                                        | 1                                 |
 
 ## Provenance
