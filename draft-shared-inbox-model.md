@@ -399,10 +399,10 @@ a record it also writes, as `arc rename` does. The inbox verbs never use it, so 
 **Partial protection.** Where Errands work directly on the base branch, which is ARC's default, a started entry stays
 in its inbox and the only claim is a marker in one checkout. This unit keeps today's protection: triage and review
 read this clone's running Errands just before each write and leave their entries alone (`drain-inbox.md` §§ 2 and 4).
-How other people see a start belongs to `errand-queue-lists`, in both modes. Today no start publishes, so others see
-one only after a later sync, usually at a handoff. Under full protection a start does fetch, but after it has picked
-its entry (`readBasis`). That unit has a start fetch first and publish at once, and has a start under partial
-protection mark the entry itself.
+How other people see a start belongs to `errand-queue-lists`, in both modes. A start fetches state before it
+reads its entry (`prepareHandlerErrandAdoption`), but none publishes, so others see one only after a later sync,
+usually at a handoff. That unit has a start publish at once, and has a start under partial protection mark the entry
+itself.
 
 **What these checks do not reach.** They hold between sessions that share one store, a clone and its worktrees, and
 that all run this build. Outside that:
@@ -563,15 +563,15 @@ Every decision is walked through this, since one person's use hides who decides:
 - A month later, 40 entries have had no reader. Who is asked, and what are they shown?
 - The same project later adopts an external tracker for unassigned work.
 
-| Step                             | How the design answers it                                                                                                                                                                                                 |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Two captures of one defect       | Triage compares within the area; two people who have not synced can still each send one                                                                                                                                   |
-| Ana's entry joins Ben's unit     | It waits in Ben's inbound list, shown at his next planning session, for him to accept                                                                                                                                     |
-| Ana declines one                 | The reason is recorded and found by entry ID                                                                                                                                                                              |
-| Ben and Chao pick the same entry | If the first start has reached the other's clone, the next offer skips the entry. If not, both start. `errand-queue-lists` has a start fetch and publish at once, which closes most of that gap, and warns about the rest |
-| Chao goes on leave               | `stalled-work-handover` holds the started Errand; untriaged captures are an accepted limit                                                                                                                                |
-| 40 entries with no reader        | Whoever runs housekeeping is shown about ten that are due, each with a recommendation, and answers once                                                                                                                   |
-| An external tracker              | It fills the project inbox's role; every rule names the role                                                                                                                                                              |
+| Step                             | How the design answers it                                                                                                                                                                                       |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Two captures of one defect       | Triage compares within the area; two people who have not synced can still each send one                                                                                                                         |
+| Ana's entry joins Ben's unit     | It waits in Ben's inbound list, shown at his next planning session, for him to accept                                                                                                                           |
+| Ana declines one                 | The reason is recorded and found by entry ID                                                                                                                                                                    |
+| Ben and Chao pick the same entry | If the first start has reached the other's clone, the next offer skips the entry. If not, both start. `errand-queue-lists` has a start publish at once, which closes most of that gap, and warns about the rest |
+| Chao goes on leave               | `stalled-work-handover` holds the started Errand; untriaged captures are an accepted limit                                                                                                                      |
+| 40 entries with no reader        | Whoever runs housekeeping is shown about ten that are due, each with a recommendation, and answers once                                                                                                         |
+| An external tracker              | It fills the project inbox's role; every rule names the role                                                                                                                                                    |
 
 Anyone may decide on a project entry, as `mayRemoveEntry` allows today, and the person who captured it sees a decline by
 someone else at their next housekeeping.
