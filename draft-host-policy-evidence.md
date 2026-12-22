@@ -38,22 +38,22 @@ project asks it to, so a person approves the same change again.
 
 Read at `main` `a072d7b51f` and at right-sizing's branch `34976d2f24`.
 
-| Problem                                                            | On `main`                                                                                                | On right-sizing's branch                                                      | Left for this unit                                    |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------- |
-| The merge method ignores branch rules                              | open: `createGhMergeMethodPolicyPort` reads three repository flags                                       | unchanged                                                                     | all of it                                             |
-| A change to an unused method voids the approval                    | open: `resolveMergeMethod` fingerprints every allowed method                                             | unchanged                                                                     | all of it                                             |
-| Unreported required checks read as none required                   | fixed (`4c62517d83`): `mergeConfiguredChecks` adds each configured context as pending                    | adds the pull request's own Actions runs                                      | the rules that hold a merge on another kind of result |
-| No required check and no run of its own                            | proceeds as `not-required`                                                                               | never clears: refused at the checkpoint, `awaiting-checks` at both merges     | nothing: right-sizing takes it (A9)                   |
-| Same-named checks from two providers                               | open: `rulesetRequiredContexts` drops `integration_id`                                                   | unchanged                                                                     | matching the required provider                        |
-| Attempts of one check                                              | a replaced failing run reads pending (`supersededRunIds`)                                                | takes each workflow's latest run, and reads rows that do not count as pending | leaving out the rows that do not count                |
-| Reconcile ignores the native merge state                           | open, though `createGhChangeRequestMergeObservationPort` now reads strict currency and stale test merges | unchanged                                                                     | the native state as backstop                          |
-| A failing optional check ends the wait                             | open: `awaitRequiredChecks`                                                                              | gone for an ordinary pull request                                             | nothing, once that lands                              |
-| A failed required check voids the approval, even if a rerun passes | open: `checks-failed` in `mergeIntegration` and `mergeErrand`                                            | unchanged                                                                     | all of it                                             |
-| A failed read or merge call voids the approval                     | open: `mergeIntegration` invalidates on each                                                             | unchanged where the base has not moved                                        | all of it                                             |
-| A required check that starts only once the draft lock lifts        | the ask names it as pending                                                                              | never clears: the checkpoint waits for green                                  | a way out                                             |
-| A reconcile is refused past 256 base landings                      | open: `DEFAULT_BASE_DRIFT_SCAN_LIMIT`                                                                    | unchanged, and `manualBaseReconcile` adds a use of the gate                   | nothing, once project inbox entry `26d7facd` lands    |
-| A base move while a refusal is classified voids the approval       | open                                                                                                     | done: both commands observe again                                             | nothing, once that lands                              |
-| A clean base merge voids the approval                              | open                                                                                                     | declared a non-goal for want of a proof                                       | all of it                                             |
+| Problem                                                            | On `main`                                                                                                | On right-sizing's branch                                                            | Left for this unit                                        |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| The merge method ignores branch rules                              | open: `createGhMergeMethodPolicyPort` reads three repository flags                                       | unchanged                                                                           | all of it                                                 |
+| A change to an unused method voids the approval                    | open: `resolveMergeMethod` fingerprints every allowed method                                             | unchanged                                                                           | all of it                                                 |
+| Unreported required checks read as none required                   | fixed (`4c62517d83`): `mergeConfiguredChecks` adds each configured context as pending                    | adds the pull request's own Actions runs                                            | the rules that hold a merge on another kind of result     |
+| No required check and no run of its own                            | proceeds as `not-required`                                                                               | never clears: refused at the checkpoint, `awaiting-checks` at both merges           | nothing: right-sizing takes it (A9)                       |
+| Same-named checks from two providers                               | open: `rulesetRequiredContexts` drops `integration_id`                                                   | unchanged                                                                           | matching the required provider                            |
+| Attempts of one check                                              | a replaced failing run reads pending (`supersededRunIds`)                                                | takes each workflow's latest run, and reads any row from another trigger as pending | counting every row the host lists, less the replaced ones |
+| Reconcile ignores the native merge state                           | open, though `createGhChangeRequestMergeObservationPort` now reads strict currency and stale test merges | unchanged                                                                           | the native state as backstop                              |
+| A failing optional check ends the wait                             | open: `awaitRequiredChecks`                                                                              | gone for an ordinary pull request                                                   | nothing, once that lands                                  |
+| A failed required check voids the approval, even if a rerun passes | open: `checks-failed` in `mergeIntegration` and `mergeErrand`                                            | unchanged                                                                           | all of it                                                 |
+| A failed read or merge call voids the approval                     | open: `mergeIntegration` invalidates on each                                                             | unchanged where the base has not moved                                              | all of it                                                 |
+| A required check that starts only once the draft lock lifts        | the ask names it as pending                                                                              | never clears: the checkpoint waits for green                                        | a way out                                                 |
+| A reconcile is refused past 256 base landings                      | open: `DEFAULT_BASE_DRIFT_SCAN_LIMIT`                                                                    | unchanged, and `manualBaseReconcile` adds a use of the gate                         | nothing, once project inbox entry `26d7facd` lands        |
+| A base move while a refusal is classified voids the approval       | open                                                                                                     | done: both commands observe again                                                   | nothing, once that lands                                  |
+| A clean base merge voids the approval                              | open                                                                                                     | declared a non-goal for want of a proof                                             | all of it                                                 |
 
 ## Direction
 
@@ -70,15 +70,26 @@ the workflow runs are a separate read. Each read names the head and base it saw.
 and reads again within the existing bound, as `readConfiguredContexts` does for the base today.
 
 **Limit:** a change after the last read goes unseen. The merge is pinned to the exact head, and GitHub applies its own
-rules when it lands, so a push or a new rule in that window costs a refused merge and a retry. A retarget in it could
-land on the other base, as it can today. Either needs someone to act within the moment before the merge, so it should be
-rare. Closing it needs GitHub to accept the base as a condition of the merge, as it does the head.
+rules when it lands, so a push costs a refused merge and a retry, and a new rule either refuses the merge or lets it
+through. Where the host does not require a current base, the base can also move in that window, and the merge lands
+without ARC having compared the two; CI on the base afterwards is the backstop, as `strategy-integration.md` already
+accepts. A retarget could land on the other base, as it can today. Each needs someone to act within the moment before
+the merge, so it should be rare. Closing the base cases needs GitHub to accept the base as a condition of the merge, as
+it does the head.
+
+**Limit:** ARC reads the results on the head. Where a CI service reports on GitHub's test merge, GitHub goes by those
+instead. If they fail, the state is `BLOCKED` and ARC stops before the ask; if only the head's fail, ARC holds a merge
+the host would take. GitHub Actions reports on the head, so this needs another service and results that differ. Reading
+the test merge's results as well would close it.
 
 - The query replaces the reads in `createGhMergeMethodPolicyPort`, `readGhRequiredStatusPolicy` and
   `createGhChangeRequestMergeObservationPort`, the required-check rows, and the separate query in
   `createGhHostReviewPort`. Other callers of those ports, such as review status and the checks wait, get the new read
   through the same port. The failed-check logs keep their own `gh pr checks` call, which finds the failed jobs. The
   checkpoint and both merge commands share one result across their ports.
+- One read stays. For classic protection the query names a required check but not its app, while the branch read (`GET
+  /repos/{owner}/{repo}/branches/{branch}`, which `readGhRequiredStatusPolicy` makes today) gives both without
+  administrator access. ARC makes it only where classic protection requires a check.
 - Right-sizing's read of a pull request's own workflow runs stays, since it answers a different question: whether a run
   belongs to this head and is the latest attempt.
 - A rule type ARC does not know is kept by name, never dropped, so a refusal can say which rules ARC did not evaluate.
@@ -129,9 +140,10 @@ since the host would refuse the merge that approval is for.
 until the ask, so a required check that runs only on a ready pull request never starts, and the checkpoint waits for it.
 Where such a check has no run after the second read, everything else is satisfied and the pull request is locked, ARC
 stops, names the check and offers to lift the lock early with `arc merge lock release`, which the approver decides. The
-host still requires the check, so lifting the lock early lets nothing land. `strategy-integration.md` releases the lock
-only at the final interlock, and that sentence gains this case. For an Errand, `run-errand.md` already has the release
-as its own redirect.
+offer says what that opens: the host holds the merge only until the check passes, and after that anyone with merge
+rights could land the pull request before the approval, as with no lock at all. `strategy-integration.md` releases the
+lock only at the final interlock, and that sentence gains this case. For an Errand, `run-errand.md` already has the
+release as its own redirect.
 
 **A required review the host is still waiting for holds the ask.** Today ARC reads it (`createGhHostReviewPort`,
 `approval-required`), names it beside the ask and asks anyway. No merge command checks it, so an approval given then is
@@ -153,16 +165,17 @@ another person and may change the work.
 
 A required check that names an integration is met only by a check run from that app. A check from another provider with
 the same name does not count, and the result says so. A requirement that names no integration is met by any check of
-that name.
+that name. Where the app is not visible, the name decides and the result says so; if the host disagrees, its native
+state holds the merge.
 
 A commit status names no app. Where an app's requirement has only a status under its name, the check stays pending,
 unless the native state shows nothing is blocking the merge, which means the host accepted the status.
 
-**Rows that do not count are left out.** For GitHub Actions, a row counts when it comes from the pull request's own run
-and no newer run or attempt has replaced it. The check is pending only when no counting row is left. Right-sizing's
-`bindPublishedRequiredChecks` reads the other rows as pending instead, so a repository that runs a required check on
-both push and pull request never clears; that unit has been told, and this one carries the rule either way. If the host
-holds the merge for a row ARC left out, the native state shows it.
+**Every row the host lists for the pull request counts,** whatever triggered it, except one that a newer run or attempt
+of the same workflow and trigger has replaced. Where several count under one name, all have to pass, as GitHub requires
+of a check and a status that share one. ARC needs no filter for a run started by hand, since GitHub does not list it.
+Right-sizing's `bindPublishedRequiredChecks` counts only `pull_request` runs and reads every other row as pending, so a
+required check that runs on push never clears there; that unit has been told, and this one carries the rule either way.
 
 Two results from another provider that disagree stay pending, as `coalesceCheckRows` has it now, since nothing says
 which is newer.
@@ -207,30 +220,39 @@ again though nobody changed anything.
 **The checkpoint at the new head decides the carry.** After a base merge a design unit already runs `arc integrate
 checkpoint` again. Given the handle of the checkpoint the person approved, it proves the carry and compares what was
 approved. Where both hold it returns ready to merge, with a new handle for this head that names the approved one, so a
-later base merge is proven from there too; otherwise it asks, as now. Everything the checkpoint does at any head happens
-here too: a fresh settlement plan, the local merge gate, review coverage and the checks. The merge command then takes
-the new handle as it takes any other, so its settlement, its pinned merge and its recovery after a lost reply need no
-change.
+later base merge is proven from there too; otherwise it asks, as now. A check still running or failed is neither: the
+checkpoint waits or stops as at any head, and the retry names the same approval. Everything the checkpoint does at any
+head happens here too: a fresh settlement plan, the local merge gate, review coverage and the checks. The merge command
+then takes the new handle as it takes any other, so its settlement, its pinned merge and its recovery after a lost reply
+need no change.
 
-An Errand has no checkpoint. Its merge request for the new head names the head the person approved, and `arc errand
-merge` runs the same proof and comparison before it merges. The rest of its route at a new head stays as it is.
+An Errand has no checkpoint. Its merge request for the new head carries the whole request the person approved, since
+nothing stores it and a commit does not show its target, claim, lane or merge rules. `arc errand merge` runs the same
+proof and compares everything but the head before it merges. The rest of its route at a new head stays as it is.
 
 The approval carries only when all of these hold:
 
-- **The approval said so.** The ask states that it holds through clean base merges. The merge command takes the scope as
-  a required value set from the answer: through clean base merges, or this head only. Its reconcile step offers the
-  carry only for the wider answer. A session that has lost the answer does not offer it, so ARC asks again.
+- **The approval said so.** The ask states that it holds through clean base merges, and the approver can limit it to
+  this head. The session passes the approved checkpoint, or the approved Errand request, to the new head only where the
+  answer allowed that. After a limited answer, or one it no longer has, it leaves it out and ARC asks again. The merge's
+  reconcile step says so where it names the next command. The merge command itself takes nothing new, so its retries
+  stay as they are.
 - **Only base merges happened.** Every commit from the approved head to this one is a merge with exactly two parents.
   The first is the approved head or the previous such merge. The second is on the first-parent line of the base tip just
   fetched from the remote. Redoing each merge with ARC's own settings, and with the attributes of its first parent
-  (`--attr-source`), is clean and gives the identical tree.
+  (`--attr-source`), is clean and gives the identical tree. **Limit:** a merge rule kept outside the repository, as in
+  `.git/info/attributes`, still applies. One added between the merge and the proof could make a resolved conflict look
+  clean, and the approval would carry over a resolution identical to what that rule produces. That takes a personal rule
+  for that very file in that short time; running the proof in a Git directory of its own would close the
+  `.git/info/attributes` case.
 - **Nothing else that was approved changed.** For a design unit, the new checkpoint holds the same review dispositions,
-  lifecycle version, and merge method with the rules that govern it. For an Errand, its claim, lane and method are the
-  same. The head, the base and what is computed from them differ by design.
+  lifecycle version, and merge method with the rules that govern it. For an Errand, its target, claim, lane and merge
+  method with those rules are the same. The head, the base and what is computed from them differ by design.
 - **The combined head was tested.** Every required hosted check passed on it, and at least one hosted check ran and
   passed; a skipped or neutral one does not count. A design unit's checkpoint also runs the local merge gate there. An
   Errand's `arc check new-head` runs as today, but `arc errand merge` does not read its result, so there the hosted
-  check is the guard. Where no hosted check ran, ARC asks again.
+  check is the guard. ARC asks again only once the checks have finished and none of them ran and passed, or where the
+  project has none.
 - **Review still covers it,** by right-sizing's comparison, or the read that comparison orders leaves nothing to decide.
 
 Anything else asks again: a conflict, one ARC resolves by regenerating a file included; a hand edit inside the merge;
@@ -309,7 +331,8 @@ adds a choice to every ask for a case most asks never meet.
 - Each of these asks again: a conflict resolved by hand, also where the base brought in the merge rule that hides it; an
   edited merge; a merge of a commit that was never on the base's own line; a head where every hosted check was skipped;
   and a fourth base merge.
-- A required check that runs on both push and pull request clears when the pull request's run passes.
+- A required check that runs only on push clears when that run passes, and one that runs on both push and pull request
+  clears when both pass.
 - A network failure during a merge costs no approval.
 - A required check that fails and then passes on one head needs no second approval.
 - On a branch that requires an approving review, ARC does not ask for the merge until the review is given or the
