@@ -85,7 +85,8 @@ without the agent judging what it may do or the Owner being surprised.
       the CLI checks for an approval before an Errand's commit: `checkInterlock` authorizes from the configured
       interlock alone.
     - Whether a grant may release the merge for a named class of Errands (`0af0ef83`). The Errand design held that such
-      a release needs a recorded decision of its own, since it reverses the exact-head rule.
+      a release needs a separately approved decision record that amends the exact-head rule, and kept it out of its own
+      options.
     - What a grant binds to before `arc errand open`. § The grant binds an Errand's grant to its exact claim, and a
       queue's approval comes before any claim exists. The entry ID that `--from-inbox` carries is the candidate, to be
       checked against an abandoned and a reopened Errand.
@@ -102,7 +103,9 @@ without the agent judging what it may do or the Owner being surprised.
       ceiling its ask offers another complete pass or an accepted stop, which is the person's choice, so a lower ceiling
       under a grant reaches that choice sooner and needs an input the spec does not give. The Errand design this unit
       takes in argued against a second ceiling under a grant, as two numbers answering one question, and for one exact
-      approval for each pass beyond the envelope; a tier's lower ceiling has to answer that.
+      approval for each pass beyond the envelope; a tier's lower ceiling has to answer that. It would reconsider an
+      allowance of extra passes under a grant only if repeated use showed the one exact approval to be real friction,
+      and only with the cost stated.
     - Whether the release wrappers remain (`b1e202b0`). It is two questions. What a commit boundary needs from the CLI
       is this unit's, and is settled before readiness. Removing the wrapper machinery is a work item of its own, decided
       before the prerelease, since a new install is walked through wrapper setup. Leaning: drop them, as an artifact of
@@ -196,10 +199,15 @@ consults at work boundaries:
 | `lifecycle-advancement-provenance` | A durable grant that survives re-entry and is invalidated when its facts change |
 | `errand-autonomous-advance`        | The top of the ladder, worked out for an Errand                                 |
 
-The Errand facet came from one Errand run under a conversational grant: hosted review took four passes, three of them
-with findings, and each stopped for a disposition approval that mostly carried no new decision, while the merge still
-needed an approval at its exact head. The provenance facet came from delivery re-entry: a unit reopened for an approved
-correction lost all earlier direction and repeated checkpoints where no decision had changed.
+The Errand facet came from one Errand run under a conversational grant, in which the person chose hosted review, skipped
+the frontline pass and delegated judgment of the findings. Review took four passes, three with findings and then a clean
+one; each finding pass stopped for a disposition approval that showed useful evidence but mostly carried no new
+decision, and the merge still needed an approval at its exact head. The provenance facet came from delivery re-entry: a
+unit reopened for an approved correction lost all earlier direction, so verification, prepublication and integration
+repeated checkpoints where no decision had changed, and a route the person had chosen could be lost at a compaction.
+Carrying the furthest stage reached as permission would be unsafe, since the Candidate, the classified paths, the review
+owed, its cost or the routes on offer may have moved. Whether a driver's own commits, pushes and compositions need a new
+approval was meanwhile being settled one controller at a time, with no single rule a person could read.
 
 Requirements the design holds to:
 
@@ -282,23 +290,29 @@ its commits, review, in-scope fixes and publication to the merge ask.
 - **Only the person's word sets a tier.** A list name, a label any session can edit, and the running session never do.
   The running session may move an Errand from `routine` to `judgment`, never the other way, and an Errand with no tier
   reads as `judgment`.
-- **What a grant covers.** Building and its checks; atomic commits; the push, the change request and its lock and
-  publication steps; review requests up to the pass ceiling; fixes and replies on the host for the dispositions the
-  grant's policy permits; a typed base reconcile and the other reversible integration preparation; and composing the
+- **What a grant covers.** Building and its checks; atomic commits as each increment is complete; the push, the change
+  request and its lock and publication steps; review requests, local or hosted as configured, up to the pass ceiling;
+  fixes for the dispositions the grant's policy permits, each verified, committed and pushed before review resumes on
+  the new head; the replies and thread resolutions the review adapter produces for those dispositions; a typed base
+  reconcile where existing evidence selects it, and the other reversible integration preparation; and composing the
   merge request. Publication, review spend and replies on the host cannot be undone, which is why the grant names them.
 - **The arm in the finding mutation guard.** A grant does not weaken the guard. Approval of the exact set stays the
   default, and a bounded arm is added whose authority is a witnessed grant, the complete set of findings bound to its
   source, and a disposition policy that permits them. Verifying each finding against source stays the primary's own
-  judgment, the complete disposition record stays mandatory, and anything outside the grant stops before a fix is
-  applied. The CLI checks coordinates and policy bounds; whether a fix stays inside the Errand's concern is the agent's
-  classification under the break-out rules, never something a typed result implies. What the policy permits is open
-  (§ Grooming Status).
-- **Break-outs on an Errand's run,** beside those in § Kinds of stop: a finding that cannot be verified, is ambiguous,
-  conflicts with the intended design or needs work outside the Errand; a review source that is unavailable or ambiguous
-  where the choice changes cost or coverage; head or base movement the applicability and reconcile rules cannot
-  classify; a change of repository, target ref, provider or disclosure scope; a change on the host whose result is
-  uncertain; and review that wants a pass at or past the ceiling. A break never re-arms silently: its answer says
-  whether the grant resumes, narrows or ends.
+  judgment, the complete disposition record stays mandatory, and anything outside the grant stops before anything is
+  changed, a reply on the host included. The CLI checks coordinates and policy bounds; whether a fix stays inside the
+  Errand's concern is the agent's classification under the break-out rules, never something a typed result implies. What
+  the policy permits is open (§ Grooming Status).
+- **Break-outs on an Errand's run,** beside those in § Kinds of stop: work that contradicts the Errand's stated concern;
+  a finding that cannot be verified, is ambiguous, conflicts with the intended design or needs work outside the Errand;
+  a conflict, or any other failure with no typed remedy inside the same concern; a change outside the checkout whose
+  result is uncertain; a review source that is unavailable or ambiguous where the choice changes cost or coverage; head
+  or base movement the applicability and reconcile rules cannot classify; a change of repository, target ref, provider
+  or disclosure scope that widens what the grant covers; review that recommends another paid pass at or past the
+  ceiling; a step that needs the person to accept a remaining risk, decline a review the change owes, or make another
+  assurance call the grant does not name; and an act that cannot be undone and that the grant does not name. A
+  deterministic correction inside the same concern is repaired, rerun and recorded, and the run continues. A break never
+  re-arms silently: its answer says whether the grant resumes, narrows or ends.
 
 ### Kinds of stop
 
@@ -321,8 +335,9 @@ applied here to every stop:
 Three things are of no kind a level releases:
 
 - **The merge approval** — the person's approval of the merge-ready change request. Merge is authority over a head that
-  does not yet exist when a grant is given, so a release of it would be a recorded decision of its own, never an upper
-  setting or a reading of "ship it" (§ Grooming Status, the named class of Errands).
+  does not yet exist when a grant is given, so a release of it would need a decision record of its own that amends the
+  exact-head rule, separately approved, and is never an upper setting or a reading of "ship it". The Errand design kept
+  such a release out of its own options; § Grooming Status reopens it for a named class of Errands.
 - **A confirmation a person owes before merge** (§ A person's confirmation before merge). It is given in the merge
   ask and adds no stop.
 - **Relays** — the next stage needs a different executor (§ Executors). They ask nothing.
@@ -421,8 +436,8 @@ This absorbs `commit-increments`' vocabulary and its decoupling of commits from 
   commit. From `phase` up the agent commits each task as it completes, so the stop shows clean per-task commits rather
   than one entangled diff, and corrections land as new commits. It also states a rule that today only this repository's
   own rules have (`DEV-RULES.PROJECT` § Stop routing): an effect that is uniquely and mechanically derived from an
-  approved decision asks nothing more and is logged, while competing valid results, uncertain intent or any semantic
-  choice still stop.
+  approved decision asks nothing more and is recorded in an exact log of the effect, with or without a grant in force,
+  while competing valid results, uncertain intent or any semantic choice still stop.
 - **A task closes when its commit lands,** at every level. Closed means built, committed and passing its checks;
   approval belongs to the span, not the task. At `task` the order stays approval, commit, close. From `phase` up a
   task closes as its commit lands, so a wide level never shows a whole plan unfinished and a resumed session is not
@@ -473,15 +488,15 @@ This absorbs `commit-increments`' vocabulary and its decoupling of commits from 
 
 One report shape, sized to the span; the CLI assembles the mechanical parts and the agent writes the prose.
 
-| Stop                                 | Contents                                                                                                                                                                                 |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A `task` stop                        | How the change works and why; the next task's approach, open to discussion before it is built                                                                                            |
-| Every span-end stop                  | The span's range, per-task commits, gate results, the autonomy log's deviations, break-outs and resolutions                                                                              |
-| An Errand's merge ask under a grant  | The commits made under it; review sources, passes, dispositions, fixes and how review ended; corrections and deviations resolved without the person; stalls met; the exact merge request |
-| Spans of `implementation` or wider   | Adds a reading guide: where to start, the risk hotspots, what changed shape                                                                                                              |
-| Design approval (`design-delegated`) | The decision log (choices and alternatives), the non-author spec review, execution outline                                                                                               |
-| Merge approval (`design-delegated`)  | What changed since the approved spec, the decision log, the review results                                                                                                               |
-| Merge approval (`hands-off`)         | A plain banner: spec agent-written and never approved, criteria judged by their author                                                                                                   |
+| Stop                                 | Contents                                                                                                                                                                                                |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A `task` stop                        | How the change works and why; the next task's approach, open to discussion before it is built                                                                                                           |
+| Every span-end stop                  | The span's range, per-task commits, gate results, the autonomy log's deviations, break-outs and resolutions                                                                                             |
+| An Errand's merge ask under a grant  | The increments and commits made under it; review sources, passes, dispositions, fixes and how review ended; corrections and deviations resolved without the person; stalls met; the exact merge request |
+| Spans of `implementation` or wider   | Adds a reading guide: where to start, the risk hotspots, what changed shape                                                                                                                             |
+| Design approval (`design-delegated`) | The decision log (choices and alternatives), the non-author spec review, execution outline                                                                                                              |
+| Merge approval (`design-delegated`)  | What changed since the approved spec, the decision log, the review results                                                                                                                              |
+| Merge approval (`hands-off`)         | A plain banner: spec agent-written and never approved, criteria judged by their author                                                                                                                  |
 
 - **Signal-to-noise is the governing constraint.** A report people learn to scan gets rubber-stamped, and a
   rubber-stamped stop is worse than none: it manufactures assurance (the rubber-stamping warning in Feng, McDonald &
@@ -568,20 +583,25 @@ relays.
   the store on every tier, with no authority held only by a service, and no workflow infers authority from a branch
   name, a checkout path or where a record sits.
 - **Invalidation, mechanical:** the authority coordinates are the subject and its owner, an Errand's stated concern, the
-  change request once one exists, the review policy version and spend envelope, the project ceiling, and — at
-  `design-delegated` — the approved spec's digest. Boundary verbs compare them; a change suspends the grant with a stop
-  that carries the resume choice. A lowered ceiling lowers the effective level and says so; a later configuration change
-  never silently enlarges the spend envelope. Reopening a work unit for a correction keeps the level; the reopen is
-  itself an Owner stop.
+  change request once one exists, the review policy version and spend envelope, any review routing the person chose, the
+  project ceiling, and — at `design-delegated` — the approved spec's digest. Boundary verbs compare them; a change
+  suspends the grant with a stop that carries the resume choice. A lowered ceiling lowers the effective level and says
+  so; a later configuration change never silently enlarges the spend envelope. Reopening a work unit for a correction
+  keeps the level; the reopen is itself an Owner stop.
 - **A stage once reached is never authority.** Every checkpoint that repeats is a decision asked again, and where a unit
-  stood before a reopen permits nothing by itself: only the grant does. A route a person chose at a checkpoint is kept
-  or asked again by the rule that owns that checkpoint: `review-orchestration-right-sizing` after the head moves,
-  `host-policy-evidence` across a clean base merge, and `delivery-rebuild-continuity` for a delivery landing. A stop
-  keeps its driver resumable, so a run never becomes a chain of fixed stops. Which facts prove an effect is uniquely
-  derived from an approved decision is each driver's to state, under the Approval-Gate Invariant's rule.
+  stood before a reopen permits nothing by itself: only the grant does. Inside its span a grant permits the ceremonies
+  that are reversible or safe to repeat, and an act that cannot be undone only where the grant names it. A route a
+  person chose at a checkpoint is kept across re-entry only while the head, the classified path set, the outstanding
+  delivery member and the alternatives on offer are all unchanged, unless the rule that owns the checkpoint says
+  otherwise: `review-orchestration-right-sizing` does after the head moves and `host-policy-evidence` across a clean
+  base merge, and `delivery-rebuild-continuity` holds the case of a landing retried after no effect. A stop keeps its
+  driver resumable, so a run never becomes a chain of fixed stops. Which facts prove an effect is uniquely derived from
+  an approved decision is each driver's to state, under the Approval-Gate Invariant's rule.
 - **Replay safety:** each action records the generation it ran under, so a replayed or concurrent action cannot act
-  twice on one grant event; every resumed action re-reads the current generation first. Each action also records its
-  kind, its exact target where one exists and the boundary result that admitted it. A repeated or concurrent call either
+  twice on one grant event; every resumed action first re-reads the current generation and whether the grant was
+  revoked, and writes to the grant are version-checked. Each action carries its own identity, bound to that generation,
+  so the grant stays usable for the next distinct action while a replay of one is recognized; it also records its kind,
+  its exact target where one exists and the boundary result that admitted it. A repeated or concurrent call either
   proves the action already landed or refuses; it never spends another review pass, posts another reply or repeats a
   mutation on one grant event.
 - **A ratchet in one direction only.** Tightening is free — the Owner, the agent, or the CLI may do it. Loosening
@@ -617,8 +637,10 @@ relays.
 - **Not manufactured from the grant:** an Owner-accepted review terminus (accepting residual risk after seeing the
   result stays its own decision), a pass beyond the recorded envelope, and merge authority. A pass beyond the envelope
   takes one exact approval, shown with its cost and the session's recommendation, and the grant then resumes.
-- **The CLI computes.** Boundary verbs return a typed `continue | stop | relay | break-out` with precomposed text;
-  `arc autonomy set <level>` returns a precomposed confirmation naming the concrete next stop.
+- **The CLI computes.** Boundary verbs return a typed `continue | stop | relay | break-out` with precomposed text; `arc
+  autonomy set <level>` returns a precomposed confirmation naming the concrete next stop. The results are typed
+  parameters and continuations that a workflow compiler can compose (`composable-workflows`); the model adds no
+  conditionals written in prose and no second workflow language for an agent to interpret.
 
 ### Layers and visibility
 
@@ -716,9 +738,9 @@ Provisional until it reads right where surfaced.
 - Executor assignment configuration is `execution-delegation-doctrine`'s; the general command-output contract is
   `cli-output-contract`'s.
 - No contributor-specific ceiling until a need is demonstrated.
-- The Errand level reimplements no review convergence, applicability or request contract, takes no provider-specific
-  path, and infers no authority from a branch name, a checkout path or where a record sits. Delivery topology and
-  changes on the host stay with their owners.
+- The Errand level reimplements no review convergence, applicability or request contract and uses their records as they
+  stand, takes no provider-specific path, has no workflow logic that depends on where a record is stored, and infers no
+  authority from a branch name or a checkout path. Delivery topology and changes on the host stay with their owners.
 
 ## Staging
 
@@ -742,7 +764,8 @@ a unit outside it (§ Cohort Restructure).
   stops. Its release of review rounds needs a policy-authorized arm in the finding mutation guard, which the open grant
   questions settle. This unit produces the witnessed grant; the review protocol derives the exact authorization for a
   disposition set from it, the complete source-bound set and its policy, and the build waits for that arm or lands with
-  it.
+  it. The Errand path takes the review protocol's source selection, typed requests, pass evidence across heads and
+  accepted-stop record as inputs, and owns none of them.
 - **Part 2 — `task` through `implementation` for design units,** in `unit-scoped-review`: the task-loop changes, a
   task closing at its commit, the `task` stop's content, bundling, temporary levels, named exceptions, and parking the
   work a break-out holds while the rest continues. `arc release commit --close` is where task and phase stops consult
@@ -829,10 +852,16 @@ Open items are listed in § Grooming Status. Detail left to the spec: the bounda
 continue-or-stop decision, where the personal default lives, and the autonomy log's storage form (with the grant's
 register row).
 
-Questions carried from the Errand and provenance designs: the grant's smallest schema and the verb that owns the next
-action are the spec's; a break suspends the grant and its answer says whether it resumes (§ The grant); no setting
-grants anything, and a personal default only seeds a level (§ Layers and visibility); and an effect that needs no new
-decision follows the Approval-Gate Invariant's rule.
+Questions carried from the Errand and provenance designs. For the spec: the grant's smallest schema, covering
+activation, revocation and invalidation without copying state other records hold, and the storage interface that keeps
+the record's location a detail; the verb that owns the next action, and how it composes with the review and integration
+controllers without duplicating them; when a resume after a break needs a newly witnessed grant instead of the suspended
+one; whether a personal setting may offer or recommend a grant for an Errand, since none may give one; what movement of
+the Candidate or of route facts suspends a grant beyond its listed coordinates; and who witnesses the proof that a
+composition is the one an approval authorized. Answered above: a break suspends the grant and its answer says whether it
+resumes (§ The grant); a personal default only seeds a level (§ Layers and visibility); an effect that needs no new
+decision follows the Approval-Gate Invariant's rule; and a direction given before composition reaches only to the final
+interlock, never to the merge, as the invariant this one succeeds already says.
 
 ## Inbound Dispositions
 
@@ -878,29 +907,29 @@ and this table is the record of where its text went. An abandoned unit's records
 under its UID: `errand-autonomous-advance` is `f1934491-a788-4243-ac1a-b479fd8fb27e` and
 `lifecycle-advancement-provenance` is `586e784b-fefd-40b3-a3ec-b83f891187ed`.
 
-| Unit                               | Section                                        | Outcome                  | Where it is now, or why it is dropped                                                                                                                                                                       |
-| ---------------------------------- | ---------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `errand-autonomous-advance`        | Purpose, state and naming note                 | dropped                  | § Errands carries the purpose, and no level includes the merge, which answers the naming note                                                                                                               |
-| `errand-autonomous-advance`        | Problem / Motivation                           | carried                  | § Problem / Motivation, the run that showed the problem; § Success Signal's Errand bullet                                                                                                                   |
-| `errand-autonomous-advance`        | Why This Is Its Own Work Unit                  | dropped                  | Its case for a separate unit is reversed by § Cohort Restructure; its point that an Errand has no task axis is in § The level names where the agent next stops for the Owner                                |
-| `errand-autonomous-advance`        | Provisional Direction                          | dropped                  | A heading with no text of its own; its six subsections follow                                                                                                                                               |
-| `errand-autonomous-advance`        | One explicit grant over one exact Errand claim | carried, with one change | § The grant: binding, the CLI computes. It offered a grant only after an Errand is opened; § Errands lets a queue's approval grant for its named entries first, and § Grooming Status holds what that needs |
-| `errand-autonomous-advance`        | Authority included by the baseline grant       | carried                  | § Errands: what a grant covers, the arm in the finding mutation guard                                                                                                                                       |
-| `errand-autonomous-advance`        | Break-out triggers                             | carried                  | § Errands: break-outs on an Errand's run; § Kinds of stop; § The grant: invalidation, the ratchet                                                                                                           |
-| `errand-autonomous-advance`        | Review spend and convergence                   | carried                  | § The grant: invalidation, not manufactured from the grant. Its case against a second ceiling is an input in § Grooming Status, review spend under a grant                                                  |
-| `errand-autonomous-advance`        | Merge authority is a separate boundary         | carried                  | § Kinds of stop: the merge approval; § Grooming Status, the named class of Errands                                                                                                                          |
-| `errand-autonomous-advance`        | Durable provenance without storage coupling    | carried                  | § The grant: binding, replay safety                                                                                                                                                                         |
-| `errand-autonomous-advance`        | Operator-facing closeout                       | carried                  | § What a stop hands the Owner: an Errand's merge ask under a grant                                                                                                                                          |
-| `errand-autonomous-advance`        | Composition / Ownership                        | carried, in part         | § Staging, part 1: the grant and the review protocol's authorization. Its relations to sibling units are replaced by § Cohort Restructure                                                                   |
-| `errand-autonomous-advance`        | Explicitly Separate Friction                   | dropped                  | Three side defects held elsewhere: the inbound lists of `review-request-contracts` and `review-activity-contracts` hold two, and recovery from a stale self-hosted build shipped                            |
-| `errand-autonomous-advance`        | Design Questions                               | carried                  | § Open Questions; § Grooming Status, for which dispositions a policy may cover and for the merge                                                                                                            |
-| `errand-autonomous-advance`        | Scope Boundary                                 | carried                  | § Scope Boundary                                                                                                                                                                                            |
-| `errand-autonomous-advance`        | Provenance                                     | carried                  | § Provenance                                                                                                                                                                                                |
-| `lifecycle-advancement-provenance` | Origin and purpose                             | dropped                  | § The grant and the Approval-Gate Invariant carry the purpose                                                                                                                                               |
-| `lifecycle-advancement-provenance` | Problem / Motivation                           | carried                  | § Problem / Motivation; § The grant: a reopen keeps the level, and the grant survives compaction                                                                                                            |
-| `lifecycle-advancement-provenance` | Direction                                      | carried                  | § The grant: a stage once reached is never authority, invalidation, not manufactured from the grant; § Commits and pushes inside a span: the Approval-Gate Invariant's rule for derived effects             |
-| `lifecycle-advancement-provenance` | Design Questions                               | carried                  | § Open Questions; § The grant                                                                                                                                                                               |
-| `lifecycle-advancement-provenance` | Scope                                          | carried                  | § Scope Boundary                                                                                                                                                                                            |
+| Unit                               | Section                                        | Outcome                  | Where it is now, or why it is dropped                                                                                                                                                                                                                                                                           |
+| ---------------------------------- | ---------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `errand-autonomous-advance`        | Purpose, state and naming note                 | dropped                  | § Errands carries the purpose, and no level includes the merge, which answers the naming note                                                                                                                                                                                                                   |
+| `errand-autonomous-advance`        | Problem / Motivation                           | carried                  | § Problem / Motivation, the run that showed the problem; § Success Signal's Errand bullet                                                                                                                                                                                                                       |
+| `errand-autonomous-advance`        | Why This Is Its Own Work Unit                  | dropped                  | Its case for a separate unit is reversed by § Cohort Restructure; its point that an Errand has no task axis is in § The level names where the agent next stops for the Owner, and the adapter's part in settling replies is in § Errands                                                                        |
+| `errand-autonomous-advance`        | Provisional Direction                          | dropped                  | A heading with no text of its own; its seven subsections follow                                                                                                                                                                                                                                                 |
+| `errand-autonomous-advance`        | One explicit grant over one exact Errand claim | carried, with one change | § The grant: binding, the CLI computes. It offered a grant only after an Errand is opened; § Errands lets a queue's approval grant for its named entries first, and § Grooming Status holds what that needs                                                                                                     |
+| `errand-autonomous-advance`        | Authority included by the baseline grant       | carried                  | § Errands: what a grant covers, the arm in the finding mutation guard                                                                                                                                                                                                                                           |
+| `errand-autonomous-advance`        | Break-out triggers                             | carried, with one change | § Errands: break-outs on an Errand's run; § Kinds of stop; § The grant: invalidation, the ratchet. A change to one of the grant's own coordinates suspends it whether or not it widens the grant, which is stricter than this section asked                                                                     |
+| `errand-autonomous-advance`        | Review spend and convergence                   | carried                  | § The grant: invalidation, not manufactured from the grant. Its case against a second ceiling is an input in § Grooming Status, review spend under a grant                                                                                                                                                      |
+| `errand-autonomous-advance`        | Merge authority is a separate boundary         | carried, with one change | § Kinds of stop: the merge approval; § Grooming Status, the named class of Errands. It kept a release of the merge out of its own options; § Grooming Status reopens that for a named class of Errands                                                                                                          |
+| `errand-autonomous-advance`        | Durable provenance without storage coupling    | carried                  | § The grant: binding, replay safety                                                                                                                                                                                                                                                                             |
+| `errand-autonomous-advance`        | Operator-facing closeout                       | carried                  | § What a stop hands the Owner: an Errand's merge ask under a grant                                                                                                                                                                                                                                              |
+| `errand-autonomous-advance`        | Composition / Ownership                        | carried, in part         | § Staging, part 1: the grant and the review protocol's authorization. Its relations to sibling units are replaced by § Cohort Restructure                                                                                                                                                                       |
+| `errand-autonomous-advance`        | Explicitly Separate Friction                   | dropped                  | Three side defects held elsewhere: the inbound lists of `review-request-contracts` and `review-activity-contracts` hold two, and recovery from a stale self-hosted build shipped                                                                                                                                |
+| `errand-autonomous-advance`        | Design Questions                               | carried                  | § Open Questions; § Grooming Status, for which dispositions a policy may cover and for the merge                                                                                                                                                                                                                |
+| `errand-autonomous-advance`        | Scope Boundary                                 | carried                  | § Scope Boundary                                                                                                                                                                                                                                                                                                |
+| `errand-autonomous-advance`        | Provenance                                     | carried                  | § Provenance                                                                                                                                                                                                                                                                                                    |
+| `lifecycle-advancement-provenance` | Origin and purpose                             | dropped                  | § The grant and the Approval-Gate Invariant carry the purpose                                                                                                                                                                                                                                                   |
+| `lifecycle-advancement-provenance` | Problem / Motivation                           | carried                  | § Problem / Motivation; § The grant: a reopen keeps the level, and the grant survives compaction                                                                                                                                                                                                                |
+| `lifecycle-advancement-provenance` | Direction                                      | carried                  | § The grant: a stage once reached is never authority, invalidation, not manufactured from the grant; § Commits and pushes inside a span: the Approval-Gate Invariant's rule for derived effects. Its four conditions for keeping a chosen route are in § The grant, with the checkpoints whose own rules differ |
+| `lifecycle-advancement-provenance` | Design Questions                               | carried                  | § Open Questions; § The grant                                                                                                                                                                                                                                                                                   |
+| `lifecycle-advancement-provenance` | Scope                                          | carried                  | § Scope Boundary                                                                                                                                                                                                                                                                                                |
 
 ## Provenance
 
@@ -919,7 +948,7 @@ deferred-review policy; `run-errand.md`; `checkInterlock`; and a two-day sample 
 design-unit asks, kept with the project manager's notes.
 
 Two earlier drafts are taken in: the Errand level's direction, drafted in September from one Errand run under a
-conversational grant (PR #664), and the grant's survival across re-entry, drafted from delivery re-entry and
-correction-driver runs.
+conversational grant (PR #664), and the grant's survival across re-entry, captured in September from native-stack
+delivery re-entry and correction-driver runs.
 
 ---
