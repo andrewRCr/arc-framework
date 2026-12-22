@@ -698,3 +698,20 @@
 
 - _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
   the held pool (Owner, 2026-12-02).
+
+### `[ ]` **Decide with arc-offload whether compatible routed checks on one runner can share a preparation**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `28f5bc16`
+
+- _Observation:_ arc-offload prepares each routed plan in its own private copy. In its pool-lever survey (2026-11-21),
+  353 preparations duplicated another of the same source on the same runner, 317 of them on linux-box, at about
+  2.5 s each plus one verification each. Sharing needs ARC to keep distinct check identities inside one plan, and it
+  changes arc-offload's private-copy contract.
+
+- _Approach:_ A design question for ARC and arc-offload together, after the flip's window and after the shared capture
+  above: what one prepared copy may serve, and how each check's identity and evidence stay distinct. Large; not an
+  Errand until that is settled.
+
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a joint decision with arc-offload's sessions before it is an
+  Errand.
