@@ -1053,3 +1053,28 @@
 
 - _Captured during:_ the decomposition-corrections Errand's local review (finding F1, deferred by the Owner on
   2026-12-01 as a gap that predates that change).
+
+### `[ ]` **Let an adversarial pass record take the fix-check rounds that follow it**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `713661b3`
+
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
+
+- _Observation:_ `arc review adversarial record` writes each pass once, under the next number for its activity
+  (`recordApprovedAdversarialPass` and `nextPassNumber` in `scripts/review-gate/runtime/adversarial-record-command.ts`),
+  while `adversarial-review.md` § Pass record attaches every fix-check round's set to the record of the pass whose
+  fixes it checks. A pass recorded when its dispositions are approved cannot take the rounds that follow, and recording
+  again would mint a misnumbered pass. `cutover-documentation`'s verification pass 2 was recorded at 3:37 pm CT
+  2026-12-01, before its six rounds, which went into task 6.1's evidence and its notes instead.
+
+- _Approach:_ either let the verb add a round set to an existing pass record, version-checked and keyed by activity and
+  number, or have § Pass record and its callers record a pass only once its fix-check rounds settle. Check
+  `verification-review.md` and `amend-design.md`'s capture save for the same timing.
+
+- _Captured during:_ `cutover-documentation`'s verification (Owner, 2:17 pm CT 2026-12-02).
+
+- _Folded in:_ at the 2026-12-15 drain, `f42f4e9c`: the loop's stop reason also arrives after the pass is recorded, and
+  a request repeating a pass number to add rounds and the stop reason was stored as a new pass (7 became 8); the request
+  schema has no field for a round.
