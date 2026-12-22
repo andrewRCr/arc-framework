@@ -895,3 +895,25 @@
 
 - _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
   the held pool (Owner, 2026-12-02).
+
+### `[ ]` **Find why two `refresh-path-reuse.test.ts` cases time out at 30 s on hosted Windows**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `ca6e8276`
+
+- _Observation:_ CI run 46029530780, attempt 1, portability shard 7: "keeps a new generation retryable when it arrives
+  at a renamed cohort's former path" (with an `EBUSY` cleanup) and "checks a journaled installed arrival without
+  publishing its ownership confirmation" timed out at 30 s. They took 6 to 9.5 s in three earlier runs, and 7.1 and
+  6.4 s in the rerun, which passed. The flip did not change the file.
+
+- _Approach:_ this capture is the cases' captured owner, so the 2026-11-02 rule (rerun failed jobs once when every
+  failing case is in an unchanged test with a captured owner; the same case failing twice stops) covers them; listed
+  in the hosted Windows failures inventory.
+
+- _Scope:_ after the window.
+
+- _Captured during:_ `cutover-flip`'s verification, Task 7.1 (Owner, 10:54 am CT 2026-11-27, "Yes, agreed": capture,
+  no change before the window; finding D17); placed by `project-manager.ARC`.
+
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
