@@ -775,9 +775,10 @@ with the CLI carrying every step between asks.
         - _Note:_ The bullets on the pull request, the awaiting Errand, the interrupted promotion's pull request and the
           lookup's fallback are built: `arc errand promote` reads the Errand's own pull request before it writes
           anything, stops on an open one with its close command and the retry, re-enters an awaiting Errand once its pull
-          request is closed and unmerged, and names the one it confirmed closed in its result. What remains is whose looks
-          count after a promotion, the approved fixes not yet made, and the four choices with growth after a fix is
-          recorded.
+          request is closed and unmerged, and names the one it confirmed closed in its result. Whose looks count after a
+          promotion, the approved fixes not yet made and kept work are built too: the unit reads only its own review,
+          and promotion stops on unmade fixes until each is kept or withdrawn. What remains is the four choices with
+          growth after a fix is recorded.
         - Build `test-first` (one behavior at a time):
             - the stop offers approving the wider fix, rejecting the growth, deferring it to a design unit, or
               promoting the Errand
