@@ -21,8 +21,7 @@
   taking in `inbox-publication-concurrency` (§ Several sessions can write at once); an entry's two dates and its review
   (§ Nothing sits unseen); which triage outcomes stop (§ Triage asks for decisions, not confirmations); named lists in
   the queue; how a stalled Errand changes hands.
-- **Next:** the small decisions left: changing the areas (1), a pool limit (4), partial protection (9) and capture volume
-  (10). Then the three-person walkthrough and the inbound entries.
+- **Next:** the three-person walkthrough (§ Test: three people), then the inbound entries.
 
 ## Problem / Motivation
 
@@ -163,7 +162,7 @@ triage, so a personal capture needs neither.
 inbox, design-unit lifecycle, session start and status, checks and hooks, guidance and skills, and setup and config. The
 ninth came from the pool pass: nine entries about installing, updating and configuration fitted none of the other eight.
 
-**Changing the areas must never break an entry.** Proposed rules:
+**Changing the areas must never break an entry.** Settled:
 
 - The list is tracked project configuration, like `review.standard_sources`, so a change is reviewed as any other.
 - The list guides; it never validates. The entry grammar accepts any non-empty area, as `validEntryFieldValue` does for
@@ -227,6 +226,9 @@ them arrived over 30 days ago. Three gaps let it happen:
 - `runInboundBackPressure` looks only at the design unit in hand, and a drain offers re-triage only for a unit it routes
   into, so nothing asks about the rest.
 
+A read-only pass over all 668 confirmed the loss is real but small. Four entries had a part that could not wait and fitted
+an Errand, and one needed its unit scheduled sooner. The most serious others were already known.
+
 The stop therefore shows, for each entry, what waiting costs and what the unit is waiting for. An entry that cannot wait
 is split: the part that hurts now becomes an Errand, and only the design question goes to the unit.
 
@@ -250,7 +252,7 @@ against the store's in-memory model showed both sides:
 `checkRecordObservations` compares them inside the write and refuses the whole batch on a mismatch. A batch may observe
 a record it also writes, as `arc rename` does. The inbox verbs never use it, so this needs no new store mechanism.
 
-**Rules.** The first and the status rule below are settled; the rest are proposed.
+**Rules, settled.**
 
 - **Replacing the whole queue refuses** if the queue changed since the caller's listing, and the caller rebuilds from a
   fresh one. This reverses a storage-contract decision, that a whole-queue set merges with other writers, and the test
@@ -270,6 +272,14 @@ succeed. Nothing is lost, but the work is duplicated. Status therefore reports t
 as it reports name clashes today (`renderLifecycleClashWarnings`), and the later start yields unless the two people agree
 otherwise, as the storage contract intended.
 
+**Partial protection.** Where Errands work directly on the base branch, a started entry stays in the inbox and the claim
+is a marker in a checkout, which the store cannot observe. Each side therefore writes first, then checks the other:
+
+- A start writes its marker, then reads the entry again and backs out if it has gone.
+- A move or removal lands, then reads the markers and names any running Errand it crossed.
+
+Whichever finishes second sees the other, so a crossing is always reported.
+
 **Moves come in sets.** `arc route` should take several entries with their labels in one request and write them as one
 batch, so that a drain is one write with one check.
 
@@ -282,31 +292,25 @@ Principles 1 and 3).
 
 ## Open Decisions
 
-1. **Labels.** Settled in § Labels, its rules for changing the areas still to confirm. `ENTRY_CONFIGS` admits only
-   `Created` as a managed field in the project inbox today, but other descriptors survive a move, so labels can be
-   written before the grammar manages them.
+1. **Labels.** Settled in § Labels, its rules for changing the areas included. `ENTRY_CONFIGS` admits only `Created` as a
+   managed field in the project inbox today, but other descriptors survive a move, so labels can be written before the
+   grammar manages them.
 2. **Moving the existing pool.** Done on 2026-12-22: 136 entries moved with labels, five merged, five removed. 49 entries
    already queued for a session stayed in the personal inbox and move once their Errands close. Named lists in the queue
    let ARC recognize such entries itself.
 3. **What "project inbox in use" still needs early.** The ban is lifted and the inbox holds the pool. One design unit has
    one pull request, so anything needed before this one lands is an Errand. Candidates: removing a project entry by
    command, and the wrapped-field defect in `arc route`.
-4. **Pool limit.** The review step is settled in § Nothing sits unseen; its periods and batch size are settings, to adjust
-   from use. Left: whether the pool has a cap that makes entries compete. Leaning: no cap until intake and exits have been
-   watched under the new model. The review does not cover entries waiting on unstarted design units: new ones are guarded
-   by the stop, and one read-only pass looks for those already there that cannot wait.
+4. **Pool limit.** Settled: none. Review by age (§ Nothing sits unseen) carries the load, and a cap returns only if entries
+   still arrive faster than they leave. The periods and batch size are settings, to adjust from use.
 5. **Triage stops.** Settled in § Triage asks for decisions, not confirmations.
 6. **The next-Errand filter.** Settled as named lists in § Choosing is its own step (`1ff5b3d5`).
 7. **Stalled Errands.** Settled in § A stalled Errand can change hands.
 8. **What an entry's date means.** Settled in § Nothing sits unseen. `entryForDestination` resets `Created` on a move and
    the drain restamps it on a hold; both stop. The moved entries keep their old date on a line of their own until then.
-9. **Concurrent writes.** Mostly settled in § Several sessions can write at once. Left: partial protection, where a
-   started entry stays in the inbox and the claim is a marker in a checkout, which the store cannot observe. Leaning: each
-   side writes first, then checks the other. A start writes its marker, then reads the entry again and backs out if it has
-   gone. A move or removal lands, then reads the markers and names any running Errand it crossed. Whichever finishes
-   second sees the other, so a crossing is always reported.
-10. **Capture volume.** Whether to raise the bar for capture. No good published evidence was found on limiting
-    agent-filed work, so the first step is to report intake against exits.
+9. **Concurrent writes.** Settled in § Several sessions can write at once.
+10. **Capture volume.** Settled: housekeeping reports how many entries arrived and left since the last run. The bar for
+    capture stays where it is, since no good published evidence was found on limiting agent-filed work.
 
 ## Test: three people
 
