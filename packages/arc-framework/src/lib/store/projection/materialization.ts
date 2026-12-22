@@ -22,6 +22,7 @@ import { reportProjectionLinks } from "./report.js";
 import { PROJECTED_LIFECYCLE_ROOTS, projectedRootPaths } from "../../layout/index.js";
 import { readStat, readReference } from "./change-detection.js";
 import { swapBatch, type SwapFile } from "./swap.js";
+import { reportBlockedPaths } from "./replace-guard.js";
 import { withProjectionEntry } from "./index-memory.js";
 import { commitProjectionIndex } from "./index-file.js";
 import { projectionExcludePatterns } from "./excludes.js";
@@ -144,7 +145,9 @@ export async function materializeProjectionRoot(input: ProjectionMaterialization
     const swapped = await swapBatch({ location: root.location, checkout: root.checkout, index, files, readBack: false,
       writer: root.context.writer, format: root.context.format, checkpoint: root.context.checkpoint, takeIn, hooks: root.context.hooks });
     root.context.recordBatch?.(swapped);
+    reportBlockedPaths(root.context.report, swapped.blocked);
     index = swapped.index;
+    unlaid ||= swapped.blocked.size > 0;
   }
   await ensureProjectionScratch(root);
   index = await commitProjectionIndex({ location: root.location, checkout: root.checkout,
