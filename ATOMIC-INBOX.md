@@ -1287,3 +1287,24 @@
   protection.
 
 - _Captured during:_ `cutover-documentation`'s integration (Owner, 12:16 pm CT 2026-12-03).
+
+### `[ ]` **Bring the inbox drain's split-entry and running-Errand handling to the owner's-pass entry checks**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `b56df0f3`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ The owner's-pass entry checks in `create-spec.md`, `generate-tasks.md`, `activate-work-unit.md` and
+  `verify-work-unit.md` route each listed entry through the routing method's binding, but two cases `drain-inbox.md`
+  handles have no step there. An entry split into concerns with different outcomes is moved whole by `arc route` with
+  the first destination, leaving no source for the rest (`drain-inbox.md` replaces the row with its confirmed parts in
+  one save before dispatching any). And under partial protection a running Errand's origin capture stays in the
+  personal inbox and can name the planning unit, so a check can fold, move or remove a capture another session is
+  executing (`drain-inbox.md` leaves out each entry an `arc locus --json` roster row's `origin.entry` names).
+
+- _Approach:_ Carry both steps into the shared entry check, preferably by pointing at one statement of them rather
+  than restating it in four workflows; mirror both copies and pin them in `routing-workflow-contract.test.ts`.
+
+- _Captured during:_ the `planning-inbound-checks` Errand's second complete review (deferred findings).
