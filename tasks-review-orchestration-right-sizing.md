@@ -269,6 +269,7 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
 - _Goal:_ The checkpoint, publication and an Errand's merge read verification from what already exists at the head — the
   merge gate's evidence for the head's tree, the pull request's own checks for the head, and the closed verification
   task — and refuse rather than cite an earlier run or treat an empty check rollup as none required.
+    - _Amended in:_ 2.R (A9)
 
     - `[x]` **2.6.a The merge gate's evidence for the head's tree**
         - The checkpoint and publication run the merge gate at the head through its ordinary invocation, which reuses
@@ -293,6 +294,20 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
           close, the existing task-close verb performs it, and publication reads the closed record and holds its
           version through the write. A full Errand, and a planned delivery without a reservation, take no verification
           task. The fixtures that publish carry a closed terminal Verification phase (`aa4d38dfab`).
+
+### `[ ]` **2.R An empty rollup with no required status check reaches the ask — D1.2 (A9)**
+
+- _Goal:_ Where ARC finds no required status check and no run reports for the head after the one reread, the
+  checkpoint and an Errand's merge ask go ahead with a note that ARC found no required status check and this head's
+  checks have not reported, and the merge accepts the approval given there at that exact head (A9).
+
+    - Build `test-first` (one behavior at a time):
+        - a pull request with no required status check and no `pull_request` run for its head reaches the checkpoint's
+          ask and an Errand's merge ask with the note, never reading it as none required, and the merge then lands at
+          that head under the approval
+        - a configured required check that has not reported still holds the ask and the merge, as now
+        - a run that reports and fails before the merge stops it, and a moved head needs a fresh ask
+        - the note says what ARC read, so the host's other rules still decide the merge itself
 
 ## **Phase 3:** Closure, the accepted stop and the held pass
 
