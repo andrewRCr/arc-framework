@@ -287,15 +287,11 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Goal:_ Five whole-suite runs at the branch head, on separate evenings, give the first derivation Linux samples beside
   Windows and macOS from the same nights.
 
-- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task generation, 2026-12-17
-
-    - Begun the evening Phase 1 is pushed, then one an evening through Phases 2 and 3:
-      `gh workflow run full-portability.yml --ref <branch>` after about 5 pm CT, once `gh run list` shows no run in
-      progress or queued.
-    - For each run, its ID, head and date go into `notes-test-suite-contention-hardening.md`. Its Linux reports are
-      present as `full-portability-report-Linux-<shard>-<attempt>`, and only Windows and macOS set its conclusion.
-    - A defect in the leg that a run shows is corrected in a revision parent of Phase 1.
-    - Four runs complete the task, not the five its goal names (A1, § 5).
+- _Outcome:_ Four runs at `7b2d5f9c23`, as A1 set: `50179838413`, `50407519430`, `50551771228` and `50921587025`, on
+  12-17, 12-18, 12-19 and 12-21. Each gave all six Linux reports, about 41,900 Linux rows over 3,078 files, and `meta`
+  on every row and `location` on all but the unlocated rows on all three platforms. The first two shared one shard plan
+  through a duration cache this branch saved, deleted before the third. Results and comparisons are in
+  `notes-test-suite-contention-hardening.md` § Branch-head dispatches.
 
 ### `[ ]` **4.2 Take in the known-failures change — § 12, § 13**
 
