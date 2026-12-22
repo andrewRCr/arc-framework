@@ -545,9 +545,9 @@ temporary repository, and the removals that failed are, as in the fifth run, `lo
 - **`publication-spine`'s "composes a non-null exact target" on the store** failed its first `attest` after the four
   tests before it in its block were cut. Each test there reassigns the block's shared `repository` in its own body
   rather than in a hook, so `46ae76cbd7`'s sweep, which took the files that reassign one in `beforeEach`, did not reach
-  it. Holding the test before it until it starts fails it 2 times in 3 with the same error, and 0 in 3 when the held test
-  keeps its repository in a variable of its own. `34adce62b2` lists it beside its earlier entry; the file stays in the
-  exposure the general stop (`1ee102bb`) holds.
+  it. Holding the test before it until it starts fails it 2 times in 3 with the same error, and 0 in 3 when the held
+  test keeps its repository in a variable of its own. `34adce62b2` lists it beside its earlier entry; the file stays in
+  the exposure the general stop (`1ee102bb`) holds.
 
 ## Amendments
 
