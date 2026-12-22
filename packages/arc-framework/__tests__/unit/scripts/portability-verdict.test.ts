@@ -222,6 +222,23 @@ describe("portability case attribution", () => {
     ]);
   });
 
+  it("reads each shard's own latest attempt when only some shards were rerun", () => {
+    const missing = "full-portability-report-Windows-1-2";
+    const port = fakePort({
+      branch: { [win]: report(), [mac]: report() },
+      nightly: {
+        "full-portability-report-Windows-1-1": report(),
+        [missing]: { [recordFile]: JSON.stringify(shardRecord("Windows", 1, 2)) },
+        "full-portability-report-Windows-2-3": report([], sample.replace("sample", "other")),
+        [nightMac]: report(),
+      },
+    });
+    expect(portabilityVerdict(branchId, port).rows).toMatchObject([
+      { os: "Windows", verdict: "unattributed", reason: `The nightly shard archive ${missing} is missing its report.` },
+      { os: "macOS", verdict: "pre-existing", nightlyRunId: mainId },
+    ]);
+  });
+
   it("leaves both candidate verdicts open with the changes since the nightly", () => {
     const changed = ["packages/arc-framework/src/record.ts", "package.json"];
     const port = fakePort({

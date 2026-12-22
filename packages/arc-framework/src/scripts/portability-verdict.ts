@@ -110,13 +110,15 @@ function readDispatch(port: PortabilityPort, id: string, artifacts: readonly Rep
 function missingLatestShardReports(
   archives: readonly NightlyArchive[], downloaded: ReadonlyMap<string, string>,
 ): ReadonlyMap<Platform, string> {
-  const latestAttempts = new Map<Platform, number>();
+  // a failed-job rerun reruns only some shards, so each shard's own last attempt is the one that holds its report
+  const latestAttempts = new Map<string, number>();
+  const key = (os: Platform, shard: string) => JSON.stringify([os, shard]);
   for (const { os, shard, attempt } of archives) {
-    if (shard !== "timing") latestAttempts.set(os, Math.max(latestAttempts.get(os) ?? 0, attempt));
+    if (shard !== "timing") latestAttempts.set(key(os, shard), Math.max(latestAttempts.get(key(os, shard)) ?? 0, attempt));
   }
   const missing = new Map<Platform, string>();
   for (const { os, shard, attempt, expired, name } of archives) {
-    if (shard !== "timing" && attempt === latestAttempts.get(os) && !expired && !downloaded.has(name)) {
+    if (shard !== "timing" && attempt === latestAttempts.get(key(os, shard)) && !expired && !downloaded.has(name)) {
       missing.set(os, name);
     }
   }
