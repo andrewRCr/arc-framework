@@ -3,14 +3,12 @@
 ## Inbound
 
 ### `[ ]` **Make the store suites pass at the supported Git floor, or raise the floor**
-- _Shapes:_ `§ Scope and Timing — a Git-floor compatibility item, due before the public release like the rest. Raising`
+
+- _Shapes:_ `§ Scope and Timing — a Git-floor compatibility item, due before the public release like the rest. Raising the floor instead decides which Git versions ARC supports, a decision this draft's "no design to author" does not cover.`
 - _Created:_ `2026-10-30`
 - _Id:_ `29ef525a`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-30).
-
-  the floor instead decides which Git versions ARC supports, a decision this draft's "no design to author"
-  does not cover.
 
 - _Observation:_ The weekly Git-floor run `40995192792`, at `0dcee4889`, produced 70 store failures across 17 files on
   Git 2.47.0, while every store shard passed on 2.56.0 at the same head and each floor job confirmed it ran 2.47.0. Most
@@ -186,13 +184,12 @@
 - _Captured during:_ `storage-ref-hardening`'s task-list review (finding F10), 2026-10-31.
 
 ### `[ ]` **Keep the ref store's per-command ref listing cheap on Windows as live refs grow**
-- _Shapes:_ `§ Routed Items — the benchmark gaps before the public release; beside "Make the store suites pass at the`
+
+- _Shapes:_ `§ Routed Items — the benchmark gaps before the public release; beside "Make the store suites pass at the supported Git floor, or raise the floor" for the Git-floor half.`
 - _Created:_ `2026-11-10`
 - _Id:_ `9ff0032d`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-10).
-
-  supported Git floor, or raise the floor" for the Git-floor half.
 
 - _Observation:_ the ref backend's `version()`, which every ARC command calls, lists every live ref under `refs/arc/`
   with one `for-each-ref` (`spec-storage-ref-backend.md` § 4.1). In the in-repo (default) layout those refs are files
@@ -212,13 +209,12 @@
   (Owner-approved; the target has no checkout, so no session to message).
 
 ### `[ ]` **Hold the store's per-command cost at 50–150 developers**
-- _Shapes:_ `§ Routed Items, beside the buffered "Keep the ref store's per-command ref listing cheap on Windows as live`
+
+- _Shapes:_ `§ Routed Items, beside the buffered "Keep the ref store's per-command ref listing cheap on Windows as live refs grow".`
 - _Created:_ `2026-11-16`
 - _Id:_ `c69769d9`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-16).
-
-  refs grow".
 
 - _Observation:_ every command derives the store's state version by listing and hashing every live ref
   (`refStateVersion` in `lib/store/ref/manifest.ts`: one `for-each-ref refs/arc/` without `refs/arc/history/`, then
