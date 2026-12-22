@@ -8,7 +8,9 @@ import type { ReconcileWorkUnitWorktreeContext } from "../lib/work-unit/mutators
 import { basename, resolve } from "node:path";
 import { createNodeRenameWorktreeTransactionDriver, type RenameWorktreeMove, type RenameWorktreeTransactionOutcome } from "../lib/work-unit/rename-worktree-transaction.js";
 import { readWorktreeMarkerGeneration, restoreWorktreeMarkerGeneration, type WorktreeMarkerGenerationReadResult } from "../lib/git/worktree-marker.js";
-import { resolvePrimaryWorktreePath } from "../lib/git/worktree-roster.js";
+import { resolvePrimaryWorktreePath, scanRegisteredWorktrees } from "../lib/git/worktree-roster.js";
+import { describeWorktreePreparationFailure } from "../lib/work-unit/incomplete-worktree-preparation.js";
+import { readRenamePublication } from "../lib/work-unit/rename-identity.js";
 import { reconcileWorkUnitWorktree, nodeReconcileWorkUnitWorktreeFs, resolveRenameWorktreeMove, type ReconcileWorkUnitWorktreeResult } from "../lib/work-unit/mutators/reconcile-work-unit-worktree.js";
 import type { WorktreeRenameMovePending } from "../lib/git/worktree-marker.js";
 import { readCheckoutBranch } from "../lib/work-unit/rename-move-checkout.js";
@@ -47,10 +49,27 @@ export async function settleStoreRenameMove(command: RenameCheckoutCommand, name
     if (checkout.kind === "refused") return settlementRefused(checkout.condition ?? checkout.reason);
     if (checkout.kind === "unmanaged") return settlementRefused("the checkout no longer has an ownership marker");
     return { status: "renamed", shape: "spawned", recordBatch: "existing", pendingIntegration: false,
-      advisories: [], report: emptyRenameReport(), checkout };
+      advisories: await unpublishedAdvisories(exec, pending, names), report: emptyRenameReport(), checkout };
   } catch (error) {
-    return settlementRefused(error instanceof Error ? error.message : String(error));
+    return settlementRefused(describeWorktreePreparationFailure(error,
+      ["arc", "rename", names.sourceSlug, names.targetSlug, "--settle-move", expectedGeneration]));
   }
+}
+
+/** the rename may have stopped at its push, and settling clears the record that would bring anyone back to it. it is
+ * reported, not refused, so a move still settles offline */
+async function unpublishedAdvisories(exec: GitExec, pending: WorktreeRenameMovePending,
+  names: { sourceSlug: string; targetSlug: string }): Promise<string[]> {
+  const { branch, oldSlug, newSlug } = pending;
+  if (branch === null || !branch.endsWith(`/${newSlug}`)) return [];
+  const oldBranch = `${branch.slice(0, -newSlug.length)}${oldSlug}`;
+  const publication = await readRenamePublication(exec, "origin", { oldBranch, newBranch: branch });
+  if (publication.status === "settled") return [];
+  const finish = `arc rename ${quoteShellArgument(names.sourceSlug)} ${quoteShellArgument(names.targetSlug)}`;
+  return [publication.status === "unpublished"
+    ? `The renamed branch ${branch} is not on origin, which still has ${oldBranch}. Run ${finish} to publish it.`
+    : `Could not check whether origin has the renamed branch ${branch} (${publication.reason}). If origin still has `
+      + `${oldBranch} instead, run ${finish} to publish it.`];
 }
 
 function settlementRefused(condition: string): Extract<RunRenameResult, { status: "rejected" }> {
@@ -72,11 +91,24 @@ export function storeRenameAdapters(command: RenameCheckoutCommand):
     readCheckoutMove: async (request) => {
       const move = await recordedMove(request);
       if (move === null) return null;
-      if (!move.landed) return { landed: false, to: move.pending.to };
+      if (!move.landed) {
+        const occupant = await destinationOccupant(command.io.exec, move.pending.to);
+        return { landed: false, to: move.pending.to, ...(occupant === undefined ? {} : { occupant }) };
+      }
       return { landed: true,
         settle: (onPrepared) => renameCheckout({ ...command, store }, projectionRemovalSlots, request, onPrepared, move.generation) };
     },
   };
+}
+/** the worktree registered at a move's destination, whose registration a doubly forced move would drop when it is locked
+ * and its folder is missing */
+async function destinationOccupant(exec: GitExec, to: string): Promise<string | undefined> {
+  const roster = await scanRegisteredWorktrees(exec);
+  if (!roster.ok) throw new Error(`Could not check whether another worktree is registered at ${quoteShellArgument(to)}: ${roster.message}`);
+  const occupant = roster.worktrees.find((entry) => resolve(entry.path) === resolve(to));
+  if (occupant === undefined) return undefined;
+  const holds = occupant.branch === null ? "with a detached HEAD" : `on branch ${quoteShellArgument(occupant.branch)}`;
+  return `Another worktree, ${holds}, is registered at ${quoteShellArgument(to)}.`;
 }
 /** this rename's deferred move, which has landed once its checkout is registered at the recorded destination */
 async function recordedMove(request: StoreRenameCheckoutRequest):
@@ -102,6 +134,7 @@ async function renameCheckout(command: RenameCheckoutCommand, projectionRemovalS
   const targetPath = plan.status === "move" ? plan.to : request.checkoutPath;
   const head = (await git("git", ["rev-parse", "HEAD"], { cwd: request.checkoutPath })).stdout.trim();
   const pending = plan.status === "deferred-self-move" ? await deferredMove(git, request, head, plan.to) : null;
+  const occupant = pending === null ? undefined : await destinationOccupant(git, pending.to);
   let worktree: ReconcileWorkUnitWorktreeResult | undefined;
   const move = targetPath === request.checkoutPath ? undefined : checkoutMove({ exec: git, store: command.store, projectionRemovalSlots }, cwd, request.checkoutPath, targetPath, (result) => {
     worktree = result;
@@ -112,7 +145,7 @@ async function renameCheckout(command: RenameCheckoutCommand, projectionRemovalS
     sourceSlug: request.sourceSlug, targetSlug: request.targetSlug, expectedHead: head, expectedMarkerGeneration: digestBytes(original.bytes),
     renameMovePending: pending, ...(landed === undefined ? {} : { settlesMove: true }), ...(move === undefined ? {} : { move }) });
   requireRenamedCheckout(outcome, landed !== undefined);
-  if (pending !== null) worktree = deferredMoveNotice(pending, original.marker.createdFor, outcome.markerGeneration);
+  if (pending !== null) worktree = deferredMoveNotice(pending, original.marker.createdFor, outcome.markerGeneration, occupant);
   const receipt: StoreRenameCheckoutReceipt = { report: { checkout: outcome, ...(worktree === undefined ? {} : { worktree }) },
     shape: original.marker.spawnedByArc && resolve(request.checkoutPath) !== resolve(primary ?? request.checkoutPath) ? "spawned" : "in-place",
     repositoryCwd: resolve(cwd) === resolve(request.checkoutPath) ? targetPath : cwd,
@@ -147,11 +180,14 @@ function canMoveCheckout(spawned: boolean, checkout: string, primary: string | n
   return spawned && resolve(checkout) !== resolve(primary ?? checkout) && offset !== -1;
 }
 function deferredMoveNotice(pending: WorktreeRenameMovePending, subject: PresentMarkerGeneration["marker"]["createdFor"],
-  generation: string): ReconcileWorkUnitWorktreeResult {
+  generation: string, occupant: string | undefined): ReconcileWorkUnitWorktreeResult {
   const operand = subject?.kind === "work-unit" ? subject.uid ?? pending.oldSlug : pending.oldSlug;
   return {
     mutation: "move", from: pending.from, to: pending.to, locusHopped: false,
-    followUpNotice: `Move the worktree from outside the worktree: git worktree move -f -f ${quoteShellArgument(pending.from)} ${quoteShellArgument(pending.to)}, `
+    followUpNotice: occupant !== undefined
+      ? `${occupant} Move that other worktree elsewhere, restoring its folder first if it is missing, then run `
+        + "arc agenda session-init --json from the primary checkout for this checkout's move"
+      : `Move the worktree from outside the worktree: git worktree move -f -f ${quoteShellArgument(pending.from)} ${quoteShellArgument(pending.to)}, `
       + `then run arc rename ${operand} ${pending.newSlug} --settle-move ${generation} in ${quoteShellArgument(pending.to)} to settle the move`,
   };
 }

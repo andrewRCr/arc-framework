@@ -159,7 +159,8 @@ async function applyUnderMutex(
     renamedBytes = replaced.bytes;
   }
 
-  const beforeMutationBoundary = await inspectBoundary(exec, before, checkout.path, renamedBytes);
+  const beforeMutationBoundary = await inspectWrittenMarker(exec, before, checkout.path, renamedBytes,
+    alreadyRenamed ? null : current.bytes);
   if (beforeMutationBoundary.reason !== null) {
     if (!alreadyRenamed) {
       await restoreMarker(
@@ -187,7 +188,13 @@ async function applyUnderMutex(
     throw normalizeError(error);
   }
 
-  const postReason = await validatePostMove(exec, request, before, renamedBytes);
+  let postReason: RenameWorktreeRefusal | null;
+  try {
+    postReason = await validatePostMove(exec, request, before, renamedBytes);
+  } catch (error) {
+    await rollbackAfterFailure(exec, request, before, current.bytes, renamedBytes, error);
+    throw normalizeError(error);
+  }
   if (postReason !== null) {
     await rollbackAfterFailure(
       exec,
@@ -234,6 +241,29 @@ async function landedMoveRefusal(
     reason: "move-checkout-changed",
     condition: describeRenameMoveCheckout(pending, state, checkout.path),
   };
+}
+
+/** a check that cannot be read proves nothing, so the marker just written goes back before the failure is reported */
+async function inspectWrittenMarker(
+  exec: GitExec,
+  before: RenameSnapshot,
+  checkoutPath: string,
+  renamedBytes: Buffer,
+  /** the bytes the write replaced, or `null` when the marker was already current */
+  replacedBytes: Buffer | null,
+): Promise<{ readonly reason: RenameWorktreeRefusal | null }> {
+  try {
+    return await inspectBoundary(exec, before, checkoutPath, renamedBytes);
+  } catch (error) {
+    if (replacedBytes !== null) {
+      try {
+        await restoreMarker(checkoutPath, renamedBytes, replacedBytes);
+      } catch (failure) {
+        throw new IncompleteWorktreePreparationError([checkoutPath], [failure], error);
+      }
+    }
+    throw normalizeError(error);
+  }
 }
 
 async function inspectBoundary(

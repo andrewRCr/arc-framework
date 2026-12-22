@@ -113,7 +113,7 @@ describe("indexed Markdown configuration", () => {
       exec: makeGitExec(root),
       readBlob: (cwd, path) => readGitBlobBytes(cwd, null, path),
       markdownPaths: ["README.md"],
-    })).rejects.toThrow("Root globs do not match the authoritative selector in order");
+    })).rejects.toThrow("Root configuration must not define globs");
 
     await write(".markdownlint-cli2.jsonc", rootConfig());
     await write("docs/.markdownlint-cli2.jsonc", JSON.stringify({ config: {}, ignores: ["generated/**"] }));

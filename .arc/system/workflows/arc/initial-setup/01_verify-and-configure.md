@@ -26,8 +26,8 @@ Confirm that `.arc/` was created at the repo root with the expected structure:
 
 - `active/` — Current work tracking (meta files and task lists for each design unit). Created
   lazily at first design unit activation; absent immediately after init.
-- `backlog/` — Future work pipeline (backlog stubs and drafts) · only with `pm.mode: arc-in-git`. Projected once the
-  first stub or the project inbox exists; absent immediately after init.
+- `backlog/` — Future work (backlog stubs and drafts). Projected in every `pm.mode` once the first stub or the project
+  inbox exists; absent immediately after init. `pm.mode: arc-in-git` adds the planning conventions that use it.
 - `reference/` — Constitutional documents, strategies, ADRs
 - `system/` — Agent configs, workflows, githooks, settings
 

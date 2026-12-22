@@ -539,6 +539,7 @@ checks:
       - scripts/run-reach-check.mjs
       - packages/arc-framework/__tests__/reach/store-suites.json
     gate: merge
+    ci_only: true
     mode: files
     pass_paths: false
     widen: false

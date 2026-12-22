@@ -16,10 +16,12 @@ const PERSONAL_INBOX_FILE = basename(resolveArcPath({
   kind: "inbox", scope: { kind: "identity", identity: SlugSchema.parse("person") },
 }));
 
-/** canonical repository Markdown selection mirrored by the root markdownlint config */
+/** canonical Markdown patterns, which lint entry points pass explicitly */
+export const MARKDOWN_PATH_GLOBS = ["**/*.md"] as const;
+
+/** canonical Markdown exclusions mirrored by the root markdownlint config */
 export const MARKDOWN_SELECTION = {
   gitignore: false,
-  globs: ["**/*.md"],
   ignores: [
     "**/node_modules/**",
     "**/.venv*/**",
@@ -119,8 +121,8 @@ export function validateMarkdownSelectionConfig(
     if (config.gitignore !== MARKDOWN_SELECTION.gitignore) {
       errors.push("Root gitignore does not match the authoritative selector");
     }
-    if (!arraysEqual(config.globs, MARKDOWN_SELECTION.globs)) {
-      errors.push("Root globs do not match the authoritative selector in order");
+    if (Object.hasOwn(config, "globs")) {
+      errors.push("Root configuration must not define globs. Remove globs and pass paths to the linter.");
     }
     if (!arraysEqual(config.ignores, MARKDOWN_SELECTION.ignores)) {
       errors.push("Root ignores do not match the authoritative selector in order");
@@ -159,7 +161,8 @@ async function assertMarkdownPathSelected(
       throw error;
     });
     if (!worktreePaths.includes(path)) {
-      throw selectionError(`Markdown path is ignored or excluded: ${path}`, "markdown.ignored");
+      throw selectionError(`Markdown path is ignored or excluded: ${path}. Update its Git ignore rule or choose an included file.`,
+        "markdown.ignored");
     }
   }
 }

@@ -8,6 +8,9 @@ import { invocations, type Invocation, type TimingFixture } from "../helpers/sto
 import { requireProjectionCatchUp, requireProjectionStart, requireStatePull } from "../helpers/store/cli-run-evidence.js";
 import { measureStoreCli, type MeasuredStoreCli } from "../helpers/store/measure-cli.js";
 import {
+  recordPreparedCopy, resetPreparedCopy, type PreparedCopyRecord,
+} from "../helpers/store/projection/timing-copy-reset.js";
+import {
   copyProjectionTimingRepository, createProjectionTimingTemplates, projectionLatencyCounts,
 } from "../helpers/store/ref-projection-timing.js";
 import { TIMING_CURRENT_UNIT } from "../helpers/store/ref-projection-timing-checkouts.js";
@@ -16,7 +19,7 @@ import { success } from "../helpers/store/suite-tools.js";
 import {
   projectionIndexVersion, publishedTimingRefs, seededProjectionWindow, timingUnitCheckout,
 } from "../helpers/store/timing-evidence-fixture.js";
-import { removeGitBackedDir } from "../helpers/temp-repo.js";
+import { removeGitBackedDir, removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 const TEMPLATE_BUILD_TIMEOUT_MS = 360_000;
 const FIXTURE_COPY_BUDGET_MS = 180_000;
@@ -34,14 +37,21 @@ const countCases = invocations.map(invocation => {
   return { invocation, small, large };
 });
 
-async function withFixtureCopy<T>(
-  template: PreparedRepositoryTemplate, longIdle: boolean, run: (root: string, cwd: string) => Promise<T>,
-): Promise<T> {
-  const root = await copyProjectionTimingRepository(template, { longIdle });
+function templateFor(fixture: TimingFixture, size: Location["size"]): PreparedRepositoryTemplate {
+  return size === "small" ? fixture.baseline : fixture.archive;
+}
+
+async function prepareCountCopy(template: PreparedRepositoryTemplate): Promise<PreparedCopyRecord> {
+  const root = await copyProjectionTimingRepository(template);
   try {
-    return await run(root, timingUnitCheckout(root, TIMING_CURRENT_UNIT));
-  } finally {
+    // preserve the bytes of Git and projection state that commands may rewrite in place
+    return await recordPreparedCopy(root, {
+      copied: path => (path.startsWith(".git/") && !path.startsWith(".git/objects/"))
+        || `/${path}`.includes("/.arc/system/.local/"),
+    });
+  } catch (error) {
     await removeGitBackedDir(root);
+    throw error;
   }
 }
 
@@ -58,25 +68,30 @@ function currentUnit(fixture: TimingFixture) {
   return current;
 }
 
-async function measureCase(fixture: TimingFixture, invocation: Invocation, location: Location): Promise<StoreLatencyRun> {
-  const template = location.size === "small" ? fixture.baseline : fixture.archive;
+async function measureCase(
+  fixture: TimingFixture, invocation: Invocation, location: Location, prepared?: PreparedCopyRecord,
+): Promise<StoreLatencyRun> {
+  const template = templateFor(fixture, location.size);
   const longIdle = invocation.case === "long-idle";
   const window = longIdle ? await seededProjectionWindow(template, currentUnit(fixture)) : undefined;
   const refs = invocation.sessionStart ? await publishedTimingRefs(template.root) : undefined;
-  return await withFixtureCopy(template, longIdle, async (root, cwd) => {
-    try {
-      const before = window ? await projectionIndexVersion(cwd) : null;
-      const run = await runInvocation(invocation, cwd);
-      if (window) requireProjectionCatchUp(run, { ...window, before, after: await projectionIndexVersion(cwd) });
-      else requireProjectionStart(run);
-      if (refs) requireStatePull(run, refs);
-      invocation.requireOutput(run, fixture, root);
-      return { ...location, gitStarts: run.gitStarts.length, events: run.events };
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      throw new Error(`${location.command} (${location.case}, ${location.size}) — ${detail}`, { cause: error });
-    }
-  });
+  const root = prepared?.root ?? await copyProjectionTimingRepository(template, { longIdle });
+  try {
+    if (prepared !== undefined) await resetPreparedCopy(prepared);
+    const cwd = timingUnitCheckout(root, TIMING_CURRENT_UNIT);
+    const before = window ? await projectionIndexVersion(cwd) : null;
+    const run = await runInvocation(invocation, cwd);
+    if (window) requireProjectionCatchUp(run, { ...window, before, after: await projectionIndexVersion(cwd) });
+    else requireProjectionStart(run);
+    if (refs) requireStatePull(run, refs);
+    invocation.requireOutput(run, fixture, root);
+    return { ...location, gitStarts: run.gitStarts.length, events: run.events };
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(`${location.command} (${location.case}, ${location.size}) — ${detail}`, { cause: error });
+  } finally {
+    if (prepared === undefined) await removeGitBackedDir(root);
+  }
 }
 
 it.skipIf(process.platform !== "linux")("measures every store CLI count row", () => {
@@ -101,17 +116,41 @@ describe.skipIf(process.platform !== "linux").sequential("store CLI counts", () 
     expect(terms).toBeGreaterThanOrEqual(800);
   });
 
-  for (const { invocation, small: smallLocation, large: largeLocation } of countCases) {
-    const { command } = smallLocation;
-    it(`${command} (${invocation.case})`, async () => {
-      if (!fixture) throw new Error("Projection fixtures did not build");
-      const small = await measureCase(fixture, invocation, smallLocation);
-      const large = await measureCase(fixture, invocation, largeLocation);
+  function registerCases(kind: Invocation["case"], prepared?: ReadonlyMap<Location["size"], PreparedCopyRecord>) {
+    for (const { invocation, small: smallLocation, large: largeLocation } of countCases) {
+      if (invocation.case !== kind) continue;
+      const { command } = smallLocation;
+      it(`${command} (${invocation.case})`, async () => {
+        if (!fixture) throw new Error("Projection fixtures did not build");
+        const smallCopy = prepared?.get("small");
+        const largeCopy = prepared?.get("large");
+        if (prepared !== undefined && (smallCopy === undefined || largeCopy === undefined)) {
+          throw new Error("Caught-up projection copies did not build");
+        }
+        const small = await measureCase(fixture, invocation, smallLocation, smallCopy);
+        const large = await measureCase(fixture, invocation, largeLocation, largeCopy);
 
-      expect.soft(compareStoreLatencyCounts(small, storeLatencyBounds, large.gitStarts),
-        `${command} (${invocation.case}, small)`).toEqual([]);
-      expect.soft(compareStoreLatencyCounts(large, storeLatencyBounds, small.gitStarts),
-        `${command} (${invocation.case}, large)`).toEqual([]);
-    }, invocation.case === "long-idle" ? LONG_IDLE_TEST_TIMEOUT_MS : CAUGHT_UP_TEST_TIMEOUT_MS);
+        expect.soft(compareStoreLatencyCounts(small, storeLatencyBounds, large.gitStarts),
+          `${command} (${invocation.case}, small)`).toEqual([]);
+        expect.soft(compareStoreLatencyCounts(large, storeLatencyBounds, small.gitStarts),
+          `${command} (${invocation.case}, large)`).toEqual([]);
+      }, kind === "long-idle" ? LONG_IDLE_TEST_TIMEOUT_MS : CAUGHT_UP_TEST_TIMEOUT_MS);
+    }
   }
+
+  registerCases("long-idle");
+
+  describe("settled copies", () => {
+    const copies = new Map<Location["size"], PreparedCopyRecord>();
+    beforeAll(async () => {
+      if (!fixture) throw new Error("Projection fixtures did not build");
+      for (const size of ["small", "large"] as const) {
+        copies.set(size, await prepareCountCopy(templateFor(fixture, size)));
+      }
+    }, 2 * FIXTURE_COPY_BUDGET_MS);
+    afterAll(async () => {
+      await removeGitBackedDirs([...copies.values()].flatMap(({ root, snapshot }) => [root, snapshot]));
+    }, 2 * FIXTURE_COPY_BUDGET_MS);
+    registerCases("caught-up", copies);
+  });
 });
