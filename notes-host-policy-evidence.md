@@ -26,11 +26,22 @@ The four that differ all carry an added edit:
 | `1e7b8096d5` | a fixture from `main` lacked fields the branch requires |
 | `0d16dbd592` | wording in a notes file                                 |
 
-The first three are breaks that merged with no conflict, so checks on the combined head are what catches them.
+The first three are breaks that merged with no conflict. Two are unit tests, which `test:unit` runs at the push gate and
+so in `arc check new-head`. The third, in `d94fab23ff`, is an integration test, and `test:integration` runs in hosted CI
+only. This is read from `arc-checks.yml`; the checks were not replayed on those commits.
+
+The proof is exact by construction, so these counts show how often each case occurs and not how accurate it is: 110 of
+278 base merges would ask again.
 
 **At landing:** of 168 landings since 2026-12-01, 13 landed a head that was itself a base merge: 11 clean and identical,
 2 conflicts. This bounds the approvals a carry could save from above, since a merge made before the first ask saves
 none.
+
+**Cost of a carried round:** a passing hosted run on a pull request took 18 to 27 minutes across the last 12.
+
+**What an approval binds today,** at right-sizing's branch: `createHandle` stores the head, the target, the lifecycle
+version, the settlement plan and the merge method with its policy fingerprint. `ErrandMergeRequestSchema` holds the
+claim identity, the target, the lane and the method. Neither records how far the approval reaches.
 
 **Limits:** `readMergeTreeComposition` does not pass `merge.directoryRenames=false`, so the proof has to. A custom merge
 driver or attributes that differ between machines can change the redone tree; the result is then a mismatch, which asks
