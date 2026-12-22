@@ -1447,18 +1447,6 @@
   `review-orchestration-right-sizing` already filters these lines locally.
 - _Captured during:_ `review-orchestration-right-sizing`, Task 5.4.a's full end-to-end run.
 
-### `[ ]` **Compute the inbound age in the test the way the command does**
-
-- _Created:_ `2026-12-21`
-- _Id:_ `4d30e307`
-
-- _Observation:_ `store-ref-inbox-cli.test.ts`, "lists a work unit's inbound entries with their pending count and
-  oldest age", takes today from the UTC date (`new Date().toISOString()`), while the command's age read one day lower
-  on 2026-12-21 at 10:20 pm CT (355 against 354). It fails every evening in the hours when the UTC date is ahead of
-  the local one, on `main` as on any branch.
-- _Approach:_ compute the expected age as the command does, or accept both dates around the boundary.
-- _Captured during:_ `review-orchestration-right-sizing`, a full store-suite run.
-
 ### `[ ]` **Find why a test-cost integration case once refused its own measurement**
 
 - _Created:_ `2026-12-22`
