@@ -16,7 +16,7 @@ const entrySchema = z.strictObject({
   kind: z.enum(["test", "suite", "file"]),
   name: z.string(),
   cause: z.union([z.literal("per-file"), z.string().regex(CAPTURE_ID)]),
-  text: z.string().min(1),
+  text: z.string().regex(/\S/u, { message: "must hold a non-blank character" }),
 }).refine(({ kind, name }) => kind === "file" ? name === "" : name !== "",
   { message: "a file's name is empty and a test's or suite's is not", path: ["name"] });
 

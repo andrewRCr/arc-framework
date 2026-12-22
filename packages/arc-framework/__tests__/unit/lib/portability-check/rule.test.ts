@@ -16,8 +16,8 @@ function error(message: string, name = "Error", causes: PortabilityError["causes
 }
 
 const knownError = error("Permission denied");
-const ordinary = error("first ordinary failure");
-const laterOrdinary = error("later ordinary failure");
+const ordinary = error("first ordinary failure in the test");
+const laterOrdinary = error("later ordinary failure in the test");
 const limit = error("Test timed out in 5000ms.\nIf this is a long-running test, pass a timeout value as the last argument or configure it globally with \"testTimeout\".");
 const laterLimit = { ...limit, message: limit.message.replace("5000", "10000") };
 
@@ -83,7 +83,7 @@ const errorRows = [false, true].flatMap(firstIsLimit => {
     const firstText = firstIsLimit ? "5000ms." : "first";
     const laterText = later === laterLimit ? "10000ms." : "later";
     const bothText = later === laterOrdinary && !firstIsLimit ? "ordinary" : " failure";
-    const commonText = firstIsLimit || later === laterLimit ? " " : bothText;
+    const commonText = firstIsLimit || later === laterLimit ? "test" : bothText;
     return [
       { label: "unlisted", entries: [], matching: [] },
       { label: "neither", entries: [{ ...subject, text: "First missing" }], matching: [] },

@@ -28,6 +28,7 @@ describe("readKnownFailures", () => {
       { ...failingTest, text: "spawn ENOENT" },
       { ...failingTest, file: "__tests__/unit/b.test.ts", kind: "suite", name: "suite", text: "EBUSY" },
       { ...failingTest, file: "__tests__/unit/b.test.ts" },
+      { ...failingTest, file: "__tests__/unit/c.test.ts", text: " exit code 1 " },
     ];
     expect(readKnownFailures(list(...entries))).toEqual({ ok: true, entries });
   });
@@ -65,6 +66,8 @@ describe("readKnownFailures", () => {
     ["a fix named as the cause", { cause: "posix-root" }],
     ["a capture ID that is not eight hex digits", { cause: "1A2B3C4D", text: "x" }],
     ["an empty text", { text: "" }],
+    ["a blank text", { text: " " }],
+    ["a text of only whitespace", { text: "\t\n " }],
     ["a text that is not a string", { text: 1 }],
     ["another field", { reason: "x" }],
   ])("refuses %s", (_label, change) => {
