@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { PRISTINE_FILENAME } from "../../src/lib/constants.js";
+import { toForwardSlash } from "../../src/lib/fs.js";
 
 const repositoryRoot = resolve(import.meta.dirname, "../../../..");
 
@@ -23,7 +24,7 @@ async function matchingFiles(relativeRoots: string[], pattern: RegExp): Promise<
   const files = (await Promise.all(relativeRoots.map((root) => filesBelow(root)))).flat();
   const matches: string[] = [];
   for (const path of files) {
-    if (pattern.test(await readFile(path, "utf8"))) matches.push(path.slice(repositoryRoot.length + 1));
+    if (pattern.test(await readFile(path, "utf8"))) matches.push(toForwardSlash(path.slice(repositoryRoot.length + 1)));
   }
   return matches.sort();
 }

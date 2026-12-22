@@ -15,6 +15,7 @@ import {
   type DormantCheckoutReadEvidence,
 } from "../../../src/lib/locus/derived-reader.js";
 import { projectDurableCandidateTarget } from "../../helpers/candidate.js";
+import { fixturePath } from "../../helpers/fixture-path.js";
 
 const projectorInputs = vi.hoisted(() => [] as Array<{
   cwd: string;
@@ -82,11 +83,11 @@ function archivedMeta(root: string, key = "demo") {
 function subjectIO(files: ReadonlyMap<string, string>): SubjectMetaIO {
   return {
     readFile: async (path) => {
-      const content = files.get(path);
+      const content = files.get(fixturePath(path));
       if (content === undefined) throw Object.assign(new Error("missing"), { code: "ENOENT" });
       return content;
     },
-    pathExists: async (path) => files.has(path),
+    pathExists: async (path) => files.has(fixturePath(path)),
     realpath: async (path) => posix.normalize(path),
     lstat: async () => ({ isSymbolicLink: () => false }),
     projectDeliveryCorrection: async () => ({ status: "none" }),
@@ -427,7 +428,7 @@ describe("dormant derived roster reader", () => {
     const subjectMetaIO: SubjectMetaIO = {
       ...io,
       readFile: async (path) => {
-        if (path === `${badPath}/.arc/active/tasks-bad.md`) throw new Error("bad sibling task I/O");
+        if (fixturePath(path) === `${badPath}/.arc/active/tasks-bad.md`) throw new Error("bad sibling task I/O");
         return io.readFile(path);
       },
     };

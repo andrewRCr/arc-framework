@@ -10,6 +10,7 @@ import {
   isMarkdownGateTriggerPath,
   MARKDOWN_RUNTIME_IMPLEMENTATION_PATHS,
 } from "../../../src/lib/markdown/staged-gate.js";
+import { fixturePath } from "../../helpers/fixture-path.js";
 
 describe("staged Markdown gate", () => {
   it.each([
@@ -50,7 +51,7 @@ describe("staged Markdown checker alignment", () => {
 
     await expect(resolveIndexedMarkdownCheckerPaths(options)).resolves.toEqual([entry, dependency]);
     const result = assertIndexedMarkdownCheckerAlignment({ ...options,
-      readFile: async path => path === `/repo/${entry}` ? entryBytes
+      readFile: async path => fixturePath(path) === `/repo/${entry}` ? entryBytes
         : mismatch ? Buffer.from("export const value = 2;\n") : dependencyBytes });
     if (mismatch) await expect(result).rejects.toThrow(`Indexed Markdown checker differs from executing worktree bytes: ${dependency}`);
     else await expect(result).resolves.toBeUndefined();
@@ -152,8 +153,8 @@ describe("staged Markdown checker alignment", () => {
     it("refuses a byte mismatch in the first dependency", async () => {
       await expect(assertIndexedMarkdownCheckerAlignment({
         ...options,
-        readFile: async path => Buffer.from(path === `/repo/${first}`
-          ? "export default 9;\n" : sources.get(path.slice("/repo/".length))!),
+        readFile: async path => Buffer.from(fixturePath(path) === `/repo/${first}`
+          ? "export default 9;\n" : sources.get(fixturePath(path).slice("/repo/".length))!),
       })).rejects.toThrow(`Indexed Markdown checker differs from executing worktree bytes: ${first}`);
     });
   });
@@ -266,7 +267,7 @@ describe("staged Markdown checker alignment", () => {
     const divergent = MARKDOWN_RUNTIME_IMPLEMENTATION_PATHS[3];
     const readBlob = vi.fn(async () => Buffer.from("indexed\n"));
     const readFile = vi.fn(async (path: string) =>
-      Buffer.from(path.endsWith(divergent ?? "") ? "worktree\n" : "indexed\n"));
+      Buffer.from(fixturePath(path).endsWith(divergent ?? "") ? "worktree\n" : "indexed\n"));
 
     await expect(assertIndexedMarkdownCheckerAlignment({ root: "/repo", readBlob, readFile })).rejects.toThrow(
       `Indexed Markdown checker differs from executing worktree bytes: ${divergent}`,
@@ -278,7 +279,7 @@ describe("staged Markdown checker alignment", () => {
     const runtimePaths = [...MARKDOWN_RUNTIME_IMPLEMENTATION_PATHS, transitive];
     const readBlob = vi.fn(async () => Buffer.from("indexed\n"));
     const readFile = vi.fn(async (path: string) =>
-      Buffer.from(path.endsWith(transitive) ? "worktree\n" : "indexed\n"));
+      Buffer.from(fixturePath(path).endsWith(transitive) ? "worktree\n" : "indexed\n"));
 
     await expect(assertIndexedMarkdownCheckerAlignment({
       root: "/repo",
