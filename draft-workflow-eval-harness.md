@@ -95,7 +95,7 @@ Evaluation has to fit one person's subscription, so spending is always chosen:
 - **Scripts score first,** a model judges only what a script cannot, and a cheaper model plays the person and the judge.
   The agent under test stays on the model ARC is used with.
 - **Measured size:** the three sizing trials used about 1.5 million tokens each with the simulated person and the judge,
-  from 0.9 to 2.3 million, nine tenths of it context read again. A full set of 63 trials is then about 95 million.
+  from 0.9 to 2.3 million, about 85% of it context read again. A full set of 63 trials is then about 95 million.
 - **Three repeats show only large differences.** A smaller effect is a lead, never a verdict.
 
 ## Runner
