@@ -793,7 +793,7 @@ Hosted run `50933529788` ran Phases 1 to 5's files at `2afd699cfc`: 218 failing 
 
 ### Code review (2026-12-21)
 
-One complete pass of the two allowed, at `2b5510c995`, before publication: headless Codex `gpt-6.3-astra` in a prepared
+The first complete pass of the two allowed ran at `2b5510c995`, before publication: headless Codex `gpt-6.3-astra` in a prepared
 review root. The saved plan put hosted Codex first; the review ran locally instead (the Owner, 9:10 pm CT), and the
 completed pass discharged the hosted slot.
 
@@ -811,5 +811,20 @@ completed pass discharged the hosted slot.
   `[delegated-agent]`, so a changed list already did this; the new default adds a missing line as a second way in.
 - **Separation.** The brief named `AGENTS.md`, `DEV-RULES.PROJECT.md` and `DEV-RULES.ARC.md`, which the disclosure check
   reads as the author steering the reviewer. The result was accepted as it stood (the Owner, 9:24 pm CT).
+
+#### Second pass (2026-12-22)
+
+- **Why it ran.** The first pass discharged the hosted slot only at the head it read. Removing the spec's review copy
+  moved the head to `03fcd8f003`, and the checkpoint asked for `codex-pr` again (`2b342927`). The Owner first turned a
+  second pass down and asked for the fix as soon as possible (7:22 am CT), then approved the pass so this work did not
+  wait on it (7:29 am CT, "yes, agreed"). Recording the first pass as an accepted stop was tried with writes turned off,
+  and ARC refused it: a settled boundary cannot replace its saved judgment.
+- **What it read.** `add95a9f3e`, after `main` was merged in at `03ae737e69`. This work's added and removed lines matched
+  the first pass's target exactly, apart from the spec's review copy. A fresh headless Codex `gpt-6.3-astra` ran it, with
+  no separation failure.
+- **Result.** One finding, graded major by the reviewer and minor once verified: with review off, Errand status blocks
+  when a source is named. The code before this work does the same. Deferred to the Errand capture `2df40b5e` (the Owner,
+  7:50 am CT, "yes"), as disposition set `sha256:605ba3795974b2f63b8713a846f23cbbddec642d3eb5204f89ac43e8446be2cf`. No
+  fix and no third pass.
 
 ---
