@@ -1,0 +1,63 @@
+You are performing one fresh adversarial-review fix check over a design amendment (A3) to a test-suite design unit's spec and task list.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt names them.
+
+Rubric (four axes; attack only what the folds changed, reading the whole artifacts for context):
+- closure: does each fix resolve its finding?
+- behavioral grounding: per .arc/system/methods/source-grounding.md at `fold` scope, probe-backed; every claim about what code does holds at the cited source.
+- propagation and completeness: source-grounding's propagation sweep; the changed statements agree with every section, task and criterion that cites or depends on them.
+- new failure: did a fix introduce a defect?
+Severity: critical / major / minor as .arc/system/methods/adversarial-review.md § Severity model defines. Advisor: none. Do the work yourself; don't delegate.
+
+Artifacts (paths relative to the clone root; read them directly before forming any finding):
+- Kept versions as pass 1 reviewed them: review-inputs/pass1/spec-test-suite-contention-hardening.md and review-inputs/pass1/tasks-test-suite-contention-hardening.md.
+- Settled versions after the folds: review-inputs/current/spec-test-suite-contention-hardening.md and review-inputs/current/tasks-test-suite-contention-hardening.md.
+- New since pass 1 and in scope: review-inputs/current/notes-amendment-a3.md, the amendment's reasoning section for the unit's notes.
+- Upstream chain: review-inputs/spec-before-a3.md and review-inputs/tasks-before-a3.md (the records before A3), review-inputs/inbound-9c741a69.md (the finding set behind A3), and .arc/system/workflows/arc/supplemental/amend-design.md (the amendment procedure and its log grammar).
+- Code the amendment names is at commit 30af9daa08 (another branch, reachable in this clone): `git show 30af9daa08:packages/arc-framework/__tests__/<path>`. The installed Vitest runner is in this clone's node_modules only if present; otherwise read @vitest/runner 4.1.12 behavior from the pass-1 report's citations and say so.
+
+Orientation (read directly): .arc/reference/agent-briefs/AGENT-BRIEF.ARC.md, .arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md.
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+Findings as reported: review-inputs/pass1-report.md. Approved actions, by the report's order:
+1. Queuing writes still lets a later case read the cut case's live environment (critical): fix. § 15's rule now has three mechanisms; the first puts a change and every read that depends on it in one queue turn and takes reads outside a turn from a file-load copy; the second gives shared templates their keyed store; site list extended.
+2. Errand setup can cache a template built under the wrong store (major): fix. `initializedRepository` added to § 15's sites and 5.R.b, with a test extending `initialized-repository.e2e.test.ts`.
+3. An allocation completing after teardown can reach another case's cleanup (major): fix. Third mechanism: cleanup registered on the case's own context before its first await; file-wide cleanup lists dropped at three named files.
+4. The dispatch can pass without exercising the rule (major): fix. § 15 "The tests" adds a controlled-overlap test per mechanism (5.R.a–c); the count also reads the dispatch that locates every case before the first derivation (5.5.a).
+5. A cut-caused failure does not identify a missing queue signal (major): fix. The default is gated on a failure traced to a waiting turn whose caller passed no signal; other mechanisms fixed at their site; unresolved recorded as unresolved; the running body added to § Stated limits; Non-Goals ¶1's Amended line takes contamination wherever it shows, the lifted run included.
+6. 5.6 points at a commit that cannot include 5.R (major): fix. 5.R moved ahead of 5.5; § 12 step 3 says the sites land before the locating dispatch.
+7. The count needs a defined evidence source and an inconclusive outcome (major): fix. Cuts are Vitest's case or per-case hook stops as the shard record marks them; read in run order per file; per-run cuts, next cases, their non-time-limit failures and causes (incl. unresolved); main's nightlies alongside; the timing job excluded. Duplicate titles and skipped rows: reject, "Leave to the build".
+8. The amendment log names a review-fix path (major): fix. Trigger `4.2 door`.
+9. The fallback timing and Vitest attribution (minor): fix the wording ("after an awaited fixture"); `it.each` versus `it.for`: reject, "Leave to the build"; naming `withTimeout` and `runTest`: reject.
+10. The profiling task still excludes every fixture change (minor): fix. 7.2's rationale now says the change speeds up no product code, Git process use or fixture.
+Author corrections and other approved changes since the kept versions:
+- § 15 sites and 5.R.a: the temporary-directory stub in integration-landing-link-native.test.ts removed as a site.
+- Goal 6 reworded to the three mechanisms and the two counted runs.
+- Non-Goals ¶2 Amended line reworded ("test helpers and fixtures change ... never to make them faster — the same deferral (A3)").
+- Cross-cutting Testing line reworded; Success Criterion 10 and the task list's A3 criterion reworded to the mechanisms, tests and count.
+
+Authored partition: None. No authored partition applies to this call.
+Aggregate evidence: None. This is not an authored-partition aggregate call.
+Partition map: None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings: if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the artifact is correct, complete, or cleared. Include it only where the absence of a finding is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result. Do not decide loop state, continuation, or authorization.
+
+Scope: read anything; write only under review-probes/ (the report goes to review-probes/a3-fixcheck1-report.md, written early and kept current). Change no file under review, make no commits, run no arc commands that write. No test suites.
+
+Return exactly this report shape (per .arc/system/methods/source-grounding.md § Return schema): findings (title, severity, locus, evidence with paths and observations, rationale, and which axis fails), withstood, and a one-line verdict naming the scope and the runner (independent).
+
+For each finding, include source-grounded evidence. The primary will verify every finding against source before acting on it.
