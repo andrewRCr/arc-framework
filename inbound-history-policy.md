@@ -222,3 +222,25 @@
 - _Observation:_ `host-policy-evidence` lets a merge approval carry to a new head that only a clean base merge produced. Its proof has two halves: the new head is a merge commit whose first parent is the approved head and whose second parent is on the fetched base, and redoing that merge gives the identical tree. Under `rewrite-with-lease` the catch-up with base rewrites the branch, so the new head is not a merge commit, the first half fails, and the person is asked again after every base move that needs one. If rewriting becomes the default, the carry stops helping where it is used most.
 - _Approach:_ settle with `host-policy-evidence` what replaces the first half for a rewritten head. The second half applies unchanged: merge the approved head with the base commit the branch now sits on, and compare that tree with the new head's. Decide whether the rewritten commits' own content or messages need a check too, since under `merge.strategy: merge` they land one by one.
 - _Captured during:_ `host-policy-evidence` draft
+
+### `[ ]` **Make squash merging a fully supported choice, with merge commits still the default**
+
+- _Shapes:_ `§ Purpose and § Scope boundary: how a branch's commits reach base joins how a pushed branch may be rewritten`
+- _Created:_ `2026-12-22`
+- _Id:_ `16414271`
+
+- _Decision:_ `merge.strategy: squash` becomes a supported convention instead of ADR-003's "escape hatch". `merge` stays
+  the default, and this repository keeps merge commits. The reason given for the lower tier was that commits on base
+  were the traceability record; tasks, specs and archives now live in the store, so much of that no longer depends on
+  them. Many projects allow only squash merges, so this is an ordinary way to use ARC, not an edge case.
+- _Known gaps:_
+    - Cleanup cannot prove that a squash of several commits has landed (`branch-containment.ts`), so it needs `--force`
+      or the pull request's state from the host. The same check serves a branch rewritten onto its base.
+    - A task close names commit IDs, which a squash leaves reachable only through the pull request's ref.
+    - `arc log` finds Errand commits by their `Context:` footer, which survives a squash only if the host keeps the
+      commit messages.
+    - A base holding a squashed Errand can stop a base merge. `26d7facd` removes that check separately.
+- _Approach:_ amend ADR-003, and replace "escape hatch" in `strategy-configurability-architecture.md` and the config
+  comments. Decide what proves a landing under each method, once for squash and for a rewritten branch. Test the whole
+  path, from pull request to cleanup, on a repository that allows only squash.
+- _Captured during:_ project planning, on re-reading the merge method after state left the branch.
