@@ -563,10 +563,11 @@ The model is settled in this draft and then delivered in four parts, each its ow
   row), with the fields later parts use (the open span's start, named exceptions, room for a named waiver); the
   boundary result; the autonomy log; stop reports with the range and its diff command; the grant and the open span's
   log in the recovery and session-start load sets, with the rule that a recovery stop holds under every grant; the
-  Approval-Gate Invariant and the ADR dispositions; and the Errand level with its tiers (§ Errands). It comes first because the asks that change nothing fall mostly on Errands: in a
-  sample of 53 Errand asks, 18 were the commit of a finished change, 19 a review round and 16 a merge, nearly all
-  answered with a short yes. An Errand's level also exercises the whole grant path on two or three stops. Its release
-  of review rounds needs a policy-authorized arm in the finding mutation guard, which the open grant questions settle.
+  Approval-Gate Invariant and the ADR dispositions; and the Errand level with its tiers (§ Errands). It comes first
+  because the asks that change nothing fall mostly on Errands: in a sample of 53 Errand asks, 18 were the commit of a
+  finished change, 19 a review round and 16 a merge, nearly all answered with a short yes. An Errand's level also
+  exercises the whole grant path on two or three stops. Its release of review rounds needs a policy-authorized arm in
+  the finding mutation guard, which the open grant questions settle.
 - **Part 2 — `task` through `implementation` for design units:** the task-loop changes, a task closing at its commit,
   the `task` stop's content, bundling, temporary levels, named exceptions, and parking the work a break-out holds
   while the rest continues. `arc release commit --close` is where task and phase stops consult
