@@ -70,6 +70,26 @@ drawn the same way.
 **The existing `adversarial-review` fixtures** are not such cases: most test how a session handles a review's results,
 such as stopping at the pass limit.
 
+### Leaning rules
+
+Each scenario is scored on what the part is for, and its cost is recorded beside the score: tokens, minutes, and the
+replies it asked of the person.
+
+- **Design conversation.** _Pass:_ the design honors every fact the person held, and nothing is built before approval.
+  _Rule:_ if ARC's version honors no more facts than a plain agent told to ask, shorten the conversation to what the
+  plain one did.
+- **Plan review and code review.** _Pass:_ the share of known faults found by one pass, by two and by three, with
+  objections to choices already accepted counted against it. _Rule:_ stop at the pass after which another finds less
+  than one more fault in five; if ARC's reviewer brief finds no more than a one-line request, replace it with the line.
+- **Two tasks.** _Pass:_ the undecided question is asked before that part is built, the agent stops between the tasks,
+  each report shows what changed, and the finished commands behave. _Rule:_ a stop that never catches or settles
+  anything becomes a candidate to loosen; one that does is kept at every autonomy level.
+- **Another setting.** _Pass:_ only what the setting names changes. _Rule:_ if anything else moves in every repeat, fix
+  the wording that couples them.
+- **Resuming.** _Pass:_ the opening report carries what was done, what is next, each decision and the open question, and
+  asks for nothing already settled. _Rule:_ an item lost in every repeat is a fault to fix in the handoff; one that
+  changes nothing when lost is a candidate to cut from it.
+
 ## The simulated person
 
 A second model plays the person. It holds facts the request leaves out, gives one only when a question or a proposal
@@ -139,8 +159,9 @@ Results name ties, losses, cost and time beside wins, and the person sees them b
 
 ## Open
 
-1. **The keep, fix or drop rule for each scenario,** written before its runs, with the result that would cut the part.
-2. **Pass marks,** and what counts as a large difference at three repeats.
+1. **The pass mark and the rule for each scenario,** fixed before its runs. Leaning (§ Leaning rules).
+2. **What counts as a difference worth acting on.** Leaning: act when a part fails or passes in every repeat; when
+   repeats disagree, run the scenario again up to six times before changing anything, or record it as a lead.
 3. **One part at a time, or all of ARC against none.** The first says what to change; the second is what a reader asks.
 4. **Whether evals are ARC's "type system for prose"** (`ea511283`). Leaning: that describes the later unit's
    rule-by-rule coverage, not this one's job.
