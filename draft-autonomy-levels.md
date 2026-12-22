@@ -656,9 +656,9 @@ a unit outside it (§ Cohort Restructure).
   with it (ADR-031), and whether a waived recommended pass in that unit shares the record's shape.
 - **What waits.** Only part 1 is planned before the first public release. A later part moves ahead of the release if
   the pace allows, and only then. Until part 2 lands, design units keep today's deferred review, granted by hand and
-    with no record that survives a handoff, and one failing item with no fix in scope still ends a whole deferred range.
-    In the same sample that hand grant already covered most task approvals: 8 of 104 design-unit replies were a task or
-    phase approval.
+  with no record that survives a handoff, and one failing item with no fix in scope still ends a whole deferred range.
+  In the same sample that hand grant already covered most task approvals: 8 of 104 design-unit replies were a task or
+  phase approval.
 - **Evidence:** the autonomy log's stop entries (§ What a stop hands the Owner) calibrate the levels and seed evals.
 
 ## Cohort Restructure
