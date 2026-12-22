@@ -423,7 +423,11 @@ function initializedTemplate(): Promise<PreparedRepositoryTemplate> {
 }
 
 afterAll(async () => {
-  await removeGitBackedDirs(await Promise.all([...initializedTemplates.values()].map(async (template) => (await template).root)));
+  // a template whose setup failed must not keep the others from removal, and its failure stays reported
+  const templates = await Promise.allSettled([...initializedTemplates.values()]);
+  await removeGitBackedDirs(templates.flatMap(template => template.status === "fulfilled" ? [template.value.root] : []));
+  const failed = templates.flatMap(template => template.status === "rejected" ? [template.reason] : []);
+  if (failed.length > 0) throw new AggregateError(failed, "A store template failed to initialize.");
 });
 
 afterEach(async () => {
