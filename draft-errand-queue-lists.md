@@ -44,12 +44,17 @@
 - **A blocked queue says so.** When no queued entry can start, `arc errand next` names each blocked entry with its
   reason and repair. When a later one can start, it names those it passed over. The session agenda shows both.
 
-### Two machines can start one entry
+### Two machines can give one entry two homes
 
 The check for concurrent writes sees one machine, so two machines that start the same entry before either syncs both
 succeed. Nothing is lost, but the work is duplicated. Status therefore reports two open Errands started from one
 entry, as it reports name clashes today (`renderLifecycleClashWarnings`), and the later start yields unless the two
 people agree otherwise, as `spec-storage-contract.md` D11 intended.
+
+The same gap reaches moves. One machine can send an entry to a design unit or the project inbox while another starts it,
+and both succeed. The warning therefore covers any entry with two homes: two open Errands, an open Errand and a list,
+or two lists. It names both homes, and a person settles which one stays. `shared-inbox-model` states this as a limit of
+its own checks, which hold on one machine, and relies on this warning to close it.
 
 ## Open Decisions
 
