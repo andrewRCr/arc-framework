@@ -2552,3 +2552,28 @@
   test owner and non-owner attempts from another checkout.
 
 - _Captured during:_ the `in-flight-by-kind` Errand's review (pass 2).
+
+### `[ ]` **Check a review loop's added mechanism against the project's standing rules, not only against each finding**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `09a6faad`
+
+- _Hold rationale:_ reclassified from § Work Unit to an Errand at the 2026-12-15 drain (Owner, 7:49 am CT);
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ In `naming-conventions`, each adversarial pass folded a fix for the finding in hand, and
+  `assess-design-proportionality` was rerun fix by fix ("re-run over the layout identity; proportionate"). No rerun
+  checked the accumulating mechanism — a projection layout version, a retired-path recovery, a cross-checkout removal
+  check, inventory reads — against `DEV-RULES.PROJECT`'s pre-public-release compatibility posture, which bars migration
+  readers and data migrations for development-only state. The task list's second loop then found five more defects in
+  that machinery, and it was cut for regenerating checkouts (2026-12-03). A pass-2 report had already named "the sign
+  the loop was designing rather than reviewing"; a check against the posture there would have cut it then. The
+  method's six questions trace each mechanism to the goal that wants it; none asks whether a standing project rule
+  bars that kind of mechanism.
+
+- _Approach:_ Give `assess-design-proportionality` the project's standing rules as a constraint that can count
+  against a mechanism, and have the adversarial-review exit gate run it over the cumulative mechanism on a locus,
+  not the single fix, when a fix adds mechanism or the same locus draws findings across passes or re-enters.
+
+- _Captured during:_ `naming-conventions` task generation, from the project-manager session's read of the inbox
+  laid-name re-entry.
