@@ -35,13 +35,12 @@
 - _Captured during:_ `retire-extension-points` draft close, 2026-10-13.
 
 ### `[ ]` **Compose deterministic lint and AST rules with ARC's prose rules, starting from prior art**
-- _Shapes:_ `§ Routing Model › Axis 2 — Form: a deterministic check as a form beside rule, procedure, reference and`
+
+- _Shapes:_ `§ Routing Model › Axis 2 — Form: a deterministic check as a form beside rule, procedure, reference and trigger.`
 - _Created:_ `2026-11-10`
 - _Id:_ `84f26da2`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-10).
-
-  trigger.
 
 - _Observation:_ Owner interest (2026-11-08) as a potential ARC product feature, not only for this repository and
   CineXplorer. Many prose rules in `DEV-RULES` files are syntactically detectable, and this repository already
