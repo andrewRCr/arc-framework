@@ -81,6 +81,7 @@ describe("runHandlerAt", () => {
 describe("runInProcessAt", () => {
   it("takes the handler queue's turn and restores the working directory and exit code", async () => {
     const [handlerRoot, root] = [await folder(), await folder()];
+    const exitCodeBefore = process.exitCode;
     const started = gate(), finish = gate();
     const handler = runHandlerAt(handlerRoot, async () => { started.open(); await finish.opened; });
     await started.opened;
@@ -90,7 +91,7 @@ describe("runInProcessAt", () => {
     await handler;
     expect(await call).toBe(root);
     expect(process.cwd()).toBe(startedIn);
-    expect(process.exitCode).toBeUndefined();
+    expect(process.exitCode).toBe(exitCodeBefore);
   });
 
   it("runs nothing once its case's signal has aborted", async () => {
