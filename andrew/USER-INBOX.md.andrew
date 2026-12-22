@@ -261,24 +261,6 @@
   Neighbor: `review-orchestration-right-sizing`'s entry "Let identical-tree host CI evidence discharge the local
   post-reconcile check".
 
-### `[ ]` **Pull and retry once on `state-unresolvable` in `arc reopen` and the other lifecycle verbs after the flip**
-
-- _Hold:_ `true`
-- _Created:_ `2026-11-16`
-- _Id:_ `0abec068`
-- _Hold rationale:_ waits for `cutover-flip` to land, as its approach says (2026-11-16 drain).
-
-- _Observation:_ `spec-storage-ref-backend.md` has a verb meeting `state-unresolvable` pull the named records and retry
-  once, naming reopen, restate, recovery, completed-item writes, and `history` readers. `arc rename`, `arc cohort
-  remove`, restate, recovery, and the review-gate and save paths retry (`retryEndedItemHistory`,
-  `lib/store/history-retry.ts`; `readStateHistory`), but `arc reopen` (`handlers/lifecycle.ts`) and the other lifecycle
-  verbs take their store from `openDefaultStore` (`handlers/lifecycle-shared.ts`) without the wrapper, so from the flip
-  they refuse with the remedy rather than pulling.
-
-- _Approach:_ wrap the lifecycle verbs' default store in the retry once the flip has landed.
-
-- _Captured during:_ `cutover-flip`'s create-spec planning pass: recoverable, so it does not ride the flip.
-
 ### `[ ]` **Say how a later adversarial pass's account states the applied fixes, so its grounding stays independent**
 
 - _Hold:_ `true`
