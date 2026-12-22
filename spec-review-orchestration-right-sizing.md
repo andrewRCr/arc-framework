@@ -388,24 +388,25 @@ A singleton's review evidence takes a binding of its own, the design unit and th
   failure is found after the merge. Local checks are never merge safety. How often it happens is not measured; it needs
   an edit during the gate or an index flag someone set. `partial-errand-review` closes it: declared checks run on a
   named commit's tree, read with that commit's own declaration, and the merge gate adopts them.
-- **The host's checks at the published head**, where the vehicle has a pull request. The run that counts is the pull
-  request's own run for that head. Where the required-check rollup names checks, the checkpoint reads them; where it is
-  empty, the checkpoint reads the pull request's own run for that head itself. Until `host-policy-evidence` lands
-  (Prerequisites), an empty rollup cannot tell checks not yet created from none configured, and with the hand dispatch
-  gone (below) an empty rollup just after a push is the ordinary case at a first checkpoint. So where the rollup is
-  empty and no run exists for the head, the checkpoint reads once more under its wait policy (D2.12), and then its ask
-  says this head's checks have not reported. It never reads that as none required, or as a final absence of a hosted
-  witness. An Errand's merge ask, its waiter and its merge command read the checks the same way; today the status the
-  ask shows (`arc review status`) and the waiter (`arc review checks await`) take an empty set as none required
-  (`aggregateChecks` returns `not-required`), and `errand-merge.ts` proceeds on it, so with the hand dispatch gone an
-  Errand could merge just after its push with no run. What the project goes without: a wait, and on a project that runs
-  no CI on pull requests, or starts it only once a draft pull request is marked ready, an ask saying the checks have not
-  reported where none will. It happens at every checkpoint taken before the head's checks exist, and the host's own
-  required checks still hold the merge. `host-policy-evidence`, second in the next batch's admission order, closes it:
-  its shape tells the two apart, and the checkpoint takes the rollup in that shape once it lands. A run dispatched with
-  a diagnostic input is never the one that counts. A base move that Git merges cleanly starts no other run and the
-  earlier run still counts, as the checkpoint already admits a host test merge that lags only the base
-  (`testMergeLagsOnlyTheBase`). A project that wants a run on the current base uses the host's rule requiring one.
+- **The host's checks at the published head**, where the vehicle has a pull request. Where the required-check rollup
+  names checks, the checkpoint reads every row the host lists for each, whatever started its run, less any row a newer
+  run or attempt of the same workflow and trigger replaced (A10); where it is empty, the checkpoint reads the pull
+  request's own run for that head itself. Until `host-policy-evidence` lands (Prerequisites), an empty rollup cannot
+  tell checks not yet created from none configured, and with the hand dispatch gone (below) an empty rollup just after a
+  push is the ordinary case at a first checkpoint. So where the rollup is empty and no run exists for the head, the
+  checkpoint reads once more under its wait policy (D2.12), and then its ask says this head's checks have not reported.
+  It never reads that as none required, or as a final absence of a hosted witness. An Errand's merge ask, its waiter and
+  its merge command read the checks the same way; today the status the ask shows (`arc review status`) and the waiter
+  (`arc review checks await`) take an empty set as none required (`aggregateChecks` returns `not-required`), and
+  `errand-merge.ts` proceeds on it, so with the hand dispatch gone an Errand could merge just after its push with no
+  run. What the project goes without: a wait, and on a project that runs no CI on pull requests, or starts it only once
+  a draft pull request is marked ready, an ask saying the checks have not reported where none will. It happens at every
+  checkpoint taken before the head's checks exist, and the host's own required checks still hold the merge.
+  `host-policy-evidence` closes it where the branch requires a check; where it requires none, the ask with its note (A9)
+  stays. A run dispatched with a diagnostic input is never the one that counts. A base move that Git merges cleanly
+  starts no other run and the earlier run still counts, as the checkpoint already admits a host test merge that lags
+  only the base (`testMergeLagsOnlyTheBase`). A project that wants a run on the current base uses the host's rule
+  requiring one.
 - **The closed verification task.**
 
 An approved fix is carried by its fresh read and the gates at its head (D2.6), and a base merge by `arc check new-head`,
@@ -2261,7 +2262,7 @@ through its amendment route.
   _Supersedes:_ none. _Trigger:_ door. _Work:_ 7.R. _Revalidated:_ pending → 7.6.
 - **A9** — 2026-12-22 — task: an empty rollup with no required status check reaches the ask with its note, not a refusal.
   _Supersedes:_ none. _Trigger:_ door. _Work:_ 2.R. _Revalidated:_ pending → 7.6.
-- **A10** — 2026-12-22 — task: a required check counts each row the host lists for it, less any a newer run replaced.
-  _Supersedes:_ none. _Trigger:_ door. _Work:_ 2.R2. _Revalidated:_ pending → 7.6.
+- **A10** — 2026-12-22 — design: a required check counts each row the host lists for it, less any a newer run replaced.
+  _Supersedes:_ D1.2, The host's checks. _Trigger:_ door. _Work:_ 2.R2. _Revalidated:_ pending → 7.6.
 
 ---
