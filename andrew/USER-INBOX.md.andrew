@@ -2382,6 +2382,9 @@
 
 - _Captured during:_ cutover-notes-removal Phases 1–2 batch gate.
 
+- _Folded in:_ `a51af411` (2026-12-21 drain), the same request from `store-cross-call-sharing` Tasks 6.R5 and 6.R6:
+  each close after a split commit costs a lookup of the full ID first.
+
 ### `[ ]` **Clear or rewrite the five archived review candidates the store can no longer decode**
 - _Hold:_ `true`
 - _Created:_ `2026-12-15`
@@ -2568,6 +2571,7 @@
 - _Captured during:_ `adopter-install-authority`'s verification review (2026-12-07, pass 1, finding 4).
 
 ### `[ ]` **Select the unit tests that read shipped Markdown when only that Markdown changes**
+- _Shapes:_ `Test selection by reach`
 - _Hold:_ `true`
 - _Created:_ `2026-12-15`
 - _Id:_ `90b30429`
@@ -2899,6 +2903,13 @@
   record a `pristine_hash` that differs from the installation's own render, which `arc update` reads as each file's
   unmodified default) and `0f6626f7` (`npm run render:framework` writes the `.arc/` copy but leaves its `pristine_hash`
   at the old content's hash; only a few pinned tests in `framework-sync.test.ts` compare one).
+
+- _Folded in:_ `135a2ca4` (2026-12-21 drain): at `45bf8f9f3a`, 27 of 149 entries record a `pristine_hash` that is not
+  the plain SHA-256 of their package copy (20 Framework, 7 Configurable, which may be hashed by another rule), and 8
+  more entries have no package copy. Cause seen: when a base merge merges `manifest.json` automatically, the hashes of
+  files changed on either side go stale, and no check reports it. `review-evaluator-isolation` recomputed its own six
+  by hand in its base merge (`6069b0e109`). Compute and check the hash on every commit, and refresh the stale entries
+  once.
 
 ### `[ ]` **Skip a fan-out sibling's tracked-state check while its HEAD has not moved**
 - _Hold:_ `true`
@@ -3349,6 +3360,7 @@
 - _Captured during:_ the `session-start-unit-scope` Errand's first review pass, on `compileStateFreshness`.
 
 ### `[ ]` **`arc route` truncates a multi-line `_Shapes:_` value**
+- _Shapes:_ `Concurrency (entry-granular, slug-keyed operations)`
 - _Hold:_ `true`
 - _Created:_ `2026-12-15`
 - _Id:_ `9a76189f`
@@ -3543,6 +3555,7 @@
   measurement.
 
 ### `[ ]` **Let an Errand take more than one folded capture, so closing it removes each**
+- _Shapes:_ `Errand adoption from INBOX.PROJECT`
 - _Hold:_ `true`
 - _Created:_ `2026-12-15`
 - _Id:_ `f8b3aee9`
@@ -4363,8 +4376,10 @@
 - _Captured during:_ `cutover-notes-removal` integration (#1491), 2026-12-08: the third integration approval.
 
 ### `[ ]` **Print a request schema for `arc merge lock resolve -` and `arc candidate applicability resolve -`**
-- _Created:_ `2026-12-15`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `3bfcfee5`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ `--schema` prints no request schema for either verb, though every integration runs both, so
   `review-evaluator-isolation`'s integration (#1534, 2026-12-15) read source to build their input. The shapes it
@@ -4393,8 +4408,10 @@
   Owner's ask (9:34 am CT, "yes to both", relayed by `integration.REI`).
 
 ### `[ ]` **Stop the CodeRabbit adapter failing every later request on a pull request after one overlap**
-- _Created:_ `2026-12-15`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `b0f3ef64`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ `earlierRequestGenerationsSettled` (`hosted/coderabbit.ts`) checks every earlier request command on
   the pull request for a settling reply created before the next command, with no head filter, and the observe path
@@ -4411,8 +4428,10 @@
   states the limit in D1.11 and lets an accepted stop reach past a hosted terminal failure.
 
 ### `[ ]` **Reproduce, then fix: a rename settlement replay after a failed push clears the pending move**
-- _Created:_ `2026-12-15`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `b93dfc07`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ from source reading, not reproduced: a session-start replay of a rename's settlement after a failed
   push of the renamed branch clears the pending marker without publishing the branch or reporting the outstanding
@@ -4428,6 +4447,7 @@
   correction round, Owner 8:54 am CT 2026-11-26).
 
 ### `[ ]` **Keep a moved entry's Routed-from line and name a work-item source by slug**
+- _Shapes:_ `Concurrency (entry-granular, slug-keyed operations)`
 - _Created:_ `2026-12-15`
 - _Id:_ `ed9be05e`
 
@@ -4445,8 +4465,10 @@
 - _Captured during:_ Errand `entry-field-bullets`, guidance queue 2026-12-15 item 2.
 
 ### `[ ]` **Put the earlier findings' recorded text in fix-check instructions, and make the caller-note rule match its text**
-- _Created:_ `2026-12-15`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `a01e4284`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ since `review-evaluator-isolation` (#1534), a fix check's evaluator instructions name the earlier
   findings only by id and locus. The authoring session must relay their text, the evaluator then discloses that
@@ -4465,8 +4487,10 @@
   (3:18 and 3:20 pm CT 12-15).
 
 ### `[ ]` **Keep a cancelled fetch's cause in the store pull's result**
-- _Created:_ `2026-12-15`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `9bac052a`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ `parseFetchPorcelain` (`src/lib/git/fetch.ts`) turns every incomplete `GitProcessError` into
   `{ status: "unreachable", cause: input.timedOut ? "timeout" : "error" }`. A fetch cancelled by its caller's signal
@@ -4483,6 +4507,7 @@
   `project-manager.ARC` ranks it.
 
 ### `[ ]` **Name a set-aside entry in projection warnings and beside a refused capture gate**
+- _Shapes:_ `Consumption wiring (the rot fix)`
 - _Created:_ `2026-12-15`
 - _Id:_ `1fe44ee2`
 
@@ -4502,6 +4527,7 @@
 - _Captured during:_ Errand `malformed-entry-isolation`, deferred at its first review pass.
 
 ### `[ ]` **Say the Errand queue is blocked, not empty, when every member is left out**
+- _Shapes:_ `Consumption wiring (the rot fix)`
 - _Created:_ `2026-12-16`
 - _Id:_ `c8e97e8d`
 
@@ -4519,6 +4545,7 @@
 - _Captured during:_ Errand `malformed-entry-isolation`, deferred at its first fix check.
 
 ### `[ ]` **Check repeated entry identities in the entry-list parser, so every reader refuses them alike**
+- _Shapes:_ `Concurrency (entry-granular, slug-keyed operations)`
 - _Created:_ `2026-12-16`
 - _Id:_ `706437a4`
 
@@ -4535,8 +4562,10 @@
 - _Captured during:_ Errand `malformed-entry-isolation`, deferred at its first fix check.
 
 ### `[ ]` **Restore the rename transaction's marker when its post-write inspection throws**
-- _Created:_ `2026-12-16`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `f9cf3fa4`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ the rename worktree transaction replaces the checkout's ownership marker and then inspects the
   checkout's topology. A refusal there restores the prior marker, but a thrown read (a Git or file-system error) skips
@@ -4553,8 +4582,10 @@
 - _Captured during:_ the `rename-move-settlement` Errand, fix check 3's dispositions (Owner, 7:40 am CT 2026-12-16).
 
 ### `[ ]` **Make the pre-publication correction test's fix commit detect a same-size rewrite**
-- _Created:_ `2026-12-16`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `27c71e92`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ the integration case "offers correction coverage after 'no selection'" in
   `pre-publication-correction-proof.test.ts` failed once in a full integration run (`9cde4be9`, 2026-12-16): after the
@@ -4573,8 +4604,10 @@
   (Owner, 9:13 am CT 2026-12-16).
 
 ### `[ ]` **Check a review source's own registry entry before reading its capability**
-- _Created:_ `2026-12-16`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `ff0cbfed`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ The capability lookup in `review-source-eligibility.ts` reads `REVIEW_SOURCE_CAPABILITIES[sourceId]`
   without an own-property check. Both source-ID patterns admit `constructor`, which returns the inherited function, so
@@ -4596,8 +4629,10 @@
 - _Captured during:_ `frontline-lane-removal`'s author check (finding A3), 2026-12-16
 
 ### `[ ]` **Read the replay holder's branch by its full ref, so a tag of the same name does not skip the catch-up**
-- _Created:_ `2026-12-16`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `6b889078`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ `arc rename`'s replay reads the holding checkout's branch with `git symbolic-ref --short HEAD`, which
   Git answers as `heads/<branch>` when a tag has the same name. The branch catch-up then does not match its
@@ -4629,8 +4664,10 @@
   10:13 am CT 12-16 and asked `project-manager.ARC` to route it.
 
 ### `[ ]` **Make a rename replay fail closed when its checkout moves mid-command, and never prescribe a forced move onto a registered destination**
-- _Created:_ `2026-12-16`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `5d920ef0`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ two gaps in `arc rename`'s replay, found by the `rename-move-settlement` Errand's last fix check. (1) The
   replay selects the holding checkout before its branch preflight and reads the recorded move at that path later; if the
@@ -4652,8 +4689,10 @@
 - _Captured during:_ Errand `rename-move-settlement`, fix check 4's dispositions (Owner, 11:03 am CT 2026-12-16).
 
 ### `[ ]` **Keep ADR numbers unique across open branches, not only against base**
-- _Created:_ `2026-12-16`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `ac9edfa5`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ `lint:adr` (`check-adr-records.ts`) checks an ADR's number for uniqueness only against the base tree,
   so two open branches that each take the next free number both pass and collide at the second merge, which must then
@@ -4667,8 +4706,10 @@
 - _Captured during:_ `frontline-lane-removal`'s landing and `ci-cross-platform-hardening`'s Task 3.4.b (2026-12-16).
 
 ### `[ ]` **Silence session start's base line when the base moved without touching this unit's files**
-- _Created:_ `2026-12-16`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `250e447d`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ a `review-orchestration-right-sizing` session start (2:26 pm CT 12-16) showed, for a base that had
   moved with no overlap: "Base `main`: 1 sibling integration ahead — `frontline-lane-removal` PR #1548. 9
@@ -4686,8 +4727,10 @@
   start's report, 2026-12-16.
 
 ### `[ ]` **Keep the host-race evidence probes from passing on a cancelled Git call**
-- _Created:_ `2026-12-16`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `a4a47d03`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ In `ref-host-race-evidence.test.ts`, each negative receiver-race probe expects status `failed`.
   `probeReceiverLeaseRaces` (`__tests__/benchmarks/ref-host-lease-races.ts`) catches any error from `receiverRace` as
@@ -4704,8 +4747,10 @@
   3:05 pm CT 2026-12-16).
 
 ### `[ ]` **Stop the meta-reference commit check from flagging Git's rename status as a requirement ID**
-- _Created:_ `2026-12-16`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `b9cc71e6`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ The pre-commit meta-reference check's strict pattern (`hooks.strict_meta_ref_patterns`, default
   `(^|[^._a-zA-Z0-9])[RB][0-9]+\b` in `.arc/system/.internal/githooks/pre-commit`) refused a test assertion on
@@ -4719,8 +4764,10 @@
   `--diff-filter=R --name-only` instead (the Owner approved the capture, 2026-12-16, 4:03 pm CT).
 
 ### `[ ]` **Let `--next` stop only for what needs the person, and drop read-only reference findings from session start**
-- _Created:_ `2026-12-16`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `0a516eda`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ `/arc-session --next` on a clean `store-cross-call-sharing` resume (3:58 pm CT 2026-12-16) still asked
   "proceed?". `canAutoProceed` (`commands/agenda/orientation.ts`) refuses whenever any `render` or `note` step other
@@ -4745,8 +4792,10 @@
   2026-12-16.
 
 ### `[ ]` **Find why candidate-lineage, errand.e2e and the supersession E2E fail on hosted Windows once past the path limit**
-- _Created:_ `2026-12-16`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `615ef867`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ with `core.longpaths` set before ARC's worktree changes (Errand `windows-path-limit`), "Filename too
   long" is gone on hosted Windows, but a targeted dispatch of seven files at `531ac1085a` (run 49907081141, two
@@ -4796,8 +4845,10 @@
 - _Captured during:_ Errand `windows-path-limit` (Owner, 4:06 pm CT 2026-12-16).
 
 ### `[ ]` **Carry Git's reason through the commands that summarize a caught worktree failure**
-- _Created:_ `2026-12-17`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `e1235bd6`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ on Windows, ARC sets `core.longpaths` before a worktree change, and where a repository sets it
   false, a long-path failure carries a hint naming the key (Errand `windows-path-limit`). Commands that catch a
@@ -4817,8 +4868,10 @@
 - _Captured during:_ Errand `windows-path-limit`, review pass 1 (Owner, 7:44 am CT 2026-12-17).
 
 ### `[ ]` **Let `arc check segment` take a pinned starting point**
-- _Created:_ `2026-12-17`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `75e1654b`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ `arc check segment` runs commit and push checks over the unpublished segment only, with no range or
   `--from` option (`arc check run` has `--range [base]`). A segment spanning several phases that is pushed at each
@@ -4830,8 +4883,10 @@
   Owner approved the capture, 2026-12-17, 11:14 am CT).
 
 ### `[ ]` **Read the process listing in the sync-deadline test without Node's output cap**
-- _Created:_ `2026-12-17`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `f04dbc1d`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ `store-ref-sync-deadline.test.ts` lists processes with `ps -A -o pid=,args=` through `execFile`, whose
   default `maxBuffer` is 1 MiB. In a forced merge gate at `907047c3c7` its five process-listing cases failed with
@@ -4842,8 +4897,10 @@
 - _Captured during:_ `store-cross-call-sharing` verification (7.1), approved for capture 2026-12-17.
 
 ### `[ ]` **Write each notice once in an incomplete pull's status warning**
-- _Created:_ `2026-12-17`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `767bf3a1`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ When a store pull ends incomplete (a read source failed) but still applied a merge that raised a
   notice, `pullStoreStatus` writes the notice twice: once inside the incomplete pull's summary, which
@@ -4866,8 +4923,10 @@
 - _Captured during:_ `store-cross-call-sharing` Tasks 6.R5 and 6.R6 commit ceremonies, approved for capture 2026-12-17.
 
 ### `[ ]` **Report late projection obstructions and hold the refresh anchor**
-- _Created:_ `2026-12-17`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `af6c66ec`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ Main already drops a late destination obstruction when the replacement rename fails. The file remains pending, but refresh can advance the store version without a repair message. Initial materialization also omits the remedy for a blocked install.
 - _Approach:_ Carry the existing obstruction outcome and remedy through the replacement and materialization callers. Exercise a blocked rename and initial lay, and preserve the separate behavior for a concurrent save.
@@ -4875,8 +4934,10 @@
 - _Captured during:_ PR #1555, local fix check pass 7.
 
 ### `[ ]` **Keep projection folder creation and rename within the no-follow boundary**
-- _Created:_ `2026-12-17`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `acaa85a8`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ Main's ordinary lay, ownership preparation, and batch replacement rename can act on a path observation that became stale while the operation waited. The shared recovery link in PR #1555 covers its own checkpoints; these older sibling paths remain.
 - _Approach:_ Address the shared mutation boundary for ordinary layout, handoff, and replacement. Preserve recovery copies when a path is opaque and verify the contract with mocked filesystem observations.
@@ -4884,8 +4945,10 @@
 - _Captured during:_ PR #1555, local fix check pass 7.
 
 ### `[ ]` **Keep an interrupted projection link recoverable when its parent disappears**
-- _Created:_ `2026-12-17`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `818ef95b`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ Main's installation link can fail if the destination parent disappears while the link is pending. The refusal interrupts rebuild, handoff, or recovery despite the source bytes remaining available.
 - _Approach:_ Distinguish a missing destination directory from a missing staged source, retain the saved copy and journal, and choose a bounded retry or a reported pending outcome. Keep unrelated I/O failures visible.
@@ -4893,8 +4956,10 @@
 - _Captured during:_ PR #1555, local fix check pass 7.
 
 ### `[ ]` **Match failure texts that differ only in a random temp-directory name in `portability:verdict`**
-- _Created:_ `2026-12-17`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `f68abfaf`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ `portability:verdict` compares a failing case's failure texts with `main`'s nightly by exact string
   (`candidate` in `src/lib/portability-verdict/verdicts.ts`), after `messageBeforeStack` normalizes only the runner's
@@ -4910,14 +4975,17 @@
 - _Captured during:_ `test-suite-contention-hardening` Phase 3, reading Phase 2's platform dispatch
 
 ### `[ ]` **Have `portability:verdict` name a whole-suite dispatch for what it is**
-- _Created:_ `2026-12-17`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `91ec0d21`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ `npm run -s portability:verdict -- 50097737815`, a `ci.yml` dispatch with the whole-suite portability pair ("Measure full portability" and "Check full portability" jobs), refuses: "Dispatch 50097737815 has no named-files reports. The dispatch predates the per-case report or lost it. Merge main and dispatch again with portability_files." The run is current and lost nothing; the script reads only `portability_files` reports, so its remedy sends the reader to merge `main` and re-dispatch for nothing.
 - _Approach:_ Refuse by the run's kind, saying the script reads only `portability_files` dispatches and that a whole-suite run's verdict is its "Check full portability" job summary; or read the whole-suite pair's reports too.
 - _Captured during:_ `ci-cross-platform-hardening` Phase 3–4 platform feedback
 
 ### `[ ]` **Select the source-inventory unit tests when a change adds what they inventory**
+- _Shapes:_ `Test selection by reach`
 - _Created:_ `2026-12-17`
 - _Id:_ `4aac5d71`
 
@@ -4948,8 +5016,10 @@
 
 ### `[ ]` **Read every line of a dispatch's `portability_files`**
 
-- _Created:_ `2026-12-18`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `dab44015`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ `ci.yml`'s "Run named files only" step reads the input with `read -ra files <<< "$PORTABILITY_FILES"`,
   which stops at the first newline, while setup's shard planner (`__tests__/helpers/portability-file-shards.ts`)
@@ -4980,8 +5050,10 @@
 
 ### `[ ]` **Let a zero-change or moved-head Errand close resume after its branch is gone**
 
-- _Created:_ `2026-12-18`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `9e7d4271`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ A close of an Errand with no change takes the unchanged-base route, which never records its close target in the identity (the merged route moves it to `awaiting-merge` with the change request before deleting anything). So when anything stops a zero-change close after it deletes the Errand branch and before it retires the identity, a re-run refuses with "The Errand branch is absent locally, so its merged head cannot be proven." and the Errand stays open. An `awaiting-merge` Errand whose head moved after it was recorded has the same gap: `retainCloseTarget` keeps no target for it either, and with the branch gone `resolveMovedRecordedHead` finds no head, so the re-run falls back to the recorded head, which no longer matches the merged change request (traced at source, 12-18). Ways in: an inbox or store error at that step, or a crash; `close-head-lock`'s second fix check (12-18, run `929677e3-4808-4cad-8f02-9d4437702964`) reproduced two, a one-time store conflict at retirement and a remote outage in the identity write, for both an unchanged-base and a moved awaiting-merge Errand, and that review deferred the finding here (Owner 2:08 pm 12-18). A checkout switching onto the branch within the delete no longer stops the close: since `close-head-lock`'s review, the close finishes and reports that checkout. First seen in `close-head-lock`'s end-to-end test of that switch race with a zero-change Errand (12-18); the remaining ways in are read from `resolveCloseChangeRequest` in `close-runtime.ts`. Trigger class: unusual. Loss: none to work, but the Errand needs a by-hand repair: recreate the branch at the head it carried and re-run the close, or abandon it.
 
@@ -4993,8 +5065,10 @@
 
 ### `[ ]` **Size named-file portability dispatches from measured hosted durations**
 
-- _Created:_ `2026-12-18`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `1e33da36`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ A `portability_files` dispatch's shard planner undercounts the selected files' hosted durations, so a
   selection it places in one shard can reach the 60-minute job limit. In `ci-cross-platform-hardening`, Phase 4's
@@ -5009,8 +5083,10 @@
 
 ### `[ ]` **Run only the Windows and macOS jobs for a named-file portability dispatch**
 
-- _Created:_ `2026-12-18`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `8a7234fc`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ Each `gh workflow run ci.yml -f portability_files=...` dispatch also runs about 25 Linux jobs (lint,
   typecheck, tiers), which the named-file evidence does not use. With several proving dispatches in flight the hosted
@@ -5021,8 +5097,10 @@
 
 ### `[ ]` **Run the hosted Windows tests under PowerShell, so read denials hold for them**
 
-- _Created:_ `2026-12-18`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `2f230409`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ The whole-suite shards (`.github/actions/full-portability-shard`, "Run full test shard") and the
   named-file step of `ci.yml` start the tests under `shell: bash`. On the hosted runner Node started that way has the
@@ -5038,8 +5116,10 @@
 
 ### `[ ]` **Read staged files in batches in the pre-commit hook, so a large commit is fast on Windows**
 
-- _Created:_ `2026-12-18`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `30b51f86`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ ARC's pre-commit hook starts several processes for every staged file: the `large-files` and
   `merge-conflict-markers` checks run a `git show` pipeline per file, the debug-statement and planning-reference checks
@@ -5056,8 +5136,10 @@
 
 ### `[ ]` **Keep `markdown-file-lint.test.ts`'s setup out of the linked `node_modules` on Windows**
 
-- _Created:_ `2026-12-18`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `a105b969`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ `__tests__/integration/markdown-file-lint.test.ts` times out in its `beforeAll`, at the 10 s hook limit,
   on every Windows night, so none of its cases run there and the known-failures check excuses the file as a time limit.
@@ -5071,8 +5153,10 @@
 
 ### `[ ]` **Remove a check's kept source copy once its runner plan is settled**
 
-- _Created:_ `2026-12-18`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `566506bc`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ With a check runner configured, ARC copies the checked source to a temporary `arc-check-source-*` folder
   for each routed check (`lib/checks/runner/source-io.ts`), about 185 MB here, and deletes it when the runner closes. Two
@@ -5098,8 +5182,10 @@
 
 ### `[ ]` **Refresh a stale dev build before reporting a new command as unknown**
 
+- _Hold:_ `true`
 - _Created:_ `2026-12-21`
 - _Id:_ `98207d3e`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ in this repository the dev CLI rebuilds a stale build and runs the command again, but only for commands
   the stale build already has. The guard is a `preAction` hook in `src/cli.ts`, and Commander refuses an unknown command
@@ -5112,8 +5198,10 @@
 
 ### `[ ]` **Count the inbox age test's days from the local date, as the product does**
 
+- _Hold:_ `true`
 - _Created:_ `2026-12-21`
 - _Id:_ `c3c971fb`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ `store-ref-inbox-cli.test.ts`'s `ageDays` helper takes today's date from `new Date().toISOString()`
   (UTC), while `inboundPendingFigures` (`src/lib/inbox/pending.ts`) counts from `localCalendarDate(now)`. West of UTC,
@@ -5125,10 +5213,14 @@
   whose date differs from UTC's at that moment. One test file; no product change.
 - _Captured during:_ `ci-cross-platform-hardening`'s verification.
 
+- _Folded in:_ `ca6058c8`, the same defect seen earlier: an arc-offload run at 11:30 pm CT on 2026-12-17 returned 350
+  against an expected 351. Its alternative fix is to pin the clock in the test.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
 
+- _Shapes:_ `D4. Consume DTI's closed decomposition publication`
 - _Hold:_ `true`
 - _Created:_ `2026-09-07`
 - _Id:_ `0fb9ee23`
@@ -5170,8 +5262,10 @@
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
 - _WU_Target:_ `TBD`
-- _Created:_ `2026-12-15`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `530bb698`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ A pending local review pass is recorded in clone-local operation state
   (`hosts/local/in-flight-state-store.ts` rebuilds it from a clone-local execution record plus portable outcomes and
@@ -5193,8 +5287,10 @@
 
 ### `[ ]` **Refuse promptly, naming the update, when an old build meets records a newer build wrote**
 - _WU_Target:_ `TBD`
-- _Created:_ `2026-12-15`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `843d209c`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ on a checkout six days and 207 commits behind `main` (`6ba21605e7`), after other checkouts on newer
   builds had written records in the in-flight-by-kind layout (#1536), `arc recover audit` and `arc save` each ran
@@ -5215,6 +5311,7 @@
 
 ### `[ ]` **Let a write to an entry list refuse only the malformed entries it adds or changes**
 - _WU_Target:_ `TBD`
+- _Shapes:_ `Concurrency (entry-granular, slug-keyed operations)`
 - _Created:_ `2026-12-15`
 - _Id:_ `6948e252`
 
@@ -5237,8 +5334,10 @@
 
 ### `[ ]` **Decide what evidence lets session start offer a forced worktree move**
 - _WU_Target:_ `TBD`
-- _Created:_ `2026-12-16`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `bff44cc9`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ session start offers a pending rename move's actions (`git worktree move -f -f`, then
   `arc rename … --settle-move <generation>`) only for a checkout cleanup selects, as it did before the
@@ -5274,6 +5373,7 @@
 
 ### `[ ]` **Say that ARC sets `core.longpaths` in a repository's Git config on Windows**
 - _WU_Target:_ `docs-content-sweep`
+- _Shapes:_ `Items to Sweep`
 - _Created:_ `2026-12-16`
 - _Id:_ `d244f21f`
 
@@ -5288,8 +5388,10 @@
 ### `[ ]` **Fail a measured run on any failure its composed output holds**
 - _WU_Target:_ `TBD`
 - _Shapes:_ `the latency check's evidence rule for measured runs`
-- _Created:_ `2026-12-17`
+- _Hold:_ `true`
+- _Created:_ `2026-12-21`
 - _Id:_ `e8345cfb`
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
 
 - _Observation:_ The store latency check's measured runs show each listed part's own result and the command's output,
   so a part that fails inside a slot or surface reading as complete still passes: an unavailable base comparison under
@@ -5305,6 +5407,7 @@
 
 ### `[ ]` **Check that ARC's commands stay flat as each thing a project holds grows, not only its finished work**
 
+- _Shapes:_ `Tripwire`
 - _Created:_ `2026-12-21`
 - _Id:_ `cfc70384`
 
