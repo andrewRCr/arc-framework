@@ -194,7 +194,7 @@ whose parent still holds the full text. A search by entry ID finds them.
 - **Why there.** A new record kind would make an older build refuse every inbox listing and move as soon as one was
   written, since `decodeCapturedEntry` reports a path it does not know and `readRoutingReceipts` refuses an incomplete
   reading. `parseStoreCommitProvenance` ignores a trailer it does not know. Routing receipts would add to what every
-  listing reads. The search is one pass over one list's history: 1,574 commits took 9 ms.
+  listing reads. The search is one pass over the store's history: 25,711 commits took about 115 ms.
 - **What it does not cover.** An entry deleted by hand in the file keeps its text in history but records no reason.
 - **Who hears of it.** At housekeeping, a person sees the declines someone else made of entries they captured.
 
@@ -310,14 +310,14 @@ the operation that fires it (`strategy-knowledge-evolution.md` Principles 1 and 
 
 `DEV-RULES.PROJECT` § Cost at scale bars added work that grows with history from session start and `arc inbox`.
 
-| Where                  | Added work                              | Grows with                    | Bound                    |
-| ---------------------- | --------------------------------------- | ----------------------------- | ------------------------ |
-| Session start          | None                                    | —                             | —                        |
-| `arc inbox project`    | One lookup for each distinct named wait | Entries that wait (16 of 144) | Entries now in the inbox |
-| Any inbox listing      | Receipts of moves                       | Every move ever made, today   | Fixed below              |
-| The triage read        | The queue and running Errands           | Work now live                 | Only when asked for      |
-| A queue or entry write | One version check                       | —                             | Three attempts           |
-| Finding a removal      | One search of one list's history        | Writes to that list           | Only when asked for      |
+| Where                  | Added work                              | Grows with                    | Bound                                      |
+| ---------------------- | --------------------------------------- | ----------------------------- | ------------------------------------------ |
+| Session start          | None                                    | —                             | —                                          |
+| `arc inbox project`    | One lookup for each distinct named wait | Entries that wait (16 of 144) | Entries now in the inbox                   |
+| Any inbox listing      | Receipts of moves                       | Every move ever made, today   | Fixed below                                |
+| The triage read        | The queue and running Errands           | Work now live                 | Only when asked for                        |
+| A queue or entry write | One version check                       | —                             | Three attempts                             |
+| Finding a removal      | One search of the store's history       | Every write ever made         | Runs on request, and once per housekeeping |
 
 **Receipts need a bound.** `markSurvivors` reads every receipt on every inbox listing, 951 on 2026-12-22. That costs at
 most about 80 ms of a 0.7 s listing now, against ADR-049's limit of 1 s. Sending each entry through the project inbox adds
