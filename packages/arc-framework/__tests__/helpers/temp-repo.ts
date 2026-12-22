@@ -143,8 +143,8 @@ export function createRemovalSweep(options: RemovalSweepOptions = {}): RemovalSw
       while (deferred.size > 0) {
         const late = now() >= deadline;
         for (const path of [...deferred]) {
-          leaveDirectory(path);
           try {
+            leaveDirectory(path);
             const errno = await tryRemoval(path, remove);
             if (errno !== undefined && !late) continue;
             if (errno !== undefined) failures.push(new Error(`Failed to remove '${path}' after the file's tests (last error: ${errno}).`));
@@ -171,8 +171,15 @@ export function installRemovalSweep(): RemovalSweep {
   return installedSweep;
 }
 
-/** move the worker's working directory out of a path, where a command run in process can leave it */
+/**
+ * move the worker's working directory out of a path, where a command run in process can leave it, and to the system's
+ * temporary directory when it was deleted, since Node cannot read it then
+ */
 function leaveDirectory(path: string): void {
+  try { process.cwd(); } catch (error) {
+    if (errnoOf(error) !== "ENOENT") throw error;
+    process.chdir(tmpdir());
+  }
   const within = relative(resolve(path), process.cwd());
   if (within !== ".." && !within.startsWith(`..${sep}`) && !isAbsolute(within)) process.chdir(dirname(resolve(path)));
 }

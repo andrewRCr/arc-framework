@@ -8,6 +8,7 @@
  */
 
 import { describe, it, expect, vi } from "vitest";
+import { rmSync } from "node:fs";
 import { mkdtemp, mkdir, writeFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -152,6 +153,26 @@ describe("createRemovalSweep", () => {
     sweep.defer("/tmp/arc-freed");
 
     await expect(sweep.finish()).rejects.toMatchObject({ code: "EACCES" });
+    expect(removed).toEqual(["/tmp/arc-freed"]);
+  });
+
+  // Windows refuses to remove a process's working directory, so a worker's cannot disappear there
+  it.skipIf(process.platform === "win32")("removes its other paths and reports the failures it collected when it finishes from a deleted working directory", async () => {
+    const removed: string[] = [];
+    const sweep = createRemovalSweep({ sleep: noSleep, remove: async (path) => {
+      if (path === "/tmp/arc-denied") throw Object.assign(new Error("denied"), { code: "EACCES" });
+      removed.push(path);
+    } });
+    sweep.defer("/tmp/arc-denied");
+    sweep.defer("/tmp/arc-freed");
+    const started = process.cwd(), deleted = await mkdtemp(join(tmpdir(), "arc-sweep-cwd-"));
+    process.chdir(deleted);
+    // Node answers from the working directory it last read until the next change, so it goes before anything reads it
+    rmSync(deleted, { recursive: true });
+
+    try {
+      await expect(sweep.finish()).rejects.toMatchObject({ code: "EACCES" });
+    } finally { process.chdir(started); }
     expect(removed).toEqual(["/tmp/arc-freed"]);
   });
 });
