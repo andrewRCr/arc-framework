@@ -85,6 +85,7 @@
   has shipped, so it can be planned now.
 
 - _Captured during:_ `disposition-report-trim` Errand launch, 2026-10-20.
+- _Split:_ the refusal's wrong remedy is now an Errand in the project inbox, `d50ce45a`; the design question stays here.
 
 ### `[ ]` **Offer to clean up registered checkouts ARC does not manage or whose folder is gone**
 - _Shapes:_ `` § Direction › A managed launchpad lifecycle (`review-checkout-lifecycle` deliberately leaves absent-root ``
