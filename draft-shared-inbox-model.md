@@ -12,13 +12,13 @@
 ## Planning Continuity
 
 - **Readiness:** every decision is settled (§ Decisions and Their Records) and the inbound list is empty. A first review
-  on 2026-12-22, one pass and two fix checks, ended by returning to shaping: its fixes are folded in, and the passages
-  whose repairs kept opening new gaps now state their rules. `notes-shared-inbox-model.md` § For the specification
-  lists the exact cases those rules leave to the specification.
+  on 2026-12-22 ended by returning some passages to shaping. A fresh full review the same day found 18 more points,
+  which are answered here. `notes-shared-inbox-model.md` § For the specification lists the exact cases the rules leave
+  to the specification.
 - **Depth and Class:** `high`; `Heavy`. The model is composed from shipped parts (entry moves, the Errand queue, the
   routing method), so it does not reach `Novel`.
 - **Boundary:** one design unit, after a split (§ Boundary). Size estimate: 12 to 16 hours of the maintainer's time.
-- **Next:** a fresh independent review, then the specification.
+- **Next:** a check of the latest changes and an advisory design review, then the specification.
 
 ## Problem / Motivation
 
@@ -186,8 +186,8 @@ A project that sets no list still works: the view groups by kind, and by whateve
 - A write naming an unlisted area warns and names the list; it does not refuse.
 - An unknown kind reads the same way, so an older build tolerates a kind a newer one adds.
 - The project inbox's grammar (`ENTRY_CONFIGS`) manages only `Created` today. It gains the labels, the wait, `Captured
-  by`, `Reviewed` and `Checked`. An older build reads them as ordinary lines and keeps them, but still resets
-  `Created` on a move until its checkout merges `main`.
+  by`, `Reviewed`, `Checked` and `Started by` (§ Several sessions can write at once). An older build reads them as
+  ordinary lines and keeps them, but still resets `Created` on a move until its checkout merges `main`.
 - A design unit's inbound list keeps neither label, since the unit is now the entry's home. It keeps the dates and
   `Captured by`.
 - An Errand's description keeps all of them. `prepareErrandAdoption` moves the entry into it and an abandon moves it
@@ -226,8 +226,8 @@ after new captures are triaged:
 - On a team, whoever runs housekeeping takes a batch in this order: anything more than 30 days overdue, whoever captured
   it; then the entries they captured, since they know those best; then anyone's, oldest first. The dates keep two people
   from repeating one.
-- A review skips an entry that a running Errand holds under partial protection. A new date is an edit, and the Errand's
-  close keeps an edited entry (`removePartialOrigin`), so finished work would stay listed.
+- A review passes over an entry marked as started. A new date is an edit, and an Errand's close keeps an edited entry
+  (`removePartialOrigin`), so finished work would stay listed.
 
 Session start in the primary checkout already offers housekeeping when the personal inbox has something to triage
 (`housekeepRoutes`), and that offer is the main trigger. Creating a design unit recommends it on the same condition
@@ -367,23 +367,31 @@ a record it also writes, as `arc rename` does. The inbox verbs never use it, so 
   settles. Today `listErrandQueue` returns only members and a version, and any set settles every stored conflict.
 - **A removal racing an edit keeps today's rule:** the edit survives and the entry stays, as the storage contract chose.
 
-**Partial protection.** Where Errands work directly on the base branch, a started entry stays in the inbox and the claim
-is a marker in a checkout, which the store cannot observe. Each side therefore writes first, then checks the other, and
-whichever notices a crossing says so. A start that finds its entry gone or changed backs out. A move or removal that
-finds a running Errand on its entry names that Errand, and triage decides what to do.
+**Partial protection.** Where Errands work directly on the base branch, which is ARC's default, a started entry stays in
+its inbox. Today the only claim is a marker in one checkout, so a teammate never sees it, even after a sync, and two
+people meet only when the second closes. The storage contract accepted that (D11) when the project inbox was empty. Here
+that inbox is the pool a team picks from, so a start also marks the entry itself, in `Started by`: who, when, and the
+Errand's name.
+
+- **The mark is written under the same check as any other change.** Within one clone a start and a move cannot both win.
+  A start whose entry has gone or changed backs out, and the start records the version its own mark produces
+  (`entryVersion`), so the close still finds the entry.
+- **Everyone sees it after a sync,** as they see a start under full protection. The listings and the view name who has
+  the entry, and the queue's offer, triage and review pass over it.
+- **Closing removes the entry and abandoning clears the mark.** A mark left by a session that died locks nobody out:
+  someone else can start the entry by saying they are taking it over.
 
 **What these checks do not reach.** They hold between sessions that share one store, a clone and its worktrees, and
 that all run this build. Outside that:
 
-- **Two clones act on one entry before either syncs.** Both succeed, and the entry has two homes. No work is lost. It
-  takes two people, or one person in two clones, and the same entry. `errand-queue-lists` will warn of any entry with
-  two homes; until then a person finds the second copy only by coming across it.
-- **Under partial protection, an Errand in another clone, or one that starts or ends while a move is landing.** Nobody
-  notices the crossing, and the finished entry stays listed until someone next looks at it: at its review by age, or
-  when the design unit it went to starts. The first case is as likely as the one above; the second needs both within
-  about a second.
+- **Two clones act on one entry before either syncs.** Both succeed, and no work is lost. It takes two people, or one
+  person in two clones, and the same entry. Where both moved it or started it under full protection, the entry has two
+  homes. `errand-queue-lists` will warn of any such entry; until then a person finds the second copy only by coming
+  across it. Where both started it under partial protection, the two marks clash at the sync (`chooseEntries`), so both
+  people learn of it then, and neither can close until the clash is settled (`entryConflictRefusal`).
 - **A checkout on an older build** sends no observation with its write (`routeEntry`), so its stale move is merged in,
-  as today. The pause on Errands during a drain therefore stays until every live checkout has merged this.
+  as today. It also neither writes nor heeds a mark. The pause on Errands during a drain therefore stays until every
+  live checkout has merged this.
 
 **Tests to carry over.** The queue's race tests run under the production `Queue` grammar, which the shared fixture
 does not use today. Each case has one right result:
@@ -396,18 +404,18 @@ does not use today. Each case has one right result:
 | A start planned before a competing start, whose Errand is still open | Refuses and names that Errand                    |
 | The same, with that Errand closed                                    | Refuses, since the entry has gone                |
 | The same, with the entry returned unchanged                          | Starts: the entry is free again and has one home |
-| A partial start whose entry moves or changes between its two reads   | Backs out                                        |
-| A move that lands beside a running partial Errand's marker           | Lands, and names that Errand                     |
+| A partial start whose entry moves or changes before its mark lands   | Backs out                                        |
+| A move of an entry that a partial start has marked                   | Refuses and names who has it                     |
 
 **Moves come in sets.** `arc route` takes several entries with their labels in one request and writes them as one batch.
 An entry that changed since it was listed is left where it is and named in the result; the others move.
 
 ### The CLI joins, the agent judges
 
-One read returns the facts a triage plan needs: undecided entries, queue membership, entries a running partial Errand
-holds, survivors, and each one's allowed next actions. It is asked for by name, so a plain listing costs no more than
-today. This is `strategy-procedure-evolution.md` Principle 1. Terms are defined once (Principle 7), and each rule sits
-at the operation that fires it (`strategy-knowledge-evolution.md` Principles 1 and 3).
+One read returns the facts a triage plan needs: undecided entries, queue membership, entries marked as started,
+survivors, and each one's allowed next actions. It is asked for by name, so a plain listing costs no more than today.
+This is `strategy-procedure-evolution.md` Principle 1. Terms are defined once (Principle 7), and each rule sits at the
+operation that fires it (`strategy-knowledge-evolution.md` Principles 1 and 3).
 
 ### What this costs as a project grows
 
@@ -460,11 +468,11 @@ This changes stored formats, so ADR-047 asks for a row in the storage-coupling r
 each shape. It adds no record kind and drops no old shape; deleting an old receipt leaves nothing an older build would
 miss. A checkout on an older build keeps working until it merges `main`:
 
-| Added                                                               | What an older build does with it                                                                         |
-| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Labels, the wait, `Captured by` and the two review dates on entries | Keeps them as ordinary lines; still resets `Created` on a move                                           |
-| The same fields, when a late edit is carried onto a moved entry     | Keeps only the fields it knows (`replacementProse`); the entry reads as unlabelled until its next review |
-| A removal's reason in its write's provenance                        | Ignores it, and removes entries without recording one                                                    |
+| Added                                                                             | What an older build does with it                                                                         |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Labels, the wait, `Captured by`, `Started by` and the two review dates on entries | Keeps them as ordinary lines; still resets `Created` on a move, and can start a marked entry             |
+| The same fields, when a late edit is carried onto a moved entry                   | Keeps only the fields it knows (`replacementProse`); the entry reads as unlabelled until its next review |
+| A removal's reason in its write's provenance                                      | Ignores it, and removes entries without recording one                                                    |
 
 The removal's reason lasts as long as the store's history does. `history-policy` will let teams rewrite pushed code
 branches; the store's refs are outside it.
@@ -488,8 +496,8 @@ branches; the store's refs are outside it.
 | Triage and review write through commands, with the same check                  | Covered by the new ADR                                |
 | A move's receipt goes after 30 days, once its entry is closed                  | Covered by the new ADR                                |
 | A queue conflict is settled only by a request that names it                    | Covered by the new ADR                                |
-| A pointer from the replaced clause to the new ADR                              | Amendment to ADR-042                                  |
-| Write first, then check, in partial protection                                 | Covered by the new ADR                                |
+| Pointers from the replaced clauses to the new ADR                              | Amendment to ADR-042                                  |
+| A start under partial protection marks its entry                               | Covered by the new ADR, replacing a clause of ADR-042 |
 | Moves come in sets                                                             | None: obvious from the command                        |
 | A changed entry stays while the rest of its set moves                          | None: obvious from the command                        |
 | `arc inbox project` prints the view; the short list; the triage read           | None: obvious from the command                        |
@@ -503,8 +511,10 @@ pushes follow an approval, so neither changes.
 ADR-042 item 3 and its operational section say an Errand takes the version its start read, and an entry edited
 meanwhile also stays in its inbox. Within one clone a start now refuses instead, so the new ADR replaces that clause
 there. A reversed decision takes a new ADR rather than an amendment (`strategy-adr-methodology.md`), as ADR-042 did
-for clauses of ADR-021. Between clones the clause still holds. So does the queue's merge as an entry list, by ADR-035
-item 7; within one clone a whole-queue set now refuses.
+for clauses of ADR-021. Between clones the clause still holds. ADR-042 item 6 has a close under partial protection
+remove the version its start observed, and an abandon leave the entry as it was; the new ADR replaces both, since the
+start now writes a mark and the abandon clears it. So does the queue's merge as an entry list, by ADR-035 item 7;
+within one clone a whole-queue set now refuses.
 
 ## How We Will Know It Worked
 
@@ -512,8 +522,7 @@ item 7; within one clone a whole-queue set now refuses.
 2. A triage of a mixed batch stops once, for only the entries that need a decision, and moves the rest.
 3. After a month of ordinary housekeeping, no project entry is more than 30 days overdue for review.
 4. Within one clone and its worktrees, a drain, captures and Errand starts run at the same time with nothing lost or
-   duplicated, outside the limits stated for partial protection. Once every live checkout has merged this, the habit
-   of pausing Errands during a drain is dropped.
+   duplicated. Once every live checkout has merged this, the habit of pausing Errands during a drain is dropped.
 5. The working-memory rule that says how to move and label an entry by hand is deleted.
 
 ## Test: three people
@@ -527,15 +536,15 @@ Every decision is walked through this, since one person's use hides who decides:
 - A month later, 40 entries have had no reader. Who is asked, and what are they shown?
 - The same project later adopts an external tracker for unassigned work.
 
-| Step                             | How the design answers it                                                                                                                                    |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Two captures of one defect       | Triage compares within the area; two people who have not synced can still each send one                                                                      |
-| Ana's entry joins Ben's unit     | It waits in Ben's inbound list, shown at his next planning session, for him to accept                                                                        |
-| Ana declines one                 | The reason is recorded and found by entry ID                                                                                                                 |
-| Ben and Chao pick the same entry | Once they have synced, the first start claims it and the other's next offer skips it. If neither had synced, both start, and `errand-queue-lists` warns them |
-| Chao goes on leave               | `stalled-work-handover` holds the started Errand; untriaged captures are an accepted limit                                                                   |
-| 40 entries with no reader        | Whoever runs housekeeping reviews about ten, their own first, and is asked only for decisions                                                                |
-| An external tracker              | It fills the project inbox's role; every rule names the role                                                                                                 |
+| Step                             | How the design answers it                                                                                                                                                                                                      |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Two captures of one defect       | Triage compares within the area; two people who have not synced can still each send one                                                                                                                                        |
+| Ana's entry joins Ben's unit     | It waits in Ben's inbound list, shown at his next planning session, for him to accept                                                                                                                                          |
+| Ana declines one                 | The reason is recorded and found by entry ID                                                                                                                                                                                   |
+| Ben and Chao pick the same entry | Once they have synced, the first start claims it and the other's next offer skips it. If neither had synced, both start and learn of it at the sync: from `errand-queue-lists`' warning, or from the clash between their marks |
+| Chao goes on leave               | `stalled-work-handover` holds the started Errand; untriaged captures are an accepted limit                                                                                                                                     |
+| 40 entries with no reader        | Whoever runs housekeeping reviews about ten, their own first, and is asked only for decisions                                                                                                                                  |
+| An external tracker              | It fills the project inbox's role; every rule names the role                                                                                                                                                                   |
 
 Anyone may decide on a project entry, as `mayRemoveEntry` allows today, and the person who captured it sees a decline by
 someone else at their next housekeeping.
@@ -587,7 +596,8 @@ the vocabulary across them, and safe writes to all of these by several sessions 
 **Won't do:**
 
 - Give the queue named lists, link several entries to one Errand, or say why a queue is stuck: `errand-queue-lists`.
-- Let anyone but its owner free a stalled Errand: `stalled-work-handover`. Until it is built, only the owner can.
+- Let anyone but its owner free a stalled Errand that has its own record: `stalled-work-handover`. Until it is built,
+  only the owner can. Under partial protection an Errand has no record, and its mark can be taken over.
 - Build a field index: `query-cache` owns that. This needs no general view renderer either.
 - Build external tracker adapters. `external-pm-composition` decides whether they are wanted and what they would do, and
   leaves building them to later design units. This one needs none.
