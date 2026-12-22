@@ -3,14 +3,13 @@
 ## Inbound
 
 ### `[ ]` **The trigger has fired: plan the registry before CineXplorer's first update**
-- _Shapes:_ `§ Deferral rationale + trigger (the second migration exists); § Scope (whether non-config install`
+
+- _Shapes:_ `§ Deferral rationale + trigger (the second migration exists); § Scope (whether non-config install migrations join the registry).`
 - _Created:_ `2026-10-23`
 - _Id:_ `3d64d0f3`
 
 - _Routed from:_ `adopter-install-authority` draft-design, the `arc update` audit against scaffold-tool practice,
   2026-10-23.
-
-  migrations join the registry).
 
 - _Observation:_ `src/commands/update.ts` now carries two inline `arc-config.yml` migrators:
   `migrateUserSyncPush`, which renames `user.sync_push` to `user.notes_push`, and
@@ -26,13 +25,12 @@
   confirm at planning which migrators remain live after the flip.
 
 ### `[ ]` **Count a deliberate takeover of a project-edited file as an install migration**
-- _Shapes:_ `its inbound entry "The trigger has fired: plan the registry before CineXplorer's first update", whose`
+
+- _Shapes:_ `` its inbound entry "The trigger has fired: plan the registry before CineXplorer's first update", whose approach leaves open "whether install migrations such as `bootstrapRetiredChecks` share it". ``
 - _Created:_ `2026-10-24`
 - _Id:_ `9f9c49c2`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-24).
-
-  approach leaves open "whether install migrations such as `bootstrapRetiredChecks` share it".
 
 - _Observation:_ `adopter-install-authority` makes `buildChangePlan` (`lib/manifest/plan.ts`) hold a file at its
   recorded class when a new claim gives ARC more ownership of it — Scaffolded to Configurable or Framework, Configurable
