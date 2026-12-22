@@ -2558,6 +2558,23 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
 - **Task 5.3 is built in four parts.** Promoting an Errand whose pull request is open or awaiting its merge (5.3.c's
   pull-request bullets) shares no file with Task 5.1 and builds beside it. The rest follow 5.1 in turn: 5.3.b, 5.3.a, then
   5.3.c's review side: whose looks count after a promotion, growth after a fix is recorded, and fixes not yet made.
+- **Task 5.2, first round (2026-12-22).** Built in a lane on 5.5's staged tree, where its full tiers passed.
+  `arc review respond`'s first call is the ask. It carries the criteria read's dispositions beside the code read's,
+  counted apart; each code fix's reader (`provisionalPassAssessment.fixReader`); closure's `cancelled` and `codeBar`;
+  the stop's offer (`stopOffer`, or `stopUnavailable`); the post-publication questions for each fix; the local
+  result's existing disclosure line; `earlierCodePasses` and `reviewCopyInDiff` after a same-head amendment; and a
+  refused hosted completion with its ceiling choice. The ask has `reference`, `revision` and `groups`, each finding by
+  its stable ID; it takes a one-disposition edit and refuses a reply to an earlier revision. A joint reply records the
+  criteria read first, then the code approval, and releases the fixes once, recovering after either write. A code-only
+  reply is refused while the look's criteria result awaits its record, so three tests in `review-local-native-defaults`
+  now launch the code-only route with the criteria reader unavailable, their assertions unchanged. A separation
+  failure is accepted or rerun through respond (`pendingLocalAttestation`). No stored shape changed. The revision is
+  derived from the offer and stores nothing, so a reply sent with the earlier draft it answered is not caught.
+    - Left to a second round, started 4:20 am CT: the criteria a stop leaves unconfirmed for proposed criteria fixes;
+      a look whose only findings are the criteria read's; tests for the lost-reader ask and an in-terms replacement;
+      the command that carries the review terms before a look; a reply after a ceiling option changes.
+    - The subtask snapshots do not pass the tiers alone (the closure and correction-path repairs came after them), so
+      5.2 lands as one commit.
 - **Two questions for the Owner, held at 5.5's commit (2026-12-22, 2:10 am CT).** Both enter `amend-design`'s gate.
     - The renewal (I9). The entry re-check's disposition said no stored field beyond D1.16's table, and classed I9
       unusual; but a new approval needs a new decision key, and the key comes from content without time, so any fresh
