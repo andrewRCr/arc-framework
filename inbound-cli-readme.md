@@ -3,13 +3,12 @@
 ## Inbound
 
 ### `[ ]` **Decide the npm landing content for the CLI package README**
-- _Shapes:_ `§ Problem / Motivation and § Shape: the package now has a README, and it is the check-runner`
+
+- _Shapes:_ `§ Problem / Motivation and § Shape: the package now has a README, and it is the check-runner adapter guide.`
 - _Created:_ `2026-10-28`
 - _Id:_ `baa76644`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-28).
-
-  adapter guide.
 
 - _Observation:_ `packages/arc-framework/README.md` is now the check-runner adapter guide, titled "ARC check runners".
   As the package README it also becomes the `@arc-framework/cli` npm landing page, which then covers only adapters.
