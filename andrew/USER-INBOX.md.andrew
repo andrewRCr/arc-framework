@@ -665,27 +665,6 @@
   by hand in its base merge (`6069b0e109`). Compute and check the hash on every commit, and refresh the stale entries
   once.
 
-### `[ ]` **Have `arc check increment` select the Markdown checks for changed Markdown**
-- _Hold:_ `true`
-- _Created:_ `2026-12-15`
-- _Id:_ `9e60bcbd`
-- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
-  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
-
-- _Observation:_ in Errand `recover-audit-page`, with four changed Markdown files (a workflow and a skill, shipped and
-  laid), `arc check increment` printed `lint:md:selection`, `lint:md:underwrap:selection` and
-  `lint:arc:links:selection` as `not selected [feedback] (no files to check)`, both while the files were unstaged and
-  after `git add -A`. The Markdown checks first ran at the commit gate (`arc check gate commit`, `lint:md:staged`), so
-  the increment feedback the rules ask for at each boundary said nothing about Markdown, and a session reading
-  "Checks: 11 passed" could take Markdown as covered.
-
-- _Approach:_ select the Markdown checks at the increment from the changed Markdown in the worktree (as
-  `lint:md:underwrap --worktree` already can), or name in the result why none was selected and which gate will run
-  them.
-
-- _Captured during:_ `guidance.ARC`, Errand `recover-audit-page` (`1bdc7bf3`); Owner approved the capture, 10:37 am CT
-  2026-12-08.
-
 ### `[ ]` **Let `arc rename` select a work unit that shares its UID with a cohort**
 - _Hold:_ `true`
 - _Created:_ `2026-12-15`
