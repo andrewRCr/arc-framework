@@ -265,3 +265,12 @@
 - _Captured during:_ `project-manager.ARC`, from `ci-cross-platform-hardening`'s build session's note; routed at the
   Owner's ask (3:03 pm CT 12-15, "yes, agreed").
 
+### `[ ]` **Drop the ordering before `unit-scoped-review`, and take relays and orchestration**
+
+- _Shapes:_ `the sequencing section's edge to unit-scoped-review, and the scope of executor assignment`
+- _Created:_ `2026-12-22`
+- _Id:_ `b1387b0d`
+
+- _Observation:_ the `approval-flow-refinement` cohort is re-cut around `autonomy-levels`' model. `unit-scoped-review` is kept as that model's second part, the levels from `task` through `implementation` for design units, and no longer holds orchestration. This draft orders itself before that unit's planning for the orchestration it once held. Levels say when the person looks and this doctrine says who executes, so that unit now depends on `autonomy-levels` alone.
+- _Approach:_ remove the "before `unit-scoped-review`'s planning iteration" edge and the references to that unit's orchestration and pre-flight gate. Take relays (a stage handed to a different executor), relay automation and assignment configuration from `autonomy-levels`' draft, § Executors: relays and independence; that content arrives as an allocation when that unit's extraction runs. `interlock-release-refinement` and `commit-increments` retire, so notes that name them point to `autonomy-levels` and `unit-scoped-review`.
+- _Captured during:_ `autonomy-levels` draft design, at the cohort re-cut.
