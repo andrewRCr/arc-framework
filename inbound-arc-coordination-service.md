@@ -15,13 +15,12 @@
 - _Approach:_ Re-frame the draft against ADR-035's backends and the storage contract's interface at next grooming.
 
 ### `[ ]` **Revisit the scale envelope and the service backend's premise against the current storage design**
-- _Shapes:_ `its premise — the Coordinated tier as where scale beyond a plain shared remote goes; ADR-035 item 7's design`
+
+- _Shapes:_ `` its premise — the Coordinated tier as where scale beyond a plain shared remote goes; ADR-035 item 7's design envelope and `strategy-storage-evolution.md` Principle 10 (service-optional). ``
 - _Created:_ `2026-11-16`
 - _Id:_ `35324cf2`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-16).
-
-  envelope and `strategy-storage-evolution.md` Principle 10 (service-optional).
 
 - _Observation:_ ADR-035 item 7 states a design envelope of about ten people running
   about six sessions each, with larger scale deferred to a service backend. That service was conceived before the
