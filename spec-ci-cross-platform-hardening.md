@@ -88,17 +88,26 @@ This unit's pull request carries the known-failures list (§ 2), the shard recor
 changes (§ 5) and the shared fixes (§ 6). Build order: the list, record, check and workflows first; then the shared
 fixes in the order of § 6, each removing the entries it clears in the same change.
 
-It lands when a whole-suite pair run dispatched at the pull request's head (`ci.yml`, `run_full_portability_pair`) is
-green under § 4, both timing jobs pass on it, and in that run:
+It lands when a whole-suite pair run (`ci.yml`, `run_full_portability_pair`) is green under § 4, its Windows and macOS
+timing jobs pass on it, and in that run (A2):
 
 - no entry's cause names a shared fix: an entry a fix did not clear moves to `per-file` only once its current failure
   no longer matches the fix's trace (§ 6);
 - no failed removal of a prepared repository copy follows a time limit (§ 6, linked-`.git` file), and no teardown hook
   that removes a prepared copy reaches its time limit, which would cut off the removal's own failure.
 
-Verification marks this met on such a run at the head it verifies. Every later commit moves the head, including one
-that only adds or removes a copy of this specification and a merge of the base, so the head the pull request merges at
-takes another such run, read before the merge.
+Verification marks this met on such a run at the head it verifies. What a later commit needs depends on what it changes
+(A2):
+
+- **No code, test or workflow change**, as when this specification's review copy is added or removed: no further run.
+- **A small fix from review:** a passing required CI run, and a `portability_files` run on Windows and macOS of the test
+  files it changes and the tests that reach its changed source, whose only failures the known-failures list holds. The
+  Owner approves this cover with the fix.
+- **A merge of `main` without conflicts:** a passing required CI run at the merged head.
+- **Anything else:** another whole-suite run, read before the merge. That includes a merge of `main` with conflicts, and
+  a change to the check, the known-failures list or its rules, a workflow, or a helper most suites use.
+
+`main`'s first nightly after the merge then checks the whole suite as it landed.
 
 A timing miss on that run holds the landing like any other red result: it gets the one free look
 `DEV-RULES.ARC` § Quality gate failure gives a timing bound, and the stop reports both results. That run is a
@@ -774,6 +783,9 @@ This unit lands when:
 10. The list's unit test refuses a `per-file` entry without `text`, and every `per-file` entry on the committed list has
     one taken from its error's message that names what failed, not only an error type or a generic assertion phrase
     (A1).
+11. A `run_full_portability_pair` dispatch is green under § 4, its Windows and macOS timing jobs pass on it, and in that
+    run no entry names a shared fix, no failed removal of a prepared copy follows a time limit, and no teardown hook
+    that removes one reaches its time limit; and every later commit has the cover § 1 gives it (A2).
 
 Goal 1 is the queue's: its verification Errand confirms it (§ 8).
 
@@ -790,3 +802,5 @@ None blocks the build. Two diagnoses are the build's, each with its outcome fixe
 
 - **A1** — 2026-12-16 — design: a case passing three nightlies turns red; per-file entries need `text`. _Supersedes:_
   § 2 `text`, § 4 rule, § 11, § Alternatives ¶7. _Trigger:_ 3.4.b door. _Work:_ 3.R. _Revalidated:_ 3.5.
+- **A2** — 2026-12-21 — design: a small change after the landing run takes a run of the affected test files.
+  _Supersedes:_ § 1 ¶3, Criterion 1. _Trigger:_ 6.1 door. _Work:_ none. _Revalidated:_ pending → 6.1.
