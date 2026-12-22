@@ -4511,6 +4511,22 @@
   reads or an empty sample) and make the case's measurement deterministic; candidate home `test-cost-budgets`.
 - _Captured during:_ `review-orchestration-right-sizing`, Task 5.2's second build round.
 
+### `[ ]` **Report a projected file whose move the system keeps refusing**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `15e5e471`
+
+- _Observation:_ when a replacement's move is refused past the retry bound, for example because the file's folder is
+  read-only, the swap restores the entry and leaves it pending. No diagnostic is raised, the refresh still advances its
+  store version, and every later command retries and fails the same way. The file stays out of date, and only
+  `arc status` lists it as pending. A link or a regular file in the path's folders is reported; a refused move is not.
+- _Approach:_ report the refusal with its error code and a remedy naming the folder to repair, from the same place the
+  swap reports an obstructed path. Decide whether a refusal that clears within a command or two, as when an editor holds
+  the file on Windows, should stay quiet. Test with a rename that always fails and with a read-only folder.
+- _Files:_ `packages/arc-framework/src/lib/store/projection/swap.ts` (`moveAside`, `unmoved`) and `replace-guard.ts`
+  (`reportBlockedPaths`).
+- _Captured during:_ the `projection-write-boundary` Errand (#1579).
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
