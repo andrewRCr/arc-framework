@@ -783,29 +783,6 @@
   by hand in its base merge (`6069b0e109`). Compute and check the hash on every commit, and refresh the stale entries
   once.
 
-### `[ ]` **Skip a fan-out sibling's tracked-state check while its HEAD has not moved**
-- _Hold:_ `true`
-- _Created:_ `2026-12-15`
-- _Id:_ `66d98e09`
-- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
-  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
-
-- _Observation:_ every fan-out visit to a current sibling runs a tracked-state `git` check in that checkout before its
-  refresh, 7–13 ms of the 18–33 ms each sibling costs, on every write. The cost grows linearly with current checkouts:
-  at about 25 ms a sibling, a write passes the 750 ms fan-out bound at roughly 25 current checkouts.
-
-- _Approach:_ record the HEAD each sibling's last check passed at, and repeat the check only when the sibling's HEAD
-  has moved since; a switched branch still gets checked.
-
-- _Files:_ `lib/store/projection/fan-out.ts`, `lib/store/projection/index-schema.ts`.
-
-- _Constraint:_ an unmoved `HEAD` alone does not show the check would still pass: a replacement ref can change the
-  tree that commit reads as, and `findTrackedStateRoots` reads `HEAD^{tree}` without disabling replacement objects.
-  From `store-cross-call-sharing`'s design review, pass 1 (finding F20, deferred here; Owner, 3:51 pm CT 2026-12-08).
-
-- _Captured during:_ the `write-fan-out-attribution` Errand (`199f0f58`); probe evidence in
-  `runs/write-fan-out-attribution/FINDINGS.md`, cause 3.
-
 ### `[ ]` **Reconcile draft-design's hold-the-save interlock with automatic write-back**
 - _Hold:_ `true`
 - _Created:_ `2026-12-15`
