@@ -2957,3 +2957,18 @@
 - _Approach:_ Split the input on all whitespace in the step (for example `read -d '' -ra files <<< ... || true`), or
   refuse when the step's file count differs from the planner's.
 - _Captured during:_ `ci-cross-platform-hardening`, Phase 4 close
+
+### `[ ]` **Let a zero-change or moved-head Errand close resume after its branch is gone**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `9e7d4271`
+
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
+
+- _Observation:_ A close of an Errand with no change takes the unchanged-base route, which never records its close target in the identity (the merged route moves it to `awaiting-merge` with the change request before deleting anything). So when anything stops a zero-change close after it deletes the Errand branch and before it retires the identity, a re-run refuses with "The Errand branch is absent locally, so its merged head cannot be proven." and the Errand stays open. An `awaiting-merge` Errand whose head moved after it was recorded has the same gap: `retainCloseTarget` keeps no target for it either, and with the branch gone `resolveMovedRecordedHead` finds no head, so the re-run falls back to the recorded head, which no longer matches the merged change request (traced at source, 12-18). Ways in: an inbox or store error at that step, or a crash; `close-head-lock`'s second fix check (12-18, run `929677e3-4808-4cad-8f02-9d4437702964`) reproduced two, a one-time store conflict at retirement and a remote outage in the identity write, for both an unchanged-base and a moved awaiting-merge Errand, and that review deferred the finding here (Owner 2:08 pm 12-18). A checkout switching onto the branch within the delete no longer stops the close: since `close-head-lock`'s review, the close finishes and reports that checkout. First seen in `close-head-lock`'s end-to-end test of that switch race with a zero-change Errand (12-18); the remaining ways in are read from `resolveCloseChangeRequest` in `close-runtime.ts`. Trigger class: unusual. Loss: none to work, but the Errand needs a by-hand repair: recreate the branch at the head it carried and re-run the close, or abandon it.
+
+- _Approach:_ Record the unchanged-base target and a moved awaiting-merge head (the head the branch carried) in the identity before the delete, as the merged route's retain does, so a re-run resolves from the record; or let a re-run accept an absent branch when the recorded generation proves the head.
+
+- _Evidence:_ `~/dev/agents/arc-framework/runs/inbox/zero-change-close-replay-2026-12-18/` (the failing run's log).
+
+- _Captured during:_ Errand `close-head-lock` (`3dc20f42`), approved by the Owner 8:10 am 12-18.
