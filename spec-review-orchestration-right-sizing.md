@@ -2241,5 +2241,7 @@ through its amendment route.
   _Supersedes:_ D1.16, the older checkout's remedy. _Trigger:_ 4.2.c door. _Work:_ none. _Revalidated:_ pending → 7.6.
 - **A5** — 2026-12-18 — design: a terminal act removes in-flight state only, not formats unused since the store cutover.
   _Supersedes:_ D1.18, the kinds it removes. _Trigger:_ 4.4 door. _Work:_ none. _Revalidated:_ pending → 7.6.
+- **A6** — 2026-12-22 — task: a fix's read that does not draw a cause leaves its streak standing. _Supersedes:_ none.
+  _Trigger:_ 5.5 must-stop. _Work:_ 5.R2. _Revalidated:_ pending → 7.6.
 
 ---
