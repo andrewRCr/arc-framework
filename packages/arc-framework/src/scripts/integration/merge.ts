@@ -1007,8 +1007,6 @@ export async function mergeIntegration(
         && final.target.headSha === target.headSha
         && final.plan.state === "reconcile"
         && final.plan.nextAction === "reconcile-base";
-      const baseCoordinatesUnchanged = final.status === "available"
-        && final.baseOid === preMergeBaseOid;
       const relocked = await invalidated(
         base,
         "base-currentness-required",
@@ -1021,22 +1019,18 @@ export async function mergeIntegration(
           ...(reconcileAuthorized
             ? {}
             : {
-                terminalExplanation: "The host requires the current base, but ARC could not safely merge it in: the pull "
-                  + "request changed, the base or the merge could not be read, the two share no history, or they conflict.",
+                terminalExplanation: final.status === "unavailable"
+                  ? "The host requires the current base, but ARC could not confirm the current base and head: "
+                    + boundedDetail(final.detail, "The final merge state could not be read.")
+                  : "The host requires the current base, but ARC could not safely merge it in: the pull request "
+                    + "changed, the base or the merge could not be read, the two share no history, or they conflict.",
               }),
-          ...(!baseCoordinatesUnchanged
-            ? {
-                terminalExplanation:
-                  "The target base moved while the host currentness requirement was being classified.",
-                previousBaseOid: preMergeBaseOid,
-              }
-            : {}),
         },
         dependencies,
         target,
       );
       if (relocked.state === "blocked") return relocked;
-      return reconcileAuthorized && baseCoordinatesUnchanged
+      return reconcileAuthorized
         ? IntegrationMergeResultSchema.parse({
             ...relocked,
             nextAction: "reconcile-base",

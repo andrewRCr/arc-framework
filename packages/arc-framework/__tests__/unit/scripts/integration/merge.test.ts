@@ -677,6 +677,31 @@ describe("integration merge", () => {
     expect(state).toEqual({ held: true, merged: false });
   });
 
+  it.each([
+    { baseOid: null, detail: "Base fetch failed." },
+    { baseOid: oid("e"), detail: "The authoritative drift head does not match the refreshed host head." },
+  ])("reports why the final plan is unavailable, not a moved base, after the host requires the current base: $detail", async ({ baseOid, detail }) => {
+    const { value, state } = dependencies();
+    value.readFinalPlan = async (target, admissionOverride) => admissionOverride === undefined
+      ? directFinalPlan(target)
+      : { status: "unavailable", target, baseOid, detail };
+    value.mergePinned = async (target) => ({
+      state: "base-currentness-required",
+      target,
+      detail: "Applicable target policy requires the head to include the current base.",
+    });
+
+    const result = await mergeIntegration(request, value);
+    expect(result).toMatchObject({
+      state: "invalidated",
+      nextAction: "checkpoint",
+      reason: "base-currentness-required",
+      payload: { terminalExplanation: `The host requires the current base, but ARC could not confirm the current base and head: ${detail}` },
+    });
+    expect(result).not.toHaveProperty("payload.previousBaseOid");
+    expect(state).toEqual({ held: true, merged: false });
+  });
+
   it("invalidates and re-locks when the host reports native head movement", async () => {
     const { value, state } = dependencies();
     value.mergePinned = async (target) => ({
