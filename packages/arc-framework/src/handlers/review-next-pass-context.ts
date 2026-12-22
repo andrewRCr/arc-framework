@@ -25,6 +25,8 @@ import type { ReviewNextPassContext } from "../scripts/review-gate/policy/review
 import { selectErrandCorrectionPredecessor } from "../scripts/review-gate/status-errand.js";
 import { requireSettledErrandPredecessor } from "../scripts/review-gate/hosted-settlement-stop.js";
 import { readCarriedErrandPredecessor } from "../scripts/review-gate/runtime/standing-review-comparison.js";
+import { readRunnableCompleteSources } from "../scripts/review-gate/runtime/hosted-request-observation.js";
+import type { ReviewOutcomePort } from "../scripts/review-gate/core/ports.js";
 import { laterCodeReadBasis } from "../scripts/review-gate/runtime/review-closure.js";
 import type { ReviewClosure } from "../scripts/review-gate/review-closure-schema.js";
 import { hasHeadBoundLaterReads } from "../scripts/review-gate/policy/review-source-eligibility.js";
@@ -45,6 +47,8 @@ export async function readResolveNextPassContext(input: ReviewInvocationOptions 
   readonly request: ReviewPolicyCommandRequest;
   readonly singletonLineage?: SingletonPublicationLineage;
   readonly closure?: ReviewClosure;
+  readonly outcomes?: ReviewOutcomePort;
+  readonly localCodeReaderUnavailable?: true;
   readonly configuredSources: readonly string[];
   readonly confirmApplicability?: (predecessor: ReviewResult, current: ReviewResult) => Promise<IncrementalPredecessorApplicability>;
   readonly root: string;
@@ -111,12 +115,30 @@ export async function readResolveNextPassContext(input: ReviewInvocationOptions 
     readResponsePerformance: result => readLaneResponsePerformance(operationStore, result),
     candidateProof: { candidate, cwd: root, baseRef: settings["branch.base"], exec,
       readObservedBaseTip: input.readObservedBaseTip, observeTarget: () => Promise.resolve(target) } });
-  return composeLaterReadBasis(context, input.closure);
+  return resolveNextReaderFacts({ ...input, ...invocation, cwd: root, repositoryId, lineage, terminalResult,
+    context: composeLaterReadBasis(context, input.closure), launched, baseRef: settings["branch.base"] });
+}
+
+async function resolveNextReaderFacts(input: ReviewInvocationInput & {
+  store: NonNullable<ReviewInvocationInput["store"]>; repositoryId: string; lineage: LaneSubjectLineage;
+  launched?: LaunchedReviewPassProgress; terminalResult: ReviewResult | null; context: ReviewNextPassContext;
+  configuredSources: readonly string[]; request: ReviewPolicyCommandRequest; readObservedBaseTip?: () => Promise<string>;
+  outcomes?: ReviewOutcomePort; baseRef: string; localCodeReaderUnavailable?: true;
+}): Promise<ReviewNextPassContext> {
+  const { terminalResult, context, outcomes, readObservedBaseTip } = input;
+  if (outcomes === undefined || input.launched === undefined || terminalResult === null || readObservedBaseTip === undefined
+    || (context.laterRead === undefined && terminalResult.originalOutcome !== "findings"
+      && !(terminalResult.kind === "hosted" && terminalResult.refusedCompletion === true))) return context;
+  const completePassSources = await readRunnableCompleteSources({ ...input, outcomes, target: input.request.target,
+    sources: input.configuredSources, readBaseTip: readObservedBaseTip,
+    singleton: input.lineage.kind === "head-bound" && input.lineage.vehicleKind === "singleton" });
+  return { ...context, completePassSources };
 }
 
 function composeLaterReadBasis(context: ReviewNextPassContext, closure?: ReviewClosure): ReviewNextPassContext {
   const laterRead = laterCodeReadBasis(closure);
-  return laterRead === undefined ? context : { ...context, laterRead };
+  return { ...context, ...(laterRead === undefined ? {} : { laterRead }),
+    ...(closure?.codeBar === undefined ? {} : { codeBar: closure.codeBar }) };
 }
 
 /** Derive hosted Errand admission from its same-head attempts or its claim-wide earlier producer. */

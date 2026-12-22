@@ -8,8 +8,13 @@ import type { Store } from "../../../lib/store/contract.js";
 import { requireReviewWorkItem } from "../../../lib/store/kinds/review/access-shared.js";
 import { readLatestReviewStartingPoint } from "../../../lib/store/kinds/review/launch/starting-point.js";
 import type { ReviewCompositionContext } from "./composition-context.js";
+import { resolveChangeRequest } from "../change-request.js";
+import { createGhChangeRequestResolutionPort } from "../hosts/github/change-request.js";
+import { readReviewLaunchHead } from "./review-launch-source.js";
+import type { ReviewInvocationInput } from "./invocation.js";
+import type { ReviewOutcomePort } from "../core/ports.js";
 import type { GitExec } from "../../../lib/git/exec.js";
-import { selectLaterReviewSource } from "../policy/review-source-eligibility.js";
+import { REVIEW_SOURCE_CAPABILITIES, selectLaterReviewSource } from "../policy/review-source-eligibility.js";
 import {
   admitHostedReview,
   type AdmittedHostedReviewRequest,
@@ -126,4 +131,30 @@ function hostedObservationExits(detail: string, remedy: HostedReviewNotAdmitted[
     case "local-read-or-accepted-stop":
       return localExit ? [{ kind: "local-read" }, { kind: "accepted-stop" }] : [{ kind: "accepted-stop" }];
   }
+}
+
+/** offer hosted sources only when the same request observation could admit them */
+export async function readRunnableCompleteSources(input: ReviewInvocationInput & {
+  store: Store; repositoryId: string; outcomes: ReviewOutcomePort; sources: readonly string[];
+  target: { repository: string; pullRequest: number | null; headSha: string };
+  baseRef: string; readBaseTip(): Promise<string>; singleton: boolean; localCodeReaderUnavailable?: true;
+}): Promise<readonly string[]> {
+  const local: readonly string[] = input.localCodeReaderUnavailable === true ? [] : input.sources.filter(source => source === "delegated-agent");
+  const hosted = input.sources.filter(source => REVIEW_SOURCE_CAPABILITIES[source]?.requiresPullRequest === true);
+  const { target, workItem, baseRef } = input;
+  if (hosted.length === 0 || target.pullRequest === null || workItem === undefined) return local;
+  const { branch, headSha } = await readReviewLaunchHead(input);
+  if (headSha !== target.headSha) return local;
+  const request = await resolveChangeRequest({ headRef: branch, headSha, baseRef, requireRemote: true },
+    createGhChangeRequestResolutionPort(input.exec, input.cwd));
+  if (request.state !== "open" || request.candidate.number !== target.pullRequest
+    || request.targetRef.repository.toLowerCase() !== target.repository.toLowerCase()) return local;
+  const observation = await observeHostedRequestBase({ ...input, headSha, pullRequestBase: request.candidate.baseRefName });
+  const standing = await readLatestReviewStartingPoint({ ...input, owner: workItem });
+  if (standing.kind === "unavailable") return local;
+  const admission = await admitHostedReview({ ...input, rawExec: input.reads?.rawExec(),
+    ...(input.singleton ? { treatmentContext: workUnitPathTreatmentContext(workItem.name) } : {}),
+  }, { headSha, admittedBase: baseRef, earlierStartingPoint: standing.startingPoint },
+  observation);
+  return admission.kind === "admitted" ? input.sources.filter(source => local.includes(source) || hosted.includes(source)) : local;
 }

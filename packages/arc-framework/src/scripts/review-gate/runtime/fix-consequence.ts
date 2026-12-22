@@ -1,6 +1,7 @@
 /** Predict the lane consequence of proposed fixes from convergence and configured local coverage. */
 import type { ProposedDispositionSet } from "../core/disposition-records.js";
 import type { ReviewResult } from "../core/review-result.js";
+import type { LaterReviewSource } from "../policy/review-source-eligibility.js";
 import type { ProvisionalFixConsequence } from "../core/provisional-pass-assessment.js";
 
 function nextPassCoverage(
@@ -27,9 +28,17 @@ export function projectFixConsequence(input: {
   materialFix: boolean;
   belowCeiling: boolean;
   launched?: boolean;
+  fixReader?: LaterReviewSource;
 }): ProvisionalFixConsequence {
   if (!input.proposal.dispositionSet.findings.some((finding) => finding.disposition === "fix")) {
     return { kind: "no-fix" };
+  }
+  if (input.fixReader !== undefined) {
+    switch (input.fixReader.kind) {
+      case "local": return { kind: "next-pass", coverage: "incremental-when-proven" };
+      case "hosted": return input.belowCeiling ? { kind: "next-pass", coverage: "complete" } : { kind: "ceiling-decision" };
+      case "accepted-stop": return { kind: "accepted-stop" };
+    }
   }
   const { result } = input;
   const lineage = result.admission.lineage;

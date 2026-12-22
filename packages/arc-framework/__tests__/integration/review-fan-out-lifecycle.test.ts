@@ -3388,7 +3388,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
     const finding = { findingId: "codex-record-only", origin: "review-body" as const,
       reviewId: "codex-review", fingerprint: "codex-finding", settlement: "not-applicable" as const,
       body: "Record this finding without replying on the host.",
-      severity: "major" as const, locus: "second.txt:1", url: "https://example.test/codex-finding",
+      severity: "minor" as const, locus: "second.txt:1", url: "https://example.test/codex-finding",
       sourceOrdinal: 1 };
     const progress = await recordHostedAwaitAttempt(harness.store, { repositoryId: harness.repositoryId,
       result: { schemaVersion: 1, mode: "review-hosted-await", handle, state: "findings",
@@ -3450,7 +3450,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
     });
   });
 
-  it("does not admit a second same-head Errand pass after a rejected major", async () => {
+  it("admits a second same-head Errand pass after a rejected major below the ceiling", async () => {
     useInRepoStore(); // This progression reads the retired per-identity Errand ref.
     const harness = await createHarness(["codex-pr"]);
     const slug = "review-pass-two";
@@ -3483,14 +3483,14 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
     });
     await mkdir(join(errandRoot, ".arc", "system"), { recursive: true });
     await writeFile(join(errandRoot, ".arc", "system", "arc-config.yml"),
-      "branch.base: main\nreview.standard_sources: [codex-pr]\n", "utf8");
+      "branch.base: main\nreview.standard_sources: [codex-pr]\nreview.standard_max_passes: 3\n", "utf8");
     await writeFile(join(errandRoot, "errand-change.txt"), "reviewed Errand change\n", "utf8");
     await git(errandRoot, ["add", "errand-change.txt"]);
     await git(errandRoot, ["commit", "-m", "Errand review change"]);
     const errandHead = await git(errandRoot, ["rev-parse", "HEAD"]);
     await git(harness.root, ["update-ref", `refs/remotes/origin/chore/${slug}`, errandHead]);
     await writeFile(join(harness.root, ".arc", "system", "arc-config.yml"),
-      "branch.base: main\nreview.standard_sources: [codex-pr]\n", "utf8");
+      "branch.base: main\nreview.standard_sources: [codex-pr]\nreview.standard_max_passes: 3\n", "utf8");
     const { fakeBin, providerCalled } = await installHostedRequestTestHost(
       harness, errandHead, `chore/${slug}`,
     );
@@ -3542,31 +3542,38 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       attemptId: hostedLaneAttemptId(requested.handle), dispositionSetId,
       producedHeadSha: request.target.headSha, now: "2026-09-01T10:03:00.000Z",
     });
-    await expect(readRoutedObligation(
-      errandRoot, makeGitExec(errandRoot),
-      { repository, headRef: `chore/${slug}`, headSha: errandHead },
-      42, undefined, await git(errandRoot, ["rev-parse", "main"]),
-    )).resolves.toMatchObject({ state: "settled" });
+    const statusTarget = { repository, headRef: `chore/${slug}`, headSha: errandHead };
+    const statusHarness = { ...errandHarness, exec: makeGitExec(errandRoot),
+      baseHead: await git(errandRoot, ["rev-parse", "main"]) };
+    await expect(statusThroughHandler(statusHarness, statusTarget)).resolves.toMatchObject({
+      nextAction: "review-hosted-request",
+      action: request,
+      routedObligation: { state: "review-required" },
+    });
     const second = await requestThroughProductionHandler(errandHarness, fakeBin, request);
-    expect(second.exitCodes).toEqual([1]);
-    expect(JSON.stringify(second.output)).toContain("driver admission (pass-complete/none)");
-    expect(JSON.stringify(second.output)).toContain("The lane is complete for this head");
+    expect(second.exitCodes, JSON.stringify(second.output)).toEqual([]);
+    const successor = HostedRequestResultSchema.parse(second.output);
+    if (successor.nextAction !== "await") throw new Error("expected second Errand hosted handle");
+    expect(successor.handle.admission.logicalPass).toBe(2);
     const index = new HostedRequestOwnerIndex(new RepositoryGitCommonStatePublisher(harness.exec, harness.root));
-    expect((await index.read(harness.repositoryId, request))?.logicalPass).toBe(1);
-    await expect(readFile(providerCalled, "utf8")).resolves.toBe("request\n");
-
-    const statusTarget = remedyStatusTarget(second.output);
-    expect(statusTarget).toEqual({ repository, headRef: `chore/${slug}`, headSha: errandHead });
-    await expect(statusThroughHandler({
-      ...errandHarness, exec: makeGitExec(errandRoot), baseHead: await git(errandRoot, ["rev-parse", "main"]),
-    }, statusTarget)).resolves.toMatchObject({ routedObligation: { state: "settled" } });
+    expect((await index.read(harness.repositoryId, request))?.logicalPass).toBe(2);
+    await expect(readFile(providerCalled, "utf8")).resolves.toBe("request\nrequest\n");
+    const clean = await awaitThroughObserver(successor.handle, {
+      kind: "clean", reviewUrl: "https://example.test/errand-successor",
+    });
+    await recordHostedAwaitAttempt(harness.store, {
+      repositoryId: harness.repositoryId, result: clean, now: "2026-09-01T10:04:00.000Z",
+    });
+    await expect(statusThroughHandler(statusHarness, statusTarget)).resolves.toMatchObject({
+      routedObligation: { state: "settled" },
+    });
 
     await writeFile(join(errandRoot, "errand-change.txt"), "reviewed Errand change\nfollow-up\n", "utf8");
     await git(errandRoot, ["commit", "-am", "Errand follow-up"]);
     const followUpHead = await git(errandRoot, ["rev-parse", "HEAD"]);
     const staleResolve = {
       schemaVersion: 1, target: { ...request.target, headSha: followUpHead }, lane: "standard",
-      frontlineActive: false, standardReview, completedPasses: 1,
+      frontlineActive: false, standardReview, completedPasses: 2,
       attempts: [{ sourceId: "codex-pr", outcome: "findings", reviewOperationId: hostedLaneAttemptId(requested.handle) }],
     };
     const stale = await resolveThroughProductionHandler(errandRoot, staleResolve);
@@ -3581,7 +3588,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
     );
     expect(replayed.exitCodes, JSON.stringify(replayed.output)).toEqual([]);
     expect(replayed.output).toMatchObject({
-      state: "ready", nextAction: "hosted-request", payload: { pass: 2, sourceId: "codex-pr" },
+      state: "ready", nextAction: "hosted-request", payload: { pass: 3, sourceId: "codex-pr" },
     });
   });
 
@@ -5000,7 +5007,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       commentId: "comment-1",
       threadId: "thread-1",
       settlement: "reply-and-resolve",
-      severity: "major" as const,
+      severity: "minor" as const,
       locus: "src/example.ts:1",
       url: "https://example.test/finding-1",
       sourceOrdinal: 1,

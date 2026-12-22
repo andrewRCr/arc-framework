@@ -16,6 +16,7 @@ import { readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
 import type { ReviewOutcomePort } from "../core/ports.js";
 import { createReviewResponsePort } from "../../../lib/store/kinds/review/evidence-root-selection/responses.js";
 import type { ReviewEvidence } from "../../../lib/store/kinds/review/evidence/schema.js";
+import { countVerifiedMaterialFindings } from "../core/review-convergence.js";
 import type { ReviewOutcome } from "../../../lib/store/kinds/review/outcome/schema.js";
 import { reviewOutcomeKey } from "../../../lib/store/kinds/review/outcome/key.js";
 import type { ReviewClosure } from "../review-closure-schema.js";
@@ -73,7 +74,7 @@ type ClosureInput = ClosureOwner & Pick<ReviewInvocationInput, "cwd" | "exec" | 
 type CriteriaPasses = Awaited<ReturnType<typeof listAdversarialPasses>>;
 type CodeFixRead = NonNullable<ReviewClosure["skippedCodeFixReads"]>[number];
 type CodeFix = { fact: Omit<CodeFixRead, "reason">; producerId: string; origin: string; findings: readonly string[] };
-type CodeClosure = ReviewClosure & { fixes: CodeFix[]; concluded: { launch: ReviewLaunch; outcome: ReviewOutcome }[] };
+type CodeClosure = ReviewClosure & { fixes: CodeFix[]; concluded: { launch: ReviewLaunch; outcome: ReviewOutcome; approval?: ReviewEvidence }[] };
 
 function currentLaunchIntents(launches: readonly ReviewLaunch[]): ReviewLaunch[] {
   const superseded = new Set(launches.map(launch => launch.supersedes));
@@ -166,7 +167,7 @@ async function readCodeBlockers(input: ClosureOwner, launches: readonly ReviewLa
 
 function readCodeEnding(closure: CodeClosure, launch: ReviewLaunch, outcome: ReviewOutcome,
   approval: ReviewEvidence | undefined, withdrawals: readonly AcceptedStopChoice[]): void {
-  if (outcome.outcome === "clean" || outcome.outcome === "findings") closure.concluded.push({ launch, outcome });
+  if (outcome.outcome === "clean" || outcome.outcome === "findings") closure.concluded.push({ launch, outcome, approval });
   if (outcome.outcome !== "findings" || outcome.findings.length === 0) return;
   const fixes = approval?.dispositionSet.findings.filter(finding => finding.disposition === "fix").map(finding => finding.findingId) ?? [];
   if (approval !== undefined && withdrawals.some(stop => stopNamesCodeFixSet(stop, "withdrawals", approval.dispositionSet.dispositionSetId, fixes))) return;
@@ -353,10 +354,39 @@ export async function readReviewClosure(input: ClosureInput): Promise<ReviewClos
   const fixes = await readPerformedFixClosure(input, code, routed, context.family.ports.outcomes, headSha, singleton);
   const comparison = await readComparisonClosure(input, routed, context.family.ports.outcomes, headSha, singleton);
   if (await readHead() !== headSha) throw closureHeadMoved();
+  const codeBar = readCreditedCodeBar(code, comparison);
   return { ...routed, ...fixes, comparison: comparison.comparison, creditedLook: comparison.creditedLook, acceptedStop: input.stopComparison?.acceptedStop,
+    ...(codeBar === undefined ? {} : { codeBar }),
     blockers: [...pending.blockers, ...criteria, ...code.blockers, ...routed.blockers, ...fixes.blockers,
       ...comparison.blockers],
     retired: [...pending.retired, ...code.retired] };
+}
+
+function readCreditedCodeBar(code: CodeClosure, comparison: Omit<ReviewClosure, "retired">): ReviewClosure["codeBar"] {
+  const throughProducerId = comparison.creditedLook?.producerId;
+  if (throughProducerId === undefined) return undefined;
+  const looks = new Map(code.concluded.map(look => [look.outcome.attemptId, look]));
+  const through = looks.get(throughProducerId);
+  if (through === undefined || code.concluded.some(({ outcome }) => outcome.logicalPass > through.outcome.logicalPass
+    && outcome.hosted?.sealedResult?.completion?.kind === "refused-completion")) return undefined;
+  let critical = 0;
+  let major = 0;
+  let localFixReads = false;
+  let producerId: string | undefined = throughProducerId;
+  while (producerId !== undefined) {
+    const look: CodeClosure["concluded"][number] | undefined = looks.get(producerId);
+    if (look === undefined || (look.outcome.outcome === "findings" && look.approval === undefined)) return undefined;
+    const grades = countVerifiedMaterialFindings(look.approval?.dispositionSet.findings ?? []);
+    critical += grades.critical;
+    major += grades.major;
+    localFixReads ||= look.outcome.local !== undefined && (look.outcome.correctionScope?.requiredFindings.length ?? 0) > 0;
+    if (look.outcome.effectiveCoverage === "complete") {
+      return { completeProducerId: producerId, throughProducerId, critical, major, localFixReads };
+    }
+    looks.delete(producerId);
+    producerId = look.outcome.correctionScope?.predecessorProducerId;
+  }
+  return undefined;
 }
 
 function closureHeadMoved(): ReviewOwnerSelectionError {
@@ -378,8 +408,8 @@ async function readComparisonClosure(input: ClosureInput, routes: Omit<ReviewClo
     treatmentContext: singleton ? workUnitPathTreatmentContext(input.owner.name) : {} })
     : { comparison: input.stopComparison.comparison };
   const { comparison } = standing;
-  if (input.act === undefined) return readSelectionComparison(comparison, headSha);
   const creditedLook = creditedClosureLook(comparison, standing.credited);
+  if (input.act === undefined) return { ...readSelectionComparison(comparison, headSha), comparison, creditedLook };
   return { comparison, creditedLook, blockers: comparisonActBlockers(input, routes, comparison, headSha, sources) };
 }
 

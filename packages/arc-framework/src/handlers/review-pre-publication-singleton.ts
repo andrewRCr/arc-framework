@@ -38,7 +38,8 @@ type SingletonPrePublicationInput = ReviewInvocationInput & ReviewInvocationCont
   owner: OwnerIdentity;
   ownerUid: string;
   judgment: ReviewPrePublicationJudgment;
-  resolvePolicy(request: z.infer<typeof StandardReviewPolicyCommandRequestSchema>, lineage: ReturnType<typeof singletonPublicationLineage>): Promise<ReviewResolveEnvelope>;
+  resolvePolicy(request: z.infer<typeof StandardReviewPolicyCommandRequestSchema>, lineage: ReturnType<typeof singletonPublicationLineage>,
+    closure?: ReviewClosure): Promise<ReviewResolveEnvelope>;
 };
 
 function refusal(workUnit: string, message: string, closure?: ReviewClosure) {
@@ -177,14 +178,18 @@ async function composeSingletonReview(input: SingletonPrePublicationInput, basis
     throw error;
   }
   const composed = await resolveSingletonPrePublicationPolicy(input, { assurance, target: target.target, progress, lineage,
-    published, reuseAuthorCheck: basis.reuseAuthorCheck, lanes });
+    published, reuseAuthorCheck: basis.reuseAuthorCheck, lanes, closure });
   if (composed.status === "refused") return composed;
-  const { policy, selfReviewPending, standardReview, diagnostics } = composed;
+  const { selfReviewPending, standardReview, diagnostics } = composed;
+  const bar = closure.codeBar;
+  const passed = bar !== undefined && bar.critical + bar.major === 0 && closure.blockers.length === 0
+    && lanes?.additionalPassAuthorization === undefined && lanes?.ceilingOverride === undefined;
+  const policy = passed ? null : composed.policy;
   const owed = closure.owedOnPullRequest?.sources;
   const reservation = owed?.[0] === undefined ? null : createSingletonStandardReviewReservation({
     ownerUid, headSha, repository: target.target.repository, sourceId: owed[0], sources: owed, obligation: standardReview,
   });
-  const ready = policy?.state === "pass-complete" || policy?.state === "no-op" || policy?.state === "owner-accepted"
+  const ready = passed || policy?.state === "pass-complete" || policy?.state === "no-op" || policy?.state === "owner-accepted"
     || (policy?.state === "awaiting-change-request" && reservation !== null)
     || (published && judgment.changeSet === undefined && (closure.comparison?.kind === "carries" || reservation !== null));
   return { status: "composed" as const, policy, ready, selfReviewPending, reservation, diagnostics };
@@ -194,7 +199,7 @@ async function resolveSingletonPrePublicationPolicy(input: SingletonPrePublicati
   assurance: Extract<Awaited<ReturnType<ReturnType<typeof createPrePublicationCompositionDependencies>["readAssurance"]>>, { status: "resolved" }>;
   target: StandardReviewPolicyCommandRequest["target"]; progress: Awaited<ReturnType<ReturnType<typeof createPrePublicationCompositionDependencies>["readLaneProgress"]>>;
   lineage: ReturnType<typeof singletonPublicationLineage>; published: boolean; reuseAuthorCheck: boolean;
-  lanes: z.infer<typeof PrePublicationLaneJudgmentsSchema>["standard"];
+  lanes: z.infer<typeof PrePublicationLaneJudgmentsSchema>["standard"]; closure: ReviewClosure;
 }) {
   const { judgment, owner } = input;
   const { assurance, target, progress, lineage, published, lanes } = basis;
@@ -214,7 +219,7 @@ async function resolveSingletonPrePublicationPolicy(input: SingletonPrePublicati
     ...(lanes?.scopeMode === undefined ? {} : { scopeSelection: { mode: lanes.scopeMode, target: policyTarget } }),
   });
   let policy: ReviewResolveEnvelope | null;
-  try { policy = selfReviewPending ? null : await input.resolvePolicy(request, lineage); }
+  try { policy = selfReviewPending ? null : await input.resolvePolicy(request, lineage, basis.closure); }
   catch (error) {
     if (!(error instanceof ReviewProducerPolicyMismatchError)) throw error;
     const failed = refusal(owner.name, error.message);

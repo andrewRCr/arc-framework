@@ -137,6 +137,7 @@ export async function hostedCheckout(history?: History, ceiling = maxPasses, veh
     reportHead: (head: string, base = baseTipSha) => writeHostedBoundary(bin, head, base),
     rejectRequest: () => writeHostedBoundary(bin, headSha, baseTipSha, "main", { cwd, rejectRequest: true }),
     dispatches: () => readFile(join(bin, "dispatched"), "utf8").catch(() => ""),
+    review: invoke,
     requestHosted: (input: unknown) => invoke(["hosted", "request"], input),
     awaitReview: (input: unknown, interruption?: HostedWriteInterruption) => invoke(["hosted", "await"], input, interruption),
     respond: (input: unknown) => invoke(["respond"], input),

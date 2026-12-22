@@ -108,7 +108,7 @@ type SourceSelectionRequest = Pick<ReviewPolicyRequest, "invocation" | "sources"
   };
 
 function laterReviewSelection(request: SourceSelectionRequest, configured: readonly string[], forced?: string): ReviewSourceSelection {
-  const laterRead = selectLaterReviewSource({ sources: configured, hasPullRequest: request.target?.pullRequest != null,
+  const laterRead = selectLaterReviewSource({ sources: request.nextPassContext?.completePassSources ?? configured, hasPullRequest: request.target?.pullRequest != null,
     localCodeReaderUnavailable: request.localCodeReaderUnavailable });
   const refuse = (code: string, message: string) => ({ sources: [], laterRead, refusal: { code, message } });
   if (laterRead.kind === "accepted-stop") return refuse("later-read-accepted-stop",
@@ -146,8 +146,10 @@ function selectMaterialFixReviewSources(configured: readonly string[], selection
 /** Select fresh-pass candidates without changing the list that binds recorded attempts. */
 export function selectReviewSources(request: SourceSelectionRequest): ReviewSourceSelection {
   const forced = request.invocation?.mode === "force" ? request.invocation.sourceId : undefined;
-  const selection = request.selectionSources ?? request.sources;
-  const configured = request.configuredSources ?? selection;
+  const ordered = request.selectionSources ?? request.sources;
+  const configured = request.configuredSources ?? ordered;
+  const admissible = request.nextPassContext?.completePassSources;
+  const selection = admissible === undefined ? ordered : ordered.filter(source => admissible.includes(source));
   if (request.heldAdditionalPass !== true && request.nextPassContext?.laterRead !== undefined) {
     return laterReviewSelection(request, configured, request.laterReadSource ?? forced);
   }
@@ -162,6 +164,12 @@ export function selectReviewSources(request: SourceSelectionRequest): ReviewSour
     && request.nextPassContext?.incremental?.basis === "fix-check" && configured.includes("delegated-agent")) {
     return forced === undefined || forced === "delegated-agent" ? { sources: ["delegated-agent"], refusal: null }
       : { sources: [], refusal: HOSTED_FIX_CHECK_DIAGNOSTIC };
+  }
+  if (admissible !== undefined && selection.length === 0) {
+    return { sources: [], refusal: {
+      code: "no-admissible-complete-source",
+      message: "No configured complete reader can run at the observed head and base. Restore an admissible reader or obtain an Owner-accepted stop through arc review stop.",
+    } };
   }
   if (forced !== undefined && !selection.includes(forced)) {
     return { sources: [], refusal: {

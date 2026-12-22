@@ -1,4 +1,9 @@
 /** Production assembly for approved review dispositions. */
+import { countVerifiedMaterialFindings } from "../core/review-convergence.js";
+import { currentApprovedDispositionNode } from "../core/advisory-records.js";
+import { readRunnableCompleteSources } from "./hosted-request-observation.js";
+import { selectLaterReviewSource } from "../policy/review-source-eligibility.js";
+
 import { readReviewLaneHistory } from "./lane-history.js";
 import { deriveNextPassFacts } from "../policy/next-pass-facts.js";
 import { readSubmissionBoundaryVersioned } from "../../../lib/store/kinds/review/integration-boundary/access.js";
@@ -411,7 +416,7 @@ async function readRespondPolicyNextPassContext(context: {
 }
 
 interface RespondPolicyContext {
-  input: ReviewInvocationInput;
+  input: ReviewInvocationInput & ReviewInvocationContext;
   publisher: RepositoryGitCommonStatePublisher;
   family: ReturnType<typeof createReviewCompositionContext>["family"];
   prepare: Pick<ReturnType<typeof createLocalPrepareDependencies>, "operationStore">;
@@ -511,10 +516,32 @@ async function readRespondProvisionalPassFacts(context: RespondPolicyContext,
   const basis = await resolveIncrementalCoverageBasis(result, { resultReader, confirmApplicability, boundedFindings,
     readResponseEvidence: predecessor => readIncrementalPredecessorResponseEvidence(
       predecessor, dispositionStore, readResponsePerformance, boundedFindings) });
-  return { facts, nextLogicalPass: launched?.next, lastCompleteLogicalPass: launched?.lastComplete,
+  const route = launched === undefined ? {} : await provisionalReaderFacts(context, {
+    result, policyTarget, configuredSources, baseRef: currentSettings["branch.base"],
+  });
+  const earlierFindings = launched === undefined || basis.status !== "adequate" ? [] : history.dispositions
+    .filter(record => record.operationId !== result.producerId && basis.producerIds.includes(record.operationId))
+    .flatMap(record => currentApprovedDispositionNode(record).approvedDisposition.dispositionSet.findings);
+  return { facts, ...route, earlierMaterialFindings: countVerifiedMaterialFindings(earlierFindings),
+    nextLogicalPass: launched?.next, lastCompleteLogicalPass: launched?.lastComplete,
     chainAdequate: basis.status === "adequate",
     delegatedAgentSelectable: (configuredSources.length === 0 || configuredSources.includes("delegated-agent"))
       && (routeSources.length === 0 || routeSources.includes("delegated-agent")) };
+}
+
+async function provisionalReaderFacts(context: RespondPolicyContext, facts: {
+  result: ReviewResult; policyTarget: { repository: string; pullRequest: number | null } | null;
+  configuredSources: readonly string[]; baseRef: string;
+}) {
+  const { input, family } = context;
+  if (family.mode !== "stored") return {};
+  const { result, configuredSources, baseRef, policyTarget } = facts;
+  const target = { ...(policyTarget ?? { repository: "", pullRequest: null }), headSha: result.target.headSha };
+  const completePassSources = await readRunnableCompleteSources({ ...input, target, baseRef,
+    readBaseTip: context.readObservedBaseTip, repositoryId: result.repositoryId, outcomes: family.ports.outcomes,
+    sources: configuredSources, singleton: result.admission.lineage.kind === "head-bound"
+      && result.admission.lineage.vehicleKind === "singleton" });
+  return { completePassSources, fixReader: selectLaterReviewSource({ sources: completePassSources, hasPullRequest: target.pullRequest !== null }) };
 }
 
 async function readLiveRespondCandidate(input: ReviewInvocationInput, result: ReviewResult, baseBranch: string) {

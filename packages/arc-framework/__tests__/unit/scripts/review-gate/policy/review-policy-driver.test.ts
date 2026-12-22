@@ -666,7 +666,7 @@ describe("resolveReviewPolicy", () => {
     }))).toThrow(/cannot precede recorded source progress/u);
   });
 
-  it("preserves the response continuation only for an approved material fix", () => {
+  it("requires a full-final successor for a verified major with or without a fix", () => {
     const request = {
       schemaVersion: 1, target, lane: "standard", standardReview,
       sources: ["codex-pr"], completedPasses: 1, maxPasses: 2,
@@ -686,11 +686,17 @@ describe("resolveReviewPolicy", () => {
         sourceId: "codex-pr", pass: 1, completedPasses: 1, consumedPass: true, postResponseAction: "resolve-next-pass",
       },
     });
-    const settled = { ...request, verifiedTerminalSignal: { ...request.verifiedTerminalSignal, materialFix: false } };
-    for (const response of [{}, { terminalResponseSettled: true }] as const) {
-      expect(resolveReviewPolicy(withReviewNextPassContext({ ...settled, ...response })))
-        .toMatchObject({ state: "pass-complete", nextAction: "none", payload: { completedPasses: 1 } });
-    }
+    const disposed = { ...request, verifiedTerminalSignal: { ...request.verifiedTerminalSignal, materialFix: false } };
+    expect(resolveReviewPolicy(withReviewNextPassContext(disposed)))
+      .toMatchObject({ state: "findings", nextAction: "respond" });
+    expect(resolveReviewPolicy(withReviewNextPassContext({ ...disposed, terminalResponseSettled: true })))
+      .toMatchObject({ state: "ready", nextAction: "hosted-request", laneOffer: {
+        completePass: { sources: ["codex-pr"], ceilingOverrideRequired: false }, acceptedStop: true,
+      }, payload: { coverage: "complete" } });
+    expect(resolveReviewPolicy(withReviewNextPassContext({ ...disposed, maxPasses: 1, terminalResponseSettled: true })))
+      .toMatchObject({ state: "approval-required", nextAction: "obtain-ceiling-override", laneOffer: {
+        completePass: { sources: ["codex-pr"], ceilingOverrideRequired: true }, acceptedStop: true,
+      } });
     expect(() => resolveReviewPolicy(withReviewNextPassContext({
       ...request, verifiedTerminalSignal: { ...request.verifiedTerminalSignal, maxConfirmedSeverity: "minor" },
     }))).toThrow(/material fix requires a major or critical confirmed finding/u);
@@ -895,9 +901,9 @@ describe("resolveReviewPolicy", () => {
     expect(resolveReviewPolicy(withReviewNextPassContext({ ...material, additionalPassAuthorization: fourth })))
       .toMatchObject({ state: "invalid-override", payload: { reason: "pass-not-converged" } });
     const settled = { ...material, verifiedTerminalSignal: { ...material.verifiedTerminalSignal, materialFix: false } };
-    expect(resolveReviewPolicy(withReviewNextPassContext(settled))).toMatchObject({ state: "pass-complete", nextAction: "none" });
-    expect(resolveReviewPolicy(withReviewNextPassContext({ ...settled, additionalPassAuthorization: fourth })))
-      .toMatchObject({ state: "ready", payload: { pass: 4 } });
+    expect(resolveReviewPolicy(withReviewNextPassContext({ ...settled, terminalResponseSettled: true })))
+      .toMatchObject({ state: "approval-required", nextAction: "obtain-ceiling-override",
+        payload: { consequence: { nextPass: 4 } } });
   });
 
   it("requires exceptional approval when a lane exhausts its ceiling", () => {

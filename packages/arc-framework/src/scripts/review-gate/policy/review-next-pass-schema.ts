@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { IncrementalReviewScopeSchema } from "../core/incremental-review-scope.js";
 import { GitObjectIdSchema, ReviewIdentifierSchema } from "../core/gate-contract-v2-schema.js";
+import { CodeBarSchema, ReviewLaneOfferSchema } from "../core/review-convergence.js";
 import { ReviewPassSchema } from "../core/review-pass.js";
 
 /** Internal facts derived from immutable results and approved responses, never command inputs. */
@@ -9,6 +10,9 @@ export const ReviewNextPassContextSchema = z.strictObject({
   completePasses: z.number().int().nonnegative(),
   convergence: z.enum(["none", "converged", "pending", "unconverged"]),
   responseDue: z.boolean(),
+  codeBar: CodeBarSchema.optional(),
+  successorOffer: ReviewLaneOfferSchema.optional(),
+  completePassSources: z.array(ReviewIdentifierSchema).readonly().optional(),
   laterRead: z.enum(["fix", "difference"]).optional(),
   carriedPredecessor: z.strictObject({
     producerId: ReviewIdentifierSchema, headSha: GitObjectIdSchema, logicalPass: ReviewPassSchema,
@@ -41,7 +45,8 @@ type NextLookRequest = {
 
 /** Whether the next standard look is an incremental one, which runs outside the complete-pass ceiling. */
 export function incrementalNextPass(request: NextLookRequest): boolean {
-  return request.nextPassContext?.incremental != null && request.chosenCoverage !== "complete";
+  return request.chosenCoverage !== "complete" && (request.nextPassContext?.incremental != null
+    || (request.chosenCoverage === "incremental" && request.nextPassContext?.laterRead !== undefined));
 }
 
 /**

@@ -271,7 +271,7 @@ export async function approveScenarioFindings(fixture: { cwd: string; review: Re
   const policyRequest = await responsePolicyRequest(cwd, source);
   const request = { schemaVersion: 1, source, dispositions, policyRequest };
   const response = readResult(await review(["respond"], withReviewReport(request)), 0);
-  return { request, dispositions, response };
+  return { request, dispositions, response, assessment: proposed.payload.provisionalPassAssessment };
 }
 
 export const stopReason = "Take the verified fix and accept the remaining review risk.";

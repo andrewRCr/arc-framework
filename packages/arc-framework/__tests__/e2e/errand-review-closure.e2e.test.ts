@@ -37,7 +37,7 @@ const standardReview = { obligation: "required", reasons: ["sensitive-change-set
 const resolveArgv = ["review", "resolve", "-"];
 const mergeArgv = ["errand", "merge", slug, "-", "--json"];
 
-async function errand(withPriorReview = true, candidateHistory?: "absent" | "retained", checks?: object, maxPasses = 8) {
+async function errand(withPriorReview = true, candidateHistory?: "absent" | "retained", checks?: object, incremental = false, ceiling = 8) {
   const { sibling: cwd, primary, origin, cleanup } = await setupWorktreeSiblings({ siblingBranch: branch });
   onTestFinished(cleanup);
   const exec = makeGitExec(cwd);
@@ -49,7 +49,7 @@ async function errand(withPriorReview = true, candidateHistory?: "absent" | "ret
   await mkdir(join(cwd, ".arc", "system"), { recursive: true });
   const sources = candidateHistory === "retained" ? "delegated-agent, codex-pr" : "delegated-agent";
   await writeFile(join(cwd, ".arc", "system", "arc-config.yml"),
-    `branch.base: main\nbranch.protection: full\nreview.standard_sources: [${sources}]\nreview.standard_max_passes: ${maxPasses}\n`);
+    `branch.base: main\nbranch.protection: full\nreview.standard_sources: [${sources}]\nreview.standard_max_passes: ${ceiling}\n`);
   if (checks !== undefined) await writeFile(join(cwd, ".arc", "system", "arc-checks.yml"), JSON.stringify({ checks }));
   await mkdir(join(cwd, ".arc", "user"), { recursive: true });
   await writeFile(join(cwd, ".arc", "user", ".npmignore"), "*\n");
@@ -95,7 +95,8 @@ async function errand(withPriorReview = true, candidateHistory?: "absent" | "ret
       : runArcWithStdin(args, cwd, `${JSON.stringify(stdin)}\n`, options));
     return guard ? guard.check(args, result) : result;
   };
-  return { cwd, git, branch, base, head, adopted, prior, host, cli, owner, hostedBin: join(primary, ".git", "hosted-review"),
+  const routing = incremental ? localPrepareRequest() : reviewRequest;
+  return { cwd, git, branch, base, head, adopted, prior, routing, host, cli, owner, hostedBin: join(primary, ".git", "hosted-review"),
     review: (args: string[], input: unknown) => cli(["review", ...args, "-"], input),
     point: () => readLatestReviewStartingPoint({ cwd, exec, store, owner, repositoryId, outcomes: family.ports.outcomes }),
     outcome: (id: string) => family.ports.outcomes.read(id),
@@ -162,7 +163,7 @@ async function reviewErrandHead(f: Fixture) {
   const sizing = readResult(await f.review(["changeset", "resolve"], {
     schemaVersion: 1, forLaunch: true, target: { kind: "change-set", baseRef: "main", diffBaseSha: f.base, headSha: f.head },
   }), 0);
-  const prepared = await prepareRead(f.review, { ...reviewRequest,
+  const prepared = await prepareRead(f.review, { ...f.routing,
     launch: { schemaVersion: 1, sizing, purpose: "follow-up", marks: [] },
   }, "complete");
   await attestRead(f.review, prepared, "errand-before-base-adoption");
@@ -274,11 +275,12 @@ it("blocks both Errand asks and the approved merge until a pending look conclude
 
 it.each([
   { deletion: "none", history: "absent" }, { deletion: "none", history: "retained" },
+  { deletion: "before merge", history: "absent", incremental: true },
   { deletion: "before merge", history: "absent" }, { deletion: "during merge", history: "absent" },
 ] as const)(
   "carries a clean Errand base advance (fixed-head deletion: $deletion, Candidate history: $history)",
-  async ({ deletion, history }) => {
-    const f = await errand(false, history);
+  async ({ deletion, history, ...routing }) => {
+    const f = await errand(false, history, undefined, "incremental" in routing);
     const candidate = await f.candidate();
     expect(candidate).toMatchObject(history === "retained" ? { status: "ok" } : { status: "refused", refusal: { code: "not-found" } });
     const prepared = await reviewErrandHead(f);
@@ -309,7 +311,7 @@ it.each([
     expect(await f.git("rev-parse", "HEAD")).toBe(f.head);
     await checkAsks(f, f.head, closure, true);
     expect(await records(f)).toEqual(before);
-    const ordered = await prepareRead(f.review, reviewRequest, "incremental");
+    const ordered = await prepareRead(f.review, f.routing, "incremental");
     const trees = blocked.closure.comparison.trees as [string, string];
     const input = { trees, commits: [f.head, f.head], conflictedPaths: [] };
     expect(ordered.reviewerPayload.readInput).toEqual(input);
@@ -327,10 +329,14 @@ it.each([
         kind: "local-result-confirmed", requestId: launch?.codeRead?.requestId,
       }) }) }),
     ]) });
-    await checkAsks(f, f.head, { blockers: [] }, false);
+    const launches = await f.launches();
+    await checkAsks(f, f.head, { blockers: [], codeBar: {
+      completeProducerId: prepared.operationId, throughProducerId: ordered.operationId, critical: 0, major: 0,
+    } }, false);
     const retry = blocked.continuation.remedy;
     expect(readResult(await f.cli(retry.argv.slice(1), retry.stdin), 0)).toMatchObject({ state: "merged" });
     expect(await f.host.merges()).toHaveLength(1);
+    expect(await f.launches()).toEqual(launches);
   }, adoptionTimeout,
 );
 
@@ -380,6 +386,45 @@ it("gives a full-final fix read each approved minor repair and omits a rejected 
   expect(bounded.reviewerPayload.reviewerInstructions).toContain("Report findings only for the supplied comparison.");
   expect(bounded.reviewerPayload.reviewerInstructions).not.toMatch(/sibling sweep|outside the changed lines|rejected-change/u);
 }, scenarioTimeout);
+
+it.each([
+  { incremental: false, ceiling: 2 }, { incremental: false, ceiling: 1 }, { incremental: true, ceiling: 1 },
+])("disposes the minor found by a local fix read (incremental: $incremental, ceiling: $ceiling)",
+  async ({ incremental, ceiling }) => {
+    const f = await errand(false, undefined, undefined, incremental, ceiling);
+    const sizing = readResult(await f.review(["changeset", "resolve"], {
+      schemaVersion: 1, forLaunch: true, target: { kind: "change-set", baseRef: "main", diffBaseSha: f.base, headSha: f.head },
+    }), 0);
+    const first = await prepareRead(f.review, { ...f.routing, launch: { schemaVersion: 1, sizing, purpose: "follow-up", marks: [] } }, "complete");
+    const grade = incremental ? "major" : "minor";
+    const finding = { findingId: "repair-first", severity: grade, locus: `${fixedPath}:1`, evidenceUrlOrId: "repair-first" } as const;
+    await attestRead(f.review, first, "first-minor-repair", [finding]);
+    const { request, assessment } = await approveScenarioFindings(f, first, identity, [{
+      findingId: finding.findingId, verifiedSeverity: grade, verificationRefs: [fixedPath], disposition: "fix",
+    }]);
+    expect(assessment).toMatchObject({ capPosition: ceiling === 1 ? "at-ceiling" : "below-ceiling",
+      fixConsequence: { kind: "next-pass", coverage: "incremental-when-proven" }, potentialStopReason: null });
+    if (incremental) expect(assessment).toMatchObject({ laneOffer: { major: 1, critical: 0, closeOnLocalFixReads: true,
+      acceptedStop: true, completePass: { sources: ["delegated-agent"], ceilingOverrideRequired: true } } });
+    else expect(assessment).not.toHaveProperty("laneOffer");
+    const fixed = await performScenarioRepair(f, request, f.head, fixedPath, "export const retained = false;\n");
+    const read = await prepareRead(f.review, f.routing, "incremental");
+    await attestRead(f.review, read, "minor-in-the-fix-read", [{ ...finding, severity: "minor", findingId: "follow-up-minor" }]);
+    const disposed = await approveScenarioFindings(f, read, identity, [{
+      findingId: "follow-up-minor", verifiedSeverity: "minor", verificationRefs: [fixedPath], disposition: "defer",
+    }]);
+    expect(disposed.assessment.fixConsequence).toEqual({ kind: "no-fix" });
+    if (incremental) {
+      const counts = { major: 1, critical: 0, closeOnLocalFixReads: true };
+      expect(disposed.assessment).toMatchObject({ laneOffer: counts });
+      expect(readResult(await f.review(["resolve"], disposed.request.policyRequest), 0)).toMatchObject({
+        state: "pass-complete", nextAction: "none", laneOffer: counts,
+      });
+    }
+    await f.git("push", "origin", "HEAD");
+    await checkAsks(f, fixed, { blockers: [], codeBar: { major: incremental ? 1 : 0, critical: 0,
+      completeProducerId: first.operationId, throughProducerId: read.operationId } }, false);
+  }, scenarioTimeout);
 
 it.each(["after", "before"] as const)("reads and lands an Errand fix when its first read is %s growth removal", async when => {
   const f = await errand(false);
@@ -482,7 +527,7 @@ it("performs the unchanged Errand approval after removing growth before the fix 
 }, scenarioTimeout);
 
 it("performs the wider Errand successor without inheriting the original conditional pass", async () => {
-  const f = await errand(false, undefined, undefined, 1);
+  const f = await errand(false, undefined, undefined, false, 1);
   const first = await prepareRead(f.review, { ...reviewRequest,
     launch: { schemaVersion: 1, sizing: await sizeHead(f), purpose: "follow-up", marks: [] },
   }, "complete");

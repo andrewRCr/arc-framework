@@ -26,18 +26,20 @@ import { projectHostedReservationDischarge } from "../../src/scripts/review-gate
 import { createStandardReviewReservation } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { resolveEvidenceBoundReviewPolicy } from "../../src/scripts/review-gate/policy/review-policy-evidence.js";
 import { createReviewStatusPort } from "../../src/scripts/review-gate/status-composition.js";
-import { continuation } from "../helpers/review-protocol.js";
+import { continuation, localPrepareRequest } from "../helpers/review-protocol.js";
 import { ReviewCommandReads } from "../../src/scripts/review-gate/runtime/command-reads.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { observeHostedCompletion } from "../../src/scripts/review-gate/runtime/hosted-completion-observation.js";
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
-import { olderCandidate, readResult } from "../helpers/review-closure-e2e.js";
+import { attestRead, olderCandidate, prepareRead, readResult } from "../helpers/review-closure-e2e.js";
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import {
   slug, identity, branch, claimId, repositoryId, repository, pullRequest, timestamp, testTimeout, maxPasses,
   interruptedExit, type ReceiptChanges, hostedCheckout, requestResult, seedConcludedLocalRead
 } from "../helpers/hosted-admission-e2e.js";
+
+const laneBarTimeout = 240_000;
 
 it("observes the remote base after the provider receipt", async () => {
   const fixture = await hostedCheckout();
@@ -277,6 +279,32 @@ async function seedSingletonPredecessor(fixture: Awaited<ReturnType<typeof hoste
   return outcome;
 }
 
+it("settles a singleton's hosted reservation after a clean ordered local read at the ceiling", async () => {
+  const fixture = await hostedCheckout("base-advances-cleanly", 1, "singleton", "codex-pr, delegated-agent");
+  const first = requestResult(await fixture.request({ launch: { ...await fixture.launchInput(), criteriaReaderUnavailable: true } }));
+  await fixture.deliverReceipt({});
+  const completed = readResult(await fixture.awaitReview(first.action), 0);
+  expect(completed).toMatchObject({ state: "clean", completion: { kind: "starting-point" } });
+  const deletion = await fixture.git("commit-tree", `${fixture.baseTipSha}^{tree}`, "-p", fixture.baseTipSha,
+    "-p", fixture.readTarget.headSha, "-m", "Adopt and drop the previously read content");
+  await fixture.git("push", "origin", `${deletion}:main`);
+  await fixture.git("fetch", "origin", "main");
+  await fixture.reportHead(fixture.headSha, deletion);
+  const prepared = await prepareRead(fixture.review, { ...localPrepareRequest(),
+    routingFacts: { ...localPrepareRequest().routingFacts, reviewRisk: "sensitive" } }, "incremental");
+  await attestRead(fixture.review, prepared, "local-read-after-hosted-reservation");
+  expect(await fixture.launchedProgress()).toMatchObject({ completePasses: 1, completedPasses: 2 });
+  const { obligation, reasons, count, retrigger, rubricVersion, rubricDigest } = first.handle.admission.requirement;
+  const resolved = readResult(await fixture.resolve({ schemaVersion: 1, lane: "standard", target: fixture.action.target,
+    standardReview: { obligation, reasons, count, retrigger, rubricVersion, rubricDigest }, attempts: [], completedPasses: 0 }), 0);
+  expect(resolved, JSON.stringify(resolved)).toMatchObject({ closure: { blockers: [], codeBar: {
+    critical: 0, major: 0, throughProducerId: prepared.operationId, completeProducerId: completed.attempt.reviewOperationId,
+  } } });
+  const settled = readResult(await fixture.status(), 0);
+  expect(settled, JSON.stringify(settled)).toMatchObject({ routedObligation: { state: "settled" } });
+  expect(await fixture.dispatches()).toBe("request");
+}, laneBarTimeout);
+
 it("holds a singleton's accepted stop ahead of a later hosted request", async () => {
   const fixture = await hostedCheckout("base-advances-cleanly", maxPasses, "singleton", "codex-pr", undefined, true);
   await seedSingletonPredecessor(fixture);
@@ -328,8 +356,8 @@ it("keeps a refused look's findings and earlier pair after the pass is spent", a
   });
 }, testTimeout);
 
-it("keeps a launched hosted fix open after approval and before performance", async () => {
-  const fixture = await hostedCheckout();
+it.each([maxPasses, 1])("offers the hosted fix read before approval at a ceiling of %s and keeps it open before performance", async ceiling => {
+  const fixture = await hostedCheckout(undefined, ceiling);
   const request = requestResult(await fixture.request({ launch: await fixture.launchInput() }));
   await fixture.deliverReceipt({ finding: true });
   const returned = await fixture.awaitReview(request.action);
@@ -341,12 +369,18 @@ it("keeps a launched hosted fix open after approval and before performance", asy
   const proposed = await fixture.respond(withReviewReport({
     schemaVersion: 1, source, proposal: { severityGatingPolicy: { minorGating: "record-only" },
       findings: review.findings.map(finding => ({ findingId: finding.findingId, sourceVerification: "verified",
-        verifiedSeverity: finding.severity, verificationRefs: ["source:change.ts:1"], disposition: "fix",
+        verifiedSeverity: "minor", verificationRefs: ["source:change.ts:1"], disposition: "fix",
         title: "Correct the default", issue: "The default changes the public result.", rationale: "The source shows the wrong default.",
         recommendation: "Restore the public default.", openQuestions: [] })) },
   }));
   const offer = RespondEnvelopeSchema.parse(JSON.parse(proposed.stdout));
   if (offer.state !== "awaiting-approval") throw new Error(proposed.stdout);
+  expect(offer.payload.provisionalPassAssessment).toMatchObject({
+    capPosition: ceiling === 1 ? "at-ceiling" : "below-ceiling",
+    fixConsequence: ceiling === 1 ? { kind: "ceiling-decision" } : { kind: "next-pass", coverage: "complete" },
+    laneOffer: { critical: 0, major: 0, closeOnLocalFixReads: false, acceptedStop: true,
+      completePass: { sources: ["codex-pr"], ceilingOverrideRequired: ceiling === 1 } },
+  });
   const dispositions = approveDispositionState({ proposed: offer.payload.proposal, approvedBy: identity, approvedAt: timestamp });
   const policyRequest = await responsePolicyRequest(fixture.cwd, source, repository);
   const response = await fixture.respond(withReviewReport({ schemaVersion: 1, source, dispositions, policyRequest }));
@@ -357,7 +391,7 @@ it("keeps a launched hosted fix open after approval and before performance", asy
     closure: { blockers: [{ kind: "response-unperformed", producerId: review.attempt.reviewOperationId,
       dispositionSetId: dispositions.dispositionSet.dispositionSetId }] },
   });
-}, testTimeout);
+}, laneBarTimeout);
 
 it.each(["reject", "fix", "carry"] as const)("disposes a refused hosted finding after movement with %s", async scenario => {
   const fixture = await hostedCheckout();
@@ -669,6 +703,29 @@ async function completionMovement(fixture: Awaited<ReturnType<typeof hostedCheck
   }
 }
 
+it("omits inadmissible hosted coverage and reads the difference locally at the ceiling after a refusal", async () => {
+  const fixture = await hostedCheckout("base-advances-cleanly", 2, "errand", "codex-pr, delegated-agent");
+  await seedConcludedLocalRead(fixture);
+  const request = requestResult(await fixture.request({ launch: { ...await fixture.launchInput(), localCodeReaderUnavailable: true } }));
+  const nextTip = await fixture.git("commit-tree", `${fixture.baseTipSha}^{tree}`,
+    "-p", fixture.baseTipSha, "-p", fixture.readTarget.headSha, "-m", "Adopt the reviewed commit and remove its content");
+  await fixture.deliverReceipt({ nextTip });
+  const done = HostedAwaitCommandResultSchema.parse(readResult(await fixture.awaitReview(request.action), 0));
+  if (done.state !== "clean" || fixture.action.vehicle?.kind !== "errand") throw new Error(JSON.stringify(done));
+  expect(done).toMatchObject({ completion: { kind: "refused-completion", reason: "merge-base-changed" } });
+  const resolve = { schemaVersion: 1, lane: "standard", target: fixture.action.target,
+    standardReview: fixture.action.vehicle.standardReview, completedPasses: 2, attempts: [done.attempt] };
+  const blocked = readResult(await fixture.resolve({ ...resolve, localCodeReaderUnavailable: true }), 0);
+  expect(blocked, JSON.stringify(blocked)).toMatchObject({ state: "unavailable", nextAction: "stop", laneOffer: { completePass: null, acceptedStop: true } });
+  const recovered = readResult(await fixture.resolve(resolve), 0);
+  expect(recovered, JSON.stringify(recovered)).toMatchObject({ state: "ready", nextAction: "local-prepare", payload: { coverage: "incremental" },
+    laterRead: { kind: "local" } });
+  const prepared = await prepareRead(fixture.review, { ...localPrepareRequest(),
+    routingFacts: { ...localPrepareRequest().routingFacts, reviewRisk: "sensitive" } }, "incremental");
+  await attestRead(fixture.review, prepared, "fresh-difference-after-refusal");
+  expect(await fixture.launchedProgress()).toMatchObject({ completePasses: 2, completedPasses: 3 });
+}, laneBarTimeout);
+
 it("charges a refused completion once after reload and gives it no coverage or bar", async () => {
   const fixture = await hostedCheckout(undefined, 1);
   const request = await fixture.request({ launch: await fixture.launchInput() });
@@ -685,12 +742,35 @@ it("charges a refused completion once after reload and gives it no coverage or b
   const counts = await fixture.launchedProgress();
   expect.soft(counts).toMatchObject({ completedPasses: 1, completePasses: 1, next: 2 });
   expect.soft(counts?.lastComplete).toBeUndefined();
+  await fixture.retarget();
+  const refused = await fixture.request({ launch: await fixture.launchInput() });
+  expect(refused.exitCode).toBe(1);
+  expect(JSON.parse(refused.stdout)).toMatchObject({ reason: "base-mismatch",
+    exits: [{ kind: "restore-admitted-base", base: "main" }] });
   await fixture.retargetToMain();
   const status = await fixture.status();
   expect(status.exitCode, status.stdout + status.stderr).toBe(0);
   expect(JSON.parse(status.stdout)).toMatchObject({ routedObligation: { state: "approval-required",
     consequence: { exhaustedPassCount: 1, nextPass: 2 } } });
-}, testTimeout);
+  const { attempt } = JSON.parse(first.stdout);
+  const vehicle = fixture.action.vehicle;
+  if (vehicle?.kind !== "errand") throw new Error("Expected an Errand review");
+  const resolve = { schemaVersion: 1, lane: "standard", target: fixture.action.target, standardReview: vehicle.standardReview,
+    attempts: [attempt], completedPasses: 1 };
+  const offered = await fixture.resolve(resolve);
+  expect(offered.exitCode, offered.stdout + offered.stderr).toBe(0);
+  expect(JSON.parse(offered.stdout)).toMatchObject({ state: "approval-required", nextAction: "obtain-ceiling-override",
+    laneOffer: { completePass: { sources: ["codex-pr"], ceilingOverrideRequired: true }, acceptedStop: true } });
+  const override = { target: resolve.target, lane: "standard", exhaustedPassCount: 1, nextPass: 2 };
+  const retry = await fixture.resolve({ ...resolve, ceilingOverride: override });
+  expect(JSON.parse(retry.stdout), retry.stderr).toMatchObject({ state: "ready", nextAction: "hosted-request",
+    payload: { coverage: "complete", ceilingOverrideApplied: true } });
+  await fixture.deliverReceipt({});
+  const admitted = requestResult(await fixture.request({ launch: await fixture.launchInput(), ceilingOverride: override }));
+  const completed = await fixture.awaitReview(admitted.action);
+  expect(JSON.parse(completed.stdout), completed.stderr).toMatchObject({ state: "clean", completion: { kind: "starting-point" } });
+
+}, laneBarTimeout);
 
 it("keeps a reservation open for a fresh read after a refused completion", async () => {
   const fixture = await hostedCheckout();
@@ -716,7 +796,13 @@ it("keeps a reservation open for a fresh read after a refused completion", async
       repositoryId, headSha, lane: "standard", lineage: handle.admission.lineage,
     }), resolveTerminalPolicy, resolveEarlierTerminalPolicy: resolveTerminalPolicy });
   expect(discharge).toMatchObject({ discharged: false, nextSource: "codex-pr", completedPasses: 1 });
-}, testTimeout);
+  await fixture.retargetToMain();
+  const resolved = readResult(await fixture.resolve({ schemaVersion: 1, lane: "standard", target, standardReview,
+    completedPasses: 1, attempts: [attempt] }), 0);
+  expect(resolved).toMatchObject({ state: "ready", nextAction: "hosted-request",
+    laneOffer: { completePass: { sources: ["codex-pr"], ceilingOverrideRequired: false } },
+    payload: { pass: 2, coverage: "complete" } });
+}, laneBarTimeout);
 
 it("seals completion observations in the result identity and replays them", async () => {
   const fixture = await hostedCheckout();

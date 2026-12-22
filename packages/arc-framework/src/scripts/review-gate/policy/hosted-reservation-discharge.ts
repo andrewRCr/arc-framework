@@ -14,6 +14,7 @@ import { compareSingletonReviewProducer } from "../runtime/standing-review-compa
 import { deriveHostedReviewTarget } from "./hosted-review-target.js";
 import { deriveHostedNextPassContext } from "./hosted-next-pass-context.js";
 import { groundHostedCoverageOffer } from "./hosted-next-pass-facts.js";
+import { readReviewClosure } from "../runtime/review-closure.js";
 import { readLaunchedPolicyOwner } from "../runtime/hosted-launch-admission.js";
 
 import type { DeliveryReviewMemberVehicle } from "../../../lib/delivery/review-vehicle.js";
@@ -159,6 +160,7 @@ export async function projectHostedReservationDischarge(input: {
     vehicle?: DeliveryReviewMemberVehicle;
   } | null;
   readLaunchedPassProgress?: NativeReviewFactPorts["readLaunchedPassProgress"];
+  readStandingCodeBar?: () => Promise<boolean>;
   readLaneProgress: (headSha: string) => Promise<LaneProgressProjection>;
   readEarlierAttemptApplicability?: (
     sourceId: string,
@@ -334,6 +336,9 @@ export async function projectHostedReservationDischarge(input: {
   });
   const dischargeAfterRetained = async (detail: string): Promise<HostedReservationDischarge> =>
     await retainedFindingsBeforeRequest() ?? { discharged: true, detail, nextSource: null };
+  if (producer?.local?.effectiveCoverage === "incremental" && await input.readStandingCodeBar?.() === true) {
+    return { discharged: true, nextSource: null, detail: "The complete pass and its concluded code reads meet the review bar." };
+  }
   const later = input.laterSources === undefined || activeCurrentAttempts.some(attempt =>
     attempt.outcome === "terminal-failure" || attempt.outcome === "ambiguous-delivery") ? null
     : projectHostedLaterRead({ sources: input.laterSources, target, nextPassContext: input.nextPassContext,
@@ -816,6 +821,7 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
     const nextPassContext = await deriveHostedNextPassContext({ ...nextPassInputs,
       progress: await Promise.all(span.map(readProgress)) });
     const discharge = await projectHostedReservationDischarge({
+      readStandingCodeBar: () => readReservationCodeBar({ ...input, repositoryId: currentRepositoryId, approvedHead, singletonOwnerUid, vehicle }),
       reservation, nextPassContext,
       ...(nextPassContext.laterRead === undefined ? {} : {
         laterSources: resolveConfiguredLanePolicy({ lane: "standard", settings: (await readConfigSettings(input.cwd)).settings }).sources,
@@ -1007,6 +1013,20 @@ async function hasAcceptedReservationStop(input: ReviewInvocationInput & {
   const stop = await readAcceptedStopComparison({ ...input, owner });
   return stop?.acceptedStop.kind === "holds" && await readAttestedLocalFailure({ ...input, owner, headSha }) === undefined;
 }
+async function readReservationCodeBar(input: ReviewInvocationInput & {
+  store: NonNullable<ReviewInvocationInput["store"]>; repositoryId: string; approvedHead: string;
+  singletonOwnerUid?: string; vehicle?: DeliveryReviewMemberVehicle; observedBaseTipSha?: string;
+}): Promise<boolean> {
+  const { workItem: owner } = input;
+  if (owner === undefined || !input.store.capabilities.stateOffBranch
+    || input.singletonOwnerUid === undefined || input.vehicle !== undefined) return false;
+  const closure = await readReviewClosure({ ...input, owner, expectedHeadSha: input.approvedHead,
+    compareForSelection: true, hasPullRequest: true, readOnly: true, baseTipSha: input.observedBaseTipSha });
+  const bar = closure.codeBar;
+  return closure.blockers.length === 0 && closure.owedOnPullRequest === undefined
+    && bar !== undefined && bar.throughProducerId !== bar.completeProducerId && bar.critical + bar.major === 0;
+}
+
 function retainedTerminalEvidence(onlyLaunched: boolean | undefined, attempts: EarlierApplicableAttempt[]): EarlierApplicableAttempt[] {
   return onlyLaunched === true ? [] : attempts;
 }

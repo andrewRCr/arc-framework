@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { GitObjectIdSchema, ReviewCanonicalDigestSchema } from "./core/gate-contract-v2-schema.js";
 import { AcceptedReviewRiskSchema, type AcceptedReviewRisk } from "../../lib/store/kinds/review/decision/accepted-stop-schema.js";
+import { CodeBarSchema } from "./core/review-convergence.js";
 import { LaterReviewSourceSchema } from "./policy/review-source-eligibility.js";
 
 const ReviewDifferenceShape = {
@@ -90,6 +91,7 @@ export const ReviewClosureSchema = z.strictObject({
   comparison: ReviewComparisonSchema.optional(),
   creditedLook: z.strictObject({ producerId: z.string().min(1), headSha: GitObjectIdSchema }).optional(),
   acceptedStop: StandingAcceptedStopSchema.optional(),
+  codeBar: CodeBarSchema.optional(),
   owedOnPullRequest: z.union([
     z.strictObject({ ...ClosureLookShape, sources: z.array(z.string()).min(1) }),
     z.strictObject({ decisionKey: ReviewCanonicalDigestSchema, headSha: GitObjectIdSchema, sources: z.array(z.string()).min(1) }),

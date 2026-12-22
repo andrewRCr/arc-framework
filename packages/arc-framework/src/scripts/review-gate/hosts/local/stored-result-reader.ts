@@ -73,6 +73,7 @@ function hostedResult(outcome: ReviewOutcome, workItem: OwnerIdentity, evidence:
         ? {} : { correctionScope: hosted.admission.correctionScope }) },
     laneOperationId: outcomeLaneOperationId(outcome), actorIdentity: hosted.actorIdentity, hostedTarget: hosted.target,
     requirement: hosted.requirement,
+    ...(sealed.completion?.kind === "refused-completion" ? { refusedCompletion: true as const } : {}),
     ...(sealed.coverageEvidence === undefined ? {} : { coverageEvidence: sealed.coverageEvidence }),
     ...(hosted.vehicle === undefined ? {} : { vehicle: hosted.vehicle }),
     hostSettlementFindingIds: sealed.findings.filter(finding => finding.settlement === "reply-and-resolve").map(finding => finding.findingId),

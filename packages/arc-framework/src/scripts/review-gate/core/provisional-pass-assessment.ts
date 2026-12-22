@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { isMaterialSeverity } from "./review-convergence.js";
+import { isMaterialSeverity, ReviewLaneOfferSchema } from "./review-convergence.js";
 import { ReviewPassSchema } from "./review-pass.js";
 
 /** What approving the proposal's fixes does to the lane: whether the head moves, and what that head then needs. */
@@ -22,6 +22,7 @@ export const ProvisionalFixConsequenceSchema = z.discriminatedUnion("kind", [
   }),
   /** The fixed head needs a pass beyond the configured ceiling. */
   z.strictObject({ kind: z.literal("ceiling-decision") }),
+  z.strictObject({ kind: z.literal("accepted-stop") }),
   /** Review status at the fixed head decides whether another pass is needed. */
   z.strictObject({ kind: z.literal("decided-at-fixed-head") }),
 ]);
@@ -41,6 +42,7 @@ export const ProvisionalPassAssessmentSchema = z.strictObject({
   }),
   capPosition: z.enum(["below-ceiling", "at-ceiling", "above-ceiling"]),
   fixConsequence: ProvisionalFixConsequenceSchema,
+  laneOffer: ReviewLaneOfferSchema.optional(),
   potentialStopReason: z.literal("cap-exhausted").nullable(),
   nextPassAuthority: z.literal("none"),
   summaryText: z.string().trim().min(1),
@@ -70,7 +72,7 @@ export const ProvisionalPassAssessmentSchema = z.strictObject({
   }
   const consequence = assessment.fixConsequence.kind;
   const passFollows = consequence === "next-pass" || consequence === "ceiling-decision";
-  if (signal.materialFix && !passFollows) {
+  if (signal.materialFix && !passFollows && consequence !== "accepted-stop") {
     context.addIssue({
       code: "custom",
       path: ["fixConsequence"],

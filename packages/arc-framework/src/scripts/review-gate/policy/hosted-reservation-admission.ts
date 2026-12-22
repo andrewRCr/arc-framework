@@ -29,6 +29,7 @@ import type { StandardReviewReservationV1 } from "./integration-boundary-locus.j
 import type { ReviewApplicabilityConsumerAction } from "./review-applicability-authority.js";
 import type { HostedReservationDischarge } from "./hosted-reservation-discharge.js";
 import {
+  bindReviewPolicyEvidence,
   resolveEvidenceBoundReviewPolicyContinuation,
   type EvidenceBoundReviewPolicyDependencies,
 } from "./review-policy-evidence.js";
@@ -662,14 +663,14 @@ async function verifyCandidateAdditionalPassPredecessor(
     passNumbers,
     completedTerminalPasses: passNumbers?.terminal === undefined ? undefined : completedPasses,
   };
-  const terminalPolicy = await resolveEvidenceBoundReviewPolicyContinuation(
-    predecessorRequest, predecessorResponse, predecessorDependencies,
-  );
-  if (terminalPolicy.state !== "pass-complete") {
-    throw new Error(
-      `Additional review pass lacks a verified, completed predecessor `
-      + `(${terminalPolicy.state}/${terminalPolicy.nextAction}).`,
+  const preceding = await bindReviewPolicyEvidence(predecessorRequest, predecessorDependencies);
+  const signal = preceding.verifiedTerminalSignal;
+  if (signal?.coverageAdequate !== true || signal.materialFix) {
+    const terminal = await resolveEvidenceBoundReviewPolicyContinuation(
+      predecessorRequest, predecessorResponse, predecessorDependencies,
     );
+    throw new Error(`Additional review pass lacks a verified, completed predecessor (${terminal.state}/${terminal.nextAction}). `
+      + "Re-read the exact lane with arc review resolve and use the successor it admits.");
   }
   const predecessorPolicy = await resolveEvidenceBoundReviewPolicyContinuation({
     ...predecessorRequest,

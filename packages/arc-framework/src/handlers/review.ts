@@ -1619,9 +1619,8 @@ async function resolveBoundReviewPolicy(
   if (stoppedFailure !== undefined) request = { ...request,
     ceilingOverride: undefined, additionalPassAuthorization: undefined, invocation: undefined,
     attempts: [{ sourceId: stoppedFailure.source.sourceId, outcome: "terminal-failure" }] };
-  const launchPosition = await readResolveLaunchPosition(request, family);
-  const { launched, next } = launchPosition;
-  request = launchPosition.request;
+  const { launched, next, request: positioned } = await readResolveLaunchPosition(request, family);
+  request = positioned;
   const dispositionStore = family.ports.dispositions;
   const readResponsePerformance = (predecessor: ReviewResult) =>
     readLaneResponsePerformance(operationStore, predecessor);
@@ -1674,7 +1673,8 @@ async function resolveBoundReviewPolicy(
   }
   const nextPassContext = await readResolveNextPassContext({
     ...bound, request, root, exec, operationStore, resultReader, dispositionStore, configuredSources: sources, singletonLineage,
-    closure, confirmApplicability: dependencies.confirmIncrementalApplicability, readObservedBaseTip,
+    closure, localCodeReaderUnavailable, outcomes: family.mode === "stored" ? family.ports.outcomes : undefined,
+    confirmApplicability: dependencies.confirmIncrementalApplicability, readObservedBaseTip,
   });
   const resolveAt = async (chosenCoverage?: "complete") => {
     const composed = await composeNativePolicyGrants({ ...bound, cwd: root, request, singletonLineage, operationStore, resultReader,
@@ -4103,7 +4103,7 @@ NonNullable<ReviewPrePublicationHandlerDependencies["singleton"]> {
     const owner = await readSingletonPublicationOwner(bound, name, settings["branch.base"]);
     if (owner === null || bound.workItem === undefined) return null;
     return reviewSingletonPrePublication({ ...bound, judgment, owner: bound.workItem, ownerUid: owner.uid,
-      resolvePolicy: (request, lineage) => resolveBoundReviewPolicy(request, root, bound.exec, bound, lineage) });
+      resolvePolicy: (request, lineage, closure) => resolveBoundReviewPolicy(request, root, bound.exec, bound, lineage, closure) });
   };
 }
 
