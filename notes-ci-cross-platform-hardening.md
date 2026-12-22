@@ -534,6 +534,21 @@ their limits in the fifth landing run. The other four passed there, two within 1
 the desktop's Windows, the three of those in files `46ae76cbd7` changed reach their limits both at `771c042c23` and at
 `d4a52244f6`, before it. The whole-suite run at that head, for information, is `50972943733`.
 
+That run (`50972943733`, 2026-12-21, attempt 1) was red on two Windows errors no entry held: 489 errors recorded, 239
+covered, 248 in 225 time-limit cases. All 23 shards reported and all three timing jobs passed. No prepared-copy removal
+failed and no prepared-copy hook reached its limit: `package-sync-check`'s `beforeEach`, which did, makes a plain
+temporary repository, and the removals that failed are, as in the fifth run, `local-vitest-related`'s and
+`local-vitest-entry`'s native builds and `markdown-file-lint`'s folder.
+
+- **`store-ref-processes`' "(separate) retains four writers' 25 writes across 1 surfaces"** finished with the same
+  refused write as its default-layout sibling; `34adce62b2` lists it with that one.
+- **`publication-spine`'s "composes a non-null exact target" on the store** failed its first `attest` after the four
+  tests before it in its block were cut. Each test there reassigns the block's shared `repository` in its own body
+  rather than in a hook, so `46ae76cbd7`'s sweep, which took the files that reassign one in `beforeEach`, did not reach
+  it. Holding the test before it until it starts fails it 2 times in 3 with the same error, and 0 in 3 when the held test
+  keeps its repository in a variable of its own. `34adce62b2` lists it beside its earlier entry; the file stays in the
+  exposure the general stop (`1ee102bb`) holds.
+
 ## Amendments
 
 ### A1
