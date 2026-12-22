@@ -470,3 +470,27 @@
   shipped-branch offer, rather than `no-record-or-meta`; update that golden with the fix.
 
 - _Captured during:_ `cutover-flip`, Task 3.4.a.2's trace of the session envelope goldens on the store.
+
+### `[ ]` **Make the store's reference model refuse a write naming a UID no owner holds**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `c4a72f38`
+
+- _Observation:_ `canonicalReference` (`__tests__/helpers/store/model.ts`) returns any reference that names a UID
+  unchanged, so `LifecycleReferenceBackend` and `createReferenceFixture` admit a write naming a UID no owner holds. The
+  ref backend's `resolveOwner` (`lib/store/ref/write-resolution.ts`) refuses one `not-found` unless the same batch puts
+  that owner's `work-item/record` with no expected version, which it then records as a birth (`cutover-flip` A18).
+  Model-backed tests therefore pass a caller-chosen UID the real store refuses: every full-protection `arc errand open`
+  of a new Errand refused on the ref store while the model-backed Errand tests stayed green, until `cutover-flip` Task
+  3.R5.
+
+- _Approach:_ refuse that write in the model as the store does, admitting the planned-record case and listing it among
+  the batch's allocated owners so creation receipts agree; run the model-backed suites to find any test leaning on the
+  looser rule.
+
+- _Files:_ `__tests__/helpers/store/model.ts`, `__tests__/helpers/store/write.ts`.
+
+- _Captured during:_ `cutover-flip` Task 3.4.a.4 (its must-stop became Task 3.R5).
+
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
