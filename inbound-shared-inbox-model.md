@@ -417,3 +417,22 @@
 - _Files:_ `lib/inbox/entry-text.ts`, `lib/inbox/receipts.ts`, `lib/store/kinds/entry-fields.ts` (`writeRoutedFrom`).
 
 - _Captured during:_ Errand `entry-field-bullets`, guidance queue 2026-12-15 item 2.
+
+### `[ ]` **`arc route` truncates a multi-line `_Shapes:_` value**
+
+- _Shapes:_ `Concurrency (entry-granular, slug-keyed operations)`
+- _Created:_ `2026-12-21`
+- _Id:_ `9a76189f`
+- _Routed from:_ personal (andrew) § Errand
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ `arc route --to <unit>` treats `_Shapes:_` as a managed single-line field. An entry passed with a
+  `_Shapes:_` bullet wrapped over two lines was stored with only its first line as the field, and the continuation was
+  left as an orphan line below the stamped fields. Seen on 2026-12-08 routing entry `f0f5c973` to `query-cache`; the
+  field was rewritten by hand to one line.
+
+- _Approach:_ refuse a multi-line `_Shapes:_` with a remedy, or join its continuation lines before stamping.
+
+- _Captured during:_ `store-cross-call-sharing` draft-design.
