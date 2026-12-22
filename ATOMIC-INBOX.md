@@ -2929,3 +2929,14 @@
   root) with a placeholder in `messageBeforeStack`, so `failureTexts`' de-duplication folds the reruns' lines together.
   Test with these two runs' texts.
 - _Captured during:_ `test-suite-contention-hardening` Phase 3, reading Phase 2's platform dispatch
+
+### `[ ]` **Have `portability:verdict` name a whole-suite dispatch for what it is**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `91ec0d21`
+
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
+
+- _Observation:_ `npm run -s portability:verdict -- 50097737815`, a `ci.yml` dispatch with the whole-suite portability pair ("Measure full portability" and "Check full portability" jobs), refuses: "Dispatch 50097737815 has no named-files reports. The dispatch predates the per-case report or lost it. Merge main and dispatch again with portability_files." The run is current and lost nothing; the script reads only `portability_files` reports, so its remedy sends the reader to merge `main` and re-dispatch for nothing.
+- _Approach:_ Refuse by the run's kind, saying the script reads only `portability_files` dispatches and that a whole-suite run's verdict is its "Check full portability" job summary; or read the whole-suite pair's reports too.
+- _Captured during:_ `ci-cross-platform-hardening` Phase 3–4 platform feedback
