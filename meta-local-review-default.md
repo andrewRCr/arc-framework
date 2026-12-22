@@ -12,12 +12,12 @@
 - **Task List:** `tasks-local-review-default.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `process-task-loop`
+- **Current Workflow:** `prepare-work-unit`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Start Task 6.1 — Complete verification (load and follow verify-design-unit.md)
+- **Next Action:** Run or resume the typed pre-publication review procedure.
 
 - **State at Handoff:** `281dc7bf476782f0e4c8bad4884506a393e3795b`
 - **Commit at Handoff:** `2afd699cfc11a4fe2d2cb66c983b4e2028b696f4`
