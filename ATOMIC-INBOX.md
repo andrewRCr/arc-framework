@@ -800,3 +800,24 @@
 
 - _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
   the held pool (Owner, 2026-12-02).
+
+### `[ ]` **Record the storage-seam members' contract changes in the storage cohort's § Shared contracts**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `1b1affd1`
+
+- _Hold rationale:_ a stored planning record; write it once, through the store, after `cutover-flip` lands (Owner,
+  2026-11-25 2:35 pm CT).
+
+- _Observation:_ `cohort-state-storage.md` § Shared contracts asks for a dated entry whenever a later member's design
+  changes a storage-contract decision. It holds none for the storage-seam members. Their specs state the changes:
+  `spec-seam-locus.md` § 15.1 lists eight, `spec-seam-lifecycle.md` § 18.2, `spec-seam-status-roadmap.md` § 11.1,
+  `spec-seam-decomposition.md` § 17.1, and `spec-seam-delivery-review.md` § 13 more. Two bear on Errands: where an
+  abandoned Errand's entries return (contract D11, changed in § 7.5), and its record's placement at `completed`
+  (contract D10, changed in § 8 and not in § 15.1's list).
+
+- _Approach:_ read each section and add one dated entry per member, naming the contract decision and what it now says;
+  or, if pointing at those sections is enough, say so once in § Shared contracts. Check each spec for a change its own
+  list misses, as D10's was.
+
+- _Captured during:_ `cutover-documentation`'s spec review, fix check round 3.
