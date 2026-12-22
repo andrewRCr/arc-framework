@@ -19,8 +19,10 @@
   meaning depends on the others. Re-read once the open decisions settle (§ Boundary).
 - **Resolved:** the labels, their values and where they are stored (§ Labels); the pool's move, done on 2026-12-22;
   taking in `inbox-publication-concurrency` (§ Several sessions can write at once); an entry's two dates and its review
-  (§ Nothing sits unseen); which triage outcomes stop (§ Triage asks for decisions, not confirmations).
-- **Next:** the next-Errand filter (Open Decision 6) and stalled Errands (Open Decision 7).
+  (§ Nothing sits unseen); which triage outcomes stop (§ Triage asks for decisions, not confirmations); named lists in
+  the queue; how a stalled Errand changes hands.
+- **Next:** the small decisions left: changing the areas (1), a pool limit (4), partial protection (9) and capture volume
+  (10). Then the three-person walkthrough and the inbound entries.
 
 ## Problem / Motivation
 
@@ -121,6 +123,27 @@ The store cutover and later units delivered much of the July design and removed 
   stays the editable source.
 - **A short list.** On request, an agent proposes five to ten candidates, each with its reason, including clusters one
   Errand could clear. The person picks, and the picks join the queue.
+
+- **Named lists in the queue, settled.** A queue member may carry a list name the person chooses, such as `judgment` or
+  `routine`; without one the queue works as it does today. `arc errand next` takes a list name and offers the first member
+  of that list that can start, skipping one already started, as `selectQueueExecutionOffer` does, or still waiting on
+  something named. This serves both sorting by kind of work and running several sessions at once. A label on the entry
+  would serve only the first, since two sessions can do the same kind of work. ARC records the name and never chooses a
+  model. Today `QueueReferenceSchema` holds only an inbox and an ID, so each session's order lives in files outside ARC.
+
+### A stalled Errand can change hands
+
+Settled. Starting is the only claim, so a person who starts an Errand and goes away holds its entry. `arc handover` serves
+design units only, and an Errand can neither be handed over nor opened to takers. `spec-storage-contract.md` left who may
+take one, and when, to this design.
+
+- An Errand's owner can hand it over, on the terms design units have.
+- After 14 days without activity, matching `pause.review_after_days`, a teammate may take the Errand or send its entry back
+  to the project inbox. The period is a setting. This is the one exception to the rule that only an owner writes their
+  Errand.
+- ARC tells the previous owner at their next session.
+- Work never pushed cannot be recovered by anyone else, and ARC says so before the takeover.
+- Activity is the later of the branch's last commit and the Errand record's last change.
 
 ### Labels
 
@@ -263,8 +286,8 @@ Principles 1 and 3).
    `Created` as a managed field in the project inbox today, but other descriptors survive a move, so labels can be
    written before the grammar manages them.
 2. **Moving the existing pool.** Done on 2026-12-22: 136 entries moved with labels, five merged, five removed. 49 entries
-   already queued for a session stayed in the personal inbox and move once their Errands close. Still to settle: how
-   those are recognized without reading files outside ARC.
+   already queued for a session stayed in the personal inbox and move once their Errands close. Named lists in the queue
+   let ARC recognize such entries itself.
 3. **What "project inbox in use" still needs early.** The ban is lifted and the inbox holds the pool. One design unit has
    one pull request, so anything needed before this one lands is an Errand. Candidates: removing a project entry by
    command, and the wrapped-field defect in `arc route`.
@@ -273,16 +296,15 @@ Principles 1 and 3).
    watched under the new model. The review does not cover entries waiting on unstarted design units: new ones are guarded
    by the stop, and one read-only pass looks for those already there that cannot wait.
 5. **Triage stops.** Settled in § Triage asks for decisions, not confirmations.
-6. **The next-Errand filter.** Letting a session ask for the next Errand of its sort (`1ff5b3d5`): design-nuanced or
-   mechanical is a different question from an entry's kind, and must not share its name. The same decision covers one
-   person running several sessions at once, whose choices today live in files outside ARC.
-7. **Stalled Errands.** What shows an Errand's last activity, and whether a teammate may return or take over a stalled
-   one after notice. `spec-storage-contract.md` leaves this to this design.
+6. **The next-Errand filter.** Settled as named lists in § Choosing is its own step (`1ff5b3d5`).
+7. **Stalled Errands.** Settled in § A stalled Errand can change hands.
 8. **What an entry's date means.** Settled in § Nothing sits unseen. `entryForDestination` resets `Created` on a move and
    the drain restamps it on a hold; both stop. The moved entries keep their old date on a line of their own until then.
 9. **Concurrent writes.** Mostly settled in § Several sessions can write at once. Left: partial protection, where a
-   started entry stays in the inbox and the claim is a marker in a checkout, which the store cannot observe. Leaning:
-   write the marker, read the entry again, and back out if it has gone.
+   started entry stays in the inbox and the claim is a marker in a checkout, which the store cannot observe. Leaning: each
+   side writes first, then checks the other. A start writes its marker, then reads the entry again and backs out if it has
+   gone. A move or removal lands, then reads the markers and names any running Errand it crossed. Whichever finishes
+   second sees the other, so a crossing is always reported.
 10. **Capture volume.** Whether to raise the bar for capture. No good published evidence was found on limiting
     agent-filed work, so the first step is to report intake against exits.
 
