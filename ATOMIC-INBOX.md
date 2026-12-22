@@ -2236,3 +2236,24 @@
   `DEV-RULES.PROJECT`, so it runs one at a time with the other check-text captures.
 
 - _Captured during:_ the check-description cuts (`a2bf4456`), probing at `a51edea99e`.
+
+### `[ ]` **Keep machine-local paths out of the review prompts ARC keeps in the personal store**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `293f4526`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ `adversarial-review.md` § Kept prompts and reports keeps each look's exact prompt in the identity's
+  scratch folder, which is saved to the personal ref and published at `arc sync`. A delegated reviewer's brief
+  naturally cites paths on the authoring machine: the remote tip of that ref already holds 120 files containing such
+  paths, most of them kept review briefs. The host rule is that published files never cite a path on this machine. A
+  stored file cannot be removed (inbox `500576ea`), and an edit leaves the original in the ref's history, so once a
+  brief is saved the paths stay. Automatic write-back saves a kept file as soon as it is written, so there is no window
+  to check it first (`5913557d`, `9413a4f1`).
+- _Approach:_ have briefs cite only paths inside the reviewer's clone, with evidence copied in, and say so in the
+  method's kept-prompts rule or in the delegation route's brief headings; or withhold machine-local paths from the kept
+  copy, keeping the exact brief beside the run's evidence. Decide which before changing either.
+- _Captured during:_ `chunk-scope-binding`'s draft design, 2026-12-09; agreed with the Owner at 8:32 am CT. Its
+  pass-1 brief was stored with two such paths, left in place since the same kind of path is already public.
