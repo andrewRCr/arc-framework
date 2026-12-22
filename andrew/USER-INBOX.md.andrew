@@ -525,30 +525,6 @@
 
 - _Captured during:_ `cutover-flip`'s create-spec planning pass: recoverable, so it does not ride the flip.
 
-### `[ ]` **Keep routed check closure usable under sandbox SSH restrictions**
-
-- _Hold:_ `true`
-- _Created:_ `2026-11-12`
-- _Id:_ `d70551f7`
-- _Hold rationale:_ the repair belongs in arc-offload and is not covered by its routed-reuse work
-  (`project-manager.ARC`, 2026-11-16 drain); held for an arc-offload session.
-
-- _Observation:_ A full unit check reported 1,764 files and 25,137 passing cases, then ARC correctly returned
-  couldn't-run because the adapter could not prove grouped output closure. The run history identified an SSH
-  control socket under the read-only sandbox's ~/.ssh as the cause. The retained plan subsequently inspected as
-  settled; the prescribed fresh retry passed with sandbox escalation. No incomplete result was counted as passing.
-  This spent another full unit run on transport permissions rather than test behavior.
-
-- _Approach:_ diagnose and repair arc-offload's control-socket/closure boundary for sandboxed ARC controllers;
-  use permitted runtime state or return an actionable refusal before expensive work. Preserve exact output and
-  settlement proof, and keep incomplete closure non-passing.
-
-- _Evidence:_ projection-worktrees new-head check at c787a4f150; arc-offload run
-  00eb1dc7891a4989b856ff57f4efd6a7, plan 028f64eb-60f8-40ad-bfe8-162f06a98d2b; successful retry
-  9470fee933884992bd797b91c51c678a. The projection-worktrees run folder is gone; the plan survives in arc-offload's state.
-
-- _Captured during:_ projection-worktrees Task 2.8, deferred review batch.
-
 ### `[ ]` **Say how a later adversarial pass's account states the applied fixes, so its grounding stays independent**
 
 - _Hold:_ `true`
