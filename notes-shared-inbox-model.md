@@ -147,6 +147,25 @@
   each now has one general rule or an accepted limit.
 - **Next look approved:** one fix check, after the advisory design review, covering these changes and any it leads to.
 
+### Advisory design review (2026-12-22, outside the review record)
+
+An independent reader judged the design as a whole and advised building it with changes. Its report is kept with the
+other looks as `advisory-design-review-report.md`. What was taken, and why:
+
+- **Moved to `errand-queue-lists`:** the mark a start leaves under partial protection, joined there by a start that
+  fetches and publishes. A mark alone would reach a teammate only at the next sync, because a start does not sync
+  today.
+- **Default mode:** the project inbox serves every mode except an outside tracker. Hold was the only "not now"
+  elsewhere.
+- **Upkeep:** one review date instead of two and no periodic recheck; an entry nobody chose in 90 days is proposed for
+  declining; past half the size cap the oldest come up early; review dates count from capture, not from one shared day.
+- **Unstarted units:** an entry moves without a stop when nothing is lost by waiting; housekeeping reports the pile.
+- **Build order:** safe writes first, inside one unit.
+- **Declined:** three separate landings, since the boundary was settled and the first two share the same verbs; a
+  count of how many people queued an entry, since a queue claims nothing; dropping the notice of someone else's
+  decline, which matters more now that declining is the default; moving receipt cleanup out, since this design adds
+  the receipts.
+
 ## For the specification
 
 ### Triage's stops, agreed with `autonomy-levels`
@@ -157,7 +176,8 @@ being reconciled. The kinds are those in `spec-review-orchestration-right-sizing
 | Stop                                                                                          | Label                        |
 | --------------------------------------------------------------------------------------------- | ---------------------------- |
 | A decision, an unclear home, a new design unit, splitting an entry, settling a queue conflict | Design                       |
-| Declining, merging duplicates, sending an entry to an unstarted unit                          | The person's own word        |
+| Declining, merging duplicates                                                                 | The person's own word        |
+| Sending an entry to an unstarted unit when waiting costs something or the agent cannot tell   | The person's own word        |
 | Replacing a damaged queue                                                                     | Break-out                    |
 | Settling an entry edited after it moved, where that could drop routed work                    | Break-out                    |
 | A move that goes ahead                                                                        | None: it carries no decision |
@@ -177,10 +197,6 @@ The draft states each rule and its reason. The specification settles these cases
   finished work.
 - **Queue conflicts.** How a request names the conflict it settles. What starting or closing an Errand does to a queue
   with an open conflict, since each takes only its own entry off. How a conflict differs from a damaged queue.
-- **Partial protection.** What a start undoes when its mark is refused after its checkout marker is written. What an
-  abandon does when the entry was edited or its marks clash. How a person says they are taking over a marked entry,
-  and what the earlier session then finds. What promotion to a design unit does with a marked entry. An Errand opened
-  before this lands has a checkout marker and no mark.
 - **A start from an offer.** How `arc errand next` and the session agenda pass on the version they offered, and how
   that differs from a person naming an entry.
 - **Triage.** Where the target's scope window is read from just before a move. Which commands set labels, waits and
