@@ -186,8 +186,8 @@ against the store's in-memory model showed both sides:
 | Captures something unrelated                     | Succeeds, correctly                         | Refused, needlessly    |
 
 **The store already has the check.** A batch can carry `observations`, a record's version and its conflicts, and
-`checkRecordObservations` compares them inside the write and refuses the whole batch on a mismatch. A batch may observe a
-record it also writes, as `arc rename` does. The inbox verbs never use it, so this needs no new store mechanism.
+`checkRecordObservations` compares them inside the write and refuses the whole batch on a mismatch. A batch may observe
+a record it also writes, as `arc rename` does. The inbox verbs never use it, so this needs no new store mechanism.
 
 **Proposed rules:**
 
@@ -197,13 +197,16 @@ record it also writes, as `arc rename` does. The inbox verbs never use it, so th
 - **Moving, removing or starting one entry tries again** when the list changed but the entry did not, up to three
   attempts, as `mutatePersonalRecord` does. It refuses, saying where the entry went, once the entry has changed, moved or
   been started. The third row above is why: about 24 captures arrive a day, and none should stop a drain.
-- **A conflict is settled only by someone who saw it.** The queue listing's version covers its conflict records too, so a
-  conflict recorded after the listing is not settled unseen.
+- **A conflict is settled only by someone who saw it.** The queue listing's version covers its conflict records too, so
+  a conflict recorded after the listing is not settled unseen.
+- **These refusals have no override.** Forcing an old list over a newer one is the lost write itself, and rebuilding
+  costs one read.
 - **A removal racing an edit keeps today's rule:** the edit survives and the entry stays, as the storage contract chose.
 
 **Stated limit:** the check sees this machine's store. Two machines that start the same entry before either syncs both
 succeed, and the work is duplicated; nothing is lost. The storage contract's answer is that status lists the clash and
-the later start yields. No code that lists it was found, so this design either adds that or says who notices.
+the later start yields. Status lists only name clashes today (`renderLifecycleClashWarnings`), so this design either
+adds that or says who notices.
 
 **Moves come in sets.** `arc route` should take several entries with their labels in one request and write them as one
 batch, so that a drain is one write with one check.
