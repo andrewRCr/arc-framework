@@ -153,8 +153,9 @@ The draft states each rule and its reason. The specification settles these cases
 - **Queue conflicts.** How a request names the conflict it settles. What starting or closing an Errand does to a queue
   with an open conflict, since each takes only its own entry off. How a conflict differs from a damaged queue.
 - **Partial protection.** What a start undoes when its mark is refused after its checkout marker is written. What an
-  abandon does when the entry was edited or its marks clash. How a person says they are taking over a marked entry, and
-  what the earlier session then finds. An Errand opened before this lands has a checkout marker and no mark.
+  abandon does when the entry was edited or its marks clash. How a person says they are taking over a marked entry,
+  and what the earlier session then finds. What promotion to a design unit does with a marked entry. An Errand opened
+  before this lands has a checkout marker and no mark.
 - **A start from an offer.** How `arc errand next` and the session agenda pass on the version they offered, and how
   that differs from a person naming an entry. What a retried start does when its entry was re-ranked or dropped from
   the queue in the meantime.
