@@ -959,3 +959,23 @@
   blocked reason.
 
 - _Captured during:_ the closing read of `cutover-documentation` (Owner-approved capture, 2026-12-01).
+
+### `[ ]` **Keep duplicate marker claims from stopping the entering checkout's own role**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `e0cafe2a`
+
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
+
+- _Observation:_ `acquireDerivedLocusEvidence` (`lib/locus/derived-evidence.ts`) passes an incomplete work-unit
+  inventory into the per-checkout read, and `guardDuplicateMarkerClaims` (`lib/locus/derived-reader.ts`) makes both
+  holders unresolved, the entering or recovering checkout included; `lib/session-init/store-worktree-selection.ts`
+  then rejects it. ADR-033 says no repository-wide aggregation can stop entry, recovery, or exit, and
+  `spec-session-locus-operability-hardening.md` Success Criterion 1 lets sibling facts diagnose or offer but not stop
+  (identity mutations excepted).
+
+- _Approach:_ confirm against the spec, then have the duplicate guard diagnose for the entering checkout rather than
+  unresolve it, keeping the refusal for identity mutations. Reported by one closing-read pass; verify before fixing.
+
+- _Captured during:_ the closing read of `cutover-documentation` (Owner-approved capture, 2026-12-01).
