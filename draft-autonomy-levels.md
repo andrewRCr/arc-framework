@@ -100,11 +100,16 @@ without the agent judging what it may do or the Owner being surprised.
       spec takes no new configuration axis and lets project routing only raise the ceiling (`applyProjectPromotion`).
       At the ceiling its ask offers another complete pass or an accepted stop, which is the person's choice, so a
       lower ceiling under a grant reaches that choice sooner and needs an input the spec does not give.
+    - Whether the release wrappers remain (`b1e202b0`). The model consults the level at a commit boundary, and `arc
+      release commit` is that boundary today and also closes tasks (`--close`), so the model has to say what the command
+      becomes. It is asked by itself, with evidence: which harnesses still prompt on each call, what reads the wrappers'
+      audit log, and what each option removes. Leaning: drop them, as an artifact of harnesses that prompted on every
+      call, and keep only what the boundary and the task close still need. Whatever is chosen is built as its own change
+      and decided before the prerelease, since a new install is walked through wrapper setup.
     - Six inbound entries. `232b0d07`, `796c4af3`, `0af0ef83`, `7a040e87`, `dab8a580` and `7eeb8405` go with the
       grant questions.
-- **Next:** settle the six open entries after the first `workflow-eval-harness` batch is read; place
-  `interlock-release-refinement`'s 13 inbound entries; run the extraction and the three retirements into this unit;
-  then create-spec for this unit.
+- **Next:** settle the six open entries and the release-wrappers question after the first `workflow-eval-harness`
+  batch is read; run the extraction and the three retirements into this unit; then create-spec for this unit.
 
 ---
 
@@ -269,10 +274,12 @@ Detection is identical at every level: the CLI supplies signals, and the agent c
   me".
 - **The grant's authority coordinates are checked mechanically** (§ The grant); a change there suspends the grant
   instead of relying on the agent to notice.
-- **Park, don't halt.** Above `task`, a break-out stops the line of work that depends on it, and the ask is raised at
-  once; tasks in the span that do not depend on it continue, and the run halts when none is left. The agent classifies
-  the dependence and logs it. A break-out about the plan or the unit's scope, a suspended grant and a recovery stop
-  halt the whole run.
+- **Park, don't halt.** Above `task`, a break-out or a gate stop holds the line of work that depends on it, and the ask
+  is raised at once; tasks in the span that do not depend on it continue, and the run halts when none is left. The agent
+  classifies the dependence and logs it. A break-out about the plan or the unit's scope, a suspended grant and a
+  recovery stop halt the whole run. Today a gate failure with no fix in scope ends a whole deferred range
+  (`process-task-loop.md`). Left to part 2's spec: how a held task's uncommitted edits stay out of later tasks' commits,
+  and how the tasks that depend on it are ordered.
 - **Stalls are not break-outs.** A harness permission prompt or an unavailable tool halts the run without carrying a
   decision. Raising a level runs a pre-flight check of the non-blocking path — the ARC-owned part (release wrappers
   opted in, routing) verified, the harness part named for the Owner to confirm — and warns rather than refuses.
@@ -649,8 +656,9 @@ a unit outside it (§ Cohort Restructure).
   with it (ADR-031), and whether a waived recommended pass in that unit shares the record's shape.
 - **What waits.** Only part 1 is planned before the first public release. A later part moves ahead of the release if
   the pace allows, and only then. Until part 2 lands, design units keep today's deferred review, granted by hand and
-  with no record that survives a handoff. In the same sample that hand grant already covered most task approvals: 8
-  of 104 design-unit replies were a task or phase approval.
+    with no record that survives a handoff, and one failing item with no fix in scope still ends a whole deferred range.
+    In the same sample that hand grant already covered most task approvals: 8 of 104 design-unit replies were a task or
+    phase approval.
 - **Evidence:** the autonomy log's stop entries (§ What a stop hands the Owner) calibrate the levels and seed evals.
 
 ## Cohort Restructure
@@ -670,8 +678,8 @@ a unit outside it (§ Cohort Restructure).
 
 - **Order.** This unit's open entries come first, since a cut's origin holds none; then the extraction; then the three
   retirements into this unit. Each cut has its own distribution approval. A retiring unit's inbound entries are placed
-  before its cut. `lifecycle-advancement-provenance`'s five are placed, `interlock-release-refinement`'s 13 remain
-  before part 1's spec, and `commit-increments`' 4 follow it.
+  before its cut. Those of `lifecycle-advancement-provenance` and `interlock-release-refinement` are placed, and
+  `commit-increments`' 4 follow part 1's spec.
 - **Why `unit-scoped-review` is kept.** Its subject, how far a design unit runs between the person's looks, is part
   2's, and keeping its slug leaves the documents that name it valid.
 - **The delegation doctrine no longer precedes part 2.** `execution-delegation-doctrine`'s draft orders itself before
@@ -736,6 +744,19 @@ register row).
 | `2c8605f8`, from `lifecycle-advancement-provenance` | errand                                | Project inbox, waiting on `delivery-rebuild-continuity`                                                                                                                                                                                                                                                                                         | none                              |
 | `95089e52`, from `lifecycle-advancement-provenance` | hold on `delivery-rebuild-continuity` | That unit's exclusion of host and checkpoint authorization is lifted for this entry alone                                                                                                                                                                                                                                                       | none                              |
 | `46a444af`, from `lifecycle-advancement-provenance` | fold                                  | § Planning: the design approval's record                                                                                                                                                                                                                                                                                                        | 3                                 |
+| `300b67e5`, from `interlock-release-refinement`     | dismiss                               | Delivered by `release-ceremony-commits`                                                                                                                                                                                                                                                                                                         | none                              |
+| `f9419077`, from `interlock-release-refinement`     | dismiss                               | `arc archive --pr-url --completed` writes the meta's final fields, and the footer check searches `completed` (`artifact-resolver.ts`)                                                                                                                                                                                                           | none                              |
+| `ea33a027`, from `interlock-release-refinement`     | dismiss                               | Planning records no longer move in commits, and `artifact-resolver.ts` searches `active`, `completed` and `backlog`                                                                                                                                                                                                                             | none                              |
+| `53a630db`, from `interlock-release-refinement`     | dismiss                               | `arc base merge` and the invariant's typed base reconcile; what remains is `history-policy`'s `90907993` and `5da076c5`                                                                                                                                                                                                                         | none                              |
+| `18b2d70b`, from `interlock-release-refinement`     | errand, and held elsewhere            | Its first half is project inbox `fd27b14e`; the review report's closing question is in `review-orchestration-right-sizing`'s spec (D2.5)                                                                                                                                                                                                        | none                              |
+| `3a397e71`, from `interlock-release-refinement`     | fold                                  | § Errands and § The grant are this model; its merge example is the open question in `0af0ef83`                                                                                                                                                                                                                                                  | 1                                 |
+| `9a54f1da`, from `interlock-release-refinement`     | fold                                  | § Detecting a break-out: park, don't halt, for a gate stop as for a break-out                                                                                                                                                                                                                                                                   | 2                                 |
+| `b1e202b0`, from `interlock-release-refinement`     | fold, open                            | § Grooming Status, Open: whether the release wrappers remain                                                                                                                                                                                                                                                                                    | its own change                    |
+| `4a976e1f`, from `interlock-release-refinement`     | fold, in part                         | § The grant answers its token handshake. Branch deletion is the lifecycle verbs' and the person's (`bdd9aa8eb7`), and no shipped workflow or method calls `gh api`. Its direct-commands note is in project inbox `f8d88b26`                                                                                                                     | 1                                 |
+| `53761bc9`, from `interlock-release-refinement`     | fold, and a hold on a neighbor        | Its gates and provenance are this model; its coverage boundary is held on `execution-delegation-doctrine`                                                                                                                                                                                                                                       | 1                                 |
+| `2888a04b`, from `interlock-release-refinement`     | errand                                | Merged into project inbox `fd27b14e`. Its audit of one-answer asks is in `f8d88b26`, with the two of its six results that may still lack a next step; the other four now carry a remedy (`checkpointAmbiguousBaseRemedy`)                                                                                                                       | none                              |
+| `f8d88b26`, from `interlock-release-refinement`     | errand                                | Project inbox, waiting on `review-orchestration-right-sizing`                                                                                                                                                                                                                                                                                   | none                              |
+| `b9b19a51`, from `interlock-release-refinement`     | errand                                | Project inbox, waiting on the release-wrappers question                                                                                                                                                                                                                                                                                         | none                              |
 | `dab8a580`                                          | fold, in part                         | § Staging takes the build order; its question about findings left unfixed stays an entry                                                                                                                                                                                                                                                        | 1                                 |
 
 ## Provenance
