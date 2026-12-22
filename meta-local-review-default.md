@@ -108,6 +108,7 @@ with no pull request. The independent criteria read ran one pass of two and foun
 earlier commit that blocked an Errand's status with review off, fixed in `3bf730421f`. Standard review ran on the
 local source, in one complete pass at `2b5510c995`: two findings, one deferred to `review-source-authority`'s
 `a5a53f8e` and one rejected. Its brief had named three of the repository's rule files, which the disclosure check
-reads as a separation failure, and the result was accepted.
+reads as a separation failure, and the result was accepted. The pull request's CI run `50963416847` passed there on
+its second attempt: the first missed one 30-second limit, in a test this work did not change.
 
 ---
