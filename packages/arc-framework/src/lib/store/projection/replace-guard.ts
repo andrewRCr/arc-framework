@@ -6,6 +6,8 @@ import { projectionLayMode } from "./lay-mode.js";
 import { removeProjectionAsideFile } from "./aside-cleanup.js";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { projectionLinkRemedy } from "./discovery-links.js";
+import { linkInFolder } from "./lay-folder.js";
 import type { Store } from "../contract.js";
 import type { Remedy, StoreRefusal } from "../refusal.js";
 import type { AsideWriterInput } from "./aside.js";
@@ -69,13 +71,18 @@ export type GuardResult =
 export async function guardReplacement(input: ReplaceGuardInput): Promise<GuardResult> {
   // The guard never writes over a withheld file or sends it.
   if (input.entry.withheld) return { kind: "unreplaced", entry: input.entry, cause: "withheld" };
+  // What a link in the path's folders leads to is someone else's: never read, so never taken in as an edit.
+  const link = await linkInFolder(input.checkout, input.path);
+  if (link !== null) return notAFile(input.entry, projectionLinkRemedy(link));
   if ((await readStat(join(input.checkout, input.path)))?.type === "other") {
-    const remedy = notAFileRemedy(join(input.checkout, input.path));
-    return { kind: "unreplaced", cause: "not-a-file", remedy,
-      entry: { ...input.entry, pending: true, refused: { reason: "not-a-file", remedy } } };
+    return notAFile(input.entry, notAFileRemedy(join(input.checkout, input.path)));
   }
   // A not-a-file hold settles once its path holds a regular file again, or nothing.
   return recheck(input.entry.refused?.reason === "not-a-file" ? { ...input, entry: { ...input.entry, refused: null } } : input);
+}
+
+function notAFile(entry: RecordEntry, remedy: Remedy): GuardResult {
+  return { kind: "unreplaced", cause: "not-a-file", remedy, entry: { ...entry, pending: true, refused: { reason: "not-a-file", remedy } } };
 }
 
 /** Re-check the file, taking in an edit found there and restaging, for at most three passes. */
@@ -115,6 +122,17 @@ async function recheck(input: ReplaceGuardInput): Promise<GuardResult> {
 /** A path holding something other than a regular file waits, with the repair its remedy names. */
 export function notAFileHoldMark(remedy: Remedy): RefusedMark {
   return { reason: "The file is pending: its path is not a regular file.", remedy };
+}
+
+/** Report each path a batch left as it was because something at or above it, or a folder that kept going, stopped it. */
+export function reportBlockedPaths(report: ((diagnostic: { path: string; copy: string | null; mark: RefusedMark }) => void) | undefined,
+  blocked: ReadonlyMap<string, Remedy>): void {
+  for (const [path, remedy] of blocked) report?.({ path, copy: null, mark: blockedPathMark(remedy) });
+}
+
+/** The mark of a path a file could not be put at or moved from, with the repair its remedy names. */
+export function blockedPathMark(remedy: Remedy): RefusedMark {
+  return { reason: "The file is pending: its path could not be written.", remedy };
 }
 
 /**

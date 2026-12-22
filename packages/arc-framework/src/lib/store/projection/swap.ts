@@ -8,7 +8,8 @@ import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { nameAsideFile, type AsideWriterInput } from "./aside.js";
 import { checkAsideCopy, putBack } from "./aside-copies.js";
-import { retriedMoves, type ProjectionLinkResult, type RetriedMoves, type SwapMoves } from "./aside-moves.js";
+import { retriedMoves, type ProjectionLinkResult, type ProjectionMoveResult, type RetriedMoves, type SwapMoves } from "./aside-moves.js";
+import { folderObstruction } from "./lay-folder.js";
 import type { Remedy } from "../refusal.js";
 import type { ObjectFormat } from "./blob-id.js";
 import { readStat } from "./change-detection.js";
@@ -78,7 +79,7 @@ export interface SwapBatchResult {
   readonly removals: readonly string[];
   /** Staged replacements that did not remain installed at their paths when the batch settled. */
   readonly unreplaced: readonly string[];
-  /** Destinations where a filesystem obstruction kept a staged file from being installed. */
+  /** Paths where a filesystem obstruction kept a staged file from being installed, or a removed file from being moved. */
   readonly blocked: ReadonlyMap<string, Remedy>;
   /** Installed paths rebuilt without moving an existing file aside. */
   readonly rebuilt: readonly string[];
@@ -124,7 +125,9 @@ export async function swapBatch(input: SwapBatchInput): Promise<SwapBatchResult>
     index = withEntry(index, each.path, settlement.entry);
     if (each.staged !== null && !settlement.installed) unreplaced.push(each.path);
   }
-  const removals = input.files.filter((file) => file.replace.staged === null && file.relaid !== true).map((file) => file.path);
+  // A removal a link stopped has not happened, whatever the link's target holds at its path.
+  const removals = input.files.filter((file) => file.replace.staged === null && file.relaid !== true && !blocked.has(file.path))
+    .map((file) => file.path);
   index = await dropRemovedEntries(index, input.checkout, removals);
   if (input.settlementPublication !== "caller" || returned.length > 0) {
     index = await commitReturnedCopies({ location: input.location, checkout: input.checkout, index, checkpoint: input.checkpoint, returned });
@@ -220,21 +223,14 @@ function madeCopies(original: RecordEntry, entry: RecordEntry): string[] {
 async function swapOne(input: SwapBatchInput, swap: PlannedSwap): Promise<SwapDone> {
   const { checkout, hooks } = input;
   const moves = retriedMoves(input);
-  const path = join(checkout, swap.path);
   const staged = swap.staged === null ? null : join(checkout, swap.staged.file.location);
   await hooks?.afterRecheck?.(swap.path);
   if (swap.copy === null) return staged === null ? { entry: swap.entry } : rebuild(input, swap, staged);
   const aside = join(checkout, swap.copy.name);
   await input.checkpoint?.();
   await mkdir(dirname(aside), { recursive: true });
-  try {
-    await moves.rename(path, aside);
-  } catch {
-    await input.checkpoint?.();
-    // Still refused past the bound: the file stays as it was, its entry restored and pending.
-    if (staged !== null) await removeProjectionAsideFile(checkout, staged, input.checkpoint);
-    return { entry: { ...swap.original, pending: true } };
-  }
+  const moved = await moveAside(moves, checkout, swap.path, aside);
+  if (moved.kind !== "moved") return unmoved(input, swap, staged, moved);
   await hooks?.afterMove?.(swap.path);
   const linked = staged === null ? { entry: swap.entry } : await linkStagedIn(input, moves, swap, { staged, aside });
   if (linked.done) return linked;
@@ -250,6 +246,25 @@ async function swapOne(input: SwapBatchInput, swap: PlannedSwap): Promise<SwapDo
     : checked;
   await hooks?.afterFirstCheck?.(swap.path);
   return { ...linked, entry: held.entry, returned: held.kind === "returned" ? [swap.copy.name] : [] };
+}
+
+/** Move the file aside, a link at its own path as itself, or say the system still refused the move past the bound. */
+async function moveAside(moves: RetriedMoves, checkout: string, path: string, aside: string): Promise<ProjectionMoveResult | { kind: "refused" }> {
+  try {
+    return await moves.moveProjectionPathAside(checkout, path, aside, { linkAtPath: "move" });
+  } catch {
+    return { kind: "refused" };
+  }
+}
+
+/** Leave a file whose move did not happen as it was, its entry restored and pending, with what stands in its folder if anything. */
+async function unmoved(input: SwapBatchInput, swap: PlannedSwap, staged: string | null,
+  moved: Exclude<Awaited<ReturnType<typeof moveAside>>, { kind: "moved" }>): Promise<SwapDone> {
+  await input.checkpoint?.();
+  if (staged !== null) await removeProjectionAsideFile(input.checkout, staged, input.checkpoint);
+  // A file standing in for the folder of a removed file leaves nothing there to remove.
+  const obstruction = moved.kind === "blocked" ? moved.remedy : staged === null ? null : await folderObstruction(input.checkout, swap.path);
+  return { entry: { ...swap.original, pending: true }, ...(obstruction === null ? {} : { blocked: obstruction }) };
 }
 
 /** Rebuild an absent file by the link alone, yielding to a save that recreated it first. */

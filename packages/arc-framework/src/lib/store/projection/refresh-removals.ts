@@ -5,7 +5,7 @@ import type { ProjectionIndex } from "./index-schema.js";
 import type { ProjectionRootState } from "./process-state.js";
 import type { RecordRenderer } from "./record-render.js";
 import type { ProjectionRefreshPlan } from "./refresh-plan.js";
-import { guardReplacement, reportGuardHold } from "./replace-guard.js";
+import { guardReplacement, reportBlockedPaths, reportGuardHold } from "./replace-guard.js";
 import { swapBatch, type SwapFile } from "./swap.js";
 import { readProjectionLinkBoundary } from "./discovery-links.js";
 import type { TakeInPort } from "./take-in-port.js";
@@ -57,6 +57,7 @@ export async function removeObsoleteProjectionPaths(input: {
   const swapped = await swapBatch({ location: root.location, checkout: root.checkout, index, files, readBack: false,
     writer: root.context.writer, format: root.context.format, checkpoint: root.context.checkpoint, takeIn, hooks: root.context.hooks });
   root.context.recordBatch?.(swapped);
+  reportBlockedPaths(root.context.report, swapped.blocked);
   await pruneRemovedProjectionFolders(root, swapped.index, swapped.removals);
   return swapped.index;
 }

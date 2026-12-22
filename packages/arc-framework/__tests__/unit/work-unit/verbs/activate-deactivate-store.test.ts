@@ -170,6 +170,8 @@ describe("store activation", () => {
     const h = await harness({ branch: "plan/demo", commits: [local, remote], remoteHead: remote,
       link: { repository: "repo", ref: "plan/demo", linkedAs: "created", excluded: [] } });
     expect(await runActivate(h.ctx, params)).toMatchObject({ status: "activated", remoteDelete: {
+      text: "Once feat/demo is pushed, the Owner decides whether to delete the old origin branch: "
+        + `git push --force-with-lease=refs/heads/plan/demo:${remote} origin --delete plan/demo`,
       argv: ["git", "push", `--force-with-lease=refs/heads/plan/demo:${remote}`, "origin", "--delete", "plan/demo"],
     } });
   });
