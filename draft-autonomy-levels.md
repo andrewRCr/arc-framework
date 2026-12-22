@@ -294,10 +294,11 @@ its commits, review, in-scope fixes and publication to the merge ask.
 - **Two tiers, no second lever.** A `routine` Errand is determinate: a settled approach and no design call. A
   `judgment` Errand has an approach to settle. The tier decides two things and nothing else: whether a plan is
   approved before the build, and whether the merge ask could ever be released.
-- **`judgment`: the plan is approved first.** The session brings its approach before it builds: what it will change,
-  the choice it made and what it set aside. The person's approval of that plan is the Errand's design approval and its
-  grant, and the run continues to the merge ask. The asks number as today's, commit and merge; the first moves to
-  before the build, where it can still shape the work.
+- **`judgment`: the plan is approved first.** The session brings its approach before it builds: what it will change, the
+  choice it made and what it set aside. The person's approval of that plan is the Errand's design approval and its
+  grant, and the run continues to the merge ask. Where review finds nothing, the asks number as today's two, the commit
+  and the merge, and the first moves to before the build, where it can still shape the work; the review-round asks today
+  adds on top are the ones the grant takes away.
 - **`routine`: the queue's approval is the grant.** A person approves a queue as a list of named entries, and that
   approval covers exactly those entries. An entry added later has no grant until the person approves it. An Errand
   opened outside a queue takes its grant from the person's word when it opens.
@@ -454,7 +455,9 @@ This absorbs `commit-increments`' vocabulary and its decoupling of commits from 
   than one entangled diff, and corrections land as new commits. It also states a rule that today only this repository's
   own rules have (`DEV-RULES.PROJECT` § Stop routing): an effect that is uniquely and mechanically derived from an
   approved decision asks nothing more and is recorded in an exact log of the effect, with or without a grant in force,
-  while competing valid results, uncertain intent or any semantic choice still stop.
+  while competing valid results, uncertain intent or any semantic choice still stop. Such an effect is authorized by the
+  decision it derives from, not by a level, and a setting that withholds commits or pushes still withholds it (§
+  Interlock composition).
 - **A task closes when its commit lands,** at every level. Closed means built, committed and passing its checks;
   approval belongs to the span, not the task. At `task` the order stays approval, commit, close. From `phase` up a
   task closes as its commit lands, so a wide level never shows a whole plan unfinished and a resumed session is not
@@ -595,12 +598,13 @@ relays.
   are refused as they are for the meta's verb-owned fields (`checkMetaVerbOwnedField`) — a hand edit raising the level
   is self-escalation (`spec-seam-record-kinds.md` § 5.4).
 - **Binding:** a work unit's grant binds to its slug; an Errand's to its exact claim (slug and claim ID) — never
-  inherited by a replacement claim, never inferred from permissive commit or push settings. It is claim- and
-  scope-bound, not head-bound: commits and approved fixes leave it standing. Review evidence and a merge approval that
-  bind an exact head stay exact under it; how they bind belongs to the designs that own them,
-  `review-orchestration-right-sizing` for review and `host-policy-evidence` for a merge approval. The record is whole in
-  the store on every tier, with no authority held only by a service, and no workflow infers authority from a branch
-  name, a checkout path or where a record sits.
+  inherited by a replacement claim, never inferred from permissive commit or push settings. A claim's identity does not
+  depend on any one branch, so a replaced branch ends neither the claim nor its grant. It is claim- and scope-bound, not
+  head-bound: commits and approved fixes leave it standing. Review evidence and a merge approval that bind an exact head
+  stay exact under it; how they bind belongs to the designs that own them, `review-orchestration-right-sizing` for
+  review and `host-policy-evidence` for a merge approval. The record is whole in the store on every tier, with no
+  authority held only by a service, and no workflow infers authority from a branch name, a checkout path or where a
+  record sits.
 - **Invalidation, mechanical:** the authority coordinates are the subject and its owner, an Errand's stated concern, the
   change request once one exists, the review policy version and spend envelope, any routing the person chose explicitly,
   the project ceiling, and — at `design-delegated` — the approved spec's digest. Boundary verbs compare them; a change
@@ -888,19 +892,20 @@ Open items are listed in § Grooming Status. Detail left to the spec: the bounda
 continue-or-stop decision, where the personal default lives, and the autonomy log's storage form (with the grant's
 register row).
 
-Questions carried from the Errand and provenance designs. For the spec: the grant's smallest schema, covering
-activation, revocation and invalidation without copying state other records hold, where the record lives today, and the
-storage interface that keeps that location a detail; which existing CLI driver owns the next action, and how it composes
-with the review and integration controllers without duplicating them; when a resume after a break needs a newly
-witnessed grant instead of the suspended one; whether a personal setting may offer or recommend a grant for an Errand,
-since none may give one, with no configuration axis added unless behavior at run time needs it; what movement of the
-Candidate or of route facts suspends a grant beyond its listed coordinates; who witnesses the proof that a composition
-is the one an approval authorized; and how a direction given before composition, the ordinary approval gate and the
-final integration authorization compose without one being counted as another. Answered above: the grant is a record kind
-in the store (§ The grant); a break suspends the grant and its answer says whether it resumes (§ The grant); a personal
-default only seeds a level (§ Layers and visibility); an effect that needs no new decision follows the Approval-Gate
-Invariant's rule; and a direction given before composition reaches only to the final interlock, never to the merge, as
-the invariant this one succeeds already says.
+Questions carried from the Errand and provenance designs. For the spec: the grant's smallest schema, which binds the
+claim, the concern, the action families it covers and its review-spend budget, so that a later change to what a level
+means widens no grant already given, and covers activation, revocation and invalidation without copying state other
+records hold, where the record lives today, and the storage interface that keeps that location a detail; which existing
+CLI driver owns the next action, and how it composes with the review and integration controllers without duplicating
+them; when a resume after a break needs a newly witnessed grant instead of the suspended one; whether a personal setting
+may offer or recommend a grant for an Errand, since none may give one, with no configuration axis added unless behavior
+at run time needs it; what movement of the Candidate or of route facts suspends a grant beyond its listed coordinates;
+who witnesses the proof that a composition is the one an approval authorized; and how a direction given before
+composition, the ordinary approval gate and the final integration authorization compose without one being counted as
+another. Answered above: the grant is a record kind in the store (§ The grant); a break suspends the grant and its
+answer says whether it resumes (§ The grant); a personal default only seeds a level (§ Layers and visibility); an effect
+that needs no new decision follows the Approval-Gate Invariant's rule; and a direction given before composition reaches
+only to the final interlock, never to the merge, as the invariant this one succeeds already says.
 
 ## Inbound Dispositions
 
@@ -943,7 +948,7 @@ the invariant this one succeeds already says.
 Two units of the cohort were taken into this one, section by section, and then abandoned. No cut shape retires a unit
 wholly into an existing one (`cutShapeCardinalityIssue` asks every shape for a new member), so each was folded here by
 hand, and this table is the record of where its text went. Independent readers compared both retired drafts with this
-one in four full passes. What each pass found lost or weakened was restored, and each difference it found that is
+one in five full passes. What each pass found lost or weakened was restored, and each difference it found that is
 deliberate is named in the table. An abandoned unit's records stay readable in the store's history under its UID, at
 `refs/arc/history/work/<UID>`, in the commit before the abandon: `errand-autonomous-advance` is
 `f1934491-a788-4243-ac1a-b479fd8fb27e` and `lifecycle-advancement-provenance` is `586e784b-fefd-40b3-a3ec-b83f891187ed`.
@@ -956,7 +961,7 @@ deliberate is named in the table. An abandoned unit's records stay readable in t
 | `errand-autonomous-advance`        | Provisional Direction                          | dropped                                     | A heading with no text of its own; its seven subsections follow                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `errand-autonomous-advance`        | One explicit grant over one exact Errand claim | carried, with two changes                   | § The grant: binding, the CLI computes. It offered a grant only after an Errand is opened; § Errands lets a queue's approval grant for its named entries first, and § Grooming Status holds what that needs. It paused only on a break-out or at the merge; a person may also name exceptions where the run stops (§ Kinds of stop)                                                                                                                                                                                                                                     |
 | `errand-autonomous-advance`        | Authority included by the baseline grant       | carried, with one change and one point open | § Errands: what a grant covers, the arm in the finding mutation guard. Whether a grant's naming an act that cannot be undone clears the stop every level has is open (§ Grooming Status). A commit or push setting can still withhold inside a granted run: under `manual` each commit waits for its own approval (§ Interlock composition)                                                                                                                                                                                                                             |
-| `errand-autonomous-advance`        | Break-out triggers                             | carried, with one change                    | § Errands: break-outs on an Errand's run; § Kinds of stop; § The grant: invalidation, the ratchet. A change to one of the grant's own coordinates suspends it whether or not it widens the grant, which is stricter than this section asked                                                                                                                                                                                                                                                                                                                             |
+| `errand-autonomous-advance`        | Break-out triggers                             | carried, with two changes                   | § Errands: break-outs on an Errand's run; § Kinds of stop; § The grant: invalidation, the ratchet. A change to one of the grant's own coordinates suspends it whether or not it widens the grant, which is stricter than this section asked. An unavailable tool halts the run as a stall and suspends no grant (§ Detecting a break-out), where this section had any failure with no typed remedy suspend it                                                                                                                                                           |
 | `errand-autonomous-advance`        | Review spend and convergence                   | carried, with one change                    | § The grant: invalidation, not manufactured from the grant. It ruled out a second ceiling in a first design; § Grooming Status holds a tier's lower ceiling as an open proposal, with that case against it                                                                                                                                                                                                                                                                                                                                                              |
 | `errand-autonomous-advance`        | Merge authority is a separate boundary         | carried, with one change                    | § Kinds of stop: the merge approval; § Grooming Status, the named class of Errands. It kept a release of the merge out of its own options; § Grooming Status reopens that for a named class of Errands                                                                                                                                                                                                                                                                                                                                                                  |
 | `errand-autonomous-advance`        | Durable provenance without storage coupling    | carried                                     | § The grant: binding, replay safety                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
