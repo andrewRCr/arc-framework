@@ -581,6 +581,22 @@ hook at its time limit.
 
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Phase 5 audit, for Criterion 12 and § 4
 
+- _Quality gates:_ `arc check gate merge --force` at `585eef0d8b`: 22 passed, 6 CI-only not selected. At
+  `d4a52244f6` it had failed on `store-ref-inbox-cli`'s age test, which reads the UTC date where the product reads the
+  local one, a defect `main` carries too, routed to an Errand lane. Hosted CI `51081740396` at `585eef0d8b`, with no
+  diagnostic inputs: attempt 1 failed only on `candidate-lineage-settlement.e2e`'s "executes the persisted plan
+  idempotently…" at its 30-second limit, and attempt 2, the one rerun the time-limit rule allows, passed. The landing
+  evidence is under Criterion 13.
+
+- _Success criteria:_ 15 criteria: 13 met, four with deviations (3, 7, 12, 13), and 1 superseded (1, by A2). The change
+  set resolves `scope-selected` at `585eef0d8b` (9,445 lines, 282 files; target `sha256:2e251ceb…`). A2's delta:
+  criterion 1 `[~]`, citing A2; criterion 13 appended, digest `sha256:1c2366b627a16984…`, `[x]`, fresh. The author
+  check over the aggregate diff led to the four approved review fixes and found nothing in the commits after them. An
+  independent criteria pass (headless Codex, pass 1 of 2) returned 11 findings, all approved as disposed: F10 fixed in
+  `585eef0d8b`; F4 and F5 deferred to their routed owners under Criterion 3's note; eight rejected, F1 and F6 as the
+  accepted deviations, F7 under Criterion 7's note, F2 as settled by the gate and CI, and F3, F8, F9 and F11 as
+  unreachable. The criteria check stopped at pass 1.
+
 - _Captures:_ Inbound `5729ccdd` dismissed as done: `e8fd1e8123` removed all 25 `8840001d` entries, 24 of which run
   `49907081141` shows passing. The one it asked to move to `615ef867`, the supersession E2E's "keeps two settled
   standard passes on a superseding root", now fails only at its time limit (run `50818514287`), so it needs no entry.
@@ -589,50 +605,75 @@ hook at its time limit.
 
 ## Success Criteria
 
-- `[ ]` A `run_full_portability_pair` dispatch at the pull request's head is green under the check, both timing jobs
+- `[~]` A `run_full_portability_pair` dispatch at the pull request's head is green under the check, both timing jobs
   pass on it, and in that run no entry names a shared fix, no failed removal of a prepared copy follows a time limit,
   and no teardown hook that removes one reaches its time limit.
+    - **Superseded:** by A2, whose criterion (13) names the Windows and macOS timing jobs, since `main` added a Linux
+      one, and gives each later commit the cover spec § 1 now sets.
 
-- `[ ]` The writer's integration test shows each kind of error in the record, including a passing run whose lease
+- `[x]` The writer's integration test shows each kind of error in the record, including a passing run whose lease
   release fails, and a nested run leaves no record.
 
-- `[ ]` Each kind of helper site hands back `TestTimeLimitError` at its limit, or the result a caller asked for.
+- `[x]` Each kind of helper site hands back `TestTimeLimitError` at its limit, or the result a caller asked for.
+    - **Deviation:** three probes that handle their own limit (`selectIntegrationTempRoot`, `pinnedPreCommit`'s version
+      probe and the gate child's provider query) and six timer signals passed into Git's own cancellation still turn a
+      limit into their own result or an ordinary error, as Task 1.3.c left them. They are routed to
+      `test-suite-contention-hardening` (inbound `2b7f645d`) and Errand capture `9bac052a`; a limit there shows as a
+      red error, never a hidden pass. `main`'s CLI measurement helper hands back the named error since `d4a52244f6`.
 
-- `[ ]` The rule's tests turn the check red for each kind of error beside a listed failure, a missing shard and a
+- `[x]` The rule's tests turn the check red for each kind of error beside a listed failure, a missing shard and a
   passing run whose lease release fails included, and keep time-limit cases, listed passes, unmatched entries and gone
   entries green and reported.
 
-- `[ ]` The list's unit test passes on the committed list, and every entry's cause is `per-file` or a capture.
+- `[x]` The list's unit test passes on the committed list, and every entry's cause is `per-file` or a capture.
 
-- `[ ]` `full-portability.yml` and the `ci.yml` measurement path run the check, the shard step continues on error,
+- `[x]` `full-portability.yml` and the `ci.yml` measurement path run the check, the shard step continues on error,
   and the workflow contract tests pin both.
 
-- `[ ]` In every file on the first list and every shared helper, a fake program goes through the shared writer, and
+- `[x]` In every file on the first list and every shared helper, a fake program goes through the shared writer, and
   the `PATH` of a process a test launches is joined with `path.delimiter`.
+    - **Deviation:** fakes a test launches by explicit path stay as written, as Task 4.5.a left them: `codex-cli`'s fake
+      `arc` and build scripts and its `bash` anchor, `locus-errand-roundtrip`'s `codex` anchor, Git hooks and the
+      noexec probe. The design's `fake-program` trace selects a fake found through a composed `PATH`, which these are
+      not.
 
-- `[ ]` Every negative assertion over raw `git worktree list` output, in the files spec § 6 names and any the sweep
+- `[x]` Every negative assertion over raw `git worktree list` output, in the files spec § 6 names and any the sweep
   adds, compares resolved paths, and `test-cost-ref`'s compares the checkout's root.
 
-- `[ ]` `DEV-RULES.PROJECT` § Test execution states what a nightly's conclusion records, and the new ADR records D9.
+- `[x]` `DEV-RULES.PROJECT` § Test execution states what a nightly's conclusion records, and the new ADR records D9.
 
-- `[ ]` In a scheduled nightly, the rule's tests turn the check red when a listed case passed in it and in its two
+- `[x]` In a scheduled nightly, the rule's tests turn the check red when a listed case passed in it and in its two
   predecessors, with the summary's first line saying cleanup only and the entry listed beneath it, and, beside another
   red item, with the entry still listed and the first line never saying cleanup only; and, from an otherwise green run,
   keep it green when a predecessor is unreadable, rerun or changed when read again, one of the three nights was a rerun,
   the case failed or timed out in one of them, or the run is not a scheduled nightly. A listed pass short of three
   nights stays green, as Criterion 2 has it.
 
-- `[ ]` The summary's first line gives the verdict, the failed cases entries excused by cause and the time-limit cases,
+- `[x]` The summary's first line gives the verdict, the failed cases entries excused by cause and the time-limit cases,
   beside the previous scheduled nightly's count when that run was read or saying it was not, and in a scheduled nightly
   whether history was judged or, if not, which predecessor or listing failed.
 
-- `[ ]` The list's unit test refuses a `per-file` entry without `text`, and every `per-file` entry on the committed list
+- `[x]` The list's unit test refuses a `per-file` entry without `text`, and every `per-file` entry on the committed list
   has one taken from its error's message that names what failed, not only an error type or a generic assertion phrase.
+    - **Deviation:** 130 of the 270 `per-file` test entries keep the whole first line of their error, as spec § 2 has
+      it when no line names what failed; 30 of those show no content of their own, such as
+      `expected 1 to be +0 // Object.is equality`. Accepted 2026-12-21: their errors hold nothing better to match, so a
+      tighter entry needs a better assertion in its test, which the per-file queue supplies.
 
-- `[ ]` A `run_full_portability_pair` dispatch is green under the check, its Windows and macOS timing jobs pass on it,
+- `[x]` A `run_full_portability_pair` dispatch is green under the check, its Windows and macOS timing jobs pass on it,
   and in that run no entry names a shared fix, no failed removal of a prepared copy follows a time limit, and no
   teardown hook that removes one reaches its time limit; and every later commit has the cover spec § 1 gives it.
+    - **Deviation:** met on run `50939212158` at `d4a52244f6`, red on two Windows errors and counted with both settled:
+      `46ae76cbd7` fixed `errand.e2e`'s, which forcing the overlap reproduces, and `824baf76d4` lists
+      `store-ref-processes`' refused write. Its Windows and macOS timing jobs passed, no entry names a shared fix, no
+      prepared-copy removal failed, and no hook that makes or removes a prepared copy reached its limit. Two departures
+      from spec § 1, accepted 2026-12-21: a red run is counted, and the list's new entries take a run of the changed
+      test files (`50967873407`: macOS passed, Windows only time limits) instead of a whole-suite run. The whole-suite
+      run at `771c042c23` (`50972943733`) was red only on two more cases of those kinds, listed in `34adce62b2`. Later
+      commits: `main` merged clean at `771c042c23`, with CI `50964184188`; `34adce62b2` and `585eef0d8b`, with CI
+      `51069753721` and `51081740396`. What is lost is a green whole-suite run before the merge: the one after the next
+      merge of `main`, read before the merge, gives it back, and `main`'s first whole-suite run after it.
 
-- `[ ]` All quality gates pass (tests, linting, type checking)
+- `[x]` All quality gates pass (tests, linting, type checking)
 
-- `[ ]` Ready for integration
+- `[x]` Ready for integration
