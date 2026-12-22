@@ -1960,3 +1960,21 @@
   `arc/system/methods/assess-boundary-fit.md`, `arc/system/workflows/arc/work-unit-lifecycle/decompose-work-unit.md`.
 
 - _Captured during:_ `local-review-default` draft-design, at handoff, 2026-12-08.
+
+### `[ ]` **Find why stage verbs print a repair line for other worktrees while succeeding**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `a8d97873`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ friction, factual. On 2026-12-08 `arc set-class`, `arc repoint-design` and `arc set-stage` each
+  printed "Other worktrees refresh at their next command; repair the reported destination and retry" several times
+  and then succeeded; the checkout's own projection read ready. The cause was not read, and the line reads as a
+  failure with a remedy.
+
+- _Approach:_ reproduce from a planning checkout with several sibling worktrees; either fix the refresh that fails
+  or word the line as the notice it is.
+
+- _Captured during:_ `review-orchestration-right-sizing`'s draft-design, 2026-12-08.
