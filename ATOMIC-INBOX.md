@@ -3297,6 +3297,8 @@
 
 - _Created:_ `2026-12-22`
 - _Id:_ `706437a4`
+- _Kind:_ Fix
+- _Area:_ Errands and inbox
 
 - _Observation:_ a list whose entries all parse but repeat an identity reads three ways. `arc inbox` refuses it, since
   the listing checks identities itself; the store's listing read admits it, so the projection keeps the file; and
@@ -3314,6 +3316,8 @@
 
 - _Created:_ `2026-12-22`
 - _Id:_ `ed9be05e`
+- _Kind:_ Fix
+- _Area:_ Errands and inbox
 
 - _Observation:_ on a move into a work item's inbound list (`arc route <id> --from <list> --to <work item>`),
   `entryForDestination` drops the entry's existing `_Routed from:_` line and writes the source coordinate, which names
@@ -3332,6 +3336,8 @@
 
 - _Created:_ `2026-12-22`
 - _Id:_ `6948e252`
+- _Kind:_ Fix
+- _Area:_ Storage and sync
 
 - _Observation:_ after Errand `malformed-entry-isolation`, a list holding one entry its grammar refuses stays
   readable: listing, the projection, capture gates and session start keep every other entry and name that one. Every
@@ -3354,6 +3360,8 @@
 
 - _Created:_ `2026-12-22`
 - _Id:_ `1fe44ee2`
+- _Kind:_ Improve
+- _Area:_ Errands and inbox
 
 - _Observation:_ after Errand `malformed-entry-isolation`, a list holding one entry its grammar refuses stays
   readable, and `arc inbox` and session start name that entry. Two readers still leave it unnamed. The store's
