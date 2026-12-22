@@ -16,16 +16,37 @@ const ReviewTriggersSchema = z.array(z.strictObject({
 }), { error: `${TRIGGERS_HELP} Add it, then retry the same request.` });
 export type ReviewTriggers = z.infer<typeof ReviewTriggersSchema>;
 
+export const ReviewEarlierFindingSchema = z.strictObject({
+  findingId: z.string().trim().min(1),
+  producerId: z.string().trim().min(1),
+  earlierFindingId: z.string().trim().min(1),
+});
+export type ReviewEarlierFinding = z.infer<typeof ReviewEarlierFindingSchema>;
+
+export const ReviewFindingGroupSchema = z.strictObject({
+  groupId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/u),
+  title: z.string().trim().min(1),
+  read: z.enum(["criteria", "code"]),
+  findingIds: z.array(z.string().trim().min(1)).min(1),
+});
+export type ReviewFindingGroup = z.infer<typeof ReviewFindingGroupSchema>;
+
 export const ReviewReportInputSchema = z.strictObject({
   tags: ReviewFixTagsSchema,
   fails: z.array(z.strictObject({ findingId: z.string().trim().min(1), fails: z.string().trim().min(1)
     .refine(value => value.toLowerCase() !== "none", "none requires its reason") })),
   triggers: ReviewTriggersSchema,
+  earlierFindings: z.array(ReviewEarlierFindingSchema).min(1).optional(),
+  groups: z.array(ReviewFindingGroupSchema).min(1).optional(),
   successorRecommendation: z.string().trim().min(1),
   reading: z.strictObject({ kind: z.enum(["baseline", "converging", "discovering", "sustained non-convergence"]),
     rationale: z.string().trim().min(1) }),
 });
 export type ReviewReportInput = z.infer<typeof ReviewReportInputSchema>;
+export const ReviewFixQuestionSchema = z.strictObject({ read: z.enum(["code", "criteria"]), findingId: z.string().min(1) });
+export type ReviewFixQuestion = z.infer<typeof ReviewFixQuestionSchema>;
+export const ReviewFixAnswerSchema = ReviewFixQuestionSchema.extend({ shippedOutcomeChanged: z.boolean(), addsDeferral: z.boolean() });
+export type ReviewFixAnswer = z.infer<typeof ReviewFixAnswerSchema>;
 
 /** A recoverable mismatch between report notes and canonical finding identities. */
 export class ReviewReportInputError extends Error {
@@ -36,7 +57,8 @@ export class ReviewReportInputError extends Error {
   }
 }
 
-function requireExactIdentities(
+/** require that the presentation identifies every member of a set once */
+export function requireExactIdentities(
   field: string, expected: readonly string[], entries: readonly { findingId: string }[], help?: string,
 ): void {
   const counts = new Map<string, number>();

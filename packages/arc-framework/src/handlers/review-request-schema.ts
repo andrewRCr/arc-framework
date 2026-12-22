@@ -21,6 +21,7 @@ import {
   REVIEW_TERMINUS_ACCEPT_REQUEST_SCHEMA_ID,
 } from "../scripts/review-gate/request-command-schemas.js";
 import { REVIEW_CHUNKING_RESOLVE_REQUEST_SCHEMA_ID } from "../scripts/review-gate/core/review-chunking-command-schema.js";
+import { REVIEW_RESOLVE_RESULT_SCHEMA_ID } from "../scripts/review-gate/review-resolve-envelope.js";
 import { createProductionSchemaRegistry } from "../production-schema-registry.js";
 
 /** Validate that exactly one request source or schema discovery was selected. */
@@ -53,7 +54,7 @@ export type ReviewPublicRequestSchemaId =
   | typeof REVIEW_LOCAL_RESUME_REQUEST_SCHEMA_ID
   | typeof REVIEW_TERMINUS_ACCEPT_REQUEST_SCHEMA_ID;
 
-/** Emit one public request root together with only the registry documents its refs require. */
+/** emit one public request schema, with resolve's result schema beside its own */
 export function handleReviewRequestSchema(
   schemaId: ReviewPublicRequestSchemaId,
   source?: string,
@@ -64,10 +65,14 @@ export function handleReviewRequestSchema(
 ): void {
   try {
     reviewDiscoverableCommandInputSchema().parse({ input: source, schema: true });
-    const result = lookupKernelSchema(createProductionSchemaRegistry(), schemaId);
+    const registry = createProductionSchemaRegistry();
+    const result = lookupKernelSchema(registry, schemaId);
     if (result.status === "unknown") throw new Error(`Review request schema unavailable: ${schemaId}`);
     const schema = result.schema;
-    overrides.write(`${JSON.stringify({ rootId: schema.$id, schemas: { [schemaId]: schema } })}\n`);
+    const output = schemaId === REVIEW_RESOLVE_REQUEST_SCHEMA_ID
+      ? lookupKernelSchema(registry, REVIEW_RESOLVE_RESULT_SCHEMA_ID) : undefined;
+    if (output?.status === "unknown") throw new Error(`Review result schema unavailable: ${REVIEW_RESOLVE_RESULT_SCHEMA_ID}`);
+    overrides.write(`${JSON.stringify({ rootId: schema.$id, schemas: { [schemaId]: schema }, resultSchema: output?.schema })}\n`);
   } catch (error) {
     overrides.write(`${JSON.stringify({
       rootId: `urn:arc:schema:${schemaId}`,

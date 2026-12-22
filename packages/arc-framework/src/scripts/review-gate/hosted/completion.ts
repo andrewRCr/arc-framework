@@ -18,6 +18,17 @@ const BaseObservationSchema = PullRequestObservationSchema.extend({
   mergeBase: MergeBaseSchema,
 });
 
+export const RefusedHostedCompletionSchema = z.strictObject({
+  kind: z.literal("refused-completion"),
+  observation: z.union([BaseObservationSchema, PullRequestObservationSchema]),
+  reason: z.enum(["pull-request-head-changed", "merge-base-changed", "base-tip-not-descendant",
+    "pull-request-base-changed", "earlier-coverage-changed"]),
+  detail: z.string().min(1),
+  remedy: z.strictObject({ kind: z.enum(["fresh-read", "local-read-or-accepted-stop"]) }),
+  countsPass: z.literal(true),
+});
+export type RefusedHostedCompletion = z.infer<typeof RefusedHostedCompletionSchema>;
+
 export const HostedCompletionSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("starting-point"),
@@ -25,15 +36,7 @@ export const HostedCompletionSchema = z.discriminatedUnion("kind", [
     startingPoint: z.strictObject({ diffBaseSha: GitObjectIdSchema, headSha: GitObjectIdSchema }),
     countsPass: z.literal(true),
   }),
-  z.strictObject({
-    kind: z.literal("refused-completion"),
-    observation: z.union([BaseObservationSchema, PullRequestObservationSchema]),
-    reason: z.enum(["pull-request-head-changed", "merge-base-changed", "base-tip-not-descendant",
-      "pull-request-base-changed", "earlier-coverage-changed"]),
-    detail: z.string().min(1),
-    remedy: z.strictObject({ kind: z.enum(["fresh-read", "local-read-or-accepted-stop"]) }),
-    countsPass: z.literal(true),
-  }),
+  RefusedHostedCompletionSchema,
 ]);
 
 /** verify the sealed completion's coordinates against the exact admission */

@@ -1,0 +1,460 @@
+/** recover one reply after each of its independent review writes */
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { expect, it, onTestFinished } from "vitest";
+import { SlugSchema } from "../../src/lib/kernel/index.js";
+import { createProductionSchemaRegistry } from "../../src/production-schema-registry.js";
+import { listReviewLaunches } from "../../src/lib/store/kinds/review/launch/access.js";
+import { RespondEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
+import { listAdversarialPasses } from "../../src/scripts/review-gate/runtime/adversarial-record-command.js";
+import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
+import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
+import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
+import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
+import { hostedCheckout, identity as hostedIdentity, requestResult } from "../helpers/hosted-admission-e2e.js";
+import { makeGitExec } from "../helpers/integration.js";
+import { localReviewResult } from "../helpers/in-process-review.js";
+import { approveScenarioFindings, attestRead, installReviewScenarioHost, prepareRead, readResult } from "../helpers/review-closure-e2e.js";
+import { continuation, localPrepareRequest, type ReductionFindingsPayload } from "../helpers/review-protocol.js";
+import { seedProjectIdentity } from "../helpers/store/seed-store.js";
+import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { cleanupTempDir, createTempRepo, git, runArcNoTty, runArcWithStdin } from "./helpers.js";
+
+const slug = "shared-ask";
+const branch = `feat/${slug}`;
+const repository = "owner/repo";
+const identity = SlugSchema.parse("test-user");
+const reviewed = "src/report.ts";
+const interruptedExit = 87;
+const caseLimitMs = 300_000;
+
+async function checkout(standardSources = "delegated-agent") {
+  const cwd = await createTempRepo("arc-shared-ask-");
+  onTestFinished(() => cleanupTempDir(cwd));
+  const runGit = (...args: string[]) => git(cwd, args);
+  const system = join(cwd, ".arc", "system");
+  await mkdir(system, { recursive: true });
+  await mkdir(join(cwd, ".arc", "user"));
+  await writeFile(join(cwd, ".arc", "user", ".npmignore"), "*\n");
+  await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/*\n!.arc/user/.npmignore\n");
+  await writeFile(join(system, "arc-config.yml"), "branch.base: main\nbranch.protection: full\narchive.cadence: manual\n"
+    + `storage.track_design_docs: none\nreview.standard_sources: [${standardSources}]\nreview.standard_max_passes: 4\n`);
+  await writeFile(join(system, "arc-checks.yml"), JSON.stringify({
+    checks: { verification: { command: [process.execPath, "-e", "process.exit(0)"], inputs: ["src/**"], gate: "merge" } },
+  }));
+  const origin = join(cwd, ".git", "fixture-origin.git");
+  const url = `https://github.com/${repository}.git`;
+  await runGit("config", "arc.identity", identity);
+  await runGit("init", "--bare", "--initial-branch=main", origin);
+  await runGit("remote", "add", "origin", url);
+  await runGit("config", `url.${origin}.insteadOf`, url);
+  await runGit("add", ".");
+  await runGit("commit", "-m", "Configure review and checks");
+  await runGit("push", "origin", "main");
+  const diffBaseSha = await runGit("rev-parse", "origin/main");
+  await runGit("switch", "-c", branch);
+  await seedProjectIdentity(cwd, identity);
+  const { meta } = await seedWorkUnit(cwd, slug, { identity, branch, bind: cwd, meta: {
+    owner: identity, branch, design: [`spec-${slug}.md`], taskList: `tasks-${slug}.md`,
+    workClass: "Light", priority: "P2", lastCompleted: "verification", nextAction: "verification complete",
+  }, taskList: "# Tasks\n\n## Success Criteria\n\n- [x] Keep the report stable.\n",
+  records: [{ kind: "work-item/spec", content: "# Report\n\nThe report stays stable.\n" }] });
+  await mkdir(join(cwd, "src"));
+  await writeFile(join(cwd, reviewed), "export const report = true;\n");
+  await runGit("add", reviewed);
+  await runGit("commit", "-m", "Implement the report");
+  const headSha = await runGit("rev-parse", "HEAD");
+  const host = await installReviewScenarioHost({ directory: join(cwd, ".git", "scenario-host"), origin, branch, repository, pull: 42 });
+  const cli = (args: string[], request?: unknown, env?: NodeJS.ProcessEnv) => {
+    const argv = ["--skip-projection", ...args];
+    const options = { env: { ...host.env, ...env } };
+    return request === undefined ? runArcNoTty(argv, cwd, options) : runArcWithStdin(argv, cwd, JSON.stringify(request), options);
+  };
+  const review = (args: string[], request: unknown, env?: NodeJS.ProcessEnv) => cli(["review", ...args, "-"], request, env);
+  const owner = meta.reference.owner;
+  const { family, store } = createReviewCompositionContext({ cwd, exec: makeGitExec(cwd), workItem: owner });
+  if (family.mode !== "stored") throw new Error("Expected native review state");
+  return { cwd, git: runGit, cli, review, owner, store, ports: family.ports, diffBaseSha, headSha };
+}
+
+type Fixture = Awaited<ReturnType<typeof checkout>>;
+type Read = "criteria" | "code";
+const finding = { findingId: "report:F1", severity: "minor" as const, locus: `${reviewed}:1`, evidenceUrlOrId: "review:report:F1" };
+
+function readerBarrier() {
+  let release!: () => void;
+  const promise = new Promise<void>(resolve => { release = resolve; });
+  return { promise, release };
+}
+
+async function codeAndCriteria(f: Fixture, first: Read, codeFinding = finding) {
+  const sizing = readResult(await f.review(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
+    target: { kind: "change-set", baseRef: "main", diffBaseSha: f.diffBaseSha, headSha: f.headSha } }), 0);
+  const request = localPrepareRequest();
+  const prepared = await prepareRead(f.review, { ...request, routingFacts: { ...request.routingFacts, reviewRisk: "sensitive" },
+    launch: { schemaVersion: 1, sizing, purpose: "follow-up",
+      marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: reviewed, deviation: null }] } }, "complete");
+  const launch = (await listReviewLaunches(f.store, f.owner)).at(-1)?.value;
+  expect(launch).toMatchObject({ criteriaRead: { diffBaseSha: f.diffBaseSha }, codeRead: { kind: "local" } });
+  if (launch === undefined) throw new Error("Expected the launch to name both reads");
+  const started = { code: readerBarrier(), criteria: readerBarrier() };
+  const finish = { code: readerBarrier(), criteria: readerBarrier() };
+  const arrived: Read[] = [];
+  async function run<T>(read: Read, result: () => Promise<T>): Promise<T> {
+    started[read].release();
+    await Promise.all([started.code.promise, started.criteria.promise]);
+    await finish[read].promise;
+    const output = await result();
+    arrived.push(read);
+    return output;
+  }
+  const { rubric, pass, report } = adversarialPassFixture("criteria");
+  const dispositions = first === "criteria" ? [] : [{ findingId: "coverage:F1", action: "fix", account: "Exercise the missing condition." }];
+  const code = run("code", () => attestRead(f.review, prepared, "code-findings", [codeFinding]));
+  const criteria = run("criteria", () => Promise.resolve({
+    launchId: launch.id, dispositions, record: { rubric, pass, report, stopReason: null },
+  }));
+  await Promise.all([started.code.promise, started.criteria.promise]);
+  expect(arrived).toEqual([]);
+  finish[first].release();
+  await (first === "code" ? code : criteria);
+  expect(arrived).toEqual([first]);
+  finish[first === "code" ? "criteria" : "code"].release();
+  const [, criteriaProposal] = await Promise.all([code, criteria]);
+  const reduced = readResult(await f.review(["reduce"], { schemaVersion: 1, ...continuation(prepared) }), 0) as {
+    payload: ReductionFindingsPayload;
+  };
+  const { responseSource: source } = reduced.payload;
+  return { criteria: criteriaProposal, source };
+}
+
+async function interruptedWrite(cwd: string, recordKind: string): Promise<NodeJS.ProcessEnv> {
+  const preload = join(cwd, ".git", "interrupt-approval.cjs");
+  await writeFile(preload, `
+const { registerHooks } = require("node:module");
+const target = "function createRefBackend(ports) {";
+function afterWrite(store, kind) {
+  const write = store.write.bind(store);
+  store.write = async input => {
+    const result = await write(input);
+    if (input.reference.kind === kind && result.status === "ok") {
+      process.exitCode = ${interruptedExit};
+      throw new Error("Interrupted after " + kind);
+    }
+    return result;
+  };
+  return store;
+}
+registerHooks({
+  load(url, context, next) {
+    const loaded = next(url, context);
+    if (!url.endsWith("/dist/cli.js")) return loaded;
+    const source = Buffer.from(loaded.source).toString("utf8");
+    if (source.split(target).length !== 2) throw new Error("Cannot interrupt the ref backend");
+    const kind = process.env.ARC_TEST_INTERRUPT_REVIEW_WRITE;
+    return { ...loaded, source: source.replace(target, () =>
+      "function createRefBackend(ports) { return (" + afterWrite.toString()
+        + ")(createObservedRefBackend(ports), " + JSON.stringify(kind) + "); }\\nfunction createObservedRefBackend(ports) {") };
+  },
+});
+`);
+  return { NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require=${JSON.stringify(preload)}`,
+    ARC_TEST_INTERRUPT_REVIEW_WRITE: recordKind };
+}
+
+function jointProposal(source: ReductionFindingsPayload["responseSource"],
+  criteria: Awaited<ReturnType<typeof codeAndCriteria>>["criteria"], grade: "minor" | "major" = "minor") {
+  const findings = [{ findingId: finding.findingId, sourceVerification: "verified", verifiedSeverity: grade,
+    disposition: "fix", title: "Correct the report", issue: "The default is wrong.",
+    rationale: "The source confirms the wrong default.", recommendation: "Correct the default.",
+    verificationRefs: [finding.locus], openQuestions: [] }];
+  return { schemaVersion: 1, source, criteria, proposal: { severityGatingPolicy: { minorGating: "record-only" }, findings },
+    report: { tags: [{ findingId: finding.findingId, tag: "local-correction" }],
+      fails: [{ findingId: finding.findingId, fails: "Correctness and failure behavior" }],
+      triggers: [{ findingId: finding.findingId, class: "normal-use" }],
+      successorRecommendation: "Read the repaired behavior.", reading: { kind: "baseline", rationale: "The first look finished." } },
+  };
+}
+
+it.each(["criteria", "code"] as const)("recovers one joint reply when the %s read returns first", async first => {
+  const f = await checkout();
+  const { criteria, source } = await codeAndCriteria(f, first);
+  const request = jointProposal(source, criteria);
+  const onlyCode = await f.review(["respond"], { ...request, criteria: undefined });
+  expect(readResult(onlyCode, 1)).toMatchObject({ error: { message: expect.stringContaining(criteria.launchId) } });
+  const firstCall = RespondEnvelopeSchema.parse(readResult(await f.review(["respond"], request), 0));
+  if (firstCall.state !== "awaiting-approval" || firstCall.payload.ask === undefined) throw new Error("Expected a single ask");
+  expect(firstCall.payload.dispositionReportText).toContain(`**Criteria read** · ${criteria.dispositions.length}`);
+  expect(firstCall.payload.dispositionReportText).toContain("1 minor");
+  const { reference, revision, groups } = firstCall.payload.ask;
+  const policyRequest = await responsePolicyRequest(f.cwd, source);
+  const approved = { ...request, reply: { action: "approve", reference, revision, groupIds: groups.map(group => group.groupId),
+    approval: { approvedBy: identity, approvedAt: "2026-11-01T18:00:00Z" }, policyRequest } };
+  const criteriaRecords = () => listAdversarialPasses(f.store, f.owner, "criteria");
+  for (const kind of ["review/adversarial-pass", "review/evidence"]) {
+    const stopped = await f.review(["respond"], approved, await interruptedWrite(f.cwd, kind));
+    expect(stopped.exitCode, stopped.stdout + stopped.stderr).not.toBe(0);
+    expect(stopped.stdout + stopped.stderr).toContain(`Interrupted after ${kind}`);
+    expect(await criteriaRecords()).toHaveLength(1);
+    expect(await f.git("rev-parse", "HEAD")).toBe(f.headSha);
+  }
+  const release = RespondEnvelopeSchema.parse(readResult(await f.review(["respond"], approved), 0));
+  if (release.state !== "ready-to-fix" || release.payload.dispositions === undefined) throw new Error("Expected a single fix release");
+  expect(release.payload.criteriaRecord?.key.number).toBe(1);
+  expect(release.payload.criteriaFixFindingIds ?? []).toEqual(criteria.dispositions.map(row => row.findingId));
+  const resumed = RespondEnvelopeSchema.parse(readResult(await f.review(["respond"], approved), 0));
+  expect(resumed).toEqual(release);
+  expect(await criteriaRecords()).toHaveLength(1);
+  expect(await f.ports.evidence.list()).toMatchObject({ status: "complete", records: [expect.objectContaining({
+    value: expect.objectContaining({ dispositionSet: release.payload.dispositions.dispositionSet }),
+  })] });
+  await writeFile(join(f.cwd, reviewed), "export const report = false;\n");
+  if (release.payload.criteriaFixFindingIds !== undefined) {
+    await writeFile(join(f.cwd, "src", "report-check.ts"),
+      "import assert from 'node:assert/strict';\nimport { report } from './report.js';\nassert.equal(report, false);\n");
+  }
+  await f.git("add", "src");
+  await f.git("commit", "-m", "Apply the approved repair round");
+  const checkResult = readResult(await f.cli(["check", "new-head", "--from", f.headSha, "--json"]), 0);
+  expect(readResult(await f.review(["respond"], { schemaVersion: 1, source, policyRequest,
+    dispositions: release.payload.dispositions, verifiedFix: { checkResult } }), 0)).toMatchObject({ state: "singleton-advanced" });
+  if (release.payload.criteriaFixFindingIds !== undefined) {
+    const pass = release.payload.criteriaRecord?.key.number;
+    const headSha = await f.git("rev-parse", "HEAD");
+    const sizing = readResult(await f.review(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
+      target: { kind: "change-set", baseRef: "main", diffBaseSha: f.diffBaseSha, headSha } }), 0);
+    const criteriaFixWitness = { pass, findingIds: release.payload.criteriaFixFindingIds };
+    expect(readResult(await f.review(["launch"], { schemaVersion: 1, sizing, purpose: "follow-up",
+      marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/report-check.ts", deviation: null }],
+      criteriaFixesOf: pass, criteriaFixWitness }), 0)).toMatchObject({ state: "recorded", payload: { launch: {
+      binding: { singleton: { headSha } }, criteriaFixWitness, criteriaRead: { fixesOf: pass },
+    } } });
+  }
+  expect(await f.git("rev-list", "--count", `${f.headSha}..HEAD`)).toBe("1");
+}, caseLimitMs);
+
+it("shows the criteria a mixed stop waives and records the same criteria after resume", async () => {
+  const f = await checkout();
+  const { criteria, source } = await codeAndCriteria(f, "code");
+  const request = jointProposal(source, criteria, "major");
+  const refused = readResult(await f.review(["respond"], { schemaVersion: 1, source: { kind: "criteria", ...criteria } }), 1);
+  expect(refused).toMatchObject({ error: { message: expect.stringContaining("also has findings") } });
+  const first = readResult(await f.review(["respond"], request), 0);
+  const launch = (await listReviewLaunches(f.store, f.owner)).at(-1)?.value;
+  if (launch === undefined || !("criteria" in launch)) throw new Error("Expected criteria at the review launch");
+  const unconfirmed = launch.criteria.map(({ locus, headingPath, ordinal, digest }) => ({ locus, headingPath, ordinal, digest }));
+  expect(unconfirmed).toHaveLength(1);
+  expect(first).toMatchObject({ state: "awaiting-approval", payload: {
+    stopPreview: { offer: { pair: { headSha: f.headSha, diffBaseSha: f.diffBaseSha } },
+      criteriaFixFindingIds: ["coverage:F1"] }, stopUnconfirmedCriteria: unconfirmed,
+    dispositionReportText: expect.stringContaining("Criteria left unconfirmed: Success Criteria &gt; 1"),
+  } });
+  const { reference, revision, groups } = first.payload.ask;
+  const policyRequest = await responsePolicyRequest(f.cwd, source);
+  const reply = { ...request, reply: { action: "approve", reference, revision,
+    groupIds: groups.map((group: { groupId: string }) => group.groupId),
+    approval: { approvedBy: identity, approvedAt: "2026-11-01T18:00:00Z" }, policyRequest } };
+  const interrupted = await f.review(["respond"], reply, await interruptedWrite(f.cwd, "review/adversarial-pass"));
+  expect(interrupted.exitCode).not.toBe(0);
+  expect(interrupted.stdout + interrupted.stderr).toContain("Interrupted after review/adversarial-pass");
+  expect(await listAdversarialPasses(f.store, f.owner, "criteria")).toHaveLength(1);
+  const approved = readResult(await f.review(["respond"], reply), 0);
+  expect(approved).toMatchObject({ state: "ready-to-fix", payload: { stopOffer: { state: "offered", payload: { offer: {
+    pair: first.payload.stopPreview.offer.pair,
+    fixes: [{ kind: "code", findingIds: [finding.findingId] }, { kind: "criteria", pass: 1, findingIds: ["coverage:F1"] }],
+  } } } } });
+  const accepted = readResult(await f.review(["stop"], { schemaVersion: 1, action: "accept", ...approved.payload.stopOffer.payload,
+    judgment: { mode: "owner-accepted", covers: "The code and criteria fix reads.", reason: "Accept both readings as unconfirmed." } }), 0);
+  expect(accepted).toMatchObject({ state: "owner-accepted", payload: { acceptedRisk: {
+    unconfirmedCriteria: first.payload.stopUnconfirmedCriteria,
+    fixes: approved.payload.stopOffer.payload.offer.fixes,
+  } } });
+  expect(await listAdversarialPasses(f.store, f.owner, "criteria")).toHaveLength(1);
+}, caseLimitMs);
+
+async function criteriaOnlyLook(f: Fixture, code: "clean" | "skipped") {
+  const sizing = readResult(await f.review(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
+    target: { kind: "change-set", baseRef: "main", diffBaseSha: f.diffBaseSha, headSha: f.headSha } }), 0);
+  const launch = { schemaVersion: 1, sizing, purpose: "follow-up",
+    marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: reviewed, deviation: null }] };
+  let prepared: Awaited<ReturnType<typeof prepareRead>> | undefined;
+  if (code === "clean") {
+    const local = localPrepareRequest();
+    prepared = await prepareRead(f.review, { ...local, routingFacts: { ...local.routingFacts, reviewRisk: "sensitive" },
+      launch }, "complete");
+  } else {
+    expect(readResult(await f.review(["launch"], launch), 0)).toMatchObject({ state: "recorded" });
+  }
+  const launched = (await listReviewLaunches(f.store, f.owner)).at(-1)?.value;
+  if (launched === undefined || !("criteriaRead" in launched)) throw new Error("Expected an admitted criteria read");
+  const { rubric, pass, report } = adversarialPassFixture("criteria");
+  const request = {
+    schemaVersion: 1, source: { kind: "criteria", launchId: launched.id,
+      dispositions: [{ findingId: "coverage:F1", action: "fix", account: "Exercise the missing condition." }],
+      record: { rubric, pass, report, stopReason: null } },
+    groups: [{ groupId: "coverage", read: "criteria", title: "Coverage", findingIds: ["coverage:F1"] }],
+  };
+  if (prepared !== undefined) {
+    const refused = readResult(await f.review(["respond"], request), 1);
+    expect(refused).toMatchObject({ error: { message: expect.stringContaining("is still pending") } });
+    await attestRead(f.review, prepared, "clean-code-sibling");
+  }
+  return request;
+}
+
+it.each(["clean", "skipped"] as const)("uses the criteria read as the ask source with a %s code sibling", async code => {
+  const f = await checkout(code === "clean" ? "delegated-agent" : "");
+  const request = await criteriaOnlyLook(f, code);
+  const publicSchema = await f.cli(["review", "respond", "--schema"]);
+  expect(publicSchema.exitCode, publicSchema.stdout + publicSchema.stderr).toBe(0);
+  const ask = readResult(await f.review(["respond"], request), 0);
+  expect(ask).toMatchObject({ state: "awaiting-approval", nextAction: "obtain-approval", payload: {
+    criteria: { launchId: request.source.launchId, dispositions: request.source.dispositions },
+    ask: { groups: [{ groupId: "coverage", read: "criteria", readId: request.source.launchId,
+      findings: [{ findingId: "coverage:F1", label: "coverage:F1" }] }] },
+    dispositionReportText: expect.stringContaining("**Criteria read** · 1 finding"),
+    criteriaFixRead: { criteria: "bounded", code: code === "clean" ? { kind: "local", source: "delegated-agent" } : null },
+    passBudget: { completePasses: code === "clean" ? 1 : 0, ceiling: 4 },
+  } });
+  expect(ask.payload.dispositionReportText).toContain(code === "clean" ? "**Code read** · 0 findings" : "**Code read** · skipped");
+  expect(ask.payload.dispositionReportText).toContain("Next look:");
+  const { reference, revision } = ask.payload.ask;
+  const change = { read: "criteria", findingId: "coverage:F1", disposition: "fix", account: "Add the direct coverage check." };
+  const edit = readResult(await f.review(["respond"], { ...request, reply: { action: "revise", reference, revision, change } }), 0);
+  expect(edit.payload.ask).toMatchObject({ reference, edits: [change] });
+  expect(edit.payload.ask.revision).not.toBe(revision);
+  const edited = { ...request, edits: edit.payload.ask.edits };
+  const reply = { action: "approve", reference, revision, groupIds: ["coverage"],
+    approval: { approvedBy: identity, approvedAt: "2026-11-01T18:00:00Z" } };
+  const stale = readResult(await f.review(["respond"], { ...edited, reply }), 1);
+  expect(stale).toMatchObject({ error: { message: expect.stringContaining(revision) },
+    remedy: { argv: ["arc", "review", "respond", "-"], stdin: edited } });
+  expect(await listAdversarialPasses(f.store, f.owner, "criteria")).toHaveLength(0);
+  const reissued = readResult(await f.cli(stale.remedy.argv.slice(1), stale.remedy.stdin), 0);
+  expect(reissued).toEqual(edit);
+  const approved = { ...edited, reply: { ...reply, revision: reissued.payload.ask.revision } };
+  const interrupted = await f.review(["respond"], approved, await interruptedWrite(f.cwd, "review/adversarial-pass"));
+  expect(interrupted.exitCode).not.toBe(0);
+  expect(interrupted.stdout + interrupted.stderr).toContain("Interrupted after review/adversarial-pass");
+  const records = await listAdversarialPasses(f.store, f.owner, "criteria");
+  expect(records).toMatchObject([{ pass: { launchId: request.source.launchId, dispositions: [
+    { findingId: "coverage:F1", action: "fix", account: change.account },
+  ] } }]);
+  const release = readResult(await f.review(["respond"], approved), 0);
+  expect(release).toMatchObject({ state: "ready-to-fix", nextAction: "apply-fix", payload: {
+    criteriaRecord: { key: records[0]?.key, version: records[0]?.version }, criteriaFixFindingIds: ["coverage:F1"],
+  } });
+  expect(readResult(await f.review(["respond"], approved), 0)).toEqual(release);
+  expect(await listAdversarialPasses(f.store, f.owner, "criteria")).toEqual(records);
+  expect(await f.ports.evidence.list()).toMatchObject({ status: "complete", records: [] });
+}, caseLimitMs);
+
+it("offers the ceiling choice and an exact stop when the criteria fix needs a complete hosted read", async () => {
+  const f = await hostedCheckout(undefined, 1, "singleton");
+  const requested = requestResult(await f.request({ launch: await f.launchInput() }));
+  await f.deliverReceipt({});
+  expect(readResult(await f.awaitReview(requested.action), 0)).toMatchObject({ state: "clean" });
+  const launch = (await f.launches()).at(-1)?.value;
+  if (launch === undefined || !("criteria" in launch)) throw new Error("Expected the joined criteria launch");
+  const { rubric, pass, report } = adversarialPassFixture("criteria");
+  const request = { schemaVersion: 1, source: { kind: "criteria", launchId: launch.id,
+    dispositions: [{ findingId: "coverage:F1", action: "fix", account: "Exercise the missing condition." }],
+    record: { rubric, pass, report, stopReason: null } } };
+  const ask = readResult(await f.respond(request), 0);
+  expect(ask).toMatchObject({ state: "awaiting-approval", payload: {
+    passBudget: { completePasses: 1, ceiling: 1 },
+    criteriaFixRead: { criteria: "bounded", code: { kind: "hosted", sources: ["codex-pr"], coverage: "complete" } },
+    laneOffer: { critical: 0, major: 0, acceptedStop: true,
+      completePass: { sources: ["codex-pr"], ceilingOverrideRequired: true } },
+    stopPreview: { offer: { pair: { headSha: f.headSha, diffBaseSha: f.mergeBase } }, criteriaFixFindingIds: ["coverage:F1"] },
+  } });
+  const { reference, revision } = ask.payload.ask;
+  const approved = readResult(await f.respond({ ...request, reply: { action: "approve", reference, revision, groupIds: ["criteria"],
+    approval: { approvedBy: hostedIdentity, approvedAt: "2026-11-01T18:00:00Z" },
+    postPublicationFixAnswers: [{ read: "criteria", findingId: "coverage:F1", shippedOutcomeChanged: false, addsDeferral: false }],
+  } }), 0);
+  expect(approved).toMatchObject({ state: "ready-to-fix", payload: { stopOffer: { payload: { offer: {
+    pair: ask.payload.stopPreview.offer.pair, fixes: [{ kind: "criteria", pass: 1, findingIds: ["coverage:F1"] }],
+  } } } } });
+  expect(readResult(await f.stop({ schemaVersion: 1, action: "accept", ...approved.payload.stopOffer.payload,
+    judgment: { mode: "owner-accepted", covers: "The criteria and code reads after the fix.", reason: "Accept the unconfirmed criterion.",
+      postPublicationFixes: [{ fixId: "coverage:F1", shippedOutcomeChanged: false, addsDeferral: false }] } }), 0))
+    .toMatchObject({ state: "owner-accepted", payload: { acceptedRisk: {
+      unconfirmedCriteria: ask.payload.stopUnconfirmedCriteria,
+    } } });
+}, caseLimitMs);
+
+async function pendingRepairRead(f: Fixture) {
+  const request = localPrepareRequest();
+  const prepare = async (headSha: string, coverage: "complete" | "incremental") => {
+    const sizing = readResult(await f.review(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
+      target: { kind: "change-set", baseRef: "main", diffBaseSha: f.diffBaseSha, headSha } }), 0);
+    let prepareRequest: unknown;
+    const prepared = await prepareRead((args, input) => {
+      prepareRequest = input;
+      return f.review(args, input);
+    }, { ...request, routingFacts: { ...request.routingFacts, reviewRisk: "sensitive" },
+      launch: { schemaVersion: 1, sizing, purpose: "follow-up", criteriaReaderUnavailable: true,
+        marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: reviewed, deviation: null }] } }, coverage);
+    return { prepared, prepareRequest };
+  };
+  const { prepared: original } = await prepare(f.headSha, "complete");
+  await attestRead(f.review, original, "initial-findings", [finding]);
+  const approved = await approveScenarioFindings(f, original, identity, [{
+    findingId: finding.findingId, verificationRefs: [finding.locus], verifiedSeverity: "minor", disposition: "fix",
+  }]);
+  await writeFile(join(f.cwd, reviewed), "export const report = false;\n");
+  await f.git("add", reviewed);
+  await f.git("commit", "-m", "Apply the repair");
+  const checkResult = readResult(await f.cli(["check", "new-head", "--from", f.headSha, "--json"]), 0);
+  expect(readResult(await f.review(["respond"], { ...approved.request, verifiedFix: { checkResult } }), 0))
+    .toMatchObject({ state: "singleton-advanced" });
+  return prepare(await f.git("rev-parse", "HEAD"), "incremental");
+}
+
+it.each(["accept", "rerun"] as const)("can %s an exact separation failure in the fix read after reopening the ask", async action => {
+  const f = await checkout();
+  const { prepared, prepareRequest } = await pendingRepairRead(f);
+  const independent = localReviewResult(prepared, "independent-repair-check", []);
+  const refusal = { ...localReviewResult(prepared, "exposed-repair-check", [],
+    evaluatorDisclosure({ given: [{ kind: "author-conclusions", note: "The repair covers the branch." }] })), ...continuation(prepared) };
+  const stopped = readResult(await f.review(["local", "attest"], refusal), 0);
+  expect(stopped).toMatchObject({ state: "separation-failure", nextAction: "accept-or-rerun" });
+  const pendingLocalAttestation = { ...refusal, schemaVersion: 1 };
+  const request = { schemaVersion: 1, pendingLocalAttestation };
+  const publicSchema = await f.cli(["review", "respond", "--schema"]);
+  expect(publicSchema.exitCode, publicSchema.stdout + publicSchema.stderr).toBe(0);
+  expect(publicSchema.stdout.includes('"pendingLocalAttestation"'), "expected the separation request in the public schema").toBe(true);
+  const registry = createProductionSchemaRegistry();
+  const publicResult = registry.get("review-respond-envelope");
+  if (publicResult === undefined) throw new Error("Expected the registered Respond envelope");
+  if (action === "rerun") {
+    const ordinary = await f.review(["respond"], { schemaVersion: 1,
+      pendingLocalAttestation: { ...independent, ...continuation(prepared) } });
+    expect(readResult(ordinary, 1)).toMatchObject({ error: { message: expect.stringContaining("can be attested") } });
+    expect(await f.ports.outcomes.read(prepared.operationId)).toBeNull();
+  }
+  const first = readResult(await f.review(["respond"], request), 0);
+  expect(first).toMatchObject({ state: "separation-failure", nextAction: "accept-or-rerun",
+    payload: { stop: stopped, dispositionReportText: expect.stringContaining(stopped.payload.disclosureLine) } });
+  expect(publicResult.parse(first)).toEqual(first);
+  const resumed = readResult(await f.review(["respond"], request), 0);
+  expect(resumed).toEqual(first);
+  const { reference, revision } = resumed.payload.ask;
+  const reply = { action, reference, revision, ...(action === "accept" ? {
+    acceptedBy: identity, acceptedAt: "2026-11-01T18:00:00Z",
+  } : { prepareRequest }) };
+  const result = readResult(await f.review(["respond"], { ...request, separationReply: reply }), 0);
+  expect(publicResult.parse(result)).toEqual(result);
+  if (action === "accept") {
+    expect(result).toMatchObject({ state: "local-result-accepted", nextAction: "reduce" });
+  } else {
+    expect(result).toMatchObject({ state: "rerun-local-review", nextAction: "prepare-local-review" });
+    expect(readResult(await f.review(["local", "prepare"], result.payload.prepareInput), 0))
+      .toMatchObject({ state: "ready", nextAction: "launch-review", payload: { operationId: prepared.operationId } });
+    expect(readResult(await f.review(["local", "attest"], { ...independent, ...continuation(prepared) }), 0))
+      .toMatchObject({ state: "attested-current", nextAction: "reduce" });
+  }
+  expect(readResult(await f.review(["reduce"], { schemaVersion: 1, ...continuation(prepared) }), 0))
+    .toMatchObject({ state: "advisory-complete" });
+}, caseLimitMs);

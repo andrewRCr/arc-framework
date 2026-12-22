@@ -6,7 +6,31 @@ import { ReviewClosureSchema, ReviewComparisonSchema } from "./review-closure-sc
 
 import { ReviewPassBudgetSchema } from "./core/review-pass.js";
 import { GitObjectIdSchema } from "./core/gate-contract-v2-schema.js";
+import { StandardReviewObligationProjectionSchema } from "./policy/standard-review-projection-schema.js";
 import { SpineRemedySchema } from "../integration/spine-refusal.js";
+
+export const REVIEW_RESOLVE_RESULT_SCHEMA_ID = "review-resolve-envelope";
+
+const StandardReviewTermsSchema = StandardReviewObligationProjectionSchema.unwrap()
+  .pick({ obligation: true, count: true, retrigger: true });
+const ReviewTermsSchema = z.strictObject({
+  sources: z.array(z.string()).readonly(),
+  standardReview: StandardReviewTermsSchema,
+  reads: z.strictObject({ criteria: z.boolean(), code: z.boolean() })
+    .describe("Reads called for by the terms, subject to reader availability and the current route"),
+  afterApprovedFix: z.strictObject({ read: z.literal("fresh"), source: z.literal("read-source-rule") }),
+});
+
+/** project the configured terms using the vehicle and Class already bound by resolve */
+export function projectReviewTerms(sources: readonly string[], standardReview: z.infer<typeof StandardReviewTermsSchema>,
+  criteria: boolean): z.infer<typeof ReviewTermsSchema> {
+  const { obligation, count, retrigger } = standardReview;
+  return {
+    sources, standardReview: { obligation, count, retrigger },
+    reads: { criteria, code: sources.length > 0 && obligation !== "exempt" },
+    afterApprovedFix: { read: "fresh", source: "read-source-rule" },
+  };
+}
 
 const ErrandActResultShape = {
   schemaVersion: z.literal(1), mode: z.literal("review-resolve"),
@@ -15,11 +39,14 @@ const ErrandActResultShape = {
   headSha: GitObjectIdSchema,
   baseTipSha: GitObjectIdSchema,
   closure: ReviewClosureSchema.extend({ comparison: ReviewComparisonSchema }),
+  reviewTerms: ReviewTermsSchema,
 };
 
 const [staleTarget, ownerAccepted, noOp, invalidOverride, approvalRequired, chunkPending, passComplete,
   findings, coverageRequired, blocked, unavailable, awaitingChangeRequest, ready] = ReviewResolveEnvelopeSchema.options;
-const CommandPolicyShape = { closure: ReviewClosureSchema.optional(), passBudget: ReviewPassBudgetSchema.optional() };
+const CommandPolicyShape = {
+  closure: ReviewClosureSchema.optional(), passBudget: ReviewPassBudgetSchema.optional(), reviewTerms: ReviewTermsSchema.optional(),
+};
 
 export const ReviewResolveCommandEnvelopeSchema = z.union([
   z.strictObject({
@@ -52,7 +79,7 @@ export const ReviewResolveCommandEnvelopeSchema = z.union([
   ready.extend({ ...CommandPolicyShape, payload: ready.shape.payload.omit({ maxPasses: true }) }),
   z.strictObject({
     schemaVersion: z.literal(1), mode: z.literal("review-resolve"),
-    diagnostics: z.array(ReviewCommandDiagnosticSchema), closure: ReviewClosureSchema,
+    diagnostics: z.array(ReviewCommandDiagnosticSchema), closure: ReviewClosureSchema, reviewTerms: ReviewTermsSchema.optional(),
     state: z.literal("closure-open"), nextAction: z.literal("finish-review"),
     payload: z.strictObject({ lane: z.literal("standard"), consumedPass: z.literal(false) }),
   }),

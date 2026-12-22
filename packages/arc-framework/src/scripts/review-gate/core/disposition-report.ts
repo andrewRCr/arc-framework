@@ -7,7 +7,7 @@ import {
   NormalizedReviewFindingsSchema,
   type NormalizedReviewFinding,
 } from "./finding-records.js";
-import type { ReviewTriggers } from "./review-report-inputs.js";
+import type { ReviewFindingGroup, ReviewTriggers } from "./review-report-inputs.js";
 
 function displaySeverity(severity: "critical" | "major" | "minor", nit: true | undefined): string {
   const symbol = { critical: "🔴", major: "🟠", minor: "🟡" }[severity];
@@ -171,6 +171,7 @@ interface DispositionReportInput {
   producerFindings: readonly NormalizedReviewFinding[];
   header?: ReportHeader;
   decisions?: readonly string[];
+  groups?: readonly ReviewFindingGroup[];
   includeDecisions?: boolean;
   trend?: ReportTrend;
   /** The one approval question, naming what approving the set releases. */
@@ -185,7 +186,7 @@ interface DispositionReportInput {
  * label each finding by the number its reviewer gave it, which ends the finding's identity. when any finding lacks one,
  * or two share one, the whole set takes the reviewer's order instead, so a label never means two things in one report.
  */
-function findingLabels(findings: readonly NormalizedReviewFinding[]): Map<string, string> {
+export function findingLabels(findings: readonly NormalizedReviewFinding[]): Map<string, string> {
   const own = findings.map(({ findingId }) => /(?:^|[^A-Za-z0-9])(F[1-9][0-9]*)$/u.exec(findingId)?.[1]);
   const numbered = own.every(label => label !== undefined) && new Set(own).size === own.length;
   return new Map(findings.map(({ findingId, sourceOrdinal }, index) =>
@@ -238,13 +239,23 @@ export function renderDispositionReport(input: DispositionReportInput): string {
     ...(input.includeDecisions === false ? [] : renderDecisions(entries, input.decisions)),
     ...(input.closer === undefined ? [] : [escapeReviewFindingDisplayText(input.closer)]),
   ];
+  const findings = input.groups === undefined ? renderFindingRows(entries, withTrigger) : input.groups.flatMap(group => [
+    `## Group ${group.groupId} — ${escapeReviewFindingDisplayText(group.title)}`,
+    ...renderFindingRows(entries.filter(entry => group.findingIds.includes(entry.item.findingId)), withTrigger),
+  ]);
   return [
     ...(input.header === undefined ? [] : [renderHeader(input.header)]),
+    ...findings,
+    ...(tail.length === 0 ? [] : ["---", ...tail]),
+  ].join("\n\n");
+}
+
+function renderFindingRows(entries: readonly ReportEntry[], withTrigger: boolean): string[] {
+  return [
     ...(entries.length < 2 ? [] : [[...(withTrigger ? TRIGGER_TABLE_HEAD : TABLE_HEAD),
       ...entries.map(entry => renderRow(entry, withTrigger))].join("\n")]),
     entries.map(renderSection).join("\n\n---\n\n"),
-    ...(tail.length === 0 ? [] : ["---", ...tail]),
-  ].join("\n\n");
+  ];
 }
 
 /**

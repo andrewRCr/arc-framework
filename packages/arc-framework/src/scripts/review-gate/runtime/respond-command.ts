@@ -4,6 +4,15 @@ import { createReviewTarget } from "../core/gate-contract-v2.js";
 import { requireResponseErrand, staleErrandResponseEnvelope } from "./respond-errand-context.js";
 import { requireNativeReviewDecisionReferences, withoutReviewDecisionReferences } from "../policy/review-grant-references.js";
 import { ReviewFixTagsSchema, ReviewReportInputSchema } from "../core/review-report-inputs.js";
+import { CriteriaResponseProposalSchema, type CriteriaResponseProposal, type EarlierCodePass,
+  type ReviewAdversarialRecordEnvelope } from "../core/adversarial-record-schema.js";
+import type { ReviewProposalClosure } from "../review-closure-schema.js";
+import { requireCompleteReviewReply, requireCurrentReviewAsk, ReviewAskApprovalReplySchema, ReviewAskEditSchema,
+  ReviewAskReplyError, ReviewAskRevisionReplySchema, requirePostPublicationFixAnswers,
+  reviewResponseAsk, reviewResponseGroups } from "../core/review-response-ask.js";
+import { approveDispositionState } from "../core/dispositions.js";
+import { bindResponseStopPreview } from "./response-look-facts.js";
+import { applyReviewAskEdits } from "./response-ask-edit.js";
 import {
   approvalPolicyBindingMismatches,
   type ApprovalPolicyBinding,
@@ -12,7 +21,12 @@ import {
   readApprovedResponseReport,
   readResponsePassAssessment,
   readProposedResponseReport,
+  readProposalCriteria,
+  requireConcludedProposalCriteria,
+  verifyEarlierFindingReferences,
   type ResponseApprovalRelease,
+  type ResponseHostedFacts,
+  type ResponseStopFacts,
 } from "./response-report.js";
 
 import { z } from "zod";
@@ -157,10 +171,23 @@ const RespondSupersessionSchema = z.strictObject({
   ), { message: "expected fix paths must be unique" }),
 });
 
+const RespondConditionalNextPassAuthorizationSchema = z.strictObject({
+  authorizedBy: z.string().trim().min(1),
+  exhaustedPassCount: z.number().int().nonnegative(),
+  nextPass: z.number().int().positive(),
+});
+const ApproveReviewReplySchema = ReviewAskApprovalReplySchema.extend({
+  policyRequest: StandardReviewPolicyCommandRequestSchema,
+  conditionalNextPassAuthorization: RespondConditionalNextPassAuthorizationSchema.optional(),
+});
+
 const RespondProposalRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
   report: ReviewReportInputSchema,
   source: ReviewResponseSettlementSourceSchema,
+  criteria: CriteriaResponseProposalSchema.optional(),
+  edits: z.array(ReviewAskEditSchema).min(1).optional(),
+  reply: z.discriminatedUnion("action", [ReviewAskRevisionReplySchema, ApproveReviewReplySchema]).optional(),
   supersedes: RespondSupersessionSchema.optional(),
   proposal: z.strictObject({
     proposedVerification: CandidateVerificationApplicabilitySchema.optional(),
@@ -168,6 +195,7 @@ const RespondProposalRequestSchema = z.strictObject({
     findings: z.array(AuthorDispositionSchema).min(1),
   }),
 });
+export type ReviewProposalRequest = z.infer<typeof RespondProposalRequestSchema>;
 
 /**
  * Confirmation of the verification performed for an approved fix.
@@ -203,11 +231,6 @@ const VerificationApplicabilityRank = {
  * so it names the target that must still be current instead of the applicability a fix pass owns.
  */
 const RespondSettledFixTargetSchema = ReviewTargetSchema;
-const RespondConditionalNextPassAuthorizationSchema = z.strictObject({
-  authorizedBy: z.string().trim().min(1),
-  exhaustedPassCount: z.number().int().nonnegative(),
-  nextPass: z.number().int().positive(),
-});
 const RespondConditionalNextPassWithdrawalRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
   source: ReviewResponseSettlementSourceSchema,
@@ -278,11 +301,13 @@ const StandardRespondApprovedRequestSchema = RespondApprovedRequestSchema.safeEx
   dispositions: StandardApprovedDispositionSetSchema,
 });
 
-export const RespondRequestSchema = z.union([
+const RespondRequestVariants = z.union([
   RespondProposalRequestSchema.extend({ source: StandardReviewResponseSettlementSourceSchema }),
   StandardRespondApprovedRequestSchema,
   RespondConditionalNextPassWithdrawalRequestSchema.extend({ source: StandardReviewResponseSettlementSourceSchema }),
 ]);
+export type RespondRequest = z.infer<typeof RespondRequestVariants>;
+export const RespondRequestSchema: z.ZodType<RespondRequest> = RespondRequestVariants;
 
 const FrontlineResponseDiscriminatorSchema = z.looseObject({
   source: z.looseObject({ kind: z.literal("frontline") }),
@@ -356,6 +381,16 @@ export interface RespondCommandDependencies {
   usesLaunchedAuthority?(result: ReviewResult): Promise<boolean>;
   readLaunchedPassProgress?(result: ReviewResult): Promise<LaunchedReviewPassProgress | undefined>;
   readLaunchConclusion?(result: ReviewResult): Promise<"unlaunched" | "unconfirmed" | "concluded">;
+  readProposalCriteriaLaunch?: (result: ReviewResult) => Promise<string | undefined>;
+  readPendingCriteriaLaunch?(result: ReviewResult): Promise<string | undefined>;
+  readProposalAmendment?(result: ReviewResult, launchId: string): Promise<EarlierCodePass[]>;
+  readProposalClosure?(result: ReviewResult, observedHeadSha: string, readHead: () => Promise<string>):
+    Promise<ReviewProposalClosure | undefined>;
+  readProposalStop?(result: ReviewResult, proposal: ProposedDispositionSet, criteria?: CriteriaResponseProposal): Promise<ResponseStopFacts>;
+  readProposalDisclosure?(result: ReviewResult): Promise<string | null>;
+  readProposalHostedFacts?(result: ReviewResult): Promise<ResponseHostedFacts>;
+  recordProposalCriteria?(criteria: CriteriaResponseProposal, approval: { approvedBy: string; approvedAt: string }):
+    Promise<ReviewAdversarialRecordEnvelope["payload"]>;
   isCodeFixWithdrawn?(result: ReviewResult, set: ApprovedDispositionSet["dispositionSet"]): Promise<boolean>;
   dispositionStore: ApprovedDispositionRecordStore;
   confirmTarget(target: ReviewTarget): Promise<LocalTargetConfirmation>;
@@ -1913,81 +1948,164 @@ async function proposedApprovalRelease(
   };
 }
 
+async function checkProposalSupersession(source: ResolvedResponseSource,
+  supersession: z.infer<typeof RespondSupersessionSchema>, dependencies: RespondCommandDependencies) {
+  const existing = await dependencies.dispositionStore.readDispositionRecord(source.operationId);
+  if (existing === null) {
+    return supersessionRefusalEnvelope({
+      operationId: source.operationId,
+      predecessorDispositionSetId: supersession.predecessorDispositionSetId,
+      reason: "predecessor-unavailable",
+      detail: "disposition successor predecessor is unavailable",
+    });
+  }
+  validateApprovedDispositionRecordForResult(existing, source.result);
+  const current = currentApprovedDispositionNode(existing);
+  if (existing.currentDispositionSetId !== supersession.predecessorDispositionSetId) {
+    return supersessionRefusalEnvelope({
+      operationId: source.operationId,
+      predecessorDispositionSetId: supersession.predecessorDispositionSetId,
+      reason: "predecessor-not-current",
+      detail: "disposition successor predecessor is not current",
+      currentDispositionSetId: existing.currentDispositionSetId,
+    });
+  }
+  if (current.errandFixResponse !== null || current.singletonFixResponse !== undefined || current.deliveryMemberFixResponse !== null) {
+    return supersessionRefusalEnvelope({
+      operationId: source.operationId,
+      predecessorDispositionSetId: supersession.predecessorDispositionSetId,
+      reason: "fix-consumed",
+      detail: "disposition successor predecessor fix was already consumed",
+    });
+  }
+  const lineage = await readSourceCandidateLineage(source, dependencies);
+  if (lineage !== null && candidateReviewResponses(lineage.record).some((response) =>
+    response.dispositionId === supersession.predecessorDispositionSetId)) {
+    return supersessionRefusalEnvelope({
+      operationId: source.operationId,
+      predecessorDispositionSetId: supersession.predecessorDispositionSetId,
+      reason: "fix-consumed",
+      detail: "disposition successor predecessor fix was already consumed",
+    });
+  }
+  if (supersession.expectedFixPaths.length > 0 && current.fixAuthorization === null) {
+    return supersessionRefusalEnvelope({
+      operationId: source.operationId,
+      predecessorDispositionSetId: supersession.predecessorDispositionSetId,
+      reason: "dirty-paths-without-fix-authorization",
+      detail: "record-only predecessor cannot authorize dirty fix paths",
+    });
+  }
+  return undefined;
+}
+
 async function prepareResponseProposal(
   request: z.infer<typeof RespondProposalRequestSchema>,
   source: ResolvedResponseSource,
   supersession: z.infer<typeof RespondSupersessionSchema> | undefined,
   dependencies: RespondCommandDependencies,
   launched: boolean,
+  currentHeadSha: string,
 ): Promise<z.infer<typeof RespondEnvelopeSchema>> {
-    if (supersession !== undefined) {
-      const existing = await dependencies.dispositionStore.readDispositionRecord(source.operationId);
-      if (existing === null) {
-        return supersessionRefusalEnvelope({
-          operationId: source.operationId,
-          predecessorDispositionSetId: supersession.predecessorDispositionSetId,
-          reason: "predecessor-unavailable",
-          detail: "disposition successor predecessor is unavailable",
-        });
-      }
-      validateApprovedDispositionRecordForResult(existing, source.result);
-      const current = currentApprovedDispositionNode(existing);
-      if (existing.currentDispositionSetId !== supersession.predecessorDispositionSetId) {
-        return supersessionRefusalEnvelope({
-          operationId: source.operationId,
-          predecessorDispositionSetId: supersession.predecessorDispositionSetId,
-          reason: "predecessor-not-current",
-          detail: "disposition successor predecessor is not current",
-          currentDispositionSetId: existing.currentDispositionSetId,
-        });
-      }
-      if (current.errandFixResponse !== null || current.singletonFixResponse !== undefined || current.deliveryMemberFixResponse !== null) {
-        return supersessionRefusalEnvelope({
-          operationId: source.operationId,
-          predecessorDispositionSetId: supersession.predecessorDispositionSetId,
-          reason: "fix-consumed",
-          detail: "disposition successor predecessor fix was already consumed",
-        });
-      }
-      const lineage = await readSourceCandidateLineage(source, dependencies);
-      if (lineage !== null && candidateReviewResponses(lineage.record).some((response) =>
-        response.dispositionId === supersession.predecessorDispositionSetId)) {
-        return supersessionRefusalEnvelope({
-          operationId: source.operationId,
-          predecessorDispositionSetId: supersession.predecessorDispositionSetId,
-          reason: "fix-consumed",
-          detail: "disposition successor predecessor fix was already consumed",
-        });
-      }
-      if (supersession.expectedFixPaths.length > 0 && current.fixAuthorization === null) {
-        return supersessionRefusalEnvelope({
-          operationId: source.operationId,
-          predecessorDispositionSetId: supersession.predecessorDispositionSetId,
-          reason: "dirty-paths-without-fix-authorization",
-          detail: "record-only predecessor cannot authorize dirty fix paths",
-        });
-      }
-    }
-    const proposal = prepareDispositionProposal(request, source);
-    const { assessment: provisionalPassAssessment, standardFacts } = await readResponsePassAssessment(source.result, proposal, dependencies, launched);
-    const release = await proposedApprovalRelease(source, proposal, supersession, dependencies);
-    const report = readProposedResponseReport({ proposal, release, producerFindings: source.findings,
-      assessment: provisionalPassAssessment, report: request.report, standardFacts });
-    return RespondEnvelopeSchema.parse({
-      schemaVersion: 1,
-      mode: "review-respond",
-      diagnostics: [],
-      state: "awaiting-approval",
-      nextAction: "obtain-approval",
-      payload: {
-        operationId: source.operationId,
-        proposal,
-        ...(supersession === undefined ? {} : { supersession }),
-        ...report,
-        provisionalPassAssessment,
-        approvalPolicyBinding: approvalPolicyBinding(source),
-      },
-    });
+  if (supersession !== undefined) {
+    const refusal = await checkProposalSupersession(source, supersession, dependencies);
+    if (refusal !== undefined) return refusal;
+  }
+  const criteriaFacts = await readProposalCriteria(source.result, request.criteria, dependencies);
+  await verifyEarlierFindingReferences(request.report.earlierFindings, source.result, dependencies.resultReader);
+  const proposal = prepareDispositionProposal(request, source);
+  const { assessment: provisionalPassAssessment, standardFacts } = await readResponsePassAssessment(source.result, proposal, dependencies, launched);
+  const release = await proposedApprovalRelease(source, proposal, supersession, dependencies);
+  const readHead = () => readProposalCheckoutHead(source.target, supersession, dependencies);
+  const closure = launched ? await dependencies.readProposalClosure?.(source.result, currentHeadSha, readHead) : undefined;
+  const disclosure = source.result.kind === "attested-local" ? await dependencies.readProposalDisclosure?.(source.result) : undefined;
+  const hosted = source.result.kind === "hosted" ? await dependencies.readProposalHostedFacts?.(source.result) : undefined;
+  const stop = provisionalPassAssessment.laneOffer?.acceptedStop === true
+    ? await dependencies.readProposalStop?.(source.result, proposal, criteriaFacts.criteria) : undefined;
+  const report = readProposedResponseReport({ proposal, release, producerFindings: source.findings,
+    assessment: provisionalPassAssessment, report: request.report, standardFacts, closure, disclosure,
+    result: source.result, ...hosted, ...criteriaFacts, ...stop });
+  const payload = {
+    operationId: source.operationId, proposal, ...criteriaFacts,
+    ...(closure === undefined ? {} : { closure }),
+    ...stop,
+    ...hosted,
+    ...(supersession === undefined ? {} : { supersession }),
+    ...report, provisionalPassAssessment, approvalPolicyBinding: approvalPolicyBinding(source),
+  };
+  const ask = launched || request.criteria !== undefined || request.report.groups !== undefined
+    ? reviewResponseAsk(source.result, criteriaFacts.criteria,
+      reviewResponseGroups(source.result, criteriaFacts.criteria, request.report.groups), payload, request.edits)
+    : undefined;
+  return RespondEnvelopeSchema.parse({
+    schemaVersion: 1,
+    mode: "review-respond",
+    diagnostics: [],
+    state: "awaiting-approval",
+    nextAction: "obtain-approval",
+    payload: ask === undefined ? payload : { ...payload, ask,
+      dispositionReportText: `Reply to ask ${ask.reference}, revision ${ask.revision}.\n\n${payload.dispositionReportText}` },
+  });
+}
+
+async function readProposalCheckoutHead(
+  target: ReviewTarget, supersession: z.infer<typeof RespondSupersessionSchema> | undefined,
+  dependencies: RespondCommandDependencies,
+): Promise<string> {
+  if (supersession === undefined) return confirmedCheckoutTarget(await dependencies.confirmTarget(target)).headSha;
+  const correction = await dependencies.confirmCorrectionTarget(target, supersession.expectedFixPaths);
+  return correction.state === "stale-head" ? correction.currentHeadSha : correction.target.headSha;
+}
+
+async function respondToProposal(request: ReviewProposalRequest, source: ResolvedResponseSource,
+  dependencies: RespondCommandDependencies, launched: boolean, currentHeadSha: string): Promise<z.infer<typeof RespondEnvelopeSchema>> {
+  const prepare = (input: ReviewProposalRequest) =>
+    prepareResponseProposal(applyReviewAskEdits(input), source, input.supersedes, dependencies, launched, currentHeadSha);
+  const offer = await prepare(request);
+  if (request.reply === undefined || offer.state !== "awaiting-approval") return offer;
+  requireCurrentReviewAsk(offer.payload.ask, request.reply);
+  if (request.reply.action === "approve") {
+    requireCompleteReviewReply(offer.payload.ask, request.reply.groupIds);
+    requirePostPublicationFixAnswers(offer.payload.postPublicationFixQuestions, request.reply.postPublicationFixAnswers);
+    return approveResponseOffer({ request: applyReviewAskEdits(request), offer, source, dependencies, reply: request.reply });
+  }
+  return prepare({ ...request, edits: [...request.edits ?? [], request.reply.change] });
+}
+
+async function approveResponseOffer(input: {
+  request: ReviewProposalRequest;
+  offer: Extract<z.infer<typeof RespondEnvelopeSchema>, { state: "awaiting-approval" }>;
+  source: ResolvedResponseSource;
+  dependencies: RespondCommandDependencies;
+  reply: z.infer<typeof ApproveReviewReplySchema>;
+}): Promise<z.infer<typeof RespondEnvelopeSchema>> {
+  const { request, offer, source, dependencies, reply } = input;
+  const { proposal, criteria, stopPreview } = offer.payload;
+  if (reply.approval.approvedBy !== source.actors.approverIdentity) {
+    throw new ReviewAskReplyError(`The reply names approver ${reply.approval.approvedBy}. Reissue it with the active Owner's approval.`);
+  }
+  const dispositions = approveDispositionState({ proposed: proposal, ...reply.approval });
+  const approved = StandardRespondApprovedRequestSchema.parse({ schemaVersion: 1, source: request.source,
+    dispositions, policyRequest: reply.policyRequest, tags: request.report.tags, supersedes: request.supersedes,
+    conditionalNextPassAuthorization: reply.conditionalNextPassAuthorization });
+  requireNativeReviewDecisionReferences(dependencies.stateOffBranch === true, approved.policyRequest);
+  const bound = await withoutResponseDecisionReferences(approved, source, dependencies);
+  validateApprovedResponsePolicyBinding(approved.policyRequest, source);
+  validateConditionalNextPassAuthorization(approved.conditionalNextPassAuthorization, dispositions, source);
+  if (criteria !== undefined && dependencies.recordProposalCriteria === undefined) {
+    throw new ReviewAskReplyError("The selected checkout cannot record this criteria read. Run the same response in the owning design unit's checkout.");
+  }
+  const criteriaRecord = criteria === undefined ? undefined : await dependencies.recordProposalCriteria?.(criteria, reply.approval);
+  const response = await respondToResolvedReviewCommand(bound, source, dependencies, criteriaRecord !== undefined);
+  if (!("dispositionRecordRef" in response.payload)) return response;
+  const criteriaFixFindingIds = criteria?.dispositions.filter(finding => finding.action === "fix").map(finding => finding.findingId);
+  const stopOffer = stopPreview === undefined || criteriaRecord === undefined ? undefined
+    : bindResponseStopPreview(stopPreview, criteriaRecord.key.number);
+  return RespondEnvelopeSchema.parse({ ...response, payload: { ...response.payload, dispositions,
+    ...(stopOffer === undefined ? {} : { stopOffer }),
+    ...(criteriaRecord === undefined ? {} : { criteriaRecord }),
+    ...(reply.postPublicationFixAnswers === undefined ? {} : { postPublicationFixAnswers: reply.postPublicationFixAnswers }),
+    ...(criteriaFixFindingIds?.length ? { criteriaFixFindingIds } : {}) } });
 }
 
 function retainApprovedDiffBase(oldTarget: ReviewTarget, currentTarget: ReviewTarget): ReviewTarget {
@@ -2198,9 +2316,7 @@ async function resolveVerifiedFixTarget(
       "a verified fix requires its exact approved response record",
     );
   }
-  const currentTarget = confirmation.state === "stale-target"
-    ? confirmation.currentTarget
-    : confirmation.target;
+  const currentTarget = confirmedCheckoutTarget(confirmation);
   // A landed fix moves the head, so the settlement pass expects the stale reading its approval pass
   // treats as a dead end. An unchanged head means no fix landed and there is nothing to attest.
   let changedTarget = confirmation.state === "stale-target" ? confirmation.currentTarget : null;
@@ -2219,6 +2335,10 @@ async function resolveVerifiedFixTarget(
   }
   if (verifiedFix !== undefined && changedTarget === null) throw new UnchangedVerifiedFixTargetError();
   return { recordedFix, currentTarget, changedTarget, deliveryMemberFixTarget };
+}
+
+function confirmedCheckoutTarget(confirmation: LocalTargetConfirmation): ReviewTarget {
+  return confirmation.state === "stale-target" ? confirmation.currentTarget : confirmation.target;
 }
 
 async function movedApprovalPosition(
@@ -2257,6 +2377,7 @@ async function resolveResponsePosition(
   | {
       kind: "resolved";
       recordedFix: ApprovedDispositionRecord | null;
+      currentTarget: ReviewTarget;
       changedTarget: ReviewTarget | null;
       deliveryMemberFixTarget: { currentTarget: ReviewTarget; hostedFixTarget: HostedTarget } | null;
       unchangedCandidateLineage: CandidateLineageBinding | null;
@@ -2279,7 +2400,7 @@ async function resolveResponsePosition(
     // that operational-only head move invalidates the approved response.
     unchangedCandidateLineage = moved.lineage;
   }
-  return { kind: "resolved", recordedFix, changedTarget, deliveryMemberFixTarget, unchangedCandidateLineage };
+  return { kind: "resolved", recordedFix, currentTarget, changedTarget, deliveryMemberFixTarget, unchangedCandidateLineage };
 }
 
 async function appendAndResolveApprovedPolicy(
@@ -2713,6 +2834,7 @@ async function respondToResolvedReviewCommand(
   request: z.infer<typeof RespondRequestSchema>,
   source: ResolvedResponseSource,
   dependencies: RespondCommandDependencies,
+  criteriaRecorded = false,
 ): Promise<z.infer<typeof RespondEnvelopeSchema>> {
   const errand = await requireResponseErrand(source.result, () => dependencies.resolveActiveErrand());
   if (errand !== null) source.errand = errand;
@@ -2739,7 +2861,10 @@ async function respondToResolvedReviewCommand(
   if (position.kind === "refused") return position.envelope;
   const { recordedFix, changedTarget, deliveryMemberFixTarget, unchangedCandidateLineage } = position;
   if ("proposal" in request) {
-    return prepareResponseProposal(request, source, supersession, dependencies, launched);
+    return respondToProposal(request, source, dependencies, launched, position.currentTarget.headSha);
+  }
+  if (!criteriaRecorded && verifiedFix === undefined && settledFixTarget === undefined) {
+    await requireConcludedProposalCriteria(source.result, dependencies);
   }
   let dispositions: ApprovedDispositionSet;
   try {

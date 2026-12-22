@@ -9,7 +9,7 @@ import { HostedAwaitEnvelopeSchema } from "./hosted/await.js";
 import { HostedRequestInputSchema } from "./runtime/hosted-request-input.js";
 import { StandardReviewPolicyCommandRequestSchema } from "./policy/review-policy-driver.js";
 import { ReduceRequestSchema } from "./runtime/reduce-command.js";
-import { RespondRequestSchema } from "./runtime/respond-command.js";
+import { ReviewRespondCommandRequestSchema } from "./runtime/response-separation.js";
 import { ReviewReadinessRequestSchema } from "./readiness.js";
 import { HostedSettleEnvelopeSchema } from "./hosted/settle.js";
 import { HostedDismissEnvelopeSchema } from "./hosted/dismiss.js";
@@ -55,7 +55,7 @@ export function registerReviewRequestCommandSchemas(registry: KernelRegistry): K
     [REVIEW_RESOLVE_REQUEST_SCHEMA_ID, StandardReviewPolicyCommandRequestSchema],
     [REVIEW_HOSTED_AWAIT_REQUEST_SCHEMA_ID, HostedAwaitEnvelopeSchema],
     [REVIEW_REDUCE_REQUEST_SCHEMA_ID, ReduceRequestSchema],
-    [REVIEW_RESPOND_REQUEST_SCHEMA_ID, RespondRequestSchema],
+    [REVIEW_RESPOND_REQUEST_SCHEMA_ID, ReviewRespondCommandRequestSchema],
     [REVIEW_HOSTED_REQUEST_REQUEST_SCHEMA_ID, HostedRequestInputSchema],
     [REVIEW_READINESS_REQUEST_SCHEMA_ID, ReviewReadinessRequestSchema],
     [REVIEW_LANE_READ_REQUEST_SCHEMA_ID, ReviewLaneReadRequestSchema],

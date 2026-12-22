@@ -570,7 +570,8 @@ it("supersedes unadmitted intent when only the observed base tip changed", async
 async function launchedFindingsProposal() {
   const fixture = await launchableLocalReview();
   const { invoke, launch, request } = fixture;
-  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch }));
+  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare,
+    { ...request, launch: { ...launch, criteriaReaderUnavailable: true } }));
   if (prepared.state !== "ready") throw new Error("Expected a fresh local admission");
   const finding = { findingId: "redo-finding", severity: "major", locus: "example.ts:1", evidenceUrlOrId: "source:example.ts:1" };
   const attested = LocalAttestEnvelopeSchema.parse(await invoke(handleReviewLocalAttest, {

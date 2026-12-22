@@ -1,7 +1,7 @@
 /** Registered command-result envelopes for the public review transition protocol. */
 
 import { HostedRequestRefusalSchema } from "./hosted-request-refusal.js";
-import { ReviewClosureSchema } from "../review-closure-schema.js";
+import { ReviewClosureSchema, ReviewProposalClosureSchema } from "../review-closure-schema.js";
 import { z } from "zod";
 import { LaterReviewSourceSchema } from "../policy/review-source-eligibility.js";
 import { OrderedReviewInputSchema, ReviewDifferenceInputSchema } from "../../../lib/git/review-read-input.js";
@@ -15,7 +15,7 @@ export { ReviewCommandModeSchema, ReviewCommandDiagnosticSchema } from "./review
 export type { ReviewCommandMode } from "./review-command-envelope-base.js";
 
 import { CanonicalDigestSchema } from "../../../lib/kernel/schema/vocabulary.js";
-import { StoreRefusalSchema } from "../../../lib/store/refusal.js";
+import { RemedySchema, StoreRefusalSchema } from "../../../lib/store/refusal.js";
 
 import { DeliveryReviewMemberVehicleSchema } from "../../../lib/delivery/review-vehicle.js";
 import { FixNotPerformedPayloadSchema } from "./fix-not-performed-envelope.js";
@@ -32,11 +32,16 @@ import { CandidateApplicabilityDecisionSelectionSchema } from
 import { ReviewCommandErrorCodeSchema, ReviewPrePublicationRefusalCodeSchema } from
   "./review-command-error-codes.js";
 import type { ReviewPrePublicationRefusalCode } from "./review-command-error-codes.js";
-import { ReviewAdversarialUnsupportedEnvelopeSchema } from "./adversarial-record-schema.js";
+import { CriteriaResponseProposalSchema, EarlierCodePassSchema, ReviewAdversarialRecordPayloadSchema,
+  ReviewAdversarialUnsupportedEnvelopeSchema } from "./adversarial-record-schema.js";
 import { ErrandReviewBindingSchema, StandardReviewReductionProjectionSchema } from "./advisory-records.js";
 import { NormalizedReviewFindingsSchema } from "./finding-records.js";
-import { StandardProposedDispositionSetSchema } from "./disposition-records.js";
+import { StandardApprovedDispositionSetSchema, StandardProposedDispositionSetSchema } from "./disposition-records.js";
 import { ProvisionalPassAssessmentSchema } from "./provisional-pass-assessment.js";
+import { OfferedReviewStopSchema, ResponseStopPreviewSchema, StopUnconfirmedCriteriaSchema } from "./review-stop-command-schema.js";
+import { ReviewEarlierFindingSchema, ReviewFixAnswerSchema, ReviewFixQuestionSchema } from "./review-report-inputs.js";
+import { ReviewResponseAskSchema } from "./review-response-ask.js";
+import { ReviewCopyInDiffSchema } from "./review-primitives.js";
 import { ApprovalPolicyBindingSchema } from "../policy/approval-policy-binding.js";
 import { FixAuthorizationSchema } from "./fix-authorization-records.js";
 import { NormalizedLocalReviewResultSchema } from "./local-review-result.js";
@@ -47,6 +52,7 @@ import {
 import { LocalReviewerPayloadSchema } from "./local-review-payload.js";
 import { LocalReviewCoverageSelectionActionSchema } from "./local-review-coverage.js";
 import { HostedTargetSchema } from "../hosted/request.js";
+import { RefusedHostedCompletionSchema } from "../hosted/completion.js";
 
 const IdentifierSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/u);
 const DurableReferenceSchema = z.string().trim().min(1);
@@ -352,6 +358,11 @@ const DispositionPayloadSchema = z.strictObject({
   operationId: IdentifierSchema,
   dispositionRecordRef: DurableReferenceSchema,
   dispositionReportText: z.string().trim().min(1),
+  dispositions: StandardApprovedDispositionSetSchema.optional(),
+  criteriaRecord: ReviewAdversarialRecordPayloadSchema.optional(),
+  stopOffer: OfferedReviewStopSchema.optional(),
+  criteriaFixFindingIds: z.array(z.string().min(1)).min(1).optional(),
+  postPublicationFixAnswers: z.array(ReviewFixAnswerSchema).min(1).optional(),
   /**
    * The request the response evaluated, at the reviewed head; after a fix advances the head, re-enter at the new head.
    */
@@ -390,7 +401,7 @@ const ConditionalAuthorityWithdrawalRefusalPayloadSchema = z.strictObject({
   reason: z.enum(["consumed", "superseded", "stale-current-set", "foreign-authority"]),
   detail: z.string().trim().min(1),
 });
-export const RespondEnvelopeSchema = z.union([
+const RespondEnvelopeVariants = z.union([
   envelopeVariant(
     "review-respond",
     "awaiting-approval",
@@ -398,6 +409,18 @@ export const RespondEnvelopeSchema = z.union([
     z.strictObject({
       operationId: IdentifierSchema,
       proposal: StandardProposedDispositionSetSchema,
+      ask: ReviewResponseAskSchema.optional(),
+      criteria: CriteriaResponseProposalSchema.optional(),
+      earlierCodePasses: z.array(EarlierCodePassSchema).min(1).optional(),
+      earlierFindings: z.array(ReviewEarlierFindingSchema).min(1).optional(),
+      closure: ReviewProposalClosureSchema.optional(),
+      stopOffer: OfferedReviewStopSchema.optional(),
+      stopPreview: ResponseStopPreviewSchema.optional(),
+      stopUnconfirmedCriteria: StopUnconfirmedCriteriaSchema.optional(),
+      stopUnavailable: z.strictObject({ condition: z.string().min(1), remedy: RemedySchema }).optional(),
+      postPublicationFixQuestions: z.array(ReviewFixQuestionSchema).min(1).optional(),
+      reviewCopyInDiff: ReviewCopyInDiffSchema.optional(),
+      refusedHostedCompletion: RefusedHostedCompletionSchema.optional(),
       supersession: z.strictObject({
         predecessorDispositionSetId: CanonicalDigestSchema,
         expectedFixPaths: z.array(z.string().trim().min(1)),
@@ -564,6 +587,8 @@ export const RespondEnvelopeSchema = z.union([
     z.strictObject({ operationId: IdentifierSchema }),
   ),
 ]);
+export type RespondEnvelope = z.infer<typeof RespondEnvelopeVariants>;
+export const RespondEnvelopeSchema: z.ZodType<RespondEnvelope> = RespondEnvelopeVariants;
 
 const ReductionBasePayload = {
   ...CurrentOperationPayloadShape,
@@ -739,5 +764,3 @@ function remedialErrorVariant<Mode extends ReviewCommandMode, Code extends Revie
 ) {
   return errorVariant(mode, code).extend({ remedy: SpineRemedySchema });
 }
-
-export { registerReviewCommandEnvelopeSchemas } from "./review-command-envelope-registry.js";

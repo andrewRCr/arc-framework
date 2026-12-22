@@ -18,20 +18,35 @@ export const ReviewAdversarialRecordRequestSchema = z.strictObject({
   validateReviewAdversarialPassHeader(value, context, value.launchId === undefined);
 });
 export type ReviewAdversarialRecordRequest = z.infer<typeof ReviewAdversarialRecordRequestSchema>;
+export const CriteriaResponseProposalSchema = z.strictObject({
+  launchId: z.uuid(),
+  dispositions: ReviewAdversarialPassHeaderShape.dispositions,
+  record: z.strictObject({
+    rubric: ReviewAdversarialPassHeaderShape.rubric,
+    pass: ReviewAdversarialPassHeaderShape.pass,
+    stopReason: ReviewAdversarialPassHeaderShape.stopReason,
+    overCapApproval: ReviewAdversarialPassHeaderShape.overCapApproval,
+    report: ReviewAdversarialPassHeaderShape.report,
+  }),
+}).refine(({ dispositions }) => dispositions.length === new Set(dispositions.map(({ findingId }) => findingId)).size, {
+  path: ["dispositions"], message: "Supply one disposition per criteria finding identity, remove duplicates, then retry.",
+});
+export type CriteriaResponseProposal = z.infer<typeof CriteriaResponseProposalSchema>;
 const passIdentity = { launchId: z.uuid(), attemptId: z.string().min(1) };
-const EarlierCodePassSchema = z.discriminatedUnion("kind", [
+export const EarlierCodePassSchema = z.discriminatedUnion("kind", [
   z.strictObject({ ...passIdentity, kind: z.literal("local"), design: ReviewLaunchArtifactsSchema.shape.design }),
   z.strictObject({ ...passIdentity, kind: z.literal("hosted"), reviewCopyInDiff: ReviewCopyInDiffSchema }),
 ]);
 export type EarlierCodePass = z.infer<typeof EarlierCodePassSchema>;
 
+export const ReviewAdversarialRecordPayloadSchema = z.strictObject({
+  key: z.strictObject({ activity: ReviewAdversarialActivitySchema, number: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) }),
+  version: RecordVersionSchema,
+  criteriaReadScope: z.array(ReviewLaunchCriterionIdentitySchema).min(1).optional(),
+  earlierCodePasses: z.array(EarlierCodePassSchema).min(1).optional(),
+});
 export const ReviewAdversarialRecordEnvelopeSchema = reviewCommandEnvelopeVariant(
-  "review-adversarial-record", "recorded", "none", z.strictObject({
-    key: z.strictObject({ activity: ReviewAdversarialActivitySchema, number: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) }),
-    version: RecordVersionSchema,
-    criteriaReadScope: z.array(ReviewLaunchCriterionIdentitySchema).min(1).optional(),
-    earlierCodePasses: z.array(EarlierCodePassSchema).min(1).optional(),
-  }),
+  "review-adversarial-record", "recorded", "none", ReviewAdversarialRecordPayloadSchema,
 );
 export type ReviewAdversarialRecordEnvelope = z.infer<typeof ReviewAdversarialRecordEnvelopeSchema>;
 export const ReviewAdversarialUnsupportedEnvelopeSchema = z.strictObject({

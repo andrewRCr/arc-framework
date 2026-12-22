@@ -2103,7 +2103,7 @@ reviewCmd
   .description("Resolve the next configured review-policy action as JSON")
   .usage("[file | -] [--schema]")
   .argument("[input]", "Versioned JSON request file, or - for stdin; required unless --schema is selected")
-  .option("--schema", "Print the request schema and referenced definitions; use without request input")
+  .option("--schema", "Print the request and result schemas; use without request input")
   .addOption(new Option("--json").hideHelp())
   .hook("preAction", rejectUnsupportedReviewJson)
   .action(withInteractionContext({ machineReadable: () => true }, async (context, input: string | undefined, opts: { schema?: boolean }) => {

@@ -42,6 +42,7 @@ import {
 } from "../../../lib/store/kinds/review/candidate/access.js";
 import { resolveCandidateRecordRelativePath } from "../../../lib/store/kinds/review/paths.js";
 import { createReviewCompositionContext } from "./composition-context.js";
+import { responseLaunchReaders } from "./response-look-facts.js";
 import { resolveReviewInvocation, type ReviewInvocationInput, type ReviewInvocationContext } from "./invocation.js";
 import {
   CandidateManagedRecordV1Schema,
@@ -87,12 +88,7 @@ import {
 } from "../hosts/local/repository-target.js";
 import { withRepositoryReviewOperationLock } from "../hosts/local/git-common-state.js";
 import { readLiveReviewVehicle } from "../../../lib/store/kinds/review/live-vehicle.js";
-import { listLiveReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
-import { createReviewDecisionPort } from "../../../lib/store/kinds/review/decision/access.js";
 import { readStopsWithFixWithdrawals, stopNamesCodeFixSet } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
-import { readConfirmedLocalResults } from "../../../lib/store/kinds/review/launch/local-confirmation.js";
-import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
-import { reviewOutcomeKey } from "../../../lib/store/kinds/review/outcome/key.js";
 import { RespondCommandError, type RespondCommandDependencies } from "./respond-command.js";
 import { createLocalPrepareDependencies, createLocalReviewCandidateReader } from "./local-prepare-composition.js";
 import {
@@ -123,7 +119,7 @@ import { confirmIncrementalPredecessorApplicability } from
 import type { IncrementalPredecessorApplicability } from
   "../policy/incremental-coverage-basis.js";
 import { stageSingletonPublicationResponse } from "./singleton-publication-response.js";
-import { olderReviewProducer, usesLaunchedReviewAuthority } from "./accepted-stop-policy.js";
+import { usesLaunchedReviewAuthority } from "./accepted-stop-policy.js";
 import { requireCandidateReviewVehicle } from "./singleton-publication.js";
 import { rethrowNativeRefusal } from "../../../lib/store/native-refusal.js";
 
@@ -148,18 +144,24 @@ export async function resolveRespondPolicyTarget(
   baseRef: string,
 ): Promise<{ repository: string; pullRequest: number | null } | null> {
   if (current.kind === "hosted") return current.hostedTarget;
+  return resolveRespondLocalPolicyTarget(input, current.repositoryId, current.target.headSha, baseRef);
+}
+
+/** observe the current branch's pull request for a checkout-bound response */
+export async function resolveRespondLocalPolicyTarget(input: ReviewInvocationInput, repositoryId: string,
+  headSha: string, baseRef: string): Promise<{ repository: string; pullRequest: number | null } | null> {
   const branch = (await input.exec("git", ["rev-parse", "--abbrev-ref", "HEAD"], {
     cwd: input.cwd,
   })).stdout.trim();
   if (branch === "" || branch === "HEAD") return null;
   const changeRequest = await resolveChangeRequest({
     headRef: branch,
-    headSha: current.target.headSha,
+    headSha,
     baseRef,
   }, createGhChangeRequestResolutionPort(input.exec, input.cwd));
   if (changeRequest.state === "blocked" || changeRequest.state === "ambiguous") return null;
   if (changeRequest.state === "none") {
-    return { repository: `local/${current.repositoryId}`, pullRequest: null };
+    return { repository: `local/${repositoryId}`, pullRequest: null };
   }
   return {
     repository: changeRequest.targetRef.repository,
@@ -540,7 +542,8 @@ async function provisionalReaderFacts(context: RespondPolicyContext, facts: {
     readBaseTip: context.readObservedBaseTip, repositoryId: result.repositoryId, outcomes: family.ports.outcomes,
     sources: configuredSources, singleton: result.admission.lineage.kind === "head-bound"
       && result.admission.lineage.vehicleKind === "singleton" });
-  return { completePassSources, fixReader: selectLaterReviewSource({ sources: completePassSources, hasPullRequest: target.pullRequest !== null }) };
+  const hasPullRequest = target.pullRequest !== null;
+  return { completePassSources, hasPullRequest, fixReader: selectLaterReviewSource({ sources: completePassSources, hasPullRequest }) };
 }
 
 async function readLiveRespondCandidate(input: ReviewInvocationInput, result: ReviewResult, baseBranch: string) {
@@ -568,27 +571,6 @@ function responseDispositionDependencies(input: ReviewInvocationInput & ReviewIn
     readProjectId: input.projectId, now: () => new Date().toISOString(), confirmResponseHeadContinuation,
   }) : family.ports.dispositions;
   return { dispositionStore, confirmResponseHeadContinuation };
-}
-
-function launchConclusionReader(input: ReviewInvocationInput & ReviewInvocationContext, family: ReturnType<typeof createReviewCompositionContext>["family"]):
-RespondCommandDependencies["readLaunchConclusion"] {
-  const owner = input.workItem;
-  if (family.mode !== "stored" || owner === undefined) return undefined;
-  return async result => {
-    if (result.admission.lineage.kind === "delivery-member") return "unlaunched";
-    const authority = await family.ports.responses.read(result.producerId, "producer-result");
-    if (authority.status !== "found") return "unlaunched";
-    const outcome = authority.outcome.value;
-    const requestId = reviewOutcomeLaunchRequestId(outcome);
-    if (requestId === null || !(await listLiveReviewLaunches(input.store, owner)).some(({ value }) =>
-      value.repositoryId === result.repositoryId && value.codeRead?.requestId === requestId)) {
-      if (await usesLaunchedReviewAuthority(input, result.admission.lineage)) throw olderReviewProducer();
-      return "unlaunched";
-    }
-    if (outcome.hosted?.sealedResult !== undefined) return "concluded";
-    const confirmed = await readConfirmedLocalResults(createReviewDecisionPort(input.store, owner));
-    return confirmed.has(reviewOutcomeKey(outcome)) ? "concluded" : "unconfirmed";
-  };
 }
 
 function codeFixWithdrawalReader(input: ReviewInvocationContext): RespondCommandDependencies["isCodeFixWithdrawn"] {
@@ -654,7 +636,7 @@ function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInv
     usesLaunchedAuthority: result => usesLaunchedReviewAuthority(input, result.admission.lineage),
     readLaunchedPassProgress: result => result.admission.lineage.kind === "delivery-member" ? Promise.resolve(undefined)
       : prepare.operationStore.nativeFacts?.readLaunchedPassProgress?.(result.producerId) ?? Promise.resolve(undefined),
-    readLaunchConclusion: launchConclusionReader(input, family),
+    ...responseLaunchReaders(input, family),
     isCodeFixWithdrawn: codeFixWithdrawalReader(input),
     parseSourceReference: async (value, kind) => {
       const owner = await selectedSourceOwner(input);

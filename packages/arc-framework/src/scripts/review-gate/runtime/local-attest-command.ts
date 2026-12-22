@@ -77,6 +77,7 @@ export interface LocalAttestDependencies {
   receiptStore: ForwardReviewReceiptStore;
   outcomes?: ReviewOutcomePort;
   decisions?: ReviewDecisionPort;
+  requireRecording?(): void;
   resolveAuthority(
     evaluatorIdentity: string,
     memberHeadObjectId?: string,
@@ -134,6 +135,7 @@ async function appendReceiptWithRetry(
 
 async function publishAttestReceipt(dependencies: LocalAttestDependencies, state: LocalReviewState,
   receipt: ReviewReceiptV2, ledgerVersion: number): ReturnType<ForwardReviewReceiptStore["appendReceipt"]> {
+  dependencies.requireRecording?.();
   const published = await appendReceiptWithRetry(dependencies, state, receipt, ledgerVersion);
   if (dependencies.outcomes === undefined) await recordLocalReceiptConclusion(dependencies.operationStore,
     { state, receipt, now: dependencies.now() });
@@ -188,6 +190,19 @@ export async function attestLocalReviewCommand(
   return dependencies.withLocalReviewLock(() => attestLocalReviewWithinLocalReviewLock(request, dependencies));
 }
 
+/** inspect a completed local result at its real attestation boundary without publishing a receipt */
+export async function inspectLocalAttestStop(request: AttestRequest,
+  dependencies: LocalAttestDependencies): Promise<z.infer<typeof LocalAttestEnvelopeSchema>> {
+  if (request.result.status !== "complete" || request.acceptance !== undefined) {
+    throw new LocalAttestCommandError("invalid-input",
+      "Inspect the original complete result without acceptance. Recover its exact payload or rerun the prepared local read.");
+  }
+  return attestLocalReviewCommand(request, { ...dependencies, requireRecording: () => {
+    throw new LocalAttestCommandError("invalid-input",
+      "This local result can be attested or has already been recorded. Submit the exact result to arc review local attest and continue to reduce.");
+  } });
+}
+
 async function attestLocalReviewWithinLocalReviewLock(request: z.infer<typeof LocalAttestRequestSchema>,
   dependencies: LocalAttestDependencies): Promise<z.infer<typeof LocalAttestEnvelopeSchema>> {
   const persisted = await dependencies.operationStore.readOperation(request.operationId);
@@ -233,6 +248,7 @@ async function replayEndedLocalAttestation(request: z.infer<typeof LocalAttestRe
   if (!sameReceipt(local.receipt, composed)) {
     throw new LocalAttestCommandError("corrupt-state", "local review operation already has a terminal receipt");
   }
+  dependencies.requireRecording?.();
   if (retained !== null) await dependencies.releaseMaterialization(request.operationId);
   const current = await dependencies.confirmTarget(target);
   const receiptRef = await replay.receiptReference();

@@ -66,7 +66,8 @@ function unfinishedCriteriaReads(launches: readonly CriteriaLaunch[], completed:
 
 type ClosureOwner = { store: Store; owner: OwnerIdentity; repositoryId: string };
 type ClosureInput = ClosureOwner & Pick<ReviewInvocationInput, "cwd" | "exec" | "reads"> &
-  { readHead?: () => Promise<string>; expectedHeadSha?: string; baseTipSha?: string; act?: "publish" | "merge"; ownerAccepted?: boolean;
+  { readHead?: () => Promise<string>; observedHeadSha?: string; expectedHeadSha?: string; baseTipSha?: string;
+    act?: "publish" | "merge"; ownerAccepted?: boolean;
     expectsCodeRead?: boolean; deferCodeReadToPullRequest?: boolean; readOnly?: boolean; compareForSelection?: boolean;
     hasPullRequest?: boolean; localCodeReaderUnavailable?: true;
     hostedReservationHead?: string;
@@ -336,7 +337,7 @@ export async function readReviewClosure(input: ClosureInput): Promise<ReviewClos
       headSha: binding.kind === "singleton" ? binding.singleton.headSha : binding.headSha }]);
   const readHead = input.readHead ?? (async () => (await input.exec("git", ["rev-parse", "--verify", "HEAD^{commit}"],
     { cwd: input.cwd })).stdout.trim());
-  const headSha = await readHead();
+  const headSha = input.observedHeadSha ?? await readHead();
   const expectedHead = input.expectedHeadSha ?? input.stopComparison?.currentHeadSha;
   if (expectedHead !== undefined && expectedHead !== headSha) throw closureHeadMoved();
   const stoppedHostedLaunches = await readStoppedHostedLaunches(input, launches);

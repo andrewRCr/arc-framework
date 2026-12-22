@@ -357,6 +357,28 @@ it("keeps a refused look's findings and earlier pair after the pass is spent", a
   });
 }, testTimeout);
 
+it("shows the standing code bar on an earlier hosted findings ask", async () => {
+  const fixture = await hostedCheckout("base-advances-cleanly", maxPasses, "errand", "codex-pr, delegated-agent");
+  const requested = requestResult(await fixture.request({ launch: await fixture.launchInput() }));
+  await fixture.deliverReceipt({ baseAfterReceipt: "other-base", finding: true });
+  const returned = await fixture.awaitReview(requested.action);
+  const review = HostedAwaitCommandResultSchema.parse(JSON.parse(returned.stdout));
+  if (review.state !== "findings" || review.responseSourceRef === undefined) throw new Error(returned.stdout);
+  const retained = await seedConcludedLocalRead(fixture, { logicalPass: 2, target: requested.handle.admission.reviewTarget });
+  const source = { kind: "hosted" as const, attemptRef: review.responseSourceRef };
+  const forecast = await fixture.resolve(await responsePolicyRequest(fixture.cwd, source, repository));
+  const codeBar = { critical: 0, major: 0, throughProducerId: retained.attemptId, completeProducerId: retained.attemptId };
+  expect(readResult(forecast, 0)).toMatchObject({ closure: { codeBar } });
+  const proposed = await fixture.respond(withReviewReport({ schemaVersion: 1, source,
+    proposal: { severityGatingPolicy: { minorGating: "record-only" },
+      findings: review.findings.map(finding => ({ findingId: finding.findingId, sourceVerification: "verified",
+        verifiedSeverity: finding.severity, verificationRefs: ["source:change.ts:1"], disposition: "defer",
+        title: "Preserve the default", issue: "The suggested alternative changes the result.", rationale: "The default is intentional.",
+        recommendation: "Preserve the public default.", openQuestions: [] })) },
+  }));
+  expect(readResult(proposed, 0)).toMatchObject({ state: "awaiting-approval", payload: { closure: { codeBar } } });
+}, 240_000);
+
 it.each([maxPasses, 1])("offers the hosted fix read before approval at a ceiling of %s and keeps it open before performance", async ceiling => {
   const fixture = await hostedCheckout(undefined, ceiling);
   const request = requestResult(await fixture.request({ launch: await fixture.launchInput() }));
@@ -1039,6 +1061,29 @@ it("reports the hosted response at pass two with one complete pass charged", asy
     approvalPolicyBinding: { completedPasses: 1 },
   } });
 }, testTimeout);
+
+it.each(["singleton", "errand"] as const)("carries a refused hosted completion and its ceiling choice on the resumed %s ask", async vehicle => {
+  const fixture = await hostedCheckout(undefined, 1, vehicle);
+  const { finished } = await completeAfterOlderFailure(fixture, { finding: true, baseAfterReceipt: "other-base" });
+  if (finished.state !== "findings" || finished.responseSourceRef === undefined) throw new Error(JSON.stringify(finished));
+  await fixture.retargetToMain();
+  const request = withReviewReport({ schemaVersion: 1, source: { kind: "hosted", attemptRef: finished.responseSourceRef },
+    proposal: { severityGatingPolicy: { minorGating: "record-only" },
+      findings: finished.findings.map(finding => ({ findingId: finding.findingId, sourceVerification: "verified",
+        verifiedSeverity: finding.severity, verificationRefs: ["source:change.ts:1"], disposition: "defer",
+        title: "Verify the default", issue: "The default changes the public result.", rationale: "The source shows the new default.",
+        recommendation: "Check the public default.", openQuestions: [] })) },
+  });
+  const first = readResult(await fixture.respond(request), 0);
+  expect(first).toMatchObject({ state: "awaiting-approval", payload: {
+    refusedHostedCompletion: { kind: "refused-completion", reason: "pull-request-base-changed", countsPass: true },
+    dispositionReportText: expect.stringContaining("Hosted completion refused"),
+    provisionalPassAssessment: { ceilingPassCount: 1, configuredMaxPasses: 1,
+      laneOffer: { completePass: { sources: ["codex-pr"], ceilingOverrideRequired: true }, acceptedStop: true } },
+  } });
+  const resumed = readResult(await fixture.respond(request), 0);
+  expect(resumed).toEqual(first);
+}, laneBarTimeout);
 
 it("resolves the hosted result with the complete-pass budget and separate admission identity", async () => {
   const fixture = await hostedCheckout();

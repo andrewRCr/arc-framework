@@ -48,7 +48,7 @@ import { compareSingletonReviewProducer } from "../scripts/review-gate/runtime/s
 import { hasDeliveryReviewPlan, olderReviewProducer, readAcceptedStopComparison, readAcceptedStopFailure, usesLaunchedReviewAuthority } from "../scripts/review-gate/runtime/accepted-stop-policy.js";
 import type { ReviewIntegrationBoundary } from "../lib/store/kinds/review/integration-boundary/schema.js";
 import type { ReviewClosure } from "../scripts/review-gate/review-closure-schema.js";
-import { projectReviewResolveCommandResult, ReviewResolveCommandEnvelopeSchema } from "../scripts/review-gate/review-resolve-envelope.js";
+import { projectReviewResolveCommandResult, projectReviewTerms, ReviewResolveCommandEnvelopeSchema } from "../scripts/review-gate/review-resolve-envelope.js";
 import { resolveErrandActClosure } from "../scripts/review-gate/runtime/errand-act-closure.js";
 import { allocateFreshReviewPass } from "../scripts/review-gate/core/review-pass-allocation.js";
 import { readResolveNextPassContext, readHostedErrandNextPassContext } from "./review-next-pass-context.js";
@@ -112,7 +112,6 @@ import {
   LocalPrepareEnvelopeSchema,
   LocalResumeEnvelopeSchema,
   ReduceEnvelopeSchema,
-  RespondEnvelopeSchema,
   ReviewCommandErrorEnvelopeSchema,
   prePublicationCandidateRefusal,
   prePublicationRemedy,
@@ -357,11 +356,14 @@ import {
 } from "../scripts/review-gate/runtime/local-resume-command.js";
 import { createRespondDependencies } from "../scripts/review-gate/runtime/respond-composition.js";
 import {
-  RespondRequestSchema,
   parseRespondRequest,
   respondToReviewCommand,
 } from "../scripts/review-gate/runtime/respond-command.js";
 import { reviewRespondRemedy } from "../scripts/review-gate/runtime/respond-remedy.js";
+import { executeCriteriaResponse, namesCriteriaResponse, RespondCriteriaRequestSchema } from "../scripts/review-gate/runtime/criteria-response.js";
+import { ReviewRespondCommandEnvelopeSchema } from "../scripts/review-gate/review-respond-envelope.js";
+import { ReviewRespondCommandRequestSchema, RespondSeparationRequestSchema,
+  executeResponseSeparation } from "../scripts/review-gate/runtime/response-separation.js";
 import {
   HostedReviewAdmissionError,
   HostedIncrementalCoverageError,
@@ -1530,15 +1532,18 @@ async function resolveConfiguredReviewPolicy(
       return openResolveClosure(closure);
     }
     const routingRequest = requestAtStandingReview(request, closure);
-    let budget: ResolveBudget | undefined;
-    const resolved = await resolveBoundReviewPolicy(routingRequest, root, exec, bound, undefined, closure, value => { budget = value; });
-    const policy = { ...resolved, ...(budget === undefined ? {} : { passBudget: budget }) };
+    const facts: { passBudget?: ResolveBudget; reviewTerms?: ReturnType<typeof projectReviewTerms> } = {};
+    const resolved = await resolveBoundReviewPolicy(routingRequest, root, exec, bound, undefined, closure, (passBudget, sources) => {
+      facts.passBudget = passBudget;
+      facts.reviewTerms = projectReviewTerms(sources, request.standardReview, bound.hasCriteriaRead);
+    });
+    const policy = { ...resolved, ...facts };
     if (closure === undefined) return policy;
     if (policy.state === "owner-accepted") return { ...policy, closure: { ...closure, blockers: [] } };
     if (policy.laterRead !== undefined) return { ...policy, closure };
     if (closure.blockers.every(blocker => blocker.kind === "code-fix-read-owed")
       && (policy.state === "ready" || policy.state === "approval-required")) return { ...policy, closure };
-    return closure.blockers.length > 0 ? openResolveClosure(closure) : { ...policy, closure };
+    return closure.blockers.length > 0 ? { ...openResolveClosure(closure), reviewTerms: facts.reviewTerms } : { ...policy, closure };
   } catch (error) {
     if (error instanceof FrontlineReviewWorkError) await completeFrontlineReviewVehicle(error, bound.store, bound.workItem);
     throw error;
@@ -1612,10 +1617,10 @@ async function resolveBoundReviewPolicy(
   submitted: StandardReviewPolicyCommandRequest,
   root: string,
   exec: GitExec,
-  bound: Awaited<ReturnType<typeof resolveReviewPolicyInvocation>>,
+  bound: ReviewInvocationInput & ReviewInvocationContext,
   singletonLineage?: SingletonPublicationLineage,
   closure?: ReviewClosure,
-  captureBudget?: (budget: ResolveBudget) => void,
+  capturePolicy?: (budget: ResolveBudget, configuredSources: readonly string[]) => void,
 ): Promise<z.infer<typeof ReviewResolveEnvelopeSchema>> {
   const { localCodeReaderUnavailable, ...inputRequest } = submitted;
   let request: StandardReviewPolicyCommandRequest = inputRequest;
@@ -1625,7 +1630,7 @@ async function resolveBoundReviewPolicy(
     settings,
   });
   if (bound.store.capabilities.stateOffBranch && bound.workItem === undefined) {
-    captureBudget?.({ completePasses: 0, ceiling: maxPasses });
+    capturePolicy?.({ completePasses: 0, ceiling: maxPasses }, configuredSources);
     return resolveNativeOwnerlessReviewPolicy(request, { sources: configuredSources, maxPasses });
   }
   const { publisher, family } = createReviewCompositionContext({ ...bound, cwd: root });
@@ -1670,7 +1675,7 @@ async function resolveBoundReviewPolicy(
     confirmTarget: attemptedTarget => confirmBoundPolicyTarget(attemptedTarget, { exec, cwd: root }, request.target),
   };
   if (sources.length === 0 || request.standardReview.obligation === "exempt" || stoppedFailure !== undefined) {
-    captureBudget?.({ completePasses: launched?.completePasses ?? 0, ceiling: maxPasses });
+    capturePolicy?.({ completePasses: launched?.completePasses ?? 0, ceiling: maxPasses }, configuredSources);
     const composed = await composeNativePolicyGrants({ ...bound, cwd: root, request, singletonLineage,
       operationStore, resultReader, baseBranch: settings["branch.base"], incremental: false, readObservedBaseTip });
     return resolveEvidenceBoundReviewPolicy(composed, { ...dependencies, ...heldPolicyAuthority(composed, operationStore.stateOffBranch === true) });
@@ -1679,7 +1684,7 @@ async function resolveBoundReviewPolicy(
     ...bound, request, root, exec, operationStore, resultReader, dispositionStore, configuredSources: sources, singletonLineage,
     closure, launchedProgress: launched, localCodeReaderUnavailable, outcomes: family.mode === "stored" ? family.ports.outcomes : undefined,
     confirmApplicability: dependencies.confirmIncrementalApplicability, readObservedBaseTip,
-    captureCompletePasses: completePasses => captureBudget?.({ completePasses, ceiling: maxPasses }),
+    captureCompletePasses: completePasses => capturePolicy?.({ completePasses, ceiling: maxPasses }, configuredSources),
   });
   const resolveAt = async (chosenCoverage?: "complete") => {
     const composed = await composeNativePolicyGrants({ ...bound, cwd: root, request, singletonLineage, operationStore, resultReader,
@@ -2766,18 +2771,31 @@ export interface ReviewRespondHandlerDependencies {
 function defaultRespondDependencies(context: InteractionContext, invocation: ReviewHandlerInvocationOptions = {}) {
   const exec = invocation.exec ?? createGitExec(context.subprocess);
   const invocationFor = createReviewInvocationResolver(exec, invocation);
-  const parseRequest = (request: unknown, root: string) => parseRespondRequest(request, async reference => {
-    const selected = await resolveReviewSourceInvocation({ ...invocationFor(root), cwd: root }, reference, "frontline");
-    const error = new FrontlineReviewWorkError();
-    await completeFrontlineReviewVehicle(error, selected.invocation.store, selected.invocation.workItem);
-    throw error;
-  });
+  const parseRequest = async (request: unknown, root: string) => {
+    if (request !== null && typeof request === "object" && "pendingLocalAttestation" in request) {
+      return RespondSeparationRequestSchema.parse(request);
+    }
+    if (namesCriteriaResponse(request)) return RespondCriteriaRequestSchema.parse(request);
+    return parseRespondRequest(request, async reference => {
+      const selected = await resolveReviewSourceInvocation({ ...invocationFor(root), cwd: root }, reference, "frontline");
+      const error = new FrontlineReviewWorkError();
+      await completeFrontlineReviewVehicle(error, selected.invocation.store, selected.invocation.workItem);
+      throw error;
+    });
+  };
   return {
     ...defaultReviewHandlerBoundary(),
     checkRepository: (root: string) => requireReviewRepository(exec, root),
     parseRequest,
     respond: async (request: unknown, root: string) => {
-      const { source } = await parseRequest(request, root);
+      const parsed = await parseRequest(request, root);
+      if ("pendingLocalAttestation" in parsed) {
+        return executeResponseSeparation(parsed, { ...invocationFor(root), cwd: root });
+      }
+      const { source } = parsed;
+      if (source.kind === "criteria") {
+        return executeCriteriaResponse(RespondCriteriaRequestSchema.parse(parsed), { ...invocationFor(root), cwd: root });
+      }
       const reference = source.kind === "hosted" ? source.attemptRef : source.receiptRef;
       const selected = await resolveReviewSourceInvocation({ ...invocationFor(root), cwd: root }, reference, source.kind);
       try {
@@ -2811,9 +2829,9 @@ export async function handleReviewRespond(
     commandReads,
     mode: "review-respond",
     source,
-    requestSchema: RespondRequestSchema,
+    requestSchema: ReviewRespondCommandRequestSchema,
     parseRequest: dependencies.parseRequest,
-    resultSchema: RespondEnvelopeSchema,
+    resultSchema: ReviewRespondCommandEnvelopeSchema,
     dependencies,
     checkRepository: overrides.respond === undefined ? dependencies.checkRepository : undefined,
     execute: dependencies.respond,

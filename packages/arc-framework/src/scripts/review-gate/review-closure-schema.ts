@@ -100,6 +100,8 @@ export const ReviewClosureSchema = z.strictObject({
   skippedCodeFixReads: z.array(CodeFixReadSchema.extend({ reason: z.enum(["review-off", "owner-accepted"]) })).optional(),
 });
 export type ReviewClosure = z.infer<typeof ReviewClosureSchema>;
+export const ReviewProposalClosureSchema = ReviewClosureSchema.pick({ cancelled: true, codeBar: true });
+export type ReviewProposalClosure = z.infer<typeof ReviewProposalClosureSchema>;
 
 /** extract the decision carried by an accepted review at this landing */
 export function standingAcceptedRisk(closure: ReviewClosure | undefined): AcceptedReviewRisk | undefined {

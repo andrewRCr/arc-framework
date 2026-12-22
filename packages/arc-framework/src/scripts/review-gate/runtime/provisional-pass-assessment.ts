@@ -17,6 +17,7 @@ export interface ProvisionalStandardPassFacts {
   readonly completePassSources?: readonly string[];
   readonly earlierMaterialFindings?: ReturnType<typeof countVerifiedMaterialFindings>;
   readonly fixReader?: LaterReviewSource;
+  readonly hasPullRequest?: boolean;
 }
 
 /** Both looks a minor-only fix admits, the complete pass first below the ceiling and after the fix check at it. */
@@ -131,6 +132,22 @@ function standardPosition(result: ReviewResult, facts: NextPassFacts, ceiling: n
   return `fix check, round ${fixCheckRound(result, facts)}, ${budget}`;
 }
 
+function laneOffer({ result, standardFacts }: Parameters<typeof projectProvisionalPassAssessment>[0],
+  counts: { critical: number; major: number }, hasFix: boolean, atCeiling: boolean) {
+  const { completePassSources, fixReader, earlierMaterialFindings, chainAdequate } = standardFacts;
+  if (completePassSources === undefined) return undefined;
+  return projectReviewLaneOffer({
+    critical: counts.critical + (earlierMaterialFindings?.critical ?? 0),
+    major: counts.major + (earlierMaterialFindings?.major ?? 0),
+    sources: completePassSources, retrigger: result.requirement.retrigger,
+    localFixRead: (hasFix && fixReader?.kind === "local")
+      || (chainAdequate && result.kind === "attested-local"
+        && (result.admission.correctionScope?.requiredFindings.length ?? 0) > 0),
+    atCeiling, requiredHostedRead: hasFix && fixReader?.kind === "hosted",
+    refusedCompletion: result.kind === "hosted" ? result.refusedCompletion : undefined,
+  });
+}
+
 /** Project a proposal against repository-derived standard facts. */
 export function projectProvisionalPassAssessment(input: {
   proposal: ProposedDispositionSet;
@@ -161,18 +178,8 @@ export function projectProvisionalPassAssessment(input: {
     fixReader: input.standardFacts.fixReader,
   });
   const fixed = fixConsequence.kind !== "no-fix";
-  const { completePassSources, fixReader, earlierMaterialFindings, chainAdequate } = input.standardFacts;
-  const laneOffer = completePassSources === undefined ? undefined : projectReviewLaneOffer({
-    critical: critical + (earlierMaterialFindings?.critical ?? 0),
-    major: major + (earlierMaterialFindings?.major ?? 0),
-    sources: completePassSources, retrigger: input.result.requirement.retrigger,
-    localFixRead: (fixed && fixReader?.kind === "local")
-      || (chainAdequate && input.result.kind === "attested-local"
-        && (input.result.admission.correctionScope?.requiredFindings.length ?? 0) > 0),
-    atCeiling: capPosition !== "below-ceiling",
-    requiredHostedRead: fixed && fixReader?.kind === "hosted",
-    refusedCompletion: input.result.kind === "hosted" ? input.result.refusedCompletion : undefined,
-  });
+  const offer = laneOffer(input, { critical, major }, fixed, capPosition !== "below-ceiling");
+  const { fixReader } = input.standardFacts;
   const potentialStopReason = fixConsequence.kind === "ceiling-decision" ? "cap-exhausted" as const : null;
   const severitySymbol = { minor: "🟡", major: "🟠", critical: "🔴" } as const;
   const signalText = maxConfirmedSeverity === null
@@ -194,9 +201,10 @@ export function projectProvisionalPassAssessment(input: {
     ceilingPassCount,
     configuredMaxPasses: input.configuredMaxPasses,
     proposedSignal: signal,
-    ...(laneOffer === undefined ? {} : { laneOffer }),
+    ...(offer === undefined ? {} : { laneOffer: offer }),
     capPosition,
     fixConsequence,
+    ...(fixed && fixReader !== undefined ? { fixReader } : {}),
     potentialStopReason,
     nextPassAuthority: "none",
     summaryText: `${reviewText}. ${signalText}${consequenceText}`,

@@ -260,6 +260,7 @@ export function requireReviewSourceSelection(
 ): unknown {
   const policy = typeof resolution === "object" && resolution !== null ? { ...resolution } : null;
   if (policy !== null && "passBudget" in policy) delete policy.passBudget;
+  if (policy !== null && "reviewTerms" in policy) delete policy.reviewTerms;
   const parsed = ReviewResolveEnvelopeSchema.safeParse(policy ?? resolution);
   if (!parsed.success) return resolution;
   const error = new ReviewDriverAdmissionError(parsed.data.state === "invalid-override"

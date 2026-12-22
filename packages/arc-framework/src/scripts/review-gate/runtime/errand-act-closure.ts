@@ -14,6 +14,7 @@ import { REVIEW_SOURCE_CAPABILITIES, selectLaterReviewSource } from "../policy/r
 import { readLocalReviewLiveContext, corroborateLocalReviewOwner } from "../hosts/local/live-context.js";
 import { readActReviewClosure, readReviewClosure } from "./review-closure.js";
 import type { OpenCodeLook, ReviewClosure } from "../review-closure-schema.js";
+import { projectReviewTerms } from "../review-resolve-envelope.js";
 import { readReviewLaunchHead } from "./review-launch-source.js";
 import type { ReviewInvocationContext, ReviewInvocationInput } from "./invocation.js";
 import { StaleReviewTargetError } from "./review-policy-remedy.js";
@@ -145,7 +146,8 @@ export async function resolveErrandActClosure(input: Invocation, request: Reques
   if (current.headSha !== headSha) throw new StaleReviewTargetError(request.target, current.headSha);
   if (current.branch !== branch) throw wrongErrand("The Errand's branch moved while reading review closure.");
 
-  const facts = { schemaVersion: 1, mode: "review-resolve", diagnostics: [], errandAct, headSha, baseTipSha, closure };
+  const facts = { schemaVersion: 1, mode: "review-resolve", diagnostics: [], errandAct, headSha, baseTipSha, closure,
+    reviewTerms: projectReviewTerms(sources, request.standardReview, false) };
   const blocker = closure.blockers[0];
   if (blocker !== undefined) return {
     ...facts, state: "closure-open", nextAction: "finish-review", payload: { lane: "standard", consumedPass: false },

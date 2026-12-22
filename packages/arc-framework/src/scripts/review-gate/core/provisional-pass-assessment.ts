@@ -5,6 +5,7 @@ import { z } from "zod";
 import { isMaterialSeverity, ReviewLaneOfferSchema } from "./review-convergence.js";
 import { ReviewCauseRecurrenceSchema } from "./review-cause-facts.js";
 import { ReviewPassSchema } from "./review-pass.js";
+import { LaterReviewSourceSchema } from "../policy/review-source-eligibility.js";
 
 /** What approving the proposal's fixes does to the lane: whether the head moves, and what that head then needs. */
 export const ProvisionalFixConsequenceSchema = z.discriminatedUnion("kind", [
@@ -45,6 +46,7 @@ export const ProvisionalPassAssessmentSchema = z.strictObject({
   recurrenceStops: z.array(ReviewCauseRecurrenceSchema).min(1).optional(),
   capPosition: z.enum(["below-ceiling", "at-ceiling", "above-ceiling"]),
   fixConsequence: ProvisionalFixConsequenceSchema,
+  fixReader: LaterReviewSourceSchema.optional(),
   laneOffer: ReviewLaneOfferSchema.optional(),
   potentialStopReason: z.literal("cap-exhausted").nullable(),
   nextPassAuthority: z.literal("none"),

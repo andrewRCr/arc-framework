@@ -101,7 +101,8 @@ function replayPass(history: readonly PassHistoryEntry[], pass: ReviewAdversaria
   return passRecorded(existing.key, existing.version);
 }
 
-async function requireCriteriaLaunch(input: ReturnType<typeof resolveReviewInvocation>, owner: OwnerIdentity, id: string) {
+/** validate that the launch admitted a criteria read for this design generation */
+export async function requireCriteriaLaunch(input: ReturnType<typeof resolveReviewInvocation>, owner: OwnerIdentity, id: string) {
   const launch = (await readReviewLaunch(input.store, owner, id))?.value;
   if (owner.type !== "work-item" || launch === undefined || !("artifacts" in launch)
     || launch.binding.singleton.uid !== owner.uid || launch.repositoryId !== await input.projectId()) {

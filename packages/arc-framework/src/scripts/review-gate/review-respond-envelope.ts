@@ -1,0 +1,69 @@
+/** publish the findings and separation outcomes under the same command contract */
+import { z } from "zod";
+import { LocalAttestStopEnvelopeSchemas } from "./core/local-attest-stop-envelope.js";
+import { LocalAttestEnvelopeSchema, RespondEnvelopeSchema } from "./core/review-command-envelope.js";
+import { reviewCommandEnvelopeVariant } from "./core/review-command-envelope-base.js";
+import { ReviewAskIdentityShape } from "./core/review-response-ask.js";
+import { LocalPrepareRequestSchema } from "./runtime/local-prepare-request.js";
+
+import { CriteriaResponseProposalSchema, EarlierCodePassSchema, ReviewAdversarialRecordPayloadSchema } from "./core/adversarial-record-schema.js";
+import { ReviewResponseAskSchema } from "./core/review-response-ask.js";
+import { OfferedReviewStopSchema, ResponseStopPreviewSchema, StopUnconfirmedCriteriaSchema } from "./core/review-stop-command-schema.js";
+import { ReviewFixAnswerSchema, ReviewFixQuestionSchema } from "./core/review-report-inputs.js";
+import { ReviewPassBudgetSchema } from "./core/review-pass.js";
+import { ReviewLaneOfferSchema } from "./core/review-convergence.js";
+import { LaterReviewSourceSchema } from "./policy/review-source-eligibility.js";
+import { ReviewProposalClosureSchema } from "./review-closure-schema.js";
+import { RemedySchema } from "../../lib/store/refusal.js";
+import { RefusedHostedCompletionSchema } from "./hosted/completion.js";
+
+const AskSchema = z.strictObject(ReviewAskIdentityShape);
+export const RespondSeparationEnvelopeSchema = z.union([
+  reviewCommandEnvelopeVariant("review-respond", "separation-failure", "accept-or-rerun", z.strictObject({
+    ask: AskSchema, stop: LocalAttestStopEnvelopeSchemas[2],
+    showReportWhole: z.string().min(1), dispositionReportText: z.string().min(1),
+  })),
+  reviewCommandEnvelopeVariant("review-respond", "local-result-accepted", "reduce", z.strictObject({
+    ask: AskSchema, attestation: LocalAttestEnvelopeSchema,
+  })),
+  reviewCommandEnvelopeVariant("review-respond", "rerun-local-review", "prepare-local-review", z.strictObject({
+    ask: AskSchema, operationId: z.string().min(1), prepareInput: LocalPrepareRequestSchema,
+  })),
+]);
+const CriteriaReleaseSchema = z.strictObject({
+  ask: ReviewResponseAskSchema,
+  criteriaRecord: ReviewAdversarialRecordPayloadSchema,
+  criteriaFixFindingIds: z.array(z.string().min(1)).min(1).optional(),
+  stopOffer: OfferedReviewStopSchema.optional(),
+  postPublicationFixAnswers: z.array(ReviewFixAnswerSchema).min(1).optional(),
+});
+export const RespondCriteriaEnvelopeSchema = z.union([
+  reviewCommandEnvelopeVariant("review-respond", "awaiting-approval", "obtain-approval", z.strictObject({
+    ask: ReviewResponseAskSchema,
+    criteria: CriteriaResponseProposalSchema,
+    codeRead: z.discriminatedUnion("kind", [
+      z.strictObject({ kind: z.literal("clean"), producerId: z.string().min(1) }),
+      z.strictObject({ kind: z.literal("skipped") }),
+    ]),
+    criteriaFixRead: z.strictObject({ criteria: z.literal("bounded"), code: LaterReviewSourceSchema.nullable() }).optional(),
+    passBudget: ReviewPassBudgetSchema,
+    laneOffer: ReviewLaneOfferSchema.optional(),
+    closure: ReviewProposalClosureSchema.optional(),
+    earlierCodePasses: z.array(EarlierCodePassSchema).min(1).optional(),
+    refusedHostedCompletion: RefusedHostedCompletionSchema.optional(),
+    stopOffer: OfferedReviewStopSchema.optional(),
+    stopPreview: ResponseStopPreviewSchema.optional(),
+    stopUnconfirmedCriteria: StopUnconfirmedCriteriaSchema.optional(),
+    stopUnavailable: z.strictObject({ condition: z.string().min(1), remedy: RemedySchema }).optional(),
+    postPublicationFixQuestions: z.array(ReviewFixQuestionSchema).min(1).optional(),
+    showReportWhole: z.string().min(1),
+    dispositionReportText: z.string().min(1),
+  })),
+  reviewCommandEnvelopeVariant("review-respond", "ready-to-fix", "apply-fix",
+    CriteriaReleaseSchema.required({ criteriaFixFindingIds: true })),
+  reviewCommandEnvelopeVariant("review-respond", "settled", "none", CriteriaReleaseSchema.omit({ criteriaFixFindingIds: true })),
+]);
+export type RespondCriteriaEnvelope = z.infer<typeof RespondCriteriaEnvelopeSchema>;
+export const ReviewRespondCommandEnvelopeSchema = z.union([
+  RespondEnvelopeSchema, RespondSeparationEnvelopeSchema, RespondCriteriaEnvelopeSchema,
+]);

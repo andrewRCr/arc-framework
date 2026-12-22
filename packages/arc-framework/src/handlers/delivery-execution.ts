@@ -1303,9 +1303,7 @@ const GitProcessCauseSchema = z.enum([
   "git.unexpected",
 ]);
 
-const ResultSchema = z.union([
-  OwnedDeliveryPublicFailureSchema,
-  ReviewFixContinuationResultSchema,
+const DeliveryOperationResultSchema = z.union([
   DeliveryLandingRefusalSchema,
   DeliveryRecoveryResultV1Schema,
   NativePreparedRecoveryResultSchema,
@@ -1633,8 +1631,12 @@ const ResultSchema = z.union([
     detail: z.string().min(1).max(1_000).optional(),
   }),
 ]);
+// the named branches keep the expanded review schemas out of the combined declaration
+const ResultSchema: z.ZodUnion<[
+  typeof OwnedDeliveryPublicFailureSchema, typeof ReviewFixContinuationResultSchema, typeof DeliveryOperationResultSchema,
+]> = z.union([OwnedDeliveryPublicFailureSchema, ReviewFixContinuationResultSchema, DeliveryOperationResultSchema]);
 /** The result contract delivery execution publishes. */
-export const DeliveryExecutionResultSchema = ResultSchema;
+export const DeliveryExecutionResultSchema: typeof ResultSchema = ResultSchema;
 export type DeliveryExecutionResult = z.infer<typeof ResultSchema>;
 
 /** A bare refusal reason, carrying a native typed refusal's condition and remedy when one caused it. */

@@ -12,7 +12,7 @@ import { acceptedStopDisclosure, AcceptedStopOfferSchema, type AcceptedStopOffer
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import { sameOwner } from "../../../lib/store/identity.js";
 import type { StoredReviewFact } from "../core/ports.js";
-import type { ReviewStopEnvelope, ReviewStopRequest } from "../core/review-stop-command-schema.js";
+import type { OfferedReviewStop, ReviewStopEnvelope, ReviewStopRequest } from "../core/review-stop-command-schema.js";
 import { corroborateLocalReviewOwner, readLocalReviewLiveContext } from "../hosts/local/live-context.js";
 import { readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
 import { resolveLocalReviewVehicle } from "../hosts/local/review-authority.js";
@@ -157,13 +157,13 @@ async function requireApprovedFixes(input: StopCheckout, offer: AcceptedStopOffe
   const terms = [...offer.fixes.map(term => ({ term, covered: true })), ...offer.withdrawals.map(term => ({ term, covered: false }))];
   const code = terms.some(({ term }) => term.kind === "code") ? await approvedCodeFixes(input, offer) : undefined;
   if (code !== undefined) requireWholeCodeWithdrawals(offer, code);
-  const criteria = new Map<string, ReviewLaunchCriterionIdentity>();
+  const coveredLaunches: ReviewLaunch[] = [];
   for (const { term, covered } of terms) {
     const approved = term.kind === "code" ? code?.get(term.dispositionSetId) : await approvedCriteriaFix(input, offer, term.pass);
     if (approved === undefined || term.findingIds.some(id => !approved.findingIds.includes(id))) throw unapprovedFix();
-    if (covered) addUnconfirmedCriteria(criteria, approved.launch);
+    if (covered) coveredLaunches.push(approved.launch);
   }
-  return [...criteria.values()];
+  return unconfirmedCriteriaForStop(coveredLaunches);
 }
 
 async function approvedCriteriaFix(input: StopCheckout, offer: AcceptedStopOffer, pass: number) {
@@ -174,12 +174,23 @@ async function approvedCriteriaFix(input: StopCheckout, offer: AcceptedStopOffer
   return { findingIds: approved.findingIds, launch: approved.launch };
 }
 
-function addUnconfirmedCriteria(criteria: Map<string, ReviewLaunchCriterionIdentity>, launch: ReviewLaunch) {
-  if (!("criteria" in launch)) return;
-  for (const { locus, headingPath, ordinal, digest } of launch.criteria) {
-    const criterion = { locus, headingPath, ordinal, digest };
-    criteria.set(canonicalDigest(criterion), criterion);
+/** project the unique criteria identities a stop leaves unconfirmed for its covered launches */
+export function unconfirmedCriteriaForStop(launches: readonly ReviewLaunch[]): ReviewLaunchCriterionIdentity[] {
+  const criteria = new Map<string, ReviewLaunchCriterionIdentity>();
+  for (const launch of launches) {
+    if (!("criteria" in launch)) continue;
+    for (const { locus, headingPath, ordinal, digest } of launch.criteria) {
+      const criterion = { locus, headingPath, ordinal, digest };
+      criteria.set(canonicalDigest(criterion), criterion);
+    }
   }
+  return [...criteria.values()];
+}
+
+/** bind the observed stop coordinates and exact fix terms for acceptance */
+export function bindReviewStopOffer(offer: AcceptedStopOffer): OfferedReviewStop {
+  return { ...header, diagnostics: [], state: "offered", nextAction: "obtain-owner-acceptance", disclosure: acceptedStopDisclosure,
+    payload: { offer, offerId: offerIdentity(offer) } };
 }
 
 async function acceptStop(input: StopCheckout, request: Extract<ReviewStopRequest, { action: "accept" }>): Promise<ReviewStopEnvelope> {
@@ -215,6 +226,5 @@ export async function executeReviewStop(request: ReviewStopRequest, options: Rev
   if (offer.withdrawals.some(term => term.kind === "code")) {
     requireWholeCodeWithdrawals(offer, await approvedCodeFixes(input, offer));
   }
-  return { ...header, diagnostics: [], state: "offered", nextAction: "obtain-owner-acceptance", disclosure: acceptedStopDisclosure,
-    payload: { offer, offerId: offerIdentity(offer) } };
+  return bindReviewStopOffer(offer);
 }

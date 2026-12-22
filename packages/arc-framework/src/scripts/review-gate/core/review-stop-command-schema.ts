@@ -4,6 +4,7 @@ import { AcceptedReviewRiskSchema, AcceptedStopAnswerSchema, AcceptedStopDisclos
   "../../../lib/store/kinds/review/decision/accepted-stop-schema.js";
 import { AcceptedStopDecisionSchema } from "../../../lib/store/kinds/review/decision/schema.js";
 import { RecordReferenceSchema, RecordVersionSchema } from "../../../lib/store/identity.js";
+import { ReviewLaunchCriterionIdentitySchema } from "../../../lib/store/kinds/review/launch/criteria.js";
 import { ReviewCanonicalDigestSchema } from "./gate-contract-v2-schema.js";
 
 const exactOffer = { offer: AcceptedStopOfferSchema, offerId: ReviewCanonicalDigestSchema };
@@ -16,11 +17,20 @@ export const ReviewStopRequestSchema = z.discriminatedUnion("action", [
 export type ReviewStopRequest = z.infer<typeof ReviewStopRequestSchema>;
 
 const header = { schemaVersion: z.literal(1), mode: z.literal("review-stop"), diagnostics: z.tuple([]) };
+export const OfferedReviewStopSchema = z.strictObject({ ...header, state: z.literal("offered"),
+  nextAction: z.literal("obtain-owner-acceptance"), disclosure: AcceptedStopDisclosureSchema, payload: z.strictObject(exactOffer) });
+export type OfferedReviewStop = z.infer<typeof OfferedReviewStopSchema>;
 export const ReviewStopEnvelopeSchema = z.discriminatedUnion("state", [
-  z.strictObject({ ...header, state: z.literal("offered"), nextAction: z.literal("obtain-owner-acceptance"),
-    disclosure: AcceptedStopDisclosureSchema, payload: z.strictObject(exactOffer) }),
+  OfferedReviewStopSchema,
   z.strictObject({ ...header, state: z.literal("owner-accepted"), nextAction: z.literal("none"),
     payload: z.strictObject({ reference: RecordReferenceSchema, version: RecordVersionSchema, decision: AcceptedStopDecisionSchema,
       startingPoint: AcceptedStopOfferSchema.shape.pair, acceptedRisk: AcceptedReviewRiskSchema }) }),
 ]);
 export type ReviewStopEnvelope = z.infer<typeof ReviewStopEnvelopeSchema>;
+
+export const ResponseStopPreviewSchema = z.strictObject({
+  offer: AcceptedStopOfferSchema,
+  criteriaFixFindingIds: z.array(z.string().min(1)).min(1),
+});
+export type ResponseStopPreview = z.infer<typeof ResponseStopPreviewSchema>;
+export const StopUnconfirmedCriteriaSchema = z.array(ReviewLaunchCriterionIdentitySchema).min(1);
