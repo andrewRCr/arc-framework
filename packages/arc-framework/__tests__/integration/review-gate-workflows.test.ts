@@ -425,7 +425,7 @@ describe("trusted review-gate workflows", () => {
 
     const candidate = sectionBetween(
       packaged,
-      "## Phase 2: Compose, archive, ship",
+      "## Phase 2: Compose, ship, archive",
       "### 10) Behind-base reconcile gate and merge",
     );
     expect(candidate).toContain("`review-settled`");

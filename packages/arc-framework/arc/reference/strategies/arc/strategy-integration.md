@@ -127,9 +127,10 @@ After the terminal merge, `arc delivery closeout` reaps completed delivery resid
 It succeeds as a no-op for a design unit with no delivery plan. `arc teardown` then cleans up the merged design-unit
 branch and checkout once archival and any required cohort closeout are complete.
 
-Under `archive.cadence: with-integration` (the default), integration archives the design unit before the merge. Under
-`manual`, the checkout stays in place after delivery closeout until the separate archive workflow runs after landing
-and any required cohort closeout is complete. That workflow resumes the integration tail at teardown.
+Under `archive.cadence: with-integration` (the default), integration archives the design unit once its merge is
+confirmed, so a refused or failed merge leaves the unit `Integrating`. Under `manual`, the checkout stays in place after
+delivery closeout until the separate archive workflow runs after landing and any required cohort closeout is complete.
+That workflow resumes the integration tail at teardown.
 
 Closeout and teardown can each be rerun after an interruption using the exact lifecycle evidence described in the
 [Integrate Design Unit] workflow.

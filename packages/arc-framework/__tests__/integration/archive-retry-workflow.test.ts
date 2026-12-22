@@ -31,6 +31,7 @@ it("routes a Shipped final member back to archive when publication still needs a
   const gate = workflow.split(/^### 1\).*$/mu)[1]?.split(/^### /mu)[0];
   expect(gate, "The archive entry gate must admit a Shipped work unit with a pending archive retry").toMatch(/\bshipped\b/iu);
   expect(gate).toMatch(/completed/iu);
+  expect(gate, "A merge counts only on the project's base branch").toMatch(/`candidate\.baseRefName` is the project's `branch\.base`/u);
   expect(workflow).toMatch(/(?:skip|already)[^.]*`## Closeout`/iu);
 
   const integration = await readFile(resolve(import.meta.dirname,

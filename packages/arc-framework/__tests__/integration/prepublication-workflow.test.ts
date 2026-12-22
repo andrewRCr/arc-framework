@@ -427,7 +427,7 @@ describe("prepublication workflow boundary", () => {
     }
   });
 
-  it("continues to the checkpoint after reconcile and returns inline archival to the final push", async () => {
+  it("continues to the checkpoint after reconcile and archives only a merged unit, returning to the landing-link check", async () => {
     for (const root of ROOTS) {
       const [integrate, archive] = await Promise.all([
         readFile(resolve(root, "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"), "utf8"),
@@ -443,8 +443,9 @@ describe("prepublication workflow boundary", () => {
       expect(integrate).toContain("Context: meta-{name}.md (integration)");
       expect(integrate).not.toContain("Context: meta-{name}.md (integration reconcile)");
       expect(archive).toMatch(softWrappedProse("per `integrate-design-unit.md` Steps 5–7"));
-      expect(archive).toMatch(softWrappedProse("Step 9 — the final integration push"));
-      expect(archive).not.toMatch(softWrappedProse("Step 10 — the final integration push"));
+      const gate = archive.slice(archive.indexOf("### 1)"), archive.indexOf("### 2)"));
+      expect(gate).toMatch(softWrappedProse("integration PR, its confirmed merge"));
+      expect(archive).toMatch(softWrappedProse("Step 10 — the landing-link check and delivery closeout"));
     }
   });
 

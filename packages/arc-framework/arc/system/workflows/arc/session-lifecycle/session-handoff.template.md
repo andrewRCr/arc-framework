@@ -407,7 +407,8 @@ filter pipeline above for the full case.)
 
 **When every task is closed**, use typed status to name the first pending verification, preparation, or integration
 step in Next Action. For an Active unit ready for its first attestation, use `verify-design-unit Step 3 — attest the
-Candidate`. Use Archive Step 1 only after its prerequisites hold, including Integrating state and completed composition.
+Candidate`. Use Archive Step 1 only after its prerequisites hold, including Integrating state, completed composition,
+and a confirmed merge.
 
 Archiving clears the session context, both anchors, and `Session Type`, and resets Next Action. WORKING-MEMORY.md
 persists unchanged across the archive boundary — its entries' eviction triggers apply across design units.

@@ -44,19 +44,22 @@ interface MetaSpec {
   branch?: string;
   dependsOn?: string[];
   blockers?: string;
+  archived?: boolean;
 }
 
-/** Build an injectable index fs over a fixed set of `active/` metas. */
+/** build an injectable index fs over a fixed set of `active/` and archived metas */
 function buildIndexFs(metas: MetaSpec[]): LifecycleIndexFs & { files: Map<string, string> } {
   const activeDir = `${CWD}/.arc/active`;
-  const entries: DirEntry[] = [];
+  const completedDir = `${CWD}/.arc/completed`;
+  const entries = new Map<string, DirEntry[]>([[activeDir, []], [completedDir, []]]);
   const files = new Map<string, string>();
 
   for (const meta of metas) {
     const filename = `meta-${meta.slug}.md`;
-    entries.push({ name: filename, isDirectory: () => false, isFile: () => true });
+    const dir = meta.archived ? completedDir : activeDir;
+    entries.get(dir)?.push({ name: filename, isDirectory: () => false, isFile: () => true });
     files.set(
-      `${activeDir}/${filename}`,
+      `${dir}/${filename}`,
       `# Metadata: ${meta.slug}\n\n` +
         `| **State** | **Owner** | **Branch** | **Class** | **Priority** |\n` +
         `|-----------|-----------|------------|-----------|--------------|\n` +
@@ -69,8 +72,10 @@ function buildIndexFs(metas: MetaSpec[]): LifecycleIndexFs & { files: Map<string
 
   return {
     files,
-    readdir: (path) =>
-      fixturePath(path) === activeDir ? Promise.resolve(entries) : Promise.reject(new Error(`ENOENT: ${path}`)),
+    readdir: (path) => {
+      const listed = entries.get(fixturePath(path));
+      return listed === undefined ? Promise.reject(new Error(`ENOENT: ${path}`)) : Promise.resolve(listed);
+    },
     readFile: (path) => {
       const content = files.get(fixturePath(path));
       return content === undefined ? Promise.reject(new Error(`ENOENT: ${path}`)) : Promise.resolve(content);
@@ -180,7 +185,7 @@ describe("runActivate — raise a planning WU to Active", () => {
     const blockers = "`done` must land first (`Depends On`).";
     const { ctx, files } = buildCtx([
       { ...PLANNING, dependsOn: ["done"], blockers },
-      { slug: "done", state: "Integrating", branch: "feat/done" },
+      { slug: "done", state: "Shipped", branch: "[none]", archived: true },
     ]);
     const reconcile: CurrentWuReconcileContext = {
       index: await buildLifecycleIndex({ cwd: CWD, fs: ctx.indexFs }),

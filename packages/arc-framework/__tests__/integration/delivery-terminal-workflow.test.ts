@@ -42,14 +42,17 @@ describe("delivery terminal integration handoff", () => {
     );
     expect(deliveryCloseout).toBeLessThan(teardown);
 
-    const dispatch = packaged.indexOf("### 8) Cadence dispatch");
+    const dispatch = packaged.indexOf("**Archive at the merge.**");
     const inline = packaged.indexOf("`with-integration`", dispatch);
     const deferred = packaged.indexOf("`manual`", inline);
-    expect(dispatch).toBeGreaterThan(-1);
+    const landingLink = packaged.indexOf("`payload.landingLink.state`", dispatch);
+    expect(dispatch, "The archive follows the confirmed merge").toBeGreaterThan(merge);
     expect(inline).toBeGreaterThan(dispatch);
     expect(deferred).toBeGreaterThan(inline);
-    expect(deferred).toBeLessThan(merge);
+    expect(landingLink, "A missing landing link must not hold back the archive").toBeGreaterThan(deferred);
+    expect(deferred).toBeLessThan(deliveryCloseout);
     expect(packaged.slice(inline, deferred)).toContain("archive-design-unit.md");
+    expect(packaged.slice(deferred, landingLink)).toMatch(softWrappedProse("Never archive on any other merge result"));
 
     const postMerge = packaged.indexOf("### 11) Post-merge worktree cleanup");
     const standaloneArchive = packaged.indexOf("archive-design-unit.md", postMerge);

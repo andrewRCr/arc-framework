@@ -89,7 +89,7 @@ order while replacing all origin spellings. Terminal projection emits only stub-
 provider names taken by members require owner settlement before a fresh preflight or revision.
 
 `slug-settlement.ts` prepares prior-generation stub-edge dispositions without writing them. `retired-edge.ts` follows
-lineage recursively, discharges completed or Integrating providers, and retains each observed record version.
+lineage recursively, discharges completed providers, keeps Integrating ones, and retains each observed record version.
 `retired-lineage.ts` resolves authenticated terminal former names; protected or unresolved edges remain for the store's
 slug guard to refuse.
 
