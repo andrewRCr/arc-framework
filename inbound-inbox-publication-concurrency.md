@@ -1,18 +1,5 @@
 ## Inbound
 
-### `[ ]` **Run the Errand queue's concurrency tests under the production `Queue` grammar**
-- _Created:_ `2026-12-07`
-- _Id:_ `d84f8243`
-
-- _Observation:_ the shared reference fixture declares `personal/errand-queue`'s entry section as `Entries`, the
-  conformance suite's generic grammar, while production uses `Queue`. The inbox harness's queue race tests therefore
-  read members as prose and do not show how two distinct members merge in production.
-
-- _Approach:_ run the queue's race tests under the production grammar and assert the returned status and the stored
-  members.
-
-- _Captured during:_ the `errand-queue-set-version` Errand's standard pass 2 (Owner-approved deferral, 2026-12-07).
-
 ### `[ ]` **Refuse an adoption move whose capture another Errand took after the plan's read**
 - _Shapes:_ `§ Concerns, Enforce inbox and queue concurrency at publication`
 - _Created:_ `2026-12-14`
