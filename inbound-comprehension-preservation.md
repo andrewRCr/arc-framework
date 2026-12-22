@@ -45,3 +45,13 @@
   review as a structural changelog, so keeping up does not mean reading every code diff; let a decision prompt cite
   the map section it touches, so the developer can check the claim; treat agent evals as optional, not gating. Pilot
   in CineXplorer first, in an area the developer once knew, to judge whether the map rebuilds the understanding.
+
+### `[ ]` **Keep after-the-fact tours an addition to following the work, never its replacement**
+
+- _Shapes:_ `the orientation layer's purpose, beside the task level in autonomy-levels`
+- _Created:_ `2026-12-22`
+- _Id:_ `3f7b7352`
+
+- _Observation:_ `autonomy-levels` now treats `task` as a full way of working: a person also stops to follow the design and the code while they take shape, which lets them shape the work and learn why it came out as it did. A summary or guided tour written afterwards explains a finished result and cannot do that. This unit's orientation artifacts ride the wider levels' stop reports, so its design has to say that they add to following along and do not replace it.
+- _Approach:_ state that boundary in the draft's purpose or scope, and keep its "ride-along" posture as something a person chooses beside `task`, never a substitute for it. In `autonomy-levels`' draft, § What a stop hands the Owner holds the reading guide this unit's split feeds.
+- _Captured during:_ `autonomy-levels` draft design, folding its inbound entry on following the work as it is built.
