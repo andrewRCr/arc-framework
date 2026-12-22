@@ -1370,3 +1370,23 @@
 
 - _Captured during:_ the `review-status-continuations` Errand's pass-1 review (deferred finding); delivery is paused,
   so the member route was left to delivery.
+
+### `[ ]` **Clear or rewrite the five archived review candidates the store can no longer decode**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `ffd94f46`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ Listing the `review` family reports five `review/candidate` records under
+  `refs/arc/archive/2026-q3` as malformed (`integration-boundary-accuracy`, `decompose-extraction`,
+  `delivery-native-stack-composition`, `plan-segmentation`, `test-suite-right-sizing`): old `treatment` values, no
+  `transitions`, an unrecognized `responses` key, and non-sha256 `responseId`s. `main` at `2586256be3` refuses the same
+  five, so every complete review listing reports `missed: true`.
+
+- _Approach:_ Under the pre-release posture (no migration readers), clear or regenerate the five records rather than
+  widening the candidate schema; confirm nothing reads them first. Deleting archived state is the Owner's call.
+
+- _Captured during:_ `cutover-tracked-state-removal` task 5.1.c, parsing every review record under the changed
+  routing schemas.
