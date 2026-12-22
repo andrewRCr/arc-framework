@@ -175,6 +175,10 @@ without the agent judging what it may do or the Owner being surprised.
           makes the cohort four units, not the three in § Cohort Restructure, and its retirement is held; if the
           wrappers stay as they are, it retires as planned. Ahead of the prerelease, one Errand would take the wrapper
           step out of first-time setup.
+    - The stop on acts that cannot be undone, beside a grant that names some. § Kinds of stop stops on every
+      irreversible or destructive action at every level; § Errands lets a grant name publication, review spend and
+      replies on the host, and stops only on such an act the grant does not name. Whether naming clears the stop, and at
+      which levels, goes with what a wider level risks.
     - Six inbound entries. `232b0d07`, `796c4af3`, `0af0ef83`, `7a040e87`, `dab8a580` and `7eeb8405` go with the
       grant questions.
 - **Next:** settle the six open entries and the release-wrappers question after the first `workflow-eval-harness` batch
@@ -333,10 +337,9 @@ applied here to every stop:
 - **Gate stops** — a red quality gate with no in-scope fix, or an unmet success criterion. They occur whenever their
   condition does, at every level.
 - **Break-outs** — stop at every level: anything reaching outside the WU (other systems, shared contracts, other owners'
-  surfaces); irreversible or destructive actions the grant does not name; spend beyond what was approved; accepting a
-  risk, carrying a red gate included; and, at `design-delegated`, anything that would change the approved spec's goals,
-  success criteria, or scope. **A level changes what happens after a break-out candidate is detected, never whether it
-  is detected.**
+  surfaces); irreversible or destructive actions; spend beyond what was approved; accepting a risk, carrying a red gate
+  included; and, at `design-delegated`, anything that would change the approved spec's goals, success criteria, or
+  scope. **A level changes what happens after a break-out candidate is detected, never whether it is detected.**
 
 Three things are of no kind a level releases:
 
@@ -829,12 +832,12 @@ a unit outside it (§ Cohort Restructure).
   `commit-increments` and two for `interlock-release-refinement`. Each is re-homed or closed when its unit retires.
 - **`comprehension-preservation`** coordinates with this unit and with part 2: its orientation layer rides the stop
   reports and their reading guide.
-- **Outside the cohort,** drafts, metas and registers name the two units still to retire: `comprehension-preservation`,
-  `execution-delegation-doctrine`, `review-activity-contracts`, `instruction-optimization`,
-  `documentation-surface-routing`, `customization-arch-realign`, and `cohort-state-storage`'s register. Each retirement
-  repoints them. The two retired units were named as live only in the cohort document, which now puts their subjects
-  under `autonomy-levels`.
-- **The cohort document's** Purpose, Coordination, Members and Closeout are rewritten at the extraction.
+- **Outside the cohort,** these records name the two units still to retire: `execution-delegation-doctrine`'s draft,
+  meta and inbound list; `review-activity-contracts`' inbound list; the drafts of `instruction-optimization`,
+  `documentation-surface-routing` and `customization-arch-realign`; and `cohort-state-storage`'s register. Each
+  retirement repoints them.
+- **The cohort document** already puts the two retired units' subjects under `autonomy-levels` and lists neither as a
+  member. Its Purpose, Coordination, Members and Closeout are rewritten whole at the extraction.
 
 ## Prior Art
 
@@ -917,10 +920,10 @@ to the final interlock, never to the merge, as the invariant this one succeeds a
 Two units of the cohort were taken into this one, section by section, and then abandoned. No cut shape retires a unit
 wholly into an existing one (`cutShapeCardinalityIssue` asks every shape for a new member), so each was folded here by
 hand, and this table is the record of where its text went. An independent reader compared both retired drafts with this
-one twice, and what it found lost or weakened was restored. An abandoned unit's records stay readable in the store's
-history under its UID, at `refs/arc/history/work/<UID>`, in the commit before the abandon: `errand-autonomous-advance`
-is `f1934491-a788-4243-ac1a-b479fd8fb27e` and `lifecycle-advancement-provenance` is
-`586e784b-fefd-40b3-a3ec-b83f891187ed`.
+one twice. What its first pass found lost or weakened was restored and checked by the second; the second pass's own
+twelve points were then fixed and not read again. An abandoned unit's records stay readable in the store's history under
+its UID, at `refs/arc/history/work/<UID>`, in the commit before the abandon: `errand-autonomous-advance` is
+`f1934491-a788-4243-ac1a-b479fd8fb27e` and `lifecycle-advancement-provenance` is `586e784b-fefd-40b3-a3ec-b83f891187ed`.
 
 | Unit                               | Section                                        | Outcome                  | Where it is now, or why it is dropped                                                                                                                                                                                                                                                                           |
 | ---------------------------------- | ---------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
