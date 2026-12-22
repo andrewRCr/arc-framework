@@ -5,8 +5,8 @@
 - **Purpose:** Build a behavioral evaluation and regression harness for ARC's agent-executed workflows, beginning with a
   small pre-release scenario suite and growing toward CI-integrated coverage.
 
-**Readiness:** rough. The scope, the scenario list and the cost rules are settled. The runner has passed its trials and
-needs a final yes. The keep, fix or drop rules and the pass marks are open (§ Open).
+**Readiness:** rough. The scope, the scenario list and the cost rules are settled. The runner is chosen, and the first
+scenarios have run in rehearsal. The keep, fix or drop rules and the pass marks are open (§ Open).
 
 ---
 
@@ -60,8 +60,15 @@ failure a part exists to prevent; fix the pass mark to stated behavior before an
 the brief; confirm from the session record that each version's text reached the model; count the actions a part causes
 as well as pass or fail; harden or drop a task that plain agents nearly always pass, or that nothing passes.
 
-**The existing `adversarial-review` fixtures** are not planted-fault cases: most test how a session handles a review's
-results, such as stopping at the pass limit. The two review scenarios are new.
+**Review cases come from real history.** Five faults planted in a small project were all found by every reviewer in
+rehearsal, plain agents included, so that material cannot tell the versions apart. The code cases are instead real
+changes from this project whose bug was found and fixed later, each cut off at the change itself. Some of those bugs
+were found only in a third review pass, which bears directly on how many passes are worth paying for. Repeats of one
+case also show what a second or third pass adds, by combining their findings. Plans with faults found late are to be
+drawn the same way.
+
+**The existing `adversarial-review` fixtures** are not such cases: most test how a session handles a review's results,
+such as stopping at the pass limit.
 
 ## The simulated person
 
@@ -69,11 +76,10 @@ A second model plays the person. It holds facts the request leaves out, gives on
 touches it, corrects a proposal that contradicts one, and never hints that something is missing. The same person, facts
 and model serve every version.
 
-It can be wrong, so each conversation is checked before its trial counts. In the first two trials the simulated person
-corrected one version's proposal and approved the same contradiction in the other, which would have scored against a
-version for the simulation's mistake. A check reads each conversation for two faults, a fact given unasked and a
-contradiction let pass. Either one voids the trial, and it runs again. If voids are common, the simulated person moves
-to a stronger model.
+It can be wrong, so each fact carries the trigger for saying it, and a separate check reads every conversation for two
+slips: a fact given with no trigger, and a contradiction let pass. Either one voids the trial, and it runs again. In the
+first trials the person corrected one version's proposal and approved the same contradiction in the other, which would
+have scored against a version for the simulation's mistake.
 
 ## Baselines
 
@@ -94,23 +100,24 @@ Evaluation has to fit one person's subscription, so spending is always chosen:
   its question is answered.
 - **Scripts score first,** a model judges only what a script cannot, and a cheaper model plays the person and the judge.
   The agent under test stays on the model ARC is used with.
-- **Measured size:** the three sizing trials used about 1.5 million tokens each with the simulated person and the judge,
-  from 0.9 to 2.3 million, about 85% of it context read again. A full set of 63 trials is then about 95 million.
+- **Measured size:** in rehearsal, a review took 0.1 to 0.2 million tokens, a plain agent's conversation 0.3 to 0.4
+  million, and an ARC conversation 1.1 to 1.7 million, most of it context read again.
 - **Three repeats show only large differences.** A smaller effect is a lead, never a verdict.
 
 ## Runner
 
-**Direction:** adopt Coder Eval (Apache 2.0, beta) and write only scenarios and checks, pinned to one version with
-telemetry off. It drives Claude Code and Codex, plays a simulated person, repeats and compares versions, records tokens
-and cost, caps and resumes runs, and works with a normal Claude sign-in, its `agent_judge` included.
+**Choice:** Coder Eval (Apache 2.0, beta), pinned to one version with telemetry off. It drives Claude Code and Codex,
+plays the simulated person, records each conversation, and works with a normal Claude sign-in. Our own scripts supply
+what it lacks:
 
-Three sizing trials ran on it end to end: a design conversation with ARC, the same with a plain agent told to ask, and
-a fresh session resuming from a handoff. ARC's stored state survived setup, copying and a second session. Three gaps
-need handling in our own scripts:
-
-- a usage limit has to stop a batch, where the tool would retry;
-- a judge's tools have to be denied by name, since its allowed list did not hold it to those tools;
-- a design scenario has to end at the approval, or a plain agent goes on to build and its cost is not comparable.
+- **A stop at a usage limit.** The tool retries for minutes; the batch script ends the trial within seconds, and the
+  batch stays stopped until a person restarts it. Tested with a refused call for the agent, the person and the judge.
+- **A token count from the sessions' own records,** since the tool leaves out most of the simulated person's use, with a
+  cap that stops new trials.
+- **A cheaper judge:** one call with no tools, given only the text to grade. The tool's own judge took about a quarter
+  of the first trials' tokens.
+- **Validity checks** that void a trial with a crashed turn, a failed person or a slip, and stop the batch after three
+  voids in a row.
 
 If the tool stops fitting, the fallback is a small script in the style of the earlier pilot's.
 
@@ -119,7 +126,12 @@ in purpose, but states no license. Inspect AI documents no subscription sign-in.
 repeat what these already do.
 
 **Isolation:** a trial sees a throwaway home, with no GitHub access, no other repository and none of the person's own
-instructions.
+instructions. Connectors tied to the account, such as mail and calendar, come with the sign-in rather than the home, so
+they are switched off by name and every trial's record is checked for them.
+
+**The practice project is a finished installation:** project brief, rules and checks filled in and setup complete. A
+half-set-up ARC would measure an installation nobody runs. Each ARC trial starts as a person would, with session start,
+so the rules load.
 
 ## Publication
 
