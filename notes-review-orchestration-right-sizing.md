@@ -2558,6 +2558,12 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
 - **Task 5.3 is built in four parts.** Promoting an Errand whose pull request is open or awaiting its merge (5.3.c's
   pull-request bullets) shares no file with Task 5.1 and builds beside it. The rest follow 5.1 in turn: 5.3.b, 5.3.a, then
   5.3.c's review side: whose looks count after a promotion, growth after a fix is recorded, and fixes not yet made.
+- **Phase 5's close (2026-12-22, 9:30 am CT).** Commits `e8f04319d0` (Tasks 5.5, 5.R), `5cd296a6c5` (Task 5.R2) and
+  `397342b2dd` (Task 5.2), each after its own checks; pushed `50c1e04f58..397342b2dd`. The platform run takes the
+  phase's changed test files and the tests importing its changed modules and fixtures directly, 342 files, since
+  `vitest list --changed f0130cb443` selected 2,216 of 3,173; with the four files still owed on macOS from Phase 4
+  (`spawn-rollback-ownership`, `store-lifecycle-storage`, `lifecycle-collaboration`, `store-read-consumers`), 346. It
+  starts after 5 pm CT. Phase 6's entry re-check runs meanwhile at `397342b2dd`.
 - **Task 5.2, first round (2026-12-22).** Built in a lane on 5.5's staged tree, where its full tiers passed.
   `arc review respond`'s first call is the ask. It carries the criteria read's dispositions beside the code read's,
   counted apart; each code fix's reader (`provisionalPassAssessment.fixReader`); closure's `cancelled` and `codeBar`;
