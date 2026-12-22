@@ -181,3 +181,35 @@
   reviewable path with its digest), and an applicability transition carries both its prior and current target's, so
   the record grows by whole subjects. Each commit staging it drew the pre-commit gate's large-file warning. The commit
   warning ends with the flip; the per-transition growth does not.
+
+### `[ ]` **Route the unit tier's two shards through the runner pool**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `f9abee2a`
+
+- _Hold rationale:_ held until a second runner that can take a shard of about 8 GB joins `test:unit`'s route (today
+  m4-mini and intel-mbp only), such as the Linux host planned for about 11-24 (Owner, 2026-11-10). The runner registry
+  class this adds needs the Owner's approval when it runs.
+
+- _Result (2026-11-10, Errand abandoned on the Owner's direction):_ with `routed: true` and today's registry, a shard's
+  gate run peaked at 7.0–8.1 GB in use on m4-mini (14–16 of its 20 tokens; whole tier 8.7–9.9 GB solo), so two shards
+  never share it and a shard class would not change placement. Both shards on m4-mini took 73 s of execution with one
+  setup, against 62–65 s for the whole tier; with m4-mini busy, one shard went to intel-mbp (169 s for half the tier,
+  242 s wall, on a first-run estimate of 93 s). arc-offload runs `027124f8f7154a2697fe2fbaa162a614` and
+  `585db10add9c4fa79ca6c25ccc70f505`; logs in `~/dev/agents/arc-framework/runs/shared/runner-capacity-eval/unit-shard-routing/`.
+
+- _Observation:_ `test:unit` declares `shards: count: 2` without `routed: true` (`.arc/system/arc-checks.yml`), so only
+  CI splits it and the pool runs all 1,671 files as one job, which peaks at 8.3–10.8 GB in use on m4-mini (charged
+  9,700 MB there, 19 tokens), so nothing heavy runs beside it and it spills to intel-mbp, about 4× slower (61 min a
+  day of the 99 in the runner-capacity baseline). Measured warm on m4-mini at 5 workers: shard 1/2 ran 834 files in
+  34.3 s at 5.7 GB in use, shard 2/2 ran 837 in 24.3 s at 5.0 GB. Integration, store and the integration content tier
+  already route theirs; shards placed on one runner share one setup (`arc_groups.py` in arc-offload).
+
+- _Approach:_ set `routed: true` on `test:unit`'s shards, as `4bffd5daa7` did for the content tier. On the registry
+  side (the Owner's), add a class `["test:unit", "--shard=*"]` ahead of the `["test:unit"]` one, charged from measured
+  peaks, or each shard is charged as the whole tier and gains nothing in admission. Measure a shard's cold gate peak
+  first: gate runs came in about 2 GB above warm direct runs at the same worker count. Then compare spill and the
+  push gate's wall time before and after. Results so far:
+  `~/dev/agents/arc-framework/runs/shared/runner-capacity-eval/NOTES.md`, 11-05 log.
+
+- _Captured during:_ unit-test optimization investigation for the runner-capacity evaluation, 2026-11-05.
