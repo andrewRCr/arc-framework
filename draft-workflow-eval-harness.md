@@ -116,6 +116,11 @@ Evaluation has to fit one person's subscription, so spending is always chosen:
 - **Nothing runs on its own.** Before a release, a command lists the scenarios whose ARC files changed since their last
   result, with the expected cost, and the person runs some, all or none. An automatic run would need an API key billed
   by the token.
+- **Each run names its credential:** Claude Code's normal sign-in, the default, or an API key read from a file. The
+  runner clears any key from the environment for a sign-in run, since headless Claude Code would use it without saying
+  so (`ANTHROPIC_API_KEY`). A key goes only to the trial's own processes, never to a shell profile, result, log or Git,
+  and each result records which credential was used. A run on a key is capped in dollars, added up from each result's
+  `total_cost_usd` with the person and the judge included.
 - **Every batch has a cap** on tokens, on time for each trial and on retries, and stops at a usage limit. Coder Eval
   retries a rate limit instead (`ErrorCategory.AGENT_RATE_LIMIT`), so the wrapper that starts a batch has to stop it.
 - **Trials start late and stop early:** each begins from a prepared repository at the point being tested, and ends when
