@@ -15,7 +15,7 @@ import { TIMING_CURRENT_UNIT } from "../helpers/store/ref-projection-timing-chec
 import { publishedTimingRefs, timingUnitCheckout } from "../helpers/store/timing-evidence-fixture.js";
 import { expandSettledTimingArchive } from "../helpers/store/projection/timing-archive.js";
 import { measureProjectionRunner, summarizeRunnerWork, type RunnerWorkSample } from "../helpers/store/projection/runner-speed.js";
-import { projectionTimingFailure } from "../helpers/store/projection/timing-bound.js";
+import { projectionRunnerFactor, projectionTimingFailure } from "../helpers/store/projection/timing-bound.js";
 import { ProjectionTimingObserver, medianTiming, type TimingSample } from "../helpers/store/projection/timing-observer.js";
 import { configureEngineCheckout } from "../helpers/store/projection/engine-fixture.js";
 import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
@@ -41,7 +41,7 @@ import { projectionProcessState } from "../../src/lib/store/projection/process-s
 import { parseStampedFile } from "../../src/lib/store/projection/stamp.js";
 import { projectionPerformanceBounds } from "../../src/lib/store/projection/timings.js";
 import {
-  storeFanOutMedianBound, storeLatencyMedianBound, storeLatencyMedianBoundFails,
+  storeFanOutMedianBound, storeLatencyMedianBound, storeLatencyMedianBoundFails, storeLatencySmallLinuxBar, storeTimingBaselines,
 } from "../../src/lib/store/projection/latency-bounds.js";
 import { withProjectionLock } from "../../src/lib/store/projection/lock.js";
 import { createProjectionEnginePorts } from "../../src/lib/store/projection/engine-ports.js";
@@ -50,6 +50,7 @@ const TIMING_TIMEOUT_MS = 900_000;
 const SAMPLES = 11;
 const CLI_RUN_TIMEOUT_MS = 120_000;
 const EVIDENCE_TIMEOUT_MS = 300_000;
+const timingBaseline = storeTimingBaselines[process.platform];
 const measureRunner = process.platform === "linux" || process.platform === "win32" ? measureProjectionRunner : undefined;
 type Templates = Awaited<ReturnType<typeof createProjectionTimingTemplates>>;
 type CommandSize = "small" | "large";
@@ -339,6 +340,16 @@ async function fanOutMedians(fixture: Templates, observer: ProjectionTimingObser
   return { linkedWorktrees: destinations.length, oneFile: await measure(1), tenFiles: await measure(10) };
 }
 
+function commandTimingFailures(timings: Readonly<Record<string, CommandTiming>>, runnerFactor: number): string[] {
+  return Object.entries(timings).flatMap(([command, { size, medianMs, boundMs }]) => {
+    const bar = storeLatencySmallLinuxBar({ command, case: "caught-up", size }, process.platform);
+    const failure = projectionTimingFailure(medianMs, boundMs, `times ${command} on the ${size} store`, {
+      runnerFactor, requireRawOverBound: bar !== undefined && boundMs === bar,
+    });
+    return failure === undefined ? [] : [failure];
+  });
+}
+
 async function writeTimingReport(report: object): Promise<void> {
   const directory = resolve(import.meta.dirname, "../../.test-cost-runs");
   await mkdir(directory, { recursive: true });
@@ -399,7 +410,10 @@ describe.skipIf(process.env.ARC_STORE_BURSTS !== "1").sequential("native project
       await writeTimingReport(result);
       for (const value of Object.values(rawMediansMs)) { expect(Number.isFinite(value)).toBe(true); expect(value).toBeGreaterThanOrEqual(0); }
       if (fanOutBound === undefined) throw new Error(`ten-file fan-out has no time bound on ${process.platform}.`);
-      const fanOutFailure = projectionTimingFailure(fanOut.tenFiles.medianMs, fanOutBound, "ten-file fan-out");
+      const fanOutAdjustment = timingBaseline === undefined ? undefined : {
+        runnerFactor: projectionRunnerFactor(fanOutRunnerSpeed?.medianMs, timingBaseline.fanOut, "fan-out"),
+      };
+      const fanOutFailure = projectionTimingFailure(fanOut.tenFiles.medianMs, fanOutBound, "ten-file fan-out", fanOutAdjustment);
       if (fanOutFailure !== undefined) throw new Error(fanOutFailure);
     } finally { await removeGitBackedDirs(directories.reverse()); await fixture.cleanup(); }
   }, TIMING_TIMEOUT_MS);
@@ -423,6 +437,11 @@ describe.skipIf(process.env.ARC_STORE_BURSTS !== "1").sequential("native project
         await writeTimingReport({ ...report ?? { platform: process.platform, node: process.version, samples: SAMPLES },
           commandFixtureBuildMs: commandFixture.buildMs, commands, largeCommands,
           runnerSpeed: { fanOut: fanOutRunnerSpeed, commands: commandRunnerSpeed } });
+        if (timingBaseline !== undefined) {
+          const runnerFactor = projectionRunnerFactor(commandRunnerSpeed?.medianMs, timingBaseline.commands, "commands");
+          const failures = [...commandTimingFailures(commands, runnerFactor), ...commandTimingFailures(largeCommands, runnerFactor)];
+          if (failures.length > 0) throw new Error(failures.join("\n"));
+        }
       } finally {
         await commandFixture.cleanup();
       }
@@ -491,6 +510,7 @@ describe.skipIf(process.env.ARC_STORE_BURSTS !== "1").sequential("native project
             timings[name] = { ...timing, boundMs: bound };
             expect(Number.isFinite(timing.medianMs), caseName).toBe(true);
             if (bound === undefined) throw new Error(`${caseName} has no time bound on ${process.platform}.`);
+            if (timingBaseline !== undefined) return;
             const failure = projectionTimingFailure(timing.medianMs, bound, caseName);
             if (failure === undefined) return;
             if (storeLatencyMedianBoundFails(process.platform)) throw new Error(failure);

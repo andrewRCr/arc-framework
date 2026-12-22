@@ -17,6 +17,31 @@ describe("projection timing bounds", () => {
   });
 });
 
+describe("runner-adjusted projection timing bounds", () => {
+  it.each([
+    [1900, 1, false],
+    [1800, 0.8, false],
+    [2200, 1.2, false],
+    [2200, 1.05, true],
+  ])("judges a 2 s bar with raw %s ms and factor %s", (raw, runnerFactor, fails) => {
+    const result = projectionTimingFailure(raw, 2000, "session start", { runnerFactor, requireRawOverBound: true });
+    expect(result !== undefined).toBe(fails);
+    if (result !== undefined) expect(result).toBe(
+      "session start raw median 2200 ms, adjusted median 2095.24 ms, bound 2000 ms, runner factor 1.050.",
+    );
+  });
+
+  it("judges a limit below the bar by its adjusted median alone", () => {
+    expect(projectionTimingFailure(800, 900, "status", { runnerFactor: 0.8 })).toBe(
+      "status raw median 800 ms, adjusted median 1000.00 ms, bound 900 ms, runner factor 0.800.",
+    );
+  });
+
+  it("refuses to use a missing or invalid runner factor", () => {
+    expect(() => projectionTimingFailure(800, 900, "status", { runnerFactor: 0 })).toThrow(/runner factor/iu);
+  });
+});
+
 describe("projection runner workload summary", () => {
   it("takes the median of paired Git and Node totals from both sides of the timing cases", () => {
     const before = [{ gitMs: 2, nodeMs: 3 }, { gitMs: 5, nodeMs: 3 }, { gitMs: 17, nodeMs: 3 }];
