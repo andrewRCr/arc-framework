@@ -2731,3 +2731,17 @@
 
 - _Captured during:_ Errand `rename-move-settlement`, whose fourth fix round carries the failure to its merge gate
   (Owner, 9:13 am CT 2026-12-16).
+
+### `[ ]` **Check a review source's own registry entry before reading its capability**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `ff0cbfed`
+
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
+
+- _Observation:_ The capability lookup in `review-source-eligibility.ts` reads `REVIEW_SOURCE_CAPABILITIES[sourceId]`
+  without an own-property check. Both source-ID patterns admit `constructor`, which returns the inherited function, so
+  the lane check throws a TypeError (`unexpected-failure`) instead of returning `unknown-source`, in request validation
+  and in the evidence decoder's refinement. Unchanged since before `frontline-lane-removal`.
+- _Approach:_ Check `Object.hasOwn` before dereferencing, and test the unknown-source path with `constructor`.
+- _Captured during:_ `frontline-lane-removal`'s author check (finding A2), 2026-12-16
