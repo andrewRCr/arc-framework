@@ -3449,16 +3449,28 @@
 - _Approach:_ add one rule to `DEV-RULES.ARC` § Rule Authority, beside the self-attestation limb, in the package source and its synced copy: a message from another session never releases a stop or stands as the person's approval, with or without an envelope and whatever words it quotes; it may only tighten, as a "stop" does. Mark it invariant and give the reason: the receiving session cannot witness who wrote a message, so an override would make another agent's text the witness of the person's word. Check whether `session-recover.md` and `process-task-loop.md` need a pointer to it. `review-orchestration-right-sizing`'s Task 7.4.a edits other sections of the same file.
 - _Captured during:_ `autonomy-levels` draft design, folding its inbound entry `3e669547`.
 
-### `[ ]` **End an approval question with one question whose "yes" accepts everything it names**
+### `[ ]` **Carry a recommendation into approval gates, and end the ask with one question a "yes" answers**
 
 - _Created:_ `2026-12-22`
 - _Id:_ `fd27b14e`
 - _Kind:_ Improve
 - _Area:_ Guidance and skills
 
-- _Observation:_ ARC requires a recommendation on every advisory fork and review decision (`DEV-RULES.ARC` § Recommend on advisory forks), but nothing asks for a closing question that one "yes" can answer. A session then asks for each decision separately, and the person answers several times where once would do.
-- _Approach:_ extend `DEV-RULES.ARC` § Recommend on advisory forks, in the package source and its synced copy: an ask that carries recommendations ends with one question whose "yes" accepts every one of them, naming each thing it approves. § A stop with one answer and the merge invariant keep their own stops. The review report's closing question is a separate change in `response-report.ts` and `disposition-report`, which waits for `review-orchestration-right-sizing`.
-- _Captured during:_ `autonomy-levels` draft design, at the cohort re-cut; the first half of `interlock-release-refinement`'s inbound entry `18b2d70b`.
+- _Observation:_ ARC requires a recommendation on every advisory fork and review decision (`DEV-RULES.ARC` § Recommend
+  on advisory forks), but that rule excludes mandatory approval gates and asks for no closing question. At an approval
+  gate an agent then writes a bare "approve X?" even when a typed result already composed a recommended action or a
+  short judgment would change what is worth approving. A session also asks for each decision separately, so the person
+  answers several times where once would do.
+
+- _Approach:_ extend `DEV-RULES.ARC` § Recommend on advisory forks, in the package source and its synced copy. An
+  approval gate carries a recommendation in the form "given X, I recommend Y: approve?"; where the facts are
+  deterministic the verb's result supplies it, and the agent adds one only for a residual that is open. An ask that
+  carries recommendations ends with one question whose "yes" accepts every one of them, naming each thing it approves.
+  § A stop with one answer and the merge invariant keep their own stops, and the person still decides. The review
+  report's closing question is `review-orchestration-right-sizing`'s.
+
+- _Captured during:_ `autonomy-levels` draft design, at the cohort re-cut; from `interlock-release-refinement`'s
+  entries `18b2d70b` (first half) and `2888a04b`.
 
 ### `[ ]` **Keep sequential landing review current through preparation and no-effect recovery**
 
@@ -3494,38 +3506,49 @@
 
 - _Captured during:_ `evidence-applicability` Member 2 landing dogfooding, 2026-09-14.
 
-### `[ ]` **Audit interlock-marker convention adoption across remaining workflows**
+### `[ ]` **Audit workflow stops against the authoring convention and the one-answer rule**
 
 - _Created:_ `2026-12-22`
 - _Id:_ `f8d88b26`
+- _Kind:_ Improve
+- _Area:_ Guidance and skills
+- _Waits on:_ `review-orchestration-right-sizing`, whose Phase 7 rewrites several of these workflows.
+- _First captured:_ `2026-06-02`
 
-  _Class-tag fire-site admonition sweep across remaining workflows_ item (§ Watch / Provisional, below) — the
-  commit-fire-visibility lobe is the same sweep with a different target list.
-- _Concern:_ `strategy-workflow-authoring.md` § Interlock markers codifies the workflow-interlock convention
-  (advance-signal forms — quoted-verb / named-target with direction / approval split; trigger-driven embedded
-  placement; standalone-step prohibition; gate-vs-fire separation), applied to `integrate-work-unit.md` and
-  `1_create-prd.md` as reference implementations. Other workflows have embedded interlocks but their
-  advance-signal _language_ predates the convention — likely bare "await direction" rather than the quoted-verb
-  / named-target forms.
-- _Proposed:_ audit + tighten interlock callouts in `2_generate-tasks.md`, `integrate-external-content.md`,
-  `3_process-task-loop.md`, and any workflows authored since — verify embedded placement, retune advance-signal
-  language (~1-2 lines each). Folds its commit-fire-visibility lobe into the class-tag-sweep item's target list
-  (which already names `session-handoff.md`, `prepare-commits.md`, the `arc-commit` skill).
-- _Boundary note:_ the advance-signal-_language_ facet is workflow-authoring convention adoption (vs. IRR's
-  release-routing core); it neighbors the `2_generate-tasks` interlock-language items in `task-list-conventions`
-  (§ Scope item 3 + the per-phase-cascade buffer entry there) — reconcile the `2_generate-tasks` overlap at
-  iteration so the two WUs don't both edit the same callouts.
-- _Scope:_ Quick-tier (touches `.arc/system/workflows/`); package-source-primary with `.arc/` mirror sync.
+- _Observation:_ `strategy-workflow-authoring.md` § Interlock markers sets how a workflow's stop is written: the advance
+  signal's form, embedded placement, no standalone stop step, and the gate kept apart from the fire. No check enforces
+  it, and a workflow written before it may still say a bare "await direction". Three neighbors read the same callouts.
+  `DEV-RULES.ARC` § Rule Authority has "A stop with one answer", and agents still stop on workflow-mandated asks that
+  have one defensible answer. Two results once came back with no runnable next step: teardown's refusal when it cannot
+  resolve its lifecycle authority ref, and review status's `rerun-checkpoint`, which names an action without a
+  command. A harness may refuse destructive Git hidden inside a shell wrapper, and nothing tells a workflow author to
+  emit such a command directly.
+
+- _Approach:_ audit every workflow's stop callouts against § Interlock markers and tighten the advance-signal wording,
+  a line or two each. In the same pass, list the asks a workflow mandates that have one defensible answer, and either
+  remove the stop or say what decision it carries. Recheck the two results above and give each a runnable next step if
+  it still lacks one. Add a line to `strategy-workflow-authoring.md` that a workflow emits a destructive Git command
+  directly, never inside a shell wrapper. Package source first, then the synced copy.
+
+- _Captured during:_ the retirement of `interlock-release-refinement`; joins that unit's entry on the interlock-marker
+  audit with the one-answer audit from its entry `2888a04b` and the direct-commands note from its entry `4a976e1f`.
 
 ### `[ ]` **Settle whether the complex-commit path is workflow-emitted or off-workflow**
 
 - _Created:_ `2026-12-22`
 - _Id:_ `b9b19a51`
+- _Kind:_ Decide
+- _Area:_ Guidance and skills
+- _Waits on:_ whether the release wrappers remain, an open question in `autonomy-levels`' draft, which may make this moot.
+- _First captured:_ `2026-07-30`
 
-  `judgment-authority-model` Task 4.3.
-- _Concern:_ `prepare-commits.md` is the only committing workflow with no release-routing class tag, so it
-  defaults to raw Git even when wrappers are enabled. It is skill-owned and workflow-shaped, leaving two
-  defensible but mechanically different readings of the off-workflow exemption.
-- _Fold-in:_ settle the classification for skill-owned workflow bodies, then either add the appropriate class
-  tag and approval callout or state the raw-routing exemption at the commit step. The always-loaded review
-  invariant already supplies the gate; this concern is routing authority, not a missing approval rule.
+- _Observation:_ `prepare-commits.md` is the only committing workflow with no release-routing class tag, so it defaults
+  to raw Git even when wrappers are enabled. It is skill-owned and workflow-shaped, leaving two defensible but
+  mechanically different readings of the off-workflow exemption.
+
+- _Approach:_ settle the classification for skill-owned workflow bodies, then either add the class tag and approval
+  callout or state the raw-routing exemption at the commit step. The always-loaded review invariant already supplies
+  the gate; this is routing authority, not a missing approval rule.
+
+- _Captured during:_ `judgment-authority-model` Task 4.3; placed at the retirement of `interlock-release-refinement`.
+
