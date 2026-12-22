@@ -14,19 +14,53 @@ without the agent judging what it may do or the Owner being surprised.
 
 ## Grooming Status
 
-- **Readiness:** formalization-ready — the readiness read (2026-10-13) found every settle-able decision settled, a
-  stateable success signal, and no inbound buffer.
+- **Readiness:** maturing. The October model stands; fourteen inbound entries and three neighboring designs
+  (`review-orchestration-right-sizing`, `host-policy-evidence`, `shared-inbox-model`) reopen parts of it. The sections
+  below read as groomed in October until each open item is folded.
 - **Depth:** `high`, `Novel` — the model is invented, not composed; the prior-art search served as the research
   sub-phase.
-- **Boundary fit:** re-raised at readiness; the outcome is proposed in § Cohort Restructure and confirmed with the
-  cohort re-cut.
-- **Settled in grooming (2026-10-13), each Owner-confirmed:** break-out detection; interlock composition and the ADR
-  form; commits and pushes inside a span; planning pass stops; what a stop hands the Owner, audience-separated output
-  included; the grant and its raise confirmation; the ceiling default and provenance's internal scope; the vocabulary.
-  The readiness read closed three detail gaps by their one reasonable answer: the success signal, the Errand ladder's
-  lower end, and commit settings under a level.
-- **Next:** the cohort re-cut (§ Cohort Restructure), a routing change of its own; then create-spec for the member
-  that carries the model, after the storage cutover.
+- **Boundary fit:** decided as a cut-map, authored at this draft's readiness. The whole model is settled here and in
+  one ADR first. The unit then splits into four parts in one cohort: the grant record, its verbs and the Errand level
+  (this unit, built first); `task` through `implementation` for design units; `merge-ready` and above for design
+  units; and relays, with `execution-delegation-doctrine`. Basis: a spec for the whole model forecasts past the
+  project's size marks (the nearest comparable spec runs about 2,250 lines and eight phases), the parts wait on
+  different predecessors, and the requirements ask for a staged landing calibrated by use.
+- **Settled and confirmed in grooming (October):** break-out detection; interlock composition and the ADR form; commits
+  and pushes inside a span; planning pass stops; what a stop hands the Owner, audience-separated output included; the
+  grant and its raise confirmation; the ceiling default and provenance's internal scope; the vocabulary. The readiness
+  read closed three detail gaps by their one reasonable answer: the success signal, the Errand ladder's lower end, and
+  commit settings under a level.
+- **Resolved since:**
+    - **Build order.** The Errand level is built first, ahead of the design-unit levels that § Staging put first. In a
+      sample of 53 Errand asks, 18 were the commit of a finished change, 19 a review round and 16 a merge, nearly all
+      answered with a short yes. Of 104 design-unit replies, 8 were task or phase approvals, because deferred review
+      granted by hand already covers them. An Errand's level also exercises the whole grant path on two or three stops.
+    - **The Review-Increment Invariant's edit order.** `review-orchestration-right-sizing` edits the section first and
+      `host-policy-evidence` second, and this model's successor carries both changes over; whichever lands later
+      carries the earlier. From `host-policy-evidence` the successor takes a merge approval's carry across a clean base
+      merge, so § The grant's "review evidence and merge stay exact-head" gives way to deferring to the rules that own
+      those bindings.
+- **Open:**
+    - Whether a grant covers a finding left unfixed (`796c4af3`, `232b0d07`, `dab8a580`). In the same sample, 12 of 19
+      review rounds rejected or deferred a finding, 18 rejections to 1 deferral, and 5 of the 12 followed the session
+      lowering the reviewer's major to minor. Leaning: a rejection, deferral or regrade rides to the merge ask as a
+      proposal and is decided there by the person.
+    - Whether an Errand's change is approved when it opens, and whether that can ship ahead as rule text. Nothing in
+      the CLI checks for an approval before an Errand's commit: `checkInterlock` authorizes from the configured
+      interlock alone.
+    - Whether a grant may release the merge for a named class of Errands (`0af0ef83`).
+    - How an Errand's tier, `routine` or `judgment` as `shared-inbox-model` labels it, sets its stops. Proposed: the
+      tier adds no lever. A `judgment` Errand has a plan to approve before it is built, and that approval is its grant;
+      a `routine` one takes its grant from its queue's approval; only a `routine` one could ever pass the merge ask.
+    - Review spend under a grant. `review.standard_max_passes` is one project-wide ceiling, and fix reads run outside
+      it, bounded only by the recurrence stop.
+    - Whether housekeeping and grooming stay off the ladder, as planning passes do. Proposed: they do.
+    - The stop vocabulary against `review-orchestration-right-sizing`'s four kinds: its "gate" is a red gate or an
+      unmet criterion, and this draft's is the person's approval of an artifact.
+    - The remaining inbound entries, cleared at the owner's pass.
+- **Next:** settle the open items in small sets, the three grant questions after the first `workflow-eval-harness`
+  batch is read; fold each into the sections below; then the cut-map and the cohort re-cut, and create-spec for this
+  unit.
 
 ---
 
