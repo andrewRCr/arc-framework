@@ -2826,6 +2826,12 @@ unanswered look at the head stays open on an empty source list, old attempts on 
   commit, which partial-protection Errands make, so the hand-merge remedy is withheld on a conflict a person could
   resolve. The field stays in the observation as a reported fact. Taken at the merge after that Errand lands, its tests
   rechecked; if this unit lands first, `queue2.ARC` is told so the Errand takes this line too.
+- **#1580 (`401f0fdb30`, 2:45 pm CT; primary.ARC).** It changes `hosted-reservation-discharge.ts` (a converged local
+  review of the default or `delegated-agent` source answers alone, after open work on any source; every other plan keeps
+  main's earlier order, which `delivery-position.e2e`'s registered-correction case relies on and only the end-to-end tier
+  shows), adds `retainedLocalTerminalAttempt` to `hosted-reservation-support.ts`, and passes the unit's own spec copy
+  path through `earlier-review-applicability.ts`. Its spec-copy handling (`headLacksReviewCopy`, the carry and the
+  authority) becomes redundant where every never-reviewed path is exempt, and can go then. No stored format changes.
 
 #### A2 — the landing asks show no disclosure line (2026-12-18)
 
