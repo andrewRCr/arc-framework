@@ -1,0 +1,64 @@
+# Notes: Host Policy Evidence
+
+Evidence behind `draft-host-policy-evidence.md`. Source readings are at `main` `a072d7b51f` and at
+`review-orchestration-right-sizing`'s branch `34976d2f24`.
+
+## Redoing a base merge to prove it was clean
+
+**Question:** can ARC tell a base merge Git made alone from one a person changed, using only Git objects?
+
+**Method:** every merge commit since 2026-10-01 that is off `main`'s first-parent line and whose second parent is on it,
+redone with `git -c merge.directoryRenames=false merge-tree --write-tree <first parent> <second parent>` and compared
+with the commit's own tree. That setting is the one `createBaseMergePort` merges with. Git 2.55.0.
+
+| Result | Count |
+| --- | --- |
+| clean, identical tree | 168 |
+| clean, different tree | 4 |
+| conflict | 106 |
+
+The four that differ all carry an added edit:
+
+| Commit | What was edited in the merge |
+| --- | --- |
+| `d94fab23ff` | a test new on `main` used an option the branch removes |
+| `c787a4f150` | a test fixture updated to the branch's schema |
+| `1e7b8096d5` | a fixture from `main` lacked fields the branch requires |
+| `0d16dbd592` | wording in a notes file |
+
+The first three are breaks that merged with no conflict, so checks on the combined head are what catches them.
+
+**At landing:** of 168 landings since 2026-12-01, 13 landed a head that was itself a base merge: 11 clean and identical,
+2 conflicts. This bounds the approvals a carry could save from above, since a merge made before the first ask saves
+none.
+
+**Limits:** `readMergeTreeComposition` does not pass `merge.directoryRenames=false`, so the proof has to. A custom merge
+driver or attributes that differ between machines can change the redone tree; the result is then a mismatch, which asks
+again.
+
+## What GitHub reports about a branch
+
+From GitHub's published REST description and GraphQL introspection.
+
+- `GET /repos/{owner}/{repo}/rules/branches/{branch}` returns every active rule that applies, from repository and
+  organization rulesets.
+- Rules about how a merge lands: `required_linear_history`, `pull_request.allowed_merge_methods`,
+  `merge_queue.merge_method`.
+- Rules that hold a merge on a result: `required_status_checks`, `workflows`, `code_scanning`, `code_quality`,
+  `code_coverage`, `required_deployments`, `license_compliance_scanning`. ARC reads the first only.
+- `MergeStateStatus` values: `DIRTY`, `UNKNOWN`, `BLOCKED`, `BEHIND`, `UNSTABLE`, `HAS_HOOKS`, `CLEAN`.
+- `RefUpdateRule`, described as the protection rules enforced on the viewer, has `requiresLinearHistory`,
+  `requiresConversationResolution` and `requiredStatusCheckContexts`. Not yet probed on a repository with classic
+  protection.
+
+**This repository's `main`:** one ruleset, no classic protection. It requires `ci-ok` from integration 15368, does not
+require a current base, allows only merge commits, and requires review threads to be resolved.
+
+## The pull request that never clears
+
+On right-sizing's branch, `createGhRequiredChecksPort` with a published head sets `emptyRollupRequiresReport`. With
+nothing required and no Actions run of the pull request's own, `observeRequiredChecks` returns `pending`,
+`checkpointIntegration` refuses anything but `green`, and both merge commands return `awaiting-checks`. A retry reads
+the same. Traced in source, not run. Reported to that unit's session.
+
+---
