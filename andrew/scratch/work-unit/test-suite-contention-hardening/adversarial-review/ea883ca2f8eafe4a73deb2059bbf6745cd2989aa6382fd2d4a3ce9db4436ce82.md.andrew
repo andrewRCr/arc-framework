@@ -1,0 +1,103 @@
+```yaml
+findings:
+  - title: "An allocation can outlive the cleanup snapshot while teardown is still running"
+    severity: major
+    locus: "Current spec § 15, lines 632–636 and 646–650. Current tasks 5.R.d, lines 507–512."
+    evidence: >-
+      At 30af9daa08, `packages/arc-framework/__tests__/e2e/errand.e2e.test.ts:452–461` enqueues the copied
+      repository before awaiting the bare remote. Its teardown takes a snapshot with `dirs.splice(0)` and
+      passes it to `removeGitBackedDirs`, which awaits removals in
+      `packages/arc-framework/__tests__/helpers/temp-repo.ts:192–198`. An in-memory probe used that drain and
+      allocation order with a case-local list and a cleanup-completed flag. The remote arrived after the splice,
+      while repository removal was held. Teardown completed with the remote still on the case-local list.
+    rationale: >-
+      The fold assigns creator cleanup after teardown has run, and verifies only that ordering. A completion
+      flag satisfies that test and leaves the window after teardown has taken ownership of the existing resources.
+      Define the handoff at the point cleanup takes its snapshot, and exercise an arrival while removal is in progress.
+    fails: [closure, propagation and completeness]
+
+  - title: "A shard that never ran any cases can pass record coverage"
+    severity: major
+    locus: "Current spec § 15, lines 658–667, and criterion 10. Current tasks 5.5.a, 5.6 and the A3 criterion."
+    evidence: >-
+      At 30af9daa08, `discoverVitestSelection` in `packages/arc-framework/src/lib/vitest-discovery.ts:37–42`
+      can throw before it calls `track`. `runLocalVitestTier` in
+      `packages/arc-framework/src/lib/local-vitest-runner.ts:63–79` still invokes the writer in its finally block.
+      `PortabilityRecordWriter.write` in `packages/arc-framework/src/lib/portability-record.ts:224–238` then
+      writes the requested shard identity, an empty task list and the run error. The shard action uploads the record
+      on failure (`.github/actions/full-portability-shard/action.yml:52–74`). A probe ran the pinned writer and
+      `readShardRecords` in `packages/arc-framework/src/lib/portability-check/records.ts:28–43,54–79,90–116` with
+      one such Windows shard alongside a passing shard. Coverage reported two of two with no coverage problems,
+      while the failed shard carried zero task rows and a thrown run error.
+    rationale: >-
+      The fold's "incomplete" outcome leaves the distinction between complete archives and complete execution
+      evidence implicit. An implementation that uses shard coverage as its eligibility rule can report zero cuts
+      for the platform despite losing a whole shard's observations. Specify how a valid record showing that
+      execution never started or stopped early affects eligibility for the count.
+    fails: [closure, behavioral grounding, propagation and completeness]
+
+  - title: "The lifted-run exception lacks an outcome for a traced fixture error"
+    severity: major
+    locus: "Current spec Amended Non-Goal 1, lines 82–87, and § 7, lines 384–405. Current tasks 4.5 and 5.R.a."
+    evidence: >-
+      The Non-Goal accepts any failure traced to a cut case. The new § 7 exception sits under assertion failures.
+      The only ordinary-error outcome beyond that bullet requires the case to run past its original limit. At
+      30af9daa08, `packages/arc-framework/__tests__/integration/integration-landing-link-native.test.ts:237–249`
+      can leave its temp-root stub active when the successor calls `landed`. That calls
+      `createReviewRepositoryHarness` at line 38, which reaches `setupMultiClone` through
+      `packages/arc-framework/__tests__/helpers/store/review-differential.ts:12–13`. In a probe, the pinned
+      `placeDirectory` in `packages/arc-framework/__tests__/helpers/multi-clone.ts:145–150,218–221` threw
+      `ENOENT` immediately with the temp setting pointed at a removed root. That allocation can fail before
+      any assertion or either test limit. Task 4.5.b uses § 7's outcomes directly, and the § 15 count
+      starts at 5.5.a, after the lifted run.
+    rationale: >-
+      A confirmed early fixture exception has no explicit outcome in 4.5 and cannot enter the two-dispatch count
+      through the lifted run. Apply the cut-caused routing rule across lifted-run outcomes and identify where 4.5
+      hands each confirmed cause to corrective work.
+    fails: [closure, propagation and completeness]
+
+  - title: "A helper deadline can be an expected result in a passing case"
+    severity: minor
+    locus: "Current spec § 15, lines 660–662. Current A3 notes, lines 67–68."
+    evidence: >-
+      At 30af9daa08, `commandFailure` in `packages/arc-framework/__tests__/e2e/helpers.ts:229–238,343–347`
+      returns `timedOut: true` when the caller opts in. A probe fed that function a `TestTimeLimitError` and
+      received the timeout result. `packages/arc-framework/__tests__/e2e/anchored-sequence.e2e.test.ts:18–31`
+      opts in and asserts that very result, with the child still holding its output.
+    rationale: >-
+      The new explanation says the deadline fails the case. The count's boundary depends on which timer caused
+      Vitest to stop waiting, even when the helper's timeout is an expected result. State that boundary directly.
+    fails: [behavioral grounding, new failure]
+
+  - title: "The summary still overstates what the successor count measures"
+    severity: minor
+    locus: "Current spec Goal 6, lines 74–76, and Stated limits, lines 767–770."
+    evidence: >-
+      Goal 6 says the count measures what reaches later cases, and Stated limits says it records how often. § 15,
+      lines 662–670, limits attribution to the immediate successor's non-time-limit failure on a covered platform.
+      At 30af9daa08, `collectChildren` in `packages/arc-framework/src/lib/portability-record.ts:158–178` writes
+      each case's status and errors, with no observation of its fixture reads. A wrong-state pass, a failure in
+      a subsequent successor and an uncounted platform therefore have no attributed observation in the count.
+    rationale: >-
+      The detailed rule and criteria already limit the measurement. Carry that limit into the goal and Stated
+      limits so a low count is read as evidence about the observed failures.
+    fails: [closure, propagation and completeness]
+
+withstood:
+  - >-
+    The first mechanism and 5.R.b now cover the fallback setup's earlier child launch. With the pinned queue entry
+    checks in `__tests__/helpers/process-path.ts:9–23` and `__tests__/helpers/handler.ts:22–33,63–74`, and a
+    stand-in for the bare Git init at `__tests__/integration/review-status-errand-fallback.test.ts:75`, an overlap
+    inherited both held settings with the original launch, and explicit launch inputs supplied the independent
+    settings. A cancelled waiter stayed out of the queue callback. The § 15 file list and the 5.R.a inventory
+    also retain the restored temp stub and Errand's body allocations.
+  - >-
+    § 15's Windows and macOS boundary carries through both A3 criteria and the two task cross-references. The
+    current branch's Linux matrix uses the same shard action, so the explicit filter is material. The settled
+    notes also remove the claim that interim limits produce the same number of cuts as a nightly.
+  - >-
+    The clone has no installed Vitest runner. The timeout and hook ordering used for the overlap probes comes
+    from the Vitest 4.1.12 `withTimeout` and `runTest` citations in `review-inputs/pass1-report.md`.
+
+verdict: "A3 adversarial fix-check round 2, fold scope, independent runner. No session files loaded. Three major and two minor findings."
+```
