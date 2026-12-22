@@ -22,6 +22,13 @@ const DURABLE_CORRUPTION_CODES = new Set([
   "repository-mismatch",
 ]);
 
+/** what a refused request needs, for the commands whose request a session writes by hand */
+const REQUEST_HELP: Partial<Record<ReviewFamilyMode, string>> = {
+  "review-adversarial-record": "Expected an approved adversarial record request; inspect arc review adversarial record --schema.",
+  "review-report": "If there is a report to make, correct the named fields and run arc review report again; "
+    + "arc review report --schema prints the whole request.",
+};
+
 function errorCode(error: unknown): string | null {
   return typeof error === "object"
     && error !== null
@@ -98,8 +105,8 @@ export function reviewCommandError(
   submittedRequest?: unknown,
 ) {
   const detail = error instanceof Error ? error.message : String(error);
-  const message = mode === "review-adversarial-record" && phase === "request"
-    ? `${detail} Expected an approved adversarial record request; inspect arc review adversarial record --schema.` : detail;
+  const help = phase === "request" ? REQUEST_HELP[mode] : undefined;
+  const message = help === undefined ? detail : `${detail} ${help}`;
   if (mode === "review-adversarial-record" && errorCode(error) === "unsupported") {
     const remedy = typeof error === "object" && error !== null && "remedy" in error ? error.remedy : undefined;
     return errorSchema.parse({ schemaVersion: 1, mode, diagnostics: [], error: { code: "unsupported", message },

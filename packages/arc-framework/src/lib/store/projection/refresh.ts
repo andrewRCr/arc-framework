@@ -13,7 +13,7 @@ import type { ProjectionRootState } from "./process-state.js";
 import type { ProjectionConfiguration } from "./configuration.js";
 import { movedProjectionChanges, removeObsoleteProjectionPaths } from "./refresh-removals.js";
 import { sweepEmptyProjectionFoldersOnce } from "./removal-empty-folders.js";
-import { notAFileHoldMark } from "./replace-guard.js";
+import { reportBlockedPaths } from "./replace-guard.js";
 import { planProjectionRefresh, type ProjectionRefreshPlan } from "./refresh-plan.js";
 import { createRecordRenderer, type RecordRenderer, type RenderedRecord } from "./record-render.js";
 import { createProjectionProtection } from "./protection.js";
@@ -125,7 +125,7 @@ export async function applyProjectionRefresh(input: ProjectionRefreshInput, plan
     root.context.recordBatch?.(swapped);
     index = swapped.index;
     blocked = swapped.blocked.size > 0;
-    for (const [path, remedy] of swapped.blocked) root.context.report?.({ path, copy: null, mark: notAFileHoldMark(remedy) });
+    reportBlockedPaths(root.context.report, swapped.blocked);
   }
   const settled = await settleMovedPaths({ root, renderer, reference, plan: planned }, index, moved, prepared.marked);
   index = settled.index;

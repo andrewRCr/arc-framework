@@ -24,7 +24,7 @@ import type { HostedProcessRunner } from "../../src/scripts/review-gate/hosted/g
 import { readResolveNextPassContext } from "../../src/handlers/review-next-pass-context.js";
 import { createRepositoryReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js";
 import { execFile } from "node:child_process";
-import { chmod, mkdir, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
 
@@ -999,6 +999,23 @@ describe("ordinary resolve next-pass records", () => {
     });
   });
 
+  it("settles a clean fix check at the ceiling when review turns off, with an earlier head's override supplied", async () => {
+    const errand = await fixedErrand({ provider: "codex-pr", retrigger: "full-final", maxPasses: 1,
+      sources: ["codex-pr", "delegated-agent"], hostedAdmission: true });
+    await withErrandHost(errand, true, async () => {
+      const override = { target: { repository: "owner/repo", pullRequest: 42, headSha: errand.expectedScope.predecessorHeadSha },
+        lane: "standard" as const, exhaustedPassCount: 2, nextPass: 3 };
+      await localFixCheck(errand);
+      await expect(errand.readStatus(true, undefined, undefined, override)).resolves.toMatchObject({
+        state: "blocked", detail: expect.stringContaining("target-mismatch") });
+      const configPath = join(errand.root, ".arc/system/arc-config.yml");
+      const config = await readFile(configPath, "utf8");
+      await writeFile(configPath, config.replace(/^review\.standard_sources:.*$/mu, "review.standard_sources: []"));
+      await expect(errand.readStatus(true, undefined, undefined, override)).resolves.toEqual({
+        state: "settled", detail: "Standard review is off because review.standard_sources is empty." });
+    });
+  });
+
   it("resolves a clean full-final fix check directly to its complete successor", async () => {
     const errand = await fixedErrand({ retrigger: "full-final", maxPasses: 3 });
     await errand.recordCorrectionPass(errand.expectedScope);
@@ -1109,19 +1126,23 @@ describe("ordinary resolve next-pass records", () => {
     })).resolves.toMatchObject({ state: "ready", pass: 2, coverageAdmission: { requestedCoverage: "complete" } });
   });
 
-  it("keeps local prepare's empty-source fallback after material fixes", async () => {
-    const errand = await fixedErrand({ retrigger: "full-final" });
+  it("refuses Errand local prepare after material fixes when standard review is off", async () => {
+    const errand = await fixedErrand({ retrigger: "full-final", hostedAdmission: true });
     await writeFile(join(errand.root, ".arc/system/arc-config.yml"), "review.standard_sources: []\n", "utf8");
     await git(errand.root, ["add", ".arc/system/arc-config.yml"]);
-    await git(errand.root, ["commit", "-m", "use local fallback"]);
-    const target = errand.reviewTargetAt(await git(errand.root, ["rev-parse", "HEAD"]),
-      await git(errand.root, ["rev-parse", "HEAD^{tree}"]));
-    await expect(createLocalPrepareDependencies({ cwd: errand.root, exec: errand.exec }).validatePolicyAdmission({
-      repositoryId: target.repositoryId, target,
-      lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: errand.errand.claimId, headSha: target.headSha },
-      standardReview: errand.standardReview, completedPasses: 1, completePasses: 1, attempts: [], terminalResponsePerformed: false,
-      predecessorOperationId: errand.firstAttemptId, coverageAdmission: { requestedCoverage: "complete" },
-    })).resolves.toMatchObject({ state: "ready", pass: 2, coverageAdmission: { requestedCoverage: "complete" } });
+    await git(errand.root, ["commit", "-m", "Turn standard review off"]);
+    const before = await errand.store.readOperationSnapshot();
+    const attempts = await errand.readAttempts();
+    expect(attempts).toMatchObject([{ attemptId: errand.firstAttemptId, outcome: "settled-findings" }]);
+    const { output, exitCodes } = await runErrandLocalPrepare(errand, { requestedCoverage: "complete" });
+    const envelope: unknown = JSON.parse(output.join(""));
+    expect(envelope).toMatchObject({ error: { code: "invalid-input",
+      message: expect.stringContaining("Add delegated-agent to review.standard_sources"),
+    } });
+    expect(exitCodes).toEqual([1]);
+    expect(envelope).not.toHaveProperty("remedy");
+    expect(await errand.readAttempts()).toEqual(attempts);
+    expect(await errand.store.readOperationSnapshot()).toEqual(before);
   });
 
   it.each(["major", "minor"] as const)("derives the earlier-head %s response from the Errand claim", async severity => {

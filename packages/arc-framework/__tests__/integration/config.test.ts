@@ -93,6 +93,26 @@ describe("runConfigStatus — full mode", () => {
     expect(status.defaultsApplied).toContain("review.standard_max_passes");
   });
 
+  it("defaults standard review to delegated-agent when the key is absent", async () => {
+    await writeFile(fixture.configPath, "branch.base: main\n");
+
+    const result = await runCli(["config", "status", "--json"], { cwd: fixture.root });
+    expect(result.exitCode, result.stderr).toBe(0);
+    const status = JSON.parse(result.stdout) as Awaited<ReturnType<typeof runConfigStatus>>;
+    expect(status.settings["review.standard_sources"]).toBe("[delegated-agent]");
+    expect(status.defaultsApplied).toContain("review.standard_sources");
+  });
+
+  it("preserves an explicitly empty standard review source list", async () => {
+    await writeFile(fixture.configPath, "review.standard_sources: []\n");
+
+    const result = await runCli(["config", "status", "--json"], { cwd: fixture.root });
+    expect(result.exitCode, result.stderr).toBe(0);
+    const status = JSON.parse(result.stdout) as Awaited<ReturnType<typeof runConfigStatus>>;
+    expect(status.settings["review.standard_sources"]).toBe("[]");
+    expect(status.defaultsApplied).not.toContain("review.standard_sources");
+  });
+
   it("returns full settings when arc-config.yml contains every key", async () => {
     const content = [
       "branch.base: main",

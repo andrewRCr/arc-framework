@@ -186,19 +186,24 @@ function compatibleTerminalGrants(
 function correctedTerminalRequest(
   result: ReviewResult,
   request: ReviewPolicyBoundRequest,
-  sources: readonly string[],
+  configuredSources: readonly string[],
   completedPasses: number,
   passNumbers?: ReviewPolicyRequest["passNumbers"],
 ): ReviewPolicyCommandRequest {
   const lane = "standard";
   const scope = resultScope(result);
+  const terminalSourceId = producerSource(result);
+  const priorAttempts = request.attempts.slice(0, -1);
+  const sources = configuredSources.length === 0
+    ? [...new Set([...priorAttempts.map(({ sourceId }) => sourceId), terminalSourceId])]
+    : configuredSources;
   const { invocation, terminus, ceilingOverride, additionalPassAuthorization, ...retained } = request;
   const preceding = lane === request.lane ? reconcileReviewFallbackAttempts({
-    attempts: request.attempts.slice(0, -1), sources, terminalSourceId: producerSource(result),
+    attempts: priorAttempts, sources, terminalSourceId,
     lane, scope, pullRequest: request.target.pullRequest,
   }) : [];
   const terminal = request.attempts.slice(-1).map(attempt => ({
-    ...attempt, sourceId: producerSource(result), outcome: result.originalOutcome,
+    ...attempt, sourceId: terminalSourceId, outcome: result.originalOutcome,
     ...(scope === "chunked" ? { chunkSeriesComplete: true } : {}),
   }));
   const attempts = [...preceding, ...terminal];

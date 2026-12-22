@@ -25,6 +25,7 @@ export function projectFixConsequence(input: {
   result: ReviewResult;
   chainAdequate: boolean;
   delegatedAgentSelectable: boolean;
+  standardReviewOff: boolean;
   materialFix: boolean;
   belowCeiling: boolean;
   launched?: boolean;
@@ -40,6 +41,10 @@ export function projectFixConsequence(input: {
       case "accepted-stop": return { kind: "accepted-stop" };
     }
   }
+  return projectFixWithoutReader(input);
+}
+
+function projectFixWithoutReader(input: Parameters<typeof projectFixConsequence>[0]): ProvisionalFixConsequence {
   const { result } = input;
   const lineage = result.admission.lineage;
   // An Errand's standard progress is bound to its head, so every fixed head starts unreviewed.
@@ -48,6 +53,7 @@ export function projectFixConsequence(input: {
     && lineage.kind === "delivery-member" && result.requirement.retrigger === "full-final"
     && result.admission.effectiveCoverage === "incremental";
   if (input.materialFix || input.launched === true || errand || convergedFixCheck) {
+    if (input.standardReviewOff) return { kind: "review-off" };
     const coverage = nextPassCoverage(input, errand, convergedFixCheck);
     if (!input.belowCeiling && coverage !== "incremental-when-proven" && coverage !== "complete-or-incremental") {
       return { kind: "ceiling-decision" };

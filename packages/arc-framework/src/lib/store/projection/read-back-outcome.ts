@@ -1,7 +1,7 @@
 /** Preserve pending guard and swap outcomes that leave a read-back uninstalled. */
 import type { ReadBackContext } from "./read-back.js";
 import type { SwapBatchResult } from "./swap.js";
-import { notAFileHoldMark, reportGuardHold, type GuardResult } from "./replace-guard.js";
+import { blockedPathMark, reportGuardHold, type GuardResult } from "./replace-guard.js";
 import type { TakeInRequest, TakeInResult } from "./take-in-port.js";
 
 /** Keep an unreplaced path unsent even when an earlier version of its edit landed. */
@@ -21,7 +21,7 @@ export function readBackSwapResult(context: ReadBackContext, request: TakeInRequ
   const mark = blocked === undefined ? {
     reason: "Read-back replacement is pending: the staged file did not remain at its path.",
     remedy: { text: "Keep the edit at its path or recorded aside copy; the next command retries once saving finishes or the path can be replaced." },
-  } : notAFileHoldMark(blocked);
+  } : blockedPathMark(blocked);
   context.report?.({ path: request.path, copy: request.copy, mark });
   return { result: { ...result, answer: "pending", entry }, rebuilt: false };
 }

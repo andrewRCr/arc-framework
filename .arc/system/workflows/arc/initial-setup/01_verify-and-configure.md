@@ -26,8 +26,8 @@ Confirm that `.arc/` was created at the repo root with the expected structure:
 
 - `active/` — Current work tracking (meta files and task lists for each design unit). Created
   lazily at first design unit activation; absent immediately after init.
-- `backlog/` — Future work pipeline (backlog stubs and drafts) · only with `pm.mode: arc-in-git`. Projected once the
-  first stub or the project inbox exists; absent immediately after init.
+- `backlog/` — Future work (backlog stubs and drafts). Projected in every `pm.mode` once the first stub or the project
+  inbox exists; absent immediately after init. `pm.mode: arc-in-git` adds the planning conventions that use it.
 - `reference/` — Constitutional documents, strategies, ADRs
 - `system/` — Agent configs, workflows, githooks, settings
 
@@ -196,18 +196,29 @@ Install discipline:
 
 ### Optional: Choose Review Sources and Merge Guards
 
-These choices are independently selectable and default off:
+These choices are independent. Standard review is on by default, and the merge lock defaults off:
 
-- **Standard-review sources** — set the ordered `review.standard_sources` list for ordinary review. Hosted
-  sources require their provider and repository integration to be available. Include `delegated-agent` for fix
-  checks; without it the lane stops after a pass approves material fixes. Hosted sources run complete passes first
-  or after a converged look.
+- **Standard-review sources** — the ordered `review.standard_sources` list says who reviews a change's code. Keep the
+  default, change the list, or turn review off.
+    - **On by default.** `[delegated-agent]` reviews locally, before publication: an evaluator in a fresh context that
+      is not the author.
+    - **What it reaches.** A design unit delivered as one change and a changed Errand under `branch.protection: full`
+      are reviewed. An Errand under `partial` protection is not.
+    - **Turning it off.** `review.standard_sources: []` turns standard review off. A review already under way can still
+      stop the work: run it, cancel it or answer it. A design unit that holds a stored hosted reservation keeps it.
+    - **Hosted sources.** Add `coderabbit-pr` or `codex-pr` to the same list. Each needs its provider and a pull
+      request. Hosted sources run complete passes first or after a converged look. Keep `delegated-agent` for fix
+      checks; without it the lane stops after a pass approves material fixes.
+    - **Private delivery plans.** Before the first review, choose `[]`, at any review scope, or list a hosted source
+      ahead of `delegated-agent` and run the review whole-target.
+    - **Access.** Local review needs an origin that names a repository, reachable from this machine, and an
+      authenticated `gh`, since it looks up the branch's pull requests.
 - **Draft-state merge lock** — set `merge.lock: draft` in project config (or leave `none`) when you want
   `arc merge lock` / draft-PR structural hold semantics. Opens design-unit PRs locked (draft) and releases only at
   the lifecycle-ready exact-head interlock; the integration interlock remains the merge authority. See the
   [Draft-State Merge Lock][draft-state-merge-lock] section. Config opt-in only — no install ceremony.
 
-For each choice: set up now, defer until its prerequisites are available, or leave it disabled.
+For each choice: keep the default, change it now, or defer the change while its prerequisites are missing.
 
 ### Optional: Verify Installation
 
@@ -302,14 +313,27 @@ created that key.
 
 ### Optional: Choose Review Sources and Merge Guards
 
-These repository choices remain independently selectable and default off:
+These repository choices are independent. Standard review is on by default, and the merge lock defaults off:
 
-- **Standard-review sources** — review the ordered `review.standard_sources` list and confirm each provider is
-  available. Include `delegated-agent` for fix checks so the lane can continue after material fixes.
+- **Standard-review sources** — the ordered `review.standard_sources` list says who reviews a change's code. Review
+  the list as it stands and confirm that what each source needs is available.
+    - **On by default.** `[delegated-agent]` reviews locally, before publication: an evaluator in a fresh context that
+      is not the author.
+    - **What it reaches.** A design unit delivered as one change and a changed Errand under `branch.protection: full`
+      are reviewed. An Errand under `partial` protection is not.
+    - **Turning it off.** `review.standard_sources: []` turns standard review off. A review already under way can still
+      stop the work: run it, cancel it or answer it. A design unit that holds a stored hosted reservation keeps it.
+    - **Hosted sources.** Add `coderabbit-pr` or `codex-pr` to the same list. Each needs its provider and a pull
+      request. Hosted sources run complete passes first or after a converged look. Keep `delegated-agent` for fix
+      checks; without it the lane stops after a pass approves material fixes.
+    - **Private delivery plans.** Before the first review, choose `[]`, at any review scope, or list a hosted source
+      ahead of `delegated-agent` and run the review whole-target.
+    - **Access.** Local review needs an origin that names a repository, reachable from this machine, and an
+      authenticated `gh`, since it looks up the branch's pull requests.
 - **Draft-state merge lock** — set `merge.lock: draft` (or leave `none`) for draft-PR structural hold; use
   existing `arc merge lock` verbs. See the [Draft-State Merge Lock][draft-state-merge-lock] section.
 
-Set up, defer, or leave disabled for each choice without coupling it to the others.
+Keep, change, or defer each choice without coupling it to the others.
 
 ### Optional: Verify Installation
 

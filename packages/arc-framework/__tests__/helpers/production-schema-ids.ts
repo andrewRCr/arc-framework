@@ -116,6 +116,8 @@ export const PRODUCTION_SCHEMA_IDS = [
   "review-reduce-envelope",
   "review-reduce-request",
   "review-reduction-projection",
+  "review-report-envelope",
+  "review-report-request",
   "review-request",
   "review-request-id-preimage",
   "review-requirement",

@@ -18,6 +18,8 @@ export interface ProvisionalStandardPassFacts {
   readonly earlierMaterialFindings?: ReturnType<typeof countVerifiedMaterialFindings>;
   readonly fixReader?: LaterReviewSource;
   readonly hasPullRequest?: boolean;
+
+  readonly standardReviewOff: boolean;
 }
 
 /** Both looks a minor-only fix admits, the complete pass first below the ceiling and after the fix check at it. */
@@ -39,6 +41,8 @@ function fixConsequenceText(
       return "";
     case "lane-closes":
       return ` Approving a FIX moves the head without another standard complete pass.`;
+    case "review-off":
+      return " Approving a FIX moves the head. No further review runs at the fixed head because standard review is off.";
     case "next-pass": {
       if (consequence.coverage === "incremental-when-proven") {
         return ` Approving a FIX moves the head, which needs a ${nextFixCheck}, where its chain is proven.`;
@@ -68,6 +72,8 @@ function nextActivityText(
       return null;
     case "lane-closes":
       return "no further standard complete pass";
+    case "review-off":
+      return "no further review because standard review is off";
     case "next-pass":
       if (consequence.coverage === "incremental-when-proven") {
         return `${nextFixCheck}, where its chain is proven`;
@@ -121,7 +127,7 @@ function sourceText(result: ReviewResult): string {
 /**
  * mark a budget at or past the configured limit, where another complete pass needs an override
  */
-function limitNote(pass: number, limit: number): string {
+export function limitNote(pass: number, limit: number): string {
   return pass < limit ? "" : pass === limit ? " (limit reached)" : " (over limit)";
 }
 
@@ -172,6 +178,7 @@ export function projectProvisionalPassAssessment(input: {
     result: input.result,
     chainAdequate: input.standardFacts.chainAdequate,
     delegatedAgentSelectable: input.standardFacts.delegatedAgentSelectable,
+    standardReviewOff: input.standardFacts.standardReviewOff,
     materialFix,
     belowCeiling: capPosition === "below-ceiling",
     launched: input.launched,

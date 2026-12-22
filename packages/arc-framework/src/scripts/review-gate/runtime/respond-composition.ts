@@ -514,7 +514,8 @@ async function readRespondProvisionalPassFacts(context: RespondPolicyContext,
     target: result.target, ceiling: configuredMaxPasses, exec: rawGit });
   const workUnit = selected?.workUnit ?? (result.admission.lineage.kind === "delivery-member" ? result.admission.lineage.workUnitId : undefined);
   const boundary = workUnit === undefined ? null : (await readSubmissionBoundaryVersioned(input.cwd, workUnit, { store: input.store, exec: input.exec, owner: input.workItem })).boundary;
-  const routeSources = boundary?.reservation?.sources ?? configuredSources;
+  const reservation = boundary?.reservation;
+  const routeSources = reservation?.sources ?? configuredSources;
   const basis = await resolveIncrementalCoverageBasis(result, { resultReader, confirmApplicability, boundedFindings,
     readResponseEvidence: predecessor => readIncrementalPredecessorResponseEvidence(
       predecessor, dispositionStore, readResponsePerformance, boundedFindings) });
@@ -526,6 +527,7 @@ async function readRespondProvisionalPassFacts(context: RespondPolicyContext,
     .flatMap(record => currentApprovedDispositionNode(record).approvedDisposition.dispositionSet.findings);
   return { facts, ...route, earlierMaterialFindings: countVerifiedMaterialFindings(earlierFindings),
     chainAdequate: basis.status === "adequate",
+    standardReviewOff: configuredSources.length === 0 && reservation == null,
     delegatedAgentSelectable: (configuredSources.length === 0 || configuredSources.includes("delegated-agent"))
       && (routeSources.length === 0 || routeSources.includes("delegated-agent")) };
 }

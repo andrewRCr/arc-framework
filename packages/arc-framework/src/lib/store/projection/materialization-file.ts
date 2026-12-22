@@ -20,7 +20,7 @@ import type { SwapFile } from "./swap.js";
 import { markStoreRefusal } from "./refusal-mark.js";
 import { installProjectionHandoff } from "./ownership-install.js";
 import { keepSettledFileInPlace } from "./settled-in-place.js";
-import { ensureLayFolder, occupiedFolderMark } from "./lay-folder.js";
+import { openLayFolder } from "./lay-folder.js";
 import type { TakeInPort } from "./take-in-port.js";
 import { isArchivedPath } from "./paths.js";
 
@@ -43,9 +43,9 @@ export interface MaterializationFileInput {
 }
 /**
  * A withheld or pending entry, or one guarded replacement ready for the batch. `unresolved` is set only where a regular
- * file occupies the path's folder, the unlaid case the arrivals check cannot see at a bound path. A caller keeps its
- * state version while this flag is set or `projectionArrivalsInstalled` finds an arrival uninstalled; a pending entry
- * is retried by the next pass either way.
+ * file occupies the path's folder, or a link has taken its place, the unlaid cases the arrivals check cannot see at a
+ * bound path. A caller keeps its state version while this flag is set or `projectionArrivalsInstalled` finds an arrival
+ * uninstalled; a pending entry is retried by the next pass either way.
  */
 export interface MaterializationFileResult { readonly index: ProjectionIndex; readonly file?: SwapFile; readonly unresolved?: true }
 
@@ -88,13 +88,13 @@ export async function prepareMaterializationFile(input: MaterializationFileInput
   return layFile(input, entry, rendered.result);
 }
 
-/** Stage the rendering and guard its replacement, leaving the path pending where a regular file occupies its folder. */
+/** Stage the rendering and guard its replacement, leaving the path pending where a file or link stands in its folder. */
 async function layFile(input: MaterializationFileInput, entry: RecordEntry, rendered: RenderedRecord): Promise<MaterializationFileResult> {
   const { root, path, record, renderer } = input;
   await root.context.checkpoint?.();
-  const occupying = await ensureLayFolder(root.checkout, path);
-  if (occupying !== null) {
-    root.context.report?.({ path, copy: null, mark: occupiedFolderMark(root.checkout, path, occupying) });
+  const obstructed = await openLayFolder(root.checkout, path);
+  if (obstructed !== null) {
+    root.context.report?.({ path, copy: null, mark: obstructed });
     return { index: withProjectionEntry(input.index, path, { ...entry, pending: true }), unresolved: true };
   }
   const staged = await stageRenderedRecordFile({ checkout: root.checkout, path, record, replacing: entry.base.blob,

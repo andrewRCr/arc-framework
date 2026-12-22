@@ -4,7 +4,7 @@ import { canonicalDigest } from "../../../lib/kernel/index.js";
 import type { OwnerIdentity } from "../../../lib/store/identity.js";
 import { CanonicalDigestSchema } from "../../../lib/kernel/schema/vocabulary.js";
 import type { CriteriaResponseProposal } from "./adversarial-record-schema.js";
-import { findingLabels } from "./disposition-report.js";
+import { findingLabels } from "./findings-report.js";
 import { DispositionApprovalSchema } from "./disposition-records.js";
 import type { ReviewResult } from "./review-result.js";
 import { requireExactIdentities, ReviewFixAnswerSchema, ReviewReportInputError, type ReviewFindingGroup,

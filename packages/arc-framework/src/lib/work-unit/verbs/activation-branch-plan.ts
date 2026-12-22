@@ -111,14 +111,16 @@ export async function activationCaptureReport(exec: GitExec, cwd: string,
   }
   return { lines, mergeRequired };
 }
+/** Word the deletion as the person's to run, and only after the push that leaves the old tip on the new branch. */
 async function oldRemoteDeletion(exec: GitExec, cwd: string, branch: string, target: string): Promise<OldRemoteDeletion | undefined> {
   const tip = await optionalTip(exec, cwd, `refs/remotes/origin/${branch}`);
   if (tip === null) return undefined;
   const held = await exec("git", ["--no-replace-objects", "merge-base", "--is-ancestor", tip, "HEAD"], { cwd, objectAccess: "local-only" })
     .then(() => true, (error: unknown) => { if (isMissingExit(error)) return false; throw error; });
   const argv = ["git", "push", `--force-with-lease=refs/heads/${branch}:${tip}`, "origin", "--delete", branch];
-  return held ? { branch, tip, text: argv.join(" "), argv }
-    : { branch, tip, text: `After git merge --ff --no-edit ${tip}, and once ${target} is pushed, ${argv.join(" ")}` };
+  const order = held ? `Once ${target} is pushed` : `After git merge --ff --no-edit ${tip}, and once ${target} is pushed`;
+  const text = `${order}, the Owner decides whether to delete the old origin branch: ${argv.join(" ")}`;
+  return held ? { branch, tip, text, argv } : { branch, tip, text };
 }
 async function checkoutBranch(exec: GitExec, cwd: string): Promise<string | null> {
   try { const result = await exec("git", ["symbolic-ref", "--quiet", "--short", "HEAD"], { cwd }); return result.stdout.trim(); }

@@ -23,3 +23,13 @@ export function unavailableLocalPreparation(messages: readonly string[], laterRe
     state: "unavailable", nextAction: "operator-repair", payload: laterRead === undefined ? {} : { laterRead },
   });
 }
+
+/** a local preparation refusal the caller must act on, carrying what to do in its message */
+export class LocalPrepareInputError extends Error {
+  readonly code = "invalid-input" as const;
+
+  constructor(message: string) {
+    super(message);
+    this.name = "LocalPrepareInputError";
+  }
+}

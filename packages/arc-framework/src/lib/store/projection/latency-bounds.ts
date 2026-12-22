@@ -37,14 +37,37 @@ export interface StoreLatencyBounds {
   readonly notKeptKinds: readonly KindId[];
 }
 
+interface StoreTimingBaseline {
+  readonly commands: number;
+  readonly fanOut: number;
+}
+
+/** median runner-workload measurements from the calibration runs, in milliseconds */
+export const storeTimingBaselines: Readonly<Partial<Record<NodeJS.Platform, StoreTimingBaseline>>> = {
+  linux: { commands: 120.2639225, fanOut: 99.617251 },
+  win32: { commands: 535.3266749997274, fanOut: 544.8521249999903 },
+};
+
+const linuxSessionCommands = new Set([
+  "arc agenda session-init --json",
+  "arc status --session-init --json",
+  "arc status --session-handoff --json",
+]);
+
+/** the absolute Linux small-store bars apply when a derived limit reaches them */
+export function storeLatencySmallLinuxBar(location: StoreLatencyLocation, platform: NodeJS.Platform): number | undefined {
+  if (platform !== "linux" || location.size !== "small") return undefined;
+  return linuxSessionCommands.has(location.command) ? 2000 : 1000;
+}
+
 /**
  * each count row records exact Git starts, record decodes, metadata parses, and content parses
  * for one command, invocation case, and store size. if a command does less counted work, lower
  * its row in the same change. every count must match and there is no waiver.
  *
- * each time bound is a hosted run's median on that platform plus a third, rounded up. on Linux a
- * small-store bound never exceeds the command's bar: 2 s for session start and handoff, 1 s for
- * the other reads. set a changed bound from a new hosted timing run, never from one local run.
+ * each calibrated time bound is the median of that platform's adjusted hosted medians plus a third, rounded up.
+ * a Linux small-store bound never exceeds the command's bar: 2 s for session start and handoff, 1 s for the other
+ * reads. at that bar, both the raw and adjusted medians must exceed it for the timing check to fail.
  * the ten-file fan-out's bounds are set the same way. they are separate from the fan-out budget
  * a checkout's notice uses (`projectionPerformanceBounds`), which hosted Linux's median exceeds.
  */
@@ -58,11 +81,11 @@ export const storeLatencyBounds: StoreLatencyBounds = {
       "caught-up": {
         small: {
           counts: { gitStarts: 14, decodes: 151, metadataParses: 152, contentParses: 150 },
-          medianMs: { linux: 727, darwin: 956, win32: 1464 },
+          medianMs: { linux: 948, darwin: 956, win32: 1785 },
         },
         large: {
           counts: { gitStarts: 14, decodes: 6151, metadataParses: 1652, contentParses: 1650 },
-          medianMs: { linux: 2533, darwin: 2893, win32: 3900 },
+          medianMs: { linux: 3525, darwin: 2893, win32: 4461 },
         },
       },
     },
@@ -70,11 +93,11 @@ export const storeLatencyBounds: StoreLatencyBounds = {
       "caught-up": {
         small: {
           counts: { gitStarts: 108, decodes: 616, metadataParses: 224, contentParses: 258 },
-          medianMs: { linux: 2000, darwin: 4680, win32: 7680 },
+          medianMs: { linux: 2000, darwin: 4680, win32: 8932 },
         },
         large: {
           counts: { gitStarts: 108, decodes: 16216, metadataParses: 8024, contentParses: 2358 },
-          medianMs: { linux: 9234, darwin: 12270, win32: 18862 },
+          medianMs: { linux: 13062, darwin: 12270, win32: 21733 },
         },
       },
     },
@@ -82,11 +105,11 @@ export const storeLatencyBounds: StoreLatencyBounds = {
       "caught-up": {
         small: {
           counts: { gitStarts: 106, decodes: 549, metadataParses: 207, contentParses: 255 },
-          medianMs: { linux: 2000, darwin: 3285, win32: 7536 },
+          medianMs: { linux: 2000, darwin: 3285, win32: 8598 },
         },
         large: {
           counts: { gitStarts: 106, decodes: 15849, metadataParses: 8007, contentParses: 2355 },
-          medianMs: { linux: 8650, darwin: 12380, win32: 18360 },
+          medianMs: { linux: 12761, darwin: 12380, win32: 20994 },
         },
       },
     },
@@ -94,11 +117,11 @@ export const storeLatencyBounds: StoreLatencyBounds = {
       "caught-up": {
         small: {
           counts: { gitStarts: 42, decodes: 185, metadataParses: 162, contentParses: 158 },
-          medianMs: { linux: 1115, darwin: 1275, win32: 2518 },
+          medianMs: { linux: 1405, darwin: 1275, win32: 2997 },
         },
         large: {
           counts: { gitStarts: 42, decodes: 6185, metadataParses: 1662, contentParses: 1658 },
-          medianMs: { linux: 3116, darwin: 3006, win32: 5239 },
+          medianMs: { linux: 4321, darwin: 3006, win32: 5992 },
         },
       },
     },
@@ -106,11 +129,11 @@ export const storeLatencyBounds: StoreLatencyBounds = {
       "caught-up": {
         small: {
           counts: { gitStarts: 18, decodes: 200, metadataParses: 152, contentParses: 200 },
-          medianMs: { linux: 838, darwin: 918, win32: 1694 },
+          medianMs: { linux: 1000, darwin: 918, win32: 2043 },
         },
         large: {
           counts: { gitStarts: 18, decodes: 5000, metadataParses: 1652, contentParses: 2000 },
-          medianMs: { linux: 3298, darwin: 3086, win32: 4931 },
+          medianMs: { linux: 4634, darwin: 3086, win32: 5661 },
         },
       },
     },
@@ -118,11 +141,11 @@ export const storeLatencyBounds: StoreLatencyBounds = {
       "caught-up": {
         small: {
           counts: { gitStarts: 16, decodes: 173, metadataParses: 152, contentParses: 154 },
-          medianMs: { linux: 863, darwin: 1118, win32: 1831 },
+          medianMs: { linux: 1000, darwin: 1118, win32: 2227 },
         },
         large: {
           counts: { gitStarts: 16, decodes: 6173, metadataParses: 1652, contentParses: 1654 },
-          medianMs: { linux: 2896, darwin: 4203, win32: 4602 },
+          medianMs: { linux: 4119, darwin: 4203, win32: 5236 },
         },
       },
     },
@@ -130,11 +153,11 @@ export const storeLatencyBounds: StoreLatencyBounds = {
       "caught-up": {
         small: {
           counts: { gitStarts: 13, decodes: 1, metadataParses: 2, contentParses: 2 },
-          medianMs: { linux: 510, darwin: 604, win32: 1151 },
+          medianMs: { linux: 651, darwin: 604, win32: 1429 },
         },
         large: {
           counts: { gitStarts: 13, decodes: 1, metadataParses: 2, contentParses: 2 },
-          medianMs: { linux: 506, darwin: 562, win32: 1227 },
+          medianMs: { linux: 647, darwin: 562, win32: 1437 },
         },
       },
     },
@@ -142,11 +165,11 @@ export const storeLatencyBounds: StoreLatencyBounds = {
       "caught-up": {
         small: {
           counts: { gitStarts: 13, decodes: 2, metadataParses: 152, contentParses: 2 },
-          medianMs: { linux: 513, darwin: 620, win32: 1216 },
+          medianMs: { linux: 665, darwin: 620, win32: 1465 },
         },
         large: {
           counts: { gitStarts: 13, decodes: 3002, metadataParses: 1652, contentParses: 2 },
-          medianMs: { linux: 773, darwin: 884, win32: 1488 },
+          medianMs: { linux: 1009, darwin: 884, win32: 1801 },
         },
       },
     },
@@ -154,16 +177,16 @@ export const storeLatencyBounds: StoreLatencyBounds = {
       "caught-up": {
         small: {
           counts: { gitStarts: 13, decodes: 1, metadataParses: 2, contentParses: 2 },
-          medianMs: { linux: 497, darwin: 609, win32: 1169 },
+          medianMs: { linux: 653, darwin: 609, win32: 1419 },
         },
         large: {
           counts: { gitStarts: 13, decodes: 1, metadataParses: 2, contentParses: 2 },
-          medianMs: { linux: 507, darwin: 711, win32: 1276 },
+          medianMs: { linux: 659, darwin: 711, win32: 1449 },
         },
       },
     },
   },
-  tenFileFanOutMedianMs: { linux: 1897, darwin: 2850, win32: 8860 },
+  tenFileFanOutMedianMs: { linux: 1966, darwin: 2850, win32: 8659 },
   reportedMedianPlatforms: ["darwin"],
   notKeptKinds: [],
 };

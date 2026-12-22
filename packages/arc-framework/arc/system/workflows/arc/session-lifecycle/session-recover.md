@@ -15,8 +15,10 @@ command the recovery injection supplies, keeping any `--seed-path <path>` operan
 checkout, whatever directory it runs from. Never reconstruct a seed from the harness summary.
 
 On `ready`, the audit's page names the checkout, the files to read in order and the workflow to resume; follow it, and
-nothing here is needed. Load this workflow when the audit stops, fails or prints something malformed, or when its page
-says to stop. `--json` returns the typed report, and `--roster` adds every registered checkout's row to it.
+nothing here is needed. From a checkout with no work open, it lists the Errands and other transient work open in other
+checkouts instead. No record says which session opened one, so match them against the compacted summary. Load this
+workflow when the audit stops, fails or prints something malformed, or when its page says to stop. `--json` returns the
+typed report, and `--roster` adds every registered checkout's row to it.
 
 Recovery belongs to the session that compacted and owns the work. An agent spawned to carry out a delegated task never
 runs it: that compaction erased nothing it was given, and if its own context compacts, it re-reads the task inputs it

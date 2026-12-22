@@ -270,7 +270,7 @@ async function branchFixture(linkedAs: "created" | "adopted" = "created", failPu
   let remotePresent = true;
   const git = scriptGitExec([
     { match: ["remote"], responses: [{ stdout: "origin" }] },
-    { match: ["symbolic-ref", "--quiet", "--short", "HEAD"], responses: detached ? [{ failure: { exitCode: 1, stderr: "detached" } }] : [() => ({ stdout: [...refs][0] ?? "" })] },
+    { match: ["symbolic-ref", "--quiet", "HEAD"], responses: detached ? [{ failure: { exitCode: 1, stderr: "detached" } }] : [() => ({ stdout: `refs/heads/${[...refs][0] ?? ""}\n` })] },
     { match: ["ls-remote", "--heads", "origin", "refs/heads/feat/source"], responses: [() => ({ stdout: remotePresent ? `${sha}\trefs/heads/feat/source` : "" })] },
     { match: ["ls-remote", "--heads", "origin", "refs/heads/feat/target"], responses: [{ stdout: `${sha}\trefs/heads/feat/target` }] },
     { match: { prefix: ["for-each-ref", "--format=%(refname)"] }, responses: [(call) => ({ stdout: call.args.slice(2).filter((ref) => refs.has(ref.replace("refs/heads/", ""))).join("\n") })] },

@@ -305,7 +305,7 @@ describe("archive closeout over reference", () => {
     const subjectRef = f.reference("work-item/meta", "subject");
     const subject = await seed(f, subjectRef, makeMetaFixture(subjectRef.owner.name, { cohort: groupRef.owner.name }));
     let version: unknown;
-    const refused = await f.invoke(["archive", subjectRef.owner.name], beforeBatch(async () => {
+    const refused = await f.invoke(["archive", subjectRef.owner.name, "--yes"], beforeBatch(async () => {
       await seedStatusConflict(f, RecordReferenceSchema.parse({ kind: "cohort/conflict-record", owner: group.reference.owner, key: "arrived" }));
       version = success(await f.store.version());
     }));

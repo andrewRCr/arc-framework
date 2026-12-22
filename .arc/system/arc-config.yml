@@ -197,10 +197,18 @@ platform.type: github
 
 # --- Review ---
 
-# Ordered sources for standard review. An empty list disables standard review.
-# Built-ins: delegated-agent, coderabbit-pr, codex-pr.
+# Ordered sources for standard review, the code review a change gets before it merges.
+#   default: [delegated-agent], a local review by an evaluator in a fresh context, before publication
+# Reviewed: a design unit delivered as one change, and a changed Errand under branch.protection: full.
+# An Errand under branch.protection: partial is not reviewed.
+# [] turns standard review off. A review already under way can still stop the work: run it, cancel it or
+# answer it. A design unit that holds a stored hosted reservation keeps it.
+# Hosted sources are opt-in: add coderabbit-pr or codex-pr. Each needs its provider and a pull request.
+# They run complete passes first or after a converged look.
 # delegated-agent runs fix checks. Without it, review stops after a pass approves material fixes.
-# Hosted sources run complete passes first or after a converged look.
+# With private delivery plans, choose before the first review: [] at any review scope, or a hosted source
+# listed ahead of delegated-agent with the review run whole-target.
+# Local review needs an origin that names a repository, reachable from here, and an authenticated gh.
 review.standard_sources: [codex-pr,delegated-agent]
 
 # Positive safe-integer ceiling for complete passes. Fix checks and delta checks run outside it.
@@ -287,9 +295,8 @@ sync.auto_pull: false
 # --- Archival ---
 
 # Design-unit archival cadence.
-#   with-integration - Archive as part of integration, before the merge: a store
-#                      write where operational state is kept off the branch,
-#                      otherwise a separate commit in the integration PR. (default)
+#   with-integration - Archive as part of integration, once the merge is
+#                      confirmed. (default)
 #   manual           - Defer archival until explicitly invoked after the merge.
 archive.cadence: with-integration
 

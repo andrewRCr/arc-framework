@@ -13,6 +13,8 @@ export const ProvisionalFixConsequenceSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("no-fix") }),
   /** The fixed head closes the lane without another pass. */
   z.strictObject({ kind: z.literal("lane-closes") }),
+  /** the fixed head needs no pass because standard review is off */
+  z.strictObject({ kind: z.literal("review-off") }),
   /**
    * The fixed head needs the lane's next pass, with the coverage it expects, or null where the lane selects it;
    * `complete-or-incremental` admits either the configured source's complete pass or a fix check where its chain is
@@ -39,7 +41,7 @@ export const ProvisionalPassAssessmentSchema = z.strictObject({
   proposedSignal: z.strictObject({
     confirmedFindingCount: z.number().int().nonnegative(),
     maxConfirmedSeverity: z.enum(["minor", "major", "critical"]).nullable(),
-    /** Whether the proposal fixes a major or critical finding, which needs another pass on every lane. */
+    /** whether the proposal fixes a major or critical finding */
     materialFix: z.boolean(),
   }),
   /** causes whose consecutive findings require a stop at this proposal */
@@ -77,7 +79,7 @@ export const ProvisionalPassAssessmentSchema = z.strictObject({
   }
   const consequence = assessment.fixConsequence.kind;
   const passFollows = consequence === "next-pass" || consequence === "ceiling-decision";
-  if (signal.materialFix && !passFollows && consequence !== "accepted-stop") {
+  if (signal.materialFix && !passFollows && consequence !== "accepted-stop" && consequence !== "review-off") {
     context.addIssue({
       code: "custom",
       path: ["fixConsequence"],

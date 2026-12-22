@@ -47,7 +47,7 @@ it("refuses outside a claim checkout, resumes in it, and creates no first-use re
   await git("add", "."); await git("commit", "-m", "claim snapshot");
   await git("update-ref", "refs/arc/user/andrew/errands", "HEAD");
   await mkdir(join(root, ".arc/system"), { recursive: true });
-  await writeFile(join(root, ".arc/system/arc-config.yml"), "review.standard_max_passes: 4\n");
+  await writeFile(join(root, ".arc/system/arc-config.yml"), "review.standard_max_passes: 4\nreview.standard_sources: []\n");
   await git("add", "."); await git("commit", "-m", "configuration");
   const before = await snapshot(join(root, ".git/arc"));
   const outside = await run(root);

@@ -11,8 +11,9 @@ const TRIGGERS_HELP = "`report.triggers` takes one `{ findingId, class }` for ea
   + "one; `class` is `seen`, `normal-use`, `unusual` or `contrived`.";
 
 /** how a verified finding's case comes about, most likely first */
+export const ReviewTriggerClassSchema = z.enum(["seen", "normal-use", "unusual", "contrived"]);
 const ReviewTriggersSchema = z.array(z.strictObject({
-  findingId: z.string().trim().min(1), class: z.enum(["seen", "normal-use", "unusual", "contrived"]),
+  findingId: z.string().trim().min(1), class: ReviewTriggerClassSchema,
 }), { error: `${TRIGGERS_HELP} Add it, then retry the same request.` });
 export type ReviewTriggers = z.infer<typeof ReviewTriggersSchema>;
 
@@ -31,16 +32,20 @@ export const ReviewFindingGroupSchema = z.strictObject({
 });
 export type ReviewFindingGroup = z.infer<typeof ReviewFindingGroupSchema>;
 
+/** the rubric item a finding fails, in the rubric's own terms, or `none` with its reason */
+export const RubricAnchorSchema = z.string().trim().min(1)
+  .refine(value => !/^none[\s\p{P}\p{S}]*$/iu.test(value), "`none` requires its reason, as in `none: <why no rubric item covers it>`");
+/** where a review stands across its looks */
+export const TrendReadingSchema = z.enum(["baseline", "converging", "discovering", "sustained non-convergence"]);
+
 export const ReviewReportInputSchema = z.strictObject({
   tags: ReviewFixTagsSchema,
-  fails: z.array(z.strictObject({ findingId: z.string().trim().min(1), fails: z.string().trim().min(1)
-    .refine(value => value.toLowerCase() !== "none", "none requires its reason") })),
+  fails: z.array(z.strictObject({ findingId: z.string().trim().min(1), fails: RubricAnchorSchema })),
   triggers: ReviewTriggersSchema,
   earlierFindings: z.array(ReviewEarlierFindingSchema).min(1).optional(),
   groups: z.array(ReviewFindingGroupSchema).min(1).optional(),
   successorRecommendation: z.string().trim().min(1),
-  reading: z.strictObject({ kind: z.enum(["baseline", "converging", "discovering", "sustained non-convergence"]),
-    rationale: z.string().trim().min(1) }),
+  reading: z.strictObject({ kind: TrendReadingSchema, rationale: z.string().trim().min(1) }),
 });
 export type ReviewReportInput = z.infer<typeof ReviewReportInputSchema>;
 export const ReviewFixQuestionSchema = z.strictObject({ read: z.enum(["code", "criteria"]), findingId: z.string().min(1) });

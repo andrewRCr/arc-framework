@@ -10,11 +10,29 @@ import { readLiveErrandClaimId } from "../hosts/local/live-context.js";
 import type { ApprovedDispositionRecordReader, ReviewOperationStateStore } from "../core/ports.js";
 import type { ReviewInvocationInput } from "./invocation.js";
 import { createGhChangeRequestResolutionPort } from "../hosts/github/change-request.js";
-import { resolveChangeRequest, resolveLocalChangeRequest } from "../change-request.js";
+import { resolveChangeRequest, resolveLocalChangeRequest, type ChangeRequestResolveResult } from "../change-request.js";
 import { readLaneResponsePerformance } from "../lane-progress.js";
 import { confirmReviewCorrectionLeg } from "../policy/review-next-pass.js";
 import { confirmErrandFixResponseApplicability, confirmPrivateCandidateCorrectionBasis,
   confirmNonDeliveryIncrementalApplicability } from "../policy/local-review-coverage-selection.js";
+import { LocalPrepareInputError } from "./local-prepare-error.js";
+
+const HOST_FAILURE_GUIDANCE = "Check that there is an authenticated gh, that origin is reachable, and that the commits "
+  + "the detail names are in the local repository. Or turn standard review off with review.standard_sources: []. That "
+  + "does not end a review under way where a stop observes it, or a stored hosted reservation.";
+
+function changeRequestRefusalMessage(
+  lookup: Extract<ChangeRequestResolveResult, { state: "blocked" | "ambiguous" }>,
+): string {
+  if (lookup.state === "ambiguous") {
+    const candidates = lookup.candidates.map(({ number, url }) => `#${number} (${url})`).join(", ");
+    const observation = `The change-request lookup was ambiguous. It returned ${candidates} as candidate pull requests.`;
+    return [observation, lookup.remedy?.text].filter(Boolean).join("\n");
+  }
+  const observation = `The change-request lookup was blocked (${lookup.reason}). ${lookup.detail}`;
+  const guidance = lookup.reason === "host-failure" ? HOST_FAILURE_GUIDANCE : undefined;
+  return [observation, lookup.remedy?.text, guidance].filter(Boolean).join("\n");
+}
 
 /** resolve the public or private policy coordinates for the local checkout */
 export async function resolveLocalPolicyTarget(
@@ -33,17 +51,17 @@ export async function resolveLocalPolicyTarget(
   const port = createGhChangeRequestResolutionPort(input.exec, input.cwd);
   const local = target.kind === "delivery-member" ? null : await resolveLocalChangeRequest(request, port);
   const changeRequest = local?.resolution ?? await resolveChangeRequest(request, port);
-  if (local?.detail !== undefined) throw new Error(local.detail);
   const advance = local?.advance;
   if (advance !== undefined) {
     return { repository: advance.target.repository, pullRequest: advance.candidate?.number ?? null, headSha: target.headSha };
   }
   if (changeRequest.targetRef !== null && (changeRequest.state === "blocked"
     || changeRequest.state === "ambiguous")) {
-    const condition = changeRequest.state === "blocked" ? changeRequest.detail
-      : "The host did not identify one change request whose head the checkout contains.";
-    throw new Error(`${condition} Restore the matching branch and change request, then retry local review.`);
+    const condition = local?.detail ?? (changeRequest.state === "blocked" ? changeRequest.detail
+      : "The host did not identify one change request whose head the checkout contains.");
+    throw new LocalPrepareInputError(`${changeRequestRefusalMessage(changeRequest)}\n${condition} Restore the matching branch and change request, then retry local review.`);
   }
+  if (local?.detail !== undefined) throw new LocalPrepareInputError(local.detail);
   const policyTarget = changeRequest.targetRef === null
     ? {
         repository: `local/${repositoryId}`,

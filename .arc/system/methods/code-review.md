@@ -55,12 +55,12 @@ Follow the CLI's selected action for [standard code review][code-review-standard
 leave a completed author check or its explicit inactive result before the caller advances.
 
 If [code-review-author][code-review-author] is effectively active, execute it over the aggregate diff against the base
-branch. Run its findings through [review-triage][review-triage] as a standalone non-producer report and obtain
-complete-set approval before applying fixes. That approval is the author fix round's structured gate under
-[DEV-RULES.ARC's review-increment invariant][review-increment-invariant]. Apply and verify only approved fixes and
-request `arc check increment` once over them. Do not invoke the producer-backed response command or fabricate a
-producer, receipt, or lane result. Commit with the caller's canonical `(code review)` context, reserving lifecycle
-footers for ceremony commits:
+branch. Run its findings through [review-triage][review-triage] as a standalone non-producer report, rendered by
+`arc review report -`, and obtain complete-set approval before applying fixes. That approval is the author fix round's
+structured gate under [DEV-RULES.ARC's review-increment invariant][review-increment-invariant]. Apply and verify only
+approved fixes and request `arc check increment` once over them. Do not invoke the producer-backed response command or
+fabricate a producer, receipt, or lane result. Commit with the caller's canonical `(code review)` context, reserving
+lifecycle footers for ceremony commits:
 
 > [!CAUTION]
 > `commit-interlock` release — commit the approved fixes as `taskCommit`:
@@ -79,16 +79,20 @@ check ran; the verification caller runs this section before its merge gate so fi
 **Signature:** At a ready local action, resume, reduction, or operator repair, take the immutable operation and caller
 continuation; leave its public typed result or explicit stop.
 
-Launch only from `ready / launch-review`. An evaluator in a separate session starts in the returned review root. The
-evaluator returns its status, result, findings, run identity, and disclosure to the caller, which submits them to
-`arc review local attest -` from its own checkout, whatever the outcome. Runtime-owned bindings come from the immutable
-operation. Each finding refers to the report that explains it by its run's `reviewRunId`, not by a path, and its
-`findingId` ends in the number its reviewer gave it, as `pass-2-F4`, which labels it in the findings report. Keep each
-returned report outside the review root, where that `reviewRunId` finds it, for as long as its findings are unanswered,
-and leave no copy in the root. Resume with `arc review local resume -` and reduce with `arc review reduce -`, preserving
-the caller's exact target and admitted source/scope. A chunked action first follows the [chunk gate][chunk-gate]; only
-its aggregate is attested. A command error carries no dispatchable state unless it supplies a remedy: render
-`remedy.text` and continue only through `remedy.argv` with any `remedy.stdin` unchanged.
+Launch only from `ready / launch-review`. When no fresh context can run the evaluator, the lane is not skipped: report
+that the review could not run, and stop. Only the project turns standard review off, by setting
+`review.standard_sources: []`.
+
+An evaluator in a separate session starts in the returned review root. The evaluator returns its status, result,
+findings, run identity, and disclosure to the caller, which submits them to `arc review local attest -` from its own
+checkout, whatever the outcome. Runtime-owned bindings come from the immutable operation. Each finding refers to the
+report that explains it by its run's `reviewRunId`, not by a path, and its `findingId` ends in the number its reviewer
+gave it, as `pass-2-F4`, which labels it in the findings report. Keep each returned report outside the review root,
+where that `reviewRunId` finds it, for as long as its findings are unanswered, and leave no copy in the root. Resume
+with `arc review local resume -` and reduce with `arc review reduce -`, preserving the caller's exact target and
+admitted source/scope. A chunked action first follows the [chunk gate][chunk-gate]; only its aggregate is attested. A
+command error carries no dispatchable state unless it supplies a remedy: render `remedy.text` and continue only through
+`remedy.argv` with any `remedy.stdin` unchanged.
 
 Read each returned disclosure. Attest records a result whose disclosure shows an independent run, or a separation
 failure the Owner accepted; otherwise it returns one of three stops and records nothing:
@@ -111,10 +115,10 @@ receipt keeps the whole disclosure, for when the Owner asks.
 
 A run that was not recorded (a stopped run that was rerun, or a chunk or seam report replaced before attest) has no
 producer, and its findings are still observed defects. Keep its report. Once no review is in flight and no further pass
-is prepared, verify each finding at source against the head as it then stands, and present those the recorded result
-did not also report as a standalone report through [review-triage][review-triage], approved as a complete set, as the
-[author check](#author-check) does, with no response command. It waits because a fix committed under a pending review
-moves that review's target. A child report the recorded aggregate incorporated is triaged once, through the
+is prepared, verify each finding at source against the head as it then stands, and present those the recorded result did
+not also report as a standalone report through [review-triage][review-triage], rendered and approved as a complete set,
+as the [author check](#author-check) does, with no response command. It waits because a fix committed under a pending
+review moves that review's target. A child report the recorded aggregate incorporated is triaged once, through the
 aggregate.
 
 Retain the caller's opaque resume command and invoke it only after the selected operation's typed protocol completes.

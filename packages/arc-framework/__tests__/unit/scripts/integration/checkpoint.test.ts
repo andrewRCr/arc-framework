@@ -1174,15 +1174,18 @@ describe("integration checkpoint", () => {
       });
   });
 
-  it("names the Candidate-keeping attestation when a shipped delivery boundary is stale", async () => {
+  it.each([
+    { state: "integrating", position: { phase: "Integrating", location: "active" } },
+    { state: "shipped", position: { phase: "Shipped", location: "completed" } },
+  ] as const)("names the Candidate-keeping attestation when an $state delivery boundary is stale", async ({ state, position }) => {
     const deps = dependencies();
     deps.readDrift = async () => CLEAN_DRIFT;
     deps.readLifecycle = async () => ({
       workUnit: SlugSchema.parse("example"),
       storageVersion: oid("c"),
       archiveCadence: "with-integration",
-      state: "shipped",
-      position: { phase: "Shipped", location: "completed" },
+      state,
+      position,
       artifactFacts: [],
       complete: true,
     });

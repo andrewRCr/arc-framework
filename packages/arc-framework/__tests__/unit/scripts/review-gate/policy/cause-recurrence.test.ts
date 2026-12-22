@@ -51,7 +51,7 @@ it("projects separate stops for two causes, deduplicating each cause per look wh
   const proposal = proposeDispositionSet(currentApprovedDispositionNode(records.at(-1)!).approvedDisposition.dispositionSet);
   const assessment = projectProvisionalPassAssessment({ proposal, result: latest, lane: "standard",
     admittedLogicalPass: latest.admission.logicalPass, configuredMaxPasses: 4,
-    standardFacts: { facts: await facts(proposal), chainAdequate: true, delegatedAgentSelectable: true } });
+    standardFacts: { facts: await facts(proposal), chainAdequate: true, delegatedAgentSelectable: true, standardReviewOff: false } });
   expect(assessment.recurrenceStops).toEqual([
     { cause: "lookup", looks: looks.map(look => ({ producerId: look.producerId, findingIds: ["finding-2"] })) },
     { cause: "ordering", looks: looks.map((look, index) => ({ producerId: look.producerId,

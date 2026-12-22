@@ -8,6 +8,7 @@ import { ReviewReportInputError, validateReviewFixTags, validateReviewReportInpu
   type ReviewEarlierFinding, type ReviewFindingGroup, type ReviewFixQuestion,
   type ReviewFixTags, type ReviewReportInput } from "../core/review-report-inputs.js";
 import { escapeReviewFindingDisplayText } from "../core/finding-records.js";
+import { approvalQuestion, gradeCounts, plural } from "../core/findings-report.js";
 import { criticalMajorSeries, trendLooks } from "../policy/next-pass-offer-text.js";
 import { projectProvisionalPassAssessment, type ProvisionalStandardPassFacts } from "./provisional-pass-assessment.js";
 import type { ReviewResult } from "../core/review-result.js";
@@ -61,23 +62,9 @@ interface ProposedResponseReportInput extends ResponseStopFacts, ResponseCriteri
   disclosure?: string | null;
 }
 
-const GRADE_SYMBOL = { critical: "🔴", major: "🟠", minor: "🟡" } as const;
-
-function plural(count: number, noun: string, suffix = "s"): string {
-  return `${count} ${noun}${count === 1 ? "" : suffix}`;
-}
-
-/** The lane position, then each verified grade's count and any unsupported count; a zero count says nothing. */
+/** The lane position, then the finding counts by verified grade. */
 function reportHeader(input: ProposedResponseReportInput): { title: string; details: string[] } {
-  const counts = { critical: 0, major: 0, minor: 0 };
-  let unsupported = 0;
-  for (const finding of input.proposal.dispositionSet.findings) {
-    if (finding.sourceVerification === "verified") counts[finding.verifiedSeverity] += 1;
-    else unsupported += 1;
-  }
-  const details = (["critical", "major", "minor"] as const).filter(grade => counts[grade] > 0)
-    .map(grade => `${GRADE_SYMBOL[grade]} ${counts[grade]} ${grade}`);
-  return { title: input.assessment.positionText, details: unsupported === 0 ? details : [...details, `${unsupported} not supported`] };
+  return { title: input.assessment.positionText, details: gradeCounts(input.proposal.dispositionSet.findings) };
 }
 
 /** The looks a fix leaves the lane, then the agent's labelled recommendation, a decision apart from approval. */
@@ -241,18 +228,12 @@ async function readCitedProducer(producerId: string, reader: ReviewResultReader)
 /** ask for the set's approval, naming what it releases and never the next pass, which approval leaves open */
 function reportCloser(input: ProposedResponseReportInput): string {
   const set = input.proposal.dispositionSet;
-  const counts = { fix: 0, defer: 0, reject: 0 };
-  for (const finding of set.findings) counts[finding.disposition] += 1;
-  const actions = (["fix", "defer", "reject"] as const).filter(action => counts[action] > 0)
-    .map(action => plural(counts[action], action, action === "fix" ? "es" : "s"));
   const { commit, push, threads } = input.release;
-  const fixSteps = counts.fix === 0 ? []
+  const fixSteps = set.findings.every(finding => finding.disposition !== "fix") ? []
     : [...verificationDetails(set), ...(commit ? ["commit"] : []), ...(commit && push ? ["push"] : [])];
   const settled = threads === null ? 0 : threads.beforeFix + (commit && push ? threads.afterFix : 0);
   const settleSteps = settled === 0 ? [] : [`settle ${plural(settled, "thread")}`];
-  const dispositions = input.criteria === undefined ? actions.join(", ")
-    : `criteria and code dispositions (${plural(input.criteria.dispositions.length, "criteria finding")}, ${actions.join(", ")} in code)`;
-  return `Approve: ${[dispositions, ...fixSteps, ...settleSteps].join(" → ")}?`;
+  return approvalQuestion(set.findings, [...fixSteps, ...settleSteps], input.criteria?.dispositions.length);
 }
 
 /** The agent's reading of a lane with two or more looks, over the series of its critical and major counts. */

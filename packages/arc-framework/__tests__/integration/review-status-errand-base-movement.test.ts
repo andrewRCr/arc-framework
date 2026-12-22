@@ -647,7 +647,9 @@ describe("Errand review carry across an approved base merge", () => {
   });
 
   it("withholds the carry when an additional pass is authorized at the reconciled head", async () => {
-    const fixture = await reviewedErrand("hosted", "disjoint");
+    const fixture = await reviewedErrand("hosted", "disjoint", {
+      config: "review.standard_sources: [codex-pr, delegated-agent]\n",
+    });
     await advanceBase({ cwd: fixture.root, paths: fixture.paths.base });
     const reconciled = await fixture.reconcile();
     expect(await fixture.status(undefined, reconciled)).toMatchObject({ routedObligation: { state: "settled" } });
@@ -659,7 +661,10 @@ describe("Errand review carry across an approved base merge", () => {
       precedingProducerId: producer, completedPasses: 1, nextPass: 2,
     });
     const authorized = await fixture.status(undefined, reconciled, { additionalPass });
-    expect(authorized, JSON.stringify(authorized)).toMatchObject({ routedObligation: { state: "review-required" } });
+    // the grant needs a completed attempt at its own head, which a freshly reconciled head does not have
+    expect(authorized, JSON.stringify(authorized)).toMatchObject({
+      routedObligation: { state: "blocked", detail: expect.stringContaining("invalid-override/stop") },
+    });
   });
 
   it("settles a carried head after the claim spends its pass ceiling", async () => {

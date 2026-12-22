@@ -7,7 +7,7 @@
  */
 
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
@@ -157,7 +157,7 @@ else if (landed !== null && command === "api repos/${REPOSITORY}/pulls/" + lande
     merge_commit_sha: landed.headRefOid, head: headCoordinate(landed.headRefName, landed.headRefOid), base: baseCoordinate });
 else if (command === "api --paginate") print([[]]);
 else if (command === "api repos/${REPOSITORY}/pulls/${PULL_REQUEST}/merge") {
-  if (process.env.ARC_TEST_HOST_REFUSAL === "1") {
+  if (process.env.ARC_TEST_HOST_REFUSAL === "1" || fs.existsSync(${JSON.stringify(join(repository, ".arc-fixture", "refuse-merge"))})) {
     console.error("gh: Merge refused (HTTP 405)");
     process.exit(1);
   }
@@ -214,7 +214,7 @@ async function publishedAtLanding(
   await writeFile(
     join(repository, ".arc", "system", "arc-config.yml"),
     `branch.base: main\narchive.cadence: ${options.archiveCadence ?? "manual"}\nstorage.track_design_docs: none\n`
-      + (options.reviewed === true || options.acceptedStop === true ? "review.standard_sources: [delegated-agent]\n" : ""),
+      + (options.reviewed === true || options.acceptedStop === true ? "review.standard_sources: [delegated-agent]\n" : "review.standard_sources: []\n"),
   );
   if (options.acceptedStop === true) await writeFile(join(repository, ".arc", "system", "arc-checks.yml"), JSON.stringify({
     checks: { verification: { command: [process.execPath, "-e", "process.exit(0)"], inputs: ["src/**"], gate: "merge" } },
@@ -816,6 +816,51 @@ describe("regenerable base movement over the in-repo store", () => {
   });
 });
 
+/** How `arc status` reads the work unit, and whether a planned dependent counts it as landed. */
+async function readLanding(fixture: LandingFixture, dependent: string): Promise<{ state: unknown; shipped: unknown; landed: unknown }> {
+  const unit = await runJson(fixture, ["status", WORK_UNIT, "--json"]);
+  const waiting = await runJson(fixture, ["status", dependent, "--json"]);
+  const edges = waiting["dependsOn"] as readonly { slug: string; landed: boolean }[];
+  return { state: unit["state"], shipped: unit["shipped"], landed: edges.find(({ slug }) => slug === WORK_UNIT)?.landed };
+}
+
+describe("the archive that follows the merge under the default cadence", () => {
+  it("leaves a refused merge integrating, and ships the work unit and unblocks its dependent only once archived after landing",
+    async () => {
+      const fixture = await publishedAtLanding({ archiveCadence: "with-integration" });
+      const { repository, env } = fixture;
+      const waiting = { state: "integrating", shipped: false, landed: false };
+      await seedWorkUnit(repository, "dependent", { identity: "test-user",
+        meta: { owner: "test-user", state: "Planning", currentWorkflow: null, dependsOn: [WORK_UNIT] },
+        placement: { kind: "backlog", commitment: "planned" } });
+      const refusal = join(repository, ".arc-fixture", "refuse-merge");
+      await writeFile(refusal, "");
+
+      const refused = await runMerge(fixture, await mintHandle(fixture));
+
+      expect(refused, JSON.stringify(refused)).toMatchObject({ state: "blocked", reason: "host-refused" });
+      const archive = ["archive", WORK_UNIT, "--pr-url", `https://example.test/pull/${String(PULL_REQUEST)}`];
+      const early = await runArc(archive, repository, { env });
+      expect(early.exitCode, early.stdout + early.stderr).toBe(1);
+      expect(early.stdout + early.stderr).toContain("depend on it: `dependent`.");
+      expect(await readLanding(fixture, "dependent")).toEqual(waiting);
+
+      await rm(refusal);
+      const handle = await mintHandle(fixture);
+      const merged = { state: "merged", nextAction: "complete", payload: { landingLink: { state: "written" } } };
+      expect(await runMerge(fixture, handle)).toMatchObject(merged);
+      expect(await readLanding(fixture, "dependent")).toEqual(waiting);
+
+      const off = await runArc(["store", "remote", "origin", "off"], repository, { env });
+      expect(off.exitCode, off.stdout + off.stderr).toBe(0);
+      const archived = await runArc(archive, repository, { env });
+      expect(archived.exitCode, archived.stdout + archived.stderr).toBe(0);
+      expect(await readLanding(fixture, "dependent")).toEqual({ state: "shipped", shipped: true, landed: true });
+      // the archive keeps the landing link, so replaying the merge still confirms the same landing
+      expect(await runMerge(fixture, handle)).toMatchObject(merged);
+    }, 120_000);
+});
+
 /** create an archived publication whose base merge advances the head past its boundary */
 async function shippedAfterOverlappingMerge(): Promise<{ fixture: LandingFixture; stale: Record<string, unknown> }> {
   const fixture = await publishedAtLanding({ archiveCadence: "with-integration", sharedSurface: true });
@@ -825,7 +870,7 @@ async function shippedAfterOverlappingMerge(): Promise<{ fixture: LandingFixture
     expect(run.exitCode, run.stdout + run.stderr).toBe(0);
   };
   await arc(["store", "remote", "origin", "off"]);
-  await arc(["archive", WORK_UNIT, "--pr-url", `https://example.test/pull/${String(PULL_REQUEST)}`]);
+  await arc(["archive", WORK_UNIT, "--pr-url", `https://example.test/pull/${String(PULL_REQUEST)}`, "--yes"]);
   await advanceBase({
     cwd: repository, paths: [SHARED_SURFACE], landing: "merge",
     contents: { [SHARED_SURFACE]: sharedSurface({ last: "moved" }) },

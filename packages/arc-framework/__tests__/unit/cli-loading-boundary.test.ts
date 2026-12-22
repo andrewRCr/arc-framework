@@ -55,6 +55,7 @@ const expectedImplementationModules = [
   "./handlers/review-launch.js",
   "./handlers/review-stop.js",
   "./handlers/review-adversarial.js",
+  "./handlers/review-report.js",
   "./handlers/review.js",
   "./handlers/reconcile.js",
   "./commands/check.js",

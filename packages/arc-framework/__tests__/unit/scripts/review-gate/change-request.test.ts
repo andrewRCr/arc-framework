@@ -334,6 +334,18 @@ describe("exact-head change-request resolution", () => {
     });
   });
 
+  it("names the branch a stacked change request merged into when that is the branch below it", async () => {
+    await expect(resolveChangeRequest({
+      ...request,
+      acceptableBaseRefs: ["delivery/plan-1/member-1"],
+    }, port({
+      listByHead: async () => [candidate({ state: "MERGED", baseRefName: "delivery/plan-1/member-1" })],
+    }))).resolves.toMatchObject({
+      state: "merged-at-head",
+      candidate: { number: 42, baseRefName: "delivery/plan-1/member-1" },
+    });
+  });
+
   it("still blocks an unrelated base when delivery-member bases are admitted", async () => {
     await expect(resolveChangeRequest({
       ...request,

@@ -91,7 +91,8 @@ obligation is authoritatively settled. Three operations may run before their str
 interlock:
 
 - candidate-tail cleanup, committed and pushed
-- archive composition and closeout, saved and written through `arc archive`
+- closeout composition, saved with `arc save`; under `archive.cadence: with-integration`, the archive itself follows the
+  merge, and the interlock's approval covers it
 - a typed base reconcile selected from complete host-admission evidence, whose overlap is disclosed and whose
   resulting head passes `arc check new-head --from <pre-merge head>` before fresh checkpoint applicability and
   exact-head authorization

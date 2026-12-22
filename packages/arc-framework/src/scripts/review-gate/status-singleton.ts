@@ -236,7 +236,7 @@ export async function readHeadBoundSingletonStatus(input: ReviewInvocationInput 
   const later = await readSingletonLaterStatus(input);
   if (later !== undefined) return later;
   const { reservation } = boundary;
-  if (reservation === null) return { state: "settled", detail: "No hosted review is reserved at the published head." };
+  if (reservation === null) return { state: "settled", detail: "No hosted review was reserved across publication." };
   const { settings } = await readConfigSettings(input.cwd);
   const base = await readGitCandidateTargetBase({ ...input, revision: target.headSha,
     baseBranch: settings["branch.base"], baseRevision: input.baseTipSha });

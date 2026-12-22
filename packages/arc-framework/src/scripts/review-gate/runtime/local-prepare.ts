@@ -166,6 +166,7 @@ export interface LocalPrepareDependencies {
     readObservedBaseTip?: () => Promise<string>;
     lineage: LaneSubjectLineage;
     workUnitId?: string;
+    hasStoredReservation?: boolean;
     standardReview: StandardReviewObligationProjection;
     completedPasses: number;
     completePasses: number;
@@ -458,13 +459,10 @@ function localPassAttempts(current: LocalLaneAttempt[], retrying: LocalLaneAttem
 
 async function resolveSettlementPolicyAdmission(
   input: LocalAdmissionSettlementInput,
-  owner: LocalLaneOwner | null,
-  currentAttempts: LocalLaneAttempt[],
-  retryingLocalAttempt: LocalLaneAttempt | undefined,
-  allocatedPass?: number,
-  launchedCounts?: LaunchedReviewPassProgress,
-  order?: LocalComparisonOrder,
+  facts: { owner: LocalLaneOwner | null; currentAttempts: LocalLaneAttempt[]; retryingLocalAttempt?: LocalLaneAttempt;
+    hasStoredReservation: boolean; allocatedPass?: number; launchedCounts?: LaunchedReviewPassProgress; order?: LocalComparisonOrder },
 ): ReturnType<LocalPrepareDependencies["validatePolicyAdmission"]> {
+  const { owner, currentAttempts, retryingLocalAttempt, hasStoredReservation, allocatedPass, launchedCounts, order } = facts;
   const { request, dependencies, repositoryId, target, lineage, projection } = input;
   if (request.deliveryAdmission !== undefined) {
     return { state: "ready" as const, pass: request.deliveryAdmission.pass,
@@ -496,6 +494,7 @@ async function resolveSettlementPolicyAdmission(
     ...(input.authority.vehicle.kind === "work-unit"
       ? { workUnitId: input.authority.vehicle.identity }
       : {}),
+    hasStoredReservation,
     standardReview: projection,
     launchedLooks: launchedCounts?.looks,
     completePasses: launchedCounts?.completePasses ?? (allocatedPass === undefined ? inherited.inheritedCompletePasses : 0)
@@ -710,7 +709,7 @@ function currentLocalPolicyAttempts(owner: LocalLaneOwner | null, target: Review
     && !(attempt.outcome === "stale-target" && attempt.local !== undefined && !attempt.terminalProducer)) ?? [];
 }
 
-async function confirmSettlementObligation(input: LocalAdmissionSettlementInput): Promise<void> {
+async function confirmSettlementObligation(input: LocalAdmissionSettlementInput): Promise<boolean> {
   const { request, dependencies, authority, lineage, admittedProjection, projection } = input;
   const currentProjection = request.deliveryAdmission === undefined
     ? await dependencies.readReservedWorkUnitObligation(authority.vehicle, lineage)
@@ -721,6 +720,7 @@ async function confirmSettlementObligation(input: LocalAdmissionSettlementInput)
       ? "reserved design-unit review policy changed before preparation"
         : "local delivery review policy changed before preparation");
   }
+  return currentProjection !== undefined;
 }
 
 async function settleLocalPreparation(input: LocalAdmissionSettlementInput) {
@@ -752,7 +752,7 @@ async function settleLocalPreparation(input: LocalAdmissionSettlementInput) {
         lineage,
       },
     );
-    await confirmSettlementObligation(input);
+    const hasStoredReservation = await confirmSettlementObligation(input);
     const order = request.deliveryAdmission === undefined ? await dependencies.readComparisonOrder?.(target) : undefined;
     confirmLocalComparisonSelection(request, order);
     const launch = await localLaunchProgress(input, owner, order !== undefined);
@@ -760,9 +760,10 @@ async function settleLocalPreparation(input: LocalAdmissionSettlementInput) {
       .filter(attempt => launch.retry !== undefined ? attempt.logicalPass === launch.retry.logicalPass
         : launch.allocation === undefined || attempt.outcome !== "terminal-failure");
     const retryingLocalAttempt = launch.allocation === undefined ? retryingLocalAttemptFor(owner?.attempts ?? [], input) : launch.retry;
-    const policyAdmission = await resolveSettlementPolicyAdmission(
-      input, launch.owner, currentAttempts, retryingLocalAttempt, launch.allocation?.logicalPass, launch.counts, order,
-    );
+    const policyAdmission = await resolveSettlementPolicyAdmission(input, {
+      owner: launch.owner, currentAttempts, retryingLocalAttempt, hasStoredReservation,
+      allocatedPass: launch.allocation?.logicalPass, launchedCounts: launch.counts, order,
+    });
     if (policyAdmission.state === "coverage-required") return policyAdmission;
     const coverageAdmission = policyAdmission.coverageAdmission;
     const orderedRead = order === undefined ? undefined : bindOrderedLocalRead(target, order, coverageAdmission);

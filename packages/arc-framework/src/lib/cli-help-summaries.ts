@@ -190,6 +190,7 @@ export const COMMAND_SUMMARIES: Readonly<Record<string, string>> = {
   "review lane": "Read review lineage history",
   "review lane read": "Read lineage rejections and standard-lane facts",
   "review readiness": "Validate lifecycle readiness for a head",
+  "review report": "Render a findings report from your judgments",
   "review resolve": "Resolve the next review-policy action",
   "review hosted": "Manage hosted pull-request reviews",
   "review hosted request": "Request a hosted pull-request review",

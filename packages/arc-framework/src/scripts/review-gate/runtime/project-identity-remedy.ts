@@ -18,6 +18,7 @@ const COMMAND_PATHS: Record<Exclude<ReviewCommandMode, "review-pre-publication">
   "review-local-attest": ["local", "attest"],
   "review-local-cancel": ["local", "cancel"],
   "review-respond": ["respond"],
+  "review-report": ["report"],
   "review-reduce": ["reduce"],
   "review-local-resume": ["local", "resume"],
   "review-hosted-request": ["hosted", "request"],

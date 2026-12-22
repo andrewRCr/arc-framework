@@ -94,6 +94,8 @@ const reviewIdentities = [
   "review-reduce-request",
   "review-respond-envelope",
   "review-respond-request",
+  "review-report-envelope",
+  "review-report-request",
   "review-assurance-input",
   "review-guidance-digest-preimage",
   "review-lifecycle-tail-proof",

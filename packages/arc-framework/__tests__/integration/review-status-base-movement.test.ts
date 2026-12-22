@@ -242,12 +242,12 @@ async function singletonUnderReview(
 ): Promise<{ root: string; headSha: string; bin: string }> {
   const root = await initInTempRepo(DEFAULT_PROMPTS);
   cleanups.push(async () => cleanupTempDir(root));
-  if (withReviewDesign) {
-    const configPath = join(root, ".arc", "system", "arc-config.yml");
-    const config = await readFile(configPath, "utf8");
-    await writeFile(configPath, config.replace(/^review\.standard_sources:.*$/mu, "review.standard_sources: [coderabbit-pr, codex-pr]")
-      .replace(/^storage\.track_design_docs:.*$/mu, "storage.track_design_docs: none"));
-  }
+  const configPath = join(root, ".arc", "system", "arc-config.yml");
+  const config = await readFile(configPath, "utf8");
+  await writeFile(configPath, withReviewDesign
+    ? config.replace(/^review\.standard_sources:.*$/mu, "review.standard_sources: [coderabbit-pr, codex-pr]")
+      .replace(/^storage\.track_design_docs:.*$/mu, "storage.track_design_docs: none")
+    : config.replace(/^review\.standard_sources:.*$/mu, "review.standard_sources: []"));
   await git(root, ["add", "-A"]);
   await git(root, ["commit", "-m", "init"]);
   if (additionalBaseCommit) await git(root, ["commit", "--allow-empty", "-m", "advance main before branching"]);

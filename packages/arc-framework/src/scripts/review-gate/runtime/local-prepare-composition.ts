@@ -1,5 +1,6 @@
 /** Production adapters for the local review prepare command. */
 import { validateLocalDeliveryAdmission } from "./local-prepare-delivery-admission.js";
+import { LocalPrepareInputError } from "./local-prepare-error.js";
 import { createNativeLocalPassJudgmentResolver } from "./native-local-pass-judgments.js";
 import { createLocalLaunchAdmissionPort } from "./local-launch-admission.js";
 import { bindJudgment } from "../policy/review-execution-admission.js";
@@ -112,7 +113,7 @@ function createLocalPolicyRequest(
   requireNativeReviewDecisionReferences(native, request.judgment);
   const { standardReview, completedPasses, attempts } = request;
   const { judgment, ceilingOverride, additionalPassAuthorization } = bindJudgment({ target: policyTarget, judgment: request.judgment });
-  const invocation = judgment?.invocation ?? (sources.length === 0 || sources.includes("delegated-agent")
+  const invocation = judgment?.invocation ?? (sources.includes("delegated-agent")
     ? { mode: "force" as const, sourceId: "delegated-agent" } : undefined);
       const policyRequest = {
         schemaVersion: 1,
@@ -157,6 +158,13 @@ async function localReviewOfferFacts(request: LocalPolicyAdmission, context: Loc
     ...(order === undefined ? {} : { reviewDifference: buildReviewDifferenceInput(order.comparison) }) });
 }
 
+function reviewAdmissionSources(sources: readonly string[], hasStoredReservation?: boolean): readonly string[] {
+  if (sources.length > 0) return sources;
+  if (hasStoredReservation === true) return ["delegated-agent"];
+  throw new LocalPrepareInputError("Standard review is off. Add delegated-agent to review.standard_sources "
+    + "to turn local review on. Run the review step again after making your choice.");
+}
+
 async function validateLocalPolicyAdmission(
   request: LocalPolicyAdmission,
   context: LocalPolicyAdmissionContext,
@@ -173,10 +181,11 @@ async function validateLocalPolicyAdmission(
         lane: "standard",
         settings,
       });
+      const sources = reviewAdmissionSources(policy.sources, request.hasStoredReservation);
       const policyTarget = await resolveLocalPolicyTarget(
         context.input, repositoryId, target, settings["branch.base"],
       );
-      const policyRequest = createLocalPolicyRequest(request, policyTarget, policy.sources, context.operationStore.stateOffBranch === true);
+      const policyRequest = createLocalPolicyRequest(request, policyTarget, sources, context.operationStore.stateOffBranch === true);
       const candidate = lineage.kind === "candidate" && workUnitId !== undefined
         ? await readCandidateRecord(context.input.cwd, workUnitId, { store: context.input.store, exec: context.input.exec, owner: context.input.workItem })
         : null;
@@ -184,7 +193,7 @@ async function validateLocalPolicyAdmission(
         context, repositoryId, baseRef, policyTarget, candidate, readObservedBaseTip,
       });
       const evidenceDependencies = {
-        sources: policy.sources.length === 0 ? ["delegated-agent"] : policy.sources,
+        sources,
         maxPasses: policy.maxPasses,
         passNumbers: request.passNumbers,
         completedTerminalPasses: request.passNumbers?.terminal === undefined ? undefined : request.completedPasses,

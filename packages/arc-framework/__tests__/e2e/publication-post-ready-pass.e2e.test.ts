@@ -65,7 +65,7 @@ async function createReviewRepo(store: boolean, criteriaRead = false, codeSource
   const configPath = join(root, ".arc", "system", "arc-config.yml");
   const config = await readFile(configPath, "utf8");
   await writeFile(configPath, (criteriaRead ? config.replace("storage.track_design_docs: specs", "storage.track_design_docs: none") : config).replace(
-    "review.standard_sources: []",
+    /^review\.standard_sources:.*$/mu,
     `review.standard_sources: [${codeSource}]`,
   ));
   await git(root, ["add", ".arc", ".gitignore", ".ignore"]);
