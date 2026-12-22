@@ -1,0 +1,108 @@
+You are performing one fresh adversarial-review pass of a design draft.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Do the work yourself; do not delegate. All paths are relative to your working directory, a disposable clone of the
+repository at `main` commit `a072d7b51f`.
+
+Rubric:
+Gate question: is this draft ready to be formalized into a spec, so that two competent engineers handed it would build
+materially the same thing, and is it the right design for its stated problem? Apply all four methods, each as written,
+including any project override it carries:
+
+- `.arc/system/methods/assess-draft-readiness.md`: every criterion, with the divergence test applied to each decision.
+- `.arc/system/methods/assess-design-proportionality.md`: problem is the draft's Problem / Motivation plus the inbound
+  entries; candidate is the draft.
+- `.arc/system/methods/design-audit.md`: at the `draft` audit point, both lenses.
+- `.arc/system/methods/source-grounding.md`: at `artifact` scope, over the draft and the notes that hold its evidence.
+
+Three further rules of this project's review bar:
+
+1. A wrong or incomplete claim about today's code is a material finding only where a decision would change if it were
+   corrected. Otherwise report it as `minor` and mark it a correction.
+2. Where a rule must hold across races or Git histories that ARC cannot witness, this project's designs stop and read
+   again rather than state an exact rule for carrying on. Where even a second read has the same window, a design states
+   it as a limit, with its loss, its frequency and its route to closing. Grade such a passage as a stated limit and check
+   those three.
+3. For each finding, name its trigger: what must happen in real use for the case to occur, and whether it has been seen,
+   is normal use, is unusual, or is contrived.
+
+Artifacts (paths — read them directly before forming any finding):
+
+- `review-inputs/draft-host-policy-evidence.md`: the artifact under review.
+- `review-inputs/notes-host-policy-evidence.md`: the evidence it cites. Its readings are claims to check, not facts.
+- Upstream chain: `review-inputs/inbound-host-policy-evidence.md` (the entries as received, which with the draft's
+  Problem / Motivation are the goal) and `review-inputs/cohort-review-protocol-alignment.md`.
+- Neighboring design, for the seams the draft names: `review-inputs/spec-review-orchestration-right-sizing.md` (read the
+  parts the draft depends on; its branch's code is at `origin/feat/review-orchestration-right-sizing`, readable with
+  `git show` and `git grep`) and `review-inputs/draft-history-policy.md`.
+- Rules the draft would change: `.arc/system/rules/DEV-RULES.ARC.md`,
+  `.arc/reference/strategies/arc/strategy-integration.md`,
+  `.arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md` and
+  `.arc/system/workflows/arc/supplemental/run-errand.md`.
+- Key files, not necessarily complete, under `packages/arc-framework/src/`: `scripts/integration/` (`checkpoint.ts`,
+  `merge.ts`, `errand-merge.ts`, their composition files), `scripts/review-gate/merge-method.ts`,
+  `scripts/review-gate/checks-await.ts`, `scripts/review-gate/host-review.ts`, `scripts/review-gate/hosts/github/`,
+  `lib/git/` and `handlers/review.ts`.
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+- For the project's engineering standards the rubric names: `.arc/system/rules/DEV-RULES.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+You may write only under `review-probes/`. Trace the code, or run small probes such as Git commands in a throwaway
+repository there; do not run whole test suites. Dependencies are not installed. You may have no network, so say which
+claims about GitHub you could not check instead of guessing.
+
+Return exactly this report shape, as Markdown with these fields. Number the findings F1, F2 and so on:
+
+findings:
+  - title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+    trigger:    # what must happen in real use, and: seen | normal use | unusual | contrived
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+unchecked:
+  - # claims you could not check, and why
+
+verdict:        # one line keyed to the gate question, naming the scope, the runner label by source-grounding's rule,
+                # and any session files you loaded
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
