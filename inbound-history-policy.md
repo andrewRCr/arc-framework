@@ -36,13 +36,12 @@
 - _Captured during:_ `storage-ref-backend` draft close, 2026-10-10.
 
 ### `[ ]` **Remap each branch link's exclusions in the lease-guarded catch-up with base, beside the task captures**
-- _Shapes:_ `§ Settled inputs, beside the inbound entry "Remap task commit captures in the lease-guarded catch-up with`
+
+- _Shapes:_ `§ Settled inputs, beside the inbound entry "Remap task commit captures in the lease-guarded catch-up with base".`
 - _Created:_ `2026-10-13`
 - _Id:_ `3b1cde3c`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: history-policy`), housekeep drain (2026-10-13).
-
-  base".
 
 - _Observation:_ from the flip a branch link (A3) records exclusions, the commits on its branch that are no task's work
   — an adopted branch's from before its activation, a kept branch's from its time back in Planning, and a carried
@@ -113,13 +112,12 @@
   line to its original task; what remains is rewrites that write a new author line.
 
 ### `[ ]` **Re-pin an open pull request's design link in the lease-guarded catch-up with base**
-- _Shapes:_ `§ Settled inputs, beside the inbound entries remapping task captures and branch-link exclusions in the same`
+
+- _Shapes:_ `§ Settled inputs, beside the inbound entries remapping task captures and branch-link exclusions in the same catch-up.`
 - _Created:_ `2026-10-15`
 - _Id:_ `d9253c78`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: history-policy`), housekeep drain (2026-10-15).
-
-  catch-up.
 
 - _Observation:_ `pull-request-surface-policy` links the design document from the pull-request body by a commit-pinned
   permalink. A rewrite moves the pinned commit out of reach, so the rewrites ARC performs re-pin it. A review fix that
