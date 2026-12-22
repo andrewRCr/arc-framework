@@ -81,8 +81,9 @@ The store cutover and later units delivered much of the July design and removed 
   decision), and the queue (soon).
 - **A wait names what it waits for.** An entry with no nameable wait is ready. Periodic review covers the rest; no entry
   needs an invented date.
-- **Starting is the only claim**, as `spec-storage-contract.md` D11 settles. The queue stays personal and claims
-nothing. 
+- **Starting is the only claim**, as `spec-storage-contract.md` D11 settles. The queue stays personal and
+  claims nothing.
+
 ### Choosing is its own step
 
 - **Labels, not essays.** Each project entry carries an area and a kind, set at triage (§ Labels). Size adds little when
@@ -151,9 +152,9 @@ Principles 1 and 3).
 1. **Labels.** Settled in § Labels, its rules for changing the areas still to confirm. `ENTRY_CONFIGS` admits only
    `Created` as a managed field in the project inbox today, but other descriptors survive a move, so labels can be
    written before the grammar manages them.
-2. **Moving the existing pool.** Whether the held entries move before or after labels are settled. Leaning: after, in
-   one pass that moves, labels and declines together, since reading 200 entries twice is the main cost. The pass needs
-   the ban lifted, and the session that ranks the held pool told where the entries went.
+2. **Moving the existing pool.** When the held entries move, and who sees what. Leaning: one pass that moves, labels and
+   declines together, since reading 200 entries twice is the main cost; the labels being settled, it can run before the
+   rest of this design is. It needs the ban lifted, and the session that ranks the held pool told where the entries went.
 3. **How "project inbox in use" lands early.** One design unit has one pull request, so an early slice cannot ship from
    inside this one. Leaning: it needs only the lifted ban, the pass in Open Decision 2, and one or two Errands (project
    removal by command; a session-start line).
