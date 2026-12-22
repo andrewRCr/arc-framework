@@ -1078,3 +1078,24 @@
 - _Folded in:_ at the 2026-12-15 drain, `f42f4e9c`: the loop's stop reason also arrives after the pass is recorded, and
   a request repeating a pass number to add rounds and the stop reason was stored as a new pass (7 became 8); the request
   schema has no field for a round.
+
+### `[ ]` **Decide whether a performed record-only review response is replaceable on the ref store**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `c66eb008`
+
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
+
+- _Observation:_ `publishNativeReviewSuccessor` (`scripts/review-gate/runtime/native-review-successor.ts`) refuses a
+  successor disposition whose predecessor has a performed response with a thrown error surfaced as
+  `unexpected-failure` ("The predecessor already has a performed response; replay that response or obtain a new
+  review result."). The in-repo store admitted the successor and kept the performance. No test asserts the refusal.
+
+  The case "retains record-only response performance across a local disposition successor"
+  (`integration/review-fan-out-lifecycle.test.ts`) selects the in-repo store until this lands, so land it before
+  `cutover-in-repo-removal` removes that arm, or that unit moves the case.
+
+- _Captured during:_ moving a review suite onto the ref store in `cutover-flip` (Owner, 2026-11-27 11:54 am CT:
+  capture, no change before the window); routed by `project-manager.ARC` from
+  `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 37.
