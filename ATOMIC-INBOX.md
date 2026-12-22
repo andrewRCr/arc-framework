@@ -1809,3 +1809,30 @@
   its name collides with ARC's technical use of “gate” and deepens with every new module.
 - _Approach:_ settle directory-only versus vocabulary-wide rename scope, then sequence the mechanical move after
   `review-protocol-alignment` so in-flight branches do not all conflict on imports and paths.
+
+### `[ ]` **Let projection view selection answer per owner, so one malformed unit doesn't hold another's departure**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `4aac73d0`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ When a write fan-out re-plans several owners together and one of them has a conflicted or malformed
+  primary, `selectProjectionView` returns `unavailable` for the whole selection. `placementKnown` in `desired-paths.ts`
+  then treats every re-planned owner's view membership as unknown, so a healthy peer that has left the view (handed to
+  another owner, for example) keeps its files laid until the other unit's conflict clears. Before
+  `write-fan-out-attribution`, selection read the whole active inventory, so any malformed active unit held every
+  departure; that Errand narrowed the hold to malformed units in the same re-plan without removing it.
+
+- _Approach:_ Have view selection return a verdict per owner (included, excluded, unknown) in place of one
+  all-or-nothing `unavailable`, and have `placementKnown` hold only owners whose verdict is unknown. Test at the
+  planner: re-plan a conflicted owner and a healthy owner leaving `mine` together; the healthy owner's removal is
+  planned while the conflicted owner's paths hold.
+
+- _Files:_ `packages/arc-framework/src/lib/store/projection/view-selection.ts`, `desired-paths.ts`,
+  `refresh-owners.ts`; tests in `__tests__/unit/store/projection/view-selection.test.ts` and
+  `__tests__/integration/store/projection/refresh-placement-availability.test.ts`.
+
+- _Captured during:_ `write-fan-out-attribution`, fix check round 1 (finding F3, rejected there as pre-existing and
+  narrowed by that change).
