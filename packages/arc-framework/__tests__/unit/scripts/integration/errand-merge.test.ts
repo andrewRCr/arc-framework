@@ -735,11 +735,21 @@ describe("Errand merge operation", () => {
       overlap: { status: "ambiguous" },
       coverage: "partial",
       expected: {
-        state: "conflict",
-        nextAction: "stop",
-        reason: "unsafe-reconcile",
-        detail: expect.stringContaining("complete integration evidence"),
-        continuation: { kind: "terminal-explanation" },
+        state: "reconcile-base",
+        nextAction: "reconcile-base",
+        reason: "base-reconcile-required",
+        detail: expect.stringContaining("ambiguous merge base"),
+        applicability: { verdict: "fresh", reason: "overlap-ambiguous-base" },
+        continuation: {
+          kind: "remedy",
+          remedy: {
+            argv: [
+              "arc", "base", "merge",
+              "--expected-base", oid("b"),
+              "--expected-head", approvedTarget.headSha,
+            ],
+          },
+        },
       },
     },
     {

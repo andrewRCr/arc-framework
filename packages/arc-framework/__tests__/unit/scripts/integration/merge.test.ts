@@ -638,7 +638,10 @@ describe("integration merge", () => {
     },
   );
 
-  it("does not reconcile a strict-currency refusal from incomplete integration evidence", async () => {
+  it.each([
+    { plan: { state: "reconcile", nextAction: "reconcile-base", rule: "base-currentness-required" }, nextAction: "reconcile-base" },
+    { plan: { state: "blocked", reason: "unsafe-reconcile", detail: "Git unavailable." }, nextAction: "checkpoint" },
+  ] as const)("answers a host that requires the current base with $nextAction when the final plan is $plan.state", async ({ plan, nextAction }) => {
     const { value, state } = dependencies();
     value.readFinalPlan = async (target, admissionOverride) => {
       const direct = directFinalPlan(target);
@@ -658,7 +661,7 @@ describe("integration merge", () => {
             detail: admissionOverride.detail,
           },
         },
-        plan: { state: "reconcile", nextAction: "reconcile-base", rule: "base-currentness-required" },
+        plan,
       };
     };
     value.mergePinned = async (target) => ({
@@ -667,14 +670,10 @@ describe("integration merge", () => {
       detail: "Applicable target policy requires the head to include the current base.",
     });
 
-    await expect(mergeIntegration(request, value)).resolves.toMatchObject({
-      state: "invalidated",
-      nextAction: "checkpoint",
-      reason: "base-currentness-required",
-      payload: {
-        terminalExplanation: "Complete exact integration evidence did not authorize base reconciliation.",
-      },
-    });
+    const result = await mergeIntegration(request, value);
+    expect(result).toMatchObject({ state: "invalidated", nextAction, reason: "base-currentness-required" });
+    if (plan.state === "reconcile") expect(result).not.toHaveProperty("payload.terminalExplanation");
+    else expect(result).toHaveProperty("payload.terminalExplanation", expect.stringContaining("could not safely merge it in"));
     expect(state).toEqual({ held: true, merged: false });
   });
 

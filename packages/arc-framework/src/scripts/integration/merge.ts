@@ -1005,7 +1005,6 @@ export async function mergeIntegration(
         && final.target.baseRef === target.baseRef
         && final.target.headRef === target.headRef
         && final.target.headSha === target.headSha
-        && final.observation.integrationEvidenceComplete
         && final.plan.state === "reconcile"
         && final.plan.nextAction === "reconcile-base";
       const baseCoordinatesUnchanged = final.status === "available"
@@ -1021,7 +1020,10 @@ export async function mergeIntegration(
             : {}),
           ...(reconcileAuthorized
             ? {}
-            : { terminalExplanation: "Complete exact integration evidence did not authorize base reconciliation." }),
+            : {
+                terminalExplanation: "The host requires the current base, but ARC could not safely merge it in: the pull "
+                  + "request changed, the base or the merge could not be read, the two share no history, or they conflict.",
+              }),
           ...(!baseCoordinatesUnchanged
             ? {
                 terminalExplanation:

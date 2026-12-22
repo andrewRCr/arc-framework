@@ -26,12 +26,9 @@ describe("checkpoint movement plan", () => {
     expect(plan()).toEqual({ state: "proceed" });
   });
 
-  it("requires complete evidence before overlapping base reconciliation", () => {
-    expect(plan({ movement: "overlapping" })).toEqual({
+  it.each([true, false])("reconciles an overlapping base when its history is fully classified: %s", (integrationEvidenceComplete) => {
+    expect(plan({ movement: "overlapping", integrationEvidenceComplete })).toEqual({
       state: "reconcile", nextAction: "reconcile-base", rule: "overlapping",
-    });
-    expect(plan({ movement: "overlapping", integrationEvidenceComplete: false })).toMatchObject({
-      state: "blocked", reason: "unsafe-reconcile",
     });
   });
 
@@ -123,7 +120,7 @@ describe("checkpoint movement plan", () => {
   });
 
   it.each(["clean", "regenerable-conflict"] as const)(
-    "requires complete integration evidence for %s stale-base repair", (state) => {
+    "repairs a %s stale base whose history is not fully classified", (state) => {
       expect(plan({
         integrationEvidenceComplete: false,
         movement: "overlapping",
@@ -132,18 +129,18 @@ describe("checkpoint movement plan", () => {
         admission: {
           state: "unresolved", ...admissionCoordinates, condition: "stale-base-test-merge", detail: "Stale base.",
         },
-      })).toMatchObject({ state: "blocked", reason: "unsafe-reconcile" });
+      })).toMatchObject({ state: "reconcile", nextAction: state === "clean" ? "reconcile-base" : "reconcile-regenerable" });
     },
   );
 
-  it("requires complete integration evidence for host-refused generated-conflict repair", () => {
+  it("repairs a host-refused generated conflict when the base's history is not fully classified", () => {
     expect(plan({
       integrationEvidenceComplete: false,
       feasibility: { state: "regenerable-conflict", ...coordinates, paths: ["ROADMAP.md"] },
       admission: {
         state: "refused", ...admissionCoordinates, condition: "not-mergeable", detail: "Conflicted.",
       },
-    })).toMatchObject({ state: "blocked", reason: "unsafe-reconcile" });
+    })).toMatchObject({ state: "reconcile", nextAction: "reconcile-regenerable" });
   });
 
   it.each(["stale-base-test-merge", "not-mergeable"] as const)(
@@ -192,26 +189,24 @@ describe("checkpoint movement plan", () => {
     });
   });
 
-  it("refuses an absent ancestor whether or not the evidence would authorize a reconcile", () => {
-    // The evidence bar decides which reconcile runs; here there is no reconcile to authorize either way.
+  it("refuses an absent ancestor whether or not the base's history is fully classified", () => {
     for (const integrationEvidenceComplete of [true, false]) {
       expect(plan({ movement: "unknown", movementCause: "unrelated", integrationEvidenceComplete }))
         .toMatchObject({ state: "blocked", reason: "base-unrelated" });
     }
   });
 
-  it("holds an ambiguous base to the same evidence bar as any other reconciliation", () => {
+  it("reconciles an ambiguous base when the base's history is not fully classified", () => {
     expect(plan({
       movement: "unknown",
       movementCause: "ambiguous",
       integrationEvidenceComplete: false,
-    })).toMatchObject({ state: "blocked", reason: "unsafe-reconcile" });
+    })).toEqual({ state: "reconcile", nextAction: "reconcile-base", rule: "ambiguous-merge-base" });
   });
 
   /**
-   * The evidence bar was the only one this arm met, because it answered above the readings the arms below it
-   * are held to. A pair leaving two ancestors still merges the base in to clear itself, and that merge is as
-   * capable of conflicting, or of being refused admission, as any other — so it is held to the same readings.
+   * a pair leaving two ancestors still merges the base in to clear itself, and that merge is as capable of
+   * conflicting, or of being refused admission, as any other, so it is held to the same readings
    */
   it.each([
     [

@@ -1093,7 +1093,8 @@ export async function mergeErrand(
       operationFailedResult(
         request,
         "provider-operation-failed",
-        "Complete exact integration evidence did not authorize base reconciliation.",
+        "The host requires the current base, but ARC could not safely merge it in: the base or the merge could not be "
+          + "read, the two share no history, or they conflict.",
         currentnessPlan.target,
         currentnessPlan.baseOid,
         "stop",
