@@ -6,7 +6,8 @@
 
 ## Planning Continuity
 
-- **Readiness:** every design decision is settled; the author's readiness check is running.
+- **Readiness:** formalization-ready. Every design decision is settled, the inbound list is empty, and each decision has
+  its ADR disposition.
 - **Resolved:** the unit stays whole and builds after `review-orchestration-right-sizing` lands in the merge commands. A
   merge approval carries through clean base merges by default, on hosts that require a current base too, for at most
   three rounds. One host read serves each observation. An unexplained `BLOCKED` stops before the ask, and so does a
@@ -14,7 +15,7 @@
   history goes, ahead of this unit, as its own Errand. Right-sizing takes the pull request whose checks will never run
   (its amendment A9).
 - **Open:** none.
-- **Next:** the readiness check, the offer of an independent review, and approval of the draft.
+- **Next:** the independent review, if accepted, then approval of the draft and its `Class`.
 - **Evidence:** `notes-host-policy-evidence.md` holds the probes and the source readings behind this draft.
 
 ## Problem / Motivation
