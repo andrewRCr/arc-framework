@@ -43,21 +43,23 @@ without the agent judging what it may do or the Owner being surprised.
       carries the earlier. From `host-policy-evidence` the successor takes a merge approval's carry across a clean base
       merge, so § The grant's "review evidence and merge stay exact-head" gives way to deferring to the rules that own
       those bindings.
+    - **Errand tiers.** `routine` and `judgment` add no lever. The tier is a field of the grant, set only by the
+      person's word: at the approval of a queue as a list of named entries, which covers exactly those entries, or when
+      an Errand opens. A `judgment` Errand has a plan to approve before it is built, and that approval is its grant; a
+      `routine` one runs under its queue's grant. Both then run to the merge ask, and only a `routine` one could ever
+      pass it. An Errand with no tier reads as `judgment`, and the running session may tighten a tier, never loosen
+      it. No record holds a tier today: the two words are example list names in `errand-queue-lists`' draft, and a list
+      name any session can edit carries no authority.
 - **Open:**
     - Whether a grant covers a finding left unfixed (`796c4af3`, `232b0d07`, `dab8a580`). In the same sample, 12 of 19
       review rounds rejected or deferred a finding, 18 rejections to 1 deferral, and 5 of the 12 followed the session
       lowering the reviewer's major to minor. Leaning: a rejection, deferral or regrade rides to the merge ask as a
-      proposal and is decided there by the person.
+      proposal and is decided there by the person, and a finding that repeats one the person already declined does
+      not ask again; 4 of the 12 rounds held such a repeat.
     - Whether an Errand's change is approved when it opens, and whether that can ship ahead as rule text. Nothing in
       the CLI checks for an approval before an Errand's commit: `checkInterlock` authorizes from the configured
       interlock alone.
     - Whether a grant may release the merge for a named class of Errands (`0af0ef83`).
-    - How an Errand's tier, `routine` or `judgment`, sets its stops. No record holds a tier today: the two words are
-      example list names in `errand-queue-lists`' draft, and a list name any session can edit carries no authority.
-      Proposed: the tier is a field of the grant, set by the person's word, and adds no lever. A `judgment` Errand has
-      a plan to approve before it is built, and that approval is its grant. A `routine` one takes its grant from the
-      approval of its queue as a list of named entries, which covers exactly those entries; one added later has none.
-      Only a `routine` one could ever pass the merge ask.
     - Review spend under a grant. `review.standard_max_passes` is one project-wide ceiling, and fix reads run outside
       it, bounded only by the recurrence stop. Proposed: the grant's spend envelope carries a tier's lower pass ceiling
       and its limit on fix reads, built with the grant and only ever tightening the project's ceiling;
