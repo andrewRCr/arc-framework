@@ -100,20 +100,45 @@ without the agent judging what it may do or the Owner being surprised.
       spec takes no new configuration axis and lets project routing only raise the ceiling (`applyProjectPromotion`).
       At the ceiling its ask offers another complete pass or an accepted stop, which is the person's choice, so a
       lower ceiling under a grant reaches that choice sooner and needs an input the spec does not give.
-    - Whether the release wrappers remain (`b1e202b0`). The model consults the level at a commit boundary, and `arc
-      release commit` is that boundary today and also closes tasks (`--close`), so the model has to say what the command
-      becomes. It is asked by itself, with evidence: which harnesses still prompt on each call, what reads the wrappers'
-      audit log, and what each option removes. Leaning: drop them, as an artifact of harnesses that prompted on every
-      call, and keep only what the boundary and the task close still need. Whatever is chosen is built as its own change
-      and decided before the prerelease, since a new install is walked through wrapper setup. Facts so far: the wrappers
-      do five separable things. They skip a harness's per-call prompt, through a setup workflow, an opt-in and a
-      per-machine marker. They check that the configured interlock covers the commit or push (`checkInterlock`), which
-      reads configuration and not whether a person approved. They refuse `--no-verify`, an empty commit, and a forced or
-      deleting push. They write an audit log that no production code reads. And they close tasks once a commit lands,
-      which `arc task close` also does alone. A plain `git commit` and `git push` still run the hooks: base-branch
-      protection and the declared commit checks in `pre-commit`, the message check, and the declared push checks, with
-      only a warning on a forced push. By literal mention the wrappers and their class tags are in 20 shipped Markdown
-      files and 30 source files, and delivery's review-fix code calls the commit and push handlers directly.
+    - Whether the release wrappers remain (`b1e202b0`). It is two questions. What a commit boundary needs from the CLI
+      is this unit's, and is settled before readiness. Removing the wrapper machinery is a work item of its own, decided
+      before the prerelease, since a new install is walked through wrapper setup. Leaning: drop them, as an artifact of
+      harnesses that prompted on every call, and keep only what the boundary and the task close still need.
+        - **What the model asks of a commit boundary:** the continue-or-stop result; a task closing once its commit
+          lands; a named exception's path check; the generation an action ran under; `arc.commitInterlock` as a
+          restriction; and the raise pre-flight for stalls. Four places in this draft name the wrapper for these: the
+          stalls pre-flight, § Interlock composition, the named-exception check, and part 2's `arc release commit
+          --close`. The wrappers are opt-in, and without the opt-in a workflow's commit is plain `git`
+          (`resolveReleaseRouting`), so a level cannot rest on the wrapper alone under any answer. `arc task close`
+          already closes a task after a plain commit.
+        - **What the wrappers do today,** with this project's own use since May, about 3,100 wrapped commits and pushes
+          in the primary checkout's log. They skip a harness's per-call prompt, through a setup workflow, an opt-in and
+          a per-machine marker. They check that the configured interlock covers the call (`checkInterlock`), which reads
+          configuration and not whether a person approved; that check never refused, and could not have, since every
+          call ran at the widest setting. They refuse flags (`COMMIT_DESTRUCTIVE_FLAGS`, `PUSH_DESTRUCTIVE_FLAGS`): 22
+          refusals, 21 of them `--amend` and one `--force-with-lease`, with `--no-verify` and `--force` never passed.
+          They check the message before Git runs (34 refusals), refuse a commit on the protected base (4), and refuse
+          when the configured hooks directory is missing (`resolveHooksPathVerdict`). They close tasks once a commit
+          lands. They write an audit log that no production code reads, one file per checkout (`resolveAuditLogPath`),
+          so a worktree's log goes when the worktree does.
+        - **What plain `git` keeps and loses.** The hooks still run: base-branch protection and the declared commit
+          checks in `pre-commit`, the message check, and the declared push checks, with only a warning on a forced push.
+          No hook can refuse `--no-verify`, which skips the hooks themselves, so that refusal has no home in a hook; it
+          stays with the rule, the harness and the merge gate. A missing hooks directory is named at session start
+          (`hooks-path-advisory.ts`) and no longer stops a commit.
+        - **Harness defaults, from each vendor's documentation.** Claude Code starts a new session in a mode where a
+          classifier approves routine commands, and Cursor's desktop agent is reported to for new users (not
+          re-verified). Copilot CLI asks by default and has a model-assisted mode a person turns on. Codex has automatic
+          review as a setting; its page says the default sandbox keeps `.git` read-only and the network off, which could
+          not be tested here. Gemini CLI asked by default, and its page says the product has been replaced. Where no
+          classifier is on, what replaces the wrapper's allow rule is a prefix rule on `git commit` and `git push`,
+          which also admits `--no-verify` and `--force`.
+        - **Size and records.** By literal mention the wrappers and their class tags are in 20 shipped Markdown files,
+          30 source files and 44 test files, and delivery's review-fix code calls the handlers directly
+          (`runReleaseCommit`, `runReleasePush`), which `review-orchestration-right-sizing` leaves as they are. Dropping
+          or thinning the wrappers reverses ADR-017's decision, so that record would be superseded, not amended as §
+          Interlock composition has it, and ADR-018's half on wrapper authorization would go with it while its
+          trigger-set values stand.
     - Six inbound entries. `232b0d07`, `796c4af3`, `0af0ef83`, `7a040e87`, `dab8a580` and `7eeb8405` go with the
       grant questions.
 - **Next:** settle the six open entries and the release-wrappers question after the first `workflow-eval-harness`
