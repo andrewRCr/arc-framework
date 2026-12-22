@@ -2544,6 +2544,31 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   Built past the brief, kept: a published singleton whose first pass was local derives its hosted terms from the
   credited producer when a later read falls to a hosted pass, since it holds no hosted reservation; and resolve binds
   a stored complete-pass grant once the hosted route is typed, which two existing replay tests caught.
+- **Owed before Task 7.1: one amendment step carrying two changes (2026-12-21).** (1) Inbound `4cd02f36`: the
+  verification text Tasks 7.1 to 7.3 write names each check by what the session did, with `source-grounding`'s runner
+  labels (author-run, separation failure, incidental exposure, independent), keeps "author" only for the side
+  accountable for the work, and never implies with "implementer" or "author" that the verifying session wrote the
+  change. Wording only; a smaller code check for a non-builder and the criteria read after a fresh walk stay with
+  `verification-falsification-contract` and `workflow-eval-harness`. The Owner agreed to send it, 7:02 pm CT, to
+  project-manager.ARC: "ok, agreed - yeah, whatever makes this the most clear / accurate". (2) The new archive order of
+  #1571 ("ship a design unit only once its merge is confirmed"), once it merges. The exact rows go to the Owner before
+  anything is written.
+- **Tasks 5.3.b and 5.3.a as built (2026-12-21).** `arc check --json` gains `request` (`form`, `dryRun`, `scoped`), so a
+  fix's evidence can show it came from an automatic request. `arc review local prepare` for a performed fix returns
+  `ready` on the first request where it used to ask for coverage, with `payload.reviewerPayload.correctionScope
+  .requiredFindings[]` naming that read's repairs. The facts the later ask takes: the approved code set's findings,
+  `review respond`'s `payload.fixAuthorization.authorizedFindingIds`; a code fix's read owed and its reader, closure's
+  `code-fix-read-owed` blocker with `laterRead`; a stop that declines it, `closure.skippedCodeFixReads[]`.
+    - Left as built, contrived: a fix proof refuses a check result that selected nothing, which is what an `arc check
+      increment` after the commit returns. A project whose declared checks match no file at all could never prove a
+      fix. `new-head` runs a file check over every matching file in the tree, not only the range, so it never selects
+      nothing while any declared check has files to read (tried by hand at the 5.3.b tree).
+    - Shipped text that still names a fix's scope, for Task 7.3: `methods/disposition-report.md` (the approval release
+      and header), `methods/review-response.md` (proposed and authorized scope, performed applicability),
+      `methods/review-model.md` (full scope as a behavioral fix), `methods/review-triage.md`, `methods/code-review.md`
+      (the next read, the proposal, fix checks, the response input; also its full-change sweep and original-locus
+      prompts for a fix check), `prepare-design-unit.md`, `integrate-design-unit.md` and `run-errand.md` (fix rounds'
+      check and the response's check JSON).
 - **A pull request merged after the promotion's role write (for the Owner, contrived).** The promotion had already
   confirmed it closed, so someone has to reopen and merge it before the interrupted promotion is run again. The rerun
   then stops, as Task 5.3.c says, with nothing lost, but no command finishes the promotion from there: the Errand is
