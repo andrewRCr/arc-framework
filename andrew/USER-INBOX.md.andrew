@@ -4614,6 +4614,21 @@
 - _Approach:_ compute the expected age as the command does, or accept both dates around the boundary.
 - _Captured during:_ `review-orchestration-right-sizing`, a full store-suite run.
 
+### `[ ]` **Find why a test-cost integration case once refused its own measurement**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `915879d9`
+
+- _Observation:_ In a full `test:integration -- --shard=1/2` run on the routed Linux runners (2026-12-22), the unchanged
+  `test-cost-native.test.ts` case "uses refined projects for ownership when full measurement pre-parsing retains only
+  unit cases" failed after both inner Vitest passes were green: the budget evaluator refused the measurement with
+  "observed test cost must be finite and non-negative". The case passed alone and on the shard's retry at the same
+  tree. Seen once, by a delegated builder on `review-orchestration-right-sizing`'s branch, whose change does not reach
+  test cost.
+- _Approach:_ Find which observed value can be non-finite or negative under load (likely a duration from two clock
+  reads or an empty sample) and make the case's measurement deterministic; candidate home `test-cost-budgets`.
+- _Captured during:_ `review-orchestration-right-sizing`, Task 5.2's second build round.
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
