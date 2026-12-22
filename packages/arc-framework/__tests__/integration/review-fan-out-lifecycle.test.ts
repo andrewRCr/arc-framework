@@ -86,7 +86,8 @@ import { bindDeliveryReviewTerminusOffer, ReviewStatusCommandResultSchema, Revie
 import { readRoutedObligation } from "../../src/scripts/review-gate/status-composition.js";
 import { deliveryStackPlanWithMemberTitlesFixture } from "../fixtures/delivery-plan.js";
 
-import { cleanupTempDir, createTempRepo, makeGitExec } from "../helpers/integration.js";
+import { createTempRepo, makeGitExec } from "../helpers/integration.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 const oid = (character: string): string => character.repeat(40);
 const materialPassesTimeoutMs = 120_000;
@@ -96,7 +97,7 @@ const localCoverageChoicesTimeoutMs = 120_000;
 
 
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map(cleanupTempDir));
+  await removeGitBackedDirs(roots.splice(0));
 });
 
 

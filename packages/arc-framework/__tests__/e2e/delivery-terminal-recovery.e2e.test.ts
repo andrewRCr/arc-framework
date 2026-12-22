@@ -33,7 +33,8 @@ import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/ident
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { IntegrationBoundaryLocusV2Schema } from
   "../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
-import { cleanupTempDir, createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -42,19 +43,22 @@ let remote: string;
 
 /** Initialize a repository with a bare `origin` around every test in the enclosing block. */
 function useTerminalRepository(): void {
+  const roots: string[] = [];
   beforeEach(async () => {
     repository = await createTempRepo("arc-delivery-terminal-");
+    roots.push(repository);
     const init = await runArc(["init", "--yes", "--name", "delivery-terminal"], repository);
     expect(init.exitCode, init.stderr).toBe(0);
     await git(repository, ["add", "-A"]);
     await git(repository, ["commit", "-m", "init"]);
     remote = await mkdtemp(join(tmpdir(), "arc-delivery-terminal-remote-"));
+    roots.push(remote);
     await execFileAsync("git", ["init", "--bare", "--initial-branch=main", remote]);
     await git(repository, ["remote", "add", "origin", remote]);
   });
 
   afterEach(async () => {
-    await Promise.all([cleanupTempDir(repository), cleanupTempDir(remote)]);
+    await removeGitBackedDirs(roots.splice(0));
   });
 }
 

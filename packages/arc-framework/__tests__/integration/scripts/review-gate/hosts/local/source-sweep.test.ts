@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
 
 import { cleanupTempDir, git } from "../../../../../e2e/helpers.js";
+import { removeGitBackedDirs } from "../../../../../helpers/temp-repo.js";
 import { attestAndExpectReleased, prepareReviewRoot } from "../../../../../helpers/prepared-local-review.js";
 
 it.each(["repository", "worktree"] as const)("attest records and releases a review root containing a %s", async kind => {
@@ -38,8 +39,7 @@ it("releases the registrations of branched worktrees inside the root and keeps e
     expect(roster).toContain(resolve(unrelated));
     await git(review.author, ["branch", "-D", "evaluator-branch", "evaluator-inner"]);
   } finally {
-    await cleanupTempDir(unrelated);
-    await cleanupTempDir(review.author);
+    await removeGitBackedDirs([unrelated, review.author]);
   }
 }, 60_000);
 

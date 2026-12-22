@@ -13,7 +13,8 @@ import {
   nodeReconcileWorkUnitWorktreeFs,
   reconcileWorkUnitWorktree,
 } from "../../src/lib/work-unit/mutators/reconcile-work-unit-worktree.js";
-import { cleanupTempDir, commitAll, createTempRepo, makeGitExec } from "../helpers/integration.js";
+import { commitAll, createTempRepo, makeGitExec } from "../helpers/integration.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 const postCreateScript = "node project-setup.cjs";
 const branch = "chore/setup-hooks";
@@ -79,6 +80,6 @@ if (repaired.trim() === "true") mkdirSync(".hooks/generated", { recursive: true 
       marker: kind === "errand" ? { provisioning: "ready" } : { wuName: "setup-hooks" },
     });
   } finally {
-    await Promise.all([cleanupTempDir(linked), cleanupTempDir(primary)]);
+    await removeGitBackedDirs([linked, primary]);
   }
 });

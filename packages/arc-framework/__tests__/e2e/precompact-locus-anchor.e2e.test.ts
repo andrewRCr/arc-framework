@@ -20,6 +20,7 @@ import {
   runArc,
   runArcAnchoredSequence,
 } from "./helpers.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -300,10 +301,8 @@ describe("PreCompact locus anchor", () => {
       } finally {
         if (spawnedPath !== null) {
           await git(repository, ["worktree", "remove", "--force", spawnedPath]).catch(() => undefined);
-          await removeGitBackedDir(spawnedPath);
         }
-        await removeGitBackedDir(remote);
-        await removeGitBackedDir(harness.directory);
+        await removeGitBackedDirs([spawnedPath, remote, harness.directory].filter((path) => path !== null));
       }
     },
   );
@@ -460,9 +459,7 @@ describe("PreCompact locus anchor", () => {
       } finally {
         await git(repository, ["worktree", "remove", "--force", replacement]).catch(() => undefined);
         await git(repository, ["worktree", "remove", "--force", original]).catch(() => undefined);
-        await removeGitBackedDir(worktreeParent);
-        await removeGitBackedDir(harness.directory);
-        await removeGitBackedDir(remote);
+        await removeGitBackedDirs([worktreeParent, harness.directory, remote]);
       }
     },
   );

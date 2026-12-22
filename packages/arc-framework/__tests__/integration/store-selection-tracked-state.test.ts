@@ -15,7 +15,8 @@ import { locateProjection } from "../../src/lib/store/projection/location.js";
 import { beginProjectionCommand } from "../../src/lib/store/projection/process-state.js";
 import { findTrackedStateRoots } from "../../src/lib/store/selection.js";
 import type { StoreResult } from "../../src/lib/store/refusal.js";
-import { cleanupTempDir, commitAll, createTempRepo, makeGitExec, makeGitExecInput } from "../helpers/integration.js";
+import { commitAll, createTempRepo, makeGitExec, makeGitExecInput } from "../helpers/integration.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { testStorePorts } from "../helpers/store/in-repo-ports.js";
 import { createReferenceFixture } from "../helpers/store/reference-fixture.js";
 
@@ -62,7 +63,7 @@ async function expectNoStoreWrites(root: string): Promise<void> {
 
 const provenance = { verb: "test", lifecycleAction: "update" };
 
-afterEach(async () => { await Promise.all(cleanup.splice(0).map((dir) => cleanupTempDir(dir))); });
+afterEach(async () => { await removeGitBackedDirs(cleanup.splice(0)); });
 
 describe("the tracked-state refusal", () => {
   it.each(STATE_ROOTS)("refuses at first use, before any store write, over a tree tracking %s",

@@ -2,7 +2,7 @@
 
 import { execFile } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -11,7 +11,9 @@ import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
-import { cleanupTempDir, createTempRepo, git, runArc, runArcAnchoredSequence } from "./helpers.js";
+import { resolvedWorktreePaths } from "../helpers/resolved-worktree-paths.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { createTempRepo, git, runArc, runArcAnchoredSequence } from "./helpers.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -70,20 +72,25 @@ describe("warm Errand base freshness", () => {
   // each test takes the fixture its hook made as a variable of its own: a test cut at its time limit runs on beside the
   // next one, and the block's variable would by then name the next test's repositories
   let created: Freshness;
+  const roots: string[] = [];
 
   beforeEach(async () => {
     const repository = await createTempRepo();
+    roots.push(resolve(repository));
     const parent = `${repository}-parent`;
     const remote = `${repository}-remote.git`;
     const initialized = await runArc(["init", "--yes", "--name", "warm-freshness"], repository);
     expect(initialized.exitCode, initialized.stdout + initialized.stderr).toBe(0);
     await setPolicy(repository, "always");
     const base = await commitFixture(repository, "initialize fixture");
+    // Git can leave a partial directory even when creation fails
+    roots.push(resolve(remote));
     await execFileAsync("git", ["init", "--bare", "--initial-branch=main", remote]);
     await git(repository, ["remote", "add", "origin", remote]);
     await git(repository, ["push", "-u", "origin", "main"]);
     const designated = await runArc(["store", "remote", "origin", "push"], repository);
     expect(designated.exitCode, designated.stderr).toBe(0);
+    roots.push(resolve(parent));
     await git(repository, ["worktree", "add", parent, "-b", "feat/parent", "main"]);
     await writeFile(join(parent, "parent.ts"), "export const parent = true;\n");
     const parentHead = await commitFixture(parent, "add parent work");
@@ -99,13 +106,16 @@ describe("warm Errand base freshness", () => {
   });
 
   afterEach(async () => {
-    const { repository, remote } = created;
-    const roster = await git(repository, ["worktree", "list", "--porcelain"]);
-    const paths = roster.split("\n").filter((line) => line.startsWith("worktree "))
-      .map((line) => line.slice("worktree ".length));
-    for (const path of paths.filter((path) => path !== repository)) await cleanupTempDir(path);
-    await cleanupTempDir(repository);
-    await cleanupTempDir(remote);
+    const paths = roots.splice(0);
+    const [repository] = paths;
+    try {
+      if (repository !== undefined) {
+        const roster = await git(repository, ["worktree", "list", "--porcelain", "-z"]);
+        paths.push(...resolvedWorktreePaths(roster));
+      }
+    } finally {
+      await removeGitBackedDirs([...new Set(paths)]);
+    }
   });
 
   async function advanceRemote({ repository, base }: Freshness): Promise<string> {

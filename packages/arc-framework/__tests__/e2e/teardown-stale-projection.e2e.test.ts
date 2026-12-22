@@ -11,7 +11,8 @@ import {
 import { createGitExec, readGitBlobBytes } from "../../src/lib/io-context.js";
 import { hasCompetingLifecycleProjection } from "../../src/lib/work-unit/teardown-lifecycle-projection.js";
 import type { TeardownAuthorizationDecision } from "../../src/lib/work-unit/retirement-authority.js";
-import { cleanupTempDir, createTempRepo, git, runArc } from "./helpers.js";
+import { createTempRepo, git, runArc } from "./helpers.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { useInRepoStoreForEach, withInRepoStore } from "../helpers/in-repo-store-override.js";
 
 import {
@@ -77,26 +78,24 @@ describe("arc teardown with stale active lifecycle", () => {
   beforeAll(async () => {
     archivedTemplate = await withInRepoStore(() => prepareRepositoryTemplate(archivedShape, async () => {
       const root = await createTempRepo();
-      archivedParent = await mkdtemp(join(tmpdir(), "arc-archived-template-"));
       try {
+        archivedParent = await mkdtemp(join(tmpdir(), "arc-archived-template-"));
         await prepareArchivedFeature(root, archivedParent);
         return root;
       } catch (error) {
-        await cleanupTempDir(root);
-        await cleanupTempDir(archivedParent);
+        await removeGitBackedDirs([root, archivedParent].filter((path) => path !== undefined));
         throw error;
       }
     }));
   });
   afterAll(async () => {
-    if (archivedTemplate !== undefined) await cleanupTempDir(archivedTemplate.root);
-    if (archivedParent !== undefined) await cleanupTempDir(archivedParent);
+    await removeGitBackedDirs([archivedTemplate?.root, archivedParent].filter((path) => path !== undefined));
   });
   afterEach(async () => {
-    if (repo !== undefined) await cleanupTempDir(repo);
-    if (parent !== undefined) await cleanupTempDir(parent);
+    const paths = [repo, parent].filter((path) => path !== undefined);
     repo = undefined;
     parent = undefined;
+    await removeGitBackedDirs(paths);
   });
 
   it.each(["Active", "Integrating"] as const)("reaps its own archived %s branch and replays the husk", async (state) => {

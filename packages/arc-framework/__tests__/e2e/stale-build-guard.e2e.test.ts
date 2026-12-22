@@ -17,7 +17,8 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { assertCliBuilt, CLI_PATH } from "../helpers/cli-spawn.js";
 import { CALL_LIMIT } from "../helpers/call-limit.js";
-import { cleanupTempDir, createTempRepo, git, runArc } from "./helpers.js";
+import { createTempRepo, git, runArc } from "./helpers.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { makeNativeBuildFixture } from "../helpers/native-build-fixture.js";
 import { copyLiveDependencies } from "../helpers/copy-live-dependencies.js";
 import { buildOwnedArtifacts } from "../../src/lib/build-entry.js";
@@ -108,8 +109,7 @@ beforeAll(() => {
 });
 
 afterEach(async () => {
-  for (const fixture of fixtures.splice(0)) rmSync(fixture, { recursive: true, force: true });
-  for (const project of projects.splice(0)) await cleanupTempDir(project);
+  await removeGitBackedDirs([...fixtures.splice(0), ...projects.splice(0)]);
 });
 
 describe("stale-build guard", () => {

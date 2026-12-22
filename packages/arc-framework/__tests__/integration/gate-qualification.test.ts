@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { execa } from "execa";
 import { expect, it } from "vitest";
 import { createDeclaredCheckRepository } from "../fixtures/checks/repository.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { LOCAL_RUNNER_EXAMPLE } from "../fixtures/checks/runner.js";
 import { expectedRejection } from "../helpers/expected-rejection.js";
 import { runGateChild } from "../helpers/gate-qualification/run.js";
@@ -93,7 +94,7 @@ localIt("runs complete forced gate children from the actual unchanged declaratio
     const events = (await readFile(join(f.checkout, ".git/gate-events.jsonl"), "utf8")).trim().split("\n").map(line => JSON.parse(line));
     expect(events.filter(event => event.kind === "local")).toHaveLength(3);
     expect(events.filter(event => event.kind === "indexed")).toHaveLength(3);
-  } finally { await Promise.all([rm(f.original, { recursive: true, force: true }), rm(f.scratch, { recursive: true, force: true })]); }
+  } finally { await removeGitBackedDirs([f.original, f.scratch]); }
 }, 120_000);
 
 localIt("retains a real failed gate and excludes unsuccessful or coverage-unqualified samples from timing statistics", async () => {
@@ -117,7 +118,7 @@ localIt("retains a real failed gate and excludes unsuccessful or coverage-unqual
     expect(summary.gates[0]).toMatchObject({ baseline: { count: 0, median: null }, distributed: { count: 0, median: null } });
     expect(summary.batches.every(batch => batch.qualifiedMakespanMs === null)).toBe(true);
     expect(summary.batches.reduce((sum, batch) => sum + batch.completed, 0)).toBe(1);
-  } finally { await Promise.all([rm(f.original, { recursive: true, force: true }), rm(f.scratch, { recursive: true, force: true })]); }
+  } finally { await removeGitBackedDirs([f.original, f.scratch]); }
 }, 120_000);
 
 
@@ -139,7 +140,7 @@ localIt("refuses stale evidence directories and accepts an explicit fresh retry"
     expect(mismatched.failure).toContain("report identity");
     expect(mismatched.report).toBeUndefined();
     expect(mismatched.rejectedReport).toMatchObject({ id: "wrong trial" });
-  } finally { await Promise.all([rm(f.original, { recursive: true, force: true }), rm(f.scratch, { recursive: true, force: true })]); }
+  } finally { await removeGitBackedDirs([f.original, f.scratch]); }
 }, 120_000);
 
 async function nativeFixture() {
@@ -201,7 +202,7 @@ localIt("accepts a real matched-profile native baseline/matrix while reusable ad
     expect(baseline.report!.native.routed![0]!.observations[0]!.assigned).toHaveLength(2);
     expect(distributed.report!.captures[0]!.runtime).toBeNull();
     expect(distributed.report!.telemetry.missingPlanIds).toEqual([]);
-  } finally { await Promise.all([rm(f.original, { recursive: true, force: true }), rm(f.scratch, { recursive: true, force: true })]); }
+  } finally { await removeGitBackedDirs([f.original, f.scratch]); }
 }, 120_000);
 
 it("records native context refused by the fixture provider's required mode without executing checks", async () => {
@@ -214,7 +215,7 @@ it("records native context refused by the fixture provider's required mode witho
     expect(sample.report!.telemetry.status).toEqual({ mode: "required" });
     expect(summarizeGateSamples([sample]).nativeContext).toHaveLength(1);
     expect(sample.processExit.exitCode).not.toBe(0);
-  } finally { await Promise.all([rm(f.original, { recursive: true, force: true }), rm(f.scratch, { recursive: true, force: true })]); }
+  } finally { await removeGitBackedDirs([f.original, f.scratch]); }
 }, 120_000);
 
 interface StalledPreparation { planId: string; source: { root: string; manifest: string }; pid: number; birth: string }
@@ -321,7 +322,7 @@ lines.on('line',line=>{const request=JSON.parse(line);if(request.method==='check
   } finally {
     await running.catch(() => undefined);
     await stopStalledProvider(preparation);
-    await Promise.all([rm(f.original, { recursive: true, force: true }), rm(f.scratch, { recursive: true, force: true })]);
+    await removeGitBackedDirs([f.original, f.scratch]);
   }
 }, 60_000);
 
@@ -345,7 +346,7 @@ localIt("rejects by default after the gate controller finishes shutting down", a
     expect(await readFile(join(request.outputDirectory, "shutdown"), "utf8")).toBe("closed");
     expect(JSON.parse(await readFile(join(request.outputDirectory, "sample.json"), "utf8")))
       .toMatchObject({ processExit: { timedOut: true, exitCode: 23 } });
-  } finally { await Promise.all([rm(f.original, { recursive: true, force: true }), rm(f.scratch, { recursive: true, force: true })]); }
+  } finally { await removeGitBackedDirs([f.original, f.scratch]); }
 });
 
 localIt("settles at the limit when a descendant holds the stopped controller's output open", async () => {
@@ -387,5 +388,5 @@ it.each([false, true])("keeps the gate controller exit (output held open: %s)", 
     const sample = await runGateChild(request, [process.execPath, script]);
     expect(sample).toMatchObject({ processExit: { timedOut: false, exitCode: 7 }, stderr: "gate exit" });
     expect(sample.collectionMs).toBeLessThan(4_000);
-  } finally { await Promise.all([rm(f.original, { recursive: true, force: true }), rm(f.scratch, { recursive: true, force: true })]); }
+  } finally { await removeGitBackedDirs([f.original, f.scratch]); }
 }, 10_000);

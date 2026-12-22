@@ -19,7 +19,6 @@ import { writeFakeProgram } from "../helpers/fake-program.js";
 import { CLASSIFY_SCRIPT, runScript } from "../helpers/run-script.js";
 import {
   createTempRepo,
-  cleanupTempDir,
   makeCommit,
   execFileAsync,
   writeFile,
@@ -28,6 +27,7 @@ import {
   join,
   dirname,
 } from "../helpers/integration.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 /** Usage-error exit status (unknown or missing subcommand). */
 const EX_USAGE = 64;
@@ -36,7 +36,7 @@ describe("classify-change.sh harness", () => {
   const tempDirs: string[] = [];
 
   afterEach(async () => {
-    await Promise.all(tempDirs.splice(0).map((dir) => cleanupTempDir(dir)));
+    await removeGitBackedDirs(tempDirs.splice(0));
   });
 
   it("prints usage and exits with a usage error when no command is given", async () => {
@@ -182,7 +182,7 @@ describe("classify-change.sh duplicate-push", () => {
   const headSha = "1111111111111111111111111111111111111111";
 
   afterEach(async () => {
-    await Promise.all(tempDirs.splice(0).map((dir) => cleanupTempDir(dir)));
+    await removeGitBackedDirs(tempDirs.splice(0));
   });
 
   async function duplicatePush(
@@ -334,7 +334,7 @@ describe("classify-change.sh tree-hash", () => {
   const tempDirs: string[] = [];
 
   afterEach(async () => {
-    await Promise.all(tempDirs.splice(0).map((dir) => cleanupTempDir(dir)));
+    await removeGitBackedDirs(tempDirs.splice(0));
   });
 
   /** Write files (relative paths) into the repo, commit them, return the commit SHA. */
@@ -628,7 +628,7 @@ describe("classify-change.sh decide (pure arms)", () => {
   const tempDirs: string[] = [];
 
   afterEach(async () => {
-    await Promise.all(tempDirs.splice(0).map((dir) => cleanupTempDir(dir)));
+    await removeGitBackedDirs(tempDirs.splice(0));
   });
 
   /** Write files into the repo, commit them, and return the commit SHA. */
@@ -1089,7 +1089,7 @@ describe("classify-change.sh decide (tested-tree record)", () => {
   const tempDirs: string[] = [];
 
   afterEach(async () => {
-    await Promise.all(tempDirs.splice(0).map((dir) => cleanupTempDir(dir)));
+    await removeGitBackedDirs(tempDirs.splice(0));
   });
 
   async function writeAndCommit(
@@ -1177,7 +1177,7 @@ describe("classify-change.sh tested-tree identity", () => {
   const tempDirs: string[] = [];
 
   afterEach(async () => {
-    await Promise.all(tempDirs.splice(0).map((dir) => cleanupTempDir(dir)));
+    await removeGitBackedDirs(tempDirs.splice(0));
   });
 
   async function git(repo: string, ...args: string[]): Promise<string> {

@@ -66,12 +66,11 @@ import { runHandlerAt } from "../helpers/handler.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { runWithPath } from "../helpers/process-path.js";
 import {
-  cleanupTempDir,
   DEFAULT_PROMPTS,
   execFileAsync,
   makeGitExec,
-  removeGitBackedDir,
 } from "../helpers/integration.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { initInTempRepo } from "../helpers/init-temp-repo.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
@@ -85,10 +84,10 @@ const REPOSITORY = "owner/repository";
 const HOST_URL = `git@github.com:${REPOSITORY}.git`;
 const PULL_REQUEST = 41;
 
-const cleanups: (() => Promise<void>)[] = [];
+const roots: string[] = [];
 
 afterEach(async () => {
-  while (cleanups.length > 0) await cleanups.pop()?.();
+  await removeGitBackedDirs(roots.splice(0));
 });
 
 async function git(cwd: string, args: string[]): Promise<string> {
@@ -254,7 +253,7 @@ async function singletonUnderReview(
   additionalBaseCommit = false,
 ): Promise<{ root: string; headSha: string; hostPath: string }> {
   const root = await initInTempRepo(DEFAULT_PROMPTS);
-  cleanups.push(async () => cleanupTempDir(root));
+  roots.push(root);
   await git(root, ["add", "-A"]);
   await git(root, ["commit", "-m", "init"]);
   if (additionalBaseCommit) await git(root, ["commit", "--allow-empty", "-m", "advance main before branching"]);
@@ -263,7 +262,6 @@ async function singletonUnderReview(
   await mkdir(join(root, ".arc-fixture"), { recursive: true });
   await writeFile(join(root, ".git", "info", "exclude"), ".arc-fixture/\n", { flag: "a" });
   await execFileAsync("git", ["init", "--bare", "--initial-branch=main", remote]);
-  cleanups.push(async () => removeGitBackedDir(remote));
   await git(root, ["remote", "add", "origin", remote]);
   await git(root, ["config", `url.${remote}.insteadOf`, HOST_URL]);
   await git(root, ["remote", "set-url", "origin", HOST_URL]);
@@ -331,7 +329,7 @@ async function completeLifecycleArtifacts(root: string): Promise<void> {
   ]);
 }
 
-/** Run one handler with the stub host reachable, as a session invoking it from this repository would. */
+/** return the interaction context for a machine-readable invocation */
 function machineContext() {
   return resolveProcessInteractionContext({ noInput: false, machineReadable: true, yes: "absent" });
 }

@@ -9,21 +9,24 @@ import {
 } from "../../../src/lib/work-unit/mutators/reconcile-work-unit-worktree.js";
 import { resolveArcPath } from "../../../src/lib/layout/index.js";
 import { EditorDocumentsWriteError } from "../../../src/lib/schema-command/editor-documents.js";
-import { createTempRepo, cleanupTempDir, makeGitExec } from "../../helpers/integration.js";
+import { createTempRepo, makeGitExec } from "../../helpers/integration.js";
+import { removeGitBackedDirs } from "../../helpers/temp-repo.js";
 
 const directory = resolveArcPath({ kind: "editor-document-root" });
 describe("work-unit editor-document provisioning", () => {
   let root: string;
   let linked: string;
+  const roots: string[] = [];
   beforeEach(async () => {
     root = await createTempRepo("arc-work-unit-documents-");
     linked = `${root}-editor`;
+    roots.push(root, linked);
     const exec = makeGitExec(root);
     await writeFile(join(root, ".gitignore"), "# existing rules\n");
     await exec("git", ["add", ".gitignore"]);
     await exec("git", ["-c", "core.hooksPath=/dev/null", "commit", "-m", "seed"]);
   });
-  afterEach(async () => { await Promise.all([cleanupTempDir(linked), cleanupTempDir(root)]); });
+  afterEach(async () => { await removeGitBackedDirs(roots.splice(0)); });
 
   function spawn(ctx: ReconcileWorkUnitWorktreeContext) {
     return reconcileWorkUnitWorktree(ctx, { mutation: "spawn", branch: "plan/editor", base: "main",

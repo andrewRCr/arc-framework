@@ -11,7 +11,8 @@ import { DeliveryStateV1Schema } from "../../src/lib/delivery/schema.js";
 import { deliveryStackPlanFixture } from "../fixtures/delivery-plan.js";
 import { writeFakeProgram } from "../helpers/fake-program.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
-import { cleanupTempDir, createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
 
 interface AuthoringFixture {
   readonly planId: string;
@@ -35,11 +36,11 @@ interface AuthoringFixture {
 
 describe("delivery authoring write verbs", () => {
   let repository: string;
-  let auxiliaryRoots: string[];
+  const roots: string[] = [];
 
   beforeEach(async () => {
-    auxiliaryRoots = [];
     repository = await createTempRepo("arc-delivery-authoring-");
+    roots.push(repository);
     const init = await runArc(["init", "--yes", "--name", "delivery-authoring"], repository);
     expect(init.exitCode, init.stderr).toBe(0);
     await git(repository, ["add", "-A"]);
@@ -47,7 +48,7 @@ describe("delivery authoring write verbs", () => {
   });
 
   afterEach(async () => {
-    await Promise.all([repository, ...auxiliaryRoots].map((root) => cleanupTempDir(root)));
+    await removeGitBackedDirs(roots.splice(0));
   });
 
   async function installFixture(authorized = true): Promise<AuthoringFixture> {
@@ -127,14 +128,14 @@ describe("delivery authoring write verbs", () => {
     })}\n`);
 
     const remoteRoot = await mkdtemp(join(tmpdir(), "arc-delivery-authoring-origin-"));
-    auxiliaryRoots.push(remoteRoot);
+    roots.push(remoteRoot);
     await git(remoteRoot, ["init", "--bare"]);
     await git(repository, ["remote", "add", "origin", remoteRoot]);
     await git(repository, ["push", "origin", `HEAD:refs/heads/main`]);
     await git(repository, ["push", "origin", "refs/heads/delivery/first", "refs/heads/delivery/second"]);
 
     const fakeBin = await mkdtemp(join(tmpdir(), "arc-delivery-authoring-fake-bin-"));
-    auxiliaryRoots.push(fakeBin);
+    roots.push(fakeBin);
     const request = (number: number, headRef: string, headSha: string, baseRef: string) => JSON.stringify({
       number,
       state: "open",

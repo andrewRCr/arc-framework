@@ -24,8 +24,9 @@ import {
   deliveryStackPlanWithMemberTitlesFixture,
 } from "../fixtures/delivery-plan.js";
 import { deliveryStateFixture } from "../fixtures/delivery-state.js";
-import { cleanupTempDir, createTempRepo, makeCommit, makeGitExec } from "../helpers/integration.js";
+import { createTempRepo, makeCommit, makeGitExec } from "../helpers/integration.js";
 import { denyRead } from "../helpers/deny-read.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import type { Store } from "../../src/lib/store/contract.js";
 
@@ -47,7 +48,7 @@ const authority = { status: "established", ref: "refs/heads/main" } as const;
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map(cleanupTempDir));
+  await removeGitBackedDirs(roots.splice(0));
 });
 
 async function repository(): Promise<{ cwd: string; lookup: RepositoryDeliveryMemberLookup }> {
@@ -388,7 +389,7 @@ describe("repository delivery member lookup", () => {
       .resolves.toEqual({ status: "in-plan-unbound" });
   });
 
-  it("reports several matching plans, an unreadable record, and a bare root as unavailable", async () => {
+  it("reports several matching plans and a bare root as unavailable", async () => {
     const plan = deliveryPlanFixture();
     const identity = {
       planId: plan.planId,
@@ -402,6 +403,20 @@ describe("repository delivery member lookup", () => {
     await expect(duplicate.lookup.resolveMemberByIdentity(identity))
       .resolves.toEqual({ status: "unavailable" });
 
+    const bare = await mkdtemp(join(tmpdir(), "arc-review-delivery-identity-bare-"));
+    roots.push(bare);
+    const outsideRepository = new RepositoryDeliveryMemberLookup({ exec: makeGitExec(bare), cwd: bare });
+    await expect(outsideRepository.resolveMemberByIdentity(identity))
+      .resolves.toEqual({ status: "unavailable" });
+  });
+
+  it("reports an unreadable record as unavailable", async () => {
+    const plan = deliveryPlanFixture();
+    const identity = {
+      planId: plan.planId,
+      deliverableId: plan.members[0]!.deliverableId,
+      workUnitId: plan.workUnitId,
+    };
     const unreadable = await repository();
     await publishPlan(unreadable.cwd, plan);
     await publish(unreadable.cwd, deliveryStateFixture(plan));
@@ -412,12 +427,6 @@ describe("repository delivery member lookup", () => {
     } finally {
       await restoreUnreadable();
     }
-
-    const bare = await mkdtemp(join(tmpdir(), "arc-review-delivery-identity-bare-"));
-    roots.push(bare);
-    const outsideRepository = new RepositoryDeliveryMemberLookup({ exec: makeGitExec(bare), cwd: bare });
-    await expect(outsideRepository.resolveMemberByIdentity(identity))
-      .resolves.toEqual({ status: "unavailable" });
   });
 
   it("admits the resolved plan in any case and refuses an asserted plan it is not", async () => {

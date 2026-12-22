@@ -19,7 +19,8 @@ import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { quoteShellArgument } from "../../src/lib/release/commit-message-retry.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { deliveryStackPlanForWorkUnitFixture } from "../fixtures/delivery-plan.js";
-import { cleanupTempDir, createTempRepo, git, runArc } from "./helpers.js";
+import { createTempRepo, git, runArc } from "./helpers.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import {
   advanceBase,
   arrangeBranchSide,
@@ -55,10 +56,7 @@ function sharedSurface(edits: { readonly first?: string; readonly last?: string 
 }
 
 afterEach(async () => {
-  while (cleanups.length > 0) {
-    const path = cleanups.pop();
-    if (path !== undefined) await cleanupTempDir(path);
-  }
+  await removeGitBackedDirs(cleanups.splice(0));
 });
 
 const META = `${makeMetaFixture(WORK_UNIT, {

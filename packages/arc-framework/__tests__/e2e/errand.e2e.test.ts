@@ -235,8 +235,9 @@ async function setPartialProtection(cwd: string): Promise<void> {
   await writeFile(path, updated, "utf-8");
 }
 
-async function createBareRemote(cwd: string, suffix: string): Promise<string> {
+async function createBareRemote(cwd: string, suffix: string, roots?: string[]): Promise<string> {
   const remoteDir = `${cwd}-${suffix}.git`;
+  roots?.push(remoteDir);
   await execFileAsync("git", ["init", "--bare", "--initial-branch=main", remoteDir]);
   await git(cwd, ["remote", "add", "origin", remoteDir]);
   await git(cwd, ["push", "-u", "origin", "main"]);
@@ -800,9 +801,8 @@ describe("arc errand open", () => {
     } finally {
       if (spawnedPath !== null) {
         await git(tmpDir, ["worktree", "remove", "--force", spawnedPath]).catch(() => undefined);
-        await cleanupTempDir(spawnedPath);
       }
-      await cleanupTempDir(remoteDir);
+      await removeGitBackedDirs([spawnedPath, remoteDir].filter((path) => path !== null));
     }
   });
 
@@ -838,9 +838,8 @@ describe("arc errand open", () => {
     } finally {
       if (spawnedPath !== null) {
         await git(tmpDir, ["worktree", "remove", "--force", spawnedPath]).catch(() => undefined);
-        await cleanupTempDir(spawnedPath);
       }
-      await cleanupTempDir(remoteDir);
+      await removeGitBackedDirs([spawnedPath, remoteDir].filter((path) => path !== null));
     }
   });
 
@@ -1374,10 +1373,8 @@ describe("arc errand close", () => {
     } finally {
       if (spawnedPath !== null) {
         await git(tmpDir, ["worktree", "remove", "--force", spawnedPath]).catch(() => undefined);
-        await cleanupTempDir(spawnedPath);
       }
-      await cleanupTempDir(host.ghDir);
-      await cleanupTempDir(host.remoteDir);
+      await removeGitBackedDirs([spawnedPath, host.ghDir, host.remoteDir].filter((path) => path !== null));
     }
   });
 
@@ -1560,13 +1557,11 @@ describe("arc errand close", () => {
         expect((await git(linkedDir, ["diff", "--name-only"])).trim()).toBe("notes.txt");
         await expect(readFile(notes, "utf-8")).resolves.toMatch(/displaced edit\n$/u);
       } finally {
-        await git(tmpDir, ["worktree", "remove", "--force", linkedDir]).catch(async () => {
-          await cleanupTempDir(linkedDir);
-          await git(tmpDir, ["worktree", "prune"]);
-        });
-        await cleanupTempDir(gitDir);
-        await cleanupTempDir(host.ghDir);
-        await cleanupTempDir(host.remoteDir);
+        const removed = await git(tmpDir, ["worktree", "remove", "--force", linkedDir]).then(
+          () => true, () => false,
+        );
+        await removeGitBackedDirs([linkedDir, gitDir, host.ghDir, host.remoteDir]);
+        if (!removed) await git(tmpDir, ["worktree", "prune"]);
       }
     },
   );
@@ -1609,12 +1604,11 @@ describe("arc errand close", () => {
         const description = await readStoreRecord(tmpDir, IDENTITY, recordReferences["work-item/description"](errand.owner));
         expect(description.content).toContain(`**${captureTitle}**`);
       } finally {
-        await git(tmpDir, ["worktree", "remove", "--force", linkedDir]).catch(async () => {
-          await cleanupTempDir(linkedDir);
-          await git(tmpDir, ["worktree", "prune"]);
-        });
-        await cleanupTempDir(host.ghDir);
-        await cleanupTempDir(host.remoteDir);
+        const removed = await git(tmpDir, ["worktree", "remove", "--force", linkedDir]).then(
+          () => true, () => false,
+        );
+        await removeGitBackedDirs([linkedDir, host.ghDir, host.remoteDir]);
+        if (!removed) await git(tmpDir, ["worktree", "prune"]);
       }
     },
   );
@@ -1679,9 +1673,11 @@ describe("arc errand close", () => {
       });
       expectOpenErrand(await readErrand(tmpDir, slug), openedClaimId(opened.results[0]));
     } finally {
-      await git(tmpDir, ["worktree", "remove", "--force", observerDir]);
-      await cleanupTempDir(host.ghDir);
-      await cleanupTempDir(host.remoteDir);
+      try {
+        await git(tmpDir, ["worktree", "remove", "--force", observerDir]);
+      } finally {
+        await removeGitBackedDirs([observerDir, host.ghDir, host.remoteDir]);
+      }
     }
   });
 
@@ -1980,16 +1976,15 @@ describe("arc errand retire", () => {
 
 describe("arc errand promote", () => {
   let createdTmpDir: string;
-  let remoteDir: string | null;
+  const roots: string[] = [];
 
   beforeEach(async () => {
-    remoteDir = null;
     createdTmpDir = await initializedRepository("initialized-and-committed");
+    roots.push(createdTmpDir);
   });
 
   afterEach(async () => {
-    if (remoteDir !== null) await cleanupTempDir(remoteDir);
-    await cleanupTempDir(createdTmpDir);
+    await removeGitBackedDirs(roots.splice(0));
   });
 
   it("exposes exact foreign-generation confirmation on promotion", async () => {
@@ -2046,7 +2041,7 @@ describe("arc errand promote", () => {
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
-    remoteDir = await createBareRemote(tmpDir, "promotion");
+    await createBareRemote(tmpDir, "promotion", roots);
     await resetEditorDocumentsProvisioning(tmpDir);
 
     const opened = await runArcAnchoredSequence([["errand", "open", slug, "--json"]], tmpDir, { timeout: 60_000 });
@@ -2098,19 +2093,18 @@ describe("arc errand promote", () => {
 
 describe("arc errand promote over the in-repo store", () => {
   let createdTmpDir: string;
-  let remoteDir: string | null;
+  const roots: string[] = [];
 
   // Committing a promotion's receipt before retiring the Errand is the in-repo store's; the store settles in its write.
   useInRepoStoreForEach();
 
   beforeEach(async () => {
-    remoteDir = null;
     createdTmpDir = await initializedRepository("initialized-and-committed");
+    roots.push(createdTmpDir);
   });
 
   afterEach(async () => {
-    if (remoteDir !== null) await cleanupTempDir(remoteDir);
-    await cleanupTempDir(createdTmpDir);
+    await removeGitBackedDirs(roots.splice(0));
   });
 
   it("commits its exact receipt before retiring identity and primary occupancy", async () => {
@@ -2122,7 +2116,7 @@ describe("arc errand promote over the in-repo store", () => {
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
-    remoteDir = await createBareRemote(tmpDir, "promotion");
+    await createBareRemote(tmpDir, "promotion", roots);
     await resetEditorDocumentsProvisioning(tmpDir);
 
     const prepared = await runArcAnchoredSequence([
