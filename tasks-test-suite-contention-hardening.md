@@ -282,7 +282,7 @@ _Mode:_ `slice` through Phase 5 — closes on derived limits at every declaratio
 _Design decisions:_ Before each measurement task starts, the task audit runs on it against the code as it then stands;
 see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
-### `[ ]` **4.1 Complete the branch-head dispatches — § 5**
+### `[x]` **4.1 Complete the branch-head dispatches — § 5**
 
 - _Goal:_ Five whole-suite runs at the branch head, on separate evenings, give the first derivation Linux samples beside
   Windows and macOS from the same nights.
