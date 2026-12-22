@@ -275,8 +275,8 @@ its commits, review, in-scope fixes and publication to the merge ask.
   source, and a disposition policy that permits them. Verifying each finding against source stays the primary's own
   judgment, the complete disposition record stays mandatory, and anything outside the grant stops before a fix is
   applied. The CLI checks coordinates and policy bounds; whether a fix stays inside the Errand's concern is the agent's
-  classification under the break-out rules, never something a typed result implies. What the policy permits is open (§
-  Grooming Status).
+  classification under the break-out rules, never something a typed result implies. What the policy permits is open
+  (§ Grooming Status).
 - **Break-outs on an Errand's run,** beside those in § Kinds of stop: a finding that cannot be verified, is ambiguous,
   conflicts with the intended design or needs work outside the Errand; a review source that is unavailable or ambiguous
   where the choice changes cost or coverage; head or base movement the applicability and reconcile rules cannot
