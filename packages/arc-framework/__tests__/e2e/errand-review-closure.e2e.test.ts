@@ -883,8 +883,11 @@ it("asks what to do with an unperformed approved fix before promoting the Errand
   await f.host.close();
   expect((await f.cli(["store", "remote", "origin", "off"])).exitCode).toBe(0);
   const args = ["errand", "promote", slug, "--name", "promoted-unit", "--floor", "scale", "--class", "Light", "--json"];
-  const promote = (...flags: string[]) => runArcAnchored([...args, ...flags], f.cwd,
-    { timeout: 50_000, env: f.host.env });
+  // the anchored shell returns stderr merged into its output, so a slow checkout's projection notice can lead it
+  const promote = async (...flags: string[]) => {
+    const result = await runArcAnchored([...args, ...flags], f.cwd, { timeout: 50_000, env: f.host.env });
+    return { ...result, stdout: result.stdout.split("\n").filter(line => !line.startsWith("projection: ")).join("\n") };
+  };
 
   const refused = readResult(await promote(), 1);
   expect(refused).toMatchObject({ outcome: "refused", outstandingFixes: [
