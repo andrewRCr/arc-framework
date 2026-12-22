@@ -42,12 +42,12 @@
 - _Approach:_ Bind those reads to the store's version of the record (C1's state version) when this work unit plans.
 
 ### `[ ]` **Re-triage the held entry on new-head invalidation against review-coverage-cadence's delta check**
-- _Shapes:_ `Separate exact-target invalidation from applicability: re-triage against landed delta check without`
+
+- _Shapes:_ `Separate exact-target invalidation from applicability: re-triage against landed delta check without automatic dismissal`
 - _Created:_ `2026-10-19`
 - _Id:_ `450afe31`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-19).
-  automatic dismissal
 
 - _Observation:_ that entry, routed 2026-07-27 from a 14-line test-mock change after a clean incremental follow-up,
   proposes carrying prior complete coverage across "demonstrably non-interacting test, record-only, or lifecycle deltas
