@@ -71,7 +71,7 @@ function readyPage(report: RecoverAuditReport, seedPath: string | undefined): Pa
   const anchor = verifiedTaskAnchor(report);
   const unanchored = anchor === null ? entries.find((entry) => entry.readMode.kind === "partial-strategic") : undefined;
   const lines = [
-    `Checkout: ${frame.checkoutPath}. Run every read and resumed command there.`,
+    `Checkout: ${frame.checkoutPath}. Run every read${frame.kind === "none" ? "" : " and resumed command"} there.`,
     ...(unanchored === undefined ? [`Resume: ${resumeTarget(frame)}, after the reads below.`] : []),
     "Read these files in order, whole unless a part is named. They are the complete recovery read: read no harness"
       + " instruction file, method or design file beyond them.",
@@ -155,8 +155,8 @@ function noWorkLines(enteringCheckoutPath: string, recover: Recover): string[] {
   const roster = recover.derivedLocusState.ok ? recover.derivedLocusState.value.roster ?? [] : [];
   const elsewhere = roster.flatMap((row) =>
     row.kind === "transient" && row.subject.kind !== "work-unit" && row.checkout.path !== enteringCheckoutPath
-      ? [`- ${TRANSIENT_LABELS[row.subject.kind]} ${row.subject.key}, at ${row.checkout.path}:`
-        + ` ${transientWorkflow(row.subject).path}`] : []);
+      ? [`- ${TRANSIENT_LABELS[row.subject.kind]} ${row.subject.key}${retainedState(row.identity)}, at`
+        + ` ${row.checkout.path}: ${transientWorkflow(row.subject).path}`] : []);
   if (elsewhere.length === 0) {
     return ["If the compacted summary claims open Errand or other transient work, stop for direction: durable state"
       + " and the summary disagree."];
@@ -165,12 +165,17 @@ function noWorkLines(enteringCheckoutPath: string, recover: Recover): string[] {
     "Open in other checkouts, by this session or another:",
     ...elsewhere,
     "If the compacted summary names one of these as this session's work, they agree: after the reads above, load the"
-      + " workflow on its line and continue in its checkout. If it has review findings to answer, also load"
-      + ` ${procedurePath("methods", "code-review.md")}, only the section "Findings round", and`
-      + ` ${procedurePath("methods", "review-triage.md")}. Leave the others alone.`,
+      + " workflow on its line and continue in its checkout. If it is an Errand with a reviewer's findings to"
+      + ` answer, also load ${procedurePath("methods", "code-review.md")}, only its override when active and the section`
+      + ` "Findings round", and ${procedurePath("methods", "review-triage.md")}. Leave the others alone.`,
     "If the summary claims open Errand or other transient work not listed here, stop for direction: durable state and"
       + " the summary disagree.",
   ];
+}
+
+// a pause or an awaited merge whose checkout cleanup failed keeps its checkout, so its line says it is not open
+function retainedState(identity: { state: string } | null): string {
+  return identity === null || identity.state === "open" ? "" : ` (${identity.state})`;
 }
 
 function frameLines(frame: RecoveryLocusFrame, recover: Recover): string[] {

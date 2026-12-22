@@ -56,7 +56,17 @@ function withRoster(value: RecoverAuditReport, size: number): RecoverAuditReport
 type Roster = NonNullable<Extract<Recover["derivedLocusState"], { ok: true }>["value"]["roster"]>;
 type Subject = NonNullable<Roster[number]["subject"]>;
 
-function freeWithTransients(entering: string, transients: ReadonlyArray<[Subject, string]>): RecoverAuditReport {
+type Identity = Roster[number]["identity"];
+
+const PAUSED: Identity = { kind: "errand", key: "set-aside", claimId: "c".repeat(32), protection: "full",
+  branch: "fix/set-aside", purpose: "errand", origin: "description", originEntry: null, state: "paused",
+  savedHead: "a".repeat(40), changeRequest: null };
+const AWAITING: Identity = { ...PAUSED, key: "handed-off", branch: "fix/handed-off", state: "awaiting-merge",
+  savedHead: null, changeRequest: { repositoryRef: "example/repo", hostRef: "github.com", baseRef: "main",
+    headRef: "fix/handed-off", headSha: "a".repeat(40) } };
+
+function freeWithTransients(entering: string,
+  transients: ReadonlyArray<[Subject, string, Identity?]>): RecoverAuditReport {
   const value = report("ready");
   const recover = recoverOf(value);
   if (!recover.derivedLocusState.ok) throw new Error("fixture carries no derived locus state");
@@ -64,8 +74,8 @@ function freeWithTransients(entering: string, transients: ReadonlyArray<[Subject
   const rows = state.roster ?? [];
   const first = rows[0];
   if (first === undefined) throw new Error("fixture roster is empty");
-  const roster: Roster = [...rows, ...transients.map(([subject, path]) =>
-    ({ ...first, kind: "transient" as const, subject, context: null, checkout: { ...first.checkout, path } }))];
+  const roster: Roster = [...rows, ...transients.map(([subject, path, identity = null]) =>
+    ({ ...first, kind: "transient" as const, subject, identity, context: null, checkout: { ...first.checkout, path } }))];
   return { ...value, recover: { ...recover,
     derivedLocusState: { ok: true, value: { ...state, roster } },
     recoveryFrame: { ok: true, value: { kind: "none", subject: null, checkoutPath: entering, parentCheckoutPath: null,
@@ -246,18 +256,30 @@ describe("recovery-audit page", () => {
       [{ kind: "errand", key: "fix-it", claimId }, "/redacted/fix-it"],
       [{ kind: "groom", key: "sort-it", claimId }, "/redacted/sort-it"],
       [{ kind: "housekeep", key: "sweep", claimId }, "/redacted/sweep"],
+      [{ kind: "errand", key: "set-aside", claimId }, "/redacted/set-aside", PAUSED],
+      [{ kind: "errand", key: "handed-off", claimId }, "/redacted/handed-off", AWAITING],
       [{ kind: "errand", key: "entering", claimId }, "/redacted/primary"],
     ])));
-    const start = page.indexOf("Open in other checkouts, by this session or another:");
-    expect(page.slice(start, -1)).toEqual([
+    const reads = page.filter((line) => /^\d+\. /u.test(line));
+    expect(reads).not.toHaveLength(0);
+    expect(page.slice(0, -1)).toEqual([
+      "recover-audit: ready",
+      "Checkout: /redacted/primary. Run every read there.",
+      "Resume: no work is open in this checkout (between work items), after the reads below.",
+      "Read these files in order, whole unless a part is named. They are the complete recovery read: read no harness"
+        + " instruction file, method or design file beyond them.",
+      ...reads,
       "Open in other checkouts, by this session or another:",
       "- Errand fix-it, at /redacted/fix-it: .arc/system/workflows/arc/supplemental/run-errand.md",
       "- Grooming set sort-it, at /redacted/sort-it: .arc/system/workflows/arc/draft-design.md",
       "- Housekeep sweep sweep, at /redacted/sweep: .arc/system/workflows/arc/supplemental/drain-inbox.md",
+      "- Errand set-aside (paused), at /redacted/set-aside: .arc/system/workflows/arc/supplemental/run-errand.md",
+      "- Errand handed-off (awaiting-merge), at /redacted/handed-off:"
+        + " .arc/system/workflows/arc/supplemental/run-errand.md",
       "If the compacted summary names one of these as this session's work, they agree: after the reads above, load the"
-        + " workflow on its line and continue in its checkout. If it has review findings to answer, also load"
-        + " .arc/system/methods/code-review.md, only the section \"Findings round\", and"
-        + " .arc/system/methods/review-triage.md. Leave the others alone.",
+        + " workflow on its line and continue in its checkout. If it is an Errand with a reviewer's findings to"
+        + " answer, also load .arc/system/methods/code-review.md, only its override when active and the section"
+        + " \"Findings round\", and .arc/system/methods/review-triage.md. Leave the others alone.",
       "If the summary claims open Errand or other transient work not listed here, stop for direction: durable state and"
         + " the summary disagree.",
     ]);
