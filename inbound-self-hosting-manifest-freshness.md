@@ -18,13 +18,12 @@
 - _Scope:_ repo development-time validation and tests/scripts only; do not ship the guard to adopters.
 
 ### `[ ]` **Decide whether the self-host manifest's stored hashes earn their upkeep, and automate whichever survives**
-- _Shapes:_ `§ Scope's open fork (a reconcile command versus content equality as the authority), with fresh evidence for`
+
+- _Shapes:_ `§ Scope's open fork (a reconcile command versus content equality as the authority), with fresh evidence for its second arm.`
 - _Created:_ `2026-10-24`
 - _Id:_ `b60090a4`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-24).
-
-  its second arm.
 
 - _Observation:_ 92 of the 148 entries in `.arc/system/.internal/manifest.json` carry a `pristine_hash` that no longer
   matches package source (66 Framework, 26 Configurable), and 11 entries name files package source no longer has. Only
