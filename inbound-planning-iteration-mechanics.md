@@ -242,13 +242,12 @@
 - _Captured during:_ `inbound-routing-method` draft close, 2026-10-07.
 
 ### `[ ]` **Make the draft-close routing gate the routing method's cascade-door caller**
-- _Shapes:_ `the draft-close routing gate its inbound entry "Place coordination routing at draft close, not at task`
+
+- _Shapes:_ `the draft-close routing gate its inbound entry "Place coordination routing at draft close, not at task generation" would place.`
 - _Created:_ `2026-10-09`
 - _Id:_ `81a2af82`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-09).
-
-  generation" would place.
 
 - _Observation:_ the routing method's cascade door (`spec-inbound-routing-method.md` D6, D9) names that gate as its
   caller. A cascade item routes only when it names the decision it shapes in the affected work unit, never re-opening
@@ -391,15 +390,12 @@
 - _Captured during:_ Errand `timing-when-raised`, 2026-10-17.
 
 ### `[ ]` **Keep a task-list disposition line for every success criterion a review fix adds**
-- _Shapes:_ `how the task list's Success Criteria relate to the spec's — the held entries "Codify planning closeout and`
+
+- _Shapes:_ `` how the task list's Success Criteria relate to the spec's — the held entries "Codify planning closeout and keep task lists implementation-only" and "Make success-criteria marking express the assertions being verified". `verification-falsification-contract` owns the check arm, which its Direction leaves to this work unit's authoring shape. ``
 - _Created:_ `2026-10-30`
 - _Id:_ `fff5308c`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-30).
-
-  keep task lists implementation-only" and "Make success-criteria marking express the assertions being
-  verified". `verification-falsification-contract` owns the check arm, which its Direction leaves to this work
-  unit's authoring shape.
 
 - _Observation:_ in `storage-ref-backend`, review-fix commits amended the spec forward with new success criteria,
   for example A38 in `30d0ca6aa` and A60 in `7bf19fe31`. The task list's Success Criteria gained lines for some of
