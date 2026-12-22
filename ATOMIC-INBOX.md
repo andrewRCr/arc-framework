@@ -2483,3 +2483,17 @@
 - _Files:_ `packages/arc-framework/src/cli.ts`, `packages/arc-framework/src/handlers/base.ts`
 - _Captured during:_ `review-evaluator-isolation`, updating the checkout for `naming-conventions`' landing,
   2026-12-11.
+
+### `[ ]` **Let an unrelated configuration warning stop only the operation that reads that setting**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `15d887c7`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ checked on `main` at `2e79aaaa37` (2026-12-14, host-strictness audit): `handlers/review.ts`
+  (`readBaseRef`, and the merge-strategy read) and `delivery-execution.ts` throw on any configuration warning, so an
+  invalid session-pull preference can stop base-ref and merge-method resolution.
+- _Approach:_ the Owner (2026-12-14, 11:44 am CT): refuse an unreadable or invalid setting the operation uses; report
+  other warnings and leave them to their owning operation.
