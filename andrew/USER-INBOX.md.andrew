@@ -1241,25 +1241,6 @@
 
 - _Captured during:_ `projection-team-scale`'s pre-publication review, after three fix checks of one narrow case.
 
-### `[ ]` **Let a local review attest a reviewer's suggestion without recording it as a minor finding**
-
-- _Observation:_ `arc review local attest` accepts `critical`, `major` or `minor` only. In `projection-team-scale`'s
-  complete pass 33 the aggregate evaluator returned ten findings graded "suggestion", which had to be attested as
-  `minor` with `nit: true`. The lane's counts then read 19 minor where the evaluators reported 9 minor and 10
-  suggestions, and each suggestion entered the findings round as a finding to dispose.
-
-- _Approach:_ either the evaluator brief and report schema name only the three severities with the `nit` flag for
-  polish, so a reviewer never returns a fourth grade, or attest accepts a suggestion grade and the reducer counts it
-  apart. The first is the smaller change.
-
-- _Captured during:_ `projection-team-scale` pre-publication review, complete pass 33, 2026-11-24.
-
-- _Hold:_ `true`
-- _Created:_ `2026-12-02`
-- _Id:_ `714fd67c`
-- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
-  the held pool (Owner, 2026-12-02).
-
 ### `[ ]` **Reproduce, then fix, a held file's resolution token outliving the drawing that showed the other side**
 
 - _Observation:_ a non-Markdown file held as a `bases-disagree` clash is drawn with both sides and given a resolution
