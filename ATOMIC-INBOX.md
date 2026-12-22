@@ -2986,3 +2986,22 @@
   `lint:adr:status`, so each run concludes `failure` whatever its portability result.
 - _Approach:_ Skip the Linux jobs when `portability_files` is set, as `portability_timing_only` already narrows the run.
 - _Captured during:_ `ci-cross-platform-hardening` Phase 5 deferred-review batch (friction, captured unattended).
+
+### `[ ]` **Run the hosted Windows tests under PowerShell, so read denials hold for them**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `2f230409`
+
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
+
+- _Observation:_ The whole-suite shards (`.github/actions/full-portability-shard`, "Run full test shard") and the
+  named-file step of `ci.yml` start the tests under `shell: bash`. On the hosted runner Node started that way has the
+  backup privilege enabled and reads past an `icacls` read denial; started from a `pwsh` step it is refused (probe run
+  `50358607833`). Every test that makes a path unreadable through `denyRead` (`__tests__/helpers/deny-read.ts`) is
+  therefore skipped there with that reason, and ARC's unreadable-record handling runs on Windows only on a machine that
+  enforces the denial. The targeted pair's sharded step already runs under the default `pwsh`, so the two also differ in
+  every other way a shell can.
+- _Approach:_ Start the tests from `pwsh` in both places. It changes `PATH` and the shell-set variables for every hosted
+  Windows test, and the known-failures list was measured under bash, so compare a whole-suite dispatch before and after
+  and settle what moves. The skips end on their own once the denial holds.
+- _Captured during:_ `ci-cross-platform-hardening` Task 5.5 (Owner-approved, 2026-12-18, 12:27 pm CT).
