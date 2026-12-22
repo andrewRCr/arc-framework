@@ -76,6 +76,7 @@ describe("activation report merge", () => {
     expect(push).toBeGreaterThan(-1);
     expect(pushStep.slice(0, push)).toMatch(/\b(?:complete|run)\b[^.]*\bmerge\b/iu);
     expect(pushStep.slice(push)).toMatch(/\b(?:after|once)\b[^.]*\bpush\b[^.]*\bsucceeds\b[^.]*\bdeletion\b/iu);
+    expect(pushStep.slice(push), "the person runs the deletion").toMatch(/\bgive the Owner\b[^.]*\bdeletion to run\b/u);
     expect(pushStep).toMatch(/stale[\s\S]*git fetch[\s\S]*git (?:--no-replace-objects )?merge[\s\S]*routed push[\s\S]*retry the deletion[^.]*lease/iu);
   });
 
@@ -122,7 +123,7 @@ it("keeps original-graph merge and deletion advice when replacement refs fake co
   expect(replaced.report).toContain(`${remote}: first git merge --ff --no-edit ${remote}; then arc task close <ids> --commit ${remote}`);
   expect(replaced.remoteDelete).toEqual({
     branch: "feat/demo", tip: remote,
-    text: `After git merge --ff --no-edit ${remote}, and once fix/demo is pushed, git push --force-with-lease=refs/heads/feat/demo:${remote} origin --delete feat/demo`,
+    text: `After git merge --ff --no-edit ${remote}, and once fix/demo is pushed, the Owner decides whether to delete the old origin branch: git push --force-with-lease=refs/heads/feat/demo:${remote} origin --delete feat/demo`,
   });
   await exec("git", ["replace", "-d", local]);
   const original = await planActivationBranch(input);
