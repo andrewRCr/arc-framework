@@ -659,7 +659,7 @@ The model is settled in this draft and then delivered in four parts, each its ow
 - `comprehension-preservation` coordinates with `unit-scoped-review` (its orientation layer rides that member's
   batch artifacts); the edge moves to whichever member absorbs the deviation ledger.
 - Outside the cohort, drafts, metas, and registers name the absorbed or re-scoped members:
-  `comprehension-preservation`, `planning-lane-relief`, `execution-delegation-doctrine`, `review-activity-contracts`,
+  `comprehension-preservation`, `execution-delegation-doctrine`, `review-activity-contracts`,
   `instruction-optimization`, `documentation-surface-routing`, `customization-arch-realign`, and
   `cohort-state-storage`'s register. The routing change repoints them.
 - The cohort document's Purpose, Coordination, and Closeout re-cut once the model settles.
