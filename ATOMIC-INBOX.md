@@ -2909,3 +2909,23 @@
 - _Approach:_ Leave the notices out of the incomplete summary that status renders, or drop the separate warnings for a
   pull whose summary already carries them; either changes the success path's output and its tests.
 - _Captured during:_ `store-cross-call-sharing` Task 6.R6, approved for capture 2026-12-17.
+
+### `[ ]` **Match failure texts that differ only in a random temp-directory name in `portability:verdict`**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `f68abfaf`
+
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
+
+- _Observation:_ `portability:verdict` compares a failing case's failure texts with `main`'s nightly by exact string
+  (`candidate` in `src/lib/portability-verdict/verdicts.ts`), after `messageBeforeStack` normalizes only the runner's
+  checkout root. A message carrying a random temp-directory name never matches. On dispatch `50142161681` (Windows,
+  after the one rerun) it reported all 13 failing `local-vitest-related.test.ts` cases unattributed with "The failure
+  texts differ", against nightly `50019012247`, which fails them the same way. Both runs hold
+  `EBUSY: resource busy or locked, rmdir '...\Temp\arc-native-build-<random>'` and `STACK_TRACE_ERROR`. The only
+  differences are the random suffix and the dispatch's second EBUSY line, which comes from its rerun's other temp
+  directory. So any case whose error names a temp directory is left for a hand comparison.
+- _Approach:_ Replace the random part of temp-directory names (such as `mkdtemp` suffixes under the runner's temp
+  root) with a placeholder in `messageBeforeStack`, so `failureTexts`' de-duplication folds the reruns' lines together.
+  Test with these two runs' texts.
+- _Captured during:_ `test-suite-contention-hardening` Phase 3, reading Phase 2's platform dispatch
