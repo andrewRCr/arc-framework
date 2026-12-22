@@ -128,8 +128,10 @@ since the host would refuse the merge that approval is for.
 **A required check may be waiting for the draft lock.** With `merge.lock: draft`, ARC keeps the pull request a draft
 until the ask, so a required check that runs only on a ready pull request never starts, and the checkpoint waits for it.
 Where such a check has no run after the second read, everything else is satisfied and the pull request is locked, ARC
-stops, names the check and gives `arc merge lock release` as the way on. The host still requires the check, so lifting
-the lock early lets nothing land.
+stops, names the check and offers to lift the lock early with `arc merge lock release`, which the approver decides. The
+host still requires the check, so lifting the lock early lets nothing land. `strategy-integration.md` releases the lock
+only at the final interlock, and that sentence gains this case. For an Errand, `run-errand.md` already has the release
+as its own redirect.
 
 **A required review the host is still waiting for holds the ask.** Today ARC reads it (`createGhHostReviewPort`,
 `approval-required`), names it beside the ask and asks anyway. No merge command checks it, so an approval given then is
@@ -204,10 +206,11 @@ again though nobody changed anything.
 
 **The checkpoint at the new head decides the carry.** After a base merge a design unit already runs `arc integrate
 checkpoint` again. Given the handle of the checkpoint the person approved, it proves the carry and compares what was
-approved. Where both hold it returns ready to merge, with a new handle for this head; otherwise it asks, as now.
-Everything the checkpoint does at any head happens here too: a fresh settlement plan, the local merge gate, review
-coverage and the checks. The merge command then takes the new handle as it takes any other, so its settlement, its
-pinned merge and its recovery after a lost reply need no change.
+approved. Where both hold it returns ready to merge, with a new handle for this head that names the approved one, so a
+later base merge is proven from there too; otherwise it asks, as now. Everything the checkpoint does at any head happens
+here too: a fresh settlement plan, the local merge gate, review coverage and the checks. The merge command then takes
+the new handle as it takes any other, so its settlement, its pinned merge and its recovery after a lost reply need no
+change.
 
 An Errand has no checkpoint. Its merge request for the new head names the head the person approved, and `arc errand
 merge` runs the same proof and comparison before it merges. The rest of its route at a new head stays as it is.
@@ -226,8 +229,8 @@ The approval carries only when all of these hold:
   same. The head, the base and what is computed from them differ by design.
 - **The combined head was tested.** Every required hosted check passed on it, and at least one hosted check ran and
   passed; a skipped or neutral one does not count. A design unit's checkpoint also runs the local merge gate there. An
-  Errand's `arc check new-head` runs as today and leaves no record, so its hosted check is the guard. Where no hosted
-  check ran, ARC asks again.
+  Errand's `arc check new-head` runs as today, but `arc errand merge` does not read its result, so there the hosted
+  check is the guard. Where no hosted check ran, ARC asks again.
 - **Review still covers it,** by right-sizing's comparison, or the read that comparison orders leaves nothing to decide.
 
 Anything else asks again: a conflict, one ARC resolves by regenerating a file included; a hand edit inside the merge;
