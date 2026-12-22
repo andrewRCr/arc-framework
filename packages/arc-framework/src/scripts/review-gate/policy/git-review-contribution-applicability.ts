@@ -63,6 +63,15 @@ export interface GitReviewContributionApplicabilityInput {
   readonly reviewCopyPath?: string;
 }
 
+/** whether a head carries no copy of the spec for review */
+export async function headLacksReviewCopy(exec: RawGitExec, head: string, reviewCopyPath: string): Promise<boolean> {
+  const { stdout } = await exec(
+    ["ls-tree", "--full-tree", "--name-only", head, "--", reviewCopyPath],
+    { objectAccess: "local-only" },
+  );
+  return stdout.length === 0;
+}
+
 /**
  * whether the head differs from the reviewed contribution only by the removal of the spec's review copy.
  *
@@ -75,11 +84,7 @@ async function removesOnlyReviewCopy(
   const { reviewCopyPath } = input;
   if (reviewCopyPath === undefined || proof.status === "accepted" || proof.reason !== "contribution-diverged"
     || proof.paths.length !== 1 || proof.paths[0] !== reviewCopyPath) return false;
-  const { stdout } = await input.exec(
-    ["ls-tree", "--full-tree", "--name-only", input.selector.currentHead, "--", reviewCopyPath],
-    { objectAccess: "local-only" },
-  );
-  return stdout.length === 0;
+  return headLacksReviewCopy(input.exec, input.selector.currentHead, reviewCopyPath);
 }
 
 /** Derive exact D4 facts while detecting movement before and after the read. */

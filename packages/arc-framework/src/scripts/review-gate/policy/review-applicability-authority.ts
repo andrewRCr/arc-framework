@@ -57,7 +57,7 @@ export type MechanicallyCarriedReviewApplicabilitySelection =
     readonly selectedProjection: DecisionProjection;
     readonly mechanicalProjection: ApplicableProjection;
     readonly ownRecordPath?: undefined;
-    /** the spec's review copy, which the segment may have removed from under the selected residual */
+    /** the spec's review copy, once the segment has removed it from under the selected residual */
     readonly reviewCopyPath?: string;
   }
   | {

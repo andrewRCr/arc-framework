@@ -14,7 +14,7 @@ import {
   type EarlierReviewAttemptCandidate,
   type EarlierReviewAttemptQuery,
 } from "./earlier-review-attempts.js";
-import { projectGitReviewContributionApplicability } from
+import { headLacksReviewCopy, projectGitReviewContributionApplicability } from
   "./git-review-contribution-applicability.js";
 import {
   gitCandidateRecordAtHead,
@@ -273,7 +273,7 @@ export async function projectEarlierReviewApplicability(
           selections,
           projectSelector,
           ownRecord,
-          reviewCopyPath,
+          reviewCopy: { path: reviewCopyPath, removed: () => headLacksReviewCopy(input.exec, query.currentHead, reviewCopyPath) },
         });
     const authority = projection === undefined
       ? null

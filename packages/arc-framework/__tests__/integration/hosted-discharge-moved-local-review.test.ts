@@ -142,24 +142,54 @@ it.each(["sensitive", "routine"] as const)(
       applicability: { state: "decision-required", paths: [reviewCopy, "example.ts"] } });
   }, 40_000);
 
+const accepting = (candidate: CandidateManagedRecordV1,
+  applicability: Awaited<ReturnType<Awaited<ReturnType<typeof hostedFirstUnit>>["discharge"]>>["applicability"]): CandidateManagedRecordV1 => {
+  if (applicability?.state !== "decision-required") throw new Error("Expected a change that needs a decision");
+  return { ...candidate, transitions: [{
+    transitionKind: "review-applicability-selection", schemaVersion: 1, semanticsVersion: "candidate-attestation/v1",
+    candidateId: candidate.attestation.candidateId, selector: applicability.selector,
+    projectionDigest: applicability.projectionDigest, residualDigest: applicability.residualDigest,
+    selectedBy: "andrew", selectedAt: "2026-10-30T15:05:00Z", choice: "covered" }] };
+};
+
 it("keeps a change already accepted as covered accepted after the review copy is removed", async () => {
   const { candidate, cleanLocalPass, commit, discharge, removeReviewCopy } = await hostedFirstUnit("sensitive");
   await cleanLocalPass();
   await commit("example.ts", "export const value = 2;\n");
   const { applicability } = await discharge();
-  if (applicability?.state !== "decision-required") throw new Error("Expected the changed file to need a decision");
-  expect(applicability.paths).toEqual(["example.ts"]);
-  const accepted: CandidateManagedRecordV1 = { ...candidate, transitions: [{
-    transitionKind: "review-applicability-selection", schemaVersion: 1, semanticsVersion: "candidate-attestation/v1",
-    candidateId: candidate.attestation.candidateId, selector: applicability.selector,
-    projectionDigest: applicability.projectionDigest, residualDigest: applicability.residualDigest,
-    selectedBy: "andrew", selectedAt: "2026-10-30T15:05:00Z", choice: "covered" }] };
+  expect(applicability).toMatchObject({ paths: ["example.ts"] });
+  const accepted = accepting(candidate, applicability);
   expect(await discharge(accepted)).toMatchObject({ discharged: true, nextSource: null });
 
   await removeReviewCopy();
   expect(await discharge(accepted)).toMatchObject({ discharged: true, nextSource: null });
   await commit("other.ts", "export const other = 1;\n");
   expect(await discharge(accepted)).toMatchObject({ discharged: false, applicabilityAuthority: "decision-required" });
+}, 40_000);
+
+it("asks again when base changes a review copy that still exists under an accepted conflict", async () => {
+  const { branch, candidate, cleanLocalPass, commit, discharge, git, removeReviewCopy } = await hostedFirstUnit("sensitive");
+  await cleanLocalPass();
+  const commitOnBase = async (path: string, content: string) => {
+    await git("switch", "main");
+    await git("update-ref", "refs/remotes/origin/main", await commit(path, content));
+    await git("switch", branch);
+  };
+  await commitOnBase(reviewCopy, "# Spec: Example\n");
+  await commitOnBase("example.ts", "export const value = 5;\n");
+  await git("merge", "--no-ff", "--no-edit", "-X", "ours", "main");
+  const { applicability } = await discharge();
+  expect(applicability).toMatchObject({ verdict: "interaction", paths: ["example.ts"] });
+  const accepted = accepting(candidate, applicability);
+  expect(await discharge(accepted)).toMatchObject({ discharged: true, nextSource: null });
+
+  await commitOnBase(reviewCopy, "# Spec: Example\n\nChanged on base.\n");
+  await git("merge", "--no-ff", "--no-edit", "main");
+  expect(await discharge(accepted)).toMatchObject({ discharged: false, applicabilityAuthority: "decision-required",
+    applicability: { paths: [reviewCopy, "example.ts"] } });
+
+  await removeReviewCopy();
+  expect(await discharge(accepted)).toMatchObject({ discharged: true, nextSource: null });
 }, 40_000);
 
 it("keeps the plan discharged by a local review that followed a hosted one after the review copy is removed", async () => {
