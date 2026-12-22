@@ -444,7 +444,8 @@ with its vocabulary, the pool's labels and views, and queue and claim behavior.
 | `dbb04a6f`                         | Dismissed | The promotion ban is lifted                                                  |
 | `06f30711`                         | Dismissed | That unit is folded into this one                                            |
 
-Four more are Errands and stay on the inbound list until they move: `ed9be05e`, `706437a4`, `6948e252` and `1fe44ee2`.
+Four more moved to the project inbox as Errands: `ed9be05e`, `706437a4`, `6948e252` and `1fe44ee2`.
+
 `inbox-publication-concurrency`'s draft (`060195f5`) also asked whether removal by title for Errands opened before
 entry IDs (`legacyOriginCandidates`), and removal by ID where state is kept in checkout files, still matter: check
 whether both end with `cutover-in-repo-removal`.
