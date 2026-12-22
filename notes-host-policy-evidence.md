@@ -66,6 +66,9 @@ From GitHub's published REST description and GraphQL introspection.
   its app and whether it is required. It cost one rate-limit point, on pull requests with 30 and 33 checks.
 - A draft pull request with its required check green reports `CLEAN`, and one whose required check has not been created
   reports `BLOCKED`.
+- The full set the design reads was probed in one query on `cli/cli` #15427, 2026-12-22, by an account with no rights
+  there: it adds the review verdict, open threads and `viewerCanMergeAsAdmin`, and still cost one point. That pull
+  request read `BLOCKED` with `REVIEW_REQUIRED`.
 
 **This repository's `main`:** one ruleset, no classic protection. It requires `ci-ok` from integration 15368, does not
 require a current base, allows only merge commits, and requires review threads to be resolved.
