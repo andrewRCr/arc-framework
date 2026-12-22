@@ -9,10 +9,11 @@
 - **Readiness:** maturing. Every direction is settled but one, which waits on right-sizing.
 - **Resolved:** the unit stays whole and builds after `review-orchestration-right-sizing` lands in the merge commands. A
   merge approval carries through clean base merges by default, on hosts that require a current base too, for at most
-  three rounds. One host read serves each observation. The reconcile gate on base history goes. An unexplained `BLOCKED`
-  stops before the ask.
-- **Open:** the way out for a pull request whose checks will never run, which waits on right-sizing's answer.
-- **Next:** the inbound dispositions, the ADR and the readiness check.
+  three rounds. One host read serves each observation. An unexplained `BLOCKED` stops before the ask. The reconcile gate
+  on base history goes, ahead of this unit, as its own Errand.
+- **Open:** the way out for a pull request whose checks will never run, which waits on right-sizing's answer; and the
+  order in which three units edit the Review-Increment Invariant, which `autonomy-levels` has to agree.
+- **Next:** the inbound dispositions and the readiness check.
 - **Evidence:** `notes-host-policy-evidence.md` holds the probes and the source readings behind this draft.
 
 ## Problem / Motivation
@@ -46,7 +47,7 @@ Read at `main` `a072d7b51f` and at right-sizing's branch `34976d2f24`.
 | Reconcile ignores the native merge state                           | open, though `createGhChangeRequestMergeObservationPort` now reads strict currency and stale test merges | unchanged                                                                 | the native state as backstop                          |
 | A failing optional check ends the wait                             | open: `awaitRequiredChecks`                                                                              | gone for an ordinary pull request                                         | nothing, once that lands                              |
 | A failed required check voids the approval, even if a rerun passes | open: `checks-failed` in `mergeIntegration` and `mergeErrand`                                            | unchanged                                                                 | all of it                                             |
-| A reconcile is refused past 256 base landings                      | open: `DEFAULT_BASE_DRIFT_SCAN_LIMIT`                                                                    | unchanged                                                                 | remove the gate                                       |
+| A reconcile is refused past 256 base landings                      | open: `DEFAULT_BASE_DRIFT_SCAN_LIMIT`                                                                    | unchanged, and `manualBaseReconcile` adds a use of the gate               | nothing, once project inbox entry `26d7facd` lands    |
 | A base move while a refusal is classified voids the approval       | open                                                                                                     | done: both commands observe again                                         | nothing, once that lands                              |
 | A clean base merge voids the approval                              | open                                                                                                     | declared a non-goal for want of a proof                                   | all of it                                             |
 
@@ -108,15 +109,18 @@ as `coalesceCheckRows` has it now.
 
 ### A reconcile no longer needs the base's history explained
 
+This change ships ahead of this unit as its own Errand (project inbox `26d7facd`), so nothing here builds it. This unit
+records the reason in ADR-054.
+
 `composeCheckpointMovementPlan` refuses a reconcile unless every base commit since the fork is accounted for
-(`integrationEvidenceComplete`). The 256-landing limit is the smaller half of this. A squashed, rebased or directly
-pushed base commit counts as unexplained unless it belongs to an archived design unit, so on a project that lands that
-way an overlapping base move, or a host that requires a current base, ends in `unsafe-reconcile`.
+(`integrationEvidenceComplete`). A squashed, rebased or directly pushed base commit counts as unexplained unless it
+belongs to an archived design unit, and so does any history past 256 landings. An overlapping base move, or a host that
+requires a current base, then ends in `unsafe-reconcile`. Errands land as direct commits under `branch.protection:
+partial`, the default, so a new project meets this in ordinary use, which is why it does not wait for this unit.
 
 That evidence only feeds the drift report's list of what landed (`composeBaseDriftRegister`). The gate dates from before
 ARC tested the merge itself: `observeGitMergeFeasibility` now does that, beside exact coordinates and a merge pinned to
-the expected base and head. So the gate goes, `strategy-integration.md` stops naming incomplete evidence as a stop, and
-the report says where its list is incomplete.
+the expected base and head.
 
 ### Approval carry across a clean base merge
 
@@ -155,6 +159,11 @@ one was in an integration test, which only hosted CI runs.
 head that does not yet exist". The amendment is a forward change for approval, in both copies, along with
 `strategy-integration.md`, `run-errand.md` and `integrate-design-unit.md`, which each send a new head back for approval.
 
+Two other units edit that section. Right-sizing changes how a hand-resolved merge is read, and lands first.
+`autonomy-levels` plans to replace the section with a successor. Proposed: this unit amends the text as right-sizing
+leaves it, and the successor carries both changes over; if the successor lands first, this unit amends that text
+instead.
+
 - **It is the default.** The ask states the scope, and the approver can limit it to this head.
 - **It applies where the host requires a current base too.** This replaces that stop in the inbound entry `0fdbe3aa`.
   The proof is the same, the host itself makes the required checks run on the combined head, and that host makes a new
@@ -185,11 +194,13 @@ a case most asks never meet.
   dropped before landing, it returns here.
 - **Not here:** stack members and delivery landings, which keep their own path until `delivery-rebuild-continuity`.
 - **Not here:** driving a merge queue, or evaluating the rules ARC only names.
+- **Not here:** removing the reconcile gate on base history, which project inbox entry `26d7facd` carries. If it has not
+  landed when this unit builds, it returns here.
 - **Limit:** no host read can say whether an optional check will ever appear. The design states what was found and
   leaves the host's own rules to hold the merge.
 - **Limit:** the carry covers a base merge. `history-policy` plans to let a pushed branch be rewritten onto its base by
-  default, and a rewritten head is not a merge commit, so it asks again. The second half of the proof, an identical tree
-  from a clean redo, would apply there too; widening the first half is that unit's to settle with this one.
+  default, and a rewritten head is not a merge commit, so it asks again. That unit holds the question as inbound entry
+  `92bb23b7`.
 - **Build order:** after `review-orchestration-right-sizing` lands in `merge.ts`, `errand-merge.ts` and
   `checks-await.ts`.
 
@@ -197,7 +208,6 @@ a case most asks never meet.
 
 - A method the branch refuses is reported before the ask, for a ruleset and for classic linear history, by a reader
   without administrator access.
-- An overlapping base move reconciles on a project whose base holds squashed commits.
 - After a clean base merge, the approved request merges with no second ask, and its result names the base commits it
   took in. An edited merge, a conflict and a head with no hosted check each ask again.
 - A required check that fails and then passes on one head needs no second approval.
@@ -206,27 +216,26 @@ a case most asks never meet.
 ## Cost
 
 Nothing here runs at session start, or in `arc status`, `agenda`, `locus`, `inbox`, `save`, `sync` or a projection
-refresh. The host reads grow with one pull request's checks, a page per hundred. Dropping the reconcile gate removes a
-dependency on a scan of base history and adds none.
+refresh. The host reads grow with one pull request's checks, a page per hundred.
 
 ## ADR Dispositions
 
 | Decision                                                                   | Disposition                                                                          |
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| What an approval binds, and its carry through a clean base merge           | a new ADR, number requested                                                          |
-| Which host facts decide a landing, with the native merge state as backstop | the same new ADR                                                                     |
-| Removing the reconcile gate on base history                                | the same new ADR, as a consequence                                                   |
+| What an approval binds, and its carry through a clean base merge           | ADR-054                                                                              |
+| Which host facts decide a landing, with the native merge state as backstop | ADR-054                                                                              |
+| Removing the reconcile gate on base history                                | ADR-054, for the reason; the change ships as `26d7facd`                              |
 | The merge method follows the branch's rules                                | `none`: obvious from code, a fuller read behind the check `resolveMergeMethod` makes |
 
 ## Inbound Dispositions (proposed)
 
-| Entry      | Outcome                                                                    | Where it lands                                           |
-| ---------- | -------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `1d2e3836` | fold, less attempt ordering for Actions checks, which right-sizing does    | Which provider a required check must come from           |
-| `2a344c2b` | dismiss: `0fdbe3aa` replaces its approach and keeps its observation        | —                                                        |
-| `0fdbe3aa` | fold, with its stop for a host that requires a current base replaced       | Approval carry across a clean base merge                 |
-| `fcf559e4` | fold, less the base-move and optional-check cases, which right-sizing does | An approval binds what it depends on; the reconcile gate |
-| `83afd2f1` | fold                                                                       | Scope Boundary                                           |
-| `2157bbb6` | fold                                                                       | Scope Boundary, build order                              |
+| Entry      | Outcome                                                                                                                            | Where it lands                                 |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `1d2e3836` | fold, less attempt ordering for Actions checks, which right-sizing does                                                            | Which provider a required check must come from |
+| `2a344c2b` | dismiss: `0fdbe3aa` replaces its approach and keeps its observation                                                                | —                                              |
+| `0fdbe3aa` | fold, with its stop for a host that requires a current base replaced                                                               | Approval carry across a clean base merge       |
+| `fcf559e4` | split: fold the approval cases; the reconcile limit is Errand `26d7facd`; right-sizing does the base-move and optional-check cases | An approval binds what it depends on           |
+| `83afd2f1` | fold                                                                                                                               | Scope Boundary                                 |
+| `2157bbb6` | fold                                                                                                                               | Scope Boundary, build order                    |
 
 ---
