@@ -9,6 +9,7 @@ import { readConfirmedLocalResults } from "../../../lib/store/kinds/review/launc
 import { readLatestReviewStartingPoint } from "../../../lib/store/kinds/review/launch/starting-point.js";
 import { readConfigSettings } from "../../../lib/config/status-reader.js";
 import { compareReviewToHead } from "../../../lib/git/review-comparison.js";
+import { orderedReviewDifference } from "../../../lib/git/review-read-input.js";
 import { workUnitPathTreatmentContext } from "../../../lib/base-drift/current-adapters.js";
 import { readAncestry } from "../../../lib/work-unit/git-decomposition-object-readers.js";
 import { readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
@@ -115,12 +116,16 @@ async function criteriaFixBlockers(input: ClosureInput, launches: readonly Revie
   return blockers.flat();
 }
 
-async function fixedHeadWasRead({ cwd, exec }: ClosureInput, fixed: string, readHeads: ReadonlySet<string>): Promise<boolean> {
+async function fixedHeadWasRead(input: ClosureInput, fixed: string, readHeads: ReadonlySet<string>): Promise<boolean> {
   if (readHeads.has(fixed)) return true;
   for (const head of readHeads) {
-    if (await readAncestry((command, args, options) => exec(command, args, { ...options, cwd }), fixed, head) === "ancestor") return true;
+    if (await descendsFromFix(input, fixed, head)) return true;
   }
   return false;
+}
+
+async function descendsFromFix({ cwd, exec }: ClosureInput, fixed: string, read: string): Promise<boolean> {
+  return await readAncestry((command, args, options) => exec(command, args, { ...options, cwd }), fixed, read) === "ancestor";
 }
 
 function criteriaFixRemedies(look: { launchId: string; headSha: string; pass: number }, unperformed: string[],
@@ -229,8 +234,8 @@ function additionalPassBlocker(value: ReviewDecision, code: CodeClosure, headSha
 async function readPerformedFixClosure(input: ClosureInput, code: CodeClosure, routes: Omit<ReviewClosure, "retired">,
   outcomes: ReviewOutcomePort, headSha: string, singleton: boolean): Promise<Omit<ReviewClosure, "retired">> {
   if (code.fixes.length === 0) return { blockers: [] };
-  if (input.ownerAccepted === true) return acceptedCodeFixReads(input, code);
-  const unread = code.fixes.filter(fix => !code.concluded.some(({ outcome }) => isCompletedFixRead(fix, outcome)));
+  const unread = await readUnreadCodeFixes(input, code);
+  if (input.ownerAccepted === true) return acceptedCodeFixReads(input, unread);
   if (unread.length === 0) return { blockers: [] };
   const { settings } = await readConfigSettings(input.cwd);
   const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
@@ -246,21 +251,41 @@ async function readPerformedFixClosure(input: ClosureInput, code: CodeClosure, r
   return { blockers: next === null ? [] : unread.map(({ fact }) => ({ ...fact, ...next, kind: "code-fix-read-owed" })) };
 }
 
-function acceptedCodeFixReads(input: ClosureInput, code: CodeClosure): Omit<ReviewClosure, "retired"> {
+function acceptedCodeFixReads(input: ClosureInput, unread: readonly CodeFix[]): Omit<ReviewClosure, "retired"> {
   const stop = input.stopComparison?.stop.value.choice;
-  const skippedCodeFixReads = code.fixes.filter(fix =>
-    stopNamesCodeFixSet(stop, "fixes", fix.fact.dispositionSetId, fix.findings)
-    && !code.concluded.some(({ outcome }) => isCompletedFixRead(fix, outcome)))
+  const skippedCodeFixReads = unread.filter(fix =>
+    stopNamesCodeFixSet(stop, "fixes", fix.fact.dispositionSetId, fix.findings))
     .map(({ fact }) => ({ ...fact, reason: "owner-accepted" as const }));
   return { blockers: [], ...(skippedCodeFixReads.length === 0 ? {} : { skippedCodeFixReads }) };
 }
-function isCompletedFixRead(fix: CodeFix, outcome: ReviewOutcome): boolean {
+
+async function readUnreadCodeFixes(input: ClosureInput, code: CodeClosure): Promise<CodeFix[]> {
+  const unread: CodeFix[] = [];
+  for (const fix of code.fixes) {
+    const reads = code.concluded.filter(({ outcome }) => namesApprovedRepairs(fix, outcome));
+    if (!await hasCompletedFixRead(input, fix, reads)) unread.push(fix);
+  }
+  return unread;
+}
+
+function namesApprovedRepairs(fix: CodeFix, outcome: ReviewOutcome): boolean {
   const scope = outcome.correctionScope;
   return outcome.local !== undefined && outcome.effectiveCoverage === "incremental"
     && scope?.predecessorProducerId === fix.producerId && scope.predecessorHeadSha === fix.origin
-    && outcome.target.headSha === fix.fact.headSha
     && fix.findings.every(findingId => scope.requiredFindings.some(finding =>
       finding.producerId === fix.producerId && finding.findingId === findingId));
+}
+
+async function hasCompletedFixRead(input: ClosureInput, fix: CodeFix, reads: CodeClosure["concluded"]): Promise<boolean> {
+  if (reads.some(({ outcome }) => outcome.target.headSha === fix.fact.headSha)) return true;
+  for (const { launch, outcome } of reads) {
+    const read = launch.codeRead;
+    if (read?.kind !== "local" || read.orderedRead === null || read.orderedRead.startingPoint.headSha !== fix.origin) continue;
+    const [start, end] = orderedReviewDifference(read.orderedRead.input).commits;
+    // only a comparison starting at the fix's producer can credit the fix at a later head
+    if (start === fix.origin && end === outcome.target.headSha && await descendsFromFix(input, fix.fact.headSha, end)) return true;
+  }
+  return false;
 }
 
 async function codeFixReadRemedy(input: ClosureInput, standing: Awaited<ReturnType<typeof readLatestReviewStartingPoint>>,

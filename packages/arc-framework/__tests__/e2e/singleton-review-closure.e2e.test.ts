@@ -14,11 +14,12 @@ import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/loc
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
 import { localOutcome } from "../fixtures/review-outcome.js";
+import { withReviewReport } from "../fixtures/review-report-input.js";
 import { verificationTaskList } from "../fixtures/verification-task.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { localPrepareRequest } from "../helpers/review-protocol.js";
-import { additionalRead, approveScenarioFinding, approveScenarioFix, attestRead, installReviewScenarioHost, moveReviewBase,
+import { additionalRead, approveScenarioFinding, approveScenarioFindings, approveScenarioFix, attestRead, installReviewScenarioHost, moveReviewBase,
   prepareRead, readResult, revertAdoptedReview, stopReason, stopWithFix, watchCandidate, type OrderedInput } from "../helpers/review-closure-e2e.js";
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
@@ -114,6 +115,7 @@ async function singleton(options: { adopt?: boolean; seed?: boolean; incremental
     point: () => readLatestReviewStartingPoint({ cwd, exec, store, owner, repositoryId, outcomes: family.ports.outcomes }),
     outcome: (id: string) => family.ports.outcomes.read(id),
     launches: () => listReviewLaunches(store, owner), decisions: () => createReviewDecisionPort(store, owner).list(),
+    dispositions: () => family.ports.dispositions.list(),
   };
 }
 
@@ -333,6 +335,82 @@ it.each([
 }, adoptionTimeout);
 
 const retainedPath = "src/retained.ts";
+
+it.each(["after", "before"] as const)("credits a singleton fix when its first read is %s growth removal", async when => {
+  const f = await singleton({ adopt: false, seed: false, incremental: true });
+  const first = await prepareRead(f.review, { ...request(f), launch: await followUpLaunch(f) }, "complete");
+  await attestRead(f.review, first, "singleton-fix-finding", [
+    { findingId: "fix-default", severity: "minor", locus: `${retainedPath}:1`, evidenceUrlOrId: "singleton-fix-finding" },
+  ]);
+  const { request: approved, dispositions, response } = await approveScenarioFindings(f, first, "test-user", [
+    { findingId: "fix-default", verifiedSeverity: "minor", verificationRefs: [retainedPath], disposition: "fix" },
+  ]);
+  expect(response).toMatchObject({ state: "ready-to-fix" });
+  const growth = "src/extra.ts";
+  await writeFile(join(f.cwd, growth), "export const extra = true;\n");
+  await f.git("add", "--", growth);
+  const fixedHead = await applySingletonFix(f);
+  const checkResult = readResult(await f.cli(["check", "new-head", "--from", f.head, "--json"]), 0);
+  expect(readResult(await f.review(["respond"], withReviewReport({ ...approved, verifiedFix: { checkResult } })), 0))
+    .toMatchObject({ state: "singleton-advanced" });
+  const performed = await f.dispositions();
+  expect(performed).toMatchObject({ status: "complete", records: [{ value: {
+    dispositionSet: dispositions.dispositionSet, performance: { originatingHeadSha: f.head, producedHeadSha: fixedHead },
+  } }] });
+
+  const prepare = async () => prepareRead(f.review, { ...request(f), launch: await followUpLaunch(f) }, "incremental");
+  const readFix = async (head: string, expectedPaths: string[]) => {
+    const local = { ...request(f), launch: await followUpLaunch(f) };
+    const admitted = await f.review(["local", "prepare"], local);
+    expect(readResult(admitted, 0)).toMatchObject({ state: "ready", nextAction: "launch-review" });
+    const read = await prepareRead(f.review, local, "incremental", admitted);
+    expect(read.reviewerPayload).toMatchObject({
+      correctionScope: { predecessorProducerId: first.operationId,
+        requiredFindings: [{ producerId: first.operationId, findingId: "fix-default", locus: `${retainedPath}:1` }] },
+      readInput: { commits: [f.head, head], conflictedPaths: [] },
+    });
+    expect((await f.git("diff", "--name-only", ...read.reviewerPayload.readInput!.trees)).split("\n")).toEqual(expectedPaths);
+    await attestRead(f.review, read, "singleton-fix-read");
+    return read;
+  };
+  const early = when === "before" ? await readFix(fixedHead, [growth, retainedPath]) : undefined;
+  if (early !== undefined) {
+    expect(readResult(await readiness(f), 0)).toMatchObject({
+      locus: "publication-ready", closure: { blockers: [], creditedLook: { producerId: early.operationId, headSha: fixedHead } },
+    });
+  }
+  await f.git("rm", "--", growth);
+  await f.git("commit", "-m", "Remove the rejected growth");
+  const settledHead = await f.git("rev-parse", "HEAD");
+  const blocked = early === undefined ? readResult(await readiness(f), 0) : readResult(await replayReadiness(f), 1);
+  const differenceOwed = [{ kind: "code-read-owed", remedy: expect.stringContaining("arc review local prepare") }];
+  expect(blocked.closure.blockers).toMatchObject(early !== undefined ? differenceOwed : expect.arrayContaining([expect.objectContaining({
+    kind: "code-fix-read-owed", headSha: fixedHead, remedy: expect.stringContaining("arc review local prepare"),
+  })]));
+  let read = early;
+  let laterHead = settledHead;
+  if (read === undefined) {
+    read = await readFix(settledHead, [retainedPath]);
+    expect(readResult(await readiness(f), 0)).toMatchObject({
+      locus: "publication-ready", closure: { blockers: [], creditedLook: { producerId: read.operationId, headSha: settledHead } },
+    });
+    await writeFile(join(f.cwd, reviewedPath), "export const reviewed = false;\n");
+    await f.git("commit", "-am", "Update the separate contribution");
+    laterHead = await f.git("rev-parse", "HEAD");
+    expect(readResult(await replayReadiness(f), 1)).toMatchObject({
+      error: { code: "review-closure-open" }, closure: { blockers: differenceOwed },
+    });
+  }
+  const later = await prepare();
+  expect(later.reviewerPayload).toMatchObject({ readInput: { commits: [read.target.headSha, laterHead] },
+    correctionScope: { predecessorProducerId: read.operationId, requiredFindings: [] } });
+  expect(await f.git("diff", "--name-only", ...later.reviewerPayload.readInput!.trees)).toBe(early ? growth : reviewedPath);
+  await attestRead(f.review, later, "singleton-later-difference");
+  expect(readResult(await readiness(f), 0)).toMatchObject({
+    locus: "publication-ready", closure: { blockers: [], creditedLook: { producerId: later.operationId, headSha: laterHead } },
+  });
+  expect(await f.dispositions()).toEqual(performed);
+}, testTimeout);
 
 async function approvedSingletonFix(f: Fixture) {
   const look = await prepareRead(f.review, { ...request(f), launch: await followUpLaunch(f) }, "complete");

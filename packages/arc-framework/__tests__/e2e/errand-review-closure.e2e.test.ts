@@ -1,5 +1,5 @@
 /** exercise review closure at the full Errand's push ask, merge ask and merge */
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
@@ -7,12 +7,15 @@ import { listReviewLaunches } from "../../src/lib/store/kinds/review/launch/acce
 import { writeMetaDesign, writeMetaTaskList } from "../../src/lib/store/kinds/meta/bullet-writers.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { readLatestReviewStartingPoint } from "../../src/lib/store/kinds/review/launch/starting-point.js";
+import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
+import { RespondEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { localOutcome } from "../fixtures/review-outcome.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
+import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
 import { branch, claimId, createCrisscross, identity, pullRequest, repository, repositoryId, seedHostedErrand, slug,
   writeHostedBoundary } from "../helpers/hosted-admission-e2e.js";
 import { makeGitExec } from "../helpers/integration.js";
@@ -34,7 +37,7 @@ const standardReview = { obligation: "required", reasons: ["sensitive-change-set
 const resolveArgv = ["review", "resolve", "-"];
 const mergeArgv = ["errand", "merge", slug, "-", "--json"];
 
-async function errand(withPriorReview = true, candidateHistory?: "absent" | "retained", checks?: object) {
+async function errand(withPriorReview = true, candidateHistory?: "absent" | "retained", checks?: object, maxPasses = 8) {
   const { sibling: cwd, primary, origin, cleanup } = await setupWorktreeSiblings({ siblingBranch: branch });
   onTestFinished(cleanup);
   const exec = makeGitExec(cwd);
@@ -46,7 +49,7 @@ async function errand(withPriorReview = true, candidateHistory?: "absent" | "ret
   await mkdir(join(cwd, ".arc", "system"), { recursive: true });
   const sources = candidateHistory === "retained" ? "delegated-agent, codex-pr" : "delegated-agent";
   await writeFile(join(cwd, ".arc", "system", "arc-config.yml"),
-    `branch.base: main\nbranch.protection: full\nreview.standard_sources: [${sources}]\nreview.standard_max_passes: 8\n`);
+    `branch.base: main\nbranch.protection: full\nreview.standard_sources: [${sources}]\nreview.standard_max_passes: ${maxPasses}\n`);
   if (checks !== undefined) await writeFile(join(cwd, ".arc", "system", "arc-checks.yml"), JSON.stringify({ checks }));
   await mkdir(join(cwd, ".arc", "user"), { recursive: true });
   await writeFile(join(cwd, ".arc", "user", ".npmignore"), "*\n");
@@ -376,6 +379,177 @@ it("gives a full-final fix read each approved minor repair and omits a rejected 
   expect(await f.git("diff", "--name-only", ...bounded.reviewerPayload.readInput!.trees)).toBe(fixedPath);
   expect(bounded.reviewerPayload.reviewerInstructions).toContain("Report findings only for the supplied comparison.");
   expect(bounded.reviewerPayload.reviewerInstructions).not.toMatch(/sibling sweep|outside the changed lines|rejected-change/u);
+}, scenarioTimeout);
+
+it.each(["after", "before"] as const)("reads and lands an Errand fix when its first read is %s growth removal", async when => {
+  const f = await errand(false);
+  const first = await prepareRead(f.review, { ...reviewRequest,
+    launch: { schemaVersion: 1, sizing: await sizeHead(f), purpose: "follow-up", marks: [] },
+  }, "complete");
+  await attestRead(f.review, first, "errand-fix-finding", [
+    { findingId: "fix-default", severity: "minor", locus: `${fixedPath}:1`, evidenceUrlOrId: "errand-fix-finding" },
+  ]);
+  const { request, dispositions, response } = await approveScenarioFindings(f, first, identity, [
+    { findingId: "fix-default", verifiedSeverity: "minor", verificationRefs: [fixedPath], disposition: "fix" },
+  ]);
+  expect(response).toMatchObject({ state: "ready-to-fix" });
+
+  const growth = "extra.ts";
+  await writeFile(join(f.cwd, growth), "export const extra = true;\n");
+  await f.git("add", "--", growth);
+  const fixedHead = await performScenarioRepair(f, request, f.head, fixedPath, "export const retained = false;\n");
+  const performed = await f.dispositions();
+  expect(performed).toMatchObject({ status: "complete", records: [{ value: {
+    dispositionSet: dispositions.dispositionSet, performance: { originatingHeadSha: f.head, producedHeadSha: fixedHead },
+  } }] });
+
+  const readFix = async (head: string, expectedPaths: string[]) => {
+    const admitted = await f.review(["local", "prepare"], reviewRequest);
+    expect(readResult(admitted, 0)).toMatchObject({ state: "ready", nextAction: "launch-review" });
+    const read = await prepareRead(f.review, reviewRequest, "incremental", admitted);
+    expect(read.reviewerPayload).toMatchObject({
+      correctionScope: { predecessorProducerId: first.operationId,
+        requiredFindings: [{ producerId: first.operationId, findingId: "fix-default", locus: `${fixedPath}:1` }] },
+      readInput: { commits: [f.head, head], conflictedPaths: [] },
+    });
+    expect((await f.git("diff", "--name-only", ...read.reviewerPayload.readInput!.trees)).split("\n")).toEqual(expectedPaths);
+    await attestRead(f.review, read, "errand-fix-read");
+    return read;
+  };
+  const early = when === "before" ? await readFix(fixedHead, [growth, fixedPath]) : undefined;
+  if (early !== undefined) {
+    await f.git("push", "origin", "HEAD");
+    await checkAsks(f, fixedHead, { blockers: [],
+      creditedLook: { producerId: early.operationId, headSha: fixedHead } }, false);
+  }
+  await f.git("rm", "--", growth);
+  await f.git("commit", "-m", "Remove the deferred growth");
+  const settledHead = await f.git("rev-parse", "HEAD");
+  await f.git("push", "origin", "HEAD");
+  const approved = await approval(f, settledHead);
+  const differenceOwed = { blockers: [{ kind: "code-read-owed", remedy: expect.stringContaining("arc review local prepare") }] };
+  const blocked = early !== undefined ? differenceOwed : { blockers: expect.arrayContaining([expect.objectContaining({
+    kind: "code-fix-read-owed", headSha: fixedHead, remedy: expect.stringContaining("arc review local prepare"),
+  })]) };
+  await checkAsks(f, settledHead, blocked, true);
+  await checkMergeBlocked(f, approved, blocked);
+
+  let read = early;
+  let laterHead = settledHead;
+  let laterApproval = approved;
+  if (read === undefined) {
+    read = await readFix(settledHead, [fixedPath]);
+    await checkAsks(f, settledHead, { blockers: [],
+      creditedLook: { producerId: read.operationId, headSha: settledHead } }, false);
+    await writeFile(join(f.cwd, reviewedPath), "export const value = false;\n");
+    await f.git("commit", "-am", "Update the separate contribution");
+    laterHead = await f.git("rev-parse", "HEAD");
+    await f.git("push", "origin", "HEAD");
+    laterApproval = await approval(f, laterHead);
+    await checkMergeBlocked(f, laterApproval, differenceOwed);
+  }
+  const later = await prepareRead(f.review, reviewRequest, "incremental");
+  expect(later.reviewerPayload).toMatchObject({ readInput: { commits: [read.target.headSha, laterHead] },
+    correctionScope: { predecessorProducerId: read.operationId, requiredFindings: [] } });
+  expect(await f.git("diff", "--name-only", ...later.reviewerPayload.readInput!.trees)).toBe(early ? growth : reviewedPath);
+  await attestRead(f.review, later, "errand-later-difference");
+  await checkAsks(f, laterHead, { blockers: [],
+    creditedLook: { producerId: later.operationId, headSha: laterHead } }, false);
+  await finishMerge(f, laterApproval);
+  expect(await f.dispositions()).toEqual(performed);
+}, scenarioTimeout);
+
+it("performs the unchanged Errand approval after removing growth before the fix commit", async () => {
+  const f = await errand(false);
+  const first = await prepareRead(f.review, { ...reviewRequest,
+    launch: { schemaVersion: 1, sizing: await sizeHead(f), purpose: "follow-up", marks: [] },
+  }, "complete");
+  await attestRead(f.review, first, "errand-original-fix", fixedPath);
+  const { request, dispositions, response } = await approveScenarioFinding(f, first, fixedPath, identity, "fix");
+  expect(response).toMatchObject({ state: "ready-to-fix" });
+  const growth = "extra.ts";
+  await writeFile(join(f.cwd, growth), "export const extra = true;\n");
+  await f.git("add", "--", growth);
+  expect(await f.git("diff", "--cached", "--name-only")).toBe(growth);
+  await f.git("restore", "--staged", "--", growth);
+  await rm(join(f.cwd, growth));
+  const head = await performScenarioRepair(f, request, f.head, fixedPath, "export const retained = false;\n");
+  expect(await f.git("diff", "--name-only", f.head, head)).toBe(fixedPath);
+  expect(await f.dispositions()).toMatchObject({ status: "complete", records: [{ value: {
+    dispositionSet: dispositions.dispositionSet, approval: dispositions.approval,
+    successorDispositionSetId: null, performance: { originatingHeadSha: f.head, producedHeadSha: head },
+  } }] });
+}, scenarioTimeout);
+
+it("performs the wider Errand successor without inheriting the original conditional pass", async () => {
+  const f = await errand(false, undefined, undefined, 1);
+  const first = await prepareRead(f.review, { ...reviewRequest,
+    launch: { schemaVersion: 1, sizing: await sizeHead(f), purpose: "follow-up", marks: [] },
+  }, "complete");
+  const repairs = [{ findingId: "fix-default", path: fixedPath }, { findingId: "fix-fallback", path: reviewedPath }];
+  const attested = await attestRead(f.review, first, "errand-wider-fix", repairs.map(({ findingId, path }) => ({
+    findingId, severity: "major" as const, locus: `${path}:1`, evidenceUrlOrId: "errand-wider-fix",
+  })));
+  const source = { kind: "attested-local" as const, receiptRef: attested.payload.receiptRef };
+  const respond = async (input: object) => RespondEnvelopeSchema.parse(readResult(
+    await f.review(["respond"], withReviewReport({ schemaVersion: 1, source, ...input })), 0));
+  const propose = async (wider: boolean, supersedes?: object) => {
+    const offered = await respond({ supersedes, proposal: { severityGatingPolicy: { minorGating: "record-only" },
+      findings: repairs.map(({ findingId, path }, index) => ({
+        findingId, sourceVerification: "verified", verifiedSeverity: "major", verificationRefs: [path],
+        disposition: index === 0 || wider ? "fix" : "defer", title: "Correct the default",
+        issue: "The value should be false.", rationale: "The checked source confirms the wrong default.",
+        recommendation: "Set the default to false.", openQuestions: [],
+      })),
+    } });
+    if (offered.state !== "awaiting-approval") throw new Error(JSON.stringify(offered));
+    return approveDispositionState({ proposed: offered.payload.proposal, approvedBy: identity, approvedAt: "2026-10-19T12:00:00Z" });
+  };
+  const original = await propose(false);
+  const policyRequest = await responsePolicyRequest(f.cwd, source);
+  const passes = { exhaustedPassCount: 1, nextPass: 2 };
+  const granted = await respond({ dispositions: original,
+    policyRequest: { ...policyRequest, ceilingOverride: { target: policyRequest.target, lane: "standard", ...passes } },
+    conditionalNextPassAuthorization: { authorizedBy: identity, ...passes },
+  });
+  expect(granted).toMatchObject({ state: "ready-to-fix", payload: { conditionalPassAuthorizationId: expect.any(String) } });
+  if (granted.state !== "ready-to-fix") throw new Error(JSON.stringify(granted));
+
+  await writeFile(join(f.cwd, reviewedPath), "export const value = false;\n");
+  const supersedes = { predecessorDispositionSetId: original.dispositionSet.dispositionSetId,
+    expectedFixPaths: [reviewedPath, fixedPath] };
+  const successor = await propose(true, supersedes);
+  const approved = await respond({ supersedes, dispositions: successor, policyRequest });
+  expect(approved).toMatchObject({ state: "ready-to-fix", payload: {
+    supersession: { status: "published", successorDispositionSetId: successor.dispositionSet.dispositionSetId },
+    fixAuthorization: { authorizedFindingIds: repairs.map(({ findingId }) => findingId) },
+  } });
+  expect(approved.payload).not.toHaveProperty("conditionalPassAuthorizationId");
+  await f.git("add", "--", reviewedPath);
+  const head = await performScenarioRepair(f, { schemaVersion: 1, source, dispositions: successor, policyRequest },
+    f.head, fixedPath, "export const retained = false;\n");
+  expect((await f.git("diff", "--name-only", f.head, head)).split("\n")).toEqual([reviewedPath, fixedPath]);
+  const saved = await f.dispositions();
+  if (saved.status !== "complete") throw new Error(JSON.stringify(saved));
+  expect(saved.records).toHaveLength(2);
+  const predecessor = saved.records.find(({ value }) => value.dispositionSet.dispositionSetId === original.dispositionSet.dispositionSetId);
+  expect(predecessor?.value).toMatchObject({ successorDispositionSetId: successor.dispositionSet.dispositionSetId });
+  expect(predecessor?.value).not.toHaveProperty("performance");
+  const performed = saved.records.find(({ value }) => value.dispositionSet.dispositionSetId === successor.dispositionSet.dispositionSetId);
+  expect(performed?.value).toMatchObject({ performance: { originatingHeadSha: f.head, producedHeadSha: head },
+    responsePolicyRequest: policyRequest });
+  expect(performed?.value.responsePolicyRequest).not.toHaveProperty("ceilingOverride");
+  const refused = await f.review(["local", "prepare"], { ...reviewRequest, coverageAdmission: { requestedCoverage: "complete" },
+    policyJudgment: { ceilingOverride: { ...passes, conditionalPassAuthorizationId: granted.payload.conditionalPassAuthorizationId } },
+  });
+  expect(readResult(refused, 1)).toMatchObject({ error: {
+    message: expect.stringMatching(/superseded.*current approved response.*retry/iu),
+  } });
+  const read = await prepareRead(f.review, reviewRequest, "incremental");
+  expect(read.reviewerPayload).toMatchObject({ correctionScope: { requiredFindings: repairs.map(({ findingId, path }) => ({
+    producerId: first.operationId, findingId, locus: `${path}:1`,
+  })) } });
+  await attestRead(f.review, read, "errand-wider-fix-read");
 }, scenarioTimeout);
 
 async function hideDecision(f: Fixture, key: string) {
