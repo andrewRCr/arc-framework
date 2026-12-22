@@ -3453,6 +3453,8 @@
 
 - _Created:_ `2026-12-22`
 - _Id:_ `fd27b14e`
+- _Kind:_ Improve
+- _Area:_ Guidance and skills
 
 - _Observation:_ ARC requires a recommendation on every advisory fork and review decision (`DEV-RULES.ARC` § Recommend on advisory forks), but nothing asks for a closing question that one "yes" can answer. A session then asks for each decision separately, and the person answers several times where once would do.
 - _Approach:_ extend `DEV-RULES.ARC` § Recommend on advisory forks, in the package source and its synced copy: an ask that carries recommendations ends with one question whose "yes" accepts every one of them, naming each thing it approves. § A stop with one answer and the merge invariant keep their own stops. The review report's closing question is a separate change in `response-report.ts` and `disposition-report`, which waits for `review-orchestration-right-sizing`.
