@@ -21,7 +21,7 @@
   taking in `inbox-publication-concurrency` (§ Several sessions can write at once); an entry's two dates and its review
   (§ Nothing sits unseen); which triage outcomes stop (§ Triage asks for decisions, not confirmations); named lists in
   the queue; how a stalled Errand changes hands.
-- **Next:** the inbound entries (§ Inbound, First Read), then the size estimate and a readiness check.
+- **Next:** the size estimate and the boundary re-read, then a readiness check.
 
 ## Problem / Motivation
 
@@ -116,13 +116,23 @@ The store cutover and later units delivered much of the July design and removed 
 
 ### Choosing is its own step
 
-- **Labels, not essays.** Each project entry carries an area and a kind, set at triage (§ Labels). Size adds little when
-  every entry is a one-session task, and value reads better as one plain sentence in the entry than as a score.
-- **A view, not a file.** The CLI shows the pool by area and kind with counts and ages. The projected Markdown file
+- **One plain sentence, then labels.** Each project entry opens with a sentence saying what goes wrong and for whom, written
+  at triage, and carries an area and a kind (§ Labels). Titles name the code and rarely say why a person should care.
+  Entries already in the pool get their sentence at their next review. An entry's length has no limit, since the detail
+  helps whoever does the work, but analysis that shapes a design unit belongs in that unit's draft.
+- **The `[ ]` marker stays.** Nothing ticks it. It says "pending work item" at a glance, whichever window a person has come
+  back to, and the view shows it too.
+- **A view, not a file.** The CLI shows the pool by area and kind with counts and ages, and each entry by its title and
+  sentence. The projected Markdown file
   stays the editable source.
 - **A short list.** On request, an agent proposes five to ten candidates, each with its reason, including clusters one
   Errand could clear. The person picks, and the picks join the queue.
 
+- **One Errand, several entries.** `arc errand link` refuses a second capture today (`inbox-link-conflict`), so entries
+  folded into one Errand stay in the inbox after it lands. Linking takes further entries: closing the Errand removes them
+  all, and abandoning it returns them all.
+- **A blocked queue says so.** When no queued entry can start, `arc errand next` reports `empty`. It names each blocked
+  entry with its reason instead, and names those it passed over when a later one can start.
 - **Named lists in the queue, settled.** A queue member may carry a list name the person chooses, such as `judgment` or
   `routine`; without one the queue works as it does today. `arc errand next` takes a list name and offers the first member
   of that list that can start, skipping one already started, as `selectQueueExecutionOffer` does, or still waiting on
@@ -281,6 +291,11 @@ is a marker in a checkout, which the store cannot observe. Each side therefore w
 
 Whichever finishes second sees the other, so a crossing is always reported.
 
+**Tests to carry over.** The queue's race tests run under the production `Queue` grammar, which the shared fixture does not
+use today. The cases: a competing repair landing after the set's check; a conflict recorded after a listing; a start
+planned before a competing start of the same entry, with that Errand still open, already closed, and with the entry back
+in the inbox; and a partial start whose entry moves between its two reads.
+
 **Moves come in sets.** `arc route` should take several entries with their labels in one request and write them as one
 batch, so that a drain is one write with one check.
 
@@ -342,12 +357,13 @@ Settled answers:
   same area. Two people who triage before either syncs can still each send one; the review and the short list catch
   those later.
 - **Declines:** declining takes a reason. ARC keeps it with the entry's title, its text and who declined it, where a
-  search by entry ID finds it.
+  search by entry ID finds it. The same command removes an entry from the project inbox or a design unit's inbound list,
+  which today takes a hand edit, under the rights `mayRemoveEntry` gives.
 - **Whose review:** a batch takes the entries its reader captured first, since they know them best, then the oldest of
   anyone's. `_Routed from:_` already names the person. Anyone may decide on a project entry, as `mayRemoveEntry` allows
   today, and the person who captured it sees a decline by someone else at their next housekeeping.
 - **Untriaged captures of someone who is away:** a limit. A personal inbox is its person's own, so ARC shows nobody else
-  its contents. The loss is that those captures wait for the person, and someone leaving a project for good has to run
+  its contents. It is not private: anyone who can read the store's remote can read it. The loss is that those captures wait for the person, and someone leaving a project for good has to run
   housekeeping first.
 
 ## What This Replaces
@@ -409,24 +425,32 @@ outcome: they are a property of the same move, removal, start and queue verbs, b
 The likely seams, if the design outgrows one plan, are the model
 with its vocabulary, the pool's labels and views, and queue and claim behavior.
 
-## Inbound, First Read
+## Inbound Dispositions
 
-Not dispositions; those come at the pass that makes this draft ready.
+| Entry                              | Outcome   | Where, or why                                                                |
+| ---------------------------------- | --------- | ---------------------------------------------------------------------------- |
+| `8cc62527`, `d6c1b71a`, `d84f8243` | Folded    | § Several sessions can write at once                                         |
+| `3437098d`, `61a66690`             | Folded    | § Several sessions can write at once                                         |
+| `1ff5b3d5`, `f8b3aee9`, `c8e97e8d` | Folded    | § Choosing is its own step                                                   |
+| `c881fe56`, `306cc5bd`             | Folded    | § Nothing sits unseen                                                        |
+| `5c79d296`                         | Folded    | § Each place says what has been decided; § Choosing is its own step          |
+| `1caad1a2`, `7470b807`             | Folded    | § Test: three people                                                         |
+| `7946d070`                         | Folded    | Across the Direction; its old inbox names are gone from shipped guidance     |
+| `9a76189f`                         | Errand    | In the project inbox: `arc route` cuts wrapped fields                        |
+| `cbc3794c`                         | Dismissed | Entries are stamped with the local calendar date (`localCalendarDate`)       |
+| `08b732bb`                         | Dismissed | A close settles its capture before cleanup; the rest is `6948e252`           |
+| `5f716d38`                         | Dismissed | A drain opens no pull request, so review needs no proof it was a drain       |
+| `2132212c`                         | Dismissed | A move is one atomic batch (`prepareEntryMove`)                              |
+| `fd0b2f6e`                         | Dismissed | Tombstones are gone; the rest is `f8b3aee9`                                  |
+| `69bd952c`                         | Dismissed | Inbox edits are saved to the store, which merges them and keeps history      |
+| `af4869c6`, `8452d556`             | Dismissed | `route-discovered-work` shipped with both, and the text they correct is gone |
+| `dbb04a6f`                         | Dismissed | The promotion ban is lifted                                                  |
+| `06f30711`                         | Dismissed | That unit is folded into this one                                            |
 
-- **Taken in from `inbox-publication-concurrency`:** `8cc62527`, `d6c1b71a` and `3437098d` are the proposed rules in
-  § Several sessions can write at once. `d84f8243`, running the queue's race tests under the real grammar, comes with
-  them. `61a66690` is the partial-protection question in Open Decision 9. Its draft (`060195f5`) named four more:
-    - a malformed queue's refusal gave no version to repair against: shipped as `foundVersion`;
-    - a split's edit survives a concurrent dismissal: kept, as the storage contract's rule;
-    - Errands opened before entry IDs are matched by title (`legacyOriginCandidates`), and removal by ID refuses where
-      state is kept in checkout files: check whether both end with `cutover-in-repo-removal`.
-
-- **Likely resolved or overtaken, to verify:** `cbc3794c`, `5f716d38`, `2132212c`, `fd0b2f6e`, `69bd952c`, `af4869c6`,
-  `8452d556`.
-- **Shape this design:** `dbb04a6f`, `7946d070`, `5c79d296`, `306cc5bd`, `1caad1a2`, `1ff5b3d5`, `c881fe56`, `06f30711`,
-  `7470b807`.
-- **May be Errands instead:** `08b732bb`, `706437a4`, `ed9be05e`, `9a76189f`, `6948e252`, `1fe44ee2`, `c8e97e8d`,
-  `f8b3aee9`. The last is needed for clearing a cluster with one Errand.
+Four more are Errands and stay on the inbound list until they move: `ed9be05e`, `706437a4`, `6948e252` and `1fe44ee2`.
+`inbox-publication-concurrency`'s draft (`060195f5`) also asked whether removal by title for Errands opened before entry IDs
+(`legacyOriginCandidates`), and removal by ID where state is kept in checkout files, still matter: check whether both end
+with `cutover-in-repo-removal`.
 
 ---
 
