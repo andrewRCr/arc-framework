@@ -11,11 +11,12 @@
 
 ## Planning Continuity
 
-- **Readiness:** maturing. The direction is settled; the readiness check decides what is left.
+- **Readiness:** maturing. The direction is settled. § Decisions and Their Records marks what the consolidation added and
+  still needs a decision.
 - **Depth and Class:** `high`; `Heavy`. The model is composed from shipped parts (entry moves, the Errand queue, the
   routing method), so it does not reach `Novel`.
 - **Boundary:** one design unit, after a split (§ Boundary). Size estimate: 12 to 16 hours of the maintainer's time.
-- **Next:** the readiness check, the review offer, then the specification.
+- **Next:** settle the marked additions, then the readiness check, the review offer and the specification.
 
 ## Problem / Motivation
 
@@ -103,10 +104,11 @@ The store cutover and later units delivered much of the July design and removed 
   An Errand can still start straight from a personal entry, since starting is itself the decision.
 - **"Hold" is retired.** What it covered splits into the project inbox (not now), a named wait (waiting on an event or a
   decision), and the queue (soon).
-- **A wait names what it waits for.** ARC checks a wait that names a design unit, an Errand, an entry or a date. Once
-  that has finished or passed, the view shows the entry as ready and says why; nothing is rewritten until someone
-  decides. A wait ARC cannot check, such as an outside release, shows as such and is asked about at review. An entry
-  with no wait is ready, and none needs an invented date.
+- **A wait names what it waits for,** as a design unit, an Errand or an entry in backticks, or a date. The view compares
+  those names with the work now open. When none is open any more, or the date has passed, it says the wait looks over and
+  puts the entry with the ready ones. That is a prompt: nothing is rewritten until someone decides. A wait that names none
+  of these, such as an outside release, is asked about at review. An entry with no wait is ready, and none needs an
+  invented date.
 - **Starting is the only claim**, as `spec-storage-contract.md` D11 settles. The queue stays personal and claims nothing.
 - **Where a project keeps unassigned work in an outside tracker,** the tracker fills the project inbox's role: work worth
   doing, not yet started. Every rule here names that role, so `external-pm-composition` can fill it.
@@ -165,21 +167,24 @@ A project that sets no list still works: the view groups by kind, and by whateve
 
 ### Nothing sits unseen
 
-**Two dates.** `Created` is when an entry was captured, and nothing changes it. `Reviewed` is the last time someone
-decided about it, by moving it or by choosing to keep it. Every check for an entry that has sat too long reads
-`Reviewed`, `inbound.retriage_after_days` included. Today `entryForDestination` resets `Created` on a move and the drain
-restamps it on a hold; both stop.
+**Three dates.** `Created` is when an entry was captured, and nothing changes it. `Reviewed` is the last time a person
+decided about it, by moving it or choosing to keep it. `Checked` is the last time an agent compared it with the code and
+found it still true. Today `entryForDestination` resets `Created` on a move and the drain restamps it on a hold; both
+stop. `inbound.retriage_after_days` reads `Reviewed` too, so a design unit's inbound list gains that field.
 
 **Review by age.** Nothing in ARC runs by itself, so the review is a second step of housekeeping (`drain-inbox.md`),
 after new captures are triaged:
 
-- The agent takes about ten of the project entries longest without a decision and checks each against the code.
-- After 30 days without a decision, an entry is due. The person sees only proposed declines, questions and unclear ones;
-  the agent marks the rest reviewed and reports how many.
-- After 90 days since capture, an entry goes to the person even if the agent would keep it, so agents cannot renew one
-  forever unseen. Both periods are settings.
+- An entry is due 30 days after its later date, `Reviewed` or `Checked`. The agent takes about ten of those longest due
+  and checks each against the code. The person sees only proposed declines, questions and unclear ones; the agent marks
+  the rest `Checked` and reports how many.
+- Once 90 days have passed since a person last decided, an entry goes to the person even if the agent would keep it, so
+  agents cannot renew one forever unseen. Counting from capture instead would bring an old entry back at every review,
+  just after its person had decided to keep it. Both periods are settings.
+- When more are due than one batch holds, housekeeping says how many remain and offers another. Ten a run keeps up today:
+  the pool holds 144, and housekeeping ran on 17 of the last 30 days.
 - On a team, whoever runs housekeeping takes a batch: first the entries they captured, which `_Routed from:_` names,
-  since they know those best, then the oldest of anyone's. `Reviewed` keeps two people from repeating one.
+  since they know those best, then the oldest of anyone's. The dates keep two people from repeating one.
 
 Session start already offers housekeeping when the personal inbox has something to triage, and that offer is the
 trigger. Session start does not read the project inbox, because that would add work that grows with entries. The
@@ -188,15 +193,19 @@ weakness is that a project whose people stop housekeeping reviews nothing; the v
 **Removing an entry says why.** A decline is normal, and it takes a reason. So does a removal because the entry was
 folded into other work or duplicates another. One command removes an entry from the personal inbox, the project inbox or
 a design unit's inbound list, under the rights `mayRemoveEntry` gives; today `arc user inbox-remove` reaches only the
-first. The reason, the entry's ID and who removed it are recorded on the removal's own commit in the store's history,
-whose parent still holds the full text. A search by entry ID finds them.
+first. The removal's own commit in the store's history records the entry's ID, title, reason, who captured it and who
+removed it. Its parent still holds the full text, and a search by entry ID finds it.
 
 - **Why there.** A new record kind would make an older build refuse every inbox listing and move as soon as one was
   written, since `decodeCapturedEntry` reports a path it does not know and `readRoutingReceipts` refuses an incomplete
   reading. `parseStoreCommitProvenance` ignores a trailer it does not know. Routing receipts would add to what every
-  listing reads. The search is one pass over the store's history: 25,711 commits took about 115 ms.
+  listing reads.
+- **What it needs.** One more field in what a write may record (`CallerProvenanceSchema`) and one more kind of lookup
+  (`LookupInputSchema`). The store's `history` read cannot serve, since it returns every version of a list in full. A
+  search of the kind the lookup would run passed over all 25,711 stored commits in about 115 ms. The history stays: a
+  sync merges a list's history, and an ended design unit's is kept under `refs/arc/history/`.
 - **What it does not cover.** An entry deleted by hand in the file keeps its text in history but records no reason.
-- **Who hears of it.** At housekeeping, a person sees the declines someone else made of entries they captured.
+- **Who hears of it.** Housekeeping lists the last 30 days' declines that someone else made of the reader's captures.
 
 **No limit on the pool.** Review by age carries the load, and housekeeping reports how many entries arrived and left in
 the last 30 days. A cap returns only if entries still arrive faster than they leave. The bar for capture stays where it
@@ -295,9 +304,8 @@ does not use today. The cases: a competing repair landing after the set's check;
 a start planned before a competing start of the same entry, with that Errand still open, already closed, and with the
 entry back in the inbox; and a partial start whose entry moves between its two reads.
 
-**Moves come in sets.** `arc route` takes several entries with their labels in one request and writes them as one batch,
-so that a drain is one write with one check. If one entry in the set has changed, the batch refuses and names it, and the
-caller sends the rest again.
+**Moves come in sets.** `arc route` takes several entries with their labels in one request and writes them as one batch.
+An entry that changed since it was listed is left where it is and named in the result; the others move.
 
 ### The CLI joins, the agent judges
 
@@ -310,46 +318,58 @@ the operation that fires it (`strategy-knowledge-evolution.md` Principles 1 and 
 
 `DEV-RULES.PROJECT` § Cost at scale bars added work that grows with history from session start and `arc inbox`.
 
-| Where                  | Added work                              | Grows with                    | Bound                                      |
-| ---------------------- | --------------------------------------- | ----------------------------- | ------------------------------------------ |
-| Session start          | None                                    | —                             | —                                          |
-| `arc inbox project`    | One lookup for each distinct named wait | Entries that wait (16 of 144) | Entries now in the inbox                   |
-| Any inbox listing      | Receipts of moves                       | Every move ever made, today   | Fixed below                                |
-| The triage read        | The queue and running Errands           | Work now live                 | Only when asked for                        |
-| A queue or entry write | One version check                       | —                             | Three attempts                             |
-| Finding a removal      | One search of the store's history       | Every write ever made         | Runs on request, and once per housekeeping |
+| Where                  | Added work                              | Grows with                  | Bound                               |
+| ---------------------- | --------------------------------------- | --------------------------- | ----------------------------------- |
+| Session start          | Receipts of the added moves             | Every move ever made, today | Fixed below                         |
+| `arc inbox`, any list  | Receipts of the added moves             | Every move ever made, today | Fixed below                         |
+| `arc inbox project`    | One read of open work, to compare waits | Work now open               | Never reads finished work           |
+| The triage read        | The queue and running Errands           | Work now open               | Only when asked for                 |
+| A queue or entry write | One version check                       | —                           | Three attempts                      |
+| Finding a removal      | One search of the store's history       | Every write ever made       | On request, and once a housekeeping |
 
-**Receipts need a bound.** `markSurvivors` reads every receipt on every inbox listing, 951 on 2026-12-22. That costs at
-most about 80 ms of a 0.7 s listing now, against ADR-049's limit of 1 s. Sending each entry through the project inbox adds
-about two receipts per entry, or roughly 12,000 a year at the measured rate, so this design cannot leave the growth
-alone. A receipt's name therefore starts with its entry's ID, and a listing opens only those for entries it shows. A
-receipt's key is any string today, so older builds read the new names. Receipts already written are a fixed set.
+**Receipts need a bound.** Session start and every inbox listing go through `listInbox`, whose `markSurvivors` reads every
+receipt: 951 on 2026-12-22. That is cheap now. A listing that reads none took as long, about 0.7 s, and ADR-049's limit is
+1 s. But sending each entry through the project inbox adds about two receipts per entry, roughly 12,000 a year at the
+measured rate, and the rule forbids that growth whatever it costs today. A listing and a move therefore read receipts
+only for the entries they handle. That needs a receipt's key to carry its entry's ID, where today it is random. The key
+is any string, so older builds read the new ones. The specification picks between one receipt per entry, which
+`readMany` can fetch by exact name but two machines can write at once, and several per entry, which needs a read
+narrowed to part of a key.
 
-**One-time step:** entries moved on 2026-12-22 keep their first capture date on a line of their own; one edit puts it
-back in `Created`. ARC ships no migration for it, so nothing runs again later.
+**One-time step:** one edit of the project inbox when this lands. It puts the first capture date back in `Created` for the
+entries moved on 2026-12-22, sets `Reviewed` to that day, and puts the labels in backticks, without which
+`managedFieldValue` reads them as absent. ARC ships no migration for it, so nothing runs again later.
 
 ## Decisions and Their Records
 
-| Decision                                                                         | Record                         |
-| -------------------------------------------------------------------------------- | ------------------------------ |
-| What each place means; hold retired; named waits                                 | New ADR                        |
-| Labels stored on the entry; kinds fixed by ARC; areas guide and never validate   | Covered by the new ADR         |
-| Two dates; review by age; no pool limit                                          | Covered by the new ADR         |
-| Triage stops on named outcomes instead of the whole plan                         | Covered by the new ADR         |
-| A removal's reason lives in the store's history                                  | Covered by the new ADR         |
-| Replacing the whole queue refuses a stale list                                   | Amendment to ADR-042           |
-| Retry when only the list changed; write first, then check, in partial protection | Amendment to ADR-042           |
-| The view, the short list, moves in sets, the triage read                         | None: obvious from the command |
-| Receipt names, the size warning, the date repair                                 | None: tactical                 |
+| Decision                                                                         | Record                         | Still to decide |
+| -------------------------------------------------------------------------------- | ------------------------------ | --------------- |
+| What each place means; hold retired                                              | New ADR                        |                 |
+| A wait is compared with open work                                                | Covered by the new ADR         | Yes             |
+| Labels stored on the entry; kinds fixed by ARC; areas guide and never validate   | Covered by the new ADR         |                 |
+| Review by age; no pool limit                                                     | Covered by the new ADR         |                 |
+| `Checked` beside `Reviewed`; 90 days since a person decided                      | Covered by the new ADR         | Yes             |
+| Triage stops on named outcomes instead of the whole plan                         | Covered by the new ADR         |                 |
+| A removal takes a reason, findable by ID                                         | Covered by the new ADR         |                 |
+| That reason lives in the store's history                                         | Covered by the new ADR         | Yes             |
+| Replacing the whole queue refuses a stale list                                   | Amendment to ADR-042           |                 |
+| Retry when only the list changed; write first, then check, in partial protection | Amendment to ADR-042           |                 |
+| Moves come in sets                                                               | None: obvious from the command |                 |
+| A changed entry stays while the rest of its set moves                            | None: obvious from the command | Yes             |
+| `arc inbox project` prints the view; the short list; the triage read             | None: obvious from the command |                 |
+| Receipts read only for the entries in hand; the size warning; the one-time edit  | None: tactical                 |                 |
+
+The new ADR says what each place where small work waits means and how entries leave it. No ADR states the drain's stop
+today: ADR-016 and ADR-018 govern when commits and pushes follow an approval, so neither changes.
 
 ADR-042 item 4 gives each person an ordered queue, and its operational section says the queue merges as an entry list.
-That stays true between machines. On one machine, a whole-queue set now refuses instead.
+That stays true between machines, as ADR-035 item 7 has it. On one machine, a whole-queue set now refuses instead.
 
 ## How We Will Know It Worked
 
 1. A person picks a session's Errands from the view or the short list without opening a full entry.
 2. A triage of a mixed batch stops once, for only the entries that need a decision, and moves the rest.
-3. While housekeeping runs, no project entry passes 90 days since capture without its person seeing it.
+3. After a month of ordinary housekeeping, no project entry is more than 30 days overdue for review.
 4. A drain, captures and Errand starts run at the same time with nothing lost or duplicated, and the habit of pausing
    Errands during a drain is dropped.
 5. The working-memory rule that says how to move and label an entry by hand is deleted.
@@ -382,20 +402,20 @@ someone else at their next housekeeping.
 
 The 2026-07-02 draft's decisions, and why each is kept or reopened:
 
-| July decision                                       | Now           | Reason                                                            |
-| --------------------------------------------------- | ------------- | ----------------------------------------------------------------- |
-| Project inbox is durable until claimed              | Kept          | Release plan (2026-12-21) requires it in use                      |
-| Promote by default                                  | Kept          | Shipped in `drain-inbox.md` § 4; the ban's storage cause is gone  |
-| Capture lands personal-first, always                | Kept, changed | Now for triage ownership; a decided entry may skip it             |
-| Solo and team follow one discipline                 | Kept, tested  | § Test: three people                                              |
-| Hold as a near-term commitment, nudged after two    | Replaced      | In use it meant everything else; the flag is retired              |
-| `_Hold:_` renamed to `_Queued:_`                    | Dropped       | "Queued" names the Errand queue                                   |
-| Coupling and horizon rubric                         | Shipped       | `route-discovered-work`; horizon is advisory there                |
-| Base-branch serialization, event-log lift           | Dropped       | Superseded by the store's entry merge                             |
-| Errand adoption from the project inbox              | Shipped       | `prepareErrandAdoption`                                           |
-| Completed-entry reorder                             | Dropped       | Finished entries leave the inbox                                  |
-| Discovery sweep when a unit starts                  | Dropped       | `route-discovered-work` covers a starting unit's own concern      |
-| Aggregation: several captures as one Errand or unit | Split         | The short list proposes clusters; `errand-queue-lists` links them |
+| July decision                                       | Now           | Reason                                                               |
+| --------------------------------------------------- | ------------- | -------------------------------------------------------------------- |
+| Project inbox is durable until claimed              | Kept          | Release plan (2026-12-21) requires it in use                         |
+| Promote by default                                  | Kept          | Shipped in `drain-inbox.md` § 4; the ban's storage cause is gone     |
+| Capture lands personal-first, always                | Kept, changed | Now for triage ownership; a decided entry may skip it                |
+| Solo and team follow one discipline                 | Kept, tested  | § Test: three people                                                 |
+| Hold as a near-term commitment, nudged after two    | Replaced      | In use it meant everything else; the flag is retired                 |
+| `_Hold:_` renamed to `_Queued:_`                    | Dropped       | "Queued" names the Errand queue                                      |
+| Coupling and horizon rubric                         | Shipped       | `route-discovered-work`; horizon is advisory there                   |
+| Base-branch serialization, event-log lift           | Dropped       | Superseded by the store's entry merge                                |
+| Errand adoption from the project inbox              | Shipped       | `prepareErrandAdoption`                                              |
+| Completed-entry reorder                             | Dropped       | Finished entries leave the inbox                                     |
+| Discovery sweep when a unit starts                  | Dropped       | Triage matches entries to units; `draft-design` reads captured ideas |
+| Aggregation: several captures as one Errand or unit | Split         | The short list proposes clusters; `errand-queue-lists` links them    |
 
 **Moving the pool:** done on 2026-12-22, ahead of this design: 136 entries moved with labels, five were merged and five
 removed. Another 49, already queued for a session in files outside ARC, stay in the personal inbox until their Errands
@@ -446,7 +466,8 @@ start and queue verbs, built from a check the store already has.
 
 Two parts stand apart and moved, with their settled rules. How chosen work runs across sessions is `errand-queue-lists`,
 which follows directly. Taking over a stalled Errand went to `stalled-work-handover`, so that one mechanism serves
-Errands and design units.
+Errands and design units. That unit has no date yet, so a team waits longer for it; one person working alone loses
+nothing.
 
 ## Inbound Dispositions
 
