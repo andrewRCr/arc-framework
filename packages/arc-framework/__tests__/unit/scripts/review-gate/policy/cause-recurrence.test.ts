@@ -7,6 +7,7 @@ import { approveDispositionState, createDispositionSet, proposeDispositionSet } 
 import type { LaneProgressState } from "../../../../../src/scripts/review-gate/core/operation-state-schema.js";
 import type { ProposedDispositionSet } from "../../../../../src/scripts/review-gate/core/disposition-records.js";
 import { deriveNextPassFacts } from "../../../../../src/scripts/review-gate/policy/next-pass-facts.js";
+import { projectReviewCauseHistory } from "../../../../../src/scripts/review-gate/policy/review-cause-history.js";
 import { projectProvisionalPassAssessment } from "../../../../../src/scripts/review-gate/runtime/provisional-pass-assessment.js";
 
 type Judgment = Parameters<typeof approvedRecord>[1][number];
@@ -77,6 +78,17 @@ it("leaves the streak standing across approved fixes of the same cause", async (
 it("ends the streak when a clean look falls between instances", async () => {
   const { facts } = await history([[minor("lookup")], [], [minor("lookup")], [minor("lookup")]]);
   expect((await facts()).recurrenceStops).toEqual([]);
+});
+
+it("keeps a cause's streak across fix reads that do not draw it and stops at its third complete pass", async () => {
+  const { looks, records } = await history([[minor("lookup", "fix")], [], [minor("lookup", "fix")], [], [minor("lookup", "fix")]]);
+  const findings = new Map(records.map(record => [record.operationId,
+    currentApprovedDispositionNode(record).approvedDisposition.dispositionSet.findings]));
+  const project = (fixReads: boolean) => projectReviewCauseHistory(looks.map((look, index) => ({ producerId: look.producerId,
+    findings: findings.get(look.producerId) ?? [], restarts: [], completePass: !fixReads || index % 2 === 0 })));
+  expect(project(true).recurrenceStops).toEqual([{ cause: "lookup",
+    looks: [looks[0], looks[2], looks[4]].map(look => ({ producerId: look?.producerId, findingIds: ["finding-1"] })) }]);
+  expect(project(false).recurrenceStops).toEqual([]);
 });
 
 it("leaves a review with only unkeyed findings for the session to count", async () => {

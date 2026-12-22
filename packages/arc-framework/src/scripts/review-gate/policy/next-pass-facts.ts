@@ -61,14 +61,14 @@ function reviewCauseFacts(looks: readonly NextPassFacts["fixChecksSinceLastCompl
   const byProducer = new Map(records.map(record => [record.operationId, record]));
   const proposedIndex = looks.findIndex(look => look.producerId === proposed?.dispositionSet.producerId);
   const throughProposal = proposedIndex < 0 ? looks : looks.slice(0, proposedIndex + 1);
-  return projectReviewCauseHistory(throughProposal.map(({ producerId }) => {
+  return projectReviewCauseHistory(throughProposal.map(({ producerId, coverage }) => {
     const record = byProducer.get(producerId);
     const approved = record === undefined ? undefined : currentApprovedDispositionNode(record).approvedDisposition.dispositionSet;
     const set = proposed?.dispositionSet.producerId === producerId ? proposed.dispositionSet : approved;
     // earlier approvals of this look remain the source of its owner's decisions across supersession
     const restarts = record?.approvedDispositionLineage.flatMap(({ approvedDisposition: { approval } }) =>
       approval.restartCause === undefined ? [] : [approval.restartCause]) ?? [];
-    return { producerId, findings: set?.findings ?? [], restarts };
+    return { producerId, findings: set?.findings ?? [], restarts, completePass: coverage === "complete" };
   }));
 }
 

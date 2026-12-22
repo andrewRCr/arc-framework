@@ -6,6 +6,7 @@ interface CodeLook {
   producerId: string;
   findings: readonly DispositionReportItem[];
   restarts: readonly string[];
+  completePass: boolean;
 }
 
 type Occurrence = ReviewMaterialCause["looks"][number];
@@ -44,9 +45,10 @@ export function projectReviewCauseHistory(looks: readonly CodeLook[]): {
       material.delete(cause);
       consecutive.delete(cause);
     }
-    // a look where a cause carries no key ends its streak, and the session counts what it recognizes there
+    // a fix's read that does not draw a cause leaves its streak standing, since approving a repair restarts no count;
+    // a complete pass where a cause carries no key ends its streak, and the session counts what it recognizes there
     const grouped = groupLook(look);
-    const next = new Map<string, Occurrence[]>();
+    const next = look.completePass ? new Map<string, Occurrence[]>() : new Map(consecutive);
     for (const [cause, occurrence] of grouped) {
       const streak = consecutive.get(cause) ?? [];
       if (streak.length < 3) streak.push(occurrence.all);
