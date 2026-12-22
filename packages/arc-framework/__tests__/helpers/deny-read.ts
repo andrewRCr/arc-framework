@@ -12,18 +12,21 @@ const READS_PAST_DENIAL = "this process reads past a Windows read denial: its ba
 /**
  * deny reads of a file, or listing and reads beneath a directory, until the returned function restores them
  *
- * on Windows a process with the backup privilege enabled reads past the denial, so the running test is skipped there,
- * naming why, with the access restored.
+ * on Windows a process with the backup privilege enabled reads past the denial, so the test that asked for it is
+ * skipped there, naming why, with the access restored. once that test has ended, the denial throws the same reason.
  * @param path - the file or directory to deny
  * @returns a function that restores the access the denial took
  */
 export async function denyRead(path: string): Promise<() => Promise<void>> {
+  // read the case now: one cut at its limit during the awaits below has ended, and another may be running by then
+  const test = TestRunner.getCurrentTest();
   const restore = await placeReadDenial(path);
   if (process.platform === "win32" && await readable(path)) {
     await restore();
-    const test = TestRunner.getCurrentTest();
-    if (test === undefined) throw new Error(READS_PAST_DENIAL);
-    test.context.skip(READS_PAST_DENIAL);
+    if (test !== undefined && TestRunner.getCurrentTest() === test && test.result?.state === "run") {
+      test.context.skip(READS_PAST_DENIAL);
+    }
+    throw new Error(READS_PAST_DENIAL);
   }
   return restore;
 }
