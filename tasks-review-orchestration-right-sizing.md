@@ -799,18 +799,15 @@ with the CLI carrying every step between asks.
           completion goes to a fresh read or the ceiling choice, never `select-coverage`.
 
     - `[ ]` **5.4.b One counter and the recurrence stop**
-        - Build `test-first` (one behavior at a time):
-            - one counter: complete passes a launch names against the ceiling, never the logical pass number; fix
-              reads listed under their pass, uncounted, and a fix read that is a complete hosted pass counted as one
-            - one cause drawing findings in three consecutive looks stops, minor findings included and with approved
-              fixes between, counted by the `cause` key of the approved disposition record
-            - only the Owner's explicit decision on the cause restarts the count; it is stored with the dispositions
-              approved at that ask, as an optional member of the approved disposition record beside the `cause` key,
-              and a later session reads it
-            - the current look's proposed dispositions count at its own ask (`materialTrend` takes the proposal), so the
-              third look's ask names the stop before any fix is released
-            - consecutive minor findings, a clean look between, and an approved fix that leaves the streak standing
-            - the shipped trend rule still fires as today
+        - One counter, complete passes a launch names against the ceiling: respond's position and forecast,
+          `review lane read`'s facts (a charged look adds `completePassOrdinal`), resolve's `passBudget` and status's
+          `completePasses` and `passCeiling`. Resolve and status drop the separate concluded-look count from their
+          output; the driver's inputs, approval bindings and stored boundaries keep their numbers. The next-pass facts
+          add `recurrenceStops` (the cause, its three looks and their verified findings) and `materialOccurrences`, and
+          the proposal's assessment carries the stops at the third look's own ask. The Owner's restart is the
+          approval's optional `restartCause`, read across superseded approvals. A look in which a cause carries no key
+          ends its streak, and the session counts what it recognizes there (`notes-review-orchestration-right-sizing.md`
+          § Task 5.4.b as built).
 
 ### `[ ]` **5.5 A local review cancelled before a result — D2.8**
 
