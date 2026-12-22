@@ -13,7 +13,7 @@ export interface ArchiveFinalizeFacts {
   completed: string;
 }
 
-/** Resolve the finalize facts. The date defaults to the clock's day, since an archive runs before its merge.
+/** resolve the finalize facts; the date defaults to the clock's day, since an archive follows its merge
  * @param params - The archive's `--pr-url` and `--completed`.
  * @param clock - The archive's clock.
  */

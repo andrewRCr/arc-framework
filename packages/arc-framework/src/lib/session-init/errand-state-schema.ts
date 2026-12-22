@@ -1,4 +1,4 @@
-/** Full contracts for resumable, in-flight, and materializable Errand state. */
+/** full contracts for resumable, in-flight, and materializable Errand state */
 import { z } from "zod";
 import { SessionActionsSchema } from "./actions.js";
 import { withRemoteEvidence } from "../kernel/index.js";
@@ -27,7 +27,7 @@ export const MaterializableErrandSchema = z.strictObject({
     actions: SessionActionsSchema.optional(),
   });
 
-/** Complete Errand session state with evidence-qualified cleanup. */
+/** complete Errand session state with evidence-qualified cleanup */
 export const ErrandStateResultSchema = withRemoteEvidence({
     resume: z.strictObject({ resumable: z.boolean(), slug: z.string().nullable(), actions: SessionActionsSchema.optional() }),
     inFlight: z.strictObject({ errands: z.array(InFlightErrandReportSchema) }),

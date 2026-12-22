@@ -6,6 +6,7 @@ export function provisionalPassFactsFixture(input: {
   fixChecksSinceLastComplete?: ProvisionalStandardPassFacts["facts"]["fixChecksSinceLastComplete"];
 }): ProvisionalStandardPassFacts {
   return { chainAdequate: input.chainAdequate ?? true, delegatedAgentSelectable: input.delegatedAgentSelectable ?? true,
+    standardReviewOff: false,
     facts: { completePasses: input.completePasses, ceiling: input.ceiling, fixRounds: [], chainProven: false,
       rangeSize: { target: { kind: "unknown", reason: "git-failure" }, fix: null },
       fixChecksSinceLastComplete: input.fixChecksSinceLastComplete ?? [], materialTrend: [] } };

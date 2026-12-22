@@ -1,7 +1,7 @@
 /** Built-CLI proof that later same-head review reopens publication readiness. */
 
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
@@ -56,12 +56,6 @@ async function createReviewRepo(store: boolean): Promise<string> {
   const root = await createTempRepo("arc-post-ready-pass-");
   const initialized = await runArc(["init", "--yes", "--name", "example"], root);
   expect(initialized.exitCode, JSON.stringify(initialized)).toBe(0);
-  const configPath = join(root, ".arc", "system", "arc-config.yml");
-  const config = await readFile(configPath, "utf8");
-  await writeFile(configPath, config.replace(
-    "review.standard_sources: []",
-    "review.standard_sources: [delegated-agent]",
-  ));
   await git(root, ["add", ".arc", ".gitignore", ".ignore"]);
   await git(root, ["commit", "-m", "install ARC"]);
   await git(root, ["switch", "-c", "feat/example"]);

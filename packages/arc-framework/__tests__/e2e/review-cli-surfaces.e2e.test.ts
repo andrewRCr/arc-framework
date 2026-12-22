@@ -379,7 +379,10 @@ exec ${realGit} "$@"
     });
   });
 
-  it("no-ops from package defaults without touching a review carrier", async () => {
+  it("resolves an empty standard review list without touching a review carrier", async () => {
+    const configPath = join(fixtureRoot, ".arc", "system", "arc-config.yml");
+    const config = await readFile(configPath, "utf8");
+    await writeFile(configPath, config.replace(/^review\.standard_sources:.*$/mu, "review.standard_sources: []"));
     const inputPath = join(fixtureRoot, "resolve.json");
     await writeFile(inputPath, `${JSON.stringify({
       schemaVersion: 1,

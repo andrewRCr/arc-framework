@@ -446,7 +446,7 @@ describe("trusted review-gate workflows", () => {
 
     const candidate = sectionBetween(
       packaged,
-      "## Phase 2: Compose, archive, ship",
+      "## Phase 2: Compose, ship, archive",
       "### 10) Behind-base reconcile gate and merge",
     );
     expect(candidate).toContain("`review-settled`");
@@ -966,7 +966,7 @@ describe("trusted review-gate workflows", () => {
     expect(codeownersViolations(content)).toEqual(violations);
   });
 
-  it("offers review-source and merge-lock setup as independent default-off choices", async () => {
+  it("offers review sources, on by default, and the merge lock, off by default, as independent choices", async () => {
     const paths = [
       "packages/arc-framework/arc/system/workflows/arc/initial-setup/01_verify-and-configure.md",
       ".arc/system/workflows/arc/initial-setup/01_verify-and-configure.md",
@@ -977,6 +977,7 @@ describe("trusted review-gate workflows", () => {
     expect(packaged).toMatch(softWrappedProse("Standard-review sources"));
     expect(packaged).toMatch(softWrappedProse("Draft-state merge lock"));
     expect(packaged).toMatch(/merge\.lock:\s*draft/iu);
-    expect(packaged).toMatch(/independently[\s\S]*default off/iu);
+    const defaults = softWrappedProse("Standard review is on by default, and the merge lock defaults off");
+    expect(packaged?.match(new RegExp(defaults.source, `${defaults.flags.replace("g", "")}g`))).toHaveLength(2);
   });
 });

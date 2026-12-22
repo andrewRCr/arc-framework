@@ -1,21 +1,21 @@
-/** Diagnoses missing locked packages and records of installed versions that differ from the npm lockfile. */
+/** diagnoses missing locked packages and records of installed versions that differ from the npm lockfile */
 import { access, readFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 
 /**
  * Node's ESM loader names the package and the file importing it; its CommonJS loader names the full specifier and
- * lists the importing file first in its require stack; type checkers name the specifier alone.
+ * lists the importing file first in its require stack; type checkers name the specifier alone
  */
 const MISSING = /Cannot find (?:package|module) '([^']+)'(?: imported from ([^\r\n]+)|\r?\n[ \t]*Require stack:\r?\n[ \t]*- ([^\r\n]+))?/gu;
 
-/** A package an import could not resolve, and the directory resolution starts from when the message names it. */
+/** a package an import could not resolve, and the directory resolution starts from when the message names it */
 interface MissingImport { name: string; from?: string }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** The package a bare specifier imports from, or nothing for a relative, absolute, or built-in specifier. */
+/** the package a bare specifier imports from, or nothing for a relative, absolute, or built-in specifier */
 function packageName(specifier: string): string | undefined {
   if (/^(?:\.|\/|[A-Za-z]:[\\/]|node:|file:)/u.test(specifier)) return undefined;
   const [first, second] = specifier.split("/");
@@ -36,7 +36,7 @@ function missingImports(output: string): MissingImport[] {
   return [...imports.values()];
 }
 
-/** npm 6's lockfile nests each package under its dependent's `dependencies`; key them by install path as later versions do. */
+/** npm 6's lockfile nests each package under its dependent's `dependencies`; key them by install path as later versions do */
 function legacyPackages(dependencies: Record<string, unknown>, parent = ""): Record<string, unknown> {
   const packages: Record<string, unknown> = {};
   for (const [name, entry] of Object.entries(dependencies)) {
@@ -68,8 +68,8 @@ async function exists(path: string): Promise<boolean> {
 }
 
 /**
- * The lockfile's install locations for a package that Node's resolver searches from a directory: its own
- * `node_modules` and each ancestor's up to the lockfile's, leaving out optional entries npm may rightly skip.
+ * the lockfile's install locations for a package that Node's resolver searches from a directory: its own
+ * `node_modules` and each ancestor's up to the lockfile's, leaving out optional entries npm may rightly skip
  */
 function reachableLocations(name: string, lockDirectory: string, from: string, packages: Record<string, unknown>): string[] {
   const path = relative(lockDirectory, from);
@@ -98,15 +98,15 @@ async function uninstalledPackages(imports: readonly MissingImport[], checkDirec
 }
 
 /**
- * Name the packages a check's output could not resolve that the npm lockfile declares within the importer's reach, yet
- * none of those install locations holds. Resolution starts from the importing file's directory where a loader message
- * names it, and from the check's own directory otherwise. A package the lockfile does not declare there is a
+ * name the packages a check's output could not resolve that the npm lockfile declares within the importer's reach, yet
+ * none of those install locations holds. resolution starts from the importing file's directory where a loader message
+ * names it, and from the check's own directory otherwise. a package the lockfile does not declare there is a
  * defect in the checked code rather than an install gap, so it is left out, as is every package when no directory
  * has a `package-lock.json`.
- * @param output - The check's combined output
- * @param directories - The check's own directory, then further directories to read `package-lock.json` from in order;
+ * @param output - the check's combined output
+ * @param directories - the check's own directory, then further directories to read `package-lock.json` from in order;
  * the first that has one is used
- * @returns Declared packages missing from every install location the importer can resolve
+ * @returns declared packages missing from every install location the importer can resolve
  */
 export async function findUninstalledLockedPackages(output: string, directories: readonly string[]): Promise<string[]> {
   const imports = missingImports(output);
@@ -119,15 +119,15 @@ export async function findUninstalledLockedPackages(output: string, directories:
   return [];
 }
 
-/** State an install gap as a check's couldn't-run reason, naming the repair. */
+/** state an install gap as a check's couldn't-run reason, naming the repair */
 export function installGapReason(names: readonly string[]): string {
   return `${names.join(", ")} ${names.length === 1 ? "is" : "are"} in package-lock.json but not installed; run npm ci, then retry`;
 }
 
 /**
- * Compare npm's installed record with the first readable project lockfile. Only differing versions at the same
+ * compare npm's installed record with the first readable project lockfile. only differing versions at the same
  * package install path establish drift; missing entries, workspace links and absent or malformed records do not.
- * The result describes this checkout's install, so callers must not attach it to a routed check's failure.
+ * the result describes this checkout's install, so callers must not attach it to a routed check's failure.
  */
 export async function findInstalledVersionMismatches(directories: readonly string[]): Promise<string[]> {
   for (const directory of directories) {

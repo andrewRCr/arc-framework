@@ -9,6 +9,7 @@
  */
 
 import type { GitExec } from "../git/exec.js";
+import { DEFAULT_NETWORK_TIMEOUT_MS } from "../git/remote-ref-reader.js";
 import {
   deleteRemoteBranch,
   reconcileBranch,
@@ -87,6 +88,30 @@ export async function readRemoteBranchOid(
     throw new Error(`remote ${remote} returned an ambiguous head for ${branch}`);
   }
   return matches[0][0];
+}
+
+/** Whether a locally renamed branch still has only its former name on the remote. */
+export type RenamePublication = { status: "settled" } | { status: "unpublished" } | { status: "unknown"; reason: string };
+
+/**
+ * Read whether a renamed branch's remote leg is still outstanding: the remote holds the old name and not the new one.
+ *
+ * @param exec - Git executor
+ * @param remote - Remote name
+ * @param params - Old and new full branch names
+ * @returns `settled` when nothing is outstanding or the remote is not configured, `unknown` when it could not be read
+ */
+export async function readRenamePublication(exec: GitExec, remote: string, params: RenameLocalBranchParams): Promise<RenamePublication> {
+  try {
+    const remotes = (await exec("git", ["remote"])).stdout.split(/\s+/u);
+    if (!remotes.includes(remote)) return { status: "settled" };
+    const signal = AbortSignal.timeout(DEFAULT_NETWORK_TIMEOUT_MS);
+    const bounded: GitExec = (command, args, options) => exec(command, args, { ...options, signal });
+    if (await readRemoteBranchOid(bounded, remote, params.newBranch) !== null) return { status: "settled" };
+    return { status: await readRemoteBranchOid(bounded, remote, params.oldBranch) === null ? "settled" : "unpublished" };
+  } catch (error) {
+    return { status: "unknown", reason: error instanceof Error ? error.message : String(error) };
+  }
 }
 
 /** Result of converging the remote branch identity. `retained` keeps the old branch beside the pushed new name; `kept`

@@ -23,7 +23,8 @@ import { TransientIdentityRecordSchema } from "../../src/lib/errand/identity-rec
 
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
 
-async function lockFixture(root: "command" | "integration", cadence: "manual" | "with-integration", project = true) {
+async function lockFixture(root: "command" | "integration", cadence: "manual" | "with-integration", project = true,
+  archived = cadence === "with-integration") {
   const h = await createReviewRepositoryHarness();
   onTestFinished(h.cleanup);
   const { cwd, exec } = h.native, branch = "topic/opaque";
@@ -33,13 +34,12 @@ async function lockFixture(root: "command" | "integration", cadence: "manual" | 
   await exec("git", ["commit", "-m", "Configure readiness fixture"], { cwd });
   await exec("git", ["switch", "-c", branch], { cwd });
   const head = (await exec("git", ["rev-parse", "HEAD"], { cwd })).stdout.trim();
-  const manual = cadence === "manual";
   if (project) await h.reference.seedProject(projectId);
-  const content = makeMetaFixture("example", { state: manual ? "Integrating" : "Shipped", branch: null,
-    currentWorkflow: manual ? "integrate-work-unit" : null });
+  const content = makeMetaFixture("example", { state: archived ? "Shipped" : "Integrating", branch: null,
+    currentWorkflow: archived ? null : "integrate-work-unit" });
   const record = await h.reference.seed(recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name: "example" })),
-    `${content}\n## Completion Notes\n\nThe exact implementation is ready.\n`, manual ? { kind: "active" }
-      : { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") }, {
+    `${content}\n## Completion Notes\n\nThe exact implementation is ready.\n`, archived ? { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") }
+      : { kind: "active" }, {
       branches: [{ repository: projectId, ref: branch, linkedAs: "adopted", excluded: [] }],
     });
   let locked = true;
@@ -110,6 +110,11 @@ it.each([
   if (cadence === "with-integration") await refuseUntilRestored("pr-url-mismatch", { links: { ...repaired.links,
     changeRequest: { repository: projectId, number: 99 } } });
 }, 60_000);
+
+it.each(["command", "integration"] as const)("%s lock releases an Integrating work unit under the default cadence", async root => {
+  const { release } = await lockFixture(root, "with-integration", true, false);
+  expect(await release()).toMatchObject({ state: "released", diagnostics: [] });
+}, 30_000);
 
 it.each(["command", "integration"] as const)("%s lock releases its bound Shipped work unit after an Active unit takes its slug",
   async root => {

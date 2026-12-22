@@ -1,4 +1,4 @@
-/** Carry raced source prose without overwriting the destination's managed routing context. */
+/** carry raced source prose without overwriting the destination's managed routing context */
 import { ENTRY_FIELDS, drawEntryId, writeEntryFields, writeRoutedFrom } from "../store/kinds/entry-fields.js";
 import { localCalendarDate } from "../local-calendar-date.js";
 import { ENTRY_CONFIGS } from "../store/kinds/entry-configs.js";
@@ -11,11 +11,11 @@ import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
 import { entryConflictRefusal } from "./conflicts.js";
 import { failure } from "./refusals.js";
 
-/** Preserve the observed source removal and receipts while replacing or citing its held home.
- * @param input - Source entry and its proven existing destination.
- * @param held - Existing entry sharing the source's identity.
- * @param context - Router identity, clock and randomness.
- * @returns One atomic survivor carry.
+/** preserve the observed source removal and receipts while replacing or citing its held home
+ * @param input - source entry and its proven existing destination
+ * @param held - existing entry sharing the source's identity
+ * @param context - router identity, clock and randomness
+ * @returns one atomic survivor carry
  */
 export async function prepareSurvivorCarry(input: EntryMoveInput, held: InboxRow, context: InboxContext): Promise<InboxOutcome<PreparedEntryMove>> {
   if (input.section !== held.section) return failure("section-mismatch", `Entry ${held.id} is already held in ${held.section}, not ${input.section}.`,

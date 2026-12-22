@@ -254,6 +254,9 @@ async function singletonUnderReview(
 ): Promise<{ root: string; headSha: string; hostPath: string }> {
   const root = await initInTempRepo(DEFAULT_PROMPTS);
   roots.push(root);
+  const configPath = join(root, ".arc", "system", "arc-config.yml");
+  const config = await readFile(configPath, "utf8");
+  await writeFile(configPath, config.replace(/^review\.standard_sources:.*$/mu, "review.standard_sources: []"));
   await git(root, ["add", "-A"]);
   await git(root, ["commit", "-m", "init"]);
   if (additionalBaseCommit) await git(root, ["commit", "--allow-empty", "-m", "advance main before branching"]);

@@ -1,4 +1,4 @@
-/** Native process boundary shared by declared checks and CI invocation playback. */
+/** native process boundary shared by declared checks and CI invocation playback */
 import { mkdtemp, open, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,15 +9,15 @@ import { displayLines, NOTICE_LIMIT } from "./display-text.js";
 import { CHECK_EXECUTION_ENVIRONMENT, type CheckContentContext } from "./environment-policy.js";
 import { signalExitCode } from "./signal-exit-code.js";
 
-/** Receives a check's output as it is written, one chunk at a time. */
+/** receives a check's output as it is written, one chunk at a time */
 export type OutputForwarder = (chunk: Uint8Array, stream: "stdout" | "stderr") => void;
 
-/** An output transform that hands each chunk to `forward` as it arrives and passes it on unchanged to the capture. */
+/** an output transform that hands each chunk to `forward` as it arrives and passes it on unchanged to the capture */
 function forwarding(forward: OutputForwarder, stream: "stdout" | "stderr") {
   return { binary: true as const, *transform(chunk: Uint8Array) { forward(chunk, stream); yield chunk; } };
 }
 
-/** Bytes read from the start of a notice file, so a large write to it never reaches memory. */
+/** bytes read from the start of a notice file, so a large write to it never reaches memory */
 const NOTICE_READ_BYTES = 4096;
 
 function checkEnvironment(cwd: string, noticeFile?: string, content?: CheckContentContext, indexFile?: string, supplied?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
@@ -45,7 +45,7 @@ async function readNoticeStart(noticeFile: string): Promise<string> {
 }
 
 async function readNotice(noticeFile: string, exitCode: number): Promise<{ notice?: string; notRunReason?: string }> {
-  // The command and a runner wrapping it may each write a line, so every line is kept.
+  // the command and a runner wrapping it may each write a line, so every line is kept
   const lines = displayLines(await readNoticeStart(noticeFile).catch(() => ""));
   const notRun = exitCode === 0 ? undefined : lines.find(line => line.startsWith("not run:"));
   return { ...(lines.length === 0 ? {} : { notice: lines.join("; ").slice(0, NOTICE_LIMIT) }),
@@ -53,17 +53,17 @@ async function readNotice(noticeFile: string, exitCode: number): Promise<{ notic
 }
 
 /**
- * Spawn a check through the same native executable and environment boundary as local requests. The command, and
+ * spawn a check through the same native executable and environment boundary as local requests. the command, and
  * any runner wrapping it, may append lines such as where it ran or how long it waited to the file `ARC_CHECK_NOTICE`
  * names; each appends rather than replacing the file, so neither erases the other's, and the lines are joined into
- * one short notice. A nonzero exit with a `not run:` line reports unavailable execution separately.
- * The notice is best effort: when no file can be created, the command runs without one. A `forward` callback receives
+ * one short notice. a nonzero exit with a `not run:` line reports unavailable execution separately.
+ * the notice is best effort: when no file can be created, the command runs without one. a `forward` callback receives
  * each output chunk as the command writes it, while the returned output still holds all of it.
- * @param command - Literal executable and arguments
- * @param cwd - Check working directory
- * @param content - Coordinates exposed to file checks
- * @param policy - Shell, output, checked-index, live output forwarding and optional supplied child-environment policy
- * @returns Native execution status, with a signal's end reported as a shell's exit status for it, diagnostics, and
+ * @param command - literal executable and arguments
+ * @param cwd - check working directory
+ * @param content - coordinates exposed to file checks
+ * @param policy - shell, output, checked-index, live output forwarding and optional supplied child-environment policy
+ * @returns native execution status, with a signal's end reported as a shell's exit status for it, diagnostics, and
  * any notice the command reported
  */
 export async function runCheckProcess(command: readonly string[], cwd: string, content?: CheckContentContext, policy: { shell?: boolean; rawStdout?: boolean; indexFile?: string; environment?: NodeJS.ProcessEnv; forward?: OutputForwarder } = {}): Promise<{ started: boolean; exitCode: number; stdout: string; output: string; notice?: string; notRunReason?: string }> {
@@ -72,7 +72,7 @@ export async function runCheckProcess(command: readonly string[], cwd: string, c
   try {
     const executable = command[0] ?? "";
     const env = checkEnvironment(cwd, noticeFile, content, policy.indexFile, policy.environment);
-    // An unresolved Windows command falls back to cmd.exe, whose failure is not a check result.
+    // an unresolved Windows command falls back to cmd.exe, whose failure is not a check result
     if (process.platform === "win32" && !policy.shell && !resolvesOnWindows(executable, cwd, env)) {
       return { started: false, exitCode: 1, stdout: "", output: "Check executable was not found; check its path and PATH, then retry." };
     }

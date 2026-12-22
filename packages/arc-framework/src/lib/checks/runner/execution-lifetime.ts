@@ -1,18 +1,18 @@
-/** Dispose captured execution resources only after authoritative settlement or no process start. */
+/** dispose captured execution resources only after authoritative settlement or no process start */
 import type { CheckRunnerSession } from "./session.js";
 import type { CheckExecutionClosure, RetainedCheckExecution } from "./execution.js";
 
-/** Resource ownership and retained inspection coordinates for one runner conversation. */
+/** resource ownership and retained inspection coordinates for one runner conversation */
 export interface ExecutionLifetimeInput {
   readonly session: CheckRunnerSession;
   readonly dispose: () => Promise<void>;
   readonly retained: () => RetainedCheckExecution;
 }
 
-/** Idempotent normal disposal, allowing an explicit later close after outstanding work settles. */
+/** idempotent normal disposal, allowing an explicit later close after outstanding work settles */
 export interface ExecutionLifetime { close(): Promise<CheckExecutionClosure> }
 
-/** Share one resource owner across preparation failure, cache hits and live execution. */
+/** share one resource owner across preparation failure, cache hits and live execution */
 export function createExecutionLifetime(input: ExecutionLifetimeInput): ExecutionLifetime {
   let closing: Promise<CheckExecutionClosure> | undefined;
   return { close: () => {
@@ -36,7 +36,7 @@ async function closeCapturedExecution(input: ExecutionLifetimeInput): Promise<Ch
     ...(closure.status === "unavailable" ? { unstarted: closure.reason } : {}) };
 }
 
-/** Remove inputs whose use is already settled, retaining actionable locations when local removal fails. */
+/** remove inputs whose use is already settled, retaining actionable locations when local removal fails */
 export async function disposeSettledExecutionInputs(dispose: () => Promise<void>, locations: readonly string[]): Promise<string | undefined> {
   try { await dispose(); return undefined; }
   catch {

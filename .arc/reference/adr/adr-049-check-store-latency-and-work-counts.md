@@ -71,6 +71,27 @@ At 2,000 units the bounds follow the measured medians, with no cap at the bar. T
 session-start commands took 6.5 to 6.9 s, `arc status --session-handoff` 2.3 s, and `arc status`,
 `arc status --project` and `arc locus` 1.9 to 2.5 s, while the `arc inbox` selectors stayed within 1 s.
 
+#### Runner-speed calibration (2026-12-22)
+
+The Linux and Windows timing runs measure a fixed Git and Node workload before and after the commands and the
+ten-file fan-out. Each group divides the median of its six samples by its own hosted reference to get the runner
+factor. The timing check divides each raw median by that factor. The workload runs outside ARC, so a slowdown in the
+store cannot raise the yardstick. A native fixture build also tracked runner speed in the calibration, but a slowdown
+in ARC's fixture build would raise that yardstick and mask part of the slowdown.
+
+Each limit is the median of the adjusted hosted medians plus a third, rounded up. Linux's 200-unit limits stay
+capped at 2 s for session-start and handoff commands and 1 s for the other reads. When a limit reaches its bar, it
+fails only if both the raw and adjusted medians exceed it. A raw time inside the bar meets the user's wait target.
+The adjusted time lets a slow runner meet the same bar. Limits below the bar and the fan-out limit compare the
+adjusted median alone. Failures give the raw median, adjusted median, limit and runner factor. macOS compares the
+raw medians as described above.
+
+The Git and Node yardstick qualified on both platforms. Across runs `50962299089`, `50969166431`, `50976536229`,
+`50984672100` and `50993703334`, Linux had a raw spread of 1.68 times from fastest to slowest, and its worst adjusted
+median was 1.14 times its case median. Windows added run `51070180940`. Its six reports had a raw spread of 1.53 times,
+and its worst adjusted median was 1.08 times its case median. The timing suite's ten-file limits are 1,966 ms on
+Linux and 8,659 ms on Windows. The separate production notice thresholds still apply to unadjusted times.
+
 ### Session-start report
 
 Session start in a linked checkout holding a unit reports on that unit. The primary checkout handles project-wide

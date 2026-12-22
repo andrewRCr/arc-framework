@@ -1,4 +1,4 @@
-/** One completeness-preserving reader for every route source and destination list. */
+/** one completeness-preserving reader for every route source and destination list */
 import { SlugSchema } from "../kernel/index.js";
 import { describeMalformedEntry, MALFORMED_ENTRY_REMEDY, parseEntryList, type MalformedListEntry, type ParsedEntryList } from "../store/kinds/entry-list.js";
 import { maskComments } from "../store/concurrency/entries.js";
@@ -10,10 +10,10 @@ import { inboundPendingFigures, setAsidePending } from "./pending.js";
 import type { InboxContext, InboxResult, InboxRow, InboxRefusal, InboxOutcome } from "./types.js";
 import { inboxListStep } from "../store/pre-flip-steps.js";
 
-/** List a semantic inbox or work item's entry list.
- * @param input - List selector and optional personal capture target.
- * @param context - Store and identity binding.
- * @returns Versioned rows or a repairable refusal.
+/** list a semantic inbox or work item's entry list
+ * @param input - list selector and optional personal capture target
+ * @param context - store and identity binding
+ * @returns versioned rows or a repairable refusal
  */
 export async function listInbox(input: { list: string; target?: string }, context: InboxContext): Promise<InboxResult> {
   if (!context.store.capabilities.stateOffBranch) return refuseInboxListing(input.list, failure("unsupported", "arc inbox requires stateOffBranch capability.", inboxListStep(input.list, input.target)).refusal);
@@ -40,11 +40,11 @@ export async function listInbox(input: { list: string; target?: string }, contex
   };
 }
 
-/** Parse an already resolved list, retaining its record mutation basis on every row.
- * @param list - Record and declared grammar.
+/** parse an already resolved list, retaining its record mutation basis on every row
+ * @param list - record and declared grammar
  * @param malformed - when given, receives the entries the grammar refuses, which are left out of the rows, in place of a
  * refusal of the whole list
- * @returns Exact entries or a malformed-list refusal.
+ * @returns exact entries or a malformed-list refusal
  */
 export function rowsInList(list: ResolvedEntryList, malformed?: MalformedListEntry[]): InboxOutcome<InboxRow[]> {
   if (list.saved === null) return { status: "ok", result: [] };

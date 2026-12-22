@@ -1,4 +1,4 @@
-/** Entry adoption plans join Errand identity transitions in one batch. */
+/** entry adoption plans join Errand identity transitions in one batch */
 import { randomUUID } from "node:crypto";
 import { localCalendarDate } from "../local-calendar-date.js";
 import { OwnerIdentitySchema, recordReferences, type RecordReference } from "../store/identity.js";
@@ -14,13 +14,13 @@ import { openErrandHolding } from "./errand-home.js";
 import { readQueueState, renderQueueSet } from "./queue-storage.js";
 import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
 import { entryConflictRefusal } from "./conflicts.js";
-/** A start reports its exact qualified capture origin. A plan made against a live Errand names that generation's owner
+/** a start reports its exact qualified capture origin. a plan made against a live Errand names that generation's owner
  * UID in `resumes`: the open must resume it, since the plan wrote no description for a new generation. */
 export interface ErrandAdoption { origin: { title: string; sourceDigest: null; executeBound: false; version: string } | null; writes: Mutation[]; closed?: string; resumes?: string }
-/** Prepare capture adoption or a fresh text description without writing.
- * @param input - Errand identity and optional qualified source.
- * @param context - Invocation's store and identity.
- * @returns Atomic companion writes and exact origin, or refusal.
+/** prepare capture adoption or a fresh text description without writing
+ * @param input - Errand identity and optional qualified source
+ * @param context - invocation's store and identity
+ * @returns atomic companion writes and exact origin, or refusal
  */
 export async function prepareErrandAdoption(input: { slug: string; from?: string; intent?: string; partial?: boolean }, context: InboxContext): Promise<InboxOutcome<ErrandAdoption>> {
   if (input.from === undefined) return prepareTextDescription(input, context);
@@ -31,7 +31,7 @@ export async function prepareErrandAdoption(input: { slug: string; from?: string
   if (source.status === "refused") return source;
   const capture = await readAdoptedCapture(input.slug, input.from, id, source.result, context);
   if (capture.status === "refused") return capture;
-  // A partial open neither reads nor claims the stored Errand that holds the entry, so it cannot resume it.
+  // a partial open neither reads nor claims the stored Errand that holds the entry, so it cannot resume it
   if (capture.result.kind === "resume") return input.partial ? failure("entry-held", `Entry ${input.from} is held by open Errand ${input.slug}.`,
     `Resume ${input.slug} in its own checkout.`) : { status: "ok", result: { origin: capture.result.origin, writes: [], ...generation(capture.result.holder) } };
   const { entry, closed } = capture.result;
@@ -53,7 +53,7 @@ export async function prepareErrandAdoption(input: { slug: string; from?: string
     ...(closed === undefined ? {} : { closed }), ...resuming(live) } };
 }
 
-/** Name the live generation a plan was made against; a completed or absent primary plans a fresh Errand. */
+/** name the live generation a plan was made against; a completed or absent primary plans a fresh Errand */
 function resuming(primary: StoreRecord | null): { resumes?: string } {
   return primary === null || primary.placement?.kind === "completed" ? {} : generation(primary.reference);
 }
@@ -79,7 +79,7 @@ async function prepareCaptureMove(slug: string, source: ResolvedEntryList, entry
 async function descriptionFor(slug: string, context: InboxContext): Promise<InboxOutcome<ResolvedEntryList>> {
   const existing = await resolveWorkItemList(slug, context);
   if (existing.status === "ok") {
-    // A completed holder, an Errand's or a work unit's, is history: the new Errand takes a fresh UID.
+    // a completed holder, an Errand's or a work unit's, is history: the new Errand takes a fresh UID
     const primary = existing.result.primary;
     if (primary?.placement?.kind === "completed") return historyDescription(slug, [primary.reference], context);
     return existing.result.kind === "work-item/description" ? existing
@@ -96,7 +96,7 @@ async function descriptionFor(slug: string, context: InboxContext): Promise<Inbo
   return { status: "ok", result: { selector: slug, reference, kind: "work-item/description", saved: read.status === "ok" ? read.result : null, primary: null, owner: context.identity, state: "open", inbox: null } };
 }
 
-/** Every completed work item under the slug is history, unless one still carries conflicts to resolve. */
+/** every completed work item under the slug is history, unless one still carries conflicts to resolve */
 async function historyDescription(slug: string, named: readonly RecordReference[], context: InboxContext): Promise<InboxOutcome<ResolvedEntryList>> {
   const history = await readSlugHistory(context.store, slug, named);
   if (history.status === "refused") return { status: "refused", refusal: withProvenance(history.refusal) };
@@ -132,13 +132,13 @@ async function prepareTextDescription(input: { slug: string; intent?: string; pa
 
 function textDescriptionEntry(slug: string, intent?: string): string {
   const text = intent?.trim() ? intent : slug;
-  // Keep concern lines and field-like prose inside one literal body, outside the entry grammar.
+  // keep concern lines and field-like prose inside one literal body, outside the entry grammar
   const escaped = text.replace(/[&<>_\\\r\n]/gu, character => `&#${character.charCodeAt(0)};`);
   return `### **${slug}**\n\n<pre><code>${escaped}</code></pre>`;
 }
 
-/** A resume names the generation the entry's holder was read live as, even if a later read finds it closed: the open
- * then refuses rather than plan a fresh Errand from a capture its predecessor holds. */
+/** a resume names the generation the entry's holder was read live as, even if a later read finds it closed: the open
+ * then refuses rather than plan a fresh Errand from a capture its predecessor holds */
 type AdoptedCapture = { kind: "resume"; origin: NonNullable<ErrandAdoption["origin"]>; holder: RecordReference }
   | { kind: "capture"; entry: import("./types.js").InboxRow; closed?: string };
 async function readAdoptedCapture(slug: string, from: string, id: string, source: ResolvedEntryList, context: InboxContext): Promise<InboxOutcome<AdoptedCapture>> {

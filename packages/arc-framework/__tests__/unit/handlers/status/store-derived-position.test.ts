@@ -24,7 +24,7 @@ async function fixture() {
   return { ...h, cwd, context };
 }
 
-const quiet = { findHoldingCheckout: async () => ({ kind: "none" as const }), readInFlightWarnings: async () => [] };
+const quiet = { findHoldingCheckout: async () => ({ kind: "none" as const }) };
 
 function row(path: string, uid: string): DerivedCheckoutRow {
   const item = { id: "1.1", title: "Continue work", lineHint: 5 };

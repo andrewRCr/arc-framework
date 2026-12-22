@@ -1,18 +1,18 @@
 /**
- * Errand-state composer for session-init.
+ * errand-state composer for session-init.
  *
- * The I/O boundary around the pure errand helpers. Exact v3 identities provide
+ * the I/O boundary around the pure errand helpers. exact v3 identities provide
  * both branch classification and materialization authority.
- * Presence and merge status stay oracle-backed. It detects a resumable current
+ * presence and merge status stay oracle-backed. it detects a resumable current
  * branch (cheap, always), and — when discovery is on — classifies the oracle's
  * in-flight errand entries and selects the remote-only ones as materialize
- * candidates. The oracle's pruned-ref view supplies each errand's presence and
+ * candidates. the oracle's pruned-ref view supplies each errand's presence and
  * location (`remoteOnly`); this layer adds only the per-errand merge +
- * committer-date reads the classification needs. Open-PR state rides the oracle
+ * committer-date reads the classification needs. open-PR state rides the oracle
  * entry's `pr` enrichment (refs-only until a PR source is wired), so no bespoke
  * forge probe lives here.
  *
- * The dead-ref `git fetch --prune` is no longer part of this path — the oracle
+ * the dead-ref `git fetch --prune` is no longer part of this path — the oracle
  * is prune-independent (it intersects local refs with live remote membership),
  * so the prune survives only as a standalone session-init hygiene backstop
  * (see {@link pruneRemoteTrackingRefs}).
@@ -48,10 +48,10 @@ import {
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-/** Marker state for the rate-limited reminder / stale-errand nudge. */
+/** marker state for the rate-limited reminder / stale-errand nudge */
 export type ErrandNudgeState = NudgeMarkerState;
 
-/** Composite errand state exposed by the session-init envelope. */
+/** composite errand state exposed by the session-init envelope */
 export type ErrandStateResult = z.infer<typeof ErrandStateResultSchema>;
 export interface RunErrandStateOptions {
   store?: Store;
@@ -60,49 +60,49 @@ export interface RunErrandStateOptions {
   exec: GitExec;
   currentBranch: string | null;
   hasBackingMeta: boolean;
-  /** Discovery is an Orient-arm concern; false leaves in-flight/materialize empty. */
+  /** discovery is an Orient-arm concern; false leaves in-flight/materialize empty */
   includeDiscovery: boolean;
   /**
-   * Oracle-derived in-flight entries (work units and errands). `null` when
+   * oracle-derived in-flight entries (work units and errands). `null` when
    * discovery is off or the oracle was unavailable (unreachable remote): both
    * leave in-flight/materialize empty.
    */
   entries: readonly (InFlightEntry | StoreInFlightEntry)[] | null;
-  /** Oracle-derived residue; remains visible when entry discovery is unavailable. */
+  /** oracle-derived residue; remains visible when entry discovery is unavailable */
   residue?: readonly InFlightResidue[];
-  /** Soft diagnostics already emitted by the in-flight oracle. */
+  /** soft diagnostics already emitted by the in-flight oracle */
   oracleWarnings?: readonly string[];
-  /** Exact v3 identities used for branch classification and materialization. */
+  /** exact v3 identities used for branch classification and materialization */
   records: readonly TransientIdentityRecord[];
-  /** Whether the transient identity snapshot was decoded completely. */
+  /** whether the transient identity snapshot was decoded completely */
   recordsComplete: boolean;
-  /** Live remote tips keyed by branch short-name. */
+  /** live remote tips keyed by branch short-name */
   remoteTips: ReadonlyMap<string, string>;
   /**
-   * Branches already represented by a local head or worktree. Omitted only by
+   * branches already represented by a local head or worktree. omitted only by
    * compatibility callers pending composition cutover; an omitted set defaults to
    * empty, which disables the local-presence exclusion rather than tightening it.
    */
   locallyPresentBranches?: ReadonlySet<string>;
-  /** A failed local-ref read cannot authorize an offer from a later identity acquisition. */
+  /** a failed local-ref read cannot authorize an offer from a later identity acquisition */
   localRefsAvailable?: boolean;
-  /** Supplied advertised-base prerequisites; omitted only by compatibility callers pending composition cutover. */
+  /** supplied advertised-base prerequisites; omitted only by compatibility callers pending composition cutover */
   baseEvidence?: CleanupBaseEvidence;
-  /** Integration base branch short-name, e.g. `main`. */
+  /** integration base branch short-name, e.g. `main` */
   baseBranch: string;
-  /** Whole-day threshold for classifying in-progress branches as stale. */
+  /** whole-day threshold for classifying in-progress branches as stale */
   staleThresholdDays: number;
-  /** Pre-computed nudge rate-limit state. */
+  /** pre-computed nudge rate-limit state */
   nudge: ErrandNudgeState;
-  /** ISO-8601 reference time for deterministic age calculations. */
+  /** ISO-8601 reference time for deterministic age calculations */
   now?: string;
 }
 
 /**
- * Compose the session-init errand state from the oracle's in-flight entries.
+ * compose the session-init errand state from the oracle's in-flight entries
  *
- * @param options - Git adapter, current-branch context, oracle entries, config, and nudge state.
- * @returns Composite errand state for the session-init envelope.
+ * @param options - Git adapter, current-branch context, oracle entries, config, and nudge state
+ * @returns composite errand state for the session-init envelope
  */
 export async function runErrandState(input: RunErrandStateOptions): Promise<ErrandStateResult> {
   const options = await bindStoreErrandRecords(input);
@@ -111,7 +111,7 @@ export async function runErrandState(input: RunErrandStateOptions): Promise<Erra
   const residue = (options.residue ?? []).map((item) => ({ ...item,
     actions: [{ text: `Inspect Errand residue \`${item.slug}\` on \`${item.branch}\` (${item.reason}); resolve the missing record, branch, or classification before cleanup.` }],
   }));
-  // Branch→slug index: the record-derived identity oracle the probes resolve against.
+  // branch→slug index: the record-derived identity oracle the probes resolve against
   const slugByBranch = new Map(options.records.flatMap((record) =>
     record.branch === null ? [] : [[record.branch, record.slug] as const]));
 
@@ -174,7 +174,7 @@ export async function runErrandState(input: RunErrandStateOptions): Promise<Erra
   const classified = classifyInFlightErrands({
     staleThresholdDays: options.staleThresholdDays,
     branches: errands.map((entry) => ({
-      // Identity from the record; a record-less branch degrades to the oracle's branch-derived slug.
+      // identity from the record; a record-less branch degrades to the oracle's branch-derived slug
       slug: slugByBranch.get(entry.branch) ?? entry.slug,
       branch: entry.branch,
       hasOpenPr: entry.pr !== undefined,
@@ -212,7 +212,7 @@ function materializableRecords(options: RunErrandStateOptions): readonly Transie
   return options.records.filter(record => !options.entries?.some(entry => entry.branch === record.branch && storeInFlightLocationUnavailable(entry)));
 }
 
-/** Resolve one Errand merge proof from supplied advertised evidence when present. */
+/** resolve one Errand merge proof from supplied advertised evidence when present */
 async function resolveErrandMerged(
   options: RunErrandStateOptions,
   entry: InFlightErrand,
@@ -247,7 +247,7 @@ function errandCommitIsLocal(evidence: CleanupBaseEvidence, oid: string, label: 
   return available;
 }
 
-/** Committer-date timestamp for an errand, preferring the local ref when checked out here. */
+/** committer-date timestamp for an errand, preferring the local ref when checked out here */
 function timestampOf(
   entry: InFlightErrand,
   timestamps: ErrandTimestamps,
@@ -280,16 +280,16 @@ function ageDays(timestamp: number | null, nowMs: number): number {
 }
 
 interface ErrandTimestamps {
-  /** Branch → committer-date (unix) for `refs/heads/*`. */
+  /** branch → committer-date (Unix) for `refs/heads/*` */
   local: Map<string, number>;
-  /** Branch → committer-date (unix) for `refs/remotes/origin/*`. */
+  /** branch → committer-date (Unix) for `refs/remotes/origin/*` */
   remote: Map<string, number>;
   warnings: string[];
 }
 
 /**
- * Read committer-date timestamps for the branch refs in one `for-each-ref`,
- * split into local (`refs/heads`) and remote (`refs/remotes/origin`) maps. A
+ * read committer-date timestamps for the branch refs in one `for-each-ref`,
+ * split into local (`refs/heads`) and remote (`refs/remotes/origin`) maps. a
  * read failure degrades to empty maps plus a soft warning — ages fall back to 0
  * rather than blocking the sweep.
  */

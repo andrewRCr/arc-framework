@@ -1,4 +1,4 @@
-/** Observe fixer output without changing the repository's index. */
+/** observe fixer output without changing the repository's index */
 import { normalizeGitRejection } from "../git/process-error.js";
 import type { GitExec } from "../git/exec.js";
 import type { CheckRequest } from "./request.js";
@@ -6,12 +6,12 @@ import type { ResolvedCheckRequest } from "./resolve-request.js";
 import { ageRewrittenIndex, createWorktreeSnapshot, readTreeChange } from "./tree.js";
 
 /**
- * Refresh the current snapshot after a fixer and list its admitted file rewrites.
+ * refresh the current snapshot after a fixer and list its admitted file rewrites
  * @param git - Git process boundary
- * @param root - Repository root
- * @param coordinates - Mutable content coordinates for subsequent checks
- * @param advanceCheckedTree - Whether this event follows the current worktree content
- * @returns Rewritten repository-relative paths
+ * @param root - repository root
+ * @param coordinates - mutable content coordinates for subsequent checks
+ * @param advanceCheckedTree - whether this event follows the current worktree content
+ * @returns rewritten repository-relative paths
  */
 export async function refreshFixerContent(git: GitExec, root: string, coordinates: ResolvedCheckRequest, advanceCheckedTree = true): Promise<string[]> {
   try {
@@ -48,9 +48,9 @@ async function hasWorktreeChanges(git: GitExec, root: string, indexFile: string)
 }
 
 /**
- * Decide whether this request forms content rather than verifying it.
- * @param request - Validated form, scope, and CI policy
- * @returns Whether declared fixers may leave rewrites
+ * decide whether this request forms content rather than verifying it
+ * @param request - validated form, scope, and CI policy
+ * @returns whether declared fixers may leave rewrites
  */
 export function checkFixesAllowed(request: CheckRequest): boolean {
   if (request.ci) return false;

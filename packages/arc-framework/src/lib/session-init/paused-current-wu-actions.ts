@@ -1,8 +1,8 @@
-/** Action-only pause guard for the read-only current-work-unit reconcile projection. */
+/** action-only pause guard for the read-only current-work-unit reconcile projection */
 import type { Store } from "../store/contract.js";
 import type { DerivedCheckoutRow } from "../locus/derived-roster.js";
 import type { CurrentWuReconcileSessionResult } from "./current-wu-reconcile.js";
-/** Replace advancement actions using the already acquired frame context; never read pause during preparation. */
+/** replace advancement actions using the already acquired frame context; never read pause during preparation */
 export function withPausedCurrentWuActions(result: CurrentWuReconcileSessionResult,
   store: Store, context: Pick<NonNullable<DerivedCheckoutRow["context"]>, "pause"> | null): CurrentWuReconcileSessionResult {
   if (!store.capabilities.stateOffBranch || context?.pause == null || result.status !== "pending") return result;

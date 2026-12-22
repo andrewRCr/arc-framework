@@ -29,7 +29,6 @@ const ABSENT_ROOT = resolve("/absent");
 
 const quietLocusPorts: StoreLifecycleStatusPorts = {
   findHoldingCheckout: async () => ({ kind: "none" as const }),
-  readInFlightWarnings: async () => [],
 };
 
 async function checkoutClaim(name: string, uid?: string) {

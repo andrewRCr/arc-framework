@@ -963,6 +963,19 @@ describe("buildPostInitMessage", () => {
     expect(msg).toContain("arc join");
   });
 
+  it.each([
+    ["local review is the default", /runs locally by default.*evaluator in a fresh context \(delegated-agent\)/u],
+    ["what review reaches", /design unit delivered as one change, and a changed Errand under branch\.protection: full\. An Errand under partial protection is not reviewed/u],
+    ["the off value and what it leaves", /review\.standard_sources: \[\] turns standard review off\. A review already under way can still stop the work.*stored hosted reservation keeps it/u],
+    ["how hosted review is added", /add coderabbit-pr or codex-pr to the list\. Each needs its provider and a pull request/u],
+    ["the settings for private delivery plans", /before the first review, set \[\] at any review scope, or list a hosted source ahead of delegated-agent and run the review whole-target/u],
+    ["the origin and host access review needs", /an origin that names a repository, reachable from here, and an authenticated gh/u],
+  ])("states %s", (_point, statement) => {
+    const prose = buildPostInitMessage(makeInitResult()).replace(/\s+/gu, " ");
+
+    expect(prose).toMatch(statement);
+  });
+
   it("omits team guidance when team mode disabled", () => {
     const msg = buildPostInitMessage(makeInitResult());
 

@@ -1,14 +1,14 @@
-/** Survivor homes are derived from complete receipt history and live destination admission. */
+/** survivor homes are derived from complete receipt history and live destination admission */
 import { acceptsEntries } from "./admission.js";
 import { resolveEntryList, type ResolvedEntryList } from "./lists.js";
 import { readRoutingReceipts, latestReceiptFrom, listCoordinate, sameRoutingList } from "./receipts.js";
 import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
 
-/** Mark only rows whose latest move left this inbox for a home still accepting work.
- * @param rows - Current entries, including edits that survived an observed removal.
- * @param list - Inbox being listed.
- * @param context - Complete store reader.
- * @returns Derived rows or a receipt/home observation refusal.
+/** mark only rows whose latest move left this inbox for a home still accepting work
+ * @param rows - current entries, including edits that survived an observed removal
+ * @param list - inbox being listed
+ * @param context - complete store reader
+ * @returns derived rows or a receipt/home observation refusal
  */
 export async function markSurvivors(rows: InboxRow[], list: ResolvedEntryList, context: InboxContext): Promise<InboxOutcome<InboxRow[]>> {
   if (list.inbox === null || rows.length === 0) return { status: "ok", result: rows };

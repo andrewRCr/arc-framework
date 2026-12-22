@@ -10,6 +10,7 @@ export type LifecycleWriteSequence =
   | { status: "written"; batch: BatchResult; continuation?: LifecycleGitContinuation }
   | { status: "refused"; refusal: StoreRefusal; rollbackFailure?: string; recovery?: LifecycleRollbackRecovery }
   | { status: "failed"; reason: string; recovery?: LifecycleRollbackRecovery };
+type FailedPreparation = Extract<LifecycleWriteSequence, { status: "failed" }>;
 
 /** Run supplied steps on the declared side, undoing preparation when persistence refuses.
  * @param input - The atomic write and the edge's physical ordering.
@@ -20,17 +21,9 @@ export async function sequenceLifecycleWrite(input: {
   side: "none" | "before" | "after";
   steps: readonly LifecycleGitStep[];
 }): Promise<LifecycleWriteSequence> {
-  const prepared: LifecycleGitStep[] = [];
-  try {
-    if (input.side === "before") {
-      for (const step of input.steps) {
-        prepared.push(step);
-        await step.run();
-      }
-    }
-  } catch (error) {
-    return failedPreparation(error, prepared);
-  }
+  const prepared = input.side === "before" ? input.steps : [];
+  const failed = await prepareLifecycleSteps(prepared);
+  if (failed !== undefined) return failed;
   let result: StoreResult<BatchResult>;
   try { result = await input.write(); }
   catch (error) {
@@ -44,7 +37,24 @@ export async function sequenceLifecycleWrite(input: {
   return { status: "written", batch: result.result };
 }
 
-async function failedPreparation(error: unknown, steps: readonly LifecycleGitStep[]): Promise<LifecycleWriteSequence> {
+/** Run physical steps in order, undoing every step begun when one fails.
+ * @param steps - Steps to run, each with its own inverse.
+ * @returns The failure with any unfinished rollback, or `undefined` once every step has run.
+ */
+export async function prepareLifecycleSteps(steps: readonly LifecycleGitStep[]): Promise<FailedPreparation | undefined> {
+  const begun: LifecycleGitStep[] = [];
+  try {
+    for (const step of steps) {
+      begun.push(step);
+      await step.run();
+    }
+    return undefined;
+  } catch (error) {
+    return failedPreparation(error, begun);
+  }
+}
+
+async function failedPreparation(error: unknown, steps: readonly LifecycleGitStep[]): Promise<FailedPreparation> {
   const recovery = await rollback(steps, error instanceof IncompleteWorktreePreparationError ? error : undefined);
   return { status: "failed", reason: `${String(error)}${recovery === undefined ? "" : `; rollback failed: ${describeRecovery(recovery)}`}`,
     ...(recovery === undefined ? {} : { recovery }) };

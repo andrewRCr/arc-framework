@@ -16,7 +16,7 @@ import { makeMetaFixture } from "../../../helpers/meta-fixture.js";
 import { createIntegrationMergeDependencies } from "../../../../src/scripts/integration/merge-composition.js";
 import { integrationCheckpointLocation, readIntegrationCheckpointComposition } from "../../../../src/scripts/integration/checkpoint-store.js";
 import { composeCanonicalSettlementPlan } from "../../../../src/scripts/integration/settlement-plan.js";
-import { SlugSchema, canonicalDigest } from "../../../../src/lib/kernel/index.js";
+import { ArchiveQuarterSchema, SlugSchema, canonicalDigest } from "../../../../src/lib/kernel/index.js";
 import { isExcludedProjectionPath } from "../../../../src/lib/store/projection/discovery-exclusions.js";
 import { RecordReferenceSchema, recordReferences } from "../../../../src/lib/store/identity.js";
 import { scriptGitExec } from "../../../helpers/git-exec-fake.js";
@@ -48,6 +48,19 @@ it("uses stored position and artifact facts while retaining the whole lifecycle 
     storageVersion: "whole-state-v1", state: "integrating", position: { phase: "Integrating", location: "active" },
     artifactFacts: [], complete: true,
   });
+});
+
+it("takes an Integrating or an already archived work unit to merge under the default cadence, and only the first under manual", async () => {
+  const h = await fixture();
+  const complete = async (archiveCadence: "manual" | "with-integration") => (await readStoredLifecycleSummary({ cwd: "/project",
+    store: h.store, workUnit: "example", archiveCadence, storageVersion: "whole-state-v1" })).summary.complete;
+  expect([await complete("with-integration"), await complete("manual")]).toEqual([true, true]);
+  const current = lifecycleSuccess(await h.store.read({ reference: h.primary.reference }));
+  lifecycleSuccess(await h.store.write({ ...recordPut(current, { content: `${makeMetaFixture("example", { state: "Shipped",
+    currentWorkflow: null })}\n## Completion Notes\n\nDelivered the feature.\n`,
+  placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } }),
+  provenance: { verb: "archive", lifecycleAction: "archive" } }));
+  expect([await complete("with-integration"), await complete("manual")]).toEqual([true, false]);
 });
 
 it.each(["not-found", "record-malformed"] as const)("represents a stored %s refusal and recovers after repair", async code => {

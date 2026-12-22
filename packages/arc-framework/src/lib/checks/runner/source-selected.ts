@@ -1,4 +1,4 @@
-/** Check selected Git entry kinds against their frozen caller-side presentation. */
+/** check selected Git entry kinds against their frozen caller-side presentation */
 import type { SourceBoundaryIO } from "./source-boundary.js";
 import { SourceEntryPathSchema, type SourceManifestEntry } from "./contract-source.js";
 import { SourceCaptureError } from "./source-error.js";
@@ -29,7 +29,7 @@ function verifyKind(mode: string, entry: SourceManifestEntry): void {
   }
 }
 
-/** Refuse flattened links, lost executable modes or other changes to the selected entry kind. */
+/** refuse flattened links, lost executable modes or other changes to the selected entry kind */
 export async function verifySelectedSourcePresentation(io: SourceBoundaryIO, root: string,
   source: Pick<FrozenSourcePresentation, "manifest" | "codePaths">): Promise<void> {
   const options = { cwd: root, objectAccess: "local-only" as const };

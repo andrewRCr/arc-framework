@@ -272,7 +272,7 @@ describe("ARC config field catalog", () => {
       ["hooks.body_max_lines", "100"],
       ["hooks.body_max_line_length", "100"],
       ["platform.type", "github"],
-      ["review.standard_sources", "[]"],
+      ["review.standard_sources", "[delegated-agent]"],
       ["review.standard_max_passes", "2"],
       ["review.hosted_await_timeout_seconds", "120"],
       ["review.hosted_await_initial_poll_interval_seconds", "15"],
@@ -299,6 +299,13 @@ describe("ARC config field catalog", () => {
 
     expect(ARC_CONFIG_FIELDS.map(({ key, defaultValue }) => [key, defaultValue])).toEqual(expected);
     expect(new Set(ARC_CONFIG_FIELDS.map(({ key }) => key))).toHaveLength(ARC_CONFIG_FIELDS.length);
+  });
+
+  it("ships delegated-agent in the standard review source list", async () => {
+    const shipped = resolve(dirname(fileURLToPath(import.meta.url)), "../../../arc/system/arc-config.yml");
+    const config = await readFile(shipped, "utf8");
+    expect(config.split(/\r?\n/u).find(line => line.startsWith("review.standard_sources:")))
+      .toBe("review.standard_sources: [delegated-agent]");
   });
 
   it("reports the meta-reference pattern defaults the pre-commit hook falls back to and the shipped config sets", async () => {

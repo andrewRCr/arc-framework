@@ -1,10 +1,10 @@
-/** Git tree snapshots used by executable check requests. */
+/** Git tree snapshots used by executable check requests */
 import type { GitExec } from "../git/exec.js";
 import { copyFile, mkdtemp, rm, stat, utimes } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
-/** One path's full before/after object identity in a tree change. */
+/** one path's full before/after object identity in a tree change */
 export interface TreePathChange {
   path: string;
   status: "A" | "M" | "D" | "T";
@@ -13,17 +13,17 @@ export interface TreePathChange {
   oldBlob: string;
   newBlob: string;
 }
-/** A successful empty diff remains distinct from unavailable Git output. */
+/** a successful empty diff remains distinct from unavailable Git output */
 export type TreeChange = { status: "known"; paths: TreePathChange[] } | { status: "unresolved" };
 
 /**
- * Read a change between exact tree coordinates, without rename detection.
- * @param git - Injectable Git process boundary
- * @param cwd - Repository root
- * @param base - Starting coordinate
- * @param tree - Checked tree
- * @param pathspecs - Optional explicit Git pathspecs
- * @returns Changed paths or an unresolved result when Git fails
+ * read a change between exact tree coordinates, without rename detection
+ * @param git - injectable Git process boundary
+ * @param cwd - repository root
+ * @param base - starting coordinate
+ * @param tree - checked tree
+ * @param pathspecs - optional explicit Git pathspecs
+ * @returns changed paths or an unresolved result when Git fails
  */
 export async function readTreeChange(git: GitExec, cwd: string, base: string, tree: string, pathspecs: readonly string[] = []): Promise<TreeChange> {
   let output: string;
@@ -55,16 +55,16 @@ function parseTreeDiff(output: string): TreePathChange[] {
 }
 
 /**
- * How much older than Git wrote it a private index is made to look. Git re-reads any entry whose mtime is not older
+ * how much older than Git wrote it a private index is made to look. Git re-reads any entry whose mtime is not older
  * than its index, so a same-size rewrite in the entry's second stays visible across a backward wall-clock step up to
- * this long. Only entries changed within the margin are re-read.
+ * this long. only entries changed within the margin are re-read.
  */
 const RACY_MARGIN_MS = 5_000;
 
 /**
- * Age a private index after Git rewrites it, so later stat comparisons distrust recently changed entries.
- * @param indexFile - The private index; one already aged since Git last wrote it, or never written, is left unchanged
- * @returns Resolves after the index's timestamp is aged
+ * age a private index after Git rewrites it, so later stat comparisons distrust recently changed entries
+ * @param indexFile - the private index; one already aged since Git last wrote it, or never written, is left unchanged
+ * @returns resolves after the index's timestamp is aged
  */
 export async function ageRewrittenIndex(indexFile: string): Promise<void> {
   let written;
@@ -77,12 +77,12 @@ export async function ageRewrittenIndex(indexFile: string): Promise<void> {
   if (written.mtimeMs > Date.now() - RACY_MARGIN_MS) await utimes(indexFile, written.atime, agedIndexTime(written.mtimeMs));
 }
 
-// An index newer than now was written before the clock stepped back; age it from now instead.
+// an index newer than now was written before the clock stepped back; age it from now instead
 function agedIndexTime(mtimeMs: number): Date {
   return new Date(Math.min(mtimeMs, Date.now()) - RACY_MARGIN_MS);
 }
 
-/** A retained worktree snapshot and the index carrying its cached file metadata. */
+/** a retained worktree snapshot and the index carrying its cached file metadata */
 export interface WorktreeSnapshot {
   tree: string;
   indexFile: string;
@@ -91,11 +91,11 @@ export interface WorktreeSnapshot {
 }
 
 /**
- * Snapshot staged-worktree content while retaining its private index for readers and refreshes.
- * @param git - Injectable Git process boundary
- * @param cwd - Repository root
- * @param parent - Optional directory for the disposable index
- * @returns Snapshot coordinates and cleanup boundary
+ * snapshot staged-worktree content while retaining its private index for readers and refreshes
+ * @param git - injectable Git process boundary
+ * @param cwd - repository root
+ * @param parent - optional directory for the disposable index
+ * @returns snapshot coordinates and cleanup boundary
  */
 export async function createWorktreeSnapshot(git: GitExec, cwd: string, parent = tmpdir()): Promise<WorktreeSnapshot> {
   const realIndex = await checkoutIndexPath(git, cwd);
@@ -122,12 +122,12 @@ export async function createWorktreeSnapshot(git: GitExec, cwd: string, parent =
 }
 
 /**
- * Compute the tree an index stages without letting Git write back to that index.
- * @param git - Injectable Git process boundary
- * @param cwd - Repository root
- * @param index - The index to read, relative to the repository root unless absolute; the checkout's own index when
+ * compute the tree an index stages without letting Git write back to that index
+ * @param git - injectable Git process boundary
+ * @param cwd - repository root
+ * @param index - the index to read, relative to the repository root unless absolute; the checkout's own index when
  *   omitted
- * @returns The staged tree's object id
+ * @returns the staged tree's object id
  */
 export async function stagedIndexTree(git: GitExec, cwd: string, index?: string): Promise<string> {
   const source = index === undefined ? await checkoutIndexPath(git, cwd) : resolve(cwd, index);
@@ -150,7 +150,7 @@ async function copyIndex(git: GitExec, cwd: string, source: string, indexFile: s
   try {
     const original = await stat(source);
     await copyFile(source, indexFile);
-    // Keep, and widen, the timestamp Git uses to distrust racy cached file metadata.
+    // keep, and widen, the timestamp Git uses to distrust racy cached file metadata
     await utimes(indexFile, original.atime, agedIndexTime(original.mtimeMs));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
@@ -159,10 +159,10 @@ async function copyIndex(git: GitExec, cwd: string, source: string, indexFile: s
 }
 
 /**
- * Compute the tree the entire worktree would stage.
- * @param git - Injectable Git process boundary
- * @param cwd - Repository root
- * @returns The checked tree's object id
+ * compute the tree the entire worktree would stage
+ * @param git - injectable Git process boundary
+ * @param cwd - repository root
+ * @returns the checked tree's object id
  */
 export async function stagedWorktreeTree(git: GitExec, cwd: string): Promise<string> {
   const snapshot = await createWorktreeSnapshot(git, cwd);

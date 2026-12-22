@@ -1,17 +1,17 @@
-/** Injectable byte streams and process completion for one adapter conversation. */
+/** injectable byte streams and process completion for one adapter conversation */
 import { PassThrough, type Readable, type Writable } from "node:stream";
 import { execa } from "execa";
 import { whichCommandSync } from "which-command";
 import { sanitizeGitRepositoryEnvironment } from "../../git/process-executor.js";
 
-/** Process observations after the adapter and its pipes close. */
+/** process observations after the adapter and its pipes close */
 export interface CheckRunnerProcessExit {
   readonly started: boolean;
   readonly exitCode?: number;
   readonly signal?: NodeJS.Signals;
 }
 
-/** Adapter pipes, completion, and explicit local termination. */
+/** adapter pipes, completion, and explicit local termination */
 export interface CheckRunnerProcess {
   readonly stdin: Writable;
   readonly stdout: Readable;
@@ -20,20 +20,20 @@ export interface CheckRunnerProcess {
   terminate(): void;
 }
 
-/** Literal process launch coordinates. */
+/** literal process launch coordinates */
 export interface CheckRunnerProcessInput {
   readonly argv: readonly [string, ...string[]];
   readonly cwd: string;
 }
 
-/** Start an adapter with the existing native process dependency. */
+/** start an adapter with the existing native process dependency */
 export function startCheckRunnerProcess(input: CheckRunnerProcessInput): CheckRunnerProcess {
   const [executable, ...args] = input.argv;
   const env = sanitizeGitRepositoryEnvironment(process.env);
   // Windows launches an executable it cannot resolve through cmd.exe, which starts and then fails, so resolve it the
-  // same way first and report an unresolvable one as never started, as POSIX does.
+  // same way first and report an unresolvable one as never started, as POSIX does
   if (process.platform === "win32" && !resolvesOnWindows(executable, input.cwd, env)) return neverStartedProcess();
-  // On POSIX a separate process group keeps terminal interrupts with ARC, which turns them into cancellation.
+  // on POSIX a separate process group keeps terminal interrupts with ARC, which turns them into cancellation
   const subprocess = execa(executable, args, { cwd: input.cwd, shell: false, detached: process.platform !== "win32",
     env, extendEnv: false,
     stdio: ["pipe", "pipe", "pipe"], buffer: false, encoding: "buffer", reject: false });
@@ -45,7 +45,7 @@ export function startCheckRunnerProcess(input: CheckRunnerProcessInput): CheckRu
       resolve({ ...(code === null ? {} : { exitCode: code }), ...(signal === null ? {} : { signal }) });
     });
   });
-  // Early spawn failures can use synthetic streams without a native close event.
+  // early spawn failures can use synthetic streams without a native close event
   const completed = subprocess.then(async () => started ? { started: true, ...await nativeClosed } : { started: false });
   const { stdin, stdout, stderr } = native;
   if (stdin === null || stdout === null || stderr === null) {

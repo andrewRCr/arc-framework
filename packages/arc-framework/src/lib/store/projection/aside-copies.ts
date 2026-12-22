@@ -237,7 +237,7 @@ export async function putBack(
   const replacementPath = join(checkout, replacement);
   await input.checkpoint?.();
   await mkdir(dirname(replacementPath), { recursive: true });
-  if (!await moves.moveProjectionPathAside(checkout, path, replacementPath)) return aside;
+  if ((await moves.moveProjectionPathAside(checkout, path, replacementPath)).kind !== "moved") return aside;
   const record: AsideCopyRecord = { name: replacement, moving: holding.blob, linked: sent.blob, writeBackSent: false, landed: null,
     rendering: { markers: sent.entry.markers, notices: sent.entry.notices } };
   // A save that recreated the path in between wins it; the copy stays aside, and the replacement beside it.

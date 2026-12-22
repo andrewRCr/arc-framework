@@ -1,4 +1,4 @@
-/** Complete runtime contract for advisory worktree and retirement cleanup. */
+/** complete runtime contract for advisory worktree and retirement cleanup */
 
 import { z } from "zod";
 import { SessionActionsSchema } from "./actions.js";
@@ -28,11 +28,11 @@ const HuskCleanupDecisionSchema = z.discriminatedUnion("action", [
   }),
   z.strictObject({ action: z.literal("outside"), reason: z.enum(["untrusted-marker", "missing-stamp"]) }),
 ]);
-/** Exact holder-selected command shared by cleanup report projections. */
+/** exact holder-selected command shared by cleanup report projections */
 export const TeardownCommandSchema = z.strictObject({
   argv: z.tuple([z.literal("arc"), z.literal("teardown"), z.string()]).readonly(), text: z.string(),
 });
-/** Holder-selected teardown projection. */
+/** holder-selected teardown projection */
 export type TeardownCommand = z.infer<typeof TeardownCommandSchema>;
 const StaleWorktreeReportSchema = z.discriminatedUnion("kind", [
   z.strictObject({
@@ -97,7 +97,7 @@ const RenameMoveResidueSchema = z.union([
   z.strictObject({ ...renameMoveFacts, remedy: z.strictObject({ text: z.string().trim().min(1) }), actions: z.tuple([]) }),
 ]);
 
-/** Complete cleanup advisory with exact-evidence authorization constraints. */
+/** complete cleanup advisory with exact-evidence authorization constraints */
 export const StaleWorktreeSweepResultSchema = withRemoteEvidence({
   missingFolders: z.array(MissingWorktreeFolderSchema),
   worktrees: z.array(StaleWorktreeReportSchema), renameMoves: z.array(RenameMoveResidueSchema),

@@ -182,12 +182,17 @@ it.each([
   [{ branch: "topic/other" }, "vehicle-branch-mismatch"],
   [{ branch: null }, "vehicle-branch-mismatch"],
   [{ state: "Shipped", cadence: "manual" }, "wrong-cadence"],
-  [{ cadence: "with-integration" }, "wrong-cadence"],
+  [{ state: "Active", cadence: "with-integration" }, "wrong-cadence"],
   [{ state: "Shipped", branch: "topic/other" }, "vehicle-branch-mismatch"],
 ] as const)("refuses unmet stored lifecycle facts: %s", async (options, code) => {
   const h = await fixture(options);
   expect(await evaluateReviewReadiness(h.request, { fs, store: h.store })).toMatchObject({ state: "invalid",
     payload: { facts: expect.arrayContaining([expect.objectContaining({ code })]) } });
+});
+
+it.each([undefined, "parent/group"])("accepts an Integrating work unit under the default cadence, cohort %s", async cohort => {
+  const h = await fixture({ cadence: "with-integration", ...(cohort === undefined ? {} : { cohort }) });
+  expect(await evaluateReviewReadiness(h.request, { fs, store: h.store })).toMatchObject({ state: "ready", diagnostics: [] });
 });
 
 it("accepts a completed stored work unit without branch/date fields or a change-request link", async () => {

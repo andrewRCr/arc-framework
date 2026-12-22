@@ -1,10 +1,10 @@
-/** Run fixed prepared IDs while preserving independently observed native terminal evidence. */
+/** run fixed prepared IDs while preserving independently observed native terminal evidence */
 import type { TerminalOutcome } from "./contract.js";
 import type { CheckExecutionRunResult } from "./execution.js";
 import type { CheckRunnerSession } from "./session.js";
 import type { ExecutionAttemptControl } from "./execution-attempt.js";
 
-/** Submit one fixed single or explicit group without replacing outcomes on incomplete work. */
+/** submit one fixed single or explicit group without replacing outcomes on incomplete work */
 export async function runPreparedInvocations(session: CheckRunnerSession, contextId: string,
   selection: string | readonly string[], control: ExecutionAttemptControl): Promise<CheckExecutionRunResult> {
   const ids = typeof selection === "string" ? [selection] : [...selection];

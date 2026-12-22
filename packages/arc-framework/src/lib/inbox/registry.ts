@@ -1,11 +1,11 @@
-/** Public schemas for listing, routing, and versioned queue requests. */
+/** public schemas for listing, routing, and versioned queue requests */
 import type { KernelRegistry } from "../kernel/index.js";
 import { InboxResultSchema } from "./types.js";
 import { RouteResultSchema } from "./route.js";
 import { ErrandQueueResultSchema, ErrandQueueSetRequestSchema } from "./queue.js";
-/** Register the exact producer-owned result and request contracts.
- * @param registry - Caller-owned schema registry.
- * @returns Registry extended with the entry-routing command schemas.
+/** register the exact producer-owned result and request contracts
+ * @param registry - caller-owned schema registry
+ * @returns registry extended with the entry-routing command schemas
  */
 export function registerInboxSchemas(registry: KernelRegistry): KernelRegistry {
   registry.register(InboxResultSchema, { id: "inbox-result", version: 1, migrationPosture: "strict-current" });

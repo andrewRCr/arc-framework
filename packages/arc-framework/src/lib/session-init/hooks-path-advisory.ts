@@ -1,10 +1,10 @@
 /**
- * Session-init advisory for the entering checkout's hooks path.
+ * session-init advisory for the entering checkout's hooks path.
  *
- * When `core.hooksPath` names a directory the checkout lacks, Git runs no
+ * when `core.hooksPath` names a directory the checkout lacks, Git runs no
  * hooks and a raw `git commit` succeeds with every commit gate skipped. Git
  * has no setting that fails closed there, so session entry names the gap
- * before any commit is attempted. The advisory is read-only and never gates.
+ * before any commit is attempted. the advisory is read-only and never gates.
  *
  * @module
  */
@@ -17,7 +17,7 @@ import {
   type HooksPathVerdict,
 } from "../git/hooks-path.js";
 
-/** Runtime authority for the session-init hooks-path advisory slot. */
+/** runtime authority for the session-init hooks-path advisory slot */
 export const HooksPathSessionAdvisorySchema = z.discriminatedUnion("recommendedAction", [
   z.strictObject({ recommendedAction: z.literal("none") }),
   z.strictObject({
@@ -28,23 +28,23 @@ export const HooksPathSessionAdvisorySchema = z.discriminatedUnion("recommendedA
   }),
 ]);
 
-/** Session-init slot payload for the hooks-path advisory. */
+/** session-init slot payload for the hooks-path advisory */
 export type HooksPathSessionAdvisory = z.infer<typeof HooksPathSessionAdvisorySchema>;
 
-/** Inputs for the hooks-path advisory probe. */
+/** inputs for the hooks-path advisory probe */
 export interface RunHooksPathSessionAdvisoryOptions {
-  /** Entering checkout root. */
+  /** entering checkout root */
   cwd: string;
-  /** Git executor bound to the entering checkout. */
+  /** Git executor bound to the entering checkout */
   exec: HooksPathGitExec;
-  /** Optional existence probe; defaults to the filesystem. */
+  /** optional existence probe; defaults to the filesystem */
   pathExists?: (path: string) => boolean;
 }
 
 /**
- * Resolve whether session entry should name a missing hooks path.
- * @param options - Entering checkout, Git executor, and optional existence probe.
- * @returns A surfaced advisory when Git would run no hooks, otherwise silence.
+ * resolve whether session entry should name a missing hooks path
+ * @param options - entering checkout, Git executor, and optional existence probe
+ * @returns a surfaced advisory when Git would run no hooks, otherwise silence
  */
 export async function runHooksPathSessionAdvisory(
   options: RunHooksPathSessionAdvisoryOptions,

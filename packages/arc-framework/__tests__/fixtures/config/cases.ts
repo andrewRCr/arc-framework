@@ -34,6 +34,7 @@ export const EMPTY_CONFIG_VALIDATION_PASS_LINES = [
   "PASS  archive.cadence: [absent, default: with-integration]",
   "PASS  storage.track_design_docs: [absent, default: specs]",
   "PASS  layout.active: [absent, default: nested]",
+  "PASS  review.standard_sources entry is a standard source",
 ] as const;
 
 // Counts follow the independent rendered inventory, not the full configuration catalog size.

@@ -1,4 +1,4 @@
-/** Extract project-authored legacy commands into inactive check proposals. */
+/** extract project-authored legacy commands into inactive check proposals */
 import { parseFrontmatter } from "../frontmatter/generic.js";
 import type { CheckGate } from "./request.js";
 
@@ -118,9 +118,9 @@ function renderProposal(commands: readonly ProposedCommand[]): string {
   ].join("\n")).join("\n")}\n`;
 }
 /**
- * Extract commands while retaining their suggested deadlines and source locations.
- * @param sources - Source snapshots taken before installation changes
- * @returns A gate-unset proposal and source material requiring manual authoring
+ * extract commands while retaining their suggested deadlines and source locations
+ * @param sources - source snapshots taken before installation changes
+ * @returns a gate-unset proposal and source material requiring manual authoring
  */
 export function extractCheckProposal(sources: CheckProposalSources): CheckProposal {
   const regions = [

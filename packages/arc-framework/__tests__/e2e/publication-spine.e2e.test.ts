@@ -16,6 +16,7 @@ import {
   runArc,
   runArcWithStdin,
 } from "./helpers.js";
+import { attachOriginWithoutPr } from "./origin-without-pr.js";
 import { advanceBase, movementPaths } from "../helpers/base-advance.js";
 import { createStandardReviewReservation } from
   "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
@@ -31,7 +32,6 @@ import {
   recordCandidateVerifiedResponse,
 } from "../../src/scripts/review-gate/policy/pre-publication-procedure.js";
 import { responsePolicyRequest, reviewInFlight } from "../fixtures/review-response-policy.js";
-import { writeFakeProgram } from "../helpers/fake-program.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { useInRepoStoreForEach, withInRepoStore } from "../helpers/in-repo-store-override.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
@@ -128,9 +128,12 @@ async function createAttestableRepo(store = false): Promise<string> {
   if (store) {
     const initialized = await runArc(["init", "--yes", "--name", "example"], repository);
     expect(initialized.exitCode, JSON.stringify(initialized)).toBe(0);
+    const configPath = join(repository, ".arc", "system", "arc-config.yml");
+    const config = await readFile(configPath, "utf8");
+    await writeFile(configPath, config.replace(/^review\.standard_sources:.*$/mu, "review.standard_sources: []"));
   } else {
     await mkdir(join(repository, ".arc", "system"), { recursive: true });
-    await writeFile(join(repository, ".arc", "system", "arc-config.yml"), "branch.base: main\n");
+    await writeFile(join(repository, ".arc", "system", "arc-config.yml"), "branch.base: main\nreview.standard_sources: []\n");
     await writeFile(join(repository, ".gitignore"), ".arc/user/\n");
   }
   await writeFile(join(repository, "README.md"), "# Fixture\n");
@@ -155,12 +158,6 @@ async function createAtCapPublicationRepo(store = false): Promise<string> {
   const repository = await createTempRepo("arc-publication-cap-");
   const initialized = await runArc(["init", "--yes", "--name", "example"], repository);
   expect(initialized.exitCode, JSON.stringify(initialized)).toBe(0);
-  const configPath = join(repository, ".arc", "system", "arc-config.yml");
-  const config = await readFile(configPath, "utf8");
-  await writeFile(configPath, config.replace(
-    "review.standard_sources: []",
-    "review.standard_sources: [delegated-agent]",
-  ));
   await git(repository, ["add", ".arc", ".gitignore", ".ignore"]);
   await git(repository, ["commit", "-m", "install ARC"]);
   await git(repository, ["switch", "-c", "feat/example"]);
@@ -171,21 +168,6 @@ async function createAtCapPublicationRepo(store = false): Promise<string> {
   await git(repository, ["add", "-A"]);
   await git(repository, ["commit", "-m", "implementation"]);
   return repository;
-}
-
-/** Keep origin reachable while the host reports no PR for this private Candidate. */
-async function attachOriginWithoutPr(repository: string): Promise<Record<string, string>> {
-  const remote = join(repository, ".git", "fixture-origin.git");
-  const bin = join(repository, ".git", "fixture-bin");
-  const originUrl = "https://arc-fixture.example/arc-framework/example.git";
-  await git(repository, ["init", "--bare", remote]);
-  await git(repository, ["remote", "add", "origin", originUrl]);
-  await git(repository, ["config", `url.file://${remote}.insteadOf`, originUrl]);
-  await mkdir(bin);
-  const PATH = await writeFakeProgram(bin, "gh", {
-    runtime: "shell", body: "printf '[]\\n'\n", basePath: process.env.PATH ?? "",
-  });
-  return { PATH };
 }
 
 interface ReviewEnvelope {
@@ -611,6 +593,23 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     if (repository !== null) await cleanupTempDir(repository);
     repository = null;
   });
+
+  it("routes an attested change to local standard review with the installed defaults", async () => {
+    repository = await createAtCapPublicationRepo(store);
+    const env = await attachOriginWithoutPr(repository);
+    const attested = await runArc(["attest", "example", "--json"], repository, { env });
+    expect(attested.exitCode, JSON.stringify(attested)).toBe(0);
+    expect(JSON.parse(attested.stdout)).toMatchObject({ status: "attested" });
+    await commitState(repository, store, "record verification");
+
+    const reviewed = await runArc([
+      "review", "pre-publication", "example", "--self-review", "settled",
+    ], repository, { env });
+    expect(reviewed.exitCode, JSON.stringify(reviewed)).toBe(0);
+    expect(JSON.parse(reviewed.stdout)).toMatchObject({
+      policy: { state: "ready", nextAction: "local-prepare", payload: { lane: "standard", sourceId: "delegated-agent" } },
+    });
+  }, 60_000);
 
   it.each([
     ["without origin", false],

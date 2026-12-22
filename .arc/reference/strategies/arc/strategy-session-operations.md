@@ -654,8 +654,8 @@ Typed prepublication and integration phases keep their authority.
 
 Lifecycle verbs write managed state. For permitted Markdown edits, `arc save` checks the record version, edit
 rights, and record rules. `arc archive` saves the completed placement and the unit's records, including its meta.
-Under the default `archive.cadence: with-integration`, integration runs it before the merge; under `manual`, it runs
-after landing. See [Integrate Design Unit][integrate-plan].
+Under the default `archive.cadence: with-integration`, integration runs it once the merge is confirmed; under `manual`,
+it runs on its own invocation after landing. See [Integrate Design Unit][integrate-plan].
 
 ---
 

@@ -130,6 +130,8 @@ export type WorktreeMaterializingInspectionResult = Omit<
 > & {
   state: Exclude<WorktreeSyncState, "skipped" | "remote-unavailable">;
   remoteEvidence: "exact" | "not-applicable";
+  /** the branch on `origin` the counts compare with, which may not share the local branch's name; null when untracked */
+  upstreamBranch: string | null;
 };
 
 /** A bounded materializing fetch stopped before exact remote evidence was acquired. */
@@ -389,6 +391,7 @@ export async function runMaterializingWorktreeInspection(
       behind: 0,
       branch: null,
       remoteEvidence: "not-applicable",
+      upstreamBranch: null,
     };
   }
 
@@ -401,6 +404,7 @@ export async function runMaterializingWorktreeInspection(
       behind: 0,
       branch,
       remoteEvidence: "not-applicable",
+      upstreamBranch: null,
     };
   }
 
@@ -497,6 +501,7 @@ async function analyzeExactMaterializedWorktree(options: {
     behind: result.behind,
     branch: result.branch,
     remoteEvidence: result.remoteEvidence,
+    upstreamBranch: options.upstreamBranch,
   };
 }
 

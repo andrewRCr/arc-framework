@@ -6,8 +6,8 @@ import { LineageRecordSchema } from "../../../../src/lib/store/kinds/lineage/ind
  * `Depends On` is treated as the **live scheduling gate** (per the operational-
  * state-docs lean): activating a WU examines each edge and resolves the satisfied
  * ones off the field, leaving only the genuinely-blocking deps. The readiness
- * verdict is composed over the resolver's enum — `shipped ∨ integrating` (the
- * team-review-latency / stacked-delivery case) — never redefining `shipped?`.
+ * verdict is the resolver's `shipped`: an integrating dependency has not merged,
+ * so its edge stays live.
  * "Resolve" is not "destroy": lineage lives in provenance (git history, the
  * archive, spec prose), so a discharged edge is simply dropped from the gate. The
  * index and the meta read/write reach the mechanic as injected seams.
@@ -96,23 +96,23 @@ function readinessPlan(edges: string[]) {
 }
 
 describe("dependency reconcile readiness verdict", () => {
-  it.each(["shipped-dep", "integrating-dep"])("discharges a satisfied %s and keeps live edges", async (dependency) => {
-    const result = await readinessPlan([dependency, "active-dep"]);
+  it("discharges a shipped dependency and keeps live edges", async () => {
+    const result = await readinessPlan(["shipped-dep", "active-dep"]);
     expect(result.status).toBe("ready");
-    expect(result.dependency.discharged).toEqual([dependency]);
+    expect(result.dependency.discharged).toEqual(["shipped-dep"]);
     expect(result.dependency.after).toEqual(["active-dep"]);
     expect(result.dependency.live).toEqual(["active-dep"]);
   });
 
   it("clears the gate when every edge is satisfied", async () => {
-    const result = await readinessPlan(["shipped-dep", "integrating-dep"]);
-    expect(result.dependency.discharged).toEqual(["integrating-dep", "shipped-dep"]);
+    const result = await readinessPlan(["shipped-dep"]);
+    expect(result.dependency.discharged).toEqual(["shipped-dep"]);
     expect(result.dependency.after).toEqual([]);
     expect(result.dependency.live).toEqual([]);
   });
 
-  it("keeps planning and active dependencies live", async () => {
-    const edges = ["active-dep", "parked-dep", "planned-dep"];
+  it("keeps planning, active, and integrating dependencies live", async () => {
+    const edges = ["active-dep", "integrating-dep", "parked-dep", "planned-dep"];
     const result = await readinessPlan(edges);
     expect(result.dependency.discharged).toEqual([]);
     expect(result.dependency.after).toEqual(edges);

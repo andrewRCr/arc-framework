@@ -1,16 +1,16 @@
-/** Shared receipt-based open-Errand holding check for start and abandon. */
+/** shared receipt-based open-Errand holding check for start and abandon */
 import { resolveEntryList } from "./lists.js";
 import { latestRoutingReceipt, type RoutingCoordinate } from "./receipts.js";
 import type { InboxContext, InboxOutcome } from "./types.js";
 import type { RecordReference } from "../store/identity.js";
 
-/** A still-open Errand holds the source inbox's identity; ended homes are only reported. */
+/** a still-open Errand holds the source inbox's identity; ended homes are only reported */
 export interface EntryErrandHome { held: { slug: string; owner: string | null; reference: RecordReference } | null; closed?: string }
-/** Resolve an inbox entry's latest description home without treating an unrelated same-ID receipt as authority.
- * @param entryId - Identity in the named inbox.
- * @param inbox - Qualified source inbox coordinate.
- * @param context - Complete receipt and lifecycle reader.
- * @returns Open holder, previously ended home, no Errand home, or observation refusal.
+/** resolve an inbox entry's latest description home without treating an unrelated same-ID receipt as authority
+ * @param entryId - identity in the named inbox
+ * @param inbox - qualified source inbox coordinate
+ * @param context - complete receipt and lifecycle reader
+ * @returns open holder, previously ended home, no Errand home, or observation refusal
  */
 export async function openErrandHolding(entryId: string, inbox: RoutingCoordinate, context: InboxContext): Promise<InboxOutcome<EntryErrandHome>> {
   const latest = await latestRoutingReceipt(entryId, inbox, context);

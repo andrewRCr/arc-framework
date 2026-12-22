@@ -1,4 +1,4 @@
-/** Attribute validated terminal observations to the complete fixed invocation matrix. */
+/** attribute validated terminal observations to the complete fixed invocation matrix */
 import type { CheckInvocationCoordinate } from "../shards.js";
 import type { TerminalOutcome } from "./contract.js";
 import type { CheckExecutionPlan } from "./planning.js";
@@ -6,21 +6,21 @@ import { displayRunnerOutcome } from "../display-text.js";
 import { normalizeCheckInvocationOutcome, reduceCheckInvocationOutcomes,
   type CheckInvocationReduction, type NormalizedCheckInvocationOutcome } from "../result.js";
 
-/** One expected pair and its native interpreted evidence, independent of request settlement. */
+/** one expected pair and its native interpreted evidence, independent of request settlement */
 export interface CheckInvocationDetail extends CheckInvocationCoordinate {
   readonly invocationId: string;
   readonly outcome: NormalizedCheckInvocationOutcome;
-  /** Collected display bytes, which never substitute for native terminal evidence. */
+  /** collected display bytes, which never substitute for native terminal evidence */
   readonly output?: string;
 }
 
-/** Parent evidence and the complete expected matrix, including unexecuted pairs. */
+/** parent evidence and the complete expected matrix, including unexecuted pairs */
 export interface CheckPlanReduction {
   readonly evidence: CheckInvocationReduction;
   readonly invocations: readonly CheckInvocationDetail[];
 }
 
-/** Reduce observations already validated by the runner facade against the expected matrix. */
+/** reduce observations already validated by the runner facade against the expected matrix */
 export function reduceCheckPlanOutcomes(plan: CheckExecutionPlan, observed: ReadonlyMap<string, Readonly<TerminalOutcome>>,
   noEvidenceExit?: number, incompleteWork: readonly string[] = []): CheckPlanReduction {
   const invocations = plan.invocations.map((invocation, index) => ({
@@ -36,7 +36,7 @@ export function reduceCheckPlanOutcomes(plan: CheckExecutionPlan, observed: Read
   return { evidence: reduceCheckInvocationOutcomes(outcomes, noEvidenceExit, incomplete), invocations };
 }
 
-/** Human coordinate label shared by complete-plan diagnostics and result rendering. */
+/** human coordinate label shared by complete-plan diagnostics and result rendering */
 export function checkInvocationLabel(coordinate: CheckInvocationCoordinate): string {
   return `Batch ${coordinate.batch}${coordinate.shard === undefined ? "" : `, shard ${coordinate.shard.index}/${coordinate.shard.count}`}`;
 }

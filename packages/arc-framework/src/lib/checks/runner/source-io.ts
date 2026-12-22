@@ -1,11 +1,11 @@
-/** Filesystem boundaries for owned raw source presentation. */
+/** filesystem boundaries for owned raw source presentation */
 import type { BigIntStats } from "node:fs";
 import { chmod, lstat, mkdir, mkdtemp, readdir, readFile, readlink, realpath, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { nodeEnvironmentCaptureIO, type EnvironmentCaptureIO } from "../environment-file.js";
 
-/** Filesystem operations whose failures or concurrent changes affect source capture. */
+/** filesystem operations whose failures or concurrent changes affect source capture */
 export interface SourcePresentationIO {
   files: EnvironmentCaptureIO;
   platform: NodeJS.Platform;
@@ -21,7 +21,7 @@ export interface SourcePresentationIO {
   writeManifest(path: string, content: string): Promise<void>;
 }
 
-/** Native source storage uses a private owner directory and exclusive output files. */
+/** native source storage uses a private owner directory and exclusive output files */
 export const nodeSourcePresentationIO: SourcePresentationIO = {
   files: { ...nodeEnvironmentCaptureIO, createDirectory: () => mkdtemp(join(tmpdir(), "arc-check-source-")) },
   platform: process.platform,

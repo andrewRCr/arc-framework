@@ -1,5 +1,5 @@
 /**
- * Read-only landed transform and deferred rename projections for session entry.
+ * read-only landed transform and deferred rename projections for session entry
  *
  * @module
  */
@@ -42,19 +42,19 @@ import {
   type CleanupRemoteEvidence,
 } from "./cleanup-remote-evidence.js";
 
-/** Structured outside-worktree action for one validated deferred rename move. */
+/** structured outside-worktree action for one validated deferred rename move */
 export interface RenameMoveRemedy {
   argv: readonly ["git", "worktree", "move", "-f", "-f", string, string];
   text: string;
 }
 
-/** The settlement that records a completed checkout move. */
+/** the settlement that records a completed checkout move */
 export interface RenameMoveReplay {
   argv: readonly ["arc", "rename", string, string] | readonly ["arc", "rename", string, string, "--settle-move", CanonicalDigest];
   text: string;
 }
 
-/** Validated path-lag projection surfaced by the session-entry sweep. */
+/** validated path-lag projection surfaced by the session-entry sweep */
 interface RenameMoveFacts {
   oldSlug: string;
   newSlug: string;
@@ -69,13 +69,13 @@ interface RenameMoveFacts {
 export type RenameMoveResidue = RenameMoveFacts & ({ remedy: RenameMoveRemedy; actions: [RenameMoveRemedy, RenameMoveReplay] }
   | { remedy: RenameMoveReplay; actions: [RenameMoveReplay] } | { remedy: { text: string }; actions: [] });
 
-/** Ordinary CLI action offered for one structurally proven landed retirement. */
+/** ordinary CLI action offered for one structurally proven landed retirement */
 export interface RetirementTeardownRemedy {
   argv: readonly ["arc", "teardown", string];
   text: string;
 }
 
-/** Landed branch residue, either actionable or preserved as blocked evidence. */
+/** landed branch residue, either actionable or preserved as blocked evidence */
 export type LandedRetirementResidue =
   | {
       status: "actionable";
@@ -108,27 +108,27 @@ export interface RunLandedRetirementSweepOptions {
   exec: GitExec;
   readBlob: TeardownBlobReader;
   remote?: string;
-  /** Supplied advertised-base prerequisites from session composition. */
+  /** supplied advertised-base prerequisites from session composition */
   baseEvidence?: CleanupBaseEvidence;
-  /** Compatibility acquisition seam for callers outside session composition. */
+  /** compatibility acquisition seam for callers outside session composition */
   fetchBase?: () => Promise<boolean>;
   authorize?: (request: TeardownAuthorizationRequest) => Promise<TeardownAuthorizationDecision>;
-  /** Read-only removal observation seam. */
+  /** read-only removal observation seam */
   checkRemoval?: (worktreePath: string) => Promise<RemovalCheck>;
-  /** Projection policy for default removal observations. */
+  /** projection policy for default removal observations */
   projectionRemovalSlots?: ProjectionRemovalSlots;
 }
 
 /**
- * Validate one pending rename marker against the complete live registration.
+ * validate one pending rename marker against the complete live registration
  *
- * @param worktree - Registered worktree whose marker was read
- * @param marker - Validated marker read result
- * @param topology - Complete registered topology used to reject ambiguity and occupied targets
- * @param storeBacked - Whether rename selects work units by their store identity
- * @param checkout - How the checkout compares with the recorded branch or commit; without it, a detached checkout
+ * @param worktree - registered worktree whose marker was read
+ * @param marker - validated marker read result
+ * @param topology - complete registered topology used to reject ambiguity and occupied targets
+ * @param storeBacked - whether rename selects work units by their store identity
+ * @param checkout - how the checkout compares with the recorded branch or commit; without it, a detached checkout
  * holds its move only at the recorded commit
- * @returns An exact outside-worktree remedy, only the settlement when the checkout already moved, only the repair while
+ * @returns an exact outside-worktree remedy, only the settlement when the checkout already moved, only the repair while
  * the checkout no longer holds the recorded branch or commit, or `null` when the marker or registration is stale
  */
 export function projectRenameMoveRemedy(
@@ -201,10 +201,10 @@ function renameMoveReplay(operand: string, target: string, bytes?: Buffer): Rena
 }
 
 /**
- * Discover still-branched retired worktrees from protection-aware base evidence.
+ * discover still-branched retired worktrees from protection-aware base evidence
  *
- * @param options - Registered topology, marker facts, and authority adapters
- * @returns Actionable and blocked retirement residue plus degraded-read warnings
+ * @param options - registered topology, marker facts, and authority adapters
+ * @returns actionable and blocked retirement residue plus degraded-read warnings
  */
 export async function runLandedRetirementSweep(
   options: RunLandedRetirementSweepOptions,

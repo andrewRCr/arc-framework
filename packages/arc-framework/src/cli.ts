@@ -18,6 +18,7 @@ import { getFrameworkVersion } from "./lib/version.js";
 import { applyArcHelp, configureArcHelp } from "./lib/cli-help.js";
 import { formatUnexpectedError, writeDebugErrorStack } from "./lib/errors.js";
 import { refuseLocalReviewRootCommand } from "./lib/local-review-root.js";
+import { enterRealWorkingFolder } from "./lib/real-working-folder.js";
 import {
   runDevBuildGuard,
   createDevBuildGuardDeps,
@@ -648,8 +649,9 @@ program
   )
   .option("--pr-url <url>", "Integration PR URL → meta `PR URL` (absent writes a placeholder + warns)")
   .option("--completed <date>", "Completion date YYYY-MM-DD → meta `Completed` (defaults to today)")
+  .option("-y, --yes", "Confirm the archive of a design unit with no recorded merge")
   .action(withInteractionContext(
-    {},
+    { yes: "authority" },
     async (context, slug: string | undefined, opts: ArchiveOptions) => {
       await (await import("./handlers/lifecycle.js")).handleArchive(slug, opts, context);
     },
@@ -2350,6 +2352,7 @@ registerProjectionHooks(program, { mint: async input => (await import("./handler
 // --- Entry ---
 
 applyArcHelp(program);
+enterRealWorkingFolder();
 program.parseAsync().catch(async (err: unknown) => {
   if (err instanceof CommanderError) {
     process.exitCode = err.exitCode;

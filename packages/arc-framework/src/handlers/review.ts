@@ -3788,7 +3788,7 @@ export async function handleReviewPrePublication(
     phase: "request" | "execution" | "output",
     code?: Extract<
       ReviewPrePublicationRefusalCode,
-      "candidate-unexplained-delta" | "attestation-ordering-conflict"
+      "candidate-unexplained-delta" | "attestation-ordering-conflict" | "delivery-member-local-review"
     >,
     candidate?: PrePublicationCandidateContinuation,
   ): void => {
@@ -4138,6 +4138,13 @@ export async function handleReviewPrePublication(
         || envelope.nextAction.command !== "arc review respond -")) {
       emitFailure(new Error("The pending Candidate fix must complete its bound response before publication readiness."),
         "execution", "attestation-ordering-conflict");
+      return;
+    }
+    // a pending fix can retain a member target without selecting it for private review
+    if (envelope.locus === "candidate-review-pending" && envelope.responseBinding !== undefined
+      && envelope.policy?.state === "ready" && envelope.policy.nextAction === "local-prepare") {
+      emitFailure(new Error("The standard review policy selected local review for the private delivery member."),
+        "execution", "delivery-member-local-review");
       return;
     }
     if (envelope.nextAction.kind === "continue-pre-publication-review"

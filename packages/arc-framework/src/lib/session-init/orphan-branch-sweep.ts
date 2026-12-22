@@ -1,30 +1,30 @@
 /**
- * Orphan-branch sweep — cross-machine stale local-branch reaper.
+ * orphan-branch sweep — cross-machine stale local-branch reaper.
  *
- * Integration deletes a work unit's remote head, but only the integrating
+ * integration deletes a work unit's remote head, but only the integrating
  * machine's teardown reaps the local branch — every sibling machine keeps a
- * `<type>/<name>` local whose upstream is now gone. The same shape arises from
+ * `<type>/<name>` local whose upstream is now gone. the same shape arises from
  * `activate-work-unit`'s local-only `plan/<name> → <type>/<name>` rename.
- * From primary or identity-known linked sessions, this sweep enumerates every gone-upstream
+ * from primary or identity-known linked sessions, this sweep enumerates every gone-upstream
  * type-prefixed local branch and resolves, for each, the safest cleanup offer
  * the orientation can render:
  *
- * - Slug matches a `completed/` archive record → the WU shipped; offer the
+ * - slug matches a `completed/` archive record → the WU shipped; offer the
  *   re-runnable `arc teardown <name>` (its own containment guards decide the
- *   reap, so the offer is safe even when `merged` cannot be proven here).
- * - Otherwise, `merged` (commits landed in the integration base) gates the
+ *   reap, so the offer is safe even when `merged` cannot be proven here)
+ * - otherwise, `merged` (commits landed in the integration base) gates the
  *   `git branch -D` action: patch-equivalent rebased commits need not be
- *   reachable from base, so `-d` would refuse. Merge commits outside base's
+ *   reachable from base, so `-d` would refuse. merge commits outside base's
  *   history withhold that action, because patch identity omits merge work.
- *   Unmerged orphans stay advisory.
+ *   unmerged orphans stay advisory.
  *
- * Excluded from the scan: bare (unprefixed) branches such as the base branch,
+ * excluded from the scan: bare (unprefixed) branches such as the base branch,
  * branches checked out in any worktree (the stale-worktree sweep's domain),
  * and branches carrying an errand record — the errand surfaces own their
  * resume / close-replay cleanup, and a bare `git branch -d` there would orphan
  * the record.
  *
- * The scan is local and network-free. Branch hygiene only: the sweep never
+ * the scan is local and network-free. branch hygiene only: the sweep never
  * infers work-unit state from a branch's presence; deletion requires shipped or landed evidence.
  *
  * @module
@@ -51,10 +51,10 @@ import {
   type CleanupRemoteEvidence,
 } from "./cleanup-remote-evidence.js";
 
-/** The ref namespace scoping the sweep to local branches. */
+/** the ref namespace scoping the sweep to local branches */
 const LOCAL_BRANCH_REF_PREFIX = "refs/heads/";
 
-/** Runtime authority for one gone-upstream branch and its cleanup verdicts. */
+/** runtime authority for one gone-upstream branch and its cleanup verdicts */
 const OrphanBranchNameSchema = z.string().refine((value) => value.trim().length > 0, "branch must not be empty");
 export const OrphanBranchReportSchema = z.union([
   z.strictObject({
@@ -73,27 +73,27 @@ export const OrphanBranchReportSchema = z.union([
   }),
 ]);
 
-/** One gone-upstream local branch paired with its cleanup verdicts. */
+/** one gone-upstream local branch paired with its cleanup verdicts */
 export type OrphanBranchReport = z.infer<typeof OrphanBranchReportSchema>;
 
-/** Runtime authority for the orphan-branch sweep advisory. */
+/** runtime authority for the orphan-branch sweep advisory */
 export const OrphanBranchSweepResultSchema = withRemoteEvidence({
   orphans: z.array(OrphanBranchReportSchema),
   warnings: z.array(z.string()).optional(),
 });
 
-/** Gone-upstream type-prefixed local branches and their cleanup verdicts. */
+/** gone-upstream type-prefixed local branches and their cleanup verdicts */
 export type OrphanBranchSweepResult = z.infer<typeof OrphanBranchSweepResultSchema>;
 
-/** Supplied prerequisites for orphan classification against advertised base evidence. */
+/** supplied prerequisites for orphan classification against advertised base evidence */
 export interface AnalyzeOrphanBranchesSnapshotOptions extends CleanupBaseEvidence, OrphanStoreOptions {
   exec: GitExec;
-  /** Literal local branch names without the leading Git namespace. */
+  /** literal local branch names without the leading Git namespace */
   branches: readonly string[];
   baseBranch: string;
 }
 
-/** Analyze filtered local orphan branches against one immutable advertised base snapshot. */
+/** analyze filtered local orphan branches against one immutable advertised base snapshot */
 export async function analyzeOrphanBranchesSnapshot(
   options: AnalyzeOrphanBranchesSnapshotOptions,
 ): Promise<OrphanBranchSweepResult> {
@@ -151,33 +151,33 @@ function unavailableOrphans(
 }
 
 export interface RunOrphanBranchSweepOptions extends OrphanStoreOptions {
-  /** Physical-worktree identity of the calling session. */
+  /** physical-worktree identity of the calling session */
   worktreeIdentity: WorktreeIdentity;
-  /** Integration base branch short-name (e.g. `main`); the merged check targets `origin/<base>`. */
+  /** integration base branch short-name (e.g. `main`); the merged check targets `origin/<base>` */
   baseBranch: string;
-  /** Supplied advertised-base prerequisites; omitted only by compatibility callers. */
+  /** supplied advertised-base prerequisites; omitted only by compatibility callers */
   baseEvidence?: CleanupBaseEvidence;
   /**
-   * Branches carrying an errand record — excluded from the sweep; the errand
+   * branches carrying an errand record — excluded from the sweep; the errand
    * surfaces (resume, close replay) own their cleanup. `null` when the records
    * could not be read (no resolved identity): the sweep then declines to run
    * rather than offer a delete that could orphan an errand record.
    */
   errandBranches: ReadonlySet<string> | null;
-  /** Complete derived checkout roster; null suppresses cleanup offers. */
+  /** complete derived checkout roster; null suppresses cleanup offers */
   derivedRoster: readonly DerivedCheckoutRow[] | null;
   exec: GitExec;
 }
 
 /**
- * Run the orphan-branch sweep: enumerate gone-upstream type-prefixed local
+ * run the orphan-branch sweep: enumerate gone-upstream type-prefixed local
  * branches and resolve each one's merged-to-base and shipped-WU verdicts.
  *
- * The shipped-WU index (one `ls-tree` over the local remote-tracking base) is read only when the scan surfaced
+ * the shipped-WU index (one `ls-tree` over the local remote-tracking base) is read only when the scan surfaced
  * candidates, so the clean path pays a single `for-each-ref`.
  *
- * @param options - Worktree identity, base branch, errand-branch exclusions, and the git executor
- * @returns The gone-upstream orphans, each with its cleanup verdicts
+ * @param options - worktree identity, base branch, errand-branch exclusions, and the Git executor
+ * @returns the gone-upstream orphans, each with its cleanup verdicts
  */
 export async function runOrphanBranchSweep(
   options: RunOrphanBranchSweepOptions,
@@ -194,9 +194,9 @@ export async function runOrphanBranchSweep(
       await orphanWorkLanded(exec, candidate.branch, `origin/${baseBranch}`))));
     return { orphans, remoteEvidence: "not-applicable" };
   }
-  // Without the errand-record index an errand branch is indistinguishable from
+  // without the errand-record index an errand branch is indistinguishable from
   // a WU branch, and a `git branch -d` offer on one would orphan its record —
-  // decline the whole advisory rather than risk it.
+  // decline the whole advisory rather than risk it
   if (errandBranches === null || options.derivedRoster === null) {
     return { orphans: [], remoteEvidence: "not-applicable" };
   }
@@ -267,7 +267,7 @@ function withOrphanActions(report: OrphanBranchReport): OrphanBranchReport {
   return report;
 }
 
-/** Classify selected store candidates against the exact advertised base without rereading identity state. */
+/** classify selected store candidates against the exact advertised base without rereading identity state */
 async function analyzeStoreSnapshot(options: AnalyzeOrphanBranchesSnapshotOptions,
   candidates: readonly OrphanStoreCandidate[]): Promise<OrphanBranchSweepResult> {
   const evidence = projectCleanupRemoteEvidence(options.baseBranch, options);

@@ -149,11 +149,9 @@ export function isOccupied(index: LifecycleIndex, slug: string): boolean {
 }
 
 /**
- * Whether a slug is **shipped** — merged and archived (`completed/`). A fact,
- * not a forecast: an `integrating` slug (PR open, unmerged) reads `false`. The
- * dep-edge discharge read and completion checks consume it; "far enough along to
- * start a dependent" (`shipped ∨ integrating`) is a readiness overlay a consumer
- * composes from the enum, not this predicate. Pure-local — no git or network.
+ * whether a slug is **shipped** — merged and archived (`completed/`). a fact,
+ * not a forecast: an `integrating` slug reads `false`. the dep-edge discharge
+ * read and completion checks consume it. pure-local — no git or network.
  *
  * @param index - The lifecycle-complete index from `buildLifecycleIndex`.
  * @param slug - The work-unit slug.

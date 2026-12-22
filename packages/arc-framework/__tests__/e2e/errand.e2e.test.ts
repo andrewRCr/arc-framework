@@ -206,19 +206,6 @@ async function setFullProtection(cwd: string): Promise<void> {
   await writeFile(path, updated, "utf-8");
 }
 
-async function setDelegatedStandardReview(cwd: string): Promise<void> {
-  const path = join(cwd, ".arc", "system", "arc-config.yml");
-  const yaml = await readFile(path, "utf-8");
-  const updated = yaml.replace(
-    "review.standard_sources: []",
-    "review.standard_sources: [delegated-agent]",
-  );
-  if (updated === yaml) {
-    throw new Error("setDelegatedStandardReview: expected empty standard-review source list");
-  }
-  await writeFile(path, updated, "utf-8");
-}
-
 async function setBasePullAlways(cwd: string): Promise<void> {
   const path = join(cwd, ".arc", "system", "arc-config.yml");
   const yaml = await readFile(path, "utf-8");
@@ -452,7 +439,6 @@ describe("arc review respond for an Errand", () => {
       const initialized = await runArc(["init", "--yes", "--name", "errand-review"], root);
       expect(initialized.exitCode, initialized.stderr || initialized.stdout).toBe(0);
       await setFullProtection(root);
-      await setDelegatedStandardReview(root);
       await git(root, ["add", "-A"]);
       await commitFixture(root, "initialize fixture");
       return root;

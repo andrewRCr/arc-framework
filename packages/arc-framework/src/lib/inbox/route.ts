@@ -1,4 +1,4 @@
-/** Version-bound atomic entry routing over the shared mover and receipt grammar. */
+/** version-bound atomic entry routing over the shared mover and receipt grammar */
 import { z } from "zod";
 import { RemedySchema } from "../store/refusal.js";
 import { SlugSchema } from "../kernel/index.js";
@@ -9,20 +9,20 @@ import { acceptsEntries } from "./admission.js";
 import { prepareRoute } from "./route-prepare.js";
 import { prepareTemplate, RouteTemplateSchema } from "./route-template.js";
 import { routeStep } from "../store/pre-flip-steps.js";
-/** Move form fields, insert form stdin bytes, or a request for the destination section's template. */
+/** move form fields, insert form stdin bytes, or a request for the destination section's template */
 export interface RouteEntryInput { entryId?: string; from?: string; expectedVersion?: string; to: string; section?: string; content?: string; template?: boolean }
-/** The registered route result never reports success for a refused batch. */
+/** the registered route result never reports success for a refused batch */
 export const RouteResultSchema = z.discriminatedUnion("state", [
   z.strictObject({ schemaVersion: z.literal(1), mode: z.literal("route"), state: z.enum(["routed", "already-home"]), entryId: z.string(), destination: RoutingListSchema, carried: z.enum(["replaced", "cited"]).optional() }),
   z.strictObject({ schemaVersion: z.literal(1), mode: z.literal("route"), state: z.literal("refused"), code: z.string(), reason: z.string(), remedy: RemedySchema, foundVersion: z.string().optional(), provenance: z.unknown().optional() }),
   RouteTemplateSchema.extend({ schemaVersion: z.literal(1), mode: z.literal("route"), state: z.literal("template") }),
 ]);
-/** Versioned routing command result. */
+/** versioned routing command result */
 export type RouteResult = z.infer<typeof RouteResultSchema>;
-/** Move an observed entry, insert a new one from stdin, or print the destination section's template.
- * @param input - Source/version or inserted entry bytes, and destination.
- * @param context - Store, identity, clock and random source.
- * @returns Atomic move result or refusal.
+/** move an observed entry, insert a new one from stdin, or print the destination section's template
+ * @param input - source/version or inserted entry bytes, and destination
+ * @param context - store, identity, clock and random source
+ * @returns atomic move result or refusal
  */
 export async function routeEntry(input: RouteEntryInput, context: InboxContext): Promise<RouteResult> {
   if (!context.store.capabilities.stateOffBranch) return routeRefusal({ code: "unsupported", condition: "arc route requires stateOffBranch capability.", remedy: { text: routeStep() } });

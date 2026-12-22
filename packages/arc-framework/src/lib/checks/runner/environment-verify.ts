@@ -1,10 +1,10 @@
-/** Read-only validation of captured explicit file bindings before runner readiness. */
+/** read-only validation of captured explicit file bindings before runner readiness */
 import type { CapturedEnvironmentInputs } from "../environment-inputs.js";
 import { nodeSourcePresentationIO } from "./source-io.js";
 import { CapturedEnvironmentSchema } from "./contract-execution.js";
 import { FrozenFileVerificationError, verifyFrozenFile, type FrozenFileVerificationIO } from "./frozen-file.js";
 
-/** Verify frozen file copies without reopening original caller paths. */
+/** verify frozen file copies without reopening original caller paths */
 export async function verifyCapturedEnvironment(bindings: CapturedEnvironmentInputs["bindings"],
   io: FrozenFileVerificationIO = nodeSourcePresentationIO): Promise<void> {
   const parsed = CapturedEnvironmentSchema.safeParse(bindings);

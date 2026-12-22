@@ -100,7 +100,8 @@ describe("store publish", () => {
   });
   it("publishes a renamed dependent after reconciling its retained cut disposition", async () => {
     const h = createReviewHarness(), origin = await h.seedMeta("origin");
-    await h.seedMeta("member", { state: "Integrating", currentWorkflow: "integrate-work-unit" });
+    await h.seedMeta("member", { state: "Shipped", currentWorkflow: null },
+      { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
     const dependent = await h.seedMeta("former-dependent", { dependsOn: ["origin"] }, { kind: "active" },
       { branches: [{ repository: "123e4567-e89b-42d3-a456-426614174099", ref: "feat/example", linkedAs: "created", excluded: [] }] });
     const lineage = recordReferences["lineage/transition"](origin.reference.owner);
@@ -126,7 +127,8 @@ describe("store publish", () => {
   });
   it("applies reconcile before renewed authorization and claim, then publishes without deriving Last Completed", async () => {
     const h = createReviewHarness();
-    await h.seedMeta("done", { state: "Integrating", currentWorkflow: "integrate-work-unit" });
+    await h.seedMeta("done", { state: "Shipped", currentWorkflow: null },
+      { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
     const primary = await seedAttestedMeta(h, "example", { candidateId, dependsOn: ["done"], lastCompleted: null }, { kind: "active" },
       { branches: [{ repository: "123e4567-e89b-42d3-a456-426614174099", ref: "feat/example", linkedAs: "created", excluded: [] }] });
     let checks = 0;
@@ -157,7 +159,9 @@ it("preserves a missing primary's store refusal and recovery action", async () =
   expect(await runPublish(context(h.store), (await parameters(h, async () => {})))).toMatchObject({ status: "rejected", refusal: { code: "not-found", remedy: { text: expect.any(String) } } });
 });
 it("a rerun after reconcile lands reaches the publication batch and preserves ignored legacy orientation", async () => {
-  const h = createReviewHarness(); await h.seedMeta("done", { state: "Integrating", currentWorkflow: "integrate-work-unit" });
+  const h = createReviewHarness();
+  await h.seedMeta("done", { state: "Shipped", currentWorkflow: null },
+    { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
   const primary = await seedAttestedMeta(h, "example", { candidateId, dependsOn: ["done"], lastCompleted: "Old completed work", nextTask: "Old pointer" }, { kind: "active" },
     { branches: [{ repository: "123e4567-e89b-42d3-a456-426614174099", ref: "feat/example", linkedAs: "created", excluded: [] }] });
   let claims = 0;
@@ -305,7 +309,8 @@ it.each(["absent", "different"] as const)("refuses %s stored Candidate authority
 
 it("publication reconciles only its live namesake's records", async () => {
   const h = createReviewHarness();
-  await h.seedMeta("done", { state: "Integrating", currentWorkflow: "integrate-work-unit" });
+  await h.seedMeta("done", { state: "Shipped", currentWorkflow: null },
+    { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
   const archived = await h.seedMeta("example", { state: "Shipped", currentWorkflow: null }, { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
   const primary = await seedAttestedMeta(h, "example", { candidateId, dependsOn: ["done"] }, { kind: "active" },
     { branches: [{ repository: "123e4567-e89b-42d3-a456-426614174099", ref: "feat/example", linkedAs: "created", excluded: [] }] });

@@ -304,7 +304,7 @@ function validateConfiguredAttempts(
     const diagnostic = sourceDiagnostic(attempt.sourceId, request.lane, scope, request.target.pullRequest);
     const historicalScopeAttempt = diagnostic?.code === "source-scope-ineligible"
       && ((attempt.outcome !== "clean" && attempt.outcome !== "findings") || attempt === predecessor);
-    if (sourceIndex <= previousSourceIndex) {
+    if (request.sources.length > 0 && sourceIndex <= previousSourceIndex) {
       context.addIssue({
         code: "custom",
         message: "attempts must be an ordered unique subsequence of configured sources",
@@ -364,7 +364,7 @@ export const ReviewPolicyRequestSchema = z.strictObject({
     });
   }
   const previousSourceIndex = validateConfiguredAttempts(request, context);
-  if (request.invocation?.mode === "force") {
+  if (request.sources.length > 0 && request.invocation?.mode === "force") {
     const selectedSourceId = request.invocation.sourceId;
     const selectedSourceIndex = request.sources.indexOf(selectedSourceId);
     if (selectedSourceIndex < 0) {
