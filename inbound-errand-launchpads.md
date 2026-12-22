@@ -24,13 +24,12 @@
 - _Captured during:_ Errand `test-cost-diagnosis-method` close, 2026-10-21.
 
 ### `[ ]` **Keep the next Errand launch reachable from a stale restored base**
-- _Shapes:_ `§ Direction, "A managed launchpad lifecycle" — the open decision on how a launchpad stays at base and`
+
+- _Shapes:_ `` § Direction, "A managed launchpad lifecycle" — the open decision on how a launchpad stays at base and refreshes when base moves, and `close` / `leave` restoration. ``
 - _Created:_ `2026-10-24`
 - _Id:_ `959f3a5e`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-24).
-
-  refreshes when base moves, and `close` / `leave` restoration.
 
 - _Observation:_ After PR #1057 merged, closing `decomposition-refusal-scan-cost` correctly retired its exact claim and
   restored primary `main` at `9c550dc60`. Remote main already included the sibling archive in PR #1056 at `0988de5a6`.
@@ -64,13 +63,12 @@
   andrew on 2026-10-19. Re-targeted to `errand-launchpads` on 2026-10-21 for routing at the next drain.
 
 ### `[ ]` **Let a session open an isolated Errand beside another session's live Errand**
-- _Shapes:_ `` Problem / Motivation's occupied-primary refusal, and the open decision on whether `--isolate` from a ``
+
+- _Shapes:_ `` Problem / Motivation's occupied-primary refusal, and the open decision on whether `--isolate` from a launchpad still spawns. ``
 - _Created:_ `2026-10-24`
 - _Id:_ `76bc717d`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-24).
-
-  launchpad still spawns.
 
 - _Observation:_ On 2026-10-20 a session sharing the primary with a live `markdown-table-padding-merge` Errand, whose
   own session was still committing there, ran `arc errand open disposition-report-trim` with and without `--isolate`.
@@ -88,13 +86,12 @@
 - _Split:_ the refusal's wrong remedy is now an Errand in the project inbox, `d50ce45a`; the design question stays here.
 
 ### `[ ]` **Offer to clean up registered checkouts ARC does not manage or whose folder is gone**
-- _Shapes:_ `` § Direction › A managed launchpad lifecycle (`review-checkout-lifecycle` deliberately leaves absent-root ``
+
+- _Shapes:_ `` § Direction › A managed launchpad lifecycle (`review-checkout-lifecycle` deliberately leaves absent-root repair to Git's prune). ``
 - _Created:_ `2026-11-10`
 - _Id:_ `8d5b82ed`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-10).
-
-  repair to Git's prune).
 
 - _Observation:_ On 2026-11-10 arc-framework had 23 registered worktrees: five pointed at deleted temporary folders and
   five were detached evidence checkouts outside the repository. The recovery roster already classifies such rows
