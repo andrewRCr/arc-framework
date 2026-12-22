@@ -6,9 +6,6 @@
 - _Id:_ `783150ee`
 - _Routed from:_ 9f0a5270-7623-4c09-ac4f-d37c86601cdc § Inbound
 
-  the SHA-pinned GitHub Actions current".
-
-
 - _Observation:_ every workflow pins its actions to full commit SHAs. A Dependabot config for `github-actions`
   opens app-authored pull requests. `main-protection` requires only a pull request and `ci-ok` (checked
   2026-10-30), so they can merge in the host UI once CI passes, outside ARC. CineXplorer's session reports that
