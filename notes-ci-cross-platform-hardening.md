@@ -528,6 +528,12 @@ it back: the scheduled nightly, or a `full-portability.yml` run started by hand 
 entry and goes to the per-file queue; a failure one of this unit's shared fixes caused, or was meant to clear, comes
 back to this unit first. `main` was merged at `771c042c23` before that head's CI run and named-file run.
 
+At `771c042c23`, CI `50964184188` passed. The named-file run of the six test files changed since the landing run
+(`50967873407`) passed on macOS and had only time limits on Windows: 19 cases in its one shard, 15 of which also reached
+their limits in the fifth landing run. The other four passed there, two within 12 seconds of their limits. Run alone on
+the desktop's Windows, the three of those in files `46ae76cbd7` changed reach their limits both at `771c042c23` and at
+`d4a52244f6`, before it. The whole-suite run at that head, for information, is `50972943733`.
+
 ## Amendments
 
 ### A1
