@@ -109,3 +109,16 @@
 - _Captured during:_ `project-manager.ARC`'s survey of where agents write on this machine, 2026-11-10 (Owner-approved;
   `pm-briefs/machine-write-zones.md`).
 
+### `[ ]` **Take the Errand queue's semantics from `errand-queue-lists`, not `shared-inbox-model`**
+
+- _Shapes:_ `§ Coordination, the shared-inbox-model bullet`
+- _Created:_ `2026-12-22`
+- _Id:_ `e342d8e7`
+
+- _Observation:_ the draft names `shared-inbox-model` as the owner of the kind label, the next-of-my-kind offer and taking
+  over a stalled Errand. That unit was split. `errand-queue-lists` owns queue order and the next offer, which became named
+  lists rather than a label. `stalled-work-handover` owns taking over a stalled Errand.
+
+- _Approach:_ repoint the bullet, and read "kind label" as a list name the person chooses.
+
+- _Captured during:_ the `shared-inbox-model` split.
