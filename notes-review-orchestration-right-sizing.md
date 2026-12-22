@@ -2498,7 +2498,8 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
       store run at the 5.3.c growth tree (470 files, the full-run-only conformance sets left out) found one more of the
       kind, `store-ref-checkout-layout`'s Candidate read through the primary checkout's store, now `null` for a single
       change, and `store-ref-inbox-cli`'s inbound age, a test that reads today in UTC and fails every evening on `main`
-      too (captured, `4d30e307`). The two Phase 4 cases and `active-review-access` are being fixed in tests only.
+      too (captured, `4d30e307`). The two Phase 4 cases and `active-review-access` are fixed in tests only
+      (`00e0a1b6e5`): the twelve suites they reach pass on macOS, and the three files on Linux.
     - `active-review-access` (four cases, Windows only): Phase 4's singleton check reads the configuration from the
       test's fake `/bound` and `/unavailable` paths, which Windows does not take as a root. A test fix.
     - 25 time-outs, 7 of them in this branch's `review-accepted-stop.e2e`. The fourth batch (`50964207151`): macOS
@@ -2508,8 +2509,9 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
       project identity, inbox or owner right after setup) and 3 time-outs, where alone at the same head (the
       mistaken one-file run, `50930087932`) it failed only `main`'s two cases; 10 more time-outs in four files. Of
       `review-accepted-stop.e2e`'s seven, one remained: "supersedes an unperformed errand fix approval after a stop",
-      60 s at that head, 25 s on Linux now. Its cases get limits of at least ten times their Linux time, as Phase 4's
-      three files did. A one-shard dispatch of heavy files loads a Windows runner past what `main`'s seven-shard
+      60 s at that head, 25 s on Linux now. Windows ran the file at three to six times its Linux time, and two more
+      cases passed within 6 s of 60 s: its cases now take 180 s and its three multi-step groups 360 s (`c3b3a0e1ae`),
+      the margin Phase 4's three files took. A one-shard dispatch of heavy files loads a Windows runner past what `main`'s seven-shard
       nightly does, so the rest is left to the nightly after the merge.
 - **Windows and macOS runs start after 5 pm CT until Wednesday night, 2026-12-23** (the Owner, 2026-12-21, 2:00 pm CT, to
   project-manager.ARC: "yes, I agree with your proposal here overall"). It covers a phase's selection; a run of one or
