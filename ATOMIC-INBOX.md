@@ -78,3 +78,38 @@
   check at drain whether the pending-result handling inside `arc errand merge` hides a design fork.
 
 - _Captured during:_ review of GitHub's async merge API announcement, 2026-10-01.
+
+### `[ ]` **Let an Owner's additional-pass authorization reopen a converged delivery member**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `c5e5f26a`
+
+- _Hold rationale:_ Delivery remains paused; adopt this with the delivery rebuild rather than pull a delivery-only
+  repair ahead of the seam.
+
+- _Partly met (2026-11-16 drain):_ on the native store, `3048f617a6` (2026-10-20) reopens the queried converged member
+  when no member is outstanding (`native-delivery-status-grants.ts`; `review-status-native-defaults.test.ts`). What
+  remains is the named member while another member is outstanding.
+
+- _Observation:_ `integrate-work-unit` routes an explicit Owner decision for another named pass through
+  `arc review status --additional-pass` on the same status scope, but delivery-member status composition applies the
+  authorization only to the first *outstanding* member (`status-composition.ts`, the `firstOutstandingIndex` block
+  around `resolveEvidenceBoundHostedReservationPolicy`). A converged member is already discharged, so the
+  authorization never reaches it and status stays `settled / continue-reconcile`. Verified in the fan-out lifecycle
+  harness: after a member's pass converged, status with an exact pass-2 authorization still reported the member
+  discharged.
+
+- _Observation (why it matters now):_ `review-driver-convergence` made an approved `defer` or `reject` of a confirmed
+  major converge, so many more delivery members discharge after one pass — and an Owner who wants another look has
+  no working route. It also left three fan-out lifecycle scenarios (source rotation, final-member terminus, five-pass
+  member) driving same-head passes through a performed fix at an unchanged head, a state production never reaches;
+  once this lands they can be re-expressed as Owner-authorized passes.
+
+- _Approach:_ let an additional-pass authorization select the member it names (its target and preceding producer
+  identify one exactly) even when that member is discharged, and reopen only that member; keep every other member's
+  discharge untouched.
+
+- _Observation (infra smell):_ delivery review-gate status composition — expect the reviewed lane, and check the
+  `state-storage` pull-forward filter (it should add no stored record).
+
+- _Captured during:_ Errand `review-driver-convergence`, 2026-10-01.
