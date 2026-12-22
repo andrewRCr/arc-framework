@@ -31,14 +31,17 @@ it lands, express the decision as `lanes.standard.terminus: { mode: "owner-accep
 Candidate advance; `lanes` takes `standard` only. The Owner's acceptance binds thereafter: report that the subject
 moved, but never revoke, re-ask or route another metered pass on that movement alone.
 
-**Do not route anything into the project `ATOMIC-INBOX`; hold homeless atomics in `USER-INBOX`:**
-_Remove when: the `shared-inbox-model` posture has explicitly re-enabled promotion — not merely when that WU
-merges._
+**The project inbox is in use: move an Errand-shaped entry there once it's worth doing, with its labels, and keep the
+personal inbox for what isn't decided yet:**
+_Remove when: `shared-inbox-model` lands the labels and this rule in ARC's own inbox and drain guidance._
 _Id:_ `a84df9d5`
 
-The project inbox is no longer a tracked file: the cutover (2026-11-30) moved it into the store. Promotion into it stays
-off until `shared-inbox-model` settles its posture, so leave it empty and do not add, promote, flush, or route entries
-there. Use explicit `_Hold: true` entries in the identity-global `USER-INBOX` as the interim durable-until-ready buffer.
+Move an entry with `arc route <id> --from personal --expected-version <version> --to project`. Then add its labels under
+its `_Id:_` line in `.arc/backlog/INBOX.PROJECT.md` and run `arc save`: `_Kind:_` (Fix, Improve, Find out or Decide),
+`_Area:_` (the file's header lists them), and `_Waits on:_` only while it waits on something it can name. The move resets
+`_Created:_` and drops `_Shapes:_`, so keep what matters from them on lines of their own. At a drain, an entry worth
+doing goes there instead of being held. Entries already queued for a session stay in the personal inbox until their
+Errands close. A moved entry opens as `project:<id>`.
 
 **Derive an Errand's review routing with the recipe below until `arc review resolve` takes `routingFacts`:**
 _Remove when: `review-request-contracts` ships `D4.4` — `arc review resolve` accepts `routingFacts` and derives the
@@ -63,7 +66,7 @@ Don't read it as evidence of current behavior, plan or make edits there, or flag
 sweep will need through `arc-inbox` with `WU_Target: docs-content-sweep`. The root `README.md` is not part of `docs/`.
 
 **When a verification run's only Windows failures are in tests the work unit did not change, each already captured in
-`USER-INBOX § Errand`, rerun the failed jobs once without asking. If the same case fails twice, stop for the Owner:**
+the personal or project inbox, rerun the failed jobs once without asking. If the same case fails twice, stop for the Owner:**
 _Remove when: hosted Windows qualification runs clean through the storage chain's landings, or a project rule replaces
 this one._
 _Id:_ `f7fa88e1`
