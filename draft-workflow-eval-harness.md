@@ -5,8 +5,8 @@
 - **Purpose:** Build a behavioral evaluation and regression harness for ARC's agent-executed workflows, beginning with a
   small pre-release scenario suite and growing toward CI-integrated coverage.
 
-**Readiness:** rough. The scope, the scenario list and the cost rules are settled, and the runner is chosen. The keep,
-fix or drop rules and the pass marks are open (§ Open).
+**Readiness:** rough. The scope, the scenario list and the cost rules are settled. The runner has passed its trials and
+needs a final yes. The keep, fix or drop rules and the pass marks are open (§ Open).
 
 ---
 
@@ -100,7 +100,7 @@ Evaluation has to fit one person's subscription, so spending is always chosen:
 
 ## Runner
 
-**Choice:** adopt Coder Eval (Apache 2.0, beta) and write only scenarios and checks, pinned to one version with
+**Direction:** adopt Coder Eval (Apache 2.0, beta) and write only scenarios and checks, pinned to one version with
 telemetry off. It drives Claude Code and Codex, plays a simulated person, repeats and compares versions, records tokens
 and cost, caps and resumes runs, and works with a normal Claude sign-in, its `agent_judge` included.
 
