@@ -3,7 +3,7 @@
 ## Inbound
 
 ### `[ ]` **Back the internal-mocking rule with a lint baseline, across the whole inventory**
-- _Shapes:_ `§ Approach (enforcement alongside the paydown) and § Files (scope beyond the quarantined set).`
+- _Shapes:_ `Test migration off internal mocks: its Approach (a lint baseline beside the paydown) and Files (wider scope)`
 - _Created:_ `2026-11-05`
 - _Id:_ `c5d5d519`
 
