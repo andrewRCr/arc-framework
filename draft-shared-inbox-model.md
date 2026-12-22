@@ -21,7 +21,7 @@
   taking in `inbox-publication-concurrency` (§ Several sessions can write at once); an entry's two dates and its review
   (§ Nothing sits unseen); which triage outcomes stop (§ Triage asks for decisions, not confirmations); named lists in
   the queue; how a stalled Errand changes hands.
-- **Next:** the four answers the three-person walkthrough proposes (§ Test: three people), then the inbound entries.
+- **Next:** the inbound entries (§ Inbound, First Read), then the size estimate and a readiness check.
 
 ## Problem / Motivation
 
@@ -199,8 +199,8 @@ trigger. Session start does not read the project inbox, because that would add w
 weakness is that a project whose people stop housekeeping reviews nothing; the pool's view therefore shows what is due
 as well.
 
-- **Declining is normal.** A declined entry leaves with its reason and stays findable (§ Test: three people proposes how,
-  since a removal records no reason today).
+- **Declining is normal.** Declining takes a reason, and the entry stays findable by its ID (§ Test: three people). A
+  removal records no reason today.
 - **Size warns at the write.** A write that leaves a list near the 1 MiB cap (`PROJECTED_RECORD_MAX_BYTES`) says so.
   Today the first sign is a refused write.
 
@@ -336,7 +336,7 @@ Every settled decision is walked through this before the draft is ready, since o
 | 40 entries with no reader        | Breaks. Whoever runs housekeeping most does everyone's reviews and decides on their entries  |
 | An external tracker              | Holds, if every rule names the project inbox by its role: work worth doing, not yet started  |
 
-Proposed answers:
+Settled answers:
 
 - **Duplicates:** before an entry moves to the project inbox, triage compares it with the entries and open Errands in the
   same area. Two people who triage before either syncs can still each send one; the review and the short list catch
