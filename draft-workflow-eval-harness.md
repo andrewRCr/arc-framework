@@ -45,7 +45,7 @@ reason for the order is that the first results decide what the wider coverage sh
 | ---------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------- |
 | **Design conversation:** a vague request, with a simulated person holding unstated facts | `draft-design`                    | whether the conversation earns its length               |
 | **Spec from a settled draft,** then read by a fresh session                              | `create-spec`                     | whether the spec adds anything over the draft           |
-| **A real plan, reviewed as it first stood** (takes `19fc8519`)                            | planning review and its fix check | how many passes are worth paying for                    |
+| **A real plan, reviewed as it first stood** (takes `19fc8519`)                           | planning review and its fix check | how many passes are worth paying for                    |
 | **Real code changes, reviewed as they first stood**                                      | code review                       | the same for code                                       |
 | **Two tasks, one needing the person's decision**                                         | the task stop                     | which stops to keep, for `autonomy-levels`              |
 | **Fresh session resuming from a handoff**                                                | handoff and session start         | what a handoff must carry                               |
@@ -56,9 +56,10 @@ reply; what an independent criteria read adds after a fresh session's walk (`fae
 worth; and whether a fresh reader can answer why something was done.
 
 **Method, from the earlier pilot and its corrections** (`912ba401`, `6cc53980`, `d7bd305b`, `3da1987c`): plant the
-failure a part exists to prevent, or use one that happened; fix the pass mark to stated behavior before any run; keep the rule under test out of
-the brief; confirm from the session record that each version's text reached the model; count the actions a part causes
-as well as pass or fail; harden or drop a task that plain agents nearly always pass, or that nothing passes.
+failure a part exists to prevent, or use one that happened; fix the pass mark to stated behavior before any run; keep
+the rule under test out of the brief; confirm from the session record that each version's text reached the model; count
+the actions a part causes as well as pass or fail; harden or drop a task that plain agents nearly always pass, or that
+nothing passes.
 
 **Review cases come from this project's own reviews.** Two other sources failed in rehearsal. Faults planted in a small
 project were all found by every reviewer, plain agents included, even in a second set written to be subtle. Single bugs
@@ -121,8 +122,9 @@ Evaluation has to fit one person's subscription, so spending is always chosen:
   its question is answered.
 - **Scripts score first,** a model judges only what a script cannot, and a cheaper model plays the person and the judge.
   The agent under test stays on the model ARC is used with.
-- **Measured size:** in rehearsal, a review took 0.1 to 0.2 million tokens, a plain agent's conversation 0.3 to 0.4
-  million, and an ARC conversation 1.1 to 1.7 million, most of it context read again.
+- **Measured size:** in rehearsal, a plain agent's conversation took 0.3 to 0.4 million tokens, an ARC conversation 1.1
+  to 1.7 million, a resumed session 0.4 million, and a review of a real change 0.6 to 1.3 million, most of it context
+  read again.
 - **Three repeats show only large differences.** A smaller effect is a lead, never a verdict.
 
 ## Runner
