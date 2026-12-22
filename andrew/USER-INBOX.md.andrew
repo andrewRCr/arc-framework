@@ -1234,6 +1234,20 @@
   one has the same gap. Keep the link and structure checks on it.
 - _Captured during:_ project planning, from a report by `host-policy-evidence`'s design session.
 
+### `[ ]` **Find out whether a design unit merged on one machine can be closed out from a fresh clone**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `73e31444`
+
+- _Observation:_ closing out a merged design unit asks for the merge result its session kept, or the checkpoint saved on
+  that machine (`checkpoint-store.ts`). A fresh clone has neither, and the integration workflow can stop before it looks
+  up the pull request when no checkout holds the unit. So a machine lost between the merge and the archive may leave the
+  unit unable to finish. This is from reading the code and workflow, under any merge method; it has not been run.
+- _Approach:_ reproduce it with a merged pull request and a fresh clone. If it stops, let the stored pull request link
+  and the recorded landing commit stand in for the missing checkpoint.
+- _Files:_ `integrate-design-unit.md`, `scripts/integration/checkpoint-store.ts`.
+- _Captured during:_ project planning, from an audit of ARC on a repository that allows only squash merges.
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
