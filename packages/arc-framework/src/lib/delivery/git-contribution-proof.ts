@@ -11,7 +11,7 @@ import {
   type DeliveryContributionProofResult,
 } from "./contribution-proof.js";
 
-const decoder = new TextDecoder("utf-8", { fatal: true });
+const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const objectId = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u;
 
 function text(bytes: Uint8Array): string | null {

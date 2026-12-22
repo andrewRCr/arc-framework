@@ -286,6 +286,14 @@ describe("review contribution applicability against Git", () => {
       await removeCopy();
       await component(priorHead);
     }, copy)).resolves.toMatchObject({ state: "decision-required", paths: [copy, "vendor/component"] });
+    // git lists the lookalike first, where a decoder would drop its leading byte order mark
+    const lookalike = `\uFEFF${copy}`;
+    await writeFile(join(repository, ".git", "order"), `${lookalike}\n`, "utf8");
+    await run(["config", "diff.orderFile", ".git/order"]);
+    await expect(projectAfter(async () => {
+      await removeCopy();
+      await run(["update-index", "--add", "--cacheinfo", `160000,${priorHead},${lookalike}`]);
+    }, copy)).resolves.toMatchObject({ state: "decision-required", paths: [copy, lookalike] });
   });
 
   it("validates a private member through the production Git target observer", async () => {

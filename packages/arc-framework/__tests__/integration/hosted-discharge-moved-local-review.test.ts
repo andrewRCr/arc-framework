@@ -5,6 +5,7 @@ import { expect, it, onTestFinished } from "vitest";
 import { storedLocalProducer } from "../fixtures/stored-local-producer.js";
 import { bindNativeReviewPorts } from "../helpers/store/native-review-ports.js";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
+import { createRawGitExec } from "../../src/lib/io-context.js";
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
 import { resolveWorkUnitSpecExportPath } from "../../src/lib/layout/index.js";
 import { createCandidateAttestation, type CandidateManagedRecordV1 } from "../../src/lib/work-unit/candidate-attestation.js";
@@ -77,7 +78,7 @@ async function hostedFirstUnit(reviewRisk: "routine" | "sensitive") {
     local.validatePolicyAdmission.mockImplementation(async () => ({ state: "ready", pass, coverageAdmission }));
     await local.conclude(await local.prepare(), "clean");
   };
-  const cleanHostedPass = async () => {
+  const requestHostedPass = async () => {
     const reviewTarget = await targetAtHead(), target = { ...pull, headSha: reviewTarget.headSha };
     const requirement = createReviewRequirement({ target: reviewTarget, projection: obligation,
       acceptableSources: [{ sourceKind: "hosted", qualifier: "codex-pr" }], initialAdmission: "automatic" });
@@ -91,20 +92,30 @@ async function hostedFirstUnit(reviewRisk: "routine" | "sensitive") {
       artifact: { kind: "issue-comment" as const, id: "request-1", url: "https://example.test/request-1",
         createdAt: "2026-10-30T15:01:00.000Z" } };
     await acknowledgeHostedRequest(ports.inFlight, { admission: admitted.admission, handle, now: handle.artifact.createdAt });
+    return handle;
+  };
+  const cleanHostedPass = async () => {
+    const handle = await requestHostedPass();
     await recordHostedAwaitAttempt(ports.inFlight, { repositoryId: projectId, now: "2026-10-30T15:02:00.000Z",
       result: { schemaVersion: 1, mode: "review-hosted-await", handle, state: "clean", nextAction: "complete",
         reviewUrl: "https://example.test/clean-1" } });
   };
   const reservation = createStandardReviewReservation({ candidateId: lineage.candidateId, sourceId: "codex-pr",
     sources: ["codex-pr", "delegated-agent"], repository: pull.repository, headSha, obligation });
+  const unreadable = new Set<string>(), rawExec = createRawGitExec(cwd);
   const reader = createHostedReservationDischargeReader({ ...h.native, workItem: owner,
+    rawExec: async (args, options) => {
+      if (args.some((arg) => [...unreadable].some((revision) => arg.includes(revision)))) throw new Error("unreadable object");
+      return rawExec(args, options);
+    },
     host: { readRequest: async (repository, binding) => ({ status: "observed", request: { repository, binding,
       headRepository: repository, headRef: branch, headSha: await git("rev-parse", "HEAD"), baseRef: "main",
       state: "open", draft: false } }) } });
   const discharge = async (record = candidate) => reader({ reservation, approvedHead: await git("rev-parse", "HEAD"),
     baseRevision: await git("merge-base", "HEAD", "main"), changeRequest: pull, candidate: record });
   const removeReviewCopy = async () => { await git("rm", "-q", reviewCopy); await git("commit", "-m", "Remove the review copy"); };
-  return { branch, candidate, cleanHostedPass, cleanLocalPass, commit, discharge, git, removeReviewCopy };
+  return { branch, candidate, cleanHostedPass, cleanLocalPass, commit, discharge, git, removeReviewCopy, requestHostedPass,
+    unreadable };
 }
 
 it.each(["sensitive", "routine"] as const)(
@@ -178,4 +189,30 @@ it("keeps the plan discharged by a checked follow-up commit after the review cop
   await commit("example.ts", "export const value = 3;\n");
   expect(await discharge()).toMatchObject({ discharged: false, nextSource: "delegated-agent",
     requestCoverage: "incremental" });
+}, 40_000);
+
+it("keeps following a hosted request in flight after the review copy is removed", async () => {
+  const { cleanLocalPass, commit, discharge, removeReviewCopy, requestHostedPass } = await hostedFirstUnit("sensitive");
+  await cleanLocalPass();
+  await commit("example.ts", "export const value = 2;\n");
+  await requestHostedPass();
+  const pending = { discharged: false, nextSource: null, awaitAction: { operationRef: expect.any(String) } };
+  expect(await discharge()).toMatchObject(pending);
+
+  await removeReviewCopy();
+  expect(await discharge()).toMatchObject(pending);
+}, 40_000);
+
+it("holds the plan while an earlier review's reviewed commit can't be read", async () => {
+  const { cleanHostedPass, cleanLocalPass, commit, discharge, git, removeReviewCopy, unreadable }
+    = await hostedFirstUnit("sensitive");
+  await cleanHostedPass();
+  const hostedHead = await git("rev-parse", "HEAD");
+  await commit("example.ts", "export const value = 2;\n");
+  await cleanLocalPass(2);
+  await removeReviewCopy();
+  expect(await discharge()).toMatchObject({ discharged: true, nextSource: null });
+
+  unreadable.add(hostedHead);
+  expect(await discharge()).toMatchObject({ discharged: false, nextSource: null, applicabilityAuthority: "blocked" });
 }, 40_000);

@@ -200,24 +200,40 @@ describe("a settled local review under a hosted-first plan, after the head moves
       .resolves.toMatchObject({ discharged: false, nextSource: null, detail: expect.stringContaining("pending request") });
   });
 
-  it.each([
-    ["still applies", {}],
-    ["left its applicability open", { applicability: "stop", authorityState: "decision-required" }],
-    ["was to be replaced by a new review", { applicability: "request-review" }],
-  ] as const)("settles the plan past an earlier hosted review that %s", async (_case, earlier) => {
-    await expect(read([local, { ...hosted, ...earlier }])).resolves.toMatchObject({ discharged: true, nextSource: null });
-  });
-
-  it("settles the plan past the earlier local review it follows", async () => {
-    await expect(read([local, { ...local, operationId: "lane-progress/first", attemptId: "first-attempt", logicalPass: 1,
-      applicability: "stop", authorityState: "decision-required" }]))
-      .resolves.toMatchObject({ discharged: true, nextSource: null });
-  });
-
   it("keeps a hosted review of the same pass ahead of it while its applicability is open", async () => {
     await expect(read([local, { ...hosted, logicalPass: local.logicalPass, applicability: "stop",
       authorityState: "decision-required" }]))
       .resolves.toMatchObject({ discharged: false, nextSource: null, applicabilityAuthority: "decision-required" });
+  });
+
+  describe.each([
+    ["still applies", local, null],
+    ["awaits its own applicability decision", { ...local, applicability: "stop", authorityState: "decision-required" },
+      "decision-required"],
+  ] as const)("beside a converged local review that %s", (_state, latest, ownQuestion) => {
+    const settled = { discharged: ownQuestion === null, nextSource: null, applicabilityAuthority: ownQuestion };
+    const blocked = { discharged: false, nextSource: null, applicabilityAuthority: "blocked" };
+    const unfinished = { discharged: false, nextSource: null, applicabilityAuthority: null };
+    it.each([
+      ["clean", {}, settled],
+      ["clean", { applicability: "request-review" }, settled],
+      ["clean", { applicability: "stop", authorityState: "decision-required" }, settled],
+      ["clean", { applicability: "stop", authorityState: "blocked" }, blocked],
+      ["settled-findings", {}, settled],
+      ["settled-findings", { applicability: "request-review" }, settled],
+      ["settled-findings", { applicability: "stop", authorityState: "decision-required" }, settled],
+      ["settled-findings", { applicability: "stop", authorityState: "blocked" }, blocked],
+      ["findings", { applicability: "stop", authorityState: "decision-required" }, unfinished],
+      ["pending", { applicability: "stop", authorityState: "decision-required" }, unfinished],
+      ["rate-limited", {}, settled],
+      ["terminal-failure", { applicability: "stop", authorityState: "decision-required" }, settled],
+    ] as const)("reads an earlier %s record with %j", async (outcome, applicability, expected) => {
+      for (const sourceId of plan) {
+        const { discharged, nextSource, applicabilityAuthority = null } = await read([latest,
+          { ...hosted, sourceId, outcome, ...applicability }]);
+        expect({ sourceId, discharged, nextSource, applicabilityAuthority }).toEqual({ sourceId, ...expected });
+      }
+    });
   });
 
   it("holds the plan while another source's evidence can't be read", async () => {

@@ -283,6 +283,19 @@ export function retainedOwnerCleanAttempt(
   return selected !== undefined && isCompleteCleanCoverage(selected) ? selected : undefined;
 }
 
+function isTerminal({ outcome }: { readonly outcome: string }): boolean {
+  return outcome === "clean" || outcome === "settled-findings";
+}
+
+/** list the settled reviews whose applicability can't be established, then the converged local review itself */
+export function attemptsStandingBesideLocal(
+  attempts: readonly EarlierApplicableAttempt[],
+  local: EarlierApplicableAttempt,
+): readonly EarlierApplicableAttempt[] {
+  return [...attempts.filter((attempt) => isTerminal(attempt) && attempt !== local
+    && attempt.applicability === "stop" && attempt.authorityState !== "decision-required"), local];
+}
+
 /**
  * find the settled local review a later head may still rely on, whichever source the plan names first
  *
@@ -294,7 +307,6 @@ export function retainedLocalTerminalAttempt(
   attempts: readonly EarlierApplicableAttempt[],
   currentAttempts: readonly ProjectedLaneAttempt[],
 ): EarlierApplicableAttempt | undefined {
-  const isTerminal = ({ outcome }: { readonly outcome: string }) => outcome === "clean" || outcome === "settled-findings";
   const terminals = attempts.filter(isTerminal);
   const latestPass = Math.max(0, ...terminals.map(({ logicalPass }) => logicalPass));
   const latest = terminals.filter(({ logicalPass }) => logicalPass === latestPass);
