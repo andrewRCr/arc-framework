@@ -3005,6 +3005,15 @@ unanswered look at the head stays open on an empty source list, old attempts on 
   HPE checked; arc-framework itself is not affected. Depth `low`, task arm.
 - **Set aside:** leaving out every row that is not the pull request's own run, which still strands a check that runs
   only on push.
+- **Design arm (the Owner, 2026-12-22, 5:33 pm CT: "yes").** D1.2's bullet opened "The run that counts is the pull
+  request's own run for that head", which read as general, so A10 supersedes it and the sentence saying
+  `host-policy-evidence`'s shape "tells the two apart". draft-design.HPE (5:24 pm CT): the Owner has settled that GitHub's
+  own merge state decides whether a merge may proceed and ARC reads the checks only to explain a stop, so that unit
+  carries no rule for which results count; this one is the stopgap until it lands. Where the branch requires a check it
+  closes the empty rollup's question; where it requires none, A9's ask and note stay.
+- **Pointers only, no record change.** The non-goal "A merge approval that carries to a later head" now has its own
+  planned unit, `merge-approval-carry`, which takes the repeated-approval counts and the later edit to `DEV-RULES.ARC`
+  § Review-Increment Invariant; `host-policy-evidence` no longer edits that section.
 
 ## From the draft
 
