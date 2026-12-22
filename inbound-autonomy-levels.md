@@ -296,3 +296,13 @@
     - Reconcile the wider levels with ADR-001's P2 explicitly, and settle with `comprehension-preservation` that its
       after-the-fact tours add to following along and do not replace it.
 - _Captured during:_ `shared-inbox-model` draft design, while settling `a035ee87`.
+
+### `[ ]` **Decide whether the Errand level is built first, and whether a grant covers findings left unfixed**
+
+- _Shapes:_ `§ Staging, § Cohort Restructure, and § The grant`
+- _Created:_ `2026-12-22`
+- _Id:_ `dab8a580`
+
+- _Observation:_ § Staging builds the design-unit levels first and the Errand instance last, but the approvals that carry no change fall mostly in Errands. In a sample of 69 Errand replies, 19 answered a review round, 17 a commit and 16 a merge, and nearly all approved the ask as put. An Errand has no task plan or spec, so its level is also the smallest whole piece of the model. In the same sample, 12 of the 19 review rounds left a finding unfixed or deferred it. `review-orchestration-right-sizing` keeps those as the person's own word at every level, so a grant that approves only fixes would have released 7 of the 19.
+- _Approach:_ settle the build order against that load, and either let a grant cover declines and deferrals within stated limits or say plainly that most review rounds still stop. Measure the gain from the two approvals a clean Errand asks for once `review-orchestration-right-sizing` lands, not from today's count.
+- _Captured during:_ preparing this unit's planning brief.
