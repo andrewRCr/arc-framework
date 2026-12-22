@@ -2788,25 +2788,6 @@
 
 - _Captured during:_ Errand `archive-generation-operands`.
 
-### `[ ]` **Give the host's `lookup` delegation route enough depth for a multi-part source inventory**
-- _Hold:_ `true`
-- _Created:_ `2026-12-15`
-- _Id:_ `4c79413d`
-- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
-  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
-
-- _Observation:_ the host's model registry sends `lookup` work to a headless run at low effort. On 2026-12-08 a
-  five-brief inventory of the session-start probes (five to thirteen probes a brief) came back with two or three probes
-  traced in each and the rest under "Not reached". Re-run as one probe a brief (24 runs, about a minute each), 20
-  finished their probe, and every one stopped at the `Store` contract, so the drafting session re-checked each
-  load-bearing claim at source itself. The earlier one-brief inventory for the same draft had failed the same way.
-
-- _Approach:_ this is host tooling outside the repository, not ARC: raise the route's effort for inventories, add a
-  second work type for multi-file tracing, or put "one subject a brief" in the route's guidance. The registry's owner
-  decides which.
-
-- _Captured during:_ `store-cross-call-sharing` draft-design, 2026-12-08; capture approved by the Owner, 1:10 pm CT.
-
 ### `[ ]` **Key the documented-command check's dormant list by file and command, not line**
 - _Hold:_ `true`
 - _Created:_ `2026-12-15`
