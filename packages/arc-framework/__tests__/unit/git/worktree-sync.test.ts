@@ -816,6 +816,7 @@ describe("runMaterializingWorktreeInspection", () => {
       behind: 0,
       branch: "main",
       remoteEvidence: "exact",
+      upstreamBranch: "main",
     });
   });
 
@@ -857,6 +858,7 @@ describe("runMaterializingWorktreeInspection", () => {
       behind: 3,
       branch: "main",
       remoteEvidence: "exact",
+      upstreamBranch: "main",
     });
   });
 
@@ -942,6 +944,7 @@ describe("runMaterializingWorktreeInspection", () => {
       behind: 0,
       branch: "feat/x",
       remoteEvidence: "exact",
+      upstreamBranch: "feat/x",
     });
   });
 

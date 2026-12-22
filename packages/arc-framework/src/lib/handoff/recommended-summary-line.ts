@@ -32,6 +32,8 @@ export interface SummaryLineInput {
   ahead: number;
   behind: number;
   branch: string | null;
+  /** the branch on `origin` the counts compare with; the local name stands in when the caller has none */
+  upstreamBranch?: string | null;
   /**
    * Total unpushed commits to surface in `sync-skipped` context. Caller
    * computes per the formula `worktree.ahead + (1 if step 3 fired a chore
@@ -43,7 +45,7 @@ export interface SummaryLineInput {
 export function inferRecommendedSummaryLine(input: SummaryLineInput): string | null {
   if (input.branch === null) return null;
   if (input.worktreeState === "diverged") {
-    return composeReconcileLine(input.branch, input.ahead, input.behind);
+    return composeReconcileLine(input.branch, input.upstreamBranch ?? input.branch, input.ahead, input.behind);
   }
   if (input.context === "sync-skipped" && input.unpushedN > 0) {
     return composeUnpushedLine(input.branch, input.unpushedN);
@@ -51,9 +53,9 @@ export function inferRecommendedSummaryLine(input: SummaryLineInput): string | n
   return null;
 }
 
-function composeReconcileLine(branch: string, ahead: number, behind: number): string {
+function composeReconcileLine(branch: string, upstreamBranch: string, ahead: number, behind: number): string {
   return (
-    `**Reconcile required:** \`${branch}\` diverged from \`origin/${branch}\` `
+    `**Reconcile required:** \`${branch}\` diverged from \`origin/${upstreamBranch}\` `
     + `(${ahead} ahead, ${behind} behind). Manual rebase or merge needed before pushing.`
   );
 }
