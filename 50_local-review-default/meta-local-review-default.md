@@ -70,9 +70,12 @@ says; its switch to `[delegated-agent]` is planned as an Errand right after this
 `main`. A recorded walk took a change on a new project through a local review with findings, a fix and a fix check
 with no pull request. The independent criteria read ran one pass of two and found one gap, an override left from an
 earlier commit that blocked an Errand's status with review off, fixed in `3bf730421f`. Standard review ran on the
-local source, in one complete pass at `2b5510c995`: two findings, one deferred to `review-source-authority`'s
-`a5a53f8e` and one rejected. Its brief had named three of the repository's rule files, which the disclosure check
-reads as a separation failure, and the result was accepted. The pull request's CI run `50963416847` passed there on
-its second attempt: the first missed one 30-second limit, in a test this work did not change.
+local source, in two complete passes. The first, at `2b5510c995`, had two findings, one deferred to
+`review-source-authority`'s `a5a53f8e` and one rejected. Its brief had named three of the repository's rule files,
+which the disclosure check reads as a separation failure, and the result was accepted. The pull request's CI run
+`50963416847` passed at that head on its second attempt: the first missed one 30-second limit, in a test this work did
+not change. Removing the spec's review copy then moved the head, and the checkpoint asked for hosted review again
+(`2b342927`), so a second pass ran at `add95a9f3e`, after `main` was merged in. It had one minor finding, there before
+this work and deferred to the Errand capture `2df40b5e`. The merged head passed the new-head check, 19 checks.
 
 ---
