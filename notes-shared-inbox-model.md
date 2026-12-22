@@ -190,6 +190,50 @@ other looks as `advisory-design-review-report.md`. What was taken, and why:
 - **Stop reason:** the draft is accepted with these fixes and without a further look. Each is a sentence or less, and
   the specification gets its own independent review.
 
+### Spec, pass 1 of 2 (2026-12-22)
+
+- **Reviewed:** `spec-shared-inbox-model.md` at
+  `f09b5f96124d48474096b1181ada19bf09906f32f65925a19bfe1b162e11af49`, by an independent reviewer in a disposable clone.
+- **Rubric:** proportionality, design audit and spec review.
+- **Report:** `912da1d2a37046ef55d856d2af1b73ba7303dc8f6d39b747a7ceb049ef994b9a`; prompt
+  `9e19f536a69c73eb0b05c9acf818d16a64eb26d6c2633b010abb04b12238c0ef`.
+- **Result:** 32 findings, verified as 1 critical, 17 major and 14 minor. 28 fixed, 4 rejected. All originate in the
+  original spec.
+- **Folded version:** `0aeb3bee91b859cf1d08a0a53bf719780672fa54e186a8595a92d43db4f39c9b`.
+
+| Finding          | Grade    | Action and tag                                                                                             |
+| ---------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
+| F13              | critical | Fix, local: anything not listed as going ahead stops for the person                                        |
+| F1, F6, F19, F23 | mixed    | Fix: one rule for every write replaces the case-by-case text (F23 new design; F19 minor)                   |
+| F2, F5, F31      | major    | Fix, local: a start works out the offer again; a partial start's checks are final; a failed one is undated |
+| F4               | major    | Fix, new design: triage and review search two lists over 180 days for past removals                        |
+| F7               | major    | Fix, local: a late edit may be carried into the Errand that holds the entry                                |
+| F9               | major    | Fix, local: activation removes the entries a plan took in, in every mode                                   |
+| F10, F25         | major    | Fix: the one-time edit covers every entry and writes its opening sentence (F25 new design)                 |
+| F11              | major    | Fix, new design: the review read returns every due entry; each is asked about once in a run                |
+| F21, F22         | major    | Fix, local: the view sets apart entries that cannot start; a wait keeps its backticks                      |
+| F27              | major    | Fix, local: `run-errand.md` checks the entry against the code before the Errand opens                      |
+| F29              | major    | Fix, local: the picker lists every personal Errand entry                                                   |
+| F32              | major    | Fix, local: each refusal's remedy is tested through to success                                             |
+| F3, F8, F14, F15 | minor    | Fix, local                                                                                                 |
+| F17, F24, F26    | minor    | Fix, local                                                                                                 |
+| F28, F30         | minor    | Fix, local                                                                                                 |
+| F12              | minor    | Won't fix: hundreds of abandoned Errands on one entry keep all its receipts                                |
+| F16              | minor    | Won't fix: a wait naming another person's untriaged entry reads as unknown                                 |
+| F18              | minor    | Won't fix: a damaged marker is reported and does not stop a write                                          |
+| F20              | minor    | Won't fix: two entries with the same random ID in both inboxes                                             |
+
+- **Corrections while folding:** three commitments the draft held and the spec had lost (the outside tracker in the
+  three-person example, that roadmap conventions stay with `arc-in-git`, where each rule of guidance goes); criterion 10
+  covers the inbox flag, and the routing method's `hold` outcome keeps its name; a partial abandon dates the entry as it
+  finds it, and a changed one is kept by a close; in a queue repair every member carries its version; adding an entry
+  checks nothing new; the notice of others' declines covers the project inbox and open units' lists.
+- **Trend:** how writes are checked drew serious findings in four of the draft's six looks and again here, so that part
+  was rewritten as one rule instead of repaired case by case.
+- **Next look approved:** pass 2, the last, without a separate fix check. ARC's method recommends a fix check after a
+  material finding even when a pass follows; the full pass was chosen in its place because the fixes touch most
+  sections.
+
 ## For the specification
 
 ### Triage's stops, agreed with `autonomy-levels`
