@@ -2,57 +2,60 @@
 
 - **Origin:** [internal] — split from `shared-inbox-model` on 2026-12-22, when that unit's design outgrew one plan. Its
   source captures are `1ff5b3d5`, `f8b3aee9` and `c8e97e8d`.
-- **Purpose:** Let one person run several sessions from one Errand queue, each taking the next Errand of its own list, with
-  every entry an Errand covers settled when it lands and every reason a queue is stuck shown.
+- **Purpose:** Let one person run several sessions from one Errand queue, each taking the next Errand of its own list,
+  with every entry an Errand covers settled when it lands and every reason a queue is stuck shown.
 
 ---
 
 ## Planning Continuity
 
-- **Readiness:** maturing. The direction was settled in `shared-inbox-model`'s design; § Open Decisions holds what is left.
+- **Readiness:** maturing. The direction was settled in `shared-inbox-model`'s design; § Open Decisions holds what is
+  left.
 - **Class:** `Heavy`. The design is mostly settled, but its surface is the Errand lifecycle, which needs mapping first.
-- **Depends on:** `shared-inbox-model`, for queue sets that refuse a stale list, starts that notice a competing start, and
-  the entry fields. `review-orchestration-right-sizing`, whose branch changes the Errand open, close and abandon code.
+- **Depends on:** `shared-inbox-model`, for queue sets that refuse a stale list, starts that notice a competing start,
+  and the entry fields. `review-orchestration-right-sizing`, whose branch changes the Errand open, close and abandon
+  code.
 - **Next:** settle the open decisions, then the specification. It can be written while `shared-inbox-model` is built.
 
 ## Problem / Motivation
 
-- **The queue is one list, and people run several sessions.** `QueueReferenceSchema` holds an inbox and an ID, so nothing
-  says which session should take which Errand. In this repository the split lives in hand-written files outside ARC, one
-  per session, and ARC sees none of it.
-- **An Errand can take one entry.** `arc errand link` refuses a second with `inbox-link-conflict`. Entries folded into one
-  Errand stay in the inbox after it lands, still reading as open work, until someone removes them by hand.
-- **A stuck queue looks empty.** When no queued entry can start, `arc errand next` returns `empty` with "No execute-bound
-  Errand is queued.", though its result already holds each blocked entry and the reason.
+- **The queue is one list, and people run several sessions.** `QueueReferenceSchema` holds an inbox and an ID, so
+  nothing says which session should take which Errand. In this repository the split lives in hand-written files
+  outside ARC, one per session, and ARC sees none of it.
+- **An Errand can take one entry.** `arc errand link` refuses a second with `inbox-link-conflict`. Entries folded into
+  one Errand stay in the inbox after it lands, still reading as open work, until someone removes them by hand.
+- **A stuck queue looks empty.** When no queued entry can start, `arc errand next` returns `empty` with "No
+  execute-bound Errand is queued.", though its result already holds each blocked entry and the reason.
 - **Two machines can do the same work twice.** Each sees only its own store until they sync.
 
 ## Direction
 
 ### Running what was chosen
 
-- **Named lists.** A queue member may carry a list name the person chooses, such as `judgment` or `routine`; without one
-  the queue works as it does today. `arc errand next` takes a list name and offers the first member of that list that can
-  start, skipping one already started, as `selectQueueExecutionOffer` does, or still waiting on something named.
-- **Why a list and not a label on the entry.** A list serves both sorting by kind of work and running several sessions at
-  once. A label would serve only the first, since two sessions can do the same kind of work. ARC records the name and
-  never chooses a model.
-- **One Errand, several entries.** Linking takes further entries into an open Errand. Closing the Errand removes them all,
-  and abandoning it returns each to the inbox it came from.
-- **A blocked queue says so.** When no queued entry can start, `arc errand next` names each blocked entry with its reason
-  and repair. When a later one can start, it names those it passed over. The session agenda shows both.
+- **Named lists.** A queue member may carry a list name the person chooses, such as `judgment` or `routine`; without
+  one the queue works as it does today. `arc errand next` takes a list name and offers the first member of that list
+  that can start, skipping one already started, as `selectQueueExecutionOffer` does, or still waiting on something
+  named.
+- **Why a list and not a label on the entry.** A list serves both sorting by kind of work and running several sessions
+  at once. A label would serve only the first, since two sessions can do the same kind of work. ARC records the name
+  and never chooses a model.
+- **One Errand, several entries.** Linking takes further entries into an open Errand. Closing the Errand removes them
+  all, and abandoning it returns each to the inbox it came from.
+- **A blocked queue says so.** When no queued entry can start, `arc errand next` names each blocked entry with its
+  reason and repair. When a later one can start, it names those it passed over. The session agenda shows both.
 
 ### Two machines can start one entry
 
 The check for concurrent writes sees one machine, so two machines that start the same entry before either syncs both
-succeed. Nothing is lost, but the work is duplicated. Status therefore reports two open Errands started from one entry, as
-it reports name clashes today (`renderLifecycleClashWarnings`), and the later start yields unless the two people agree
-otherwise, as `spec-storage-contract.md` D11 intended.
+succeed. Nothing is lost, but the work is duplicated. Status therefore reports two open Errands started from one
+entry, as it reports name clashes today (`renderLifecycleClashWarnings`), and the later start yields unless the two
+people agree otherwise, as `spec-storage-contract.md` D11 intended.
 
 ## Open Decisions
 
-1. **What `next` offers without a list name.** Leaning: the first entry that can start in the whole queue, as today, so a
-   person with one session never meets the feature. The risk is a session that forgets its list taking another's work, so
-   the offer names the list its entry is on.
+1. **What `next` offers without a list name.** Leaning: the first entry that can start in the whole queue, as today,
+   so a person with one session never meets the feature. The risk is a session that forgets its list taking another's
+   work, so the offer names the list its entry is on.
 2. **How the queue record holds the name.** The queue is stored state that older builds also read, so a new member field
    has to leave them able to list and set the queue.
 3. **How an Errand records several entries.** Its record names one origin today (`originEntry`). Decide where the others
@@ -67,7 +70,8 @@ report of one entry started twice.
 
 **Won't do:**
 
-- Take over a stalled Errand, or hand one over: `stalled-work-handover` holds that for Errands and design units together.
+- Take over a stalled Errand, or hand one over: `stalled-work-handover` holds that for Errands and design units
+  together.
 - Provide checkouts for sessions running side by side: `errand-launchpads` does, using the lists settled here.
 - Change what the project inbox holds, how entries are triaged, or how a person picks: `shared-inbox-model` owns those.
 
