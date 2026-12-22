@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import { readSettledLockHolder } from "../helpers/read-lock-holder.js";
 import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
 import { execFileWithTimeLimit } from "../helpers/exec-file-with-time-limit.js";
-import { TestTimeLimitError } from "../helpers/test-time-limit-error.js";
+import { rethrowTestTimeLimit } from "../helpers/expected-rejection.js";
 import { withBuildArtifactOwnership } from "../../src/lib/build-ownership.js";
 import { readBuildQualification } from "../../src/lib/build-qualification.js";
 import { makeNativeBuildFixture } from "../helpers/native-build-fixture.js";
@@ -21,7 +21,7 @@ it("cancels an indefinitely queued public builder and qualifies a fresh retry", 
         { cwd: fixture.packageRoot, timeout: 30_000 });
       const { child } = execution;
       const done = execution.then(() => false, (error: unknown) => {
-        if (error instanceof TestTimeLimitError) throw error;
+        rethrowTestTimeLimit(error);
         return true;
       });
       let diagnostics = "";

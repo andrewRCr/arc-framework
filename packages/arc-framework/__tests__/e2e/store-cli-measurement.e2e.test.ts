@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { CALL_LIMIT } from "../helpers/call-limit.js";
+import { expectedRejection } from "../helpers/expected-rejection.js";
 import { measureStoreCli, type GitStart } from "../helpers/store/measure-cli.js";
 import { configureEngineCheckout } from "../helpers/store/projection/engine-fixture.js";
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
@@ -63,7 +64,8 @@ it.each([
 ])("reports the command output when the $phase run fails", async ({ warmUp, args, output }) => {
   const cwd = await createTempRepo("arc-measure-cli-error-");
   onTestFinished(() => cleanupTempDir(cwd));
-  await expect(measureStoreCli(args, { cwd, channels: [], timeout: CALL_LIMIT, warmUp })).rejects.toThrow(output);
+  expect(await expectedRejection(measureStoreCli(args, { cwd, channels: [], timeout: CALL_LIMIT, warmUp })))
+    .toHaveProperty("message", expect.stringMatching(output));
 }, CLI_FAILURE_TIMEOUT);
 
 it.each([

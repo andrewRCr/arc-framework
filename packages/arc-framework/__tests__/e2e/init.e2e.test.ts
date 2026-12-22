@@ -9,6 +9,7 @@
 
 import { execFile } from "node:child_process";
 import { execFileWithTimeLimit } from "../helpers/exec-file-with-time-limit.js";
+import { expectedRejection, rethrowTestTimeLimit } from "../helpers/expected-rejection.js";
 import { readFile, access, writeFile, mkdir, symlink } from "node:fs/promises";
 import { join, resolve, dirname, delimiter } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -187,7 +188,9 @@ describe("init", () => {
       "Context: standalone (documentation)"], { cwd: tmpDir, env, timeout: 30_000 });
 
     if (link === "broken") {
-      await expect(committed).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining("broken link -> missing.txt") });
+      expect(await expectedRejection(committed)).toMatchObject({
+        code: 1, stderr: expect.stringContaining("broken link -> missing.txt"),
+      });
       expect(await git(tmpDir, ["diff", "--cached", "--name-only"])).toBe("README.md\ntarget.txt");
     } else {
       await committed;
@@ -296,6 +299,7 @@ describe("init", () => {
     try {
       await execFileWithTimeLimit(MARKDOWNLINT_BIN, [], { cwd: tmpDir, timeout: 30_000 });
     } catch (err: unknown) {
+      rethrowTestTimeLimit(err);
       const e = err as { stdout?: string; stderr?: string; code?: number | string };
       const output = (e.stdout ?? "") + (e.stderr ?? "");
       expect.fail(`Markdown linting failed (exit ${e.code ?? "?"}) on installed .arc/ files:\n${output}`);

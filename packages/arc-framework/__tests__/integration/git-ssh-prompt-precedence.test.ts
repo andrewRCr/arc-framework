@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { createExecaRawGitExec } from "../../src/lib/git/process-executor.js";
 import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
+import { expectedRejection } from "../helpers/expected-rejection.js";
 import { TestTimeLimitError } from "../helpers/test-time-limit-error.js";
 
 const launch = vi.hoisted(() => vi.fn<(file: string, args: readonly string[], options: Options) => unknown>());
@@ -54,7 +55,7 @@ it.each([false, true])("keeps the Git process exit (output held open: %s)", asyn
     process.exitCode = 7;
   `);
   const started = performance.now();
-  await expect(createExecaRawGitExec(process.cwd())(["--version"]))
-    .rejects.toMatchObject({ exitCode: 7, stderr: "git diagnostic" });
+  expect(await expectedRejection(createExecaRawGitExec(process.cwd())(["--version"])))
+    .toMatchObject({ exitCode: 7, stderr: "git diagnostic" });
   expect(performance.now() - started).toBeLessThan(4_000);
 }, 10_000);

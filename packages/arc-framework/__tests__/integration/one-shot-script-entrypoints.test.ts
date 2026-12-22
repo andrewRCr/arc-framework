@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { CALL_LIMIT } from "../helpers/call-limit.js";
 import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
+import { expectedRejection } from "../helpers/expected-rejection.js";
 
 const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 const PROCESS_TIMEOUT_MS = 15_000;
@@ -88,6 +89,7 @@ describe("one-shot TypeScript package scripts", () => {
       {
         cwd: repositoryRoot,
         encoding: "utf8",
+        stripFinalNewline: false,
         env: { ...process.env, FORCE_COLOR: undefined, ARC_LISTEN_PROBE: marker, NODE_OPTIONS: nodeOptions },
       },
     );
@@ -101,16 +103,17 @@ describe("one-shot TypeScript package scripts", () => {
   it("preserves failure output and exit status without opening an auxiliary listener", async () => {
     const { marker, nodeOptions } = await createListenProbe();
 
-    await expect(execaWithTimeLimit(
+    expect(await expectedRejection(execaWithTimeLimit(
       "npm",
       ["run", "-s", "inventory:command-inputs", "-w", "packages/arc-framework", "--", "--output"],
       {
         cwd: repositoryRoot,
         encoding: "utf8",
+        stripFinalNewline: false,
         timeout: CALL_LIMIT,
         env: { ...process.env, FORCE_COLOR: undefined, ARC_LISTEN_PROBE: marker, NODE_OPTIONS: nodeOptions },
       },
-    )).rejects.toMatchObject({
+    ))).toMatchObject({
       exitCode: 1,
       stdout: "",
       stderr: expect.stringContaining("--output requires a path"),
@@ -120,7 +123,7 @@ describe("one-shot TypeScript package scripts", () => {
 
   it("shows prose formatter usage before validating help as a Markdown path", async () => {
     const result = await execaWithTimeLimit("npm", ["run", "-s", "format:prose", "--", "--help"], {
-      cwd: repositoryRoot, encoding: "utf8", env: { ...process.env, FORCE_COLOR: undefined },
+      cwd: repositoryRoot, encoding: "utf8", stripFinalNewline: false, env: { ...process.env, FORCE_COLOR: undefined },
     });
     expect(result.stdout).toContain("Usage: npm run format:prose");
     expect(result.stdout).toContain("--line");
@@ -131,6 +134,7 @@ describe("one-shot TypeScript package scripts", () => {
     const result = await execaWithTimeLimit("npm", ["run", "-s", "render:framework", "--", "--help"], {
       cwd: repositoryRoot,
       encoding: "utf8",
+      stripFinalNewline: false,
       env: { ...process.env, FORCE_COLOR: undefined },
     });
 

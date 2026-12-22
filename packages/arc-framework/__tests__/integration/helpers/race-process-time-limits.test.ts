@@ -3,6 +3,7 @@ import type { ChildProcess, SpawnOptions } from "node:child_process";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { runRound } from "../../e2e/true-race.js";
+import { expectedRejection } from "../../helpers/expected-rejection.js";
 import { readOnlyGitEndpoint } from "../../helpers/store/read-only-git-remote.js";
 import { TestTimeLimitError } from "../../helpers/test-time-limit-error.js";
 
@@ -60,6 +61,7 @@ it("rejects when the Git daemon cannot become ready before its limit", async () 
 it.each([false, true])("keeps an early Git daemon exit (output held open: %s)", async (held) => {
   launchProgram(`${held ? holdOutput : ""} process.stderr.write("daemon diagnostic"); process.exitCode = 7;`);
   const started = performance.now();
-  await expect(readOnlyGitEndpoint(".")).rejects.toThrow("Git daemon exited before readiness: daemon diagnostic");
+  expect(await expectedRejection(readOnlyGitEndpoint(".")))
+    .toHaveProperty("message", expect.stringContaining("Git daemon exited before readiness: daemon diagnostic"));
   expect(performance.now() - started).toBeLessThan(4_000);
 });

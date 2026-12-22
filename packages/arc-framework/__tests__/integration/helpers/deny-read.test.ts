@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { denyRead, placeReadDenial } from "../../helpers/deny-read.js";
 import { execFileWithTimeLimit } from "../../helpers/exec-file-with-time-limit.js";
+import { expectedRejection } from "../../helpers/expected-rejection.js";
 
 const refused = process.platform === "win32" ? "EPERM" : "EACCES";
 const roots: string[] = [];
@@ -68,6 +69,6 @@ it.runIf(process.platform === "win32")("refuses an ordinary program a denied fil
   await expect(type(file)).resolves.toMatchObject({ stdout: expect.stringContaining("record") });
   restores.push(await placeReadDenial(file), await placeReadDenial(directory));
 
-  await expect(type(file)).rejects.toMatchObject({ code: 1 });
-  await expect(type(child)).rejects.toMatchObject({ code: 1 });
+  expect(await expectedRejection(type(file))).toMatchObject({ code: 1 });
+  expect(await expectedRejection(type(child))).toMatchObject({ code: 1 });
 });

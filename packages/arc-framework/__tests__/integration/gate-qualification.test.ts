@@ -7,6 +7,7 @@ import { execa } from "execa";
 import { expect, it } from "vitest";
 import { createDeclaredCheckRepository } from "../fixtures/checks/repository.js";
 import { LOCAL_RUNNER_EXAMPLE } from "../fixtures/checks/runner.js";
+import { expectedRejection } from "../helpers/expected-rejection.js";
 import { runGateChild } from "../helpers/gate-qualification/run.js";
 import { TestTimeLimitError } from "../helpers/test-time-limit-error.js";
 import { qualifyGatePair, summarizeGateSamples } from "../helpers/gate-qualification/summary.js";
@@ -127,7 +128,7 @@ localIt("refuses stale evidence directories and accepts an explicit fresh retry"
     await mkdir(request.outputDirectory);
     const old = JSON.stringify({ id: "previous interrupted sample", completed: true });
     await writeFile(join(request.outputDirectory, "gate.json"), old);
-    await expect(runGateChild(request)).rejects.toThrow();
+    await expectedRejection(runGateChild(request));
     expect(await readFile(join(request.outputDirectory, "gate.json"), "utf8")).toBe(old);
     const retry = await runGateChild(f.trial("routed-unsharded", "fresh"));
     expect(retry.report?.completed, retry.stderr).toBe(true);
