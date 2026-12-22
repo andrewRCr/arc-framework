@@ -565,6 +565,8 @@ hook at its time limit.
 - _Goal:_ The landing run's ID, head, check summary and Task 5.7.b's reading of every prepared-copy hook show the exit
   criterion met at the branch's head, where verification reads Success Criterion 1.
 
+    - _Amended in:_ 6.1 (A2)
+
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Landing run and § Phase 5 audit
 
 - _Outcome:_ Run `50818514287`, attempt 1, at the branch's head `b1c5d5355a` meets the exit criterion. The check is
@@ -626,6 +628,10 @@ hook at its time limit.
 
 - `[ ]` The list's unit test refuses a `per-file` entry without `text`, and every `per-file` entry on the committed list
   has one taken from its error's message that names what failed, not only an error type or a generic assertion phrase.
+
+- `[ ]` A `run_full_portability_pair` dispatch is green under the check, its Windows and macOS timing jobs pass on it,
+  and in that run no entry names a shared fix, no failed removal of a prepared copy follows a time limit, and no
+  teardown hook that removes one reaches its time limit; and every later commit has the cover spec § 1 gives it.
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
