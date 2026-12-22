@@ -502,3 +502,22 @@
 - _Files:_ `commands/errand-next.ts`, `commands/agenda/signal-errand.ts`, `lib/inbox/offer.ts`.
 
 - _Captured during:_ Errand `malformed-entry-isolation`, deferred at its first fix check.
+
+### `[ ]` **Let an Errand take more than one folded capture, so closing it removes each**
+
+- _Shapes:_ `Errand adoption from INBOX.PROJECT`
+- _Created:_ `2026-12-21`
+- _Id:_ `f8b3aee9`
+- _Routed from:_ personal (andrew) § Errand
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ `arc errand open --from-inbox` moves one capture into the Errand's description, and `arc errand link`
+  refuses a second ("already linked to another inbox capture"). When a queue folds several captures into one Errand,
+  the others stay in the inbox after it lands, still reading as open work: `177ed4f4` and `9c736256` after
+  `recover-cursor-advance` (#1481), and `33f18746` folded into `portability-verdict`. Each needs a drain to remove it
+  by hand.
+- _Approach:_ let `arc errand link` move further captures into an open Errand's description, so abandonment returns
+  them all and close removes them all.
+- _Captured during:_ `guidance.ARC`'s guidance queue, item 6, 2026-12-08 (Owner-approved friction capture).
