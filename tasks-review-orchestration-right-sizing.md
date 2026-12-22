@@ -755,52 +755,21 @@ with the CLI carrying every step between asks.
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
 
     - `[ ]` **5.3.a The fix's read**
-        - Build `test-first` (one behavior at a time):
-            - the fix's read is the read Task 3.1.d gives: with base unmoved since the last starting point, the
-              fix's own change less any edit base already holds, and where base moved, the whole difference; it is
-              authorized by the review terms with no new approval
-            - it reports on what it was given and carries forward no finding outside it
-            - its brief names the findings whose approved fixes it reads, minor ones included, and no verified finding that
-              was not fixed (`readIncrementalPredecessorResponseEvidence` takes material findings only, fixed or not)
-            - a repair that did not hold shows as a new finding citing the original; a hosted finding that repeats a
-              local one gets the citation when the session verifies it
-            - `incrementalBasis` (`review-next-pass.ts`) no longer returns `null` under `full-final` for a converged
-              nonbehavioral fix, and `buildIncrementalCorrectionScope` no longer unions inherited findings where
-              `resolveCoverageChain` refuses a scope that omits one
-            - an accepted stop given with the fix approval declines it
-            - a second bounded read with findings apart from the first's closes on the original complete pass
-            - a minor-only fix under `full-final`; a code fix base already holds carries, and a criteria fix base
-              already holds still gets its criteria read
+        - A performed fix's local read is admitted at once under the review terms: it is given the comparison's two
+          trees, and its brief names only the approved repairs it covers, minor ones with their own IDs, and asks for
+          findings on what it was given. Each earlier read in the chain still has to be proved exactly, so a missing or
+          mismatched middle read refuses. A repair that did not hold is a new finding citing the original through the
+          response's existing `verificationRefs`. Shown on a full Errand: a minor-only fix under `full-final`, two
+          disjoint repairs closing on the original complete pass, a code fix base already holds carrying.
 
     - `[ ]` **5.3.b Scope and base of a performed fix**
-        - List every site that reads or writes `proposedVerification`, `approvedVerification` or a verified fix's
-          applicability, every remedy that asks for the approved scope in prose (`FIX_NOT_PERFORMED_INTERACTION_TEXT`,
-          `recordedApprovalGuidance` in `respond-errand-context.ts`), every text that says a scope was approved
-          (`localCoverageInteractionText`) and every reader that takes an absent scope as full
-          (`evidence-applicability/compose.ts`), eighteen files for the first two today across
-          `src/scripts/review-gate`, `src/lib/delivery`, `src/lib/evidence-applicability`,
-          `src/lib/work-unit/candidate-attestation.ts` and `src/handlers/delivery-execution.ts`, and class each as a
-          singleton or Errand path, a stack member's or the in-repo Candidate's; only the first class changes.
-        - Build `test-first` (one behavior at a time):
-            - no verification scope is approved per fix; `arc check` selects what a fix needs, and the merge gate is
-              requested only where a head is published and at the checkpoint, never per fix or forced
-            - the second request reuses the first's pass only where the checks are cacheable and the key matches
-            - the performed response's new target keeps the approved target's diff base (`consumeFixAuthorization`)
-            - an approved set of code fixes is performed and read once, however many commits it took; a criteria fix
-              keeps its own read
-            - the `arc check` result a verified fix carries is a passing one for the exact tree of the fix's head; a
-              missing or failed result, or another tree's, is refused with the check to run
-            - in one change on these vehicles, the writer stops proposing `proposedVerification`, a new approval's
-              digest omits `approvedVerification`, the interrupted-fix remedy (`FIX_NOT_PERFORMED_INTERACTION_TEXT`) and
-              the moved-head remedy for a resumed Errand (`staleErrandResponseEnvelope`) ask for no scope, a verified
-              fix carries the `arc check` result as its evidence and no applicability (`RespondVerifiedFixSchema`), the
-              report prints no scope, and every site listed above stops using them as live policy
-            - the integrity checks of records written with them keep reading them (`validateFixAuthority` rebuilds the
-              digest through `createFixAuthorization`): an older record's digest verifies as written, and both
-              delivery-member bindings still require the fields; a stack member's sets keep them
-            - proposal, approval, and an interrupted Errand fix recovered through to settlement
-              (`persistErrandResponse`), once directly and once through the moved-head refusal after its head moved, are
-              tested through their normal command results
+        - No scope is proposed or approved for a fix on a singleton or a full Errand; one sent is refused. The verified
+          fix carries the JSON `arc check` printed (`verifiedFix.checkResult`), accepted only from an automatic request,
+          not a dry run or a named one, for the fix head's exact tree, with every enforcement check passed, reused or
+          not applying, and stored as one reference naming the form and the tree. The remedy for a missing, failed or
+          other tree's result is `arc check new-head --from <approved head> --json`, then the same response. The
+          performed target keeps the approved diff base; one code set has one performance however many commits it took.
+          Older records and stack members keep the scope: a type narrowing only in the two delivery consumers.
 
     - `[ ]` **5.3.c A fix that grows**
         - _Note:_ The bullets on the pull request, the awaiting Errand, the interrupted promotion's pull request and the
