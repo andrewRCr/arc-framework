@@ -243,8 +243,8 @@ with the other units that change review and landing.
 4. Publication. The pull request is for people and CI. A partial Errand, which has none, keeps today's path until
    `partial-errand-review` lands: it pushes to base with no review step (Non-Goals).
 5. Checks on the published head. Base movement is handled without the Owner unless it is costly.
-6. The merge of the exact head, and the archive: before the merge, adding no approval of its own, under
-   `archive.cadence: with-integration`; after it, on its own invocation, under `manual`.
+6. The merge of the exact head, then the archive, which adds no approval of its own: once the merge is confirmed under
+   `archive.cadence: with-integration`, and on its own invocation under `manual` (A7).
 
 **Who decides**
 
@@ -458,9 +458,9 @@ from the launch, and nothing reads `HEAD` afterwards. The session never types a 
   approval is recorded as the head read. The record is written at the first ask after the read returns: the look's
   dispositions ask, which a clean criteria read shares with the code pass's findings (D2.2), and where no look leaves
   anything to decide, the publication ask (D2.9). A clean criteria read that returns after publication has its record
-  written when it returns, under the approval that called for it and before the archive, and the merge ask shows it: the
-  record's writer needs the unit active (`recordApprovedAdversarialPass` resolves the checkout's unit among active ones,
-  `resolveCurrentWorkUnit`), and under `with-integration` the archive comes before the checkpoint (D2.11). The record
+  written when it returns, under the approval that called for it, and the merge ask shows it: the record's writer needs
+  the unit active (`recordApprovedAdversarialPass` resolves the checkout's unit among active ones,
+  `resolveCurrentWorkUnit`), and the unit stays active until its merge is confirmed (D2.11, A7). The record
   names the launch it came from, since a criteria read has no lane request for a launch to name and several criteria
   launches can share a head (D1.16). Until that record is written the read is unfinished. A read that has returned is
   not a pending look (D1.7): a commit before its ask does not retire it, since the read's head is its launch's. The ask
@@ -1240,15 +1240,15 @@ Errand. Nothing removes them today, and landed residue once blocked an unrelated
 whole directory before scoping by lineage. A review source that another live owner's unfinished review still holds
 stays, as the sweep decides today (`createNativeLocalSourceSweepRecords`). The same step removes the in-flight records
 of every owner the store shows as archived, so what units left behind before this lands goes at the first teardown or
-close after it, and so does what a crash skipped. Archived is not landed: under `archive.cadence: with-integration` a
-unit is archived before its merge, and the merge can still call for a read (D1.7). So a record of another owner's look
-still pending is never taken, nor a record of a live unit or of an owner the store cannot read, and a record that a
-pinned source still depends on is left to the sweep. A terminal act first ends its own unit's pending looks, as a cancel
-ends a local one (D2.8), and any local operation it published and never admitted (D1.2), then removes their records. On
-2026-12-10 one clone held 243 in-flight records from 96 owners, 94 of them archived. Removal is best effort: a crash
-before it, or a teardown in another clone, leaves the state where it was. Records in the formats unused since the store
-cutover name no exact owner, so no terminal act removes them (A5). Keeping retained records out of another unit's read
-is `review-operation-state-isolation`'s.
+close after it, and so does what a crash skipped. Archived is not always landed: a unit archived by hand ahead of its
+merge (`arc archive --yes`), or by an older build, can still be merged, and the merge can still call for a read (D1.7,
+A7). So a record of another owner's look still pending is never taken, nor a record of a live unit or of an owner the
+store cannot read, and a record that a pinned source still depends on is left to the sweep. A terminal act first ends
+its own unit's pending looks, as a cancel ends a local one (D2.8), and any local operation it published and never
+admitted (D1.2), then removes their records. On 2026-12-10 one clone held 243 in-flight records from 96 owners, 94 of
+them archived. Removal is best effort: a crash before it, or a teardown in another clone, leaves the state where it was.
+Records in the formats unused since the store cutover name no exact owner, so no terminal act removes them (A5). Keeping
+retained records out of another unit's read is `review-operation-state-isolation`'s.
 
 **The hosted-request owner index goes at the same point.** It is machine-local and has no delete today
 (`HostedRequestOwnerIndex`). Replay protection lasts while the unit is live on that machine. After teardown a replayed
@@ -1265,7 +1265,7 @@ between them.
 
 One workflow runs to the publication ask: the gates, the author's check, the criteria walk, the launch and both reads,
 the look's ask, and the fixes with their reads. One runs after it: the push and the pull request, the checks on the
-published head, then the archive and the merge in the cadence's order.
+published head, then the merge, and the archive after it (A7).
 
 - `verify-design-unit` and the singleton's part of `prepare-design-unit` become the first; `integrate-design-unit`
   becomes the second. `prepare-design-unit` goes for a singleton and stays for a unit with a private delivery plan until
@@ -1374,6 +1374,14 @@ A finding the session would not fix goes to the ask. An Errand's author check ru
 before the reads, and an unmet criterion still stops there. Its prose report goes: the ask after the reads shows the
 marks beside what the reads found. It rests on those two jobs, the marks and the early stop; what the walk alone catches
 is not measured.
+
+**What the shipped text calls each check (A8).** Under a delegated build the session that verifies a unit often did not
+write it, so the text the two workflows and the review methods ship names each check by what the session did, with
+`source-grounding`'s runner labels: author-run, separation failure, incidental exposure, independent. "Author" names the
+side accountable for the work, as in the author check, and never says that the verifying session wrote the change; no
+text calls verification the implementer's pass. This is wording only: whether a non-builder's code check shrinks, and
+what the independent criteria read adds after a fresh session's walk, stay with `verification-falsification-contract`
+and `workflow-eval-harness`.
 
 #### D2.4 — A design reaches its reviewers through the brief
 
@@ -1583,15 +1591,15 @@ from the criteria marks and the pull request's description. Release notes are un
 
 **A fix made after publication**, whatever drew it (a hosted reviewer, a failed CI run, a local read), refreshes the
 release notes and the pull request's description where it changes a shipped outcome or adds a deferral, and counts as a
-deviation. Under `archive.cadence: with-integration` the unit is already archived when the checkpoint's read draws such
-a fix, so its release notes take it under `archive-design-unit` § Post-`Shipped` errata convention; where it is more
-than an erratum, the merge ask names it, and the Owner chooses between an erratum and a new unit linked to this one, as
-that convention has it.
+deviation. The unit stays active until its merge is confirmed, under either cadence, so such a fix comes before the
+archive; a fix after the merge is a Shipped unit's, under `archive-design-unit` § Post-`Shipped` errata convention as
+today (A7).
 
-**The archive's place.** Under `archive.cadence: with-integration`, the default, the unit is archived before the merge,
-the checkpoint requires it, and it adds no approval of its own. Under `manual` the archive follows the merge on its own
-invocation. Both stand, and `lifecycle-incomplete` keeps its meaning under each. Archiving writes to the store and does
-not move the head.
+**The archive's place (A7).** The archive follows the merge under both cadences and adds no approval of its own. Under
+`archive.cadence: with-integration`, the default, it runs once the merge is confirmed, which the merge's approval
+covers; under `manual` it runs on its own invocation. The checkpoint requires an Integrating unit with its completion
+content, or under `with-integration` one already archived ahead of its merge; `lifecycle-incomplete` means neither, and
+its remedy composes what is missing and never archives. Archiving writes to the store and does not move the head.
 
 #### D2.12 — One dispatch, carried by the CLI
 
@@ -1626,8 +1634,10 @@ rebuild.
   remembers today: closure, the comparison's verdict and any held pass. Its host reads are shared with status and under
   one wait policy, and come in `host-policy-evidence`'s shape once that unit lands (Prerequisites, D1.2).
 - A status that says review is owed states the obligation level.
-- The merge calls closeout. Under `with-integration` the archive comes before the checkpoint, which requires it
-  (`lifecycle-incomplete`), and the checkpoint's remedy runs it.
+- The merge calls closeout, and under `with-integration` its result names the archive as its continuation,
+  `arc archive <unit> --pr-url <url>`, which asks nothing once the merge is recorded; a session that stops before it
+  resumes there (`merged-needs-archival`). The checkpoint's `lifecycle-incomplete` remedy composes what is missing and
+  runs no archive (A7).
 - The response command prints the fix's commit message and returns the lane's earlier rejections.
 - A hosted wait returns the check state, and a machine wait returns a handle with a deadline and progress.
 - An Owner decision is a typed pause answered by reference and not by echoing the offer.
@@ -2148,6 +2158,8 @@ Each is checked at the unit's completion, by the test or the run it names.
     pass for identical content (D2.6).
 29. A cancel's mark decides a look that ended with no receipt, whichever build wrote its outcome, and a look with a
     recorded receipt ends as attested (A1).
+30. The verification text the two workflows and the review methods ship names each check by what the session did, with
+    `source-grounding`'s runner labels, and says "author" only of the side accountable for the work (A8).
 
 ## Open Questions
 
@@ -2208,8 +2220,8 @@ through its amendment route.
   exclusion of a fix-carry proof, for an Errand and a singleton. Chunk 2.
 - **A promoted full Errand's pull request** (D2.6, D2.12): the promoted unit opens its own pull request, and the
   change-request lookup requires the head branch, not the head's SHA alone. Chunk 2.
-- **A fix after publication beyond an erratum** (D2.11): the errata convention governs, and a change beyond an erratum
-  goes to a new linked unit, named at the merge ask. Chunk 2.
+- **A fix after publication beyond an erratum** (D2.11): superseded by A7. The unit is archived only after its merge, so
+  the case arises only for a Shipped unit, under the errata convention as today.
 - **The minutes of a duplicate new-head check** (D2.14): the invocation's elapsed time, which its result gains, matched
   to the host's run by tree. Chunk 2.
 - **SC5's fixture:** it takes SC1's condition that verification changed no tracked file. Chunk 2.
@@ -2243,5 +2255,9 @@ through its amendment route.
   _Supersedes:_ D1.18, the kinds it removes. _Trigger:_ 4.4 door. _Work:_ none. _Revalidated:_ pending → 7.6.
 - **A6** — 2026-12-22 — task: a fix's read that does not draw a cause leaves its streak standing. _Supersedes:_ none.
   _Trigger:_ 5.5 must-stop. _Work:_ 5.R2. _Revalidated:_ pending → 7.6.
+- **A7** — 2026-12-22 — design: the archive follows the confirmed merge under `with-integration`, as `main` now has it.
+  _Supersedes:_ D2.11, The archive's place; D2.12. _Trigger:_ door. _Work:_ none. _Revalidated:_ pending → 7.6.
+- **A8** — 2026-12-22 — spec-depth: the shipped verification text names each check by what the session did.
+  _Supersedes:_ none. _Trigger:_ door. _Work:_ 7.R. _Revalidated:_ pending → 7.6.
 
 ---
