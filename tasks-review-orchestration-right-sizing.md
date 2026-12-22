@@ -745,7 +745,7 @@ with the CLI carrying every step between asks.
         - The terms come from project policy and are shown at the last task approval for a design unit and at the
           change gate for an Errand; the Owner is asked again only when review would leave them.
 
-### `[ ]` **5.3 Fixes and their reads — D2.6**
+### `[x]` **5.3 Fixes and their reads — D2.6**
 
 - _Goal:_ Every approved fix gets the read the comparison calls for under the review terms, with no verification
   scope per fix, a performed fix keeps its approved target's diff base, and a fix that grows stops with the Owner's
@@ -771,7 +771,7 @@ with the CLI carrying every step between asks.
           performed target keeps the approved diff base; one code set has one performance however many commits it took.
           Older records and stack members keep the scope: a type narrowing only in the two delivery consumers.
 
-    - `[ ]` **5.3.c A fix that grows**
+    - `[x]` **5.3.c A fix that grows**
         - Each answer to a fix that grows past its approval has a route. Before the fix is recorded, the wider fix is
           approved by supersession, which carries no grant of the earlier set, and rejected or deferred growth is taken
           out before the commit. After it, the approval and its one performed response stand: the growth comes out in
