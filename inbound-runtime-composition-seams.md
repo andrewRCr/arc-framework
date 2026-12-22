@@ -106,7 +106,6 @@
 - _Id:_ `c5d5d519`
 - _Routed from:_ 8f4d8494-776d-4523-86c6-69447b799345 § Inbound
 
-  a lint baseline", captured during `test-typecheck-heap` draft-design), 2026-11-05 drain.
 - _Observation:_ 57 test files `vi.mock` modules under `src/`, 13 of them five or more, and assert which internal
   was called (`unit/sync-orchestrator.test.ts`: 13 internal mocks, 122 of 257 expects are spy-call checks;
   `unit/handlers/lifecycle-verbs.test.ts` 1133–1143). `testing-standards` says "Mock at boundaries; never mock
