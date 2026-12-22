@@ -157,6 +157,9 @@ A project that sets no list still works: the view groups by kind, and by whateve
   every labelled entry not yet started. **Split:** the same, with a judgment per entry.
 - A write naming an unlisted area warns and names the list; it does not refuse.
 - An unknown kind reads the same way, so an older build tolerates a kind a newer one adds.
+- The project inbox's grammar (`ENTRY_CONFIGS`) manages only `Created` today. It gains the labels, the wait and `Reviewed`.
+  An older build reads them as ordinary lines and keeps them, but still resets `Created` on a move until its checkout
+  merges `main`.
 - An Errand's description keeps both labels. `prepareErrandAdoption` moves the entry into it and an abandon moves it
   back, and `entryForDestination` drops any managed field the destination does not admit, so both ends must admit them.
 
