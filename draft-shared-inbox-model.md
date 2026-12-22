@@ -11,12 +11,11 @@
 
 ## Planning Continuity
 
-- **Readiness:** maturing. The direction is settled. § Decisions and Their Records marks what the consolidation added
-  and still needs a decision.
+- **Readiness:** every decision is settled (§ Decisions and Their Records) and the inbound list is empty.
 - **Depth and Class:** `high`; `Heavy`. The model is composed from shipped parts (entry moves, the Errand queue, the
   routing method), so it does not reach `Novel`.
 - **Boundary:** one design unit, after a split (§ Boundary). Size estimate: 12 to 16 hours of the maintainer's time.
-- **Next:** settle the marked additions, then the readiness check, the review offer and the specification.
+- **Next:** the independent review, then the specification.
 
 ## Problem / Motivation
 
@@ -164,6 +163,7 @@ A project that sets no list still works: the view groups by kind, and by whateve
 - The project inbox's grammar (`ENTRY_CONFIGS`) manages only `Created` today. It gains the labels, the wait and
   `Reviewed`. An older build reads them as ordinary lines and keeps them, but still resets `Created` on a move until
   its checkout merges `main`.
+- A design unit's inbound list keeps neither label, since the unit is now the entry's home.
 - An Errand's description keeps both labels. `prepareErrandAdoption` moves the entry into it and an abandon moves it
   back, and `entryForDestination` drops any managed field the destination does not admit, so both ends must admit them.
 
@@ -209,9 +209,11 @@ removed it. Its parent still holds the full text, and a search by entry ID finds
 - **What it does not cover.** An entry deleted by hand in the file keeps its text in history but records no reason.
 - **Who hears of it.** Housekeeping lists the last 30 days' declines that someone else made of the reader's captures.
 
-**No limit on the pool.** Review by age carries the load, and housekeeping reports how many entries arrived and left in
-the last 30 days. A cap returns only if entries still arrive faster than they leave. The bar for capture stays where it
-is, since no good published evidence was found on limiting agent-filed work.
+**No limit on the pool.** Review by age carries the load, and housekeeping reports how many entries arrived and left
+in the last 30 days. It gets both by comparing the list with the list as it stood 30 days ago, which the store's
+history holds. An entry that came and went in between counts in neither, so the difference is still right. A cap
+returns only if entries still arrive faster than they leave. The bar for capture stays where it is, since no good
+published evidence was found on limiting agent-filed work.
 
 **Size warns at the write.** A write that leaves a list near the 1 MiB cap (`PROJECTED_RECORD_MAX_BYTES`) says so. Today
 the first sign is a refused write.
@@ -322,44 +324,66 @@ at the operation that fires it (`strategy-knowledge-evolution.md` Principles 1 a
 
 | Where                  | Added work                              | Grows with                  | Bound                               |
 | ---------------------- | --------------------------------------- | --------------------------- | ----------------------------------- |
-| Session start          | Receipts of the added moves             | Every move ever made, today | Fixed below                         |
-| `arc inbox`, any list  | Receipts of the added moves             | Every move ever made, today | Fixed below                         |
+| Session start          | Receipts of the added moves             | Every move ever made, today | Names only, as below                |
+| `arc inbox`, any list  | Receipts of the added moves             | Every move ever made, today | Names only, as below                |
 | `arc inbox project`    | One read of open work, to compare waits | Work now open               | Never reads finished work           |
 | The triage read        | The queue and running Errands           | Work now open               | Only when asked for                 |
 | A queue or entry write | One version check                       | —                           | Three attempts                      |
 | Finding a removal      | One search of the store's history       | Every write ever made       | On request, and once a housekeeping |
+| The 30-day count       | One read of the list as it stood then   | Writes in those 30 days     | Once a housekeeping                 |
 
 **Receipts need a bound.** Session start and every inbox listing go through `listInbox`, whose `markSurvivors` reads
 every receipt: 951 on 2026-12-22. That is cheap now. A listing that reads none took as long, about 0.7 s, and
 ADR-049's limit is 1 s. But sending each entry through the project inbox adds about two receipts per entry, roughly
 12,000 a year at the measured rate, and the rule forbids that growth whatever it costs today. A listing and a move
-therefore read receipts only for the entries they handle. That needs a receipt's key to carry its entry's ID, where
-today it is random. The key is any string, so older builds read the new ones. The specification picks between one
-receipt per entry, which `readMany` can fetch by exact name but two machines can write at once, and several per entry,
-which needs a read narrowed to part of a key.
+therefore read receipts only for the entries they handle:
+
+- A receipt's key starts with its entry's ID, in a form no random key takes. Today `routingReceiptMutations` makes the
+  whole key random. Each move still writes its own receipt once, so two machines never write the same one.
+- The store's `list` can be narrowed to the keys of named entries. It matches names first and reads only the receipts
+  that match.
+- Receipts with a random key are still read, every time. They are the 951 that exist and any that a checkout on an older
+  build adds, so the set stops growing once every checkout has merged `main`. Without them, an entry that outlived its
+  own move would no longer be marked.
+- What still grows is the list of names. Listing 12,000 names in a Git tree took 8 ms and 60,000 took 30 ms.
 
 **One-time step:** one edit of the project inbox when this lands. It puts the first capture date back in `Created` for
 the entries moved on 2026-12-22, sets `Reviewed` to that day, and puts the labels in backticks, without which
 `managedFieldValue` reads them as absent. ARC ships no migration for it, so nothing runs again later.
 
+### What it stores, and what an older build does with it
+
+This changes stored formats, so ADR-047 asks for a row in the storage-coupling register (`cohort-state-storage.md`) for
+each shape. It adds no record kind and drops no old shape. A checkout on an older build keeps working until it merges
+`main`:
+
+| Added                                                | What an older build does with it                                            |
+| ---------------------------------------------------- | --------------------------------------------------------------------------- |
+| Labels, the wait and the two review dates on entries | Keeps them as ordinary lines; still resets `Created` on a move              |
+| A removal's reason in its write's provenance         | Ignores it, and removes entries without recording one                       |
+| An entry's ID at the start of a receipt's key        | Reads the receipt as any other, and writes random keys, which stay readable |
+
+The removal's reason lasts as long as the store's history does. `history-policy` will let teams rewrite pushed code
+branches; the store's refs are outside it.
+
 ## Decisions and Their Records
 
-| Decision                                                                         | Record                         | Still to decide |
-| -------------------------------------------------------------------------------- | ------------------------------ | --------------- |
-| What each place means; hold retired                                              | New ADR                        |                 |
-| A wait is compared with open work                                                | Covered by the new ADR         | Yes             |
-| Labels stored on the entry; kinds fixed by ARC; areas guide and never validate   | Covered by the new ADR         |                 |
-| Review by age; no pool limit                                                     | Covered by the new ADR         |                 |
-| `Checked` beside `Reviewed`; 90 days since a person decided                      | Covered by the new ADR         | Yes             |
-| Triage stops on named outcomes instead of the whole plan                         | Covered by the new ADR         |                 |
-| A removal takes a reason, findable by ID                                         | Covered by the new ADR         |                 |
-| That reason lives in the store's history                                         | Covered by the new ADR         | Yes             |
-| Replacing the whole queue refuses a stale list                                   | Amendment to ADR-042           |                 |
-| Retry when only the list changed; write first, then check, in partial protection | Amendment to ADR-042           |                 |
-| Moves come in sets                                                               | None: obvious from the command |                 |
-| A changed entry stays while the rest of its set moves                            | None: obvious from the command | Yes             |
-| `arc inbox project` prints the view; the short list; the triage read             | None: obvious from the command |                 |
-| Receipts read only for the entries in hand; the size warning; the one-time edit  | None: tactical                 |                 |
+| Decision                                                                         | Record                         |
+| -------------------------------------------------------------------------------- | ------------------------------ |
+| What each place means; hold retired                                              | New ADR                        |
+| A wait is compared with open work                                                | Covered by the new ADR         |
+| Labels stored on the entry; kinds fixed by ARC; areas guide and never validate   | Covered by the new ADR         |
+| Review by age; no pool limit                                                     | Covered by the new ADR         |
+| `Checked` beside `Reviewed`; 90 days since a person decided                      | Covered by the new ADR         |
+| Triage stops on named outcomes instead of the whole plan                         | Covered by the new ADR         |
+| A removal takes a reason, findable by ID                                         | Covered by the new ADR         |
+| That reason lives in the store's history                                         | Covered by the new ADR         |
+| Replacing the whole queue refuses a stale list                                   | Amendment to ADR-042           |
+| Retry when only the list changed; write first, then check, in partial protection | Amendment to ADR-042           |
+| Moves come in sets                                                               | None: obvious from the command |
+| A changed entry stays while the rest of its set moves                            | None: obvious from the command |
+| `arc inbox project` prints the view; the short list; the triage read             | None: obvious from the command |
+| How receipts are found; the size warning; the one-time edit                      | None: tactical                 |
 
 The new ADR says what each place where small work waits means and how entries leave it. No ADR states the drain's stop
 today: ADR-016 and ADR-018 govern when commits and pushes follow an approval, so neither changes.
