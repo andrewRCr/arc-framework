@@ -877,3 +877,21 @@
 
 - _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
   the held pool (Owner, 2026-12-02).
+
+### `[ ]` **Admit a renamed unit's checkpoint at merge after a store-only rename**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `70357f26`
+
+- _Observation:_ the checkpoint is found by UID and its ownership passes, then `mergeIntegration` returns
+  `invalidated / head-mismatch` because the meta's version moved, with the head, branch and pull request unchanged
+  (`scripts/integration/merge.ts`, the lifecycle-version comparison). Re-running the checkpoint under the new slug
+  recovers. The flip's spec § 4.6 says a renamed unit's checkpoint is admitted.
+
+- _Scope:_ after the window.
+
+- _Captured during:_ `cutover-flip`'s verification, Task 7.1 (Owner, 10:54 am CT 2026-11-27, "Yes, agreed": capture,
+  no change before the window; finding D6); placed by `project-manager.ARC`.
+
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
