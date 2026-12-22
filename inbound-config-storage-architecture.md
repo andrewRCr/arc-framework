@@ -39,14 +39,12 @@
   `schema-introspection-layer` (architecture-remediation) for any config-value introspection it already implies.
 
 ### `[ ]` **Repair the configuration reader so `arc-config.yml` reads as the YAML it is**
-- _Shapes:_ `its inbound-buffer entry "Flexible CLI config probe over the resolver", which asks to check overlap with`
+
+- _Shapes:_ `` its inbound-buffer entry "Flexible CLI config probe over the resolver", which asks to check overlap with `schema-introspection-layer` (answered here), its § Scope, and its § Companion ADR; the `configuration` cohort record gives this work unit the file/schema boundary. ``
 - _Created:_ `2026-10-09`
 - _Id:_ `43fb2412`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-09).
-
-  `schema-introspection-layer` (answered here), its § Scope, and its § Companion ADR; the `configuration` cohort record
-  gives this work unit the file/schema boundary.
 
 - _Observation (format):_ `arc-config.yml` parses as valid YAML (`js-yaml` reads both copies), but ARC does not read
   it as YAML. `parseArcConfig` (`lib/config/index.ts`) matches `^([\w.]+):\s*(.*)$` per line, strips quotes, keeps the
@@ -171,13 +169,12 @@
 - _Captured during:_ `storage-ref-backend` draft close, 2026-10-10.
 
 ### `[ ]` **Let a person designate where their own personal state publishes**
-- _Shapes:_ `the held entry "Decide where the state remote's per-clone designation lives" — a designation per`
+
+- _Shapes:_ `the held entry "Decide where the state remote's per-clone designation lives" — a designation per scope extends the per-clone one, and this work unit owns user-scope configuration.`
 - _Created:_ `2026-10-11`
 - _Id:_ `8e853d39`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: TBD`), housekeep drain (2026-10-11).
-
-  scope extends the per-clone one, and this work unit owns user-scope configuration.
 
 - _Observation:_ on the ref backend's default layout, identity-scope refs — `USER-INBOX`, `WORKING-MEMORY`, scratch,
   claims, the Errand queue — publish with project state, since D14 designates one state remote per clone. A team member
@@ -195,13 +192,12 @@
 - _Captured during:_ `storage-ref-backend` draft close, 2026-10-10.
 
 ### `[ ]` **Move the machine-local files in `.arc/system/.internal/` into a local-only folder**
-- _Shapes:_ `` § "`.internal/` → `.local/` rename (user dir only)", its "System dir untouched" decision, and the In scope ``
+
+- _Shapes:_ `` § "`.internal/` → `.local/` rename (user dir only)", its "System dir untouched" decision, and the In scope line keeping the system `.internal/` untouched. ``
 - _Created:_ `2026-10-15`
 - _Id:_ `7a8372f4`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: config-storage-architecture`), housekeep drain (2026-10-15).
-
-  line keeping the system `.internal/` untouched.
 
 - _Observation:_ `.arc/system/.internal/` mixes tracked machinery with three machine-local files: the checkout marker
   (`worktree-marker.json`), the pristine store (`pristine.json`), and the generated schemas (`schemas/`).
@@ -222,13 +218,12 @@
   2026-10-13.
 
 ### `[ ]` **Preserve the machine-local check runner in the global configuration model**
-- _Shapes:_ `Approach's global configuration tier; Scope's global reader/writer; precedence boundary and companion`
+
+- _Shapes:_ `Approach's global configuration tier; Scope's global reader/writer; precedence boundary and companion ADR.`
 - _Created:_ `2026-10-28`
 - _Id:_ `a3533023`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-28).
-
-  ADR.
 
 - _Observation:_ The runner design accepted on 2026-10-26 places `checks.runner` in `~/.arc/config.yml` as a literal
   executable/argument array. Projects declare `runner: true` eligibility and keep their ordinary check commands.
@@ -255,13 +250,12 @@
   design and shared ADR hold the decision; this capture is the handoff for the configuration owner's planning pass.
 
 ### `[ ]` **Expire a work unit's scratch folder after it ends**
-- _Shapes:_ `§ Approach's three-tier table, for where the expiry setting lives. The storage register row ("removed and`
+
+- _Shapes:_ `` § Approach's three-tier table, for where the expiry setting lives. The storage register row ("removed and reported") and shipped `spec-seam-locus.md` § 2.8 ("reported … never removes") disagree. ``
 - _Created:_ `2026-11-10`
 - _Id:_ `78a6e0a2`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-10).
-
-  reported") and shipped `spec-seam-locus.md` § 2.8 ("reported … never removes") disagree.
 
 - _Observation:_ From the flip, the user-reference reconcile reports an ended work unit's `scratch/work-unit/<slug>/`
   for its person to remove and never removes a folder (`spec-seam-locus.md` § 2.8), so scratch grows without bound,
@@ -275,13 +269,12 @@
   `pm-briefs/machine-write-zones.md`).
 
 ### `[ ]` **Carry an identity's machine-local ARC state to a new machine**
-- _Shapes:_ `§ Problem / Motivation ("Cross-machine sync is absent"); its out-of-scope config migration is a neighbor,`
+
+- _Shapes:_ `§ Problem / Motivation ("Cross-machine sync is absent"); its out-of-scope config migration is a neighbor, not this concern.`
 - _Created:_ `2026-11-10`
 - _Id:_ `b5e537a6`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-10).
-
-  not this concern.
 
 - _Observation:_ The Owner's session host moves to a new Linux box between about 11-28 and early December, before the
   flip, so this move copies personal state by hand (`primary.ARC`'s capture). After the flip, a clone and a state
