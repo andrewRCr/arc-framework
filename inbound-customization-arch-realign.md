@@ -126,15 +126,13 @@
   documentation.
 
 ### `[ ]` **Consider folding `worktree.harness_dirs` into `.worktreeinclude`**
-- _Shapes:_ `§ Proposed Principle's decision tree (§ Decision tree update) — whether a value a tool reads is a`
+
+- _Shapes:_ `` § Proposed Principle's decision tree (§ Decision tree update) — whether a value a tool reads is a config key or a convention file the tool ecosystem reads; the mirror of the `worktree.location_template` worked example. ``
 - _Created:_ `2026-10-11`
 - _Id:_ `9336ef64`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: config-storage-architecture`), housekeep drain (2026-10-11);
   re-targeted here, as its approach names, since it shapes no storage decision.
-
-  config key or a convention file the tool ecosystem reads; the mirror of the `worktree.location_template`
-  worked example.
 
 - _Observation:_ two mechanisms copy gitignored local files from the primary checkout into ARC-created worktrees,
   both through the shared linked-worktree setup: the `worktree.harness_dirs` config key (default
@@ -153,13 +151,12 @@
 - _Captured during:_ `.worktreeinclude` Errand scoping, 2026-10-09.
 
 ### `[ ]` **Replace agent-fired extension markers with CLI-fired lifecycle events**
-- _Shapes:_ `§ Proposed Principle ("Extensions = hook slots with no ARC opinion"; "Extensions stay as-is"), and the`
+
+- _Shapes:_ `§ Proposed Principle ("Extensions = hook slots with no ARC opinion"; "Extensions stay as-is"), and the inbound entry "Extension firing-proportionality — a context/scope gate, not just enable/disable".`
 - _Created:_ `2026-10-13`
 - _Id:_ `a4080b65`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: TBD`), housekeep drain (2026-10-13).
-
-  inbound entry "Extension firing-proportionality — a context/scope gate, not just enable/disable".
 
 - _Observation:_ extensions fire through agent instructions at every workflow site — check the active list, run
   `.actions`, halt on fail, otherwise skip — and a corpus audit (`audit-method-triggers`) requires the instruction at
@@ -182,13 +179,12 @@
   `release-lifecycle` and `session-retitle` propose.
 
 ### `[ ]` **Hold a head-moving push while a hosted review of that head is still pending**
-- _Shapes:_ `its inbound entry "Replace agent-fired extension markers with CLI-fired lifecycle events", as a`
+
+- _Shapes:_ `its inbound entry "Replace agent-fired extension markers with CLI-fired lifecycle events", as a deterministic pre-push check the CLI fires.`
 - _Created:_ `2026-10-15`
 - _Id:_ `5836fe80`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: customization-arch-realign`), housekeep drain (2026-10-15).
-
-  deterministic pre-push check the CLI fires.
 
 - _Observation:_ a push that moves a pull request's head while a hosted review of it is pending throws that review's
   result away: `arc review hosted await` reads the head first and returns `stale-target` without looking for the
@@ -205,13 +201,12 @@
 - _Captured during:_ the `collect-review-before-push` Errand, 2026-10-13.
 
 ### `[ ]` **Design lifecycle customization from the extension retirement boundary**
-- _Shapes:_ `§ Proposed Principle; § Decision tree update; inbound lifecycle-event, firing-proportionality, and`
+
+- _Shapes:_ `§ Proposed Principle; § Decision tree update; inbound lifecycle-event, firing-proportionality, and workflow-pointer entries.`
 - _Created:_ `2026-10-15`
 - _Id:_ `0cdd0912`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: customization-arch-realign`), housekeep drain (2026-10-15).
-
-  workflow-pointer entries.
 
 - _Observation:_ Retirement removes all eleven files, active flags, agent fire points, scanners, and the CLI/probe
   surfaces. The old “Extensions stay as-is” premise and “adds workflow steps → extension” row cease to describe
@@ -225,13 +220,12 @@
 - _Captured during:_ `retire-extension-points` draft close, 2026-10-13.
 
 ### `[ ]` **Keep install class in the claims table when methods gain activation and override-mode axes**
-- _Shapes:_ `` § Proposed Principle (methods carry `active` and `override-active`), Open Question (a)'s `core: true` flag, ``
+
+- _Shapes:_ `` § Proposed Principle (methods carry `active` and `override-active`), Open Question (a)'s `core: true` flag, and the inbound `override-mode` entry. ``
 - _Created:_ `2026-10-24`
 - _Id:_ `0f50db0f`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-24).
-
-  and the inbound `override-mode` entry.
 
 - _Observation:_ `adopter-install-authority` makes one claims table in `init-recipe.json` the authority for each shipped
   file's install class (`draft-adopter-install-authority.md` D1), and its coverage check refuses a file that declares an
