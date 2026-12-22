@@ -268,8 +268,8 @@ Principles 1 and 3).
    command, and the wrapped-field defect in `arc route`.
 4. **Review period and pool limit.** The periods, batch size and trigger proposed in § Nothing sits unseen, and whether
    the pool has a cap that makes entries compete. Leaning: no cap until intake and exits have been watched under the new
-   model. Also open: whether the review covers entries waiting on unstarted design units, which outnumber the pool five to
-   one.
+   model. Also open: whether the review covers entries waiting on unstarted design units, which outnumber the pool
+   nearly five to one.
 5. **Triage stops.** Whether the stops proposed in § Triage asks for decisions, not confirmations are the right ones.
 6. **The next-Errand filter.** Letting a session ask for the next Errand of its sort (`1ff5b3d5`): design-nuanced or
    mechanical is a different question from an entry's kind, and must not share its name. The same decision covers one
