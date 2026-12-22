@@ -49,14 +49,13 @@
   model on a non-merging branch through implementation, retired at archive.
 
 ### `[ ]` **Register deliberately kept branches so residue detection can tell them from leftovers**
-- _Shapes:_ `§ Disposition lifecycle, the Reference disposition (code archived on a non-merging branch); inbound "Settle`
+
+- _Shapes:_ `§ Disposition lifecycle, the Reference disposition (code archived on a non-merging branch); inbound "Settle what a spike that hardens into an executable model keeps, and for how long".`
 - _Created:_ `2026-10-15`
 - _Id:_ `c1b5de8a`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: synthesis-modality`), housekeep drain (2026-10-15); homed at the
   drain.
-
-  what a spike that hardens into an executable model keeps, and for how long".
 
 - _Drain note:_ `operational-advisory-registers` was the other candidate home (residue re-emitted every session); the
   registration is what makes a Reference disposition legible to residue detection, so it homes here.
