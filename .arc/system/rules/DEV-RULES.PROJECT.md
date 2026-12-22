@@ -119,8 +119,8 @@ the later phase renamed or deleted.
 
 ### Hosted CI before verification attests
 
-The local merge gate skips the `ci_only` checks, `test:integration` and `test:e2e` among them, and a feature-branch push
-starts no CI. Once the merge gate passes, dispatch CI at the pushed verified head
+The local merge gate skips the `ci_only` checks, `test:integration`, `test:store` and `test:e2e` among them, and a
+feature-branch push starts no CI. Once the merge gate passes, dispatch CI at the pushed verified head
 (`gh workflow run ci.yml --ref <branch>`). Work-unit verification attests only on a passing run whose `headSha` is that
 head and that was dispatched with none of the diagnostic inputs set, recorded by run id in the verification record's
 `_Quality gates:_` entry, and in the verification commit body when verification makes one: `portability_timing_only`
@@ -144,13 +144,13 @@ dispatch run the targeted pair. For a platform-sensitive change outside a work u
 branch and run `gh workflow run ci.yml --ref <branch> -f run_portability_pair=true`. Check both platforms' results on
 the pushed head before the integration interlock.
 
-The store suites, every `store-ref-*` integration file, run in the `test:store` merge-gate check, selected by each
-suite's reach into the change, instead of in the integration tier. This departs from the quality-gates strategy's
-complete suite at the merge gate: for the store suites the gate rests on that reach and on the full run CI makes on
-every push to `main`, so a miss shows on `main` after merge rather than before it. The integration tier and the
-Linux pull-request portability job leave the store suites out, as does a dispatched portability run whose change
-reaches none of them. `ARC_STORE_CHECK=full` asks for a full run, and `ARC_STORE_CHECK=every` for every suite in its
-per-change form.
+CI's `test:store` check runs the store suites, every `store-ref-*` integration file. A pull request runs those the
+change reaches; a push to `main` or a verification dispatch makes a full run, all but the timing and burst suites. This
+departs from the quality-gates strategy's complete suite at the merge gate, so a suite the reach misses can fail first
+on `main`, after merge. `arc check run test:store --range` gives earlier feedback on a change to the store itself. The
+integration tier and the Linux pull-request portability job leave the store suites out, as does a dispatched portability
+run whose change reaches none of them. `ARC_STORE_CHECK=full` asks for a full run, and `ARC_STORE_CHECK=every` for every
+suite in its per-change form.
 
 ## Testing Requirements
 
