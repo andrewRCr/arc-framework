@@ -2991,6 +2991,21 @@ unanswered look at the head stays open on an empty source list, old attempts on 
   completing states. Each takes `unreported`, and the Errand's integration interlock shows the note from `arc review
   status`'s `requiredChecksDetail`. Until then the shipped text has no dispatch for `unreported`.
 
+#### A10 — a required check counts each row the host lists for it (2026-12-22)
+
+- **The decision.** The Owner, 2026-12-22, 4:56 pm CT: "yes, agreed", on the revised row. Reported by draft-design.HPE
+  (3:54 pm CT, revised at 4:12 pm CT), reproduced there with this branch's `createGhRequiredChecksPort` and a fake host,
+  and checked here at source (`ownsRun` accepts only `pull_request`; `coalesceCheckRows` reads green beside pending as
+  pending).
+- **The read.** Gate step 2: D1.2 says "Where the required-check rollup names checks, the checkpoint reads them"; the
+  pull request's own run is the empty rollup's fallback. Task 2.6.b bound every named Actions row to a `pull_request`
+  run, so a check reported by both a push run and a pull request run, or by a push run only, waits forever. GitHub counts
+  push, `pull_request`, `pull_request_target`, review and deployment runs toward a required check, and leaves hand
+  dispatches out of the pull request's rollup. The same names under both events showed on 4 of 13 public repositories
+  HPE checked; arc-framework itself is not affected. Depth `low`, task arm.
+- **Set aside:** leaving out every row that is not the pull request's own run, which still strands a check that runs
+  only on push.
+
 ## From the draft
 
 Supplemental context migrated from `draft-review-orchestration-right-sizing.md` at `create-spec`'s finalize
