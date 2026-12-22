@@ -274,3 +274,13 @@
 - _Observation:_ the `approval-flow-refinement` cohort is re-cut around `autonomy-levels`' model. `unit-scoped-review` is kept as that model's second part, the levels from `task` through `implementation` for design units, and no longer holds orchestration. This draft orders itself before that unit's planning for the orchestration it once held. Levels say when the person looks and this doctrine says who executes, so that unit now depends on `autonomy-levels` alone.
 - _Approach:_ remove the "before `unit-scoped-review`'s planning iteration" edge and the references to that unit's orchestration and pre-flight gate. Take relays (a stage handed to a different executor), relay automation and assignment configuration from `autonomy-levels`' draft, § Executors: relays and independence; that content arrives as an allocation when that unit's extraction runs. `interlock-release-refinement` and `commit-increments` retire, so notes that name them point to `autonomy-levels` and `unit-scoped-review`.
 - _Captured during:_ `autonomy-levels` draft design, at the cohort re-cut.
+
+### `[ ]` **Carry a delegated executor's commit and push fires through validated envelopes**
+
+- _Shapes:_ `the coverage boundary for delegated execution: what a delegated run may commit and push without a prompt`
+- _Created:_ `2026-12-22`
+- _Id:_ `6ec9f30e`
+
+- _Observation:_ a delegated run stalls on permission prompts for commits and pushes that the person's declared grant already covers. `interlock-release-refinement` held this as a coverage boundary for the release wrappers and retires into `autonomy-levels`, which decides when the person is asked and leaves who executes to this doctrine.
+- _Approach:_ delegated commit and push fires flow through narrow, allowlistable, validated and audited envelopes; merge and branch teardown stay with their lifecycle owners. This rests on an open question in `autonomy-levels`' draft, whether the release wrappers remain and what the commit boundary's command becomes, so settle it after that answer.
+- _Captured during:_ the retirement of `interlock-release-refinement`; the third part of its entry `53761bc9`.
