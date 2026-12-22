@@ -14,6 +14,7 @@ import {
   reviewContributionApplicabilityResultBase,
   type ReviewContributionApplicabilityResult,
   type ReviewContributionApplicabilitySelector,
+  type ReviewContributionStructuralFacts,
 } from "./review-contribution-applicability.js";
 
 const ObjectIdSchema = z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u);
@@ -58,6 +59,32 @@ export interface GitReviewContributionApplicabilityInput {
   readonly selector: ReviewContributionApplicabilitySelector;
   readonly exec: RawGitExec;
   readonly observeEndpoints: () => Promise<{ head: string; base: string }>;
+  /** the design unit's own spec review copy, whose removal alone leaves the reviewed contribution standing */
+  readonly reviewCopyPath?: string;
+}
+
+/** whether a head carries no copy of the spec for review */
+export async function headLacksReviewCopy(exec: RawGitExec, head: string, reviewCopyPath: string): Promise<boolean> {
+  const { stdout } = await exec(
+    ["ls-tree", "--full-tree", "--name-only", head, "--", reviewCopyPath],
+    { objectAccess: "local-only" },
+  );
+  return stdout.length === 0;
+}
+
+/**
+ * whether the head differs from the reviewed contribution only by the removal of the spec's review copy.
+ *
+ * a conflict or any further path keeps its full residual, so a decision over it still binds every path.
+ */
+async function removesOnlyReviewCopy(
+  input: GitReviewContributionApplicabilityInput,
+  { proof }: ReviewContributionStructuralFacts,
+): Promise<boolean> {
+  const { reviewCopyPath } = input;
+  if (reviewCopyPath === undefined || proof.status === "accepted" || proof.reason !== "contribution-diverged"
+    || proof.paths.length !== 1 || proof.paths[0] !== reviewCopyPath) return false;
+  return headLacksReviewCopy(input.exec, input.selector.currentHead, reviewCopyPath);
 }
 
 /** Derive exact D4 facts while detecting movement before and after the read. */
@@ -81,9 +108,12 @@ export async function projectGitReviewContributionApplicability(
       afterBase: selector.currentBase,
       afterMember: selector.currentHead,
     });
+    const reviewCopyRemoved = await removesOnlyReviewCopy(input, facts);
     const finalMovement = movement(selector, await input.observeEndpoints());
     if (finalMovement !== null) return finalMovement;
-    return classifyReviewContributionApplicability(selector, facts);
+    return classifyReviewContributionApplicability(selector, reviewCopyRemoved
+      ? { endpoints: facts.endpoints, proof: { status: "accepted", proof: "mechanical-reapply" } }
+      : facts);
   } catch (error) {
     const { reason, detail } = contributionReadFailure(error);
     return failure(selector, reason, detail);

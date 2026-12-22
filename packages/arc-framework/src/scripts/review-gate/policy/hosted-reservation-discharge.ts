@@ -66,6 +66,7 @@ import {
   projectSelectedOwnerDischarge,
   selectedOwnerCleanAttempt,
   retainedOwnerCleanAttempt,
+  retainedLocalTerminalAttempt,
   pendingHostedReservationReview,
   retainedSafeUnavailableAttempt,
   HostedReservationDischarge,
@@ -414,7 +415,15 @@ export async function projectHostedReservationDischarge(input: {
   if (delta !== null) return await retainedFindingsBeforeRequest() ?? { ...delta, completedPasses, requestAttempts: [],
     ...(input.invocation === undefined ? {} : { invocation: input.invocation }) };
   const orderedLogicalPass = Math.max(latestTerminal?.logicalPass ?? 0, retainedTerminalLogicalPass) || activeLogicalPass;
-  for (const sourceId of requestSources) {
+  // a converged local review settles the plan past every earlier settled review, as it does at its own head, once
+  // no source has open findings, a running review or an unreadable record
+  const retainedLocal = input.invocation === undefined || input.invocation.sourceId === "delegated-agent"
+    ? retainedLocalTerminalAttempt(retainedAttempts, currentAttempts) : undefined;
+  const localReviewConverged = retainedLocal !== undefined
+    && (await input.resolveEarlierTerminalPolicy(retainedLocal)).state === "pass-complete";
+  const openWork = localReviewConverged ? await retainedFindingsBeforeRequest() : null;
+  if (openWork !== null) return openWork;
+  for (const sourceId of localReviewConverged ? [retainedLocal.sourceId] : requestSources) {
     const orderedSourceAttempts = currentAttemptHistory.filter((attempt) => (
       attempt.sourceId === sourceId && attempt.logicalPass === orderedLogicalPass
     ));
@@ -464,7 +473,8 @@ export async function projectHostedReservationDischarge(input: {
         };
       }
       const selected = earlier.attempts.filter((attempt) => attempt.sourceId === sourceId);
-      const coverageAttempts = await selectRetainedCoverageAttempts(selected, input.resolveEarlierTerminalPolicy);
+      const coverageAttempts = localReviewConverged ? [retainedLocal]
+        : await selectRetainedCoverageAttempts(selected, input.resolveEarlierTerminalPolicy);
       const standardAttempts = coverageAttempts.filter(({ requestedCoverage, effectiveCoverage, outcome }) => (
         requestedCoverage === "complete"
         || effectiveCoverage === "complete"

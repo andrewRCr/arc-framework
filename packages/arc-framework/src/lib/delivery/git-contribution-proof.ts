@@ -11,7 +11,7 @@ import {
   type DeliveryContributionProofResult,
 } from "./contribution-proof.js";
 
-const decoder = new TextDecoder("utf-8", { fatal: true });
+const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const objectId = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u;
 
 function text(bytes: Uint8Array): string | null {
@@ -116,8 +116,10 @@ export async function proveGitDeliveryContribution(input: DeliveryContributionEn
     if (reappliedTree === input.after.member.tree) {
       return { status: "accepted", proof: "mechanical-reapply" };
     }
+    // a personal setting or a `.gitmodules` entry could otherwise drop a moved submodule from the paths
     const difference = await input.exec([
-      "diff", "--name-only", "-z", "--no-renames", reappliedTree, input.after.member.tree,
+      "diff", "--name-only", "-z", "--no-renames", "--ignore-submodules=none",
+      reappliedTree, input.after.member.tree,
     ], { objectAccess: "local-only" });
     const paths = pathList(difference.stdout);
     return paths === null || paths.length === 0
