@@ -586,3 +586,21 @@
 
 - _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
   the held pool (Owner, 2026-12-02).
+
+### `[ ]` **Trial a TypeScript compiler cache (`.tsbuildinfo`) on the standard hosted runners**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `98338f9e`
+
+- _Observation:_ a local cross-checkout replay that copied six TypeScript 7 `.tsbuildinfo` files from the previous
+  `main` tree cut the source and test-shard type checks from 32.57 s to 4.44 s, with a 9.39 MB cache, before any
+  hosted transfer overhead. The repository pins TypeScript 6. ESLint's content cache missed a type change made in an
+  imported file, so the typed lint must stay uncached.
+
+- _Approach:_ restore a refreshed compiler cache in the hosted lint and type-check job, and measure its transfer
+  overhead and its savings on a changed tree; keep the current gates, the CI matrix and the Vitest split.
+
+- _Captured during:_ the Codex runner's item 17 (toolchain benchmark), `~/dev/agents/arc-framework/runs/typescript-toolchain-bench/benchmark.md`
+  § Cache behavior; Owner decision 2026-11-20.
+
+- _Hold rationale:_ after `cutover-flip` lands.
