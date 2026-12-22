@@ -54,7 +54,8 @@ const retained: EarlierApplicableAttempt = {
 async function discharge(attempts: readonly EarlierApplicableAttempt[], invocation?: {
   mode: "force"; sourceId: string;
 }, ordinaryGrant = false, bindCurrentOperationRef?: (operationId: string) => string,
-sources?: readonly [string, ...string[]], materialFix = false) {
+{ sources, materialFix = false, unreadable }: { sources?: readonly [string, ...string[]]; materialFix?: boolean;
+  unreadable?: string } = {}) {
   return projectHostedReservationDischarge({
     reservation: sources === undefined ? reservation : { ...reservation, sources: [...sources] },
     ...(bindCurrentOperationRef === undefined ? {} : { bindCurrentOperationRef }),
@@ -64,6 +65,7 @@ sources?: readonly [string, ...string[]], materialFix = false) {
     target: { ...handle.target, headSha: "d".repeat(40) },
     readLaneProgress: async () => ({ status: "unrecorded" }),
     readEarlierAttemptApplicability: async (sourceId) => {
+      if (sourceId === unreadable) return { status: "unavailable", detail: "Earlier review evidence is unreadable." };
       const matching = attempts.filter((attempt) => attempt.sourceId === sourceId);
       return matching.length === 0 ? { status: "not-found" } : { status: "complete", attempts: matching };
     },
@@ -163,8 +165,8 @@ describe("a settled local review under a hosted-first plan, after the head moves
   const hosted: EarlierApplicableAttempt = { ...retained, operationId: "lane-progress/hosted", attemptId: "hosted-attempt",
     logicalPass: 1, hosted: undefined };
   const read = (attempts: readonly EarlierApplicableAttempt[], options: {
-    invocation?: { mode: "force"; sourceId: string }; materialFix?: boolean } = {}) =>
-    discharge(attempts, options.invocation, false, undefined, plan, options.materialFix);
+    invocation?: { mode: "force"; sourceId: string }; materialFix?: boolean; unreadable?: string } = {}) =>
+    discharge(attempts, options.invocation, false, undefined, { ...options, sources: plan });
 
   it.each(["clean", "settled-findings"] as const)("discharges from its %s result while it still applies", async outcome => {
     await expect(read([{ ...local, outcome }])).resolves.toMatchObject({
@@ -198,8 +200,29 @@ describe("a settled local review under a hosted-first plan, after the head moves
       .resolves.toMatchObject({ discharged: false, nextSource: null, detail: expect.stringContaining("pending request") });
   });
 
-  it("keeps an earlier hosted review's open applicability question ahead of it", async () => {
-    await expect(read([local, { ...hosted, applicability: "stop", authorityState: "decision-required" }]))
+  it.each([
+    ["still applies", {}],
+    ["left its applicability open", { applicability: "stop", authorityState: "decision-required" }],
+    ["was to be replaced by a new review", { applicability: "request-review" }],
+  ] as const)("settles the plan past an earlier hosted review that %s", async (_case, earlier) => {
+    await expect(read([local, { ...hosted, ...earlier }])).resolves.toMatchObject({ discharged: true, nextSource: null });
+  });
+
+  it("settles the plan past the earlier local review it follows", async () => {
+    await expect(read([local, { ...local, operationId: "lane-progress/first", attemptId: "first-attempt", logicalPass: 1,
+      applicability: "stop", authorityState: "decision-required" }]))
+      .resolves.toMatchObject({ discharged: true, nextSource: null });
+  });
+
+  it("keeps a hosted review of the same pass ahead of it while its applicability is open", async () => {
+    await expect(read([local, { ...hosted, logicalPass: local.logicalPass, applicability: "stop",
+      authorityState: "decision-required" }]))
       .resolves.toMatchObject({ discharged: false, nextSource: null, applicabilityAuthority: "decision-required" });
+  });
+
+  it("holds the plan while another source's evidence can't be read", async () => {
+    await expect(read([local], { unreadable: "codex-pr" })).resolves.toMatchObject({
+      discharged: false, nextSource: null, detail: "Earlier review evidence is unreadable.",
+    });
   });
 });

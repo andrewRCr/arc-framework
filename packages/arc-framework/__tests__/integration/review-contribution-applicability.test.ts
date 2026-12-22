@@ -236,7 +236,11 @@ describe("review contribution applicability against Git", () => {
     await write("feature.txt", "feature\n");
     await write(copy, "# Spec\n");
     await write(otherCopy, "# Other spec\n");
+    const component = (revision: string) => run(["update-index", "--add", "--cacheinfo",
+      `160000,${revision},vendor/component`]);
+    await component(base);
     const priorHead = await commit("reviewed change");
+    await run(["config", "diff.ignoreSubmodules", "all"]);
 
     const projectAfter = async (change: () => Promise<unknown>, reviewCopyPath?: string) => {
       await run(["checkout", "--detach", priorHead]);
@@ -278,6 +282,10 @@ describe("review contribution applicability against Git", () => {
       await removeCopy();
       await write("feature.txt", "feature changed\n");
     }, copy)).resolves.toMatchObject({ state: "decision-required", paths: [copy, "feature.txt"] });
+    await expect(projectAfter(async () => {
+      await removeCopy();
+      await component(priorHead);
+    }, copy)).resolves.toMatchObject({ state: "decision-required", paths: [copy, "vendor/component"] });
   });
 
   it("validates a private member through the production Git target observer", async () => {

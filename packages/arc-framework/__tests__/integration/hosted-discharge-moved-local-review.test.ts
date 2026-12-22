@@ -1,4 +1,4 @@
-/** a hosted-first plan stays discharged by its settled local review when the head moves past the spec's review copy */
+/** a hosted-first plan stays discharged by its latest local review when the head moves past the spec's review copy */
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
@@ -9,16 +9,20 @@ import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-stat
 import { resolveWorkUnitSpecExportPath } from "../../src/lib/layout/index.js";
 import { createCandidateAttestation, type CandidateManagedRecordV1 } from "../../src/lib/work-unit/candidate-attestation.js";
 import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidate-subject.js";
-import { createReviewTarget } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
+import { createReviewRequirement, createReviewTarget } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
+import type { LocalReviewCoverageAdmission } from "../../src/scripts/review-gate/core/local-review-coverage.js";
+import { acknowledgeHostedRequest, recordHostedAwaitAttempt, recordHostedRequestAdmission }
+  from "../../src/scripts/review-gate/lane-progress.js";
 import { createHostedReservationDischargeReader } from "../../src/scripts/review-gate/policy/hosted-reservation-discharge.js";
 import { createStandardReviewReservation } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
+import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
 
 const name = "example";
 const reviewCopy = resolveWorkUnitSpecExportPath(name);
 const pull = { repository: "owner/repository", pullRequest: 42 };
 
-// a published design unit whose clean review ran locally, under a saved plan that names a hosted source first
-async function locallyReviewedUnit(reviewRisk: "routine" | "sensitive") {
+// a published design unit under a saved plan that names a hosted source ahead of the local one
+async function hostedFirstUnit(reviewRisk: "routine" | "sensitive") {
   const h = await createReviewRepositoryHarness();
   onTestFinished(h.cleanup);
   const { cwd, exec } = h.native, store = h.reference.store;
@@ -53,19 +57,46 @@ async function locallyReviewedUnit(reviewRisk: "routine" | "sensitive") {
   const publisher = new RepositoryGitCommonStatePublisher(exec, cwd);
   const ports = bindNativeReviewPorts({ store, owner, publisher, projectId: h.reference.projectId });
   const lineage = { kind: "candidate" as const, candidateId: candidate.attestation.candidateId };
-  const local = storedLocalProducer({ repositoryId: projectId, vehicle: { kind: "work-unit", identity: name }, lineage,
-    operations: ports.inFlight, publisher, reviewRisk });
-  const target = createReviewTarget({ schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "change-set",
-    repositoryId: projectId, baseRef: "main", diffBaseSha: base, diffBaseTree: await git("rev-parse", `${base}^{tree}`),
-    headSha, headTree: await git("rev-parse", `${headSha}^{tree}`) });
-  local.deriveTarget.mockImplementation(async () => target);
-  local.dependencies.readCurrentHeadSha = async () => headSha;
-  const state = await local.prepare();
-  await local.conclude(state, "clean");
-  const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = state.requirement;
+  const obligation = { obligation: "required" as const, rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version,
+    rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest, count: 1 as const,
+    ...(reviewRisk === "sensitive" ? { reasons: ["sensitive-change-set" as const], retrigger: "full-final" as const }
+      : { reasons: ["routine-code" as const], retrigger: "incremental" as const }) };
+  const targetAtHead = async () => {
+    const head = await git("rev-parse", "HEAD");
+    return createReviewTarget({ schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "change-set",
+      repositoryId: projectId, baseRef: "main", diffBaseSha: base, diffBaseTree: await git("rev-parse", `${base}^{tree}`),
+      headSha: head, headTree: await git("rev-parse", `${head}^{tree}`) });
+  };
+  const cleanLocalPass = async (pass = 1,
+    coverageAdmission: LocalReviewCoverageAdmission = { requestedCoverage: "complete" }) => {
+    const local = storedLocalProducer({ repositoryId: projectId, vehicle: { kind: "work-unit", identity: name }, lineage,
+      operations: ports.inFlight, publisher, reviewRisk });
+    const target = await targetAtHead();
+    local.deriveTarget.mockImplementation(async () => target);
+    local.dependencies.readCurrentHeadSha = async () => target.headSha;
+    local.validatePolicyAdmission.mockImplementation(async () => ({ state: "ready", pass, coverageAdmission }));
+    await local.conclude(await local.prepare(), "clean");
+  };
+  const cleanHostedPass = async () => {
+    const reviewTarget = await targetAtHead(), target = { ...pull, headSha: reviewTarget.headSha };
+    const requirement = createReviewRequirement({ target: reviewTarget, projection: obligation,
+      acceptableSources: [{ sourceKind: "hosted", qualifier: "codex-pr" }], initialAdmission: "automatic" });
+    if (requirement === null) throw new Error("Expected a review requirement");
+    const admitted = await recordHostedRequestAdmission(ports.inFlight, { repositoryId: projectId, lineage,
+      request: { schemaVersion: 1, target, provider: "codex-pr", coverage: "complete" }, reviewTarget, requirement,
+      actorIdentity: "test-reviewer", authorizeCapacity: async () => undefined, now: "2026-10-30T15:01:00.000Z" });
+    if (admitted.state !== "admitted") throw new Error(JSON.stringify(admitted));
+    const handle = { schemaVersion: 1 as const, provider: "codex-pr" as const, requestedCoverage: "complete" as const,
+      effectiveCoverage: "complete" as const, target, admission: admitted.admission,
+      artifact: { kind: "issue-comment" as const, id: "request-1", url: "https://example.test/request-1",
+        createdAt: "2026-10-30T15:01:00.000Z" } };
+    await acknowledgeHostedRequest(ports.inFlight, { admission: admitted.admission, handle, now: handle.artifact.createdAt });
+    await recordHostedAwaitAttempt(ports.inFlight, { repositoryId: projectId, now: "2026-10-30T15:02:00.000Z",
+      result: { schemaVersion: 1, mode: "review-hosted-await", handle, state: "clean", nextAction: "complete",
+        reviewUrl: "https://example.test/clean-1" } });
+  };
   const reservation = createStandardReviewReservation({ candidateId: lineage.candidateId, sourceId: "codex-pr",
-    sources: ["codex-pr", "delegated-agent"], repository: pull.repository, headSha,
-    obligation: { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } });
+    sources: ["codex-pr", "delegated-agent"], repository: pull.repository, headSha, obligation });
   const reader = createHostedReservationDischargeReader({ ...h.native, workItem: owner,
     host: { readRequest: async (repository, binding) => ({ status: "observed", request: { repository, binding,
       headRepository: repository, headRef: branch, headSha: await git("rev-parse", "HEAD"), baseRef: "main",
@@ -73,13 +104,14 @@ async function locallyReviewedUnit(reviewRisk: "routine" | "sensitive") {
   const discharge = async (record = candidate) => reader({ reservation, approvedHead: await git("rev-parse", "HEAD"),
     baseRevision: await git("merge-base", "HEAD", "main"), changeRequest: pull, candidate: record });
   const removeReviewCopy = async () => { await git("rm", "-q", reviewCopy); await git("commit", "-m", "Remove the review copy"); };
-  return { branch, candidate, commit, discharge, git, removeReviewCopy };
+  return { branch, candidate, cleanHostedPass, cleanLocalPass, commit, discharge, git, removeReviewCopy };
 }
 
 it.each(["sensitive", "routine"] as const)(
   "keeps a %s change's plan discharged after the review copy is removed and base moves, until reviewed content changes",
   async reviewRisk => {
-    const { branch, commit, discharge, git, removeReviewCopy } = await locallyReviewedUnit(reviewRisk);
+    const { branch, cleanLocalPass, commit, discharge, git, removeReviewCopy } = await hostedFirstUnit(reviewRisk);
+    await cleanLocalPass();
     expect(await discharge()).toMatchObject({ discharged: true, nextSource: null });
 
     await removeReviewCopy();
@@ -99,7 +131,8 @@ it.each(["sensitive", "routine"] as const)(
   }, 40_000);
 
 it("keeps a change already accepted as covered accepted after the review copy is removed", async () => {
-  const { candidate, commit, discharge, removeReviewCopy } = await locallyReviewedUnit("sensitive");
+  const { candidate, cleanLocalPass, commit, discharge, removeReviewCopy } = await hostedFirstUnit("sensitive");
+  await cleanLocalPass();
   await commit("example.ts", "export const value = 2;\n");
   const { applicability } = await discharge();
   if (applicability?.state !== "decision-required") throw new Error("Expected the changed file to need a decision");
@@ -115,4 +148,34 @@ it("keeps a change already accepted as covered accepted after the review copy is
   expect(await discharge(accepted)).toMatchObject({ discharged: true, nextSource: null });
   await commit("other.ts", "export const other = 1;\n");
   expect(await discharge(accepted)).toMatchObject({ discharged: false, applicabilityAuthority: "decision-required" });
+}, 40_000);
+
+it("keeps the plan discharged by a local review that followed a hosted one after the review copy is removed", async () => {
+  const { cleanHostedPass, cleanLocalPass, commit, discharge, removeReviewCopy } = await hostedFirstUnit("sensitive");
+  await cleanHostedPass();
+  await cleanLocalPass(2);
+  expect(await discharge()).toMatchObject({ discharged: true, nextSource: null });
+
+  await removeReviewCopy();
+  expect(await discharge()).toMatchObject({ discharged: true, nextSource: null });
+  await commit("example.ts", "export const value = 2;\n");
+  expect(await discharge()).toMatchObject({ discharged: false, applicabilityAuthority: "decision-required",
+    applicability: { selector: { sourceId: "delegated-agent" } } });
+}, 40_000);
+
+it("keeps the plan discharged by a checked follow-up commit after the review copy is removed", async () => {
+  const { cleanLocalPass, commit, discharge, removeReviewCopy } = await hostedFirstUnit("routine");
+  await cleanLocalPass();
+  await commit("example.ts", "export const value = 2;\n");
+  const { correctionScope, ...offered } = await discharge();
+  expect(offered).toMatchObject({ discharged: false, nextSource: "delegated-agent", requestCoverage: "incremental" });
+  if (correctionScope === undefined) throw new Error("Expected the follow-up commit's check to be scoped");
+  await cleanLocalPass(2, { requestedCoverage: "incremental", correctionScope });
+  expect(await discharge()).toMatchObject({ discharged: true, nextSource: null });
+
+  await removeReviewCopy();
+  expect(await discharge()).toMatchObject({ discharged: true, nextSource: null });
+  await commit("example.ts", "export const value = 3;\n");
+  expect(await discharge()).toMatchObject({ discharged: false, nextSource: "delegated-agent",
+    requestCoverage: "incremental" });
 }, 40_000);

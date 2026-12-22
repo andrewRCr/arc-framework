@@ -116,8 +116,10 @@ export async function proveGitDeliveryContribution(input: DeliveryContributionEn
     if (reappliedTree === input.after.member.tree) {
       return { status: "accepted", proof: "mechanical-reapply" };
     }
+    // a personal setting or a `.gitmodules` entry could otherwise drop a moved submodule from the paths
     const difference = await input.exec([
-      "diff", "--name-only", "-z", "--no-renames", reappliedTree, input.after.member.tree,
+      "diff", "--name-only", "-z", "--no-renames", "--ignore-submodules=none",
+      reappliedTree, input.after.member.tree,
     ], { objectAccess: "local-only" });
     const paths = pathList(difference.stdout);
     return paths === null || paths.length === 0
