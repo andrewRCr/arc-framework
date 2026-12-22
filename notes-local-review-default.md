@@ -24,6 +24,7 @@
     - [Inbound entries settled during design](#inbound-entries-settled-during-design)
 - [Verification](#verification)
     - [The verification walk (2026-12-21)](#the-verification-walk-2026-12-21)
+    - [Independent criteria pass (2026-12-21)](#independent-criteria-pass-2026-12-21)
 
 ## Design review
 
@@ -732,5 +733,36 @@ public commands were used, and a host stand-in answered every pull-request looku
   frontline lane's removal, and the script went on to commit the fix unapproved. The walk above is a fresh project.
 - **Refused once, then followed.** After the fix, pre-publication refused without a `--lanes` judgment and printed the
   command to run; that command worked.
+
+### Independent criteria pass (2026-12-21)
+
+One pass of the two the unit's `Class` allows (the Owner, 6:57 pm CT), over the thirteen criteria at `a4ecd974ee`:
+headless Codex `gpt-6.3-astra` on a disposable clone, given the spec, the criteria without marks, the change and the
+walk's record. It was given neither the author walk nor these notes, and it named no author-side file. Its report says
+the other in-scope criteria held, with 12 and 13 waiting on the gate and CI.
+
+| Finding                                                                 | Grade | Action | Account                          |
+| ----------------------------------------------------------------------- | ----- | ------ | -------------------------------- |
+| With review off, an earlier head's override still blocks Errand status  | major | fix    | `3bf730421f`, with its test      |
+| `review.standard_sources: ""` reads as off to prepare and not to status | minor | reject | an invalid value; `arc config`   |
+|                                                                         |       |        | `validate` reports it as such    |
+
+- **Approved** (the Owner, 7:26 pm CT, "yes"): both actions, and stopping after this pass.
+- **The gap.** Criterion 6 in the spec says that where the policy runs first, a mismatched override settles. The task
+  list's shorter criterion leaves that case out, so the build did not cover it and the author walk marked it met. The
+  test fails without the fix. The design is unchanged, so no amendment is recorded.
+- **The second finding** repeats one declined in the spec review's first pass.
+
+### Windows and macOS (2026-12-21)
+
+Hosted run `50933529788` ran Phases 1 to 5's files at `2afd699cfc`: 218 failing cases on Windows and 2 on macOS.
+
+- **This unit's: one.** "keeps pre-publication closed through approval of a findings response until the response is
+  performed" passed its 30-second limit on hosted Windows. On a slower Windows machine "readies the reverified
+  Candidate without a reservation after cancelling the pending pass" did too. Both have 60 seconds since `0506742325`.
+- **The rest fail on `main` too,** each in at least two of its nightly runs `50469876954`, `50606616566` and
+  `50769072205`. The verdict script left them unattributed because error texts differ by random names, by this unit's
+  clearer lookup refusal, or by a timeout on `main` where the case here reached its assertion.
+- The two macOS cases, in `candidate-lineage-settlement.e2e.test.ts`, passed in about 12 seconds each on a native Mac.
 
 ---
