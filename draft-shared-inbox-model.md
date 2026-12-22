@@ -127,42 +127,6 @@ The store cutover and later units delivered much of the July design and removed 
 - **A short list.** On request, an agent proposes five to ten candidates, each with its reason, including clusters one
   Errand could clear. The person picks, and the picks join the queue.
 
-### Running what was chosen
-
-- **Named lists in the queue, settled.** A queue member may carry a list name the person chooses, such as `judgment`
-  or `routine`; without one the queue works as it does today. `arc errand next` takes a list name and offers the first
-  member of that list that can start, skipping one already started, as `selectQueueExecutionOffer` does, or still
-  waiting on something named. This serves both sorting by kind of work and running several sessions at once. A label
-  on the entry would serve only the first, since two sessions can do the same kind of work. ARC records the name and
-  never chooses a model. Today `QueueReferenceSchema` holds only an inbox and an ID, so each session's order lives in
-  files outside ARC.
-- **One Errand, several entries.** `arc errand link` refuses a second capture today (`inbox-link-conflict`), so
-  entries folded into one Errand stay in the inbox after it lands. Linking takes further entries: closing the Errand
-  removes them all, and abandoning it returns them all.
-- **A blocked queue says so.** When no queued entry can start, `arc errand next` reports `empty`. It names each
-  blocked entry with its reason instead, and names those it passed over when a later one can start.
-
-### Two machines can start one entry
-
-The store's check for concurrent writes sees one machine, so two machines that start the same entry before either syncs
-both succeed. Nothing is lost, but the work is duplicated. Status therefore reports two open Errands started from one entry,
-as it reports name clashes today (`renderLifecycleClashWarnings`), and the later start yields unless the two people agree
-otherwise, as the storage contract intended.
-
-### A stalled Errand can change hands
-
-Settled. Starting is the only claim, so a person who starts an Errand and goes away holds its entry. `arc handover` serves
-design units only, and an Errand can neither be handed over nor opened to takers. `spec-storage-contract.md` left who may
-take one, and when, to this design.
-
-- An Errand's owner can hand it over, on the terms design units have.
-- After 14 days without activity, matching `pause.review_after_days`, a teammate may take the Errand or send its entry
-  back to the project inbox. The period is a setting. This is the one exception to the rule that only an owner writes
-  their Errand.
-- ARC tells the previous owner at their next session.
-- Work never pushed cannot be recovered by anyone else, and ARC says so before the takeover.
-- Activity is the later of the branch's last commit and the Errand record's last change.
-
 ### Labels
 
 Settled 2026-12-22, from reading all 214 titles in the measured inbox: both labels are stored on the entry and set at
