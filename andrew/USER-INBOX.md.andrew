@@ -696,30 +696,6 @@
 - _Captured during:_ `cutover-decompose-removal` task generation, the task-list review's third pass (Owner-approved,
   2026-12-07).
 
-### `[ ]` **Give a corrupt migration copy report or journal a recovery route**
-- _Hold:_ `true`
-- _Created:_ `2026-12-15`
-- _Id:_ `f68cfc04`
-- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
-  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
-
-- _Observation:_ A store move's retained copy report (`refs/arc/tmp/migrate/copied/report`) and pending copy journal
-  (`refs/arc/tmp/migrate/pending-copy/record`) refuse as `move-report-malformed` when they do not parse, and both
-  remedies send the operator to the build that wrote them. That fits a record in an earlier build's shape, but a
-  record whose bytes are corrupt cannot be read by any build, so the move has no way to resume. Before
-  cutover-tracked-state-removal both readers threw untyped on corrupt bytes; that change made the stop typed and kept
-  the evidence, without a route.
-
-- _Approach:_ Tell corrupt bytes (not a blob, not UTF-8, not JSON) apart from an earlier build's shape, and decide
-  what evidence resumes the move after corruption while keeping the journal and its retained tips, then give that
-  route in the refusal.
-
-- _Files:_ `packages/arc-framework/src/lib/store/ref/migrate-copy-journal.ts`,
-  `packages/arc-framework/src/lib/store/ref/migrate-cleanup-report.ts`
-
-- _Captured during:_ cutover-tracked-state-removal integration, the second fix check's deferred finding
-  `fc2-pending-journal-recovery`.
-
 ### `[ ]` **Keep the self-hosting manifest's pristine hashes current, and check them**
 - _Hold:_ `true`
 - _Created:_ `2026-12-15`
