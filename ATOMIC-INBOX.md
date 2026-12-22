@@ -3545,7 +3545,19 @@
 
 - _Created:_ `2026-12-22`
 - _Id:_ `1d2bfa91`
+- _Kind:_ Fix
+- _Area:_ Design-unit lifecycle
 
-- _Observation:_ `arc abandon <slug>` removes a design unit's records, its inbound list among them, but the impact plan `handleStoreAbandon` prints names only the primary, the checkout and the refs, plus any integrating unit that depends on it. A unit abandoned with entries waiting in its inbound list loses them without a line saying so, and they stay readable only in the unit's store history. Before a retirement by hand the list has to be checked separately with `arc inbox <slug>`. The plan also passes `dependentsOf` only the integrating units, so a planned unit whose `Depends On` names the abandoned one is not named either.
-- _Approach:_ read the unit's inbound list when composing the plan and print the count and each entry's title, and name every dependent, whatever its state. Test a unit with waiting entries, one with none, and one a planned unit depends on.
-- _Captured during:_ `autonomy-levels` draft-design, before abandoning two stubs whose inbound lists had to be checked by hand.
+- _Observation:_ `arc abandon <slug>` removes a design unit's records, its inbound list among them, but the impact plan
+  `handleStoreAbandon` prints names only the primary, the checkout and the refs, plus any integrating unit that depends
+  on it. A unit abandoned with entries waiting in its inbound list loses them without a line saying so, and they stay
+  readable only in the unit's store history. Before a retirement by hand the list has to be checked separately with `arc
+  inbox <slug>`. The plan also passes `dependentsOf` only the integrating units, so a planned unit whose `Depends On`
+  names the abandoned one is not named either.
+
+- _Approach:_ read the unit's inbound list when composing the plan and print the count and each entry's title, and name
+  every dependent, whatever its state. Test a unit with waiting entries, one with none, and one a planned unit depends
+  on.
+
+- _Captured during:_ `autonomy-levels` draft-design, before abandoning two stubs whose inbound lists had to be checked
+  by hand.
