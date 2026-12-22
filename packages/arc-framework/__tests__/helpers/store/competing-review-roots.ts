@@ -1,5 +1,5 @@
 /** Producer-generated independent approvals retained by a real two-clone merge. */
-import { refSyncFixture } from "./ref-sync.js";
+import { refSyncFixture, type RefSyncFixture } from "./ref-sync.js";
 import { bindNativeReviewPorts } from "./native-review-ports.js";
 import { success } from "./suite-tools.js";
 import { makeGitExec } from "../integration.js";
@@ -7,6 +7,7 @@ import { localOutcome, frontlineOutcome, hostedOutcome } from "../../fixtures/re
 import { reviewEvidenceFixture } from "../../fixtures/review-evidence.js";
 import { createHostedHandleFixture } from "../../fixtures/hosted-review.js";
 import { RecordReferenceSchema, type Store } from "../../../src/lib/store/index.js";
+import type { OwnerIdentity } from "../../../src/lib/store/identity.js";
 import { createProjectIdentityReader } from "../../../src/lib/store/project-identity.js";
 import { frontlineCleanOutcome } from "../../fixtures/stored-frontline/outcomes-and-decisions.js";
 import { SlugSchema } from "../../../src/lib/kernel/index.js";
@@ -19,7 +20,8 @@ import { publishNativeReviewApproval } from "../../../src/scripts/review-gate/ru
 
 /** Seed one producer before each clone independently approves a different response. */
 export async function competingReviewRoots(layout: "default" | "separate", source: "local" | "frontline" | "hosted" = "local",
-  vehicle: "unit" | "Errand" = "unit") {
+  vehicle: "unit" | "Errand" = "unit",
+  beforeMerge?: (checkout: RefSyncFixture["b"], owner: OwnerIdentity, repositoryId: string) => Promise<void>) {
   const f = await refSyncFixture(layout);
   const historical = ReviewOutcomeSchema.parse(JSON.parse(frontlineCleanOutcome.bytes));
   const projectId = historical.target.repositoryId;
@@ -62,6 +64,7 @@ export async function competingReviewRoots(layout: "default" | "separate", sourc
   };
   const fix = await approve(a, "fix");
   const defer = await approve(b, "defer");
+  await beforeMerge?.(f.b, owner, projectId);
   success(await f.a.store.push());
   const merged = success(await f.b.store.pull());
   return { ...f, owner, outcome, fix, defer, merged, seedState, nativeA: a, nativeB: b, errand };

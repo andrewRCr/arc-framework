@@ -1,16 +1,8 @@
 /** Review authority retains one manifest while live selectors change between dependent reads. */
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { createUserIOContext } from "../../src/lib/io-context.js";
 import { publishCandidateWithReviewBoundary } from "../../src/handlers/lifecycle-delivery-review.js";
-import { collectCandidateSubjectTarget } from "../helpers/candidate-subject.js";
-import { createCandidateAttestation } from "../../src/lib/work-unit/candidate-attestation.js";
-import { writeCandidateRecord } from "../../src/lib/store/kinds/review/candidate/access.js";
-import { writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
-import { readLifecycleMetaFields, recordPut } from "../../src/lib/store/lifecycle-write.js";
-import { boundaryV2Fixture } from "../fixtures/review-boundary.js";
-import { IntegrationBoundaryLocusV2Schema } from "../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
+import { readLifecycleMetaFields } from "../../src/lib/store/lifecycle-write.js";
 import { StoredReviewResultReader } from "../../src/scripts/review-gate/hosts/local/stored-result-reader.js";
 import { bindNativeReviewOperationReference } from "../../src/scripts/review-gate/core/review-operation-reference.js";
 import { reviewEvidenceFixture } from "../fixtures/review-evidence.js";
@@ -36,6 +28,10 @@ import { laneSubjectOwner } from "../../src/scripts/review-gate/core/lane-admiss
 import { localOutcome } from "../fixtures/review-outcome.js";
 import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
 import { publishNativeReviewPerformance } from "../../src/scripts/review-gate/runtime/native-review-performance.js";
+import { ReviewCommandReads } from "../../src/scripts/review-gate/runtime/command-reads.js";
+import { verificationTaskList } from "../fixtures/verification-task.js";
+import { runHandlerAt } from "../helpers/handler.js";
+import { seedReadySingletonPublication } from "../helpers/store/publication-fixture.js";
 
 type Reader = "composed-key" | "composed-list" | "native-key" | "native-list";
 const cases = (["default", "separate"] as const).flatMap(layout =>
@@ -130,49 +126,30 @@ it("refuses response and disposition reads while publication readiness binds the
 }, 120_000);
 
 it("refuses publication when its readiness read meets competing frontline roots", async () => {
-  const { b, owner, outcome } = await competingReviewRoots("default", "frontline");
-  const cwd = b.root, workUnit = owner.name, branch = "feat/example";
-  const repository = outcome.target.repositoryId;
-  await b.git(["switch", "-c", branch]);
-  await writeFile(join(cwd, "example.ts"), "export const example = true;\n");
-  await b.git(["add", "example.ts"]);
-  await b.git(["commit", "-m", "Implement example"]);
+  const { b, owner } = await competingReviewRoots("default", "frontline", "unit", async (checkout, owner, repository) => {
+    const live = success(await checkout.store.read({ reference: recordReferences["work-item/meta"](owner) }));
+    success(await checkout.store.write({ action: "put", reference: recordReferences["work-item/task-list"](owner),
+      expected: null, content: verificationTaskList("x"), provenance: { verb: "fixture", lifecycleAction: "create" } }));
+    await seedReadySingletonPublication({ ...checkout, cwd: checkout.root, live, name: owner.name, repository });
+  });
+  const cwd = b.root, workUnit = owner.name;
   const reference = recordReferences["work-item/meta"](owner);
-  const meta = success(await b.store.read({ reference }));
-  success(await b.store.write({ ...recordPut(meta, { links: { branches: [
-    { repository, ref: branch, linkedAs: "adopted", excluded: [] },
-  ] } }), provenance: { verb: "fixture", lifecycleAction: "link" } }));
   const primary = success(await b.store.read({ reference }));
   expect(success(readLifecycleMetaFields(primary)).state).toBe("Active");
 
-  const target = await collectCandidateSubjectTarget({ cwd, name: workUnit, baseBranch: "main", exec: b.exec });
-  const attestation = createCandidateAttestation({ workUnit, subject: target.subject, baseRevision: target.revision,
-    attestedBy: "test-user", attestedAt: "2026-11-03T10:00:00Z", verificationEvidenceRef: "verified" });
-  await writeCandidateRecord(cwd, workUnit, { schemaVersion: 1, semanticsVersion: "candidate-attestation/v1",
-    attestation, subject: target.subject, transitions: [], lineageAttestations: [] }, null, { store: b.store, owner });
-  const boundary = IntegrationBoundaryLocusV2Schema.parse({ ...boundaryV2Fixture("candidate-publish-ready"),
-    workUnit, candidateId: attestation.candidateId, candidateSubjectDigest: target.subject.subjectDigest, reservation: null });
-  await writeSubmissionBoundary(cwd, boundary, null, { store: b.store, owner });
   const boundaryRef = recordReferences["review/integration-boundary"](owner);
   const stored = success(await b.store.read({ reference: boundaryRef }));
   const before = success(await b.store.version());
 
-  const io = createUserIOContext();
-  io.exec = b.exec;
-  const output: string[] = [];
-  const exitCode = process.exitCode;
-  const write = vi.spyOn(process.stdout, "write").mockImplementation(chunk => { output.push(String(chunk)); return true; });
-  try {
-    await publishCandidateWithReviewBoundary({ cwd, identity: "test-user", io, store: b.store }, workUnit, { json: true },
-      primary, reference);
-    const error = new FrontlineReviewWorkError("unit");
-    expect(JSON.parse(output.join(""))).toMatchObject({ status: "rejected", reason: error.message,
-      remedy: { invariant: error.message, text: error.remedy.text, argv: ["arc", "publish", workUnit] } });
-    expect(process.exitCode).toBe(1);
-  } finally {
-    write.mockRestore();
-    process.exitCode = exitCode;
-  }
+  const command = new ReviewCommandReads(b.exec);
+  const reads = command.forCheckout(cwd, { store: b.store });
+  const result = await runHandlerAt(cwd, () => command.run(() => publishCandidateWithReviewBoundary({
+    cwd, identity: "test-user", io: { ...createUserIOContext(), exec: reads.exec }, store: reads.store, reads,
+  }, workUnit, { json: true }, primary, reference)));
+  const error = new FrontlineReviewWorkError("unit");
+  expect(JSON.parse(result.stdout), result.stderr).toMatchObject({ status: "rejected", reason: error.message,
+    remedy: { invariant: error.message, text: error.remedy.text, argv: ["arc", "publish", workUnit] } });
+  expect(result.exitCode).toBe(1);
   expect(success(await b.store.version())).toBe(before);
   expect(success(await b.store.read({ reference })).content).toBe(primary.content);
   expect(success(await b.store.read({ reference: boundaryRef })).content).toBe(stored.content);

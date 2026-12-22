@@ -2,6 +2,8 @@
  * Active status reads an Integrating work unit's work branch from its links, refusing an unusable link set by type, and
  * finds a bound checkout's work unit by its scanned owner or its checkout's layout.
  */
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createActiveReviewAccess } from "../../../../src/lib/store/active-review-access.js";
 import { beginProjectionCommand, projectionProcessState, recordEngineStoreCapability }
@@ -15,6 +17,7 @@ import { scriptGitExec } from "../../../helpers/git-exec-fake.js";
 import { createLifecycleHarness } from "../../../helpers/store/lifecycle-harness.js";
 import { RepositoryDeliveryMemberLookup } from "../../../../src/scripts/review-gate/hosts/local/delivery-member-lookup.js";
 
+const fixtureRoot = resolve(tmpdir(), "arc-active-review-access");
 const link = { repository: "project", ref: "feat/example", linkedAs: "created" as const, excluded: [] };
 const candidate: MetaFileCandidate = { path: ".arc/active/meta-example.md", filename: "meta-example.md", branch: null,
   state: "Integrating", nextTask: null, taskList: null, nextAction: null, currentWorkflow: "integrate-work-unit" };
@@ -41,7 +44,7 @@ it.each([
       return broken && input.reference.kind === "work-item/meta" && result.status === "ok"
         ? { ...result, result: { ...result.result, links: { ...result.result.links, branches: [...branches] } } as StoreRecord } : result;
     };
-    const access = createActiveReviewAccess({ cwd: "/unavailable", exec: scriptGitExec([]).exec, store,
+    const access = createActiveReviewAccess({ cwd: join(fixtureRoot, "unavailable"), exec: scriptGitExec([]).exec, store,
       projectId: async () => "project" });
     const refused = access.readSubject(candidate);
     await expect(refused).rejects.toBeInstanceOf(ReviewOwnerSelectionError);
@@ -53,7 +56,7 @@ it.each([
 
 describe("a meta held in its bound checkout's nested folder", () => {
   const nested: MetaFileCandidate = { ...candidate, path: ".arc/active/current/meta-example.md" };
-  const cwd = "/bound";
+  const cwd = join(fixtureRoot, "bound");
   const seeded = async () => {
     noPrivateDeliveryPlan();
     const h = createLifecycleHarness();

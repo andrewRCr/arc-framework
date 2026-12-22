@@ -14,6 +14,7 @@ import { readActiveMetaCandidates } from "../../src/lib/active/meta-reader.js";
 import { createActiveReviewAccess } from "../../src/lib/store/active-review-access.js";
 import { canonicalize } from "../../src/lib/kernel/canonical/canonical-json.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { seedPrivateDeliveryPlan } from "../helpers/store/private-delivery-plan.js";
 import { candidateFixture } from "../helpers/store/tracked-write-fixture.js";
 import { resolveStoreViewTarget } from "../../src/handlers/view-store.js";
 import { readStoredLifecycleSummary } from "../../src/scripts/integration/lifecycle-record.js";
@@ -61,6 +62,7 @@ describe("checkout-owned lifecycle paths", () => {
     const { meta } = await seedWorkUnit(f.root, "example", { identity: "test-user", meta: fields, bind: cwd,
       taskList: "# Tasks\n\n- [x] Verification complete\n",
       records: [{ kind: "review/candidate", content: canonicalize(record) }] });
+    await seedPrivateDeliveryPlan(f.root, f.ports.exec, "example");
     const candidate = { ...fields, path: ".arc/active/current/meta-example.md", filename: "meta-example.md",
       branch: null, nextTask: null, nextAction: null };
     const access = createActiveReviewAccess({ cwd, store: f.store, exec: f.ports.exec });
