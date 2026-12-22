@@ -349,31 +349,6 @@
 
 - _Captured during:_ `machine-check-runner` verification author check, 2026-10-27; deferred at disposition approval.
 
-### `[ ]` **Anchor in-repo history's rename lookup to the meta file name**
-
-- _Hold:_ `true`
-- _Created:_ `2026-10-30`
-- _Id:_ `b15cb822`
-- _Hold rationale:_ run only if a work unit whose slug starts with `meta-` is renamed before in-repo history is
-  deleted; remove it unrun when the cutover deletes in-repo history or `meta-mutation-staging` retires, whichever
-  comes first. Held at the 2026-10-31 triage.
-
-- _Observation:_ `previousReference` (`lib/store/in-repo/history.ts:80`) reads a renamed work unit's previous name
-  with `/(?:^|\/)meta-(.+)\.md$/u`, whose capture spans `/`. Renaming a work unit whose slug starts with `meta-` while
-  it sits in a backlog folder gives the previous path `.arc/backlog/provisional/meta-foo/meta-meta-foo.md`, which parses
-  to `foo/meta-meta-foo`; `selectMeta` then finds nothing, so history stops at the rename instead of following it. The
-  decompose matchers had the same defect (`591a79798`). `commands/status/run.ts:632` shares the pattern but reads only
-  flat `.arc/active/` paths.
-
-- _Approach:_ `/(?:^|\/)meta-([^/]+)\.md$/u`, with a store integration test in which history follows a rename out of a
-  `meta-`-prefixed backlog folder.
-
-- _Scope:_ the only exposed work unit is `meta-mutation-staging`, which its register row retires, and the cutover's
-  deletion pass removes in-repo history. Run it only if a `meta-`-prefixed work unit is renamed before then; remove it
-  unrun when in-repo history is deleted or `meta-mutation-staging` retires, whichever comes first.
-
-- _Captured during:_ Errand `decompose-meta-path-anchor`, 2026-10-30.
-
 ### `[ ]` **Move markdownlint-cli2 to a release that carries markdown-it 15.0.3**
 
 - _Hold:_ `true`
