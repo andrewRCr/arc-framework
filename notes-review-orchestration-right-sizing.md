@@ -2481,6 +2481,10 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   about 5.5 times their Linux time. Three more files failed that also fail on `main`'s nightly. "reroutes changed
   reviewable content…" passed. The rest is repacked by nightly durations into four runs of about 89 minutes of file time
   each, with the two files whose limits changed run again.
+- **Tonight's first two runs tested one file each (`50930087932`, `50935553271`).** The batch files listed one path per
+  line, and the targeted job reads only the first line, while the planner counts every word, so its "65 files" hid it.
+  Earlier batches were space-separated. The one file, `errand.e2e`, failed two cases on Windows with the text of
+  `main`'s nightly (a real `gh` call without a token). The four runs were started again with the paths on one line.
 - **Windows and macOS runs start after 5 pm CT until Wednesday night, 2026-12-23** (the Owner, 2026-12-21, 2:00 pm CT, to
   project-manager.ARC: "yes, I agree with your proposal here overall"). It covers a phase's selection; a run of one or
   two files is fine at any time. The four that remain start this evening, after
@@ -2553,6 +2557,15 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   project-manager.ARC: "ok, agreed - yeah, whatever makes this the most clear / accurate". (2) The new archive order of
   #1571 ("ship a design unit only once its merge is confirmed"), once it merges. The exact rows go to the Owner before
   anything is written.
+- **The promotion's review side as built (2026-12-21).** Which vehicle a UID is now is read from its primary record (a
+  removed primary: its newest retained role), and one selection (`live-vehicle.ts`) governs launches, pass claims and
+  numbering, decisions, starting points, closure, status and publication readiness; exact replay, result recovery and
+  cleanup keep reading the original binding, so a late result for an Errand's look is recorded on it and changes nothing
+  for the unit. Promotion stops before its role write on approved code fixes not yet made, listing each (ID, title,
+  location, producer), and takes `--keep-fixes` and `--withdraw-fixes` as JSON arrays of finding IDs, since an ID can
+  hold punctuation; the stop prints the exact retry. The result carries `keptFixes` and `withdrawnFixes`, read on a
+  resumed promotion from the role write's Next Action. An Errand has no approved criteria fix to list: the store admits
+  a launched criteria read only on a design unit.
 - **Tasks 5.3.b and 5.3.a as built (2026-12-21).** `arc check --json` gains `request` (`form`, `dryRun`, `scoped`), so a
   fix's evidence can show it came from an automatic request. `arc review local prepare` for a performed fix returns
   `ready` on the first request where it used to ask for coverage, with `payload.reviewerPayload.correctionScope
