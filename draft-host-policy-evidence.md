@@ -6,12 +6,13 @@
 
 ## Planning Continuity
 
-- **Readiness:** rough. The problems are re-grounded at source; no design decision is settled yet.
-- **Resolved:** the unit stays whole, and its changes to the merge commands build after
-  `review-orchestration-right-sizing` lands.
-- **Open:** how a merge approval carries to a new head (first), then the policy read's shape, what the native merge
-  state adds, which provider a required check must come from, and the commit-scan limit.
-- **Next:** settle approval carry, since it changes an invariant and shapes what an approval is bound to.
+- **Readiness:** maturing. The direction is set for every problem; one choice is open, and one waits on right-sizing.
+- **Resolved:** the unit stays whole and builds after `review-orchestration-right-sizing` lands in the merge commands. A
+  merge approval carries through clean base merges by default, on hosts that require a current base too, for at most
+  three rounds. One host read serves each observation. The reconcile gate on base history goes.
+- **Open:** whether an unexplained `BLOCKED` stops before the ask. The way out for a pull request whose checks will
+  never run waits on right-sizing's answer.
+- **Next:** settle the open choice, then the inbound dispositions, the ADR and the readiness check.
 - **Evidence:** `notes-host-policy-evidence.md` holds the probes and the source readings behind this draft.
 
 ## Problem / Motivation
@@ -51,40 +52,75 @@ Read at `main` `a072d7b51f` and at right-sizing's branch `34976d2f24`.
 
 ## Direction
 
-### One policy read for each command
+### One read of the host's facts for each observation
 
-`readGhRequiredStatusPolicy` already reads a branch's classic protection and its rulesets. It is the read to extend,
-rather than adding a second one for merge methods: one read yields the required checks with their providers, strict
-currency, and the methods the branch allows. A command makes that read once and hands it to each decision.
+A merge decision takes its host facts from one GitHub GraphQL query instead of the separate REST reads made today: the
+pull request's head and base, its native merge state, the test merge's parents, the branch's rules with their
+parameters, the merge methods the repository allows, and each check with its provider and whether it is required. One
+query costs one rate-limit point, needs no administrator access, and describes one moment, so the facts cannot disagree
+with each other about the head.
 
-Two facts shape it:
+- It replaces the reads in `createGhMergeMethodPolicyPort`, `readGhRequiredStatusPolicy` and
+  `createGhChangeRequestMergeObservationPort`, and the required-check rows. Each decision keeps its own port and takes
+  its part of the result.
+- Right-sizing's read of a pull request's own workflow runs stays, since it answers a different question: whether a run
+  belongs to this head and is the latest attempt.
+- A rule type ARC does not know is kept by name, never dropped, so a refusal can say which rules ARC did not evaluate.
 
-- The ruleset endpoint reports `required_linear_history`, `pull_request` with its `allowed_merge_methods`, and
-  `merge_queue` with its method. Classic linear history is not in the branch summary ARC reads today; GitHub's GraphQL
-  `RefUpdateRule` carries it, with no administrator access needed according to its description. That still needs a probe
-  on a repository with classic protection.
-- Several rule types hold a merge on a result ARC does not model: `workflows`, `code_scanning`, `code_quality`,
-  `code_coverage`, `required_deployments` and `license_compliance_scanning`.
+### The merge method follows the branch
 
-### What the native merge state adds
+A method is allowed only when the repository, every `pull_request` rule's `allowed_merge_methods` and linear history all
+allow it. Linear history comes from the rulesets and from `refUpdateRule` for classic protection, and it rules out a
+merge commit. A merge queue is reported as a rule ARC does not drive, and stops before the ask.
 
-ARC cannot model every rule a host may add. `mergeStateStatus` reports `BLOCKED` without saying why, so it can serve as
-the backstop: the rules ARC reads explain a refusal, and the native state catches the ones it does not read, before a
-person is asked to approve. Open: it is computed lazily, like `mergeable`, so `UNKNOWN` needs the same bounded wait.
+### What the native merge state decides
 
-### Approval binds what it depends on
+| State                            | Meaning here                                                           |
+| -------------------------------- | ---------------------------------------------------------------------- |
+| `BEHIND`                         | the host requires a current base, so ARC reconciles                    |
+| `DIRTY`                          | the host sees a conflict; local Git decides whether that is still true |
+| `UNKNOWN`                        | not computed yet, so ARC waits within the existing bound               |
+| `BLOCKED`                        | a rule holds the merge; see below                                      |
+| `UNSTABLE`, `HAS_HOOKS`, `CLEAN` | no obstacle                                                            |
+
+`BEHIND` also closes a gap nobody had reported. ARC learns that classic protection requires a current base from a
+`strict` field that GitHub omits for a reader without administrator access, and `classicStrictCurrentness` reads the
+missing field as not required.
+
+`BLOCKED` is expected while a check or review ARC knows about is outstanding, and that cause is the one reported. When
+everything ARC reads is satisfied and the state is still `BLOCKED` after a second read, a rule ARC does not read is
+holding the merge. **Open:** whether ARC then stops before asking for approval (leaning), or asks and says so.
+
+### Which provider a required check must come from
+
+A required check that names an integration is met only by a check run from that app. A check from another provider with
+the same name does not count, and the result says so. A legacy commit status carries no app identity, so ARC takes it by
+name and leaves the final word to the native merge state.
+
+### An approval binds what it depends on
 
 - The binding holds the selected method and the rules that govern it. A change to a method nobody chose leaves the
   approval standing.
 - A required check that fails stops the merge and keeps the approval. If a rerun passes on the same head, the same
-  approved request continues.
+  approved request continues, and the merge's result names the failed attempt.
 
-### Approval carry across a clean base merge (open)
+### A reconcile no longer needs the base's history explained
+
+`composeCheckpointMovementPlan` refuses a reconcile unless every base commit since the fork is accounted for
+(`integrationEvidenceComplete`). The 256-landing limit is the smaller half of this. A squashed, rebased or directly
+pushed base commit counts as unexplained unless it belongs to an archived design unit, so on a project that lands that
+way an overlapping base move, or a host that requires a current base, ends in `unsafe-reconcile`.
+
+That evidence only feeds the drift report's list of what landed (`composeBaseDriftRegister`). What makes a reconcile
+safe is checked elsewhere: exact coordinates, a clean redo of the merge, and a merge pinned to the expected base and
+head. So the gate goes, and the report says where its list is incomplete.
+
+### Approval carry across a clean base merge
 
 An approval binds one exact head today. When `main` moves on overlapping files, ARC merges it in, which makes a new
 head, and the person approves again though nobody changed anything.
 
-**Leaning: the merge command decides the carry, from a proof it reads in Git.** It accepts the earlier approval for a
+**The merge command decides the carry, from a proof it reads in Git.** It accepts the earlier approval for a
 new head only when all of these hold:
 
 - **The approval said so.** The ask stated that it holds through clean base merges, and what the merge command reads
@@ -117,16 +153,17 @@ head that does not yet exist". The amendment is a forward change for approval, i
 `strategy-integration.md`, `run-errand.md` and `integrate-design-unit.md`, which each send a new head back for approval.
 It likely needs an ADR.
 
-Two choices are open:
+- **It is the default.** The ask states the scope, and the approver can limit it to this head.
+- **It applies where the host requires a current base too.** This replaces that stop in the inbound entry `0fdbe3aa`.
+  The proof is the same, the host itself makes the required checks run on the combined head, and that host makes a new
+  head at every base move, so repeated asks cost most there. No data here shows how often, since this repository does
+  not use the setting.
+- **It is bounded.** Each carried round costs a push and a full hosted run, and a busy base can outpace it. After three
+  carried rounds for one approval, ARC stops and reports it, with the approval still standing.
 
-1. **Default or opt-in.** Leaning default: the ask states the scope, and the approver can limit it to this head.
-2. **A host that requires a current base.** The inbound entry `0fdbe3aa` has such a host ask again. Leaning to replace
-   that stop and carry there too. The proof is the same, the host itself makes the required checks run on the combined
-   head, and that host makes a new head at every base move, so repeated asks cost most there. No data here shows how
-   often, since this repository does not use the setting.
-
-**Leaning on a bound:** each carried round costs a push and a full hosted run, and a busy base can outpace it. After
-three carried rounds for one approval, ARC stops and reports it, with the approval still standing.
+**Alternatives set aside:** a stored record that ARC made the merge, which adds state for what Git already shows; the
+contribution proof, for the reason above; and asking for the wider scope each time, which adds a choice to every ask for
+a case most asks never meet.
 
 ## Unknowns and Assumptions
 
@@ -135,18 +172,37 @@ three carried rounds for one approval, ARC stops and reports it, with the approv
   repeated merge approvals per landing once it lands, which replaces this bound before the build starts.
 - Whether local Git and the host compose the same tree under `rebase` or `squash`. Right-sizing states the same limit
   for its comparison.
-- What each command's host reads cost before and after, counted per command.
-- Which reads need administrator access on a repository with classic protection.
+- Whether the GraphQL fields exist on every GitHub Enterprise Server version ARC should support. Where the query is
+  refused, ARC reports the host facts as unavailable and does not guess.
+- Whether `isRequired` on a check already accounts for the required provider. The design compares the provider itself,
+  so it does not depend on the answer.
 
 ## Scope Boundary
 
 - **Not here:** the observe-again behavior during a refusal's classification, which right-sizing has built. If it is
   dropped before landing, it returns here.
 - **Not here:** stack members and delivery landings, which keep their own path until `delivery-rebuild-continuity`.
+- **Not here:** driving a merge queue, or evaluating the rules ARC only names.
 - **Limit:** no host read can say whether an optional check will ever appear. The design states what was found and
   leaves the host's own rules to hold the merge.
 - **Build order:** after `review-orchestration-right-sizing` lands in `merge.ts`, `errand-merge.ts` and
   `checks-await.ts`.
+
+## How We Will Know It Worked
+
+- A method the branch refuses is reported before the ask, for a ruleset and for classic linear history, by a reader
+  without administrator access.
+- An overlapping base move reconciles on a project whose base holds squashed commits.
+- After a clean base merge, the approved request merges with no second ask, and its result names the base commits it
+  took in. An edited merge, a conflict and a head with no hosted check each ask again.
+- A required check that fails and then passes on one head needs no second approval.
+- A merge makes fewer host reads than right-sizing's landing does, counted per command.
+
+## Cost
+
+Nothing here runs at session start, or in `arc status`, `agenda`, `locus`, `inbox`, `save`, `sync` or a projection
+refresh. The host reads grow with one pull request's checks, a page per hundred. Dropping the reconcile gate removes a
+dependency on a scan of base history and adds none.
 
 ## Inbound Dispositions (proposed)
 
