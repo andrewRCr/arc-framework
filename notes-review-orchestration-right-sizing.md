@@ -2570,9 +2570,15 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   now launch the code-only route with the criteria reader unavailable, their assertions unchanged. A separation
   failure is accepted or rerun through respond (`pendingLocalAttestation`). No stored shape changed. The revision is
   derived from the offer and stores nothing, so a reply sent with the earlier draft it answered is not caught.
-    - Left to a second round, started 4:20 am CT: the criteria a stop leaves unconfirmed for proposed criteria fixes;
-      a look whose only findings are the criteria read's; tests for the lost-reader ask and an in-terms replacement;
-      the command that carries the review terms before a look; a reply after a ceiling option changes.
+    - The second round (4:20 to 5:02 am CT) built the rest, its full tiers passing. A mixed ask shows
+      `stopUnconfirmedCriteria`, by the rule stop acceptance uses, and `stopPreview` while the criteria pass has no
+      number; the stop records the same criteria after a resume. A look whose only findings are the criteria read's is
+      a respond source (`source.kind: "criteria"`) with the same ask, recorded through the existing recorder and
+      released once. New tests show the ask coming back when a fix's local reader is lost and the replacement is a
+      complete hosted pass or a stop, none for the one replacement on the same terms, and a stale reply after a
+      ceiling option changes. No command returned the review terms whole before a look, so a third round adds
+      `reviewTerms` to `arc review resolve -` (started 5:10 am CT). An unchanged `test-cost-native` case failed once in
+      that round's integration shard and passed on retry: captured as `915879d9`.
     - The subtask snapshots do not pass the tiers alone (the closure and correction-path repairs came after them), so
       5.2 lands as one commit.
 - **Two questions for the Owner, held at 5.5's commit (2026-12-22, 2:10 am CT).** Both enter `amend-design`'s gate.
