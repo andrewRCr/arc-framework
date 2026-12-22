@@ -2940,3 +2940,20 @@
 - _Observation:_ `npm run -s portability:verdict -- 50097737815`, a `ci.yml` dispatch with the whole-suite portability pair ("Measure full portability" and "Check full portability" jobs), refuses: "Dispatch 50097737815 has no named-files reports. The dispatch predates the per-case report or lost it. Merge main and dispatch again with portability_files." The run is current and lost nothing; the script reads only `portability_files` reports, so its remedy sends the reader to merge `main` and re-dispatch for nothing.
 - _Approach:_ Refuse by the run's kind, saying the script reads only `portability_files` dispatches and that a whole-suite run's verdict is its "Check full portability" job summary; or read the whole-suite pair's reports too.
 - _Captured during:_ `ci-cross-platform-hardening` Phase 3–4 platform feedback
+
+### `[ ]` **Read every line of a dispatch's `portability_files`**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `dab44015`
+
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
+
+- _Observation:_ `ci.yml`'s "Run named files only" step reads the input with `read -ra files <<< "$PORTABILITY_FILES"`,
+  which stops at the first newline, while setup's shard planner (`__tests__/helpers/portability-file-shards.ts`)
+  splits on any whitespace. A newline-separated list, the form `npx vitest list --filesOnly` prints, then runs only its
+  first file on both platforms with no warning, while setup reports every file planned, so the run reads as a result.
+  Seen in `ci-cross-platform-hardening`'s Phase 4 phase-close dispatch, run `50193244665`: 112 files given and
+  planned, and Windows and macOS ran only `attest.e2e`.
+- _Approach:_ Split the input on all whitespace in the step (for example `read -d '' -ra files <<< ... || true`), or
+  refuse when the step's file count differs from the planner's.
+- _Captured during:_ `ci-cross-platform-hardening`, Phase 4 close
