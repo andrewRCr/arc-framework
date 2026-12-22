@@ -41,13 +41,18 @@ project inbox would move the problem with it: a pool nobody can scan becomes the
 On 2026-12-22 all 199 held entries were checked against the code, to propose labels and moves:
 
 - **The pool is not stale.** Reading the code confirmed 130 as live and 32 as partly live, and could not settle 36. The
-  one reported as resolved was not, on a second look. The pool needs choosing from more than it needs clearing.
+  pool needs choosing from more than it needs clearing.
+- **A quarter of it was already chosen.** 49 of the 199 were named in queue files kept by hand outside ARC, each with an
+  order and a session to run it. The Errand queue holds one order per person, so one person running several sessions at
+  once kept the rest elsewhere, and in ARC the entries still read as held.
+- **Finished work stays listed.** One entry had been fixed four days earlier. An Errand starts from one entry, and any
+  others it settles wait for someone to remove them later.
 - **Waits end and nobody is told.** At least 30 entries were waiting on something that had already happened, mostly the
   storage cutover three weeks earlier. A wait is only useful when it names something that can be checked.
 - **Questions sit among tasks.** About 17 were written as decisions. Roughly half had one defensible answer, so an agent
   can propose it; the rest need a person.
 - **Duplicates build up unseen.** Five pairs described one problem twice.
-- **Some entries are not tasks.** One is a running log that a standing rule cites, and four need a written design.
+- **Some entries are not tasks.** One is a running log that a standing rule cites, and a few need a written design.
 - **Entries are cited by place.** Rules and other entries name an entry by the inbox it sits in, so moving one can break
   the reference; citing the entry's ID survives a move.
 
@@ -171,7 +176,8 @@ Principles 1 and 3).
    written before the grammar manages them.
 2. **Moving the existing pool.** When the held entries move, and who sees what. Leaning: one pass that moves, labels and
    declines together, since reading 200 entries twice is the main cost; the labels being settled, it can run before the
-   rest of this design is. It needs the ban lifted, and the session that ranks the held pool told where the entries went.
+   rest of this design is. It needs the ban lifted, and no Errand opening or closing while it runs. Entries already queued
+   for a session move when their Errands close.
 3. **How "project inbox in use" lands early.** One design unit has one pull request, so an early slice cannot ship from
    inside this one. Leaning: it needs only the lifted ban, the pass in Open Decision 2, and one or two Errands (project
    removal by command; a session-start line).
@@ -179,13 +185,17 @@ Principles 1 and 3).
    compete. Leaning: a period, and no cap until intake and exits have been watched under the new model.
 5. **Triage stops.** Which outcomes stop for the person (§ Triage asks for decisions, not confirmations).
 6. **The next-Errand filter.** Letting a session ask for the next Errand of its sort (`1ff5b3d5`): design-nuanced or
-   mechanical is a different question from an entry's kind, and must not share its name.
+   mechanical is a different question from an entry's kind, and must not share its name. The same decision covers one
+   person running several sessions at once, whose choices today live in files outside ARC.
 7. **Stalled Errands.** What shows an Errand's last activity, and whether a teammate may return or take over a stalled
    one after notice. `spec-storage-contract.md` leaves this to this design.
 8. **What an entry's date means.** `entryForDestination` resets `Created` on a move, and the drain restamps it on a
    hold, so it measures neither capture nor review. Review by age needs a date that means one thing.
-9. **`inbox-publication-concurrency`.** Depend on it, absorb it, or build beside it. Its races affect the personal inbox
-   today, so the project inbox adds no new kind of race for one person; a team would meet them more often.
+9. **`inbox-publication-concurrency`.** Two sessions writing the inboxes or the queue at once can lose or half-apply a
+   write, so no Errand may open or close while a drain runs. Leaning: take it in, because it changes the same code
+   (`queue.ts`, `removal.ts`, `mover.ts`) and a project inbox used by several sessions depends on it. If the whole then
+   outgrows one unit, split by what a user gets: first a project inbox that several sessions can safely use, then review,
+   stalled Errands and choosing.
 10. **Capture volume.** Whether to raise the bar for capture. No good published evidence was found on limiting
     agent-filed work, so the first step is to report intake against exits.
 
