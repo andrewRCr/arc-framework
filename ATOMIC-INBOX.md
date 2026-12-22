@@ -3220,3 +3220,22 @@
   now does, then run the file on Windows: its cases have not run there before, so read what they show.
 - _Files:_ `packages/arc-framework/__tests__/integration/markdown-file-lint.test.ts`.
 - _Captured during:_ `ci-cross-platform-hardening`, Task 5.7.b
+
+### `[ ]` **Stop telling a second session to pull an occupied checkout from under the first session's Errand**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `d50ce45a`
+
+- _Kind:_ Fix
+- _Area:_ Errands and inbox
+
+- _Observation:_ opening an Errand, with or without `--isolate`, from a checkout that already holds one refuses with
+  `role-conflict`, and the only remedy it names is to checkpoint the first Errand and run `arc errand leave` on it
+  (`warmWorkUnitParent` in `lib/errand/open.ts`). When another session is still working there, following the remedy takes
+  the checkout from under it.
+
+- _Approach:_ change the remedy only: say the checkout may belong to another session, and name a route that leaves that
+  Errand alone, such as opening from a checkout that holds none. Whether an open from an occupied checkout may provision
+  its own checkout stays with `errand-launchpads` (`76bc717d`).
+
+- _Captured during:_ `shared-inbox-model`'s pass over entries on unstarted design units, split from `76bc717d`.
