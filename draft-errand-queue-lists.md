@@ -26,7 +26,7 @@
   one Errand stay in the inbox after it lands, still reading as open work, until someone removes them by hand.
 - **A stuck queue looks empty.** When no queued entry can start, `arc errand next` returns `empty` with "No
   execute-bound Errand is queued.", though its result already holds each blocked entry and the reason.
-- **Two machines can do the same work twice.** Each sees only its own store until they sync.
+- **Two clones can do the same work twice.** Each sees only its own store until they sync.
 
 ## Direction
 
@@ -34,8 +34,8 @@
 
 - **Named lists.** A queue member may carry a list name the person chooses, such as `judgment` or `routine`; without
   one the queue works as it does today. `arc errand next` takes a list name and offers the first member of that list
-  that can start, skipping one already started, as `selectQueueExecutionOffer` does, or still waiting on something
-  named.
+  that can start, skipping one already started, as `selectQueueExecutionOffer` does, one still waiting on something
+  named, or one that needs a decision first.
 - **Why a list and not a label on the entry.** A list serves both sorting by kind of work and running several sessions
   at once. A label would serve only the first, since two sessions can do the same kind of work. ARC records the name
   and never chooses a model.
@@ -44,17 +44,17 @@
 - **A blocked queue says so.** When no queued entry can start, `arc errand next` names each blocked entry with its
   reason and repair. When a later one can start, it names those it passed over. The session agenda shows both.
 
-### Two machines can give one entry two homes
+### Two clones can give one entry two homes
 
-The check for concurrent writes sees one machine, so two machines that start the same entry before either syncs both
-succeed. Nothing is lost, but the work is duplicated. Status therefore reports two open Errands started from one
-entry, as it reports name clashes today (`renderLifecycleClashWarnings`), and the later start yields unless the two
-people agree otherwise, as `spec-storage-contract.md` D11 intended.
+The check for concurrent writes sees one clone and its worktrees, so two clones that start the same entry before
+either syncs both succeed. Nothing is lost, but the work is duplicated. Status therefore reports two open Errands
+started from one entry, as it reports name clashes today (`renderLifecycleClashWarnings`), and the later start yields
+unless the two people agree otherwise, as `spec-storage-contract.md` D11 intended.
 
-The same gap reaches moves. One machine can send an entry to a design unit or the project inbox while another starts it,
+The same gap reaches moves. One clone can send an entry to a design unit or the project inbox while another starts it,
 and both succeed. The warning therefore covers any entry with two homes: two open Errands, an open Errand and a list,
 or two lists. It names both homes, and a person settles which one stays. `shared-inbox-model` states this as a limit of
-its own checks, which hold on one machine, and relies on this warning to close it.
+its own checks, which hold within one clone, and relies on this warning to close it.
 
 ## Open Decisions
 
@@ -66,12 +66,12 @@ its own checks, which hold on one machine, and relies on this warning to close i
 3. **How an Errand records several entries.** Its record names one origin today (`originEntry`). Decide where the others
    are kept, what an abandon returns when one was edited or its inbox changed meanwhile, and what partial protection
    does, where entries stay in the inbox until the close.
-4. **Which start is the later one.** Two machines' clocks can disagree, so the rule needs a tie-break both sides reach.
+4. **Which start is the later one.** Two clones' clocks can disagree, so the rule needs a tie-break both sides reach.
 
 ## Scope Boundary
 
 **In scope:** list names in the queue, the next offer, several entries on one Errand, blocked-queue reporting, and the
-report of one entry started twice.
+warning for any entry with two homes, whether two Errands, an Errand and a list, or two lists.
 
 **Won't do:**
 
