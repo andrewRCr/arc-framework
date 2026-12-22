@@ -111,16 +111,22 @@ without the agent judging what it may do or the Owner being surprised.
           --close`. The wrappers are opt-in, and without the opt-in a workflow's commit is plain `git`
           (`resolveReleaseRouting`), so a level cannot rest on the wrapper alone under any answer. `arc task close`
           already closes a task after a plain commit.
-        - **What the wrappers do today,** with this project's own use since May, about 3,100 wrapped commits and pushes
-          in the primary checkout's log. They skip a harness's per-call prompt, through a setup workflow, an opt-in and
+        - **What the wrappers do today.** They skip a harness's per-call prompt, through a setup workflow, an opt-in and
           a per-machine marker. They check that the configured interlock covers the call (`checkInterlock`), which reads
-          configuration and not whether a person approved; that check never refused, and could not have, since every
-          call ran at the widest setting. They refuse flags (`COMMIT_DESTRUCTIVE_FLAGS`, `PUSH_DESTRUCTIVE_FLAGS`): 22
-          refusals, 21 of them `--amend` and one `--force-with-lease`, with `--no-verify` and `--force` never passed.
-          They check the message before Git runs (34 refusals), refuse a commit on the protected base (4), and refuse
-          when the configured hooks directory is missing (`resolveHooksPathVerdict`). They close tasks once a commit
-          lands. They write an audit log that no production code reads, one file per checkout (`resolveAuditLogPath`),
-          so a worktree's log goes when the worktree does.
+          configuration and not whether a person approved. They refuse flags (`COMMIT_DESTRUCTIVE_FLAGS`,
+          `PUSH_DESTRUCTIVE_FLAGS`), check the message before Git runs, refuse a commit on the protected base, and
+          refuse when the configured hooks directory is missing (`resolveHooksPathVerdict`). They close tasks once a
+          commit lands. They write an audit log that no production code reads, one file per checkout
+          (`resolveAuditLogPath`), so a worktree's log goes when the worktree does.
+        - **What the refusals caught,** in this project's own use since May: 70 refusals in about 3,100 wrapped commits
+          and pushes in the primary checkout's log. A hook or Git itself would have caught 59: 34 messages the
+          `commit-msg` hook also refuses, later, after `pre-commit` has run; 4 commits on the protected base, which
+          `pre-commit` refuses; and 21 `--amend`, harmless before a push and rejected by Git at the next push after one.
+          Ten served the wrapper's own needs: 5 for more than one active unit, 4 push prechecks and 1 argument mismatch.
+          One, a `--force-with-lease`, nothing else would have stopped. The interlock check never refused, and could not
+          have, since every call ran at the widest setting; `--no-verify` and `--force` were never passed; and the
+          missing-hooks refusal writes no log entry, so its count is unknown. The log is one person's, on one machine,
+          already opted in: it says nothing about a new install on a harness's default settings.
         - **What plain `git` keeps and loses.** The hooks still run: base-branch protection and the declared commit
           checks in `pre-commit`, the message check, and the declared push checks, with only a warning on a forced push.
           No hook can refuse `--no-verify`, which skips the hooks themselves, so that refusal has no home in a hook; it
@@ -139,6 +145,12 @@ without the agent judging what it may do or the Owner being surprised.
           or thinning the wrappers reverses ADR-017's decision, so that record would be superseded, not amended as §
           Interlock composition has it, and ADR-018's half on wrapper authorization would go with it while its
           trigger-set values stand.
+        - **Where the removal would live.** Proposed, and waiting on the same answer: `interlock-release-refinement`
+          stays as the unit that removes or thins the wrappers, after `review-orchestration-right-sizing`, which
+          rewrites the workflows holding most of the fire-site tags. Its grant and provenance still come here. That
+          makes the cohort four units, not the three in § Cohort Restructure, and its retirement cut is held; if the
+          wrappers stay as they are, it retires as planned. Ahead of the prerelease, one Errand would take the wrapper
+          step out of first-time setup.
     - Six inbound entries. `232b0d07`, `796c4af3`, `0af0ef83`, `7a040e87`, `dab8a580` and `7eeb8405` go with the
       grant questions.
 - **Next:** settle the six open entries and the release-wrappers question after the first `workflow-eval-harness`
