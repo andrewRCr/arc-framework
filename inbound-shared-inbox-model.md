@@ -397,3 +397,23 @@
 - _Files:_ `lib/store/kinds/entry-list.ts`, `lib/store/ref/prepare-content.ts`, `lib/inbox/listing.ts`.
 
 - _Captured during:_ Errand `malformed-entry-isolation`, deferred at its first fix check.
+
+### `[ ]` **Keep a moved entry's Routed-from line and name a work-item source by slug**
+
+- _Shapes:_ `Concurrency (entry-granular, slug-keyed operations)`
+- _Created:_ `2026-12-21`
+- _Id:_ `ed9be05e`
+- _Routed from:_ personal (andrew) § Errand
+
+- _Observation:_ on a move into a work item's inbound list (`arc route <id> --from <list> --to <work item>`),
+  `entryForDestination` drops the entry's existing `_Routed from:_` line and writes the source coordinate, which names
+  a work-item list by its UID (`7aac8ba0-… § Inbound`) rather than its slug; the old line's wrapped continuation
+  lines are left stranded in the body. Reproduced on main at `611b8d61fa` with a scratch call to
+  `entryForDestination`. Split from `6914631c`, whose Errand took only the descriptor-bullet field parsing.
+
+- _Approach:_ keep the existing Routed-from line, or replace it whole, continuation included; when a move adds a
+  line, name the source by slug, or record why the UID stays (it survives a rename).
+
+- _Files:_ `lib/inbox/entry-text.ts`, `lib/inbox/receipts.ts`, `lib/store/kinds/entry-fields.ts` (`writeRoutedFrom`).
+
+- _Captured during:_ Errand `entry-field-bullets`, guidance queue 2026-12-15 item 2.
