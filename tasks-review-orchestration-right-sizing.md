@@ -689,13 +689,13 @@ with the CLI carrying every step between asks.
   `notes-review-orchestration-right-sizing.md` § Task 5.1 as built. `validateConfiguredAttempts` and the empty-list
   branch are untouched, so `local-review-default` needs no word.
 
-### `[ ]` **5.2 One ask per look — D2.5**
+### `[x]` **5.2 One ask per look — D2.5**
 
 - _Goal:_ Each look that leaves something to decide ends in one ask carrying its dispositions, what follows the fixes,
   any stop's base and cost, each cancel and each local code read's disclosure line, and a later ask arises only on the
   reasons the design names.
 
-    - `[ ]` **5.2.a What the ask carries**
+    - `[x]` **5.2.a What the ask carries**
         - `arc review respond`'s first call is the look's ask. Beside the code read's dispositions it carries the
           criteria read's (`criteria`), counted apart; each code fix's reader (`provisionalPassAssessment.fixReader`),
           `laneOffer` and the ceiling choice; closure's `cancelled` and `codeBar`; the stop's offer with its base and
@@ -704,7 +704,7 @@ with the CLI carrying every step between asks.
           accept or rerun (`pendingLocalAttestation`); and after a same-head amendment `earlierCodePasses` and
           `reviewCopyInDiff`, naming what the code pass was given and never a design handout.
 
-    - `[ ]` **5.2.b Identities and grouping**
+    - `[x]` **5.2.b Identities and grouping**
         - The ask has `reference`, `revision` and `groups`, each finding by its stable ID and read, and cites an earlier
           look's finding by its producer (`earlierFindings`). A one-disposition edit revises it; a reply to an earlier
           revision, or after a ceiling option changes, is refused and the reissued ask answers. A joint reply answers
@@ -712,13 +712,13 @@ with the CLI carrying every step between asks.
           fixes once, recovering after either write; a look whose only findings are the criteria read's is a source
           of its own (`source.kind: "criteria"`).
 
-    - `[ ]` **5.2.c When an ask is raised again**
+    - `[x]` **5.2.c When an ask is raised again**
         - A refused hosted completion carries its ceiling choice across a resume. A lost fix reader reopens the ask
           only when its replacement is a complete hosted pass or a stop (`laterRead`), and the one replacement on the
           same terms raises none. Growth past approval, an unresolved finding, a new finding and ambiguous hosted
           delivery keep the tests that already showed them.
 
-    - `[ ]` **5.2.d The review terms shown once**
+    - `[x]` **5.2.d The review terms shown once**
         - `arc review resolve -` returns `reviewTerms`: the configured sources in order, the Class's standard review
           terms, the reads a look gets and a fresh read for each approved fix, with the ceiling in `passBudget`.
 
