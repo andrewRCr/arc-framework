@@ -327,27 +327,6 @@
 - _Captured during:_ `windows-session-init-wrappers`, 2026-11-19; approved separately for later triage, outside the
   current batch's repairs.
 
-### `[ ]` **Decide whether a store rename refuses a branch held by another work unit's checkout**
-
-- _Observation:_ on the ref store, `arc rename old-name new-name`, run from a checkout whose ARC marker binds a different
-  work unit while it holds `old-name`'s created branch, renames: the store finds holders by the marker's UID
-  (`readWorkUnitCheckout`, `lib/work-unit/verbs/unshared-work.ts`), so `old-name` has none, the rename takes the in-place
-  shape, and `git branch -m` renames the branch that foreign checkout holds, leaving its marker alone. The in-repo arm
-  refused with `role-conflict`, matching markers by slug. Nothing is lost, and ARC never makes this state itself; a
-  person switching a work unit's checkout onto another work unit's branch does.
-
-- _Approach:_ decide whether `runStoreRename` (`lib/work-unit/verbs/rename-store.ts`) refuses when the branch it renames
-  is checked out in a checkout bound to another owner, as store teardown refuses an unmarked holder of its created
-  branch, and add the refusal with its remedy if so.
-
-- _Captured during:_ `cutover-flip` Task 3.4.b.3, moving `e2e/rename.e2e.test.ts` onto the store.
-
-- _Hold:_ `true`
-- _Created:_ `2026-12-02`
-- _Id:_ `a9f069e6`
-- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
-  the held pool (Owner, 2026-12-02).
-
 ### `[ ]` **Name the expected evaluator identity when local attest refuses a mismatch**
 
 - _Observation:_ `arc review local attest -` refuses `local review result evaluator identity mismatch` with no remedy
