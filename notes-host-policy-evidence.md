@@ -85,7 +85,15 @@ single-parent commit only to an archived design unit with that pull request numb
 | complete | reconcile                   | reconcile                    | proceed       |
 | partial  | blocked, `unsafe-reconcile` | blocked, `unsafe-reconcile`  | proceed       |
 
-This repository's `main` has no such commit since 2026-10-01, so it has not met this.
+This repository's `main` has no such commit since 2026-10-01, so it has not met this. CineXplorer's has 53 of 391, 8 of
+them since 2026-12-01, all direct documentation commits among the ones read. No record was found of a reconcile refused
+there.
+
+**Where the gate came from:** the first typed checkpoint (`1ed4765f3a`) had it, when overlap and history stood in for a
+merge test. The evidence-applicability work added Git feasibility and kept the gate.
+`concurrent-integration-characterization` measured a refusal that rested only on one directly pushed commit, and classed
+it a mechanical block. None of those records gives a reason the history has to be complete once the merge itself is
+tested.
 
 ## The pull request that never clears
 
