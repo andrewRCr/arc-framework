@@ -47,3 +47,34 @@
   `ignoreDeprecations` bridge.
 
   removal entries.
+
+### `[ ]` **Move ARC's remaining GitHub merges onto the async merge API**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `74d22f81`
+
+- _Hold rationale:_ not a pull-forward candidate — no synchronous merge has been observed to time out, and it taxes no
+  program landing. Revisit when the delivery machinery resumes after the
+  cutover; the storage seam half is met (2026-11-16 drain).
+
+- _Observation:_ GitHub's async merge API went generally available on 2026-10-01 and is now GitHub's recommended
+  programmatic merge path over the synchronous REST endpoint and GraphQL mutations; no deprecation date is stated.
+  ARC already uses it for native stacked delivery (`submitNativeMerge` / `observeNativeMerge` in
+  `scripts/delivery/hosts/github.ts`). Two paths still merge synchronously: `mergePinned` in
+  `scripts/integration/merge-composition.ts` (REST `PUT …/merge` with `sha`), behind both `arc integrate merge` and
+  `arc errand merge`; and the delivery host's per-member `mergeRequest` (`gh pr merge --match-head-commit`).
+
+- _Approach:_ move both onto `PUT …/merge-async` with `sha` pinned and `merge_action: direct_merge`, observing the
+  result by its returned UUID (retained 24 hours) rather than inferring an ambiguous outcome from a PR re-read. The
+  `sha` pin cancels the merge if the head moves, preserving the exact-head guarantee the synchronous 409 gives today.
+  Never send `bypass_rules` — bypassing rules is the Owner's merge decision. Fold in the existing async path's gap:
+  HTTP 400 ("not ready to be merged", e.g. a closed PR) falls through to a retryable `unavailable` and should be its
+  own non-retryable refusal.
+
+- _Boundary:_ direct merges only. Merge-queue landing is its own `§ Work Unit` capture, "Land through a configured
+  merge queue".
+
+- _Observation (infra smell):_ the merge seam is load-bearing integration machinery — expect the reviewed lane, and
+  check at drain whether the pending-result handling inside `arc errand merge` hides a design fork.
+
+- _Captured during:_ review of GitHub's async merge API announcement, 2026-10-01.
