@@ -1,11 +1,16 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, isAbsolute, join, sep } from "node:path";
 
 import { execa } from "execa";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 import { resolveRealProgram, writeFakeProgram } from "../../helpers/fake-program.js";
+
+vi.mock("execa", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("execa")>();
+  return { ...actual, execa: vi.fn(actual.execa) };
+});
 
 const basePath = process.env.PATH ?? "";
 let directory: string;
@@ -35,6 +40,36 @@ it.each([
 
   const { stdout } = await execa("arc-fake-tool", args, { env: { PATH } });
   expect(stdout.split(/\r?\n/u)).toEqual(args.map(arg => `<${arg}>`));
+});
+
+it("puts a Windows shell fake's own shell directory last on its PATH and leaves a Node fake's wrapper alone", async () => {
+  // Git elsewhere has no Windows layout to find sh.exe in, so the wrapper's Git root comes from here
+  const gitRoot = join(directory, "Git");
+  vi.mocked(execa).mockResolvedValueOnce({ stdout: join(gitRoot, "mingw64", "libexec", "git-core") } as never);
+  const platform = Object.getOwnPropertyDescriptor(process, "platform");
+  Object.defineProperty(process, "platform", { value: "win32" });
+  try {
+    await writeFakeProgram(directory, "arc-fake-shell", { runtime: "shell", body: "", basePath });
+    await writeFakeProgram(directory, "arc-fake-node", { runtime: "node", body: "", basePath });
+  } finally {
+    if (platform) Object.defineProperty(process, "platform", platform);
+  }
+
+  const usrBin = join(gitRoot, "usr", "bin");
+  expect(await readFile(join(directory, "arc-fake-shell.cmd"), "utf8"))
+    .toBe(`@set "PATH=%PATH%;${usrBin}"\r\n@"${join(usrBin, "sh.exe")}" "%~dp0arc-fake-shell" %*\r\n`);
+  expect(await readFile(join(directory, "arc-fake-node.cmd"), "utf8"))
+    .toBe(`@"${process.execPath}" "%~dp0arc-fake-node" %*\r\n`);
+});
+
+// Git for Windows' default install puts only its cmd directory on PATH, which holds no POSIX tools
+it.runIf(process.platform === "win32")("finds Git's POSIX tools for a shell body started without them on PATH", async () => {
+  const system = process.env.SystemRoot ?? "C:\\Windows";
+  await writeFakeProgram(directory, "arc-fake-tool", { runtime: "shell", body: "cat", basePath });
+  const PATH = [directory, join(system, "System32"), system].join(delimiter);
+
+  const { stdout } = await execa("arc-fake-tool", { env: { PATH }, input: "piped input" });
+  expect(stdout).toBe("piped input");
 });
 
 it("delegates to the real Git by absolute path", async () => {

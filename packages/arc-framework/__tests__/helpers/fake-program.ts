@@ -1,5 +1,5 @@
 import { chmod, writeFile } from "node:fs/promises";
-import { delimiter, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 
 import { execa } from "execa";
 import { whichCommandSync } from "which-command";
@@ -18,7 +18,9 @@ export async function writeFakeProgram(directory: string, name: string, program:
   await writeFile(file, `${shebang}\n${body}`);
   if (process.platform === "win32") {
     const runner = runtime === "node" ? process.execPath : await gitShell(basePath);
-    await writeFile(`${file}.cmd`, `@"${runner}" "%~dp0${name}" %*\r\n`);
+    // the shell's own directory holds Git's POSIX tools; last on PATH, it shadows nothing the caller put ahead of it
+    const tools = runtime === "node" ? "" : `@set "PATH=%PATH%;${dirname(runner)}"\r\n`;
+    await writeFile(`${file}.cmd`, `${tools}@"${runner}" "%~dp0${name}" %*\r\n`);
   } else {
     await chmod(file, 0o755);
   }

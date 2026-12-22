@@ -207,7 +207,6 @@ async function installHost(root: string): Promise<string> {
   const realGit = shellPath(resolveRealProgram("git", basePath));
   const bareRepo = shellPath(join(root, ".arc-fixture", "origin.git"));
   const codexResult = shellPath(join(root, ".arc-fixture", "codex-result.json"));
-  const cat = process.platform === "win32" ? "/usr/bin/cat" : "cat";
   // only responses that include the live remote base need a Git process
   const readBase = `base=$(${realGit} --git-dir=${bareRepo} rev-parse refs/heads/main) || exit 1`;
   const body = [
@@ -221,7 +220,7 @@ async function installHost(root: string): Promise<string> {
     `    printf '%s\\n' '{"node_id":"request-comment","html_url":"https://example.test/request","user":{"id":123},"body":"@codex review","created_at":"2026-10-03T00:00:00Z","updated_at":"2026-10-03T00:00:00Z"}' ;;`,
     `  api:repos/${REPOSITORY}/issues/${String(PULL_REQUEST)}/comments\\?*)`,
     `    if test -f ${codexResult}; then`,
-    `      ${cat} ${codexResult}`,
+    `      cat ${codexResult}`,
     "    else printf '%s\\n' '[[]]'; fi ;;",
     `  api:repos/${REPOSITORY}/pulls/${String(PULL_REQUEST)}/reviews\\?*) printf '%s\\n' '[[]]' ;;`,
     `  pr:list) printf '%s\\n' '${listed}' ;;`,
