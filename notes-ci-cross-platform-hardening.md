@@ -20,6 +20,7 @@
     - [Landing findings](#landing-findings)
 - [Amendments](#amendments)
     - [A1](#a1)
+    - [A2](#a2)
 
 ## Planning review
 
@@ -265,15 +266,14 @@ names a shared fix.
 
 ### Landing run
 
-- **Which head.** Success Criterion 1 is shown twice, as spec § 1 says. Task 5.7's run settles the list and closes
-  Phase 5, and verification marks the criterion met on it when the head it verifies is that run's, or on a new run at the
-  verified head. Every later commit moves the head, the spec's review copy (`.arc/specs/`) that verification adds and
-  integration removes included, so once integration has pushed its last commit (that removal, or a base merge), one more
-  run at that head confirms the criterion before the merge, started while no other `ci.yml` dispatch runs on the branch.
-  Read it as § Reading a hosted run says, for the merge's authorization and each merge call, and as Tasks 5.7.b and 5.8
-  read the landing run: its head against the pull request's, its check result, both timing jobs, and every prepared-copy
-  hook. A later commit takes another run. Each landing pays one more whole-suite pair, about an hour of wall time on the
-  free hosted runners.
+- **Which head (A2).** Task 5.7's run settles the list and closes Phase 5. Verification marks A2's criterion met on it
+  when the head it verifies is that run's, or on a new run at the verified head. Spec § 1 sets what each later commit
+  needs: nothing for the review copy (`.arc/specs/`) that verification adds and integration removes; a passing CI run
+  and a named-file run, approved with the fix, for a small review fix; a passing CI run for a merge of `main` without
+  conflicts; and another whole-suite run, read before the merge and started while no other `ci.yml` dispatch runs on the
+  branch, for anything else. Read a whole-suite run as § Reading a hosted run says, for the merge's authorization and
+  each merge call, and as Tasks 5.7.b and 5.8 read the landing run: its head against the pull request's, its check
+  result, both timing jobs, and every prepared-copy hook.
 - **Ordering.** The landing run is Phase 5's phase-close platform feedback: its check reads the whole suite, every
   Phase 5 file included, against the list at its head, so it stands in for `DEV-RULES.PROJECT` § Platform feedback at
   phase close's named-file dispatch, and the phase report says so. Start it after Phase 4's phase-close dispatch and
@@ -378,11 +378,11 @@ against `ci.yml`, the check and the verify, prepare and integrate workflows; its
       missing record.
     - `portability:verdict` refuses a whole-suite run, so the phase report cites the landing run's check summary and
       records.
-- **The pre-merge run.** Integration archives inline at its Step 8, before Step 10's checkpoint, and no verb reads this
-  run. The obligation goes into integration's handoff: dispatch the run at Step 10 once the pushed head without the
-  review copy is confirmed, and read it before the merge's authorization is asked for and before each merge call. A red
-  result goes through integration's tracked-correction route to a new head and a new authorization; the archived task
-  list is not reopened.
+- **The pre-merge run (A2).** Integration archives inline at its Step 8, before Step 10's checkpoint, and no verb reads
+  this run. The obligation goes into integration's handoff: once the pushed head without the review copy is confirmed,
+  give each commit since the verified head the cover spec § 1 sets. Where that is a whole-suite run, dispatch it at Step
+  10 and read it before the merge's authorization is asked for and before each merge call. A red result goes through
+  integration's tracked-correction route to a new head and a new authorization; the archived task list is not reopened.
 - **Verification (Task 6.1).** Criterion 12 is read with spec § 2's rule that the whole first line is kept when no
   line names what failed; 127 `per-file` entries keep such a line, as `expected 1 to be +0 // Object.is equality`.
   29 of them show no content of their own, only bare values or elided objects. The Owner accepted these entries on
@@ -390,6 +390,9 @@ against `ci.yml`, the check and the verify, prepare and integrate workflows; its
   match, so a tighter entry needs a better assertion in its test, which the per-file Errands supply.
   Spec § 4's duplicate-name rule is read against Task 2.3's outcome, which takes duplicates from each shard's last
   attempt.
+- **`main`'s CLI measurement helper** (`helpers/store/measure-cli.ts`, merged in at `56578176d2`) killed the CLI at its
+  limit and threw a plain error, which would leave Criterion 3 unmet at the merged head. `d4a52244f6` runs it through
+  `execFileWithTimeLimit` and hands back `TestTimeLimitError`, with a test for each run phase.
 
 ### Phase 5 findings
 
@@ -477,6 +480,21 @@ errors recorded, 238 covered by an entry, 312 in 289 time-limit cases, none red.
 jobs passed, with the Windows separate layout's write at 767 ms. No prepared-copy removal failed. The one hook limit is
 `markdown-file-lint`'s `beforeAll` again, which makes no prepared copy. Every entry's cause is `per-file` or a capture.
 Of the 281 entries, 20 passed, 17 matched nothing and three are gone, which the check reports without turning red.
+
+The fourth landing run (`50882696153`, 2026-12-21, head `b8d13f1440`, attempt 1) was red on two Windows errors no entry
+held: 535 errors recorded, 237 covered, 296 in 271 time-limit cases. All 23 shards reported, both timing jobs passed and
+no prepared-copy removal failed; the one hook limit was `markdown-file-lint`'s `beforeAll` again.
+
+- **Each red test ran straight after a test in its file cut at its limit**, which went on setting the process's `PATH`
+  around its fake `gh` and putting it back. `pre-publication-correction-proof`'s "closes a published singleton…" lost
+  its host: change-request resolution failed on `gh pr: spawn-failure`, reported as "could not resolve exact
+  change-request authority". `review-status-base-movement`'s "retains source undefined with verification scope focused"
+  read a status blocked for want of a change request. Holding the cut test until the next one starts gives both errors,
+  and with `2ad6f0ee83` the next test passes: `runWithPath` (`helpers/process-path.ts`) starts each in-process `PATH`
+  swap once the one before it has ended, as `runHandlerAt` does for commands, in the four files whose cut tests run
+  before another and in the fan-out harness.
+- **Exposure left:** about 230 cut tests a run start before another test, and about eight more files keep folders in
+  variables their tests share. None of those failed in the four landing runs; the general stop stays with `1ee102bb`.
 
 ## Amendments
 
@@ -577,3 +595,29 @@ so the text was cut back to its rules instead, keeping the capability: removal r
 rule, the limit drops its figures, landing's red-error rule covers the placeholder cases, and the entry line is a
 draft the list change's review checks. The Owner declined a third fix check and the second pass (4:05 pm), so the
 loop ended Owner-accepted with that recurrence named, after a post-settle reread.
+
+### A2
+
+At Task 6.1 (2026-12-21) spec § 1 ¶3 and Criterion 1 asked for another whole-suite pair run after every commit that
+follows the landing run, the review copy's addition and removal and a clean merge of `main` included. Each takes about
+an hour and a half on the hosted runners, more when macOS runners queue, and three of the four landing runs went red,
+mostly on tests disturbed by a test cut at its limit before them. project-manager.ARC proposed that a small review fix
+take a run of only the affected test files, and relayed the Owner's agreement (2:05 pm CT). The Owner approved this row
+and its wording, the rule for a clean merge of `main` included, at 6:16 pm CT. `main`'s first nightly after the merge
+still checks the whole suite as it landed.
+
+The sweep folded § 1 ¶2, which named the pull request's head and both timing jobs, revised § Landing run's "Which head"
+and § Phase 5 audit's "The pre-merge run", and gave Task 5.8 an `_Amended in:_` line pointing at 6.1, the covering
+verifier. § 5's "two timing jobs" describes `full-portability.yml` from before `main`'s `f1eebfb23e` added a Linux one,
+and is left as written: it changes nothing this unit builds. § 8 and the spec's other landing-run mentions are
+unaffected.
+
+The new criterion names the Windows and macOS timing jobs, since `main` now adds a Linux one. The superseded text:
+
+> Verification marks this met on such a run at the head it verifies. Every later commit moves the head, including one
+> that only adds or removes a copy of this specification and a merge of the base, so the head the pull request merges at
+> takes another such run, read before the merge.
+>
+> 1. A `run_full_portability_pair` dispatch at the pull request's head is green under § 4, and both timing jobs pass on
+>    it (§ 1). In that run, no entry names a shared fix, no failed removal of a prepared copy follows a time limit, and
+>    no teardown hook that removes one reaches its time limit.
