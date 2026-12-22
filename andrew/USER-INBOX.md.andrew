@@ -4499,6 +4499,16 @@
   `ci-cross-platform-hardening` both change `vitest.config.ts`, so this waits for them.
 - _Captured during:_ a disk count across the check runners
 
+### `[ ]` **Settle how sync's push and the handoff probe treat a branch whose upstream has another name**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `c4a571a8`
+
+- _Observation:_ Two spots still assume the remote branch shares the local branch's name; found by reading the code, not run. (1) `arc sync` pushes to `origin/<local name>` while its ahead count compares with the configured upstream, so a local `work` tracking `origin/shared` goes to `origin/work` and still reads as ahead afterward. (2) The handoff probe in `src/commands/status/run.ts` composes its "diverged from `origin/<local name>`" line without the upstream, so it can name the wrong branch.
+- _Approach:_ Decide the push target first: following the upstream would push a feature branch that tracks `origin/main` to `main`, so keeping the same-named push and saying so in the output may be the safer default. `arc release push` has the same behavior and should match. For the probe, pass the upstream to `inferRecommendedSummaryLine`, which already accepts `upstreamBranch`.
+- _Files:_ `packages/arc-framework/src/handlers/sync.ts`, `packages/arc-framework/src/commands/status/run.ts`, `packages/arc-framework/src/lib/handoff/recommended-summary-line.ts`
+- _Captured during:_ the fix making `arc sync` fast-forward a branch from its own upstream
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
