@@ -144,12 +144,13 @@ dispatch run the targeted pair. For a platform-sensitive change outside a work u
 branch and run `gh workflow run ci.yml --ref <branch> -f run_portability_pair=true`. Check both platforms' results on
 the pushed head before the integration interlock.
 
-CI's `test:store` check runs the store suites, every `store-ref-*` integration file: on a pull request those the change
-reaches, and on a push to `main` all of them. This departs from the quality-gates strategy's complete suite at the merge
-gate, so a suite the reach misses fails on `main` after merge, not before. When changing the store itself, run
-`arc check run test:store --range` for earlier feedback. The integration tier and the Linux pull-request portability job
-leave the store suites out, as does a dispatched portability run whose change reaches none of them.
-`ARC_STORE_CHECK=full` asks for a full run, and `ARC_STORE_CHECK=every` for every suite in its per-change form.
+CI's `test:store` check runs the store suites, every `store-ref-*` integration file. A pull request runs those the
+change reaches; a push to `main` or a verification dispatch makes a full run, all but the timing and burst suites. This
+departs from the quality-gates strategy's complete suite at the merge gate, so a suite the reach misses can fail first
+on `main`, after merge. `arc check run test:store --range` gives earlier feedback on a change to the store itself. The
+integration tier and the Linux pull-request portability job leave the store suites out, as does a dispatched portability
+run whose change reaches none of them. `ARC_STORE_CHECK=full` asks for a full run, and `ARC_STORE_CHECK=every` for every
+suite in its per-change form.
 
 ## Testing Requirements
 
