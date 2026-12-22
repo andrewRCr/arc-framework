@@ -2,25 +2,6 @@
 
 ## Inbound
 
-### `[ ]` **Check repeated entry identities in the entry-list parser, so every reader refuses them alike**
-
-- _Shapes:_ `Concurrency (entry-granular, slug-keyed operations)`
-- _Created:_ `2026-12-21`
-- _Id:_ `706437a4`
-- _Routed from:_ personal (andrew) § Errand
-
-- _Observation:_ a list whose entries all parse but repeat an identity reads three ways. `arc inbox` refuses it, since
-  the listing checks identities itself; the store's listing read admits it, so the projection keeps the file; and
-  session back-pressure counts both entries. Writes refuse it in the store's write check. Since Errand
-  `malformed-entry-isolation`, the parser refuses a repeat only when it also sets an entry aside.
-
-- _Approach:_ check repeated identities once in the parser for every list, keep the write check's wording, and drop
-  the listing's own check; entries with no identity yet stay admitted where stamping supplies one.
-
-- _Files:_ `lib/store/kinds/entry-list.ts`, `lib/store/ref/prepare-content.ts`, `lib/inbox/listing.ts`.
-
-- _Captured during:_ Errand `malformed-entry-isolation`, deferred at its first fix check.
-
 ### `[ ]` **Keep a moved entry's Routed-from line and name a work-item source by slug**
 
 - _Shapes:_ `Concurrency (entry-granular, slug-keyed operations)`
