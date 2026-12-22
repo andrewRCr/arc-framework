@@ -695,55 +695,36 @@ with the CLI carrying every step between asks.
   any stop's base and cost, each cancel and each local code read's disclosure line, and a later ask arises only on the
   reasons the design names.
 
-- _Note:_ A2 narrows this goal: of a local code read's disclosure the ask shows what the read's report shows, and adds
-  no line of its own.
-
-- _Note:_ Holds a proposed answer to check against the code before building on it:
-  `notes-review-orchestration-right-sizing.md` § Proposed answers.
-
     - `[ ]` **5.2.a What the ask carries**
-        - Build `test-first` (one behavior at a time):
-            - the dispositions, with the two reads' counts shown apart
-            - each fix's read, the next look, and at the last allowed pass the choice at the ceiling where Task 5.4.a
-              calls for one
-            - where it offers an accepted stop, the base that stop takes, what the fixes would otherwise trigger, and the
-              criteria the stop would leave unconfirmed, shown before the Owner answers
-            - each local review cancelled before a result
-            - after publication, whether each fix changes a shipped outcome or adds a deferral
-            - what `arc review respond`'s report shows of each local code read's disclosure, with nothing added (A2),
-              and any run refused because its evaluator received the author's reasoning, to accept or rerun; a criteria
-              read and a hosted read show nothing
-            - after an amendment at a fixed head, what the code pass was actually given, never that a hosted reviewer
-              received design text
+        - `arc review respond`'s first call is the look's ask. Beside the code read's dispositions it carries the
+          criteria read's (`criteria`), counted apart; each code fix's reader (`provisionalPassAssessment.fixReader`),
+          `laneOffer` and the ceiling choice; closure's `cancelled` and `codeBar`; the stop's offer with its base and
+          foregone reads, and for proposed criteria fixes `stopUnconfirmedCriteria` and `stopPreview`; the questions
+          after publication for each fix; the local result's existing disclosure line, and a separation failure to
+          accept or rerun (`pendingLocalAttestation`); and after a same-head amendment `earlierCodePasses` and
+          `reviewCopyInDiff`, naming what the code pass was given and never a design handout.
 
     - `[ ]` **5.2.b Identities and grouping**
-        - Build `test-first` (one behavior at a time):
-            - a reference to an earlier look's finding names that look
-            - a large set is grouped by chunk or by fix area and can be answered per group in one reply, and no fix
-              starts until every group is answered
-            - one disposition can be changed without proposing the set again
-            - an ask has a reference and a revision; each group and finding maps back to its read and the finding's
-              stable identity, and a reply to an earlier revision after a one-finding change is refused
-            - one scenario over both reads: they run together, return in either order, and an interruption between their
-              two records recovers the same answer; the fixes are released once, after both records
+        - The ask has `reference`, `revision` and `groups`, each finding by its stable ID and read, and cites an earlier
+          look's finding by its producer (`earlierFindings`). A one-disposition edit revises it; a reply to an earlier
+          revision, or after a ceiling option changes, is refused and the reissued ask answers. A joint reply answers
+          every group, records the criteria read through its recorder and then the code approval, and releases the
+          fixes once, recovering after either write; a look whose only findings are the criteria read's is a source
+          of its own (`source.kind: "criteria"`).
 
     - `[ ]` **5.2.c When an ask is raised again**
-        - Build `test-first` (one behavior at a time):
-            - a fix lands outside the findings' scope or grows past what was approved
-            - a fix's read finds its finding unresolved, and the finding comes back to be disposed again
-            - a new finding appears, or hosted delivery is ambiguous during a fix's read
-            - the reader a fix's read was approved with can no longer run, and its replacement would be a complete
-              hosted pass or a stop
-            - a hosted fix read's completion is refused and its replacement would pass the ceiling: the ask carries
-              the ceiling choice (Task 5.4.a), tested across a resume
-            - a fix's local read is refused because its evaluator received the author's reasoning: the ask offers
-              accepting that result or a rerun (`checkLocalAttestDisclosure`), each tested in a fix round
-            - nothing else raises one through the fixes' reads
-            - a replacement local source within the approved terms raises no ask
+        - A refused hosted completion carries its ceiling choice across a resume. A lost fix reader reopens the ask
+          only when its replacement is a complete hosted pass or a stop (`laterRead`), and the one replacement on the
+          same terms raises none. Growth past approval, an unresolved finding, a new finding and ambiguous hosted
+          delivery keep the tests that already showed them.
 
     - `[ ]` **5.2.d The review terms shown once**
-        - The terms come from project policy and are shown at the last task approval for a design unit and at the
-          change gate for an Errand; the Owner is asked again only when review would leave them.
+        - `arc review resolve -` returns `reviewTerms`: the configured sources in order, the Class's standard review
+          terms, the reads a look gets and a fresh read for each approved fix, with the ceiling in `passBudget`.
+
+- _Outcome:_ A code-only reply is refused while the look's criteria result awaits its record. The revision is derived
+  from the offer and stores nothing, so a reply sent with the earlier draft it answered is not caught. No stored shape
+  changed (`notes-review-orchestration-right-sizing.md` § Task 5.2, first round).
 
 ### `[x]` **5.3 Fixes and their reads — D2.6**
 
