@@ -844,6 +844,9 @@ with the CLI carrying every step between asks.
   streak standing and only a complete pass without it ends the streak, so a cause drawn at three complete passes with
   clean fix reads between them stops at the third.
 
+- _Outcome:_ `projectReviewCauseHistory` takes each look's kind from its coverage in `deriveNextPassFacts`: a fix check
+  that does not draw a cause carries its streak forward, and a complete pass without it ends the streak.
+
 ## **Phase 6:** The landing carried by the CLI
 
 _Purpose:_ Move dispatch, publication and the landing's bookkeeping into the CLI, so every result names its
