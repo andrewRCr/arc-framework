@@ -304,3 +304,23 @@
 
 - _Captured during:_ projection-worktrees Task 3.1, A7 amendment review pass 2 disposition, 2026-11-13 (approved
   capture).
+
+### `[ ]` **Make code-review's ceiling-override re-entry match the lane judgment it is checked against**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `97c47cb1`
+
+- _Hold rationale:_ waits for `cutover-flip` to land: its diff edits `code-review.md` (2026-11-16 drain).
+
+- _Observation:_ `code-review.md` § Ceiling override (`:216-217`) says to re-enter the caller's target or lane "with
+  the returned consequence serialized unchanged". `ReviewCeilingJudgmentSchema`
+  (`scripts/review-gate/policy/review-ceiling-override.ts`) is a strict object of `exhaustedPassCount` and `nextPass`,
+  with an optional `decisionKey` or `conditionalPassAuthorizationId`; the target and lane come from the caller's
+  composition. The unchanged consequence is refused as `lanes.standard.ceilingOverride`, so the caller projects it by
+  hand.
+
+- _Approach:_ have the consequence carry the exact `ceilingOverride` value to re-enter with, or have the prose name the
+  projection; test the documented re-entry end to end.
+
+- _Captured during:_ `projection-worktrees` standard review, re-entering after the Owner's ceiling override
+  (2026-11-14).
