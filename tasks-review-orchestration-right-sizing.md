@@ -891,6 +891,9 @@ continuation, session start follows the split, and the asks read what they show 
 - _Note:_ A2 drops the last clause of this goal: neither ask shows the disclosure line, and criterion 19 closes as
   superseded at verification.
 
+- _Note:_ A7: the archive follows the confirmed merge, so a late criteria read and a fix after publication find the unit
+  active and Integrating.
+
 - _Note:_ Holds a proposed answer to check against the code before building on it:
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
 
@@ -926,12 +929,10 @@ continuation, session start follows the split, and the asks read what they show 
               code pass runs on the pull request, it reports the criteria result and the code pass still owed
             - neither ask shows a reviewer's disclosure (A2)
             - a clean criteria read returned after publication has its record written when it returns, under the
-              approval that called for it and before the archive, and the merge ask shows it
-            - an interruption before and after that write, and a checkpoint after the archive that calls for another
-              read: a code read, whose re-marking launch binds the archived unit through its branch link
+              approval that called for it, and the merge ask shows it
+            - an interruption before and after that write
             - from Task 2.4: a retry between writing the criteria pass, closing the verification task and publishing
-              completes all three, and the archive refuses while a criteria read is pending or has returned unrecorded,
-              with recording it as the remedy
+              completes all three
 
 ### `[ ]` **6.3 Reopen, the archive and the merge's closeout — D2.10, D2.11, D2.12**
 
@@ -939,8 +940,8 @@ continuation, session start follows the split, and the asks read what they show 
   completion notes are required only on a deviation, the checkpoint runs the reconcile it plans and states the review
   facts, and the merge calls closeout.
 
-- _Note:_ Holds a proposed answer to check against the code before building on it:
-  `notes-review-orchestration-right-sizing.md` § Proposed answers.
+- _Note:_ Its proposed answer, a fix after publication beyond an erratum, is superseded by A7: the archive follows the
+  confirmed merge, so the case arises only for a Shipped unit, under the errata convention as today.
 
     - `[ ]` **6.3.a Reopen**
         - Build `test-first` (one behavior at a time):
@@ -964,8 +965,8 @@ continuation, session start follows the split, and the asks read what they show 
             - otherwise the archive composes from the criteria marks and the pull request's description
             - the rule applies at both readiness callers (`lifecycleArtifactFacts`), and malformed content still
               refuses
-            - a fix after publication that changes a shipped outcome or adds a deferral before the archive runs the
-              alignment check and refreshes the release notes and the pull request's description, tested apart from a
+            - a fix after publication that changes a shipped outcome or adds a deferral runs the alignment check and
+              refreshes the release notes and the pull request's description before the merge, tested apart from a
               Shipped unit's erratum
 
     - `[ ]` **6.3.c The checkpoint and the merge**
@@ -976,14 +977,10 @@ continuation, session start follows the split, and the asks read what they show 
             - the checkpoint runs the reconcile it plans and shows the host's review
             - its result states closure, the comparison's verdict and any held pass
             - its host reads are shared with status under one wait policy
-            - the merge calls each vehicle's closeout, retried after the host already merged; under
-              `with-integration` the archive comes before the checkpoint, whose `lifecycle-incomplete` remedy runs it
-              only for an Integrating unit not yet archived, with malformed or missing records keeping their own
-              repair, and `manual` is unchanged
-            - a fix after publication beyond an erratum is named at the merge ask
-            - after the archive, a fix's answer that it changes a shipped outcome or adds a deferral goes to the merge
-              ask's choice, an erratum or a new unit, and the completion requirement (`lifecycle-incomplete`) does not
-              refuse readiness before that ask
+            - the merge calls each vehicle's closeout, retried after the host already merged, and under
+              `with-integration` its result names the archive as its continuation,
+              `arc archive <unit> --pr-url <url>`; the checkpoint's `lifecycle-incomplete` remedy composes what is
+              missing and runs no archive, and `manual` is unchanged (A7)
 
 ### `[ ]` **6.4 Session start and recovery follow the split — D2.1**
 
@@ -999,7 +996,8 @@ continuation, session start follows the split, and the asks read what they show 
           first step, which Tasks 7.1.c and 7.3.d use; a unit with a private delivery plan keeps verification,
           attestation, preparation and terminal integration through `verify-design-unit`; it keys on state, never on a
           rendered command, and sends a unit whose terminal verification stays open through the reads to the first
-          workflow (today an open leaf routes to the task loop and `checkMetaPrepareTasks` refuses preparation)
+          workflow (today an open leaf routes to the task loop and `checkMetaPrepareTasks` refuses preparation), and a
+          unit merged and not yet archived to the second, at the archive (`merged-needs-archival`, A7)
         - the singleton boundary's states and transitions, approval before the push and withdrawal after approval
           included, select each workflow on Task 4.1.c's version; the task guard, subject resolution and the status and
           recovery readers change together (`runStoreReopen`)
@@ -1111,9 +1109,9 @@ under 39,000 bytes.
 
     - `[ ]` **7.1.b The workflow after publication**
         - First list the prose rechecks and stops in `integrate-design-unit`, classed as in Task 7.1.a.
-        - The push and the pull request, the checks on the published head, the archive and the merge in the
-          cadence's order, a hand-resolved base merge read before its push, and the landing's measures reported from
-          the transcript and from command results.
+        - The push and the pull request, the checks on the published head, the merge and then the archive (A7), a
+          hand-resolved base merge read before its push, and the landing's measures reported from the transcript and
+          from command results.
         - A resumed push starts from the publication command, which runs closure and the comparison again, never
           from a bare push. A conflict it finds before the first push takes Task 7.1.a's route: the resolution and
           the alternatives set aside go to the Owner before its commit, then any owed read, and the publication ask
@@ -1195,12 +1193,11 @@ under 39,000 bytes.
         - `verification-review` and `validate-criteria`: the criteria read by default, the identity digest the
           launch computes, and each entry's named deviation, or none.
         - `adversarial-review` § Pass record: a criteria record is written at the first ask after its read returns,
-          or after publication when it returns, before the archive, with its launch as its identity; it lands no
+          or after publication when it returns, before the merge ask, with its launch as its identity; it lands no
           larger than its recorded size.
 
     - `[ ]` **7.3.d The lifecycle methods**
-        - `archive-design-unit`: completion notes only on a deviation, and a fix after publication beyond an erratum
-          under § Post-`Shipped` errata convention.
+        - `archive-design-unit`: completion notes only on a deviation (A7 leaves its errata convention as it is).
         - `reopen-design-unit`: a no-task reopen resumes at the reads.
 
 ### `[ ]` **7.4 Rules, strategies and the throughline's shipped home — D1.2, D1.7, D1.9, D1.14, D2.3, D2.4**
@@ -1258,6 +1255,14 @@ under 39,000 bytes.
           residual for the Owner's `covered` selection, and that a mandatory read of an unproved difference meets
           the same concern.
         - ADR-034: its 2026-09-10 amendment's per-fix verification scope, displaced for an Errand and a singleton.
+
+### `[ ]` **7.R The verification text names each check by what the session did — D2.3 (A8)**
+
+- _Goal:_ The text Tasks 7.1 to 7.3 write names each check by what the session did, with `source-grounding`'s runner
+  labels, and says "author" only of the side accountable for the work (A8).
+
+- Built with those tasks' text: no check is called the implementer's pass, and none says the verifying session wrote
+  the change; the author check keeps its name. Whether a non-builder's code check shrinks is not this task's.
 
 ### `[ ]` **7.6 A landing through the two workflows** — validate exit criterion at segment scope
 
@@ -1378,6 +1383,9 @@ under 39,000 bytes.
 
 - `[ ]` A cancel's mark decides a look that ended with no receipt, whichever build wrote its outcome, and a look with
   a recorded receipt ends as attested (A1).
+
+- `[ ]` The verification text the two workflows and the review methods ship names each check by what the session did,
+  with `source-grounding`'s runner labels, and says "author" only of the side accountable for the work (A8).
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
