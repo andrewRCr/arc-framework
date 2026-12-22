@@ -293,9 +293,7 @@
   (free-text `successorRecommendation`) and a yes would authorize the pass. The Owner wants that authorization, and
   `review-triage` already lets one reply grant the set and the next activity.
 
-- _Approach:_ (1) Extend § Recommend on advisory forks: end with one question whose "yes" accepts every
-  recommendation, naming each thing it approves; § A stop with one answer and the merge invariant keep their own
-  stops. (2) Give the report input a structured recommended look (one that `nextLooks` admits, or stop) and have
+- _Approach:_ (1) The rule for § Recommend on advisory forks is in the project inbox as `fd27b14e`. (2) Give the report input a structured recommended look (one that `nextLooks` admits, or stop) and have
   `response-report.ts`'s closer name it as its own clause, such as `… → push, then fix check round 2?`; update
   `disposition-report` § Closing question and its examples. Ask separately for an over-ceiling pass (its consequence
   comes first), a finding with an open question, and a pass an Owner-set stop rules out. Fix-check approval has no
