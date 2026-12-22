@@ -2259,5 +2259,7 @@ through its amendment route.
   _Supersedes:_ D2.11, The archive's place; D2.12. _Trigger:_ door. _Work:_ none. _Revalidated:_ pending → 7.6.
 - **A8** — 2026-12-22 — spec-depth: the shipped verification text names each check by what the session did.
   _Supersedes:_ none. _Trigger:_ door. _Work:_ 7.R. _Revalidated:_ pending → 7.6.
+- **A9** — 2026-12-22 — task: an empty rollup with no required status check reaches the ask with its note, not a refusal.
+  _Supersedes:_ none. _Trigger:_ door. _Work:_ 2.R. _Revalidated:_ pending → 7.6.
 
 ---
