@@ -1862,3 +1862,22 @@
 
 - _Captured during:_ `write-fan-out-attribution`, review pass 2 (finding F2, rejected there as pre-existing and outside
   that change).
+
+### `[ ]` **Key the documented-command check's dormant list by file and command, not line**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `0325d0f2`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ `integration/command-surface-documentation.test.ts` pins each dormant emitted command as
+  `<file>:<line>: <command>` (`DORMANT_EMITTED_COMMANDS`). An edit that only shifts a line in one of those files fails
+  the integration tier, which `test:changed` never selects, so the failure surfaces late. In `cutover-notes-removal` a
+  deletion in the save/load module moved its entry's line, and only the integration content tier caught it.
+
+- _Approach:_ match dormant entries on file and command, keeping the count, so moving code does not fail the check.
+
+- _Files:_ `packages/arc-framework/__tests__/integration/command-surface-documentation.test.ts`.
+
+- _Captured during:_ `cutover-notes-removal`'s deferred-review batch (Owner, 2026-12-08).
