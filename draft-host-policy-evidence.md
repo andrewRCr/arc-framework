@@ -187,6 +187,9 @@ a case most asks never meet.
 - **Not here:** driving a merge queue, or evaluating the rules ARC only names.
 - **Limit:** no host read can say whether an optional check will ever appear. The design states what was found and
   leaves the host's own rules to hold the merge.
+- **Limit:** the carry covers a base merge. `history-policy` plans to let a pushed branch be rewritten onto its base by
+  default, and a rewritten head is not a merge commit, so it asks again. The second half of the proof, an identical tree
+  from a clean redo, would apply there too; widening the first half is that unit's to settle with this one.
 - **Build order:** after `review-orchestration-right-sizing` lands in `merge.ts`, `errand-merge.ts` and
   `checks-await.ts`.
 
