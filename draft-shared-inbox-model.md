@@ -21,7 +21,7 @@
   taking in `inbox-publication-concurrency` (§ Several sessions can write at once); an entry's two dates and its review
   (§ Nothing sits unseen); which triage outcomes stop (§ Triage asks for decisions, not confirmations); named lists in
   the queue; how a stalled Errand changes hands.
-- **Next:** the three-person walkthrough (§ Test: three people), then the inbound entries.
+- **Next:** the four answers the three-person walkthrough proposes (§ Test: three people), then the inbound entries.
 
 ## Problem / Motivation
 
@@ -199,7 +199,8 @@ trigger. Session start does not read the project inbox, because that would add w
 weakness is that a project whose people stop housekeeping reviews nothing; the pool's view therefore shows what is due
 as well.
 
-- **Declining is normal.** A declined entry leaves with its reason; the store's history keeps it findable.
+- **Declining is normal.** A declined entry leaves with its reason and stays findable (§ Test: three people proposes how,
+  since a removal records no reason today).
 - **Size warns at the write.** A write that leaves a list near the 1 MiB cap (`PROJECTED_RECORD_MAX_BYTES`) says so.
   Today the first sign is a refused write.
 
@@ -292,8 +293,8 @@ Principles 1 and 3).
 
 ## Open Decisions
 
-1. **Labels.** Settled in § Labels, its rules for changing the areas included. `ENTRY_CONFIGS` admits only `Created` as a
-   managed field in the project inbox today, but other descriptors survive a move, so labels can be written before the
+1. **Labels.** Settled in § Labels, its rules for changing the areas included. `ENTRY_CONFIGS` admits only `Created` as
+   a managed field in the project inbox today, but other descriptors survive a move, so labels can be written before the
    grammar manages them.
 2. **Moving the existing pool.** Done on 2026-12-22: 136 entries moved with labels, five merged, five removed. 49 entries
    already queued for a session stayed in the personal inbox and move once their Errands close. Named lists in the queue
@@ -322,6 +323,32 @@ Every settled decision is walked through this before the draft is ready, since o
 - Chao starts an Errand and goes on leave.
 - A month later, 40 entries have had no reader. Who is asked, and what are they shown?
 - The same project later adopts an external tracker for unassigned work.
+
+**First walk, 2026-12-22.** Four steps hold and four parts break:
+
+| Step                             | Result                                                                                      |
+| -------------------------------- | ------------------------------------------------------------------------------------------- |
+| Two captures of one defect       | Breaks. Nothing at triage looks for a duplicate, and nobody sees another's personal inbox   |
+| Ana's entry joins Ben's unit     | Holds. It waits in Ben's inbound list, shown at his next planning session, for him to accept |
+| Ana declines one                 | Breaks. `removeInboxEntry` keeps no reason, so nobody can learn why it went                 |
+| Ben and Chao pick the same entry | Holds. The first start claims it, and the other's next offer skips it                       |
+| Chao goes on leave               | Holds for the started Errand. Breaks for captures Chao never triaged                        |
+| 40 entries with no reader        | Breaks. Whoever runs housekeeping most does everyone's reviews and decides on their entries |
+| An external tracker              | Holds, if every rule names the project inbox by its role: work worth doing, not yet started |
+
+Proposed answers:
+
+- **Duplicates:** before an entry moves to the project inbox, triage compares it with the entries and open Errands in the
+  same area. Two people who triage before either syncs can still each send one; the review and the short list catch
+  those later.
+- **Declines:** declining takes a reason. ARC keeps it with the entry's title, its text and who declined it, where a
+  search by entry ID finds it.
+- **Whose review:** a batch takes the entries its reader captured first, since they know them best, then the oldest of
+  anyone's. `_Routed from:_` already names the person. Anyone may decide on a project entry, as `mayRemoveEntry` allows
+  today, and the person who captured it sees a decline by someone else at their next housekeeping.
+- **Untriaged captures of someone who is away:** a limit. A personal inbox is its person's own, so ARC shows nobody else
+  its contents. The loss is that those captures wait for the person, and someone leaving a project for good has to run
+  housekeeping first.
 
 ## What This Replaces
 
