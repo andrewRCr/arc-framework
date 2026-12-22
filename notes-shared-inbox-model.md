@@ -166,6 +166,30 @@ other looks as `advisory-design-review-report.md`. What was taken, and why:
   decline, which matters more now that declining is the default; moving receipt cleanup out, since this design adds
   the receipts.
 
+### Draft, loop 2, fix check 2 since pass 1 (2026-12-22)
+
+- **Reviewed:** `5dfcec8dc703f34115084f99b37680e29953709f0695a617d21af31fed22f596`, with `errand-queue-lists`' draft at
+  `e9b6c4ee0ef11dacddf038a30e602b3f5aef6f29478be0422c49b811e581c689`. Runner independent.
+- **Report:** `bbfdeae95b0116bd62fe6857a3c7ffd94902b7d15fbb0667eabe6078e6422e14`; prompt
+  `d1aed1e3e6c543467d0cd511b45322d8d653a5498afe222fcd7d95fcdd939040`.
+- **Result:** 10 findings, verified as 3 major and 7 minor. 9 fixed, 1 rejected. Material causes 5, 2, then 2.
+
+| Finding | Grade | Action and tag                                                                                                |
+| ------- | ----- | ------------------------------------------------------------------------------------------------------------- |
+| R9      | major | Fix, new design: queuing a project entry sets `Reviewed`, so a review elsewhere does not propose declining it |
+| R4      | major | Fix, local, in `errand-queue-lists`: a close or abandon clears only its own Errand's mark                     |
+| R8      | major | Fix, local: an early review takes the entries closest to their review date                                    |
+| R1      | minor | Fix, local: a test case and the build order point at the partial-protection limit                             |
+| R2      | minor | Fix, local: triage removes a new unit whose entry it could not move                                           |
+| R5, R6  | minor | Fix, local, in `errand-queue-lists`: what stays open between two online starts; personal entries              |
+| R7      | minor | Fix, local: an abandoned Errand still returns its entry after a change of `pm.mode`                           |
+| R10     | minor | Fix, local: a start under full protection fetches today, after it has picked its entry                        |
+| R3      | minor | Won't fix: a queue change in the instant a partial Errand opens starts one Errand in the old order            |
+
+- **Trend:** discovering. What was left came mostly from text added the same day.
+- **Stop reason:** the draft is accepted with these fixes and without a further look. Each is a sentence or less, and
+  the specification gets its own independent review.
+
 ## For the specification
 
 ### Triage's stops, agreed with `autonomy-levels`
