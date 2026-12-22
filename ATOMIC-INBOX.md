@@ -2517,3 +2517,20 @@
   persistence paths in `respond-command.ts` each detect their own replay, so each needs the check and a test of both
   arms.
 - _Captured during:_ the guidance queue's 12-14 item 4 (`52fed835`), which landed the text only.
+
+### `[ ]` **Remove or check the unused local attest helper**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `fabadbad`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ `attestLocalReviewResult` in `packages/arc-framework/src/scripts/review-gate/runtime/local-attestation.ts`
+  has no caller under `src`, yet it appends a local review receipt without the disclosure checks the attest command
+  applies, so the two recording paths follow different rules. Its tests (`local-attestation.test.ts`,
+  `local-review-receipt-store.test.ts`) pass disclosures it never keeps.
+- _Approach:_ Remove the helper and re-point its validation tests at `createLocalReviewReceipt`, or route it through
+  the command's disclosure checks.
+- _Captured during:_ `review-evaluator-isolation`'s standard code review, pass 1: finding F1, deferred in disposition
+  set `sha256:a1be21695e1dc89909ab63acecccd7d85f8171a004669b6976d1ce163728ecd7`.
