@@ -16,7 +16,8 @@
   routing method), so it does not reach `Novel`.
 - **Boundary:** stays one design unit for now. Capture, triage, choosing and the queue are one model: each place's
   meaning depends on the others. Re-read once the open decisions settle (§ Boundary).
-- **Next:** settle the labels (Open Decision 1), then how the existing pool moves (Open Decision 2).
+- **Resolved:** the labels, their values and where they are stored (2026-12-22, § Labels).
+- **Next:** how the existing pool moves (Open Decision 2), then what an entry's date means (Open Decision 8).
 
 ## Problem / Motivation
 
@@ -84,12 +85,44 @@ The store cutover and later units delivered much of the July design and removed 
 
 ### Choosing is its own step
 
-- **Labels, not essays.** Each project entry carries an area and a kind, set at triage. Size adds little when every
-  entry is a one-session task, and value reads better as one plain sentence in the entry than as a score.
+- **Labels, not essays.** Each project entry carries an area and a kind, set at triage (§ Labels). Size adds little when
+  every entry is a one-session task, and value reads better as one plain sentence in the entry than as a score.
 - **A view, not a file.** The CLI shows the pool by area and kind with counts and ages. The projected Markdown file stays
   the editable source.
 - **A short list.** On request, an agent proposes five to ten candidates, each with its reason, including clusters one
   Errand could clear. The person picks, and the picks join the queue.
+
+### Labels
+
+Settled 2026-12-22, from reading all 214 titles in the measured inbox: both labels are stored on the entry and set at
+triage, so a personal capture needs neither.
+
+**Kind** is ARC's own fixed list, because each kind changes what happens next:
+
+| Kind     | Meaning                                              | What it changes                              |
+| -------- | ---------------------------------------------------- | -------------------------------------------- |
+| Fix      | Something behaves wrongly                            | Ready to run                                 |
+| Improve  | It works, but could be faster, clearer or simpler    | Ready to run                                 |
+| Find out | The result is an answer                              | Ready to run; its size is unknown            |
+| Decide   | Needs a decision before anyone can build it          | Asked at triage, or waits on a named person  |
+
+**Area** is the project's own list. This repository starts with tests and CI, review, storage and sync, Errands and
+inbox, design-unit lifecycle, session start and status, checks and hooks, and guidance and skills.
+
+**Changing the areas must never break an entry.** Proposed rules:
+
+- The list is tracked project configuration, like `review.standard_sources`, so a change is reviewed as any other.
+- The list guides; it never validates. The entry grammar accepts any non-empty area, as `validEntryFieldValue` does for a
+  field with no rule of its own. A closed check there would set aside every entry in a removed area, and the store
+  refuses writes to a list holding such an entry (`6948e252`). It would also refuse entries wherever a checkout's branch
+  still has the older list, since configuration follows the branch and the inbox does not.
+- **Add:** edit the list. **Remove:** its entries stay valid and show under "not on the list" until relabelled.
+  **Rename or merge:** edit the list, then replace the name in the projected project inbox and save; one file holds every
+  labelled entry not yet started. **Split:** the same, with a judgment per entry.
+- A write naming an unlisted area warns and names the list; it does not refuse.
+- An unknown kind reads the same way, so an older build tolerates a kind a newer one adds.
+- An Errand's description keeps both labels. `prepareErrandAdoption` moves the entry into it and an abandon moves it back,
+  and `entryForDestination` drops any managed field the destination does not admit, so both ends must admit them.
 
 ### Nothing sits unseen
 
@@ -115,11 +148,12 @@ Principles 1 and 3).
 
 ## Open Decisions
 
-1. **Labels.** The kind list; who defines a project's areas; whether both are stored or worked out when viewed. Leaning:
-   stored, since a CLI view cannot infer them. `ENTRY_CONFIGS` admits only `Created` as a managed field in the project
-   inbox today, but other descriptors survive a move, so labels can be written before the grammar manages them.
+1. **Labels.** Settled in § Labels, its rules for changing the areas still to confirm. `ENTRY_CONFIGS` admits only
+   `Created` as a managed field in the project inbox today, but other descriptors survive a move, so labels can be
+   written before the grammar manages them.
 2. **Moving the existing pool.** Whether the held entries move before or after labels are settled. Leaning: after, in
-   one pass that moves, labels and declines together, since reading 200 entries twice is the main cost.
+   one pass that moves, labels and declines together, since reading 200 entries twice is the main cost. The pass needs
+   the ban lifted, and the session that ranks the held pool told where the entries went.
 3. **How "project inbox in use" lands early.** One design unit has one pull request, so an early slice cannot ship from
    inside this one. Leaning: it needs only the lifted ban, the pass in Open Decision 2, and one or two Errands (project
    removal by command; a session-start line).
