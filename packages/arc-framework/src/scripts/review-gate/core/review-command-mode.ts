@@ -12,6 +12,7 @@ export const ReviewCommandModeSchema = z.enum([
   "review-local-attest",
   "review-local-cancel",
   "review-respond",
+  "review-report",
   "review-reduce",
   "review-local-resume",
   "review-hosted-request",

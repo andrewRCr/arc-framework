@@ -433,6 +433,7 @@ export const REVIEW_PUBLIC_REQUEST_SCHEMA_PATHS = [
   "review hosted await",
   "review reduce",
   "review respond",
+  "review report",
   "review hosted request",
   "review readiness",
   "review lane read",

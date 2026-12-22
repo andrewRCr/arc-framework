@@ -11,12 +11,13 @@ import { z } from "zod";
 import { formatUnexpectedError } from "../lib/errors.js";
 import type { GitExec } from "../lib/git/index.js";
 import { gitExec } from "../lib/io-context.js";
-import { ArcError } from "../lib/kernel/index.js";
+import { type ManagedPath, ArcError } from "../lib/kernel/index.js";
 import { isMarkdownPathExcluded, validateMarkdownPath } from "../lib/markdown/authority.js";
 import { assertIndexedMarkdownCheckerAlignment, resolveIndexedMarkdownCheckerPaths } from "../lib/markdown/checker-alignment.js";
 import { loadIndexedMarkdownDependencies } from "../lib/markdown/indexed-dependencies.js";
 import type { ReadIndexedBlob } from "../lib/markdown/indexed-snapshot.js";
 import { createIndexedMarkdownReader } from "../lib/markdown/indexed-reader.js";
+import { explicitProjectedMarkdownPaths, type ReadProjectedMarkdownPaths } from "../lib/markdown/projected-operands.js";
 import { resolveMarkdownRepositoryRoot, validateExplicitMarkdownPaths } from "../lib/markdown/selection.js";
 import { enumerateStagedMarkdownGatePaths } from "../lib/markdown/staged-gate.js";
 import { underwrapRule } from "../lib/markdown/underwrap.js";
@@ -51,14 +52,16 @@ interface UnderwrapInputs {
   readonly allowIgnored: boolean;
   readonly exec: GitExec;
   readonly readBlob: ReadIndexedBlob;
+  readonly readProjectedSelection?: ReadProjectedMarkdownPaths;
 }
 
-async function readUnderwrapBytes(options: UnderwrapInputs, path: string, automatic: boolean): Promise<Uint8Array | null> {
+async function readUnderwrapBytes(options: UnderwrapInputs, path: string, automatic: boolean, worktree: boolean): Promise<Uint8Array | null> {
   const worktreePath = join(options.root, ...path.split("/"));
-  const bytes = options.worktree ? await readFile(worktreePath) : await options.readBlob(options.root, path);
+  const bytes = worktree ? await readFile(worktreePath) : await options.readBlob(options.root, path);
   if (bytes === null) {
     if (automatic) return null;
-    throw new ArcError(`Indexed Markdown blob is missing: ${path}`, "markdown.index-blob-missing");
+    throw new ArcError(`Indexed Markdown blob is missing: ${path}. Stage an included file and retry, `
+      + "or use --worktree to check an included worktree file.", "markdown.index-blob-missing");
   }
   return bytes;
 }
@@ -82,33 +85,48 @@ async function assertExplicitIndexAlignment(options: UnderwrapInputs, paths: rea
   }
 }
 
-async function readUnderwrapStrings(options: UnderwrapInputs): Promise<Record<string, string>> {
+async function selectUnderwrapPaths(options: UnderwrapInputs): Promise<readonly ManagedPath[]> {
+  if (options.paths.length === 0) {
+    return (await enumerateStagedMarkdownGatePaths(options.root, options.exec))
+      .filter(path => path.endsWith(".md") && !isMarkdownPathExcluded(path));
+  }
+  const paths = [...new Set(options.paths.map(validateMarkdownPath))];
+  const excluded = paths.find(isMarkdownPathExcluded);
+  if (excluded !== undefined) throw new ArcError(`Markdown path is excluded: ${excluded}`, "markdown.excluded-path");
+  return paths;
+}
+
+async function readUnderwrapStrings(options: UnderwrapInputs): Promise<{
+  strings: Record<string, string>; indexed: boolean;
+}> {
   const automatic = options.paths.length === 0;
-  const paths = automatic
-    ? (await enumerateStagedMarkdownGatePaths(options.root, options.exec)).filter(path => path.endsWith(".md") && !isMarkdownPathExcluded(path))
-    : [...new Set(options.paths.map(validateMarkdownPath))];
-  for (const path of paths) {
-    if (isMarkdownPathExcluded(path)) throw new ArcError(`Markdown path is excluded: ${path}`, "markdown.excluded-path");
-  }
-  if (!automatic && !options.worktree) {
-    await assertExplicitIndexAlignment(options, paths);
-  }
-  if (options.worktree) {
-    await validateExplicitMarkdownPaths({ root: options.root, paths, operation: "lint-read", exec: options.exec, lstat, realpath,
-      allowIgnoredPaths: options.allowIgnored ? new Set(paths) : undefined });
-    process.stderr.write("Working-tree feedback only; does not certify the Git index.\n");
+  const paths = await selectUnderwrapPaths(options);
+  const allowed = options.allowIgnored ? new Set(paths)
+    : automatic || options.worktree ? new Set<ManagedPath>()
+    : await explicitProjectedMarkdownPaths(options.root, paths, options.exec, options.readProjectedSelection);
+  const worktreePaths = options.worktree ? paths : paths.filter(path => allowed.has(path));
+  const worktree = new Set(worktreePaths);
+  const indexPaths = paths.filter(path => !worktree.has(path));
+  if (!automatic && indexPaths.length > 0) await assertExplicitIndexAlignment(options, indexPaths);
+  if (worktreePaths.length > 0) {
+    await validateExplicitMarkdownPaths({ root: options.root, paths: worktreePaths, operation: "lint-read", exec: options.exec,
+      lstat, realpath, allowIgnoredPaths: allowed.size > 0 ? allowed : undefined });
+    const scope = indexPaths.length > 0 ? "Projected files are checked against their worktree bytes."
+      : "Working-tree feedback only; does not certify the Git index.";
+    process.stderr.write(`${scope}\n`);
   }
   const strings: Record<string, string> = {};
   for (const path of paths) {
-    const bytes = await readUnderwrapBytes(options, path, automatic);
+    const bytes = await readUnderwrapBytes(options, path, automatic, worktree.has(path));
     if (bytes === null) continue;
     strings[path] = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   }
-  return strings;
+  return { strings, indexed: !options.worktree && (automatic || indexPaths.length > 0) };
 }
 
-/** Certify index paths by default; --worktree checks explicit files without certifying the index. */
-export async function main(cwd = process.cwd(), receivedPaths: readonly string[] = process.argv.slice(2)): Promise<number> {
+/** Certify indexed paths and check explicitly named projected records in the worktree. */
+export async function main(cwd = process.cwd(), receivedPaths: readonly string[] = process.argv.slice(2),
+  overrides: { readProjectedSelection?: ReadProjectedMarkdownPaths } = {}): Promise<number> {
   try {
     const { values, positionals } = parseArgs({ args: [...receivedPaths], allowPositionals: true,
       options: { worktree: { type: "boolean", default: false }, "allow-ignored": { type: "boolean", default: false } } });
@@ -122,13 +140,13 @@ export async function main(cwd = process.cwd(), receivedPaths: readonly string[]
     const exec: GitExec = (command, args, options) => gitExec(command, args, { ...options, indexFile });
     const root = await resolveMarkdownRepositoryRoot({ cwd, exec, realpath });
     const { readBlob, readBlobs } = createIndexedMarkdownReader(indexFile);
-    const strings = await readUnderwrapStrings({ root, paths: positionals, worktree: values.worktree,
-      allowIgnored: values["allow-ignored"], exec, readBlob });
+    const { strings, indexed } = await readUnderwrapStrings({ root, paths: positionals, worktree: values.worktree,
+      allowIgnored: values["allow-ignored"], exec, readBlob, readProjectedSelection: overrides.readProjectedSelection });
     if (Object.keys(strings).length === 0) {
       process.stderr.write("No changed indexed Markdown files to check for under-wrapping.\n");
       return 5;
     }
-    if (!values.worktree) {
+    if (indexed) {
       const runtimePaths = await resolveIndexedMarkdownCheckerPaths({ root, readBlob, readBlobs, entryPaths });
       await assertIndexedMarkdownCheckerAlignment({ root, readBlob, readBlobs, readFile, runtimePaths });
       await loadIndexedMarkdownDependencies({ root, readBlob, runtimeVersions: markdownRuntimeVersions() });

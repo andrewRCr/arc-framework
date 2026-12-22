@@ -10,7 +10,7 @@ import { createRefFixture } from "../helpers/store/ref-fixture.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { seed, update } from "../helpers/store/suite-tools.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
-import { createRefStore } from "../../src/lib/store/create.js";
+import { createRefStore, withRefReadSession } from "../../src/lib/store/create.js";
 import { lookupByRoute, pointReadRoutes, withPointReadRoutes } from "../helpers/store/point-read-routes.js";
 
 const firstUid = "00000000-0000-4000-8000-000000000001";
@@ -39,9 +39,18 @@ describe("lookup over live state refs", () => {
 
   it.each(pointReadRoutes)("ranks a cohort current slug above a work item's former slug (%s)", async (route) => {
     const f = await createRefReadFixture();
-    await plantOwner(f.root, firstUid, "alpha", ["beta"]);
+    const work = await plantOwner(f.root, firstUid, "alpha", ["beta"]);
     const reference = await plantOwner(f.root, secondUid, "beta", [], "cohort/document");
-    expect(success(await lookupByRoute(f, route, SlugSchema.parse("beta")))).toEqual({ reference });
+    const slug = SlugSchema.parse("beta");
+    const live = await lookupByRoute(f, route, slug);
+    expect(success(live)).toEqual({ reference });
+    const typed = RecordReferenceSchema.parse({ ...work, owner: { type: "work-item", name: slug } });
+    const liveRead = await f.store.read({ reference: typed });
+    expect(success(liveRead).reference).toEqual(work);
+    await withRefReadSession(f.ports, async store => {
+      expect.soft(await store.lookup({ kind: "slug", slug })).toEqual(live);
+      expect(await store.read({ reference: typed })).toEqual(liveRead);
+    });
   });
 
   it.each(withPointReadRoutes([["current"], ["former"]] as const))("resolves a cohort-only %s slug (%s)", async (match, route) => {
@@ -58,18 +67,34 @@ describe("lookup over live state refs", () => {
         primary: { role: "work-item/meta", placement: { kind: "active" } } }) },
       { path: "extra-alpha.md", content: "Retained companion.\n" },
     ]);
-    expect(await lookupByRoute(f, route, SlugSchema.parse("alpha")))
-      .toMatchObject({ status: "refused", refusal: { code: "not-found" } });
+    const slug = SlugSchema.parse("alpha");
+    const live = await lookupByRoute(f, route, slug);
+    expect(live).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
+    const reference = RecordReferenceSchema.parse({ owner: { type: "work-item", name: slug }, kind: "work-item/companion", key: "extra" });
+    const liveRead = await f.store.read({ reference });
+    expect(success(liveRead)).toMatchObject({ reference: { owner: { uid: firstUid } }, content: "Retained companion.\n" });
+    await withRefReadSession(f.ports, async store => {
+      expect.soft(await store.lookup({ kind: "slug", slug })).toEqual(live);
+      expect(await store.read({ reference })).toEqual(liveRead);
+    });
   });
 
   it.each(withPointReadRoutes([["current"], ["former"]] as const))("names both owners when the highest %s-slug tier is ambiguous (%s)", async (tier, route) => {
     const f = await createRefReadFixture();
     const first = await plantOwner(f.root, firstUid, tier === "current" ? "shared" : "alpha", ["shared"]);
     const second = await plantOwner(f.root, secondUid, tier === "current" ? "shared" : "beta", ["shared"]);
-    expect(await lookupByRoute(f, route, SlugSchema.parse("shared"))).toMatchObject({ status: "refused", refusal: {
+    const slug = SlugSchema.parse("shared");
+    const live = await lookupByRoute(f, route, slug);
+    expect(live).toMatchObject({ status: "refused", refusal: {
       code: "ambiguous-match", tie: { liveness: "live", name: tier }, candidates: expect.arrayContaining([first, second]),
       remedy: clashRepair([first, second], { liveness: "live", name: tier }),
     } });
+    const reference = RecordReferenceSchema.parse({ ...first, owner: { type: "work-item", name: slug } });
+    const liveRead = await f.store.read({ reference });
+    await withRefReadSession(f.ports, async store => {
+      expect.soft(await store.lookup({ kind: "slug", slug })).toEqual(live);
+      expect(await store.read({ reference })).toEqual(liveRead);
+    });
   });
 
   it.each(["uid", "slug"])("resolves a lineage origin by %s from registry metadata and path presence", async (match) => {

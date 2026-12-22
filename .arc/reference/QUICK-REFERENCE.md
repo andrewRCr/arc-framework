@@ -45,7 +45,7 @@ npm install
 # Lint all documentation (preferred: pinned local version)
 npm run -s lint:md
 
-# Lint specific file (use --no-globs to avoid re-processing config globs)
+# Lint one file, including an explicitly named projected record
 npm run -s lint:md:file -- "path/to/file.md"
 
 # Auto-fix specific file
@@ -54,8 +54,11 @@ npm run -s lint:md:fix:file -- "path/to/file.md"
 # Certify the exact staged candidate (normally run by pre-commit)
 npm run -s lint:md:staged
 
-# Check under-wrapping while writing a file, before staging (feedback only)
+# Check under-wrapping in the worktree (feedback only)
 npm run -s lint:md:underwrap -- --worktree "path/to/file.md"
+
+# Check under-wrapping in a projected record
+npm run -s lint:md:underwrap -- ".arc/active/current/spec-example.md"
 
 # Lint specific directory
 npx --yes markdownlint-cli2 ".arc/reference/**/*.md"
@@ -63,8 +66,6 @@ npx --yes markdownlint-cli2 ".arc/reference/**/*.md"
 
 **Important:**
 
-- Without `--no-globs`, markdownlint-cli2 processes config globs **in addition to** specified files
-- Use `--no-globs` when checking/fixing individual files to avoid processing entire workspace
 - If local dependencies are unavailable, use fallback: `npx --yes markdownlint-cli2 ...`
 - `markdownlint-cli2 --fix` does not fix MD060 (table alignment). Use the repository's explicit table formatter:
 
@@ -123,7 +124,7 @@ npm run lint:sh
 Root TypeScript targets precede the optional adapter `--`. ESLint runs in package cwd so suppression keys remain
 package-relative; option values and explicitly forwarded positional patterns after that delimiter use the same
 native base. Package-local `lint:ts:file` also retains package-relative paths. Markdown lint/fix helpers accept
-literal repository-relative filenames through their existing `--no-globs` scripts.
+literal repository-relative filenames.
 
 ### Type Checking
 

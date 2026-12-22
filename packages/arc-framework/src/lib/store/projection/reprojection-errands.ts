@@ -1,12 +1,14 @@
 /** Move bound flat Errand descriptions through the ordinary guarded re-lay once per projection. */
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { resolveArcPath } from "../../layout/index.js";
+import { isLegacyCompletedErrandPath, resolveArcPath } from "../../layout/index.js";
 import { recordReferences, sameReference, type RecordReference } from "../identity.js";
 import { readArchivedOwners } from "./archived-owners.js";
 import { completedErrandAddress, legacyCompletedErrandPath } from "./errand-layout.js";
 import { commitProjectionIndex } from "./index-file.js";
-import { projectionIndexBacking, ProjectionPartitionMismatch } from "./index-memory.js";
+import {
+  loadProjectionGroups, partitionedProjectionEntries, projectionIndexBacking, ProjectionPartitionMismatch,
+} from "./index-memory.js";
 import type { ProjectionIndex } from "./index-schema.js";
 import { applyProjectionRefresh, type ProjectionRefreshInput } from "./refresh.js";
 
@@ -20,7 +22,11 @@ export async function reprojectCompletedErrands(input: ProjectionRefreshInput): 
   const before = completedPartitionIdentity(index);
   if (before === "[]") return index;
   const receipt = join(root.location.stateDir, MIGRATION_RECEIPT);
-  if (before !== undefined && before === await readFile(receipt, "utf8").catch(() => null)) return index;
+  if (await migrationAcknowledged(receipt, before)) return index;
+  if (!mayHoldFlatDescription(index)) {
+    await acknowledgeMigration(input, index, receipt);
+    return index;
+  }
 
   const archived = await readArchivedOwners(input.source, "work-item/record", input.version);
   if (archived.kind === "refused") {
@@ -60,12 +66,35 @@ export async function reprojectCompletedErrands(input: ProjectionRefreshInput): 
   return published;
 }
 
+/**
+ * whether any completed partition may still hold a flat description. listing the archive costs more with every unit
+ * that ends, and each archive change brings the check back, so the checkout's own index decides whether to list.
+ */
+function mayHoldFlatDescription(index: ProjectionIndex): boolean {
+  const backing = projectionIndexBacking(index);
+  if (backing === undefined) return true;
+  // a separate view, since the entries a later pass enumerates are those of the partitions loaded in its own
+  const view = { ...index, entries: partitionedProjectionEntries({ ...backing, loaded: new Map(backing.loaded) }) };
+  try {
+    loadProjectionGroups(view, Object.keys(backing.groups).filter(group => group.startsWith(".arc/completed/")));
+  } catch (error) {
+    // the move itself reports a partition it cannot read
+    if (error instanceof ProjectionPartitionMismatch) return true;
+    throw error;
+  }
+  return Object.keys(view.entries).some(path => isLegacyCompletedErrandPath(path));
+}
+
 /** A later archive change or rebuild invalidates the receipt only when its completed partitions change. */
 function completedPartitionIdentity(index: ProjectionIndex): string | undefined {
   const backing = projectionIndexBacking(index);
   if (backing === undefined) return undefined;
   return JSON.stringify(Object.keys(backing.groups).filter(group => group.startsWith(".arc/completed/")).sort()
     .map(group => [group, backing.groups[group]?.name]));
+}
+
+async function migrationAcknowledged(receipt: string, identity: string | undefined): Promise<boolean> {
+  return identity !== undefined && identity === await readFile(receipt, "utf8").catch(() => null);
 }
 
 async function acknowledgeMigration(input: ProjectionRefreshInput, index: ProjectionIndex, receipt: string): Promise<void> {

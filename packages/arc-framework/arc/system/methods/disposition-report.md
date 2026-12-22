@@ -12,6 +12,7 @@ override-active: false
 > - **When:** A caller presents a verified finding set for complete-set approval — a code-review set under
 >   [review-triage](review-triage.md), or a planning or verification pass under
 >   [adversarial-review](adversarial-review.md).
+> - **Rendered by:** `arc review respond -` for a recorded code review, and `arc review report -` for every other set.
 >
 > - **Contract:** Present the complete verified set as one report the approver decides from: a header, a table when
 >   there is more than one finding, one section per finding, the trend and decisions that bear on what comes next,
@@ -24,8 +25,42 @@ override-active: false
 
 ## disposition-report.default
 
-Render the report in this order. An optional element names its condition in brackets; leave it out when the
-condition does not hold, and never render an element only to say it does not apply.
+**Have the command write the report; never write it by hand.** `arc review respond -` renders the set it records, by
+[review-triage](review-triage.md). For a planning or verification pass, a fix-check round, or a standalone code-review
+report, give your judgments to `arc review report -`, which stores nothing:
+
+```yaml
+schemaVersion: 1
+review:            # kind: design | spec | task-list | amendment | criteria, with pass and passLimit, plus round for a
+                   #   planning fix check, and loop from the second loop on
+                   # or kind: code, with run: author-self-review | author-run | unknown-runner | separation-failure |
+                   #   replaced-report
+findings:          # in the reviewer's order, each with:
+                   #   findingId, locus, verificationRefs, title, issue, recommendation, rationale, openQuestions, fails
+                   #   reportedSeverity and any reportedNit, as first graded; left out when no one graded it
+                   #   sourceVerification: verified, with verifiedSeverity, disposition, trigger, any verifiedNit or
+                   #     cause, and a planning fix's tag
+                   #   or sourceVerification: not-supported, with disposition: reject
+                   #   a nit, reported or verified, only for kind: code
+trend:             # from the second look on: reading, rationale, and earlierLooks, one { pass, counts } per pass, its
+                   #   count and then each fix check's, with null for a count no note holds
+recommendation:    # the next look you recommend, or none, and why; required when a planning or criteria set carries a
+                   #   fix
+decisions:         # anything else left to decide, each with its recommendation
+releases:          # the steps approval releases, in order; never the next round or pass
+```
+
+`arc review report --schema` prints the exact fields, and a refusal names each one to correct. The command counts this
+look's findings, labels and orders them, names the looks a fix leaves open, and writes the approval question. It shows
+the Markdown in your text as written: use code spans and short lists where they help. It refuses headings, divider
+lines, fenced code blocks, and lines that start an HTML comment or a `pre`, `script`, `style`, or `textarea` block. That
+catches likely slips, not everything that can hide the rest of a report, so leave out other HTML yourself. Start the
+recommendation, the trend's rationale, and each open question with a sentence, since each follows other words on its
+line. A look that found nothing has no set, so it gets no report.
+
+Both commands return `dispositionReportText`. Show it whole, as `showReportWhole` says, unless a configured override of
+this method replaces or extends the presentation. What follows is the shape they render and what each field says. An
+optional element names its condition in brackets and is left out when the condition does not hold.
 
 ```markdown
 **<review position>** · <verified grade counts, then any unsupported count>
@@ -61,15 +96,16 @@ Approve: <what approval releases>?
 ```
 
 **Header.** Bold the review position: the review kind in full, then the pass or fix-check round, then, for a code
-review, the source that ran it. The kinds are design, spec, task-list, and amendment review, criteria verification,
-and standard code review. Examples include `Spec review — pass 1` and
+review, the source that ran it. The kinds are design, spec, task-list, and amendment review, criteria verification, and
+standard code review. Examples include `Spec review — pass 1` and
 `Standard code review — fix check, round 1 since pass 2, delegated agent (local)`. A hosted source names its provider,
-as `Codex (hosted)`. Leave the configured pass limit unsaid until it binds: a position at the limit adds
-`(limit reached)` and one past it `(over limit)`, since another pass then needs an override. Another stop reason joins
-the position. Then give each verified grade's finding count, most severe first, and the unsupported count, leaving out
-a zero count: `**Standard code review — pass 2, CodeRabbit (hosted)** · 🟠 2 major · 🟡 1 minor · 1 not supported`. Do
-not mark the result provisional or converged: every proposal is provisional, and its fixes show whether the look
-converged.
+as `Codex (hosted)`, and a standalone report names what ran it, as `Author self-review`. Leave the configured pass limit
+unsaid until it binds: a position at the limit adds `(limit reached)` and one past it `(over limit)`, since another pass
+then needs an override. A review restarted as a fresh loop names the loop from the second on:
+`Design review — loop 2, pass 1`. Then give each verified grade's finding count, most severe first, and the unsupported
+count, leaving out a zero count:
+`**Standard code review — pass 2, CodeRabbit (hosted)** · 🟠 2 major · 🟡 1 minor · 1 not supported`. Do not mark the
+result provisional or converged: every proposal is provisional, and its fixes show whether the look converged.
 
 **Labels and order.** Label each finding by the number its reviewer gave it, which ends its ID: `pass-2-F4` is `F4`.
 When any finding's ID ends in no such number, or two findings share one, label the whole set `F1`, `F2`, and onward in
@@ -96,8 +132,9 @@ normal use`, `unusual trigger`, or `contrived trigger`, and says nothing for an 
 
 Never add `Confirmed`, the finding's gating, or a note that a tag is advisory. Separate the fields with a blank line:
 Finding states what is wrong and why it matters, Action gives the response and its boundaries, and Detail says how the
-finding was verified — the source check, probe, or search behind the verdict. Separate adjacent sections with a blank
-line, `---`, and another blank line. Set the last section off the same way from what follows it.
+finding was verified — the source check, probe, or search behind the verdict. A field that starts with a list, quote, or
+table starts on the line below its label. Separate adjacent sections with a blank line, `---`, and another blank line.
+Set the last section off the same way from what follows it.
 
 **Trend.** Render it only when the lane has two or more looks; a first look has no trend. Lead with the
 [review-model][review-model-trend] reading and, in a sentence or two, where the review stands: what the counts show and
@@ -116,9 +153,9 @@ admits after it, then the recommended choice under `Recommended:`, so a recommen
 approval releases, and nothing more: the dispositions by action; for a fix, its verification scope, then the commit and
 push where the caller's `arc.commitInterlock` and `arc.pushInterlock` release them; then the hosted threads approval
 settles — `Approve: 2 fixes, 1 reject → focused verification → commit → push → settle 3 threads?`. A thread a fix
-answers settles once the fix is pushed, so it counts only when approval releases the push. Never name the next pass:
-approving the set authorizes none, so it stays a decision. A caller without a verification scope or interlocks names
-the dispositions alone, as in `Approve: 2 fixes, 1 defer?`.
+answers settles once the fix is pushed, so it counts only when approval releases the push. Never name the next round or
+pass: approving the set authorizes neither, so it stays a decision. A caller without a verification scope or interlocks
+names the dispositions alone, as in `Approve: 2 fixes, 1 defer?`.
 
 State each fact once. Do not repeat the header's counts, restate an ask, or label the agent's judgments as advisory.
 
@@ -127,8 +164,8 @@ the tagged table and sections, with no Trigger column, trigger in the status lin
 closing question. A valid finding's **Action** still names its trigger and class. Omit missing source fields rather than
 invent them.
 
-Hold each finding's locus and source-verification references outside the report. Give the evidence when asked,
-using the same label and display order:
+Hold each finding's locus and source-verification references outside the report. Give the command's
+`dispositionEvidenceText` when asked; it keeps the same labels and display order:
 
 ```markdown
 **Evidence**

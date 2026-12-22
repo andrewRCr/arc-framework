@@ -5,7 +5,8 @@ import { observeRecords } from "../../store/record-observations.js";
 import { pullHistoryForRetry } from "../../store/pull-consumption.js";
 import { followRenamedBranch, selectWorkBranchLink, workBranchName } from "../../store/lifecycle-branch.js";
 import { readBranchTracking, restoreClearedBranchTracking, type BranchTracking } from "../rename-branch-tracking.js";
-import { sequenceLifecycleWrite, type LifecycleWriteSequence } from "../sequence-lifecycle-write.js";
+import { readCheckoutBranch } from "../rename-move-checkout.js";
+import { prepareLifecycleSteps, sequenceLifecycleWrite, type LifecycleWriteSequence } from "../sequence-lifecycle-write.js";
 import { readWorkUnitCheckout } from "./unshared-work.js";
 import { reconcileRenameLocalBranch, reconcileRenameRemoteBranch, readRemoteBranchOid, type RenameRemoteBranchResult } from "../rename-identity.js";
 import { SlugSchema } from "../../kernel/index.js";
@@ -26,10 +27,11 @@ import { runCohortRename } from "../../store/cohort-rename.js";
 import { quoteShellArgument } from "../../release/commit-message-retry.js";
 /** A checkout rename retains its exact inverse until the record batch lands. */
 export interface StoreRenameCheckoutReceipt { report: RenameCheckoutReport; rollback: () => Promise<void>; repositoryCwd?: string; shape?: "spawned" | "in-place" }
-/** one reading of a checkout's recorded move: before it lands, its destination; once it has, a settlement of exactly the
- * marker generation read, which hands over its rollback receipt as soon as the marker is written */
+/** one reading of a checkout's recorded move: before it lands, its destination and any other worktree registered there;
+ * once it has, a settlement of exactly the marker generation read, which hands over its rollback receipt as soon as the
+ * marker is written */
 export type StoreRenameCheckoutMove =
-  | { landed: false; to: string }
+  | { landed: false; to: string; occupant?: string }
   | { landed: true; settle: (onPrepared: (receipt: StoreRenameCheckoutReceipt) => void) => Promise<StoreRenameCheckoutReceipt> };
 /** Physical checkout rename coordinates are marker-selected, independent of Branch. */
 export interface StoreRenameCheckoutRequest { checkoutPath: string; sourceSlug: string; targetSlug: string }
@@ -158,28 +160,42 @@ async function persistRename(ctx: StoreRenameContext, subject: StoreRenameSubjec
   state.report = prepared.result.report;
   return undefined;
 }
-/** a replay acts on one reading of the checkout's recorded move: before the move lands it never catches up the branch the
+/** a replay acts on one reading of the checkout's recorded move, taken while the selected checkout still held the design
+ * unit, since a reading of the path it left finds no move. before the move lands it never catches up the branch the
  * move names, which the settlement checks, and once it lands it settles exactly what it read, first, so a refused write
  * rolls both back */
 async function persistReplay(ctx: StoreRenameContext, subject: StoreRenameSubject, target: string, holder: string | null,
   branch: BranchRename | undefined, state: RenameRuntime): Promise<Extract<RunRenameResult, { status: "rejected" }> | undefined> {
   const move = holder === null ? null
     : await ctx.readCheckoutMove?.({ checkoutPath: holder, sourceSlug: subject.originName, targetSlug: target }) ?? null;
-  if (holder !== null && move?.landed === false && branch?.catchUp === true) return unlandedCatchUp(subject, target, holder, move.to);
+  if (holder !== null && !await stillHolds(ctx, subject, holder)) return movedHolder(subject, target, holder);
+  if (holder !== null && move?.landed === false && branch?.catchUp === true) return unlandedCatchUp(subject, target, holder, move);
   const settlement = move?.landed === true ? [settlementStep(subject, target, move, state)] : [];
   if (branch?.catchUp) return persistCatchUp(ctx, subject, branch, state, settlement);
-  if (move?.landed === true) state.checkout = await move.settle((receipt) => { state.checkout = receipt; });
-  return undefined;
+  const failed = await prepareLifecycleSteps(settlement);
+  return failed === undefined ? undefined : persistenceFailure(failed);
+}
+async function stillHolds(ctx: StoreRenameContext, subject: StoreRenameSubject, holder: string): Promise<boolean> {
+  const current = await readWorkUnitCheckout(ctx, subject.primary);
+  return current.kind === "held" && current.path === holder;
+}
+function movedHolder(subject: StoreRenameSubject, target: string, holder: string): Extract<RunRenameResult, { status: "rejected" }> {
+  return { status: "rejected",
+    reason: `The design unit's checkout moved from ${quoteShellArgument(holder)} while the rename was reading it.`,
+    remedy: { text: "Run the rename again to act on the checkout where it is now.",
+      argv: ["arc", "rename", subject.operand, target] } };
 }
 /** the refusal names the move from where the checkout is now, so its repair never moves another checkout that took the
- * recorded source */
-function unlandedCatchUp(subject: StoreRenameSubject, target: string, holder: string, to: string):
-  Extract<RunRenameResult, { status: "rejected" }> {
+ * recorded source, and names no forced move while it would drop another worktree's registration at the destination */
+function unlandedCatchUp(subject: StoreRenameSubject, target: string, holder: string,
+  move: Extract<StoreRenameCheckoutMove, { landed: false }>): Extract<RunRenameResult, { status: "rejected" }> {
+  const { to, occupant } = move, retry = `run arc rename ${quoteShellArgument(subject.operand)} ${quoteShellArgument(target)} again.`;
   return { status: "rejected",
     reason: `The checkout's recorded move to ${quoteShellArgument(to)} has not landed, and renaming its branch first `
-      + "would leave that move unable to settle.",
-    remedy: { text: `From outside the checkout, run git worktree move -f -f ${quoteShellArgument(holder)} `
-      + `${quoteShellArgument(to)}, then run arc rename ${quoteShellArgument(subject.operand)} ${quoteShellArgument(target)} again.` } };
+      + `would leave that move unable to settle.${occupant === undefined ? "" : ` ${occupant}`}`,
+    remedy: { text: occupant === undefined
+      ? `From outside the checkout, run git worktree move -f -f ${quoteShellArgument(holder)} ${quoteShellArgument(to)}, then ${retry}`
+      : `Move that other worktree elsewhere, restoring its folder first if it is missing, then ${retry}` } };
 }
 /** the settlement keeps its rollback receipt from the moment its marker is written, so a failure after that undoes it */
 function settlementStep(subject: StoreRenameSubject, target: string, move: Extract<StoreRenameCheckoutMove, { landed: true }>,
@@ -273,9 +289,7 @@ function branchRemotePolicy(subject: StoreRenameSubject, prior: BranchLink, plan
   return { keepOld: true, kept: { branch: oldBranch, reason: branchOwnershipReason(ownership) } };
 }
 async function holderBranch(ctx: StoreRenameContext, holder: string | null): Promise<string | null> {
-  if (holder === null) return null;
-  try { return (await ctx.exec("git", ["symbolic-ref", "--quiet", "--short", "HEAD"], { cwd: holder })).stdout.trim(); }
-  catch (error) { if (error instanceof Error && "exitCode" in error && error.exitCode === 1) return null; throw error; }
+  return holder === null ? null : readCheckoutBranch(ctx.exec, holder);
 }
 function keptLocalBranch(subject: StoreRenameSubject, link: BranchLink, ownership: StoreResult<LookupResult> | undefined, target: string): RenameKeptBranch {
   const owner = subject.primary.reference.owner;

@@ -345,6 +345,9 @@ describe("arc wu reconcile", () => {
         ok: true,
         value: {
           status: "pending",
+          plan: {
+            advisories: [expect.objectContaining({ path: expect.stringContaining("WORKING-MEMORY.md") })],
+          },
           recommendedAction: "apply",
           recommendedCommand: [
             "arc",

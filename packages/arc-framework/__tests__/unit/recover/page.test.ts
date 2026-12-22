@@ -15,6 +15,28 @@ import {
 const FIXTURE_DIR = join(import.meta.dirname, "..", "..", "fixtures", "session-envelope");
 const WORKFLOW = ".arc/system/workflows/arc/session-lifecycle/session-recover.md";
 
+const FIXTURE_READS = [
+  "Read these files in order, whole unless a part is named. They are the complete recovery read: read no harness"
+    + " instruction file, method or design file beyond them.",
+  "1. .arc/reference/agent-briefs/AGENT-BRIEF.ARC.md",
+  "2. .arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md",
+  "3. .arc/system/rules/DEV-RULES.ARC.md",
+  "4. .arc/system/rules/DEV-RULES.PROJECT.md",
+  "5. .arc/reference/strategies/STRATEGY-INDEX.md",
+  "6. .arc/reference/QUICK-REFERENCE.md: only the section \"Environment & Path Context\", with its subsections",
+  "7. .arc/active/current/meta-active-widget.md",
+  "8. /redacted/primary/.arc/user/test-user/WORKING-MEMORY.md",
+  "9. .arc/active/current/tasks-active-widget.md: the header, the current phase preamble and task 1.1 \"Exercise"
+    + " the envelope\" (near line 12; current item 1.1), sliced as .arc/system/methods/read-load-set.md says",
+  "10. .arc/system/workflows/arc/process-task-loop.md",
+  "11. .arc/backlog/planned/fixture-cohort/cohort-fixture-cohort.md",
+];
+const CLOSING =
+  "Recovered ARC context governs procedure and state; the compacted summary covers only the work in progress."
+  + " Context loaded on demand before compaction (methods, design files, nested workflows) is not restored: load"
+  + " it at its usual trigger. Recovery runs nothing else (no session-init, sync, pull, commit or push); keep any"
+  + " recovery note brief.";
+
 type Recover = NonNullable<RecoverAuditReport["recover"]>;
 type ReadyFrame = Extract<Extract<Recover["recoveryFrame"], { ok: true }>["value"], { kind: "resolved" }>;
 
@@ -53,6 +75,35 @@ function withRoster(value: RecoverAuditReport, size: number): RecoverAuditReport
   };
 }
 
+type Roster = NonNullable<Extract<Recover["derivedLocusState"], { ok: true }>["value"]["roster"]>;
+type Subject = NonNullable<Roster[number]["subject"]>;
+
+type Identity = Roster[number]["identity"];
+
+const PAUSED: Identity = { kind: "errand", key: "set-aside", claimId: "c".repeat(32), protection: "full",
+  branch: "fix/set-aside", purpose: "errand", origin: "description", originEntry: null, state: "paused",
+  savedHead: "a".repeat(40), changeRequest: null };
+const AWAITING: Identity = { ...PAUSED, key: "handed-off", branch: "fix/handed-off", state: "awaiting-merge",
+  savedHead: null, changeRequest: { repositoryRef: "example/repo", hostRef: "github.com", baseRef: "main",
+    headRef: "fix/handed-off", headSha: "a".repeat(40) } };
+
+function freeWithTransients(entering: string,
+  transients: ReadonlyArray<[Subject, string, Identity?]>): RecoverAuditReport {
+  const value = report("ready");
+  const recover = recoverOf(value);
+  if (!recover.derivedLocusState.ok) throw new Error("fixture carries no derived locus state");
+  const state = recover.derivedLocusState.value;
+  const rows = state.roster ?? [];
+  const first = rows[0];
+  if (first === undefined) throw new Error("fixture roster is empty");
+  const roster: Roster = [...rows, ...transients.map(([subject, path, identity = null]) =>
+    ({ ...first, kind: "transient" as const, subject, identity, context: null, checkout: { ...first.checkout, path } }))];
+  return { ...value, recover: { ...recover,
+    derivedLocusState: { ok: true, value: { ...state, roster } },
+    recoveryFrame: { ok: true, value: { kind: "none", subject: null, checkoutPath: entering, parentCheckoutPath: null,
+      workflow: null, sessionType: null } } } };
+}
+
 function lines(page: string): string[] {
   return page.trimEnd().split("\n");
 }
@@ -63,24 +114,8 @@ describe("recovery-audit page", () => {
       "recover-audit: ready",
       "Checkout: /redacted/worktree. Run every read and resumed command there.",
       "Resume: process-task-loop for design unit active-widget (execution), after the reads below.",
-      "Read these files in order, whole unless a part is named. They are the complete recovery read: read no harness"
-        + " instruction file, method or design file beyond them.",
-      "1. .arc/reference/agent-briefs/AGENT-BRIEF.ARC.md",
-      "2. .arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md",
-      "3. .arc/system/rules/DEV-RULES.ARC.md",
-      "4. .arc/system/rules/DEV-RULES.PROJECT.md",
-      "5. .arc/reference/strategies/STRATEGY-INDEX.md",
-      "6. .arc/reference/QUICK-REFERENCE.md: only the section \"Environment & Path Context\", with its subsections",
-      "7. .arc/active/current/meta-active-widget.md",
-      "8. /redacted/primary/.arc/user/test-user/WORKING-MEMORY.md",
-      "9. .arc/active/current/tasks-active-widget.md: the header, the current phase preamble and task 1.1 \"Exercise"
-        + " the envelope\" (near line 12; current item 1.1), sliced as .arc/system/methods/read-load-set.md says",
-      "10. .arc/system/workflows/arc/process-task-loop.md",
-      "11. .arc/backlog/planned/fixture-cohort/cohort-fixture-cohort.md",
-      "Recovered ARC context governs procedure and state; the compacted summary covers only the work in progress."
-        + " Context loaded on demand before compaction (methods, design files, nested workflows) is not restored: load"
-        + " it at its usual trigger. Recovery runs nothing else (no session-init, sync, pull, commit or push); keep any"
-        + " recovery note brief.",
+      ...FIXTURE_READS,
+      CLOSING,
     ]);
   });
 
@@ -219,6 +254,46 @@ describe("recovery-audit page", () => {
     expect(page).toContain("… (whole in --json)");
     expect(page).toContain("Locus: Entering checkout /w is unresolved (missing-identity: no claim).");
     expect(page).toContain("Retry: arc recover audit\n");
+  });
+
+  it("names the transient work open in other checkouts, and stops only for work it does not list", () => {
+    const claimId = "c".repeat(32);
+    const page = lines(renderRecoverAuditPage(freeWithTransients("/redacted/primary", [
+      [{ kind: "errand", key: "fix-it", claimId }, "/redacted/fix-it"],
+      [{ kind: "groom", key: "sort-it", claimId }, "/redacted/sort-it"],
+      [{ kind: "housekeep", key: "sweep", claimId }, "/redacted/sweep"],
+      [{ kind: "errand", key: "set-aside", claimId }, "/redacted/set-aside", PAUSED],
+      [{ kind: "errand", key: "handed-off", claimId }, "/redacted/handed-off", AWAITING],
+      [{ kind: "errand", key: "entering", claimId }, "/redacted/primary"],
+    ])));
+    expect(page).toEqual([
+      "recover-audit: ready",
+      "Checkout: /redacted/primary. Run every read there.",
+      "Resume: no work is open in this checkout (between work items), after the reads below.",
+      ...FIXTURE_READS,
+      "Open in other checkouts, by this session or another:",
+      "- Errand fix-it, at /redacted/fix-it: .arc/system/workflows/arc/supplemental/run-errand.md",
+      "- Grooming set sort-it, at /redacted/sort-it: .arc/system/workflows/arc/draft-design.md",
+      "- Housekeep sweep sweep, at /redacted/sweep: .arc/system/workflows/arc/supplemental/drain-inbox.md",
+      "If the compacted summary names one of these as this session's work, they agree: after the reads above, load the"
+        + " workflow on its line and continue in its checkout. If it is an Errand with a reviewer's findings to"
+        + " answer, also load .arc/system/methods/code-review.md, only its override when active and the section"
+        + " \"Findings round\", and .arc/system/methods/review-triage.md. Leave the others alone.",
+      "If the summary claims open Errand or other transient work not listed here, stop for direction: durable state and"
+        + " the summary disagree.",
+      CLOSING,
+    ]);
+  });
+
+  it("stops for any transient work the summary claims when no other checkout has some open", () => {
+    const page = renderRecoverAuditPage(freeWithTransients("/redacted/primary", []));
+    expect(page).not.toContain("Open in other checkouts");
+    expect(page).toContain("If the compacted summary claims open Errand or other transient work, stop for direction");
+  });
+
+  it("names a findings section the review method has", () => {
+    const method = join(import.meta.dirname, "..", "..", "..", "arc", "system", "methods", "code-review.md");
+    expect(readFileSync(method, "utf8")).toMatch(/^### Findings round$/mu);
   });
 
   it("lists every registered checkout only when asked", () => {

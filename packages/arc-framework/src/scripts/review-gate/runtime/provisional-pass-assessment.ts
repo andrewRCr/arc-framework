@@ -114,7 +114,7 @@ function sourceText(result: ReviewResult): string {
  * Mark a pass at or past the configured limit, where another pass needs an override; below it the limit goes unsaid,
  * since the reader configured it.
  */
-function limitNote(pass: number, limit: number): string {
+export function limitNote(pass: number, limit: number): string {
   return pass < limit ? "" : pass === limit ? " (limit reached)" : " (over limit)";
 }
 

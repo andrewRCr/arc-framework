@@ -31,10 +31,6 @@
 
     "gitignore": false,
 
-    "globs": [
-        "**/*.md"
-    ],
-
     "ignores": [
         "**/node_modules/**",
         "**/.venv*/**",

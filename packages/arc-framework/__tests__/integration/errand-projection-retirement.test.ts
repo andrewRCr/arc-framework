@@ -23,8 +23,12 @@ import { createProjectionRemovalSlots } from "../../src/lib/store/projection/rem
 const binding = vi.hoisted(() => ({ store: null as Store | null }));
 vi.mock("../../src/lib/store/create.js", async importOriginal => {
   const original = await importOriginal<typeof import("../../src/lib/store/create.js")>();
-  return { ...original, createStore: (...args: Parameters<typeof original.createStore>) =>
-    binding.store ?? original.createStore(...args) };
+  return {
+    ...original,
+    createStore: (...args: Parameters<typeof original.createStore>) => binding.store ?? original.createStore(...args),
+    createStoreHandle: (...args: Parameters<typeof original.createStoreHandle>) =>
+      binding.store === null ? original.createStoreHandle(...args) : { store: binding.store, close: async () => {} },
+  };
 });
 const roots: string[] = [];
 afterEach(async () => { binding.store = null; for (const root of roots.splice(0)) await cleanupTempDir(root); });
