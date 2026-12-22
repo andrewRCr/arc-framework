@@ -2378,3 +2378,25 @@
   design unit, `arc errand materialize <slug>` for an Errand. Where it names none, name both. Check whether an Errand can
   be bound in place at all before promising "here".
 - _Captured during:_ `naming-conventions`' verification, 2026-12-10. The text is the same on `main`.
+
+### `[ ]` **Have the portability verdict check a new test file's failures against main's known failure text**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `cfe47a83`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ `npm run -s portability:verdict` calls every failing case in a test file the branch added the
+  branch's, from the added-files set alone (`portability-verdict.ts`, `addedFiles`), even when the case fails with a
+  signature `main`'s nightly already shows in other files. In `review-evaluator-isolation`'s Phase 1 dispatch (run
+  48654780207, attempt 2, Windows) all 18 "branch's" cases in the new `review-evaluator-disclosure.e2e` failed in
+  `arc review local prepare` with Git's "Filename too long", which `main`'s nightly 48514273673 shows in
+  `review-candidate-supersession.e2e` and `candidate-lineage`. Telling them apart took reading both job logs by hand,
+  and a reader who trusts the label would treat a pre-existing platform defect as the branch's.
+- _Approach:_ For a case in an added file, compare its normalized failure text with the nightly run's failures in
+  any file, and report a match as its own label (or as unattributed, naming the matching nightly case) rather than
+  the branch's; the text comparison the rules already ask the reader to make for a case failing on both becomes the
+  script's for this case.
+- _Captured during:_ `review-evaluator-isolation`, reading Phase 1's portability dispatch (Owner-approved capture,
+  2026-12-11).
