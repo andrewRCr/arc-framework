@@ -34,20 +34,20 @@ project asks it to, so a person approves the same change again.
 
 Read at `main` `a072d7b51f` and at right-sizing's branch `34976d2f24`.
 
-| Problem | On `main` | On right-sizing's branch | Left for this unit |
-| --- | --- | --- | --- |
-| The merge method ignores branch rules | open: `createGhMergeMethodPolicyPort` reads three repository flags | unchanged | all of it |
-| A change to an unused method voids the approval | open: `resolveMergeMethod` fingerprints every allowed method | unchanged | all of it |
-| Unreported required checks read as none required | fixed (`4c62517d83`): `mergeConfiguredChecks` adds each configured context as pending | adds the pull request's own Actions runs | the rules that hold a merge on another kind of result |
-| No required check and no run of its own | proceeds as `not-required` | never clears: refused at the checkpoint, `awaiting-checks` at both merges | a way out, unless right-sizing adds one |
-| Same-named checks from two providers | open: `rulesetRequiredContexts` drops `integration_id` | unchanged | matching the required provider |
-| Attempts of one check | a replaced failing run reads pending (`supersededRunIds`) | binds each Actions check to its workflow's latest run and attempt | providers other than Actions |
-| Reconcile ignores the native merge state | open, though `createGhChangeRequestMergeObservationPort` now reads strict currency and stale test merges | unchanged | decide what the native state adds |
-| A failing optional check ends the wait | open: `awaitRequiredChecks` | gone for an ordinary pull request | nothing, once that lands |
-| A failed required check voids the approval, even if a rerun passes | open: `checks-failed` in `mergeIntegration` and `mergeErrand` | unchanged | all of it |
-| A reconcile is refused past 256 base landings | open: `DEFAULT_BASE_DRIFT_SCAN_LIMIT` | unchanged | decide the limit |
-| A base move while a refusal is classified voids the approval | open | done: both commands observe again | nothing, once that lands |
-| A clean base merge voids the approval | open | declared a non-goal for want of a proof | all of it |
+| Problem                                                            | On `main`                                                                                                | On right-sizing's branch                                                  | Left for this unit                                    |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------- |
+| The merge method ignores branch rules                              | open: `createGhMergeMethodPolicyPort` reads three repository flags                                       | unchanged                                                                 | all of it                                             |
+| A change to an unused method voids the approval                    | open: `resolveMergeMethod` fingerprints every allowed method                                             | unchanged                                                                 | all of it                                             |
+| Unreported required checks read as none required                   | fixed (`4c62517d83`): `mergeConfiguredChecks` adds each configured context as pending                    | adds the pull request's own Actions runs                                  | the rules that hold a merge on another kind of result |
+| No required check and no run of its own                            | proceeds as `not-required`                                                                               | never clears: refused at the checkpoint, `awaiting-checks` at both merges | a way out, unless right-sizing adds one               |
+| Same-named checks from two providers                               | open: `rulesetRequiredContexts` drops `integration_id`                                                   | unchanged                                                                 | matching the required provider                        |
+| Attempts of one check                                              | a replaced failing run reads pending (`supersededRunIds`)                                                | binds each Actions check to its workflow's latest run and attempt         | providers other than Actions                          |
+| Reconcile ignores the native merge state                           | open, though `createGhChangeRequestMergeObservationPort` now reads strict currency and stale test merges | unchanged                                                                 | decide what the native state adds                     |
+| A failing optional check ends the wait                             | open: `awaitRequiredChecks`                                                                              | gone for an ordinary pull request                                         | nothing, once that lands                              |
+| A failed required check voids the approval, even if a rerun passes | open: `checks-failed` in `mergeIntegration` and `mergeErrand`                                            | unchanged                                                                 | all of it                                             |
+| A reconcile is refused past 256 base landings                      | open: `DEFAULT_BASE_DRIFT_SCAN_LIMIT`                                                                    | unchanged                                                                 | decide the limit                                      |
+| A base move while a refusal is classified voids the approval       | open                                                                                                     | done: both commands observe again                                         | nothing, once that lands                              |
+| A clean base merge voids the approval                              | open                                                                                                     | declared a non-goal for want of a proof                                   | all of it                                             |
 
 ## Direction
 
@@ -135,13 +135,13 @@ Two choices are open:
 
 ## Inbound Dispositions (proposed)
 
-| Entry | Proposed outcome |
-| --- | --- |
+| Entry      | Proposed outcome                                                 |
+| ---------- | ---------------------------------------------------------------- |
 | `1d2e3836` | taken in, narrowed to provider identity and non-Actions attempts |
-| `2a344c2b` | replaced by `0fdbe3aa`; its observation stands |
-| `0fdbe3aa` | taken in as approval carry |
-| `fcf559e4` | taken in, less the base-move case and the optional-check case |
-| `83afd2f1` | satisfied by the scope boundary |
-| `2157bbb6` | satisfied by the build order |
+| `2a344c2b` | replaced by `0fdbe3aa`; its observation stands                   |
+| `0fdbe3aa` | taken in as approval carry                                       |
+| `fcf559e4` | taken in, less the base-move case and the optional-check case    |
+| `83afd2f1` | satisfied by the scope boundary                                  |
+| `2157bbb6` | satisfied by the build order                                     |
 
 ---
