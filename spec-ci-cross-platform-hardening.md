@@ -803,4 +803,4 @@ None blocks the build. Two diagnoses are the build's, each with its outcome fixe
 - **A1** — 2026-12-16 — design: a case passing three nightlies turns red; per-file entries need `text`. _Supersedes:_
   § 2 `text`, § 4 rule, § 11, § Alternatives ¶7. _Trigger:_ 3.4.b door. _Work:_ 3.R. _Revalidated:_ 3.5.
 - **A2** — 2026-12-21 — design: a small change after the landing run takes a run of the affected test files.
-  _Supersedes:_ § 1 ¶3, Criterion 1. _Trigger:_ 6.1 door. _Work:_ none. _Revalidated:_ pending → 6.1.
+  _Supersedes:_ § 1 ¶3, Criterion 1. _Trigger:_ 6.1 door. _Work:_ none. _Revalidated:_ 6.1.
