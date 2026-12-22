@@ -123,13 +123,12 @@
   resolution of named symbols. Preserve the semantic absence check with the author-run grounding method.
 
 ### `[ ]` **Resolve inbound `§` citations against real headings**
-- _Shapes:_ `` § Design > Mechanical tier, family 1 "Cross-references", beside its anchor validation for `file.md#section`; ``
+
+- _Shapes:_ `` § Design > Mechanical tier, family 1 "Cross-references", beside its anchor validation for `file.md#section`; and § Open questions, "Per-family gate wiring". ``
 - _Created:_ `2026-10-09`
 - _Id:_ `a551bcae`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-09).
-
-  and § Open questions, "Per-family gate wiring".
 
 - _Observation:_ nothing validates inbound `§` citations; `lint:arc:section-refs` enforces the opposite rule (no `§` in
   code). About 45 citation sites across workflows, methods, and strategies (counted 2026-07-28) orphan silently when a
@@ -147,13 +146,12 @@
   create-spec, adversarial pass two).
 
 ### `[ ]` **Resolve cross-file Markdown anchors in the section-reference audit**
-- _Shapes:_ `` § Design > Mechanical tier, family 1's "anchor validation for `file.md#section`", and the stable-anchor ``
+
+- _Shapes:_ `` § Design > Mechanical tier, family 1's "anchor validation for `file.md#section`", and the stable-anchor grammar it adopts from `composable-workflows`. ``
 - _Created:_ `2026-10-09`
 - _Id:_ `b096ba6d`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-09).
-
-  grammar it adopts from `composable-workflows`.
 
 - _Overlap:_ largely the anchor validation family 1 already names; what this adds is its edge cases. The
   `USER-INBOX § Errand` capture "Check relative Markdown links over the installed layout, and refuse them in
