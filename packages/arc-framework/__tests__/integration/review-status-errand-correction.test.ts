@@ -23,7 +23,7 @@ import type { HostedProcessRunner } from "../../src/scripts/review-gate/hosted/g
 import { readResolveNextPassContext } from "../../src/handlers/review-next-pass-context.js";
 import { createRepositoryReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js";
 import { execFile } from "node:child_process";
-import { chmod, mkdir, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
 
@@ -992,6 +992,23 @@ describe("ordinary resolve next-pass records", () => {
       } });
       if (open) expect(await errand.readStatus()).toMatchObject({ state: "approval-required",
         detail: expect.stringContaining("used 1 complete standard-review passes") });
+    });
+  });
+
+  it("settles a clean fix check at the ceiling when review turns off, with an earlier head's override supplied", async () => {
+    const errand = await fixedErrand({ provider: "codex-pr", retrigger: "full-final", maxPasses: 1,
+      sources: ["codex-pr", "delegated-agent"], hostedAdmission: true });
+    await withErrandHost(errand, true, async () => {
+      const override = { target: { repository: "owner/repo", pullRequest: 42, headSha: errand.expectedScope.predecessorHeadSha },
+        lane: "standard" as const, exhaustedPassCount: 2, nextPass: 3 };
+      await localFixCheck(errand);
+      await expect(errand.readStatus(true, undefined, undefined, override)).resolves.toMatchObject({
+        state: "blocked", detail: expect.stringContaining("target-mismatch") });
+      const configPath = join(errand.root, ".arc/system/arc-config.yml");
+      const config = await readFile(configPath, "utf8");
+      await writeFile(configPath, config.replace(/^review\.standard_sources:.*$/mu, "review.standard_sources: []"));
+      await expect(errand.readStatus(true, undefined, undefined, override)).resolves.toEqual({
+        state: "settled", detail: "Standard review is off because review.standard_sources is empty." });
     });
   });
 

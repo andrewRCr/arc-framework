@@ -403,7 +403,8 @@ async function resolveErrandLaneAtHead(input: {
     },
     completedPasses: input.completedPasses,
     attempts: [projectReviewPolicyAttempt(terminal)],
-    ...errandPolicyGrants(input, nextPassContext.incremental !== null),
+    // with review off there is no further pass for a grant to authorize
+    ...(configured.sources.length === 0 ? {} : errandPolicyGrants(input, nextPassContext.incremental !== null)),
     ...(result.admission.scopeMode === "whole-target" ? {} : {
       scopeSelection: { mode: result.admission.scopeMode, target: policyTarget },
     }),
