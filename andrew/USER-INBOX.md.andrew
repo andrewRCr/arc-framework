@@ -376,36 +376,6 @@
 - _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
   the held pool (Owner, 2026-12-02).
 
-### `[ ]` **Reproduce, then fix, a held file's resolution token outliving the drawing that showed the other side**
-
-- _Observation:_ a non-Markdown file held as a `bases-disagree` clash is drawn with both sides and given a resolution
-  token. When an editor holding the file open saves through that drawing, the swap puts its text back at the path and
-  the drawn clash is gone, but the token still stands and the file is not drawn again. The file no longer shows the
-  other side, so `arc save --resolve <token>` could replace a line the person never saw. The replaced version stays in
-  the record's history.
-
-- _Result:_ seen on `fix/retried-creation-base` (merged as #1407, 2026-11-25): the late text was back at the path, the
-  stored version was unchanged, and the token still stood after the next command. The loss itself was not reproduced.
-  From reading `putBack` in `aside-copies.ts`, it applies to any held file, not only an attached one.
-
-- _Approach:_ reproduce the loss first on an ordinary held file: draw, save through an open handle, then resolve with
-  the token and read the stored result. If it fails, the return should either redraw the clash or drop the token.
-
-- _Scope:_ after the cutover window (Owner, 2026-11-25 7:37 am CT); not part of the returned-copy cleanup fix.
-  `projection-base-retention` (provisional) holds related base questions.
-
-- _Files:_ `aside-copies.ts` (`putBack`), `write-back.ts` (`ambiguousPreparation`), `checkout-drawing.ts`, under
-  `packages/arc-framework/src/lib/store/projection/`; the test "never sends a save left open across a held retry's
-  drawing over the teammate's change" in `store-ref-adoption-pending.test.ts` drives the sequence.
-
-- _Captured during:_ #1407's review.
-
-- _Hold:_ `true`
-- _Created:_ `2026-12-02`
-- _Id:_ `3c32925a`
-- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
-  the held pool (Owner, 2026-12-02).
-
 ### `[ ]` **Record the storage-seam members' contract changes in the storage cohort's § Shared contracts**
 
 - _Hold:_ `true`
