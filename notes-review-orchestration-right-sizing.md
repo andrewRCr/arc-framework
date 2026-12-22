@@ -2511,8 +2511,8 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
       `review-accepted-stop.e2e`'s seven, one remained: "supersedes an unperformed errand fix approval after a stop",
       60 s at that head, 25 s on Linux now. Windows ran the file at three to six times its Linux time, and two more
       cases passed within 6 s of 60 s: its cases now take 180 s and its three multi-step groups 360 s (`c3b3a0e1ae`),
-      the margin Phase 4's three files took. A one-shard dispatch of heavy files loads a Windows runner past what `main`'s seven-shard
-      nightly does, so the rest is left to the nightly after the merge.
+      the margin Phase 4's three files took. A one-shard dispatch of heavy files loads a Windows runner past what
+      `main`'s seven-shard nightly does, so the rest is left to the nightly after the merge.
 - **Windows and macOS runs start after 5 pm CT until Wednesday night, 2026-12-23** (the Owner, 2026-12-21, 2:00 pm CT, to
   project-manager.ARC: "yes, I agree with your proposal here overall"). It covers a phase's selection; a run of one or
   two files is fine at any time. The four that remain start this evening, after
