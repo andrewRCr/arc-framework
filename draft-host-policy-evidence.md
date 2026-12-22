@@ -58,9 +58,9 @@ Read at `main` `a072d7b51f` and at right-sizing's branch `34976d2f24`.
 
 A merge decision takes its host facts from one GitHub GraphQL query instead of the separate REST reads made today: the
 pull request's head and base, its native merge state and review verdict, the test merge's parents, the branch's rules
-with their parameters, the merge methods the repository allows, and each check with its provider and whether it is
-required. One query costs one rate-limit point, needs no administrator access, and describes one moment, so the facts
-cannot disagree with each other about the head.
+with their parameters, the merge methods the repository allows, the review threads still open, whether this account may
+bypass the rules, and each check with its provider and whether it is required. One query costs one rate-limit point,
+needs no administrator access, and describes one moment, so the facts cannot disagree with each other about the head.
 
 - It replaces the reads in `createGhMergeMethodPolicyPort`, `readGhRequiredStatusPolicy`,
   `createGhChangeRequestMergeObservationPort` and `createGhHostReviewPort`, and the required-check rows. Every other
