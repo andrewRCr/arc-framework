@@ -249,6 +249,33 @@ it.each([
   });
 }, 2 * NESTED_CALL_LIMIT);
 
+it("records a failing exit status the run set with nothing else recorded, which turns the check red", async () => {
+  await withFixture(async (fixture) => {
+    await writeFile(join(fixture.packageRoot, "tests/unit-exit.test.mjs"), 'import { it } from "vitest"; it("passes", () => {});');
+    await writeFile(join(fixture.packageRoot, "tests/reporter.mjs"), `
+      export default class {
+        onInit(controller) { controller.onClose(() => { process.exitCode = 7; }); }
+      }
+    `);
+    const result = await run(fixture);
+    expect(result.code, result.stdout + result.stderr).toBe(7);
+    const record = await readRecord(fixture.root);
+    expect(record.tasks).toMatchObject([{ kind: "file", state: "passed" }, { kind: "test", state: "passed" }]);
+    expect(record.runErrors).toEqual([
+      { source: "exit", error: { name: "Error", message: "The run exited 7 with no recorded failure", causes: [] } },
+    ]);
+    const windows = shardRecord("Windows", 1, 1, { tasks: record.tasks, runErrors: record.runErrors });
+    const coverage = { recorded: 1, counts: [1] };
+    const decision = decidePortability({
+      id: "1", head: "a".repeat(40), checkoutHead: "a".repeat(40), latestAttempt: 1,
+      records: { Windows: new Map([[1, new Map([[1, windows]])]]), macOS: new Map([[1, new Map([[1, shardRecord("macOS")]])]]) },
+      lastAttempts: { Windows: new Map([[1, 1]]), macOS: new Map([[1, 1]]) },
+      coverage: { Windows: coverage, macOS: coverage }, problems: [], knownFailures: [],
+    });
+    expect(decision.redItems).toMatchObject([{ error: { message: "The run exited 7 with no recorded failure" } }]);
+  });
+}, 2 * NESTED_CALL_LIMIT);
+
 it.each([false, true])("preserves a thrown run with a close failure set to %s", async (alsoCloseFails) => {
   await withFixture(async (fixture) => {
     await writeFile(join(fixture.packageRoot, "tests/unit-throw.test.mjs"), 'import { it } from "vitest"; it("unused", () => {});');

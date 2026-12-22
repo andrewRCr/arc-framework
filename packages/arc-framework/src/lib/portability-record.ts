@@ -41,7 +41,7 @@ export interface PortabilityTask {
   readonly errors: readonly PortabilityError[];
 }
 
-const RUN_ERROR_SOURCES = ["unhandled", "completion", "launch-floor", "close", "thrown"] as const;
+const RUN_ERROR_SOURCES = ["unhandled", "completion", "launch-floor", "close", "thrown", "exit"] as const;
 
 /** the boundary at which the runner observed an error outside the task tree */
 export type PortabilityRunErrorSource = typeof RUN_ERROR_SOURCES[number];
@@ -225,9 +225,15 @@ export class PortabilityRecordWriter {
   async write(runThrew: boolean): Promise<void> {
     try {
       for (const error of this.#state?.getUnhandledErrors() ?? []) this.addError("unhandled", error);
+      const tasks = collectTasks(this.#state?.getTestModules() ?? []);
+      // a failing exit status with nothing recorded would otherwise leave a failed run a clean record
+      const { exitCode } = process;
+      if (!runThrew && exitCode !== undefined && exitCode !== null && Number(exitCode) !== 0
+        && this.#runErrors.length === 0 && !tasks.some(task => task.state === "failed")) {
+        this.addError("exit", new Error(`The run exited ${String(exitCode)} with no recorded failure`));
+      }
       const record: PortabilityRecord = {
-        schemaVersion: 1, platform: process.platform, shard: this.#shard,
-        tasks: collectTasks(this.#state?.getTestModules() ?? []), runErrors: this.#runErrors,
+        schemaVersion: 1, platform: process.platform, shard: this.#shard, tasks, runErrors: this.#runErrors,
       };
       await writeFile(this.path, JSON.stringify(record) + "\n", "utf8");
     } catch (error) {
