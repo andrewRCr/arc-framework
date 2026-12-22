@@ -153,7 +153,7 @@ An independent reader judged the design as a whole and advised building it with 
 other looks as `advisory-design-review-report.md`. What was taken, and why:
 
 - **Moved to `errand-queue-lists`:** the mark a start leaves under partial protection, joined there by a start that
-  fetches and publishes. A mark alone would reach a teammate only at the next sync, because a start does not sync
+  publishes. A mark alone would reach a teammate only at the next sync, because a start does not sync
   today.
 - **Default mode:** the project inbox serves every mode except an outside tracker. Hold was the only "not now"
   elsewhere.
