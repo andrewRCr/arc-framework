@@ -1677,3 +1677,31 @@
   store write already persisted the locus; cover it with a test that interleaves a re-root.
 
 - _Captured during:_ the `shipped-publication-refresh` Errand's first complete review pass (deferred finding F1).
+
+### `[ ]` **Carry an archived checkout's generation through review and integration commands when a live unit reuses its slug**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `4ec9e4a5`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ `arc integrate checkpoint <slug>` and `arc review pre-publication <slug>` bind their work unit through
+  `resolveNamedReviewWorkUnitInvocation` (`scripts/review-gate/runtime/review-work-unit.ts`), which reads the slug alone
+  (`readWorkUnit(store, name)`), so when a new live unit reuses an archived, still-unmerged unit's slug, they select
+  the live unit from the archived checkout and stop (`lifecycle-incomplete`, "No managed Candidate record exists").
+  `arc publish <slug>` and `arc reopen <slug>` read the slug alone too (`resolvePublicationTarget` in
+  `handlers/lifecycle.ts`), while attestation binds the checkout's own generation, so sequential commands in one
+  checkout can target different generations. Every case ends in a refusal rather than a write to the wrong unit.
+  Reproduced by probes in the `shipped-publication-refresh` fix check and second complete pass; a publish-only marker
+  binding was tried there and cut back, because it left the commands disagreeing (uppercase marker UID, branch-only
+  link). On `main`, a hand-edited uppercase marker UID also makes `arc attest --json` throw a raw `ZodError`
+  (`readMarkedDeliveryWorkItem`'s `OwnerIdentitySchema.parse`), since the marker reader accepts any UUID and the store
+  only a lowercase one.
+
+- _Approach:_ bind the checkout's own generation in the shared resolvers (`resolveNamedReviewWorkUnitInvocation` and
+  `resolvePublicationTarget`) when no generation is selected: the marker's UID, else the branch link (as attestation's
+  `resolveOwnedCandidateGeneration` does), so every command agrees; cover it with a namesake e2e from an archived
+  singleton's stale publication through `arc integrate merge`.
+
+- _Captured during:_ the `shipped-publication-refresh` Errand's fix check (deferred finding).
