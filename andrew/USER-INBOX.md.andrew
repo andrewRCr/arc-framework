@@ -4509,6 +4509,16 @@
 - _Files:_ `packages/arc-framework/src/handlers/sync.ts`, `packages/arc-framework/src/commands/status/run.ts`, `packages/arc-framework/src/lib/handoff/recommended-summary-line.ts`
 - _Captured during:_ the fix making `arc sync` fast-forward a branch from its own upstream
 
+### `[ ]` **Drop the state manifest when an anchored record is removed**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `8b28c0c7`
+
+- _Observation:_ removing a record whose kind declares an anchor field (the design unit meta's `stateAtHandoff`) deletes its entry but appears to leave its manifest tree in the ref. `prepareRefAnchors` in `write-anchors.ts` selects only `put` mutations, and the `remove` branch of `applyMutation` in `write-build.ts` deletes `home.path` and the format key, not `home.manifestPath`. The leftover tree stays in every later commit of that ref. Read from source on `main` at `01452e2c63`; not reproduced yet.
+- _Approach:_ first reproduce with a store test that anchors a meta, removes it and lists the ref's tree. If the tree remains, have a remove clear the manifest the way `replaceManifest` does with a null token.
+- _Files:_ `packages/arc-framework/src/lib/store/ref/write-anchors.ts`, `packages/arc-framework/src/lib/store/ref/write-build.ts`
+- _Captured during:_ `workflow-eval-harness`, from a trial review of a past store change
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
