@@ -2584,7 +2584,9 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
       `915879d9`.
     - Both questions held at 5.5 are prepared in a lane on the recommended answer, applied only once the Owner
       answers: the streak change (a fix's read that does not draw a cause leaves its streak; one new test, red without
-      it) and the renewal's removal (building).
+      it) and the renewal's removal (built 5:50 to 6:38 am CT, full tiers passing in the lane: both refusals name the
+      accepted stop at that head or a new head, and a test takes each). Task 5.2 is rebased over both, its one
+      conflict resolved, with typecheck, lint and 166 focused files passing.
     - The subtask snapshots do not pass the tiers alone (the closure and correction-path repairs came after them), so
       5.2 lands as one commit.
 - **Two questions for the Owner, held at 5.5's commit (2026-12-22, 2:10 am CT).** Both enter `amend-design`'s gate.
