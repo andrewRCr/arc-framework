@@ -19,16 +19,16 @@ without the agent judging what it may do or the Owner being surprised.
   section below reads as groomed in October where no open item has been folded into it yet.
 - **Depth:** `high`, `Novel` — the model is invented, not composed; the prior-art search served as the research
   sub-phase.
-- **Boundary fit:** decided as a cut-map, authored at this draft's readiness. The whole model is settled here first,
-  with the disposition of the one ADR that records it; the ADR itself is written with the first part's build. The unit
-  then splits into four parts in one cohort: the grant record, its verbs and the Errand level
-  (this unit, built first, taking in `errand-autonomous-advance` and `interlock-release-refinement`'s grant record and
-  verbs); `task` through `implementation` for design units; `merge-ready` and above for design units; and relays, with
-  `execution-delegation-doctrine`. Basis: a spec for the whole model forecasts past the project's size marks (the
+- **Boundary fit:** a cut-map. Its structure is approved (§ Cohort Restructure), and the cut runs once this unit's
+  inbound list is empty. The whole model is settled here first, with the disposition of the one ADR that records it;
+  the ADR itself is written with the first part's build. The model is then delivered in four parts: the grant, the
+  Errand level and the confirmation before merge (this unit, built first); `task` through `implementation` for design
+  units (`unit-scoped-review`); `merge-ready` and above for design units (a new unit); and relays
+  (`execution-delegation-doctrine`). Basis: a spec for the whole model forecasts past the project's size marks (the
   nearest comparable spec runs about 2,250 lines and eight phases), the parts wait on different predecessors, and the
   requirements ask for a staged landing calibrated by use. What waits: only the first part is planned before the first
-  public release, so until the second lands, design units keep today's deferred review, granted by hand and with no
-  record that survives a handoff.
+  public release, and a later part moves ahead of the release if the pace allows; until the second lands, design units
+  keep today's deferred review, granted by hand and with no record that survives a handoff.
 - **Settled and confirmed in grooming (October):** break-out detection; interlock composition and the ADR form; commits
   and pushes inside a span; planning pass stops; what a stop hands the Owner, audience-separated output included; the
   grant and its raise confirmation; the ceiling default and provenance's internal scope; the vocabulary. The readiness
@@ -66,6 +66,9 @@ without the agent judging what it may do or the Owner being surprised.
       first public release: part 1 is what takes away the person's look at a granted Errand's change before the merge
       ask. That takes part 1 to an estimated 14 to 20 of the person's hours; if the part's forecast passes the size
       marks at the cut, this is the piece that becomes its own part, still before the release.
+    - **Cohort re-cut.** The structure in § Cohort Restructure is approved: six units become three, by one extraction
+      and four retirements. `commit-increments`' two vocabulary entries are folded here, since part 1 writes the rule
+      that replaces "review increment". When each later part is built is tentative and follows the pace.
 - **Open:**
     - Whether a grant covers a finding left unfixed (`796c4af3`, `232b0d07`, `dab8a580`). In the same sample, 12 of 19
       review rounds rejected or deferred a finding, 18 rejections to 1 deferral, and 5 of the 12 followed the session
@@ -99,9 +102,9 @@ without the agent judging what it may do or the Owner being surprised.
       lower ceiling under a grant reaches that choice sooner and needs an input the spec does not give.
     - Six inbound entries. `232b0d07`, `796c4af3`, `0af0ef83`, `7a040e87`, `dab8a580` and `7eeb8405` go with the
       grant questions.
-- **Next:** settle the open items in small sets, the three grant questions after the first `workflow-eval-harness`
-  batch is read; fold each into the sections below; then the cut-map and the cohort re-cut, and create-spec for this
-  unit.
+- **Next:** settle the six open entries after the first `workflow-eval-harness` batch is read; place the inbound
+  entries of the three units that retire into this one; run the extraction and those three retirements; then
+  create-spec for this unit.
 
 ---
 
@@ -390,6 +393,10 @@ One report shape, sized to the span; the CLI assembles the mechanical parts and 
   editor. ARC prints the command and never runs it, and reads the setting only from the person's own configuration,
   never the repository's, because people paste what ARC prints. Where a base merge falls inside the span, a
   start-to-end diff also shows the base's changes, so the report says so and offers the tasks' commits instead.
+- **The ask fits the recommendation.** An approval gate names three things: the work it approves, the commit action
+  available, and where the run goes next. Its wording follows what the agent recommends, as in "Approve the work; hold
+  the commit until 4.3 lands?", and is never a fixed prompt derived from the commit interlock that contradicts the
+  recommendation beside it. The gate is unchanged: one explicit ask.
 - **Approval is acceptance.** A stop entry records that the person accepted the span, never that they reviewed all of
   it. A record of having read an exact revision is a separate, opt-in one.
 - **Audience-separated output.** Every boundary result separates what enters the conversation from what does not: a
@@ -565,7 +572,9 @@ Provisional until it reads right where surfaced.
 - **`review increment` retires.** "Review" collides with the code-review system (the brief already has to say a chunk
   is not a review increment); "increment" implies a fixed unit when the level sets its extent; and its definition
   ("precedes any commit invocation") stops holding once commits decouple. The Approval-Gate Invariant (§ Commits and
-  pushes inside a span) succeeds it. Sweep the occurrences once, with the model.
+  pushes inside a span) succeeds it. A prompt such as "review 4.2 as a single increment?" also reads as the agent
+  reviewing. The sweep is part 1's and is done whole, with the rule that replaces the term: it is in 14 files of the
+  package and their synced copies, and ADRs keep it as historical record. No half-renamed state ships.
 - **"Autonomy span", not "span".** Bare "span" is already ordinary English across ARC ("member span", "evidence
   span", a detour is "the span from entry to closure"), so the defined term is the compound, which appears nowhere
   today. Normative text uses the full term; this draft uses "span" as shorthand.
@@ -596,7 +605,8 @@ Provisional until it reads right where surfaced.
 
 ## Staging
 
-The model is settled in this draft and then delivered in four parts, each its own design unit in one cohort.
+The model is settled in this draft and then delivered in four parts: three design units in one cohort, and relays in
+a unit outside it (§ Cohort Restructure).
 
 - **Floor refinement, as Errands,** apart from the parts. Each is correct under every version of this model:
   generate-tasks' per-phase confirm stops only for a decision (PR #949, landed); its skeleton, Pass 2, and merged-draft
@@ -614,13 +624,13 @@ The model is settled in this draft and then delivered in four parts, each its ow
   finished change, 19 a review round and 16 a merge, nearly all answered with a short yes. An Errand's level also
   exercises the whole grant path on two or three stops. Its release of review rounds needs a policy-authorized arm in
   the finding mutation guard, which the open grant questions settle.
-- **Part 2 — `task` through `implementation` for design units:** the task-loop changes, a task closing at its commit,
-  the `task` stop's content, bundling, temporary levels, named exceptions, and parking the work a break-out holds
-  while the rest continues. `arc release commit --close` is where task and phase stops consult
+- **Part 2 — `task` through `implementation` for design units,** in `unit-scoped-review`: the task-loop changes, a
+  task closing at its commit, the `task` stop's content, bundling, temporary levels, named exceptions, and parking the
+  work a break-out holds while the rest continues. `arc release commit --close` is where task and phase stops consult
   the level, so its authorization should stay source-neutral (`spec-seam-lifecycle.md` § 9.3 and § 9.5).
-- **Part 3 — `merge-ready` and above for design units:** publication under a level, `design-delegated` and
-  `hands-off`.
-- **Part 4 — relays,** with `execution-delegation-doctrine`: relay automation and assignment configuration.
+- **Part 3 — `merge-ready` and above for design units,** in a new unit, `merge-ready-and-design-delegation`:
+  publication under a level, `design-delegated` and `hands-off`.
+- **Part 4 — relays,** in `execution-delegation-doctrine`: relay automation and assignment configuration.
 - **A person's confirmation before merge is in part 1,** since part 1 is what takes away the person's look at a
   granted Errand's change before the merge ask, and nothing may release a merge ask before it exists. If part 1's
   forecast passes the size marks at the cut, this is the piece that becomes its own part, still before the first
@@ -630,39 +640,46 @@ The model is settled in this draft and then delivered in four parts, each its ow
   Left to the spec: the record's fields, how a project's setting names the changes and sits beside
   `review-orchestration-right-sizing`'s review routing, what the merge ask shows, how the draft lock's release orders
   with it (ADR-031), and whether a waived recommended pass in that unit shares the record's shape.
-- **What waits.** Only part 1 is planned before the first public release. Until part 2 lands, design units keep
+- **What waits.** Only part 1 is planned before the first public release. A later part moves ahead of the release if
+  the pace allows, and only then. Until part 2 lands, design units keep
   today's deferred review, granted by hand and with no record that survives a handoff. In the same sample that hand
   grant already covered most task approvals: 8 of 104 design-unit replies were a task or phase approval.
 - **Evidence:** the autonomy log's stop entries (§ What a stop hands the Owner) calibrate the levels and seed evals.
 
-## Cohort Restructure — Grooming Input
+## Cohort Restructure
 
-| Member or neighbor                 | Proposed disposition                                                            |
-| ---------------------------------- | ------------------------------------------------------------------------------- |
-| `commit-increments`                | Absorbed: commit/review decoupling and its vocabulary                           |
-| `unit-scoped-review`               | Absorbed: graduated scope, break-out matrix, deviation ledger, eligibility      |
-| `interlock-release-refinement`     | Re-scoped to the grant record, verbs, and routing collapse; grab-bag re-homed   |
-| `lifecycle-advancement-provenance` | Merged into the grant substrate; delivery-landing items move to delivery        |
-| `errand-autonomous-advance`        | Stays: the Errand instance                                                      |
-| `execution-delegation-doctrine`    | Stays separate (who executes, not when the Owner looks); takes orchestration v2 |
+`approval-flow-refinement` is re-cut around this model, from six units to three, with relays in a unit outside it.
 
-- **Boundary fit, re-raised at readiness.** The model plans as one draft, but its stages wait on three different
-  things — the storage cutover, the review chain, and `execution-delegation-doctrine` — and land months apart. That
-  leans toward delivering it as several work units along the staging lines rather than one, which is the same
-  routing change as the table above; the complete cut (members, edges, slugs) is authored there.
-- `interlock-release-refinement`'s grab-bag — commit-footer resolution, archival finalize, the class-tag sweep, the
-  dotfiles safety-gate audit, the base-reconcile verb, prepare-commits routing — routes to Errands or its real homes;
-  its storage-register row's re-scope applies. Its "errand approval-collapse" item overlaps the first-stage review
-  slice.
-- `execution-delegation-doctrine`'s sequencing note ("after `interlock-release-refinement`, before
-  `unit-scoped-review`") re-cuts with this restructure.
-- `comprehension-preservation` coordinates with `unit-scoped-review` (its orientation layer rides that member's
-  batch artifacts); the edge moves to whichever member absorbs the deviation ledger.
-- Outside the cohort, drafts, metas, and registers name the absorbed or re-scoped members:
-  `comprehension-preservation`, `execution-delegation-doctrine`, `review-activity-contracts`,
-  `instruction-optimization`, `documentation-surface-routing`, `customization-arch-realign`, and
-  `cohort-state-storage`'s register. The routing change repoints them.
-- The cohort document's Purpose, Coordination, and Closeout re-cut once the model settles.
+| Unit                                | After the re-cut                                                                               | How                                         |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `autonomy-levels`                   | Part 1                                                                                         | Stays, as the origin of the extraction      |
+| `unit-scoped-review`                | Part 2. Its purpose is rewritten around the levels, and it depends on `autonomy-levels`        | Kept, as an existing home of the extraction |
+| `merge-ready-and-design-delegation` | Part 3. It depends on `unit-scoped-review`                                                     | Minted by the extraction                    |
+| `errand-autonomous-advance`         | Retired into `autonomy-levels`                                                                 | A retirement cut, before part 1's spec      |
+| `interlock-release-refinement`      | Retired into `autonomy-levels`; its other items go to Errands or the units that own them       | A retirement cut, before part 1's spec      |
+| `lifecycle-advancement-provenance`  | Retired into `autonomy-levels`; its delivery-landing items go to `delivery-rebuild-continuity` | A retirement cut, before part 1's spec      |
+| `commit-increments`                 | Retired into `unit-scoped-review`; its two vocabulary entries are folded here                  | A retirement cut, after part 1's spec       |
+| `execution-delegation-doctrine`     | Takes relays and orchestration, and stays outside the cohort                                   | An existing home of the extraction          |
+
+- **Order.** This unit's open entries come first, since a cut's origin holds none; then the extraction; then the three
+  retirements into this unit. Each cut has its own distribution approval. A retiring unit's inbound entries are placed
+  before its cut: 18 before part 1's spec (13 in `interlock-release-refinement`, 5 in
+  `lifecycle-advancement-provenance`) and 4 after it, in `commit-increments`.
+- **Why `unit-scoped-review` is kept.** Its subject, how far a design unit runs between the person's looks, is part
+  2's, and keeping its slug leaves the documents that name it valid.
+- **The delegation doctrine no longer precedes part 2.** `execution-delegation-doctrine`'s draft orders itself before
+  `unit-scoped-review`'s planning, for the orchestration that unit once held. Levels say when the person looks and the
+  doctrine says who executes, so part 2 depends on part 1 alone; orchestration and relays are the doctrine's.
+- **The storage register.** `cohort-state-storage.md` has three open rows that name retiring units, one for
+  `commit-increments` and two for `interlock-release-refinement`. Each is re-homed or closed in the cut that retires
+  its unit.
+- **`comprehension-preservation`** coordinates with this unit and with part 2: its orientation layer rides the stop
+  reports and their reading guide.
+- **Outside the cohort,** drafts, metas and registers name the retiring units: `comprehension-preservation`,
+  `execution-delegation-doctrine`, `review-activity-contracts`, `instruction-optimization`,
+  `documentation-surface-routing`, `customization-arch-realign`, and `cohort-state-storage`'s register. Each
+  retirement repoints them.
+- **The cohort document's** Purpose, Coordination, Members and Closeout are rewritten at the extraction.
 
 ## Prior Art
 
@@ -693,19 +710,21 @@ register row).
 
 ## Inbound Dispositions
 
-| Entry                   | Outcome                       | Where                                                                                                                                                                                                                                                                                                                                           | Part                              |
-| ----------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| `ac2e0b74`              | fold                          | § Layers and visibility, § Scope Boundary                                                                                                                                                                                                                                                                                                       | 1                                 |
-| `3e669547`              | fold, and an Errand           | § The grant; the rule itself ships as an Errand, project inbox `efe54aa3`                                                                                                                                                                                                                                                                       | 1                                 |
-| `b9cdee9a`              | fold                          | § Commits and pushes inside a span; the open span's start in § The grant                                                                                                                                                                                                                                                                        | 2; the field in 1                 |
-| `53c860eb`              | fold                          | § Kinds of stop (named exceptions), § What a stop hands the Owner (the range, approval as acceptance), § The grant                                                                                                                                                                                                                              | 1; the exceptions' use in 2       |
-| `43bd8e3a`              | fold, and a hold on a sibling | § Success Signal, § Direction, § The grant, § What a stop hands the Owner; one line held on `comprehension-preservation` (`3f7b7352`)                                                                                                                                                                                                           | 1; the `task` stop's content in 2 |
-| `852bd4fb`              | fold, and a hold on a sibling | § The grant; the seam answer held on `rule-overrides` (`38ef89c2`)                                                                                                                                                                                                                                                                              | 1                                 |
-| `7eeb8405`              | fold, in part                 | § Detecting a break-out (park, don't halt), § Commits and pushes inside a span (temporary levels), § The grant (recovery, the load set). Its never-list is covered by § Kinds of stop's break-outs and § Scope Boundary, and its log and return summary by the autonomy log and the span-end report. Its provisional design calls stay an entry | 2; recovery and the load set in 1 |
-| `7eeb8405`, measurement | dismiss                       | Resolved by `DEV-RULES.ARC` § Quality gate failure: a failed timing or performance bound gets one free look, keeps every raw result and leaves the bound unchanged                                                                                                                                                                              | none                              |
-| `c15b2509`              | fold                          | § A person's confirmation before merge; the half a host encodes is `host-policy-evidence`'s                                                                                                                                                                                                                                                     | 1                                 |
-| `c2ed5f9f`              | fold                          | § A person's confirmation before merge; the half a host encodes is `host-policy-evidence`'s                                                                                                                                                                                                                                                     | 1                                 |
-| `dab8a580`              | fold, in part                 | § Staging takes the build order; its question about findings left unfixed stays an entry                                                                                                                                                                                                                                                        | 1                                 |
+| Entry                                | Outcome                       | Where                                                                                                                                                                                                                                                                                                                                           | Part                              |
+| ------------------------------------ | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `ac2e0b74`                           | fold                          | § Layers and visibility, § Scope Boundary                                                                                                                                                                                                                                                                                                       | 1                                 |
+| `3e669547`                           | fold, and an Errand           | § The grant; the rule itself ships as an Errand, project inbox `efe54aa3`                                                                                                                                                                                                                                                                       | 1                                 |
+| `b9cdee9a`                           | fold                          | § Commits and pushes inside a span; the open span's start in § The grant                                                                                                                                                                                                                                                                        | 2; the field in 1                 |
+| `53c860eb`                           | fold                          | § Kinds of stop (named exceptions), § What a stop hands the Owner (the range, approval as acceptance), § The grant                                                                                                                                                                                                                              | 1; the exceptions' use in 2       |
+| `43bd8e3a`                           | fold, and a hold on a sibling | § Success Signal, § Direction, § The grant, § What a stop hands the Owner; one line held on `comprehension-preservation` (`3f7b7352`)                                                                                                                                                                                                           | 1; the `task` stop's content in 2 |
+| `852bd4fb`                           | fold, and a hold on a sibling | § The grant; the seam answer held on `rule-overrides` (`38ef89c2`)                                                                                                                                                                                                                                                                              | 1                                 |
+| `7eeb8405`                           | fold, in part                 | § Detecting a break-out (park, don't halt), § Commits and pushes inside a span (temporary levels), § The grant (recovery, the load set). Its never-list is covered by § Kinds of stop's break-outs and § Scope Boundary, and its log and return summary by the autonomy log and the span-end report. Its provisional design calls stay an entry | 2; recovery and the load set in 1 |
+| `7eeb8405`, measurement              | dismiss                       | Resolved by `DEV-RULES.ARC` § Quality gate failure: a failed timing or performance bound gets one free look, keeps every raw result and leaves the bound unchanged                                                                                                                                                                              | none                              |
+| `c15b2509`                           | fold                          | § A person's confirmation before merge; the half a host encodes is `host-policy-evidence`'s                                                                                                                                                                                                                                                     | 1                                 |
+| `c2ed5f9f`                           | fold                          | § A person's confirmation before merge; the half a host encodes is `host-policy-evidence`'s                                                                                                                                                                                                                                                     | 1                                 |
+| `c8627b79`, from `commit-increments` | fold                          | § Vocabulary: the retired term is swept whole in part 1                                                                                                                                                                                                                                                                                         | 1                                 |
+| `7bad88b5`, from `commit-increments` | fold                          | § What a stop hands the Owner: the ask fits the recommendation                                                                                                                                                                                                                                                                                  | 1                                 |
+| `dab8a580`                           | fold, in part                 | § Staging takes the build order; its question about findings left unfixed stays an entry                                                                                                                                                                                                                                                        | 1                                 |
 
 ## Provenance
 
