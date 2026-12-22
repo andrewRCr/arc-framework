@@ -577,7 +577,7 @@ hook at its time limit.
 
 ## **Phase 6:** Verification
 
-### `[ ]` **6.1 Complete verification** — load and follow `verify-design-unit.md`
+### `[x]` **6.1 Complete verification** — load and follow `verify-design-unit.md`
 
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Phase 5 audit, for Criterion 12 and § 4
 
