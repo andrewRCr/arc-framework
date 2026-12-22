@@ -116,12 +116,12 @@ The store cutover and later units delivered much of the July design and removed 
 
 ### Choosing is its own step
 
-- **One plain sentence, then labels.** Each project entry opens with a sentence saying what goes wrong and for whom, written
-  at triage, and carries an area and a kind (§ Labels). Titles name the code and rarely say why a person should care.
-  Entries already in the pool get their sentence at their next review. An entry's length has no limit, since the detail
-  helps whoever does the work, but analysis that shapes a design unit belongs in that unit's draft.
-- **The `[ ]` marker stays.** Nothing ticks it. It says "pending work item" at a glance, whichever window a person has come
-  back to, and the view shows it too.
+- **One plain sentence, then labels.** Each project entry opens with a sentence saying what goes wrong and for whom,
+  written at triage, and carries an area and a kind (§ Labels). Titles name the code and rarely say why a person
+  should care. Entries already in the pool get their sentence at their next review. An entry's length has no limit,
+  since the detail helps whoever does the work, but analysis that shapes a design unit belongs in that unit's draft.
+- **The `[ ]` marker stays.** Nothing ticks it. It says "pending work item" at a glance, whichever window a person has
+  come back to, and the view shows it too.
 - **A view, not a file.** The CLI shows the pool by area and kind with counts and ages, and each entry by its title and
   sentence. The projected Markdown file
   stays the editable source.
@@ -147,9 +147,9 @@ design units only, and an Errand can neither be handed over nor opened to takers
 take one, and when, to this design.
 
 - An Errand's owner can hand it over, on the terms design units have.
-- After 14 days without activity, matching `pause.review_after_days`, a teammate may take the Errand or send its entry back
-  to the project inbox. The period is a setting. This is the one exception to the rule that only an owner writes their
-  Errand.
+- After 14 days without activity, matching `pause.review_after_days`, a teammate may take the Errand or send its entry
+  back to the project inbox. The period is a setting. This is the one exception to the rule that only an owner writes
+  their Errand.
 - ARC tells the previous owner at their next session.
 - Work never pushed cannot be recovered by anyone else, and ARC says so before the takeover.
 - Activity is the later of the branch's last commit and the Errand record's last change.
@@ -291,10 +291,10 @@ is a marker in a checkout, which the store cannot observe. Each side therefore w
 
 Whichever finishes second sees the other, so a crossing is always reported.
 
-**Tests to carry over.** The queue's race tests run under the production `Queue` grammar, which the shared fixture does not
-use today. The cases: a competing repair landing after the set's check; a conflict recorded after a listing; a start
-planned before a competing start of the same entry, with that Errand still open, already closed, and with the entry back
-in the inbox; and a partial start whose entry moves between its two reads.
+**Tests to carry over.** The queue's race tests run under the production `Queue` grammar, which the shared fixture
+does not use today. The cases: a competing repair landing after the set's check; a conflict recorded after a listing;
+a start planned before a competing start of the same entry, with that Errand still open, already closed, and with the
+entry back in the inbox; and a partial start whose entry moves between its two reads.
 
 **Moves come in sets.** `arc route` should take several entries with their labels in one request and write them as one
 batch, so that a drain is one write with one check.
@@ -308,25 +308,22 @@ Principles 1 and 3).
 
 ## Open Decisions
 
-1. **Labels.** Settled in § Labels, its rules for changing the areas included. `ENTRY_CONFIGS` admits only `Created` as
-   a managed field in the project inbox today, but other descriptors survive a move, so labels can be written before the
-   grammar manages them.
-2. **Moving the existing pool.** Done on 2026-12-22: 136 entries moved with labels, five merged, five removed. 49 entries
-   already queued for a session stayed in the personal inbox and move once their Errands close. Named lists in the queue
-   let ARC recognize such entries itself.
-3. **What "project inbox in use" still needs early.** The ban is lifted and the inbox holds the pool. One design unit has
-   one pull request, so anything needed before this one lands is an Errand. Candidates: removing a project entry by
-   command, and the wrapped-field defect in `arc route`.
-4. **Pool limit.** Settled: none. Review by age (§ Nothing sits unseen) carries the load, and a cap returns only if entries
-   still arrive faster than they leave. The periods and batch size are settings, to adjust from use.
-5. **Triage stops.** Settled in § Triage asks for decisions, not confirmations.
-6. **The next-Errand filter.** Settled as named lists in § Choosing is its own step (`1ff5b3d5`).
-7. **Stalled Errands.** Settled in § A stalled Errand can change hands.
-8. **What an entry's date means.** Settled in § Nothing sits unseen. `entryForDestination` resets `Created` on a move and
-   the drain restamps it on a hold; both stop. The moved entries keep their old date on a line of their own until then.
-9. **Concurrent writes.** Settled in § Several sessions can write at once.
-10. **Capture volume.** Settled: housekeeping reports how many entries arrived and left since the last run. The bar for
-    capture stays where it is, since no good published evidence was found on limiting agent-filed work.
+1. **Labels.** Settled in § Labels, its rules for changing the areas included. `ENTRY_CONFIGS` admits only `Created`
+as a managed field in the project inbox today, but other descriptors survive a move, so labels can be written before
+the grammar manages them. 2. **Moving the existing pool.** Done on 2026-12-22: 136 entries moved with labels, five
+merged, five removed. 49 entries already queued for a session stayed in the personal inbox and move once their Errands
+close. Named lists in the queue let ARC recognize such entries itself. 3. **What "project inbox in use" still needs
+early.** The ban is lifted and the inbox holds the pool. One design unit has one pull request, so anything needed
+before this one lands is an Errand. Candidates: removing a project entry by command, and the wrapped-field defect in
+`arc route`. 4. **Pool limit.** Settled: none. Review by age (§ Nothing sits unseen) carries the load, and a cap
+returns only if entries still arrive faster than they leave. The periods and batch size are settings, to adjust from
+use. 5. **Triage stops.** Settled in § Triage asks for decisions, not confirmations. 6. **The next-Errand filter.**
+Settled as named lists in § Choosing is its own step (`1ff5b3d5`). 7. **Stalled Errands.** Settled in § A stalled
+Errand can change hands. 8. **What an entry's date means.** Settled in § Nothing sits unseen. `entryForDestination`
+resets `Created` on a move and the drain restamps it on a hold; both stop. The moved entries keep their old date on a
+line of their own until then. 9. **Concurrent writes.** Settled in § Several sessions can write at once. 10. **Capture
+volume.** Settled: housekeeping reports how many entries arrived and left since the last run. The bar for capture
+stays where it is, since no good published evidence was found on limiting agent-filed work.
 
 ## Test: three people
 
@@ -362,9 +359,9 @@ Settled answers:
 - **Whose review:** a batch takes the entries its reader captured first, since they know them best, then the oldest of
   anyone's. `_Routed from:_` already names the person. Anyone may decide on a project entry, as `mayRemoveEntry` allows
   today, and the person who captured it sees a decline by someone else at their next housekeeping.
-- **Untriaged captures of someone who is away:** a limit. A personal inbox is its person's own, so ARC shows nobody else
-  its contents. It is not private: anyone who can read the store's remote can read it. The loss is that those captures wait for the person, and someone leaving a project for good has to run
-  housekeeping first.
+- **Untriaged captures of someone who is away:** a limit. A personal inbox is its person's own, so ARC shows nobody
+  else its contents. It is not private: anyone who can read the store's remote can read it. The loss is that those
+  captures wait for the person, and someone leaving a project for good has to run housekeeping first.
 
 ## What This Replaces
 
@@ -448,9 +445,9 @@ with its vocabulary, the pool's labels and views, and queue and claim behavior.
 | `06f30711`                         | Dismissed | That unit is folded into this one                                            |
 
 Four more are Errands and stay on the inbound list until they move: `ed9be05e`, `706437a4`, `6948e252` and `1fe44ee2`.
-`inbox-publication-concurrency`'s draft (`060195f5`) also asked whether removal by title for Errands opened before entry IDs
-(`legacyOriginCandidates`), and removal by ID where state is kept in checkout files, still matter: check whether both end
-with `cutover-in-repo-removal`.
+`inbox-publication-concurrency`'s draft (`060195f5`) also asked whether removal by title for Errands opened before
+entry IDs (`legacyOriginCandidates`), and removal by ID where state is kept in checkout files, still matter: check
+whether both end with `cutover-in-repo-removal`.
 
 ---
 
