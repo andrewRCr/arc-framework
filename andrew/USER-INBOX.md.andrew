@@ -1231,6 +1231,15 @@
 - _Approach:_ say what the stage approval covers now (readiness, `Class` and the stage advance) and that amendments made during shaping are saved as they are made; check `create-spec.md` and `generate-tasks.md` for the same wording. Decide whether a draft under shaping should show that it is not yet approved.
 - _Captured during:_ `autonomy-levels` draft design, on finding a draft edit already saved.
 
+### `[ ]` **End an approval question with one question whose "yes" accepts everything it names**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `fd27b14e`
+
+- _Observation:_ ARC requires a recommendation on every advisory fork and review decision (`DEV-RULES.ARC` § Recommend on advisory forks), but nothing asks for a closing question that one "yes" can answer. A session then asks for each decision separately, and the person answers several times where once would do.
+- _Approach:_ extend `DEV-RULES.ARC` § Recommend on advisory forks, in the package source and its synced copy: an ask that carries recommendations ends with one question whose "yes" accepts every one of them, naming each thing it approves. § A stop with one answer and the merge invariant keep their own stops. The review report's closing question is a separate change in `response-report.ts` and `disposition-report`, which waits for `review-orchestration-right-sizing`.
+- _Captured during:_ `autonomy-levels` draft design, at the cohort re-cut; the first half of `interlock-release-refinement`'s inbound entry `18b2d70b`.
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
