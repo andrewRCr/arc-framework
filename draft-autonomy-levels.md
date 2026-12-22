@@ -67,7 +67,11 @@ without the agent judging what it may do or the Owner being surprised.
       proposal and is decided there by the person, and a finding that repeats one the person already declined does
       not ask again; 4 of the 12 rounds held such a repeat. A small design call taken provisionally during an absence
       (`7eeb8405`) looks like the same mechanism: a decision that stays the person's, taken where it is cheap to undo
-      and confirmed at the next stop.
+      and confirmed at the next stop. Facts for the decision, from `review-orchestration-right-sizing`'s spec and the
+      sample: findings that share a cause carry one `cause` key in the disposition record the person approves, so a
+      declined cause is on record, while matching a new finding to it is the session's reading; each of the four
+      repeats came in a later round of the same session within the hour; and that spec's replay of design-unit reviews
+      found that approving fixes by exception removed no ask there, since every look held a deferral.
     - Whether an Errand's change is approved when it opens, and whether that can ship ahead as rule text. Nothing in
       the CLI checks for an approval before an Errand's commit: `checkInterlock` authorizes from the configured
       interlock alone.
@@ -83,9 +87,13 @@ without the agent judging what it may do or the Owner being surprised.
     - Review spend under a grant. `review.standard_max_passes` is one project-wide ceiling, and fix reads run outside
       it, bounded only by the recurrence stop. Proposed: the grant's spend envelope carries a tier's lower pass ceiling
       and its limit on fix reads, built with the grant and only ever tightening the project's ceiling;
-      `review-orchestration-right-sizing` is asked only whether a grant can supply the ceiling its lane reads.
+      `review-orchestration-right-sizing` is asked only whether a grant can supply the ceiling its lane reads. That
+      spec takes no new configuration axis and lets project routing only raise the ceiling (`applyProjectPromotion`).
+      At the ceiling its ask offers another complete pass or an accepted stop, which is the person's choice, so a
+      lower ceiling under a grant reaches that choice sooner and needs an input the spec does not give.
     - Eight inbound entries. `232b0d07`, `796c4af3`, `0af0ef83`, `7a040e87`, `dab8a580` and `7eeb8405` go with the
-      grant questions; `c15b2509` and `c2ed5f9f` are the next set, after a seam check with `host-policy-evidence`.
+      grant questions. `c15b2509` and `c2ed5f9f` are the set in hand: one confirmation a person gives before merge,
+      with the half a host encodes held by `host-policy-evidence` (its § What the native merge state decides).
 - **Next:** settle the open items in small sets, the three grant questions after the first `workflow-eval-harness`
   batch is read; fold each into the sections below; then the cut-map and the cohort re-cut, and create-spec for this
   unit.
