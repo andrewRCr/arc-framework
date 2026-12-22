@@ -1281,9 +1281,9 @@
 - _Captured during:_ `autonomy-levels` draft design, while settling how a grant treats findings left unfixed.
 
 ### `[ ]` **Give `arc decompose` a shape that retires a unit wholly into existing ones**
+
 - _WU_Target:_ `decomposition-doctrine`
-- _Shapes:_ `` `decomposition-doctrine` § Decomposition entry rules: whether a retirement into existing units is a cut,
-  and how the doctrine's own retirement of `cohort-cut-coherence` runs ``
+- _Shapes:_ `§ Decomposition entry rules: whether a retirement into existing units is a cut`
 - _Created:_ `2026-12-22`
 - _Id:_ `b3f0bf45`
 
