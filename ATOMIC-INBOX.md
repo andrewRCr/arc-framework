@@ -1657,3 +1657,23 @@
   retry.
 
 - _Captured during:_ the `prepare-review-copy` Errand's review, 2026-12-07.
+
+### `[ ]` **Keep attestation's unchanged write-back from overwriting a newer boundary**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `ca5d073e`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ after an `unchanged` attestation, `attestCandidate` (`handlers/lifecycle-delivery-review.ts`, the
+  block after the result is built) rereads the integration boundary and, when it differs from the result, writes the
+  result back with the version it just read, so the version check always passes. A guarded re-root that lands between
+  the attestation's own write and that reread is replaced by the older Candidate's publication boundary, leaving the
+  new Candidate paired with the old boundary. Reproduced by a probe in the `shipped-publication-refresh` review's first
+  pass; the write-back predates that Errand and also serves Integrating units.
+
+- _Approach:_ write back only against the version the attestation itself produced, or drop the write-back where the
+  store write already persisted the locus; cover it with a test that interleaves a re-root.
+
+- _Captured during:_ the `shipped-publication-refresh` Errand's first complete review pass (deferred finding F1).
