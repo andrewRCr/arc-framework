@@ -114,6 +114,22 @@ without the agent judging what it may do or the Owner being surprised.
           --close`. The wrappers are opt-in, and without the opt-in a workflow's commit is plain `git`
           (`resolveReleaseRouting`), so a level cannot rest on the wrapper alone under any answer. `arc task close`
           already closes a task after a plain commit.
+        - **Three answers, by what holds each need.** If the wrappers stay, the level is consulted in two places, the
+          wrapper where a person opted in and `arc task close` where not, or a level above `task` requires the opt-in;
+          ADR-017 is amended. If one closed command stays, always on (a commit that takes a message file and task IDs
+          and nothing else, and a push that takes no arguments), it holds the boundary result, the close, the exception
+          check and the generation; `--no-verify` and a forced push cannot be passed; the missing-hooks refusal and the
+          early message check stay; and a harness with no classifier allows `arc` and not `git commit`. The opt-in, the
+          setup, the marker, class-tag routing, `checkInterlock`, the audit log and the pass-through flag parsing go. If
+          none stays, `arc task close` after a plain commit holds the boundary result, the close and the generation, and
+          checks a named exception against the commits it captures, before the next task. That loses the one call for
+          each task; the missing-hooks refusal, unless the close or session start takes it; the early message check; and
+          a narrow rule to allow, so a harness with no classifier allows `git commit` and `git push` whole, turns on its
+          own automatic review, or prompts on each. Under the last two, ADR-017 is superseded.
+        - **Which is proportionate.** None staying is the least machinery that meets every need the model has: no stall
+          at a boundary comes from the harness's own approval, and a skipped commit check is still caught at the merge
+          gate. The closed command buys a narrower allow rule, one call fewer for each task and an earlier message
+          failure, for the cost of a command that still runs Git. That margin is the decision.
         - **What the wrappers do today.** They skip a harness's per-call prompt, through a setup workflow, an opt-in and
           a per-machine marker. They check that the configured interlock covers the call (`checkInterlock`), which reads
           configuration and not whether a person approved. They refuse flags (`COMMIT_DESTRUCTIVE_FLAGS`,
