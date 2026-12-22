@@ -9,11 +9,13 @@ import type { StoreLifecycleStatusPorts } from "../../../../src/handlers/status/
 import type { StatusCliOptions } from "../../../../src/handlers/status/input.js";
 import type { StoreSyncPort } from "../../../../src/lib/store/operational-sync.js";
 import { createStoreSyncPort } from "../../../../src/lib/store/operational-sync.js";
+import { SlugSchema } from "../../../../src/lib/kernel/index.js";
 import { recordReferences } from "../../../../src/lib/store/identity.js";
 import { recordPut } from "../../../../src/lib/store/lifecycle-write.js";
 import { writeMetaDesign } from "../../../../src/lib/store/kinds/meta/writers.js";
 import { renderMetaFile } from "../../../../src/lib/store/kinds/meta/writers.js";
 import { createMemoryRemote } from "../../../helpers/store/sync.js";
+import { createReviewHarness } from "../../../helpers/store/review-harness.js";
 import { ReferenceBackend } from "../../../helpers/store/reference-backend.js";
 async function runStatus(slug: string, opts: StatusCliOptions, store: Store, ports: StoreLifecycleStatusPorts & { sync?: StoreSyncPort } = {}) {
   const context = await createTestStatusContext({ store, sync: ports.sync });
@@ -39,7 +41,7 @@ it("refuses a disputed named primary while preserving healthy and missing querie
   const query = async (slug: string) => {
     output.mockClear();
     await runStatus(slug, { json: true }, h.store,
-      { findHoldingCheckout: boundHolderLookup(meta, () => "/holder"), readInFlightWarnings: async () => [] });
+      { findHoldingCheckout: boundHolderLookup(meta, () => "/holder") });
     return JSON.parse(String(output.mock.calls[0]?.[0])) as Record<string, unknown>;
   };
   expect(await query("healthy")).toMatchObject({ state: "active" });
@@ -53,7 +55,7 @@ it("refuses a disputed named primary while preserving healthy and missing querie
     provenance: { verb: "resolve", lifecycleAction: "resolve" } }));
   expect(await query("demo")).toMatchObject({ state: "planning", occupied: true, worktreePath: "/holder" });
 });
-it("adds an anchored holder, in-flight warnings and fetch reachability without changing lifecycle fields", async () => {
+it("adds an anchored holder and fetch reachability without changing lifecycle fields", async () => {
   const h = createLifecycleHarness(); const meta = await h.seedMeta("demo", { owner: "alice" });
   const output = vi.spyOn(process.stdout, "write").mockReturnValue(true);
   let offline = true;
@@ -61,25 +63,48 @@ it("adds an anchored holder, in-flight warnings and fetch reachability without c
     ? { status: "unreachable", condition: "Offline", remedy: { text: "Reconnect" } }
     : { status: "pulled" } });
   const ports = {
-    findHoldingCheckout: boundHolderLookup(meta, () => "/anchored-holder"), readInFlightWarnings: async () => ["Malformed Errand other; repair its record."], sync,
+    findHoldingCheckout: boundHolderLookup(meta, () => "/anchored-holder"), sync,
   };
   await runStatus("demo", { json: true, fetch: true }, h.store, {
     ...ports,
   });
   expect(JSON.parse(String(output.mock.calls[0]?.[0]))).toMatchObject({ slug: "demo", state: "active", owner: "alice", integrationBoundary: null,
-    worktreePath: "/anchored-holder", warnings: ["Malformed Errand other; repair its record.", "Offline Reconnect"] });
+    worktreePath: "/anchored-holder", warnings: ["Offline Reconnect"] });
   offline = false; output.mockClear();
   await runStatus("demo", { json: true, fetch: true }, h.store, ports);
-  expect(JSON.parse(String(output.mock.calls[0]?.[0]))).toMatchObject({ owner: "alice", state: "active", worktreePath: "/anchored-holder",
-    warnings: ["Malformed Errand other; repair its record."] });
+  expect(JSON.parse(String(output.mock.calls[0]?.[0]))).toMatchObject({ owner: "alice", state: "active", worktreePath: "/anchored-holder" });
+  expect(JSON.parse(String(output.mock.calls[0]?.[0]))).not.toHaveProperty("warnings");
 });
+it("looks up only the queried holder and does not report an unrelated live Errand", async () => {
+  const h = createReviewHarness();
+  const meta = await h.seedMeta("demo");
+  await h.seedErrand({ version: 3, kind: "errand", purpose: "errand", slug: SlugSchema.parse("other"),
+    claimId: "1".repeat(32), intent: "Repair one issue", owner: SlugSchema.parse("alice"), origin: "description", originEntry: null,
+    branch: "chore/other", state: "open", savedHead: null, changeRequest: null,
+    createdAt: "2026-10-20T18:00:00Z", updatedAt: "2026-10-20T18:00:00Z" });
+  const holder = vi.fn(boundHolderLookup(meta, () => "/holder"));
+  const listing = vi.spyOn(h.store, "list");
+  const output = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+  await runStatus("demo", { json: true }, h.store, { findHoldingCheckout: holder });
+  const result = JSON.parse(String(output.mock.calls[0]?.[0]));
+  expect(result).toMatchObject({ slug: "demo", worktreePath: "/holder" });
+  expect(result.warnings ?? []).toEqual([]);
+  expect(holder).toHaveBeenCalledTimes(1);
+  expect(listing).not.toHaveBeenCalledWith(expect.objectContaining({
+    kind: "work-item/record", filter: { locations: ["active"] },
+  }));
+});
+
 it("reports a rejected holder lookup's condition instead of claiming no checkout", async () => {
   const h = createLifecycleHarness(); await h.seedMeta("demo");
   const output = vi.spyOn(process.stdout, "write").mockReturnValue(true);
   await runStatus("demo", { json: true }, h.store, {
-    findHoldingCheckout: async () => { throw new Error("Marker inventory unreadable; repair /holder marker."); }, readInFlightWarnings: async () => [],
+    findHoldingCheckout: async () => { throw new Error("Marker inventory unreadable; repair /holder marker."); },
   });
-  expect(JSON.parse(String(output.mock.calls[0]?.[0]))).toMatchObject({ worktreePath: "Marker inventory unreadable; repair /holder marker." });
+  expect(JSON.parse(String(output.mock.calls[0]?.[0]))).toMatchObject({
+    worktreePath: "Marker inventory unreadable; repair /holder marker.",
+    warnings: ["Marker inventory unreadable; repair /holder marker."],
+  });
 });
 it("fetches before reading lifecycle, ownership and design facts", async () => {
   const h = createLifecycleHarness();
@@ -87,7 +112,7 @@ it("fetches before reading lifecycle, ownership and design facts", async () => {
   const design = await h.seed(recordReferences["work-item/spec"](meta.reference.owner), "# Specification\n\n**Purpose:** Prior purpose.\n");
   const output = vi.spyOn(process.stdout, "write").mockReturnValue(true);
   await runStatus("demo", { json: true, fetch: true }, h.store, {
-    findHoldingCheckout: async () => ({ kind: "none" as const }), readInFlightWarnings: async () => [],
+    findHoldingCheckout: async () => ({ kind: "none" as const }),
     sync: createStoreSyncPort({ pull: async () => {
       lifecycleSuccess(await h.store.batch({ writes: [
         { action: "put", reference: meta.reference, expected: meta.version, content: renderMetaFile("demo", { state: "Active", owner: "bob", design: ["spec-demo.md"] }), placement: { kind: "active" } },
@@ -102,7 +127,7 @@ it("retains local status without invoking the pull port when fetch is absent", a
   const h = createLifecycleHarness(); await h.seedMeta("demo", { owner: "alice" });
   const output = vi.spyOn(process.stdout, "write").mockReturnValue(true);
   await runStatus("demo", { json: true }, h.store, {
-    findHoldingCheckout: async () => ({ kind: "none" as const }), readInFlightWarnings: async () => [],
+    findHoldingCheckout: async () => ({ kind: "none" as const }),
     sync: createStoreSyncPort({ pull: async () => { throw new Error("Local status must not pull"); } }),
   });
   expect(JSON.parse(String(output.mock.calls[0]?.[0]))).toMatchObject({ owner: "alice", state: "active" });
@@ -113,7 +138,7 @@ it("retains remote designation choices and command in fetched status, then refre
   const h = createLifecycleHarness(); await h.seedMeta("demo");
   const output = vi.spyOn(process.stdout, "write").mockReturnValue(true);
   let designated = false;
-  const ports = { findHoldingCheckout: async () => ({ kind: "none" as const }), readInFlightWarnings: async () => [],
+  const ports = { findHoldingCheckout: async () => ({ kind: "none" as const }),
     sync: createStoreSyncPort({ pull: async () => designated ? { status: "pulled" } : {
       status: "designation-needed", remote: "backup", choices: ["state", "code-and-state"],
       remedy: { text: "Choose the state role.", argv: ["arc", "store", "remote", "backup", "state"] },
@@ -137,7 +162,7 @@ it("reports the first sentence of a companion design's parsed purpose", async ()
     provenance: { verb: "repoint-design", lifecycleAction: "spec-finalized" } }));
   const output = vi.spyOn(process.stdout, "write").mockReturnValue(true);
   await runStatus("demo", { json: true }, h.store, {
-    findHoldingCheckout: async () => ({ kind: "none" as const }), readInFlightWarnings: async () => [],
+    findHoldingCheckout: async () => ({ kind: "none" as const }),
   });
   expect(JSON.parse(String(output.mock.calls[0]?.[0]))).toMatchObject({ purpose: "Read `file.name` safely." });
 });

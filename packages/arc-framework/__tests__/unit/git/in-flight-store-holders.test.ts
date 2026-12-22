@@ -92,7 +92,7 @@ it("shows an unbound status path with its exits among the warnings", async () =>
   const holder = await h.ports.findHoldingCheckout(ownerHolderRequest(h.live));
   if (holder.kind !== "unbound") throw new Error("Expected unbound status evidence");
   const result = await readStoreStatusLocus({ cwd: h.cwd, exec: h.exec, store: h.store, slug: "demo", record: h.live },
-    { findHoldingCheckout: h.ports.findHoldingCheckout, readInFlightWarnings: async () => [holder.reason] });
+    { findHoldingCheckout: h.ports.findHoldingCheckout });
   expect(result.warnings).toEqual([holder.reason]);
   expect(result.worktreePath).toBe(h.livePath);
   expect(result.warnings.join(" ")).toContain("arc materialize demo --here");
