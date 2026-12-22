@@ -3464,6 +3464,9 @@
 
 - _Created:_ `2026-12-22`
 - _Id:_ `2c8605f8`
+- _Kind:_ Fix
+- _Area:_ Design-unit lifecycle
+- _Waits on:_ `delivery-rebuild-continuity`, whose move of a stack to the head-bound model (its § D11) changes the code under this fix.
 
 - _Observation:_ With Member 2 review discharged and PR #619 checks green, sequential `delivery land prepare`
   reserved operation `0a7928e6-a935-4782-93f4-06cb48338c2f`, but `delivery land apply` refused at
@@ -3480,6 +3483,8 @@
   no-effect recovery, surface a typed unchanged-Candidate continuation renewal or explicit Owner-directed escape
   hatch, rather than stranding a routine retry or demanding new gates when the subject and members did not change.
 
+- _First:_ recheck this against `delivery-rebuild-continuity`'s § D11 once it lands: moving the stack to the head-bound
+  model may remove the readiness check that refused.
 - _Scope:_ Genuine unlinked sequential delivery and its no-effect recovery. This is separate from the registered
   native-route guard above; it does not bypass independent verification, review, or merge authority.
 
