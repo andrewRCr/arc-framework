@@ -38,13 +38,12 @@
   the housekeep sweep as backstop.
 
 ### `[ ]` **Fit the vector design to what the RELEASE-GATES trial could not hold**
-- _Shapes:_ `` § The surfaces (`VECTOR.PROJECT`'s target fields, `VECTOR.USER`'s intents) and § Retires the steering ``
+
+- _Shapes:_ `` § The surfaces (`VECTOR.PROJECT`'s target fields, `VECTOR.USER`'s intents) and § Retires the steering map (its mapping table). ``
 - _Created:_ `2026-10-11`
 - _Id:_ `72817e5e`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: goal-aware-direction`), housekeep drain (2026-10-11).
-
-  map (its mapping table).
 
 - _Observation:_ `RELEASE-GATES.md` was restructured on 2026-10-11 as a trial of the leaned shape, keeping every
   item: § Targets (would-be `VECTOR.PROJECT`), § Intents (would-be `VECTOR.USER`), § Stance, and an appendix for what
@@ -91,13 +90,12 @@
 - _Captured during:_ the RELEASE-GATES vector-shape trial, 2026-10-11.
 
 ### `[ ]` **Read an Owner's holds as pauses**
-- _Shapes:_ `the inbound entry "Fit the vector design to what the RELEASE-GATES trial could not hold" (its "Holds are`
+
+- _Shapes:_ `the inbound entry "Fit the vector design to what the RELEASE-GATES trial could not hold" (its "Holds are not parks" item), and § The recommender › Inputs, its Parked row.`
 - _Created:_ `2026-10-13`
 - _Id:_ `f121cc42`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: goal-aware-direction`), housekeep drain (2026-10-13).
-
-  not parks" item), and § The recommender › Inputs, its Parked row.
 
 - _Observation:_ from the flip a pause is a project-scope record on the work item holding its reason, what it waits on,
   resume notes, and whether its owner opens it to takers (`draft-seam-lifecycle.md` § Lifecycle, "Lifecycle moves from
