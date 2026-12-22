@@ -11,14 +11,14 @@
 
 ## Planning Continuity
 
-- **Readiness:** every decision is settled (§ Decisions and Their Records) and the inbound list is empty. A first review
-  on 2026-12-22 ended by returning some passages to shaping. A fresh full review the same day found 18 more points,
-  which are answered here. `notes-shared-inbox-model.md` § For the specification lists the exact cases the rules leave
-  to the specification.
+- **Readiness:** every decision is settled (§ Decisions and Their Records) and the inbound list is empty. A first
+  review on 2026-12-22 ended by returning some passages to shaping. A fresh full review the same day found 18 more
+  points, and a check of their fixes found 10. All are answered here. `notes-shared-inbox-model.md` § For the
+  specification lists the exact cases the rules leave to the specification.
 - **Depth and Class:** `high`; `Heavy`. The model is composed from shipped parts (entry moves, the Errand queue, the
   routing method), so it does not reach `Novel`.
 - **Boundary:** one design unit, after a split (§ Boundary). Size estimate: 12 to 16 hours of the maintainer's time.
-- **Next:** a check of the latest changes and an advisory design review, then the specification.
+- **Next:** an advisory design review and a last check of the latest changes, then the specification.
 
 ## Problem / Motivation
 
@@ -82,8 +82,8 @@ The store cutover and later units delivered much of the July design and removed 
 - **Moving entries is slow and lossy.** `arc route` takes one entry at a time, so moving 136 took six minutes. A move
   from the personal to the project inbox resets `Created`, drops `Shapes`, and cannot set labels.
   `entryForDestination` removes only the first line of a wrapped `Routed from`, leaving the rest as stray text. Each
-  move, and each listing of an inbox that holds entries, also reads every routing receipt ever written
-  (`readRoutingReceipts`), so their cost grows with history.
+  move, and each listing of an inbox that holds entries, also reads every routing receipt kept for the project and for
+  its own reader (`readRoutingReceipts`), so their cost grows with history.
 - **Two sessions can undo each other's decisions.** § Several sessions can write at once has the evidence.
 - **The vocabulary overlaps.** The workflow says retain, defer, queued and execute-now; the prompts from
   `buildErrandNextResult` still say "execute-bound".
@@ -113,8 +113,9 @@ The store cutover and later units delivered much of the July design and removed 
   name in backticks on the line counts and means waiting for it to end; the rest of the line is for people. Each is
   open, over or unknown:
     - A design unit, a cohort or an Errand is over once nothing open has that name.
-    - An entry is open while it is in the project inbox or the reader's own personal inbox, or an open Errand has it.
-      Otherwise it is unknown until a review settles it, since it may still be open in a design unit's list.
+    - Eight hex digits always mean an entry, though a unit's name could look the same. An entry is open while it is in
+      the project inbox or the reader's own personal inbox, or an open Errand has it. Otherwise it is unknown until a
+      review settles it, since it may still be open in a design unit's list.
     - A date is over once it has passed.
     - A name that fits more than one thing is unknown.
 - **A wait for anything else is plain text.** That covers a stage short of the end, such as a spec's approval or work
@@ -348,15 +349,17 @@ a record it also writes, as `arc rename` does. The inbox verbs never use it, so 
   record when an entry is removed from its list, since starting the unit changes who may remove.
 - **Moving, removing or starting one entry tries again** when the list changed but the entry did not, up to three
   attempts, as `mutatePersonalRecord` does. It refuses, saying where the entry went, once the entry has changed, moved
-  or been started since the caller saw it. A start from the queue's offer counts from the version it was offered. The
-  third row above is why it retries: about 24 captures arrive a day, and none should stop a drain.
+  or been started since the caller saw it. A start from the queue's offer counts from the version it was offered, and
+  if the queue has changed it reads the offer again and goes ahead only if that is still the same entry. The third row
+  above is why it retries: about 24 captures arrive a day, and none should stop a drain.
 - **Triage and review write through commands, never by saving the file.** They set labels, waits and dates, and split an
   entry, under the same check. A saved file is merged, and the merge lets an edit beat a removal (`prepareContent`,
   `chooseEntries`), so a date saved just after a start would bring the entry back. A person's own edits to the file keep
   that merge.
-- **Folding an entry into a design unit writes the text first,** and removes the entry after. If another session started
-  it in between, the removal refuses and names the Errand, and triage asks which home stays. Starting a new unit from an
-  entry works the same way.
+- **Folding an entry into a design unit moves it first.** The move to the unit's own list is one write, and the text is
+  worked in from there. If someone has started the entry, the move refuses before any text is copied. A new unit is
+  created first and then takes the entry the same way. Today a small note or a new unit is written first and the inbox
+  entry removed after (`drain-inbox.md` § 4), so an Errand can start in between.
 - **Replacing the whole queue refuses** if the queue changed since the caller's listing, and the caller rebuilds from a
   fresh one. This reverses a storage-contract decision, that a whole-queue set merges with other writers, and the test
   that two independent reorders both apply changes with it. A queue is one person's chosen order, so a merge of two
@@ -378,8 +381,11 @@ Errand's name.
   (`entryVersion`), so the close still finds the entry.
 - **Everyone sees it after a sync,** as they see a start under full protection. The listings and the view name who has
   the entry, and the queue's offer, triage and review pass over it.
-- **Closing removes the entry and abandoning clears the mark.** A mark left by a session that died locks nobody out:
-  someone else can start the entry by saying they are taking it over.
+- **Closing removes the entry and abandoning clears the mark.** A close that keeps an edited entry clears it too.
+- **A mark holds an entry for seven days.** After that the entry counts as not started, and the view still says who
+  had it. A dead session, or a sync that brings back an old mark, therefore hides nothing for long, and these Errands
+  cannot be paused, so a week is ample. Before then someone else can start the entry by saying they are taking it
+  over.
 
 **What these checks do not reach.** They hold between sessions that share one store, a clone and its worktrees, and
 that all run this build. Outside that:
@@ -388,9 +394,9 @@ that all run this build. Outside that:
   person in two clones, and the same entry. Two marks clash at the sync (`chooseEntries`), so both people learn of it
   then, and neither can close until the clash is settled (`entryConflictRefusal`). A mark that meets a removal keeps
   the entry, because an edit beats a removal. If the removal was a move or a start under full protection, the entry
-  has two homes; if it was another Errand's close, the work may be done twice and nothing says so. Any other pair also
-  leaves two homes. `errand-queue-lists` will warn of an entry with two homes; until then a person finds the second
-  copy only by coming across it.
+  has two homes; if it was another Errand's close, the work may be done twice and nothing says so. The same holds when
+  both closed before either synced. Any other pair also leaves two homes. `errand-queue-lists` will warn of an entry
+  with two homes; until then a person finds the second copy only by coming across it.
 - **A checkout on an older build** sends no observation with its write (`routeEntry`), so its stale move is merged in,
   as today. It also neither writes nor heeds a mark. The pause on Errands during a drain therefore stays until every
   live checkout has merged this.
@@ -408,6 +414,7 @@ does not use today. Each case has one right result:
 | The same, with the entry returned unchanged                          | Starts: the entry is free again and has one home |
 | A partial start whose entry moves or changes before its mark lands   | Backs out                                        |
 | A move of an entry that a partial start has marked                   | Refuses and names who has it                     |
+| A fold of an entry that someone has started                          | Refuses before any text is copied                |
 
 **Moves come in sets.** `arc route` takes several entries with their labels in one request and writes them as one batch.
 An entry that changed since it was listed is left where it is and named in the result; the others move.
@@ -455,9 +462,10 @@ direction, the edited entry can come back unmarked and be triaged twice.
 **Waits need a lookup that skips finished work.** Both ways to ask today read the archive: `selectLiveListingTips`
 includes it in a listing, even one that asks for open work only, and `selectLookupTips` includes it in a lookup by
 name. Listing all the work also took about 2.1 s, against 0.55 s for `arc inbox project`. The view and the queue's
-offer therefore look up only the names their waits hold, among open work. The offer's check for an Errand that already
-holds an entry (`openErrandHolding`) uses that lookup too: passing over one entry now reaches the next one's check,
-and `readWorkItemByUid` lists finished work.
+offer therefore look up only the names their waits hold, among open work. Nothing else the offer checks reads finished
+work either. Passing over one entry now reaches the next one's checks, and today two of them can list finished work
+through `readWorkItemByUid`: whether an Errand holds the entry (`openErrandHolding`) and whether it has already moved
+(`markSurvivors`).
 
 **One-time step:** one edit of the project inbox when this lands. It puts the first capture date back in `Created` for
 the entries moved on 2026-12-22, sets `Reviewed` to that day, and puts the labels in backticks, without which
@@ -499,7 +507,7 @@ branches; the store's refs are outside it.
 | A move's receipt goes after 30 days, once its entry is closed                  | Covered by the new ADR                                |
 | A queue conflict is settled only by a request that names it                    | Covered by the new ADR                                |
 | Pointers from the replaced clauses to the new ADR                              | Amendment to ADR-042                                  |
-| A start under partial protection marks its entry                               | Covered by the new ADR, replacing a clause of ADR-042 |
+| A start under partial protection marks its entry, for seven days               | Covered by the new ADR, replacing a clause of ADR-042 |
 | Moves come in sets                                                             | None: obvious from the command                        |
 | A changed entry stays while the rest of its set moves                          | None: obvious from the command                        |
 | `arc inbox project` prints the view; the short list; the triage read           | None: obvious from the command                        |
@@ -517,7 +525,8 @@ for clauses of ADR-021. Between clones the clause still holds. So does the queue
 item 7; within one clone a whole-queue set now refuses.
 
 ADR-042 item 6 has a close under partial protection remove the version its start observed, and an abandon leave the
-entry as it was. The new ADR replaces both, since a start now writes a mark and an abandon clears it.
+entry as it was. The new ADR replaces both, since a start now writes a mark, and an abandon, or a close that keeps the
+entry, clears it.
 
 ## How We Will Know It Worked
 
@@ -600,7 +609,8 @@ the vocabulary across them, and safe writes to all of these by several sessions 
 
 - Give the queue named lists, link several entries to one Errand, or say why a queue is stuck: `errand-queue-lists`.
 - Let anyone but its owner free a stalled Errand that has its own record: `stalled-work-handover`. Until it is built,
-  only the owner can. Under partial protection an Errand has no record, and its mark can be taken over.
+  only the owner can. Under partial protection an Errand has no record; its mark can be taken over, and lapses after
+  seven days.
 - Build a field index: `query-cache` owns that. This needs no general view renderer either.
 - Build external tracker adapters. `external-pm-composition` decides whether they are wanted and what they would do, and
   leaves building them to later design units. This one needs none.
