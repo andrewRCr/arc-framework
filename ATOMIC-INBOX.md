@@ -1349,3 +1349,24 @@
 
 - _Captured during:_ the `review-status-continuations` Errand, after it made the pre-PR "awaiting a pull request"
   result name that route.
+
+### `[ ]` **Name a delivery member's head-advance route in review status's terminal-failure stop**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `5d14f833`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ when a hosted attempt ends in `terminal-failure` at an open, nonterminal delivery member's head,
+  `arc review status` stops with `source-attempt-terminal` and tells the operator to push a fix commit or base merge
+  and re-run status. For a delivery member that leads into a second refusal: status requires the pull request head to
+  equal the head retained in delivery state (`observedRequestHeadMatches` in `hosted-reservation-support.ts`), and a
+  direct push moves only the pull request head, so the next read reports the member's retained targets unavailable.
+
+- _Approach:_ give the stop's delivery arm the route that advances a member's retained coordinates (delivery's own
+  member refresh or restack), and verify the transition from a failed nonterminal member through to its next review
+  attempt.
+
+- _Captured during:_ the `review-status-continuations` Errand's pass-1 review (deferred finding); delivery is paused,
+  so the member route was left to delivery.
