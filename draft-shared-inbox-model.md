@@ -108,10 +108,10 @@ The store cutover and later units delivered much of the July design and removed 
   of them by itself. Queued entries and `_Remind:_` work as they do today.
 - **A wait names what it waits for,** as a design unit, an Errand or an entry in backticks, or a date. Every name in
   backticks on the line counts, and the rest of the line is for people. An entry's ID is followed to its new home
-  through its move record. When nothing named is open any more, or the date has passed, the view says the wait looks
-  over and puts the entry with the ready ones. A name that matches nothing open counts as over, whether it finished or
-  was never there. That is a prompt: nothing is rewritten until someone decides. A wait that names none of these, such
-  as an outside release, is asked about at review.
+  through its move record, which lasts 30 days. When nothing named is open any more, or the date has passed, the view
+  says the wait looks over and puts the entry with the ready ones. A name that matches nothing open counts as over,
+  whether it finished or was never there. That is a prompt: nothing is rewritten until someone decides. A wait that
+  names none of these, such as an outside release, is asked about at review.
 - **An entry with no wait is ready, unless its kind is `Decide`.** An unanswered decision is never ready to run,
   whether or not it waits. The view lists it under "needs a decision", and the answer changes its kind or sends it
   elsewhere. Work that needs a written design still goes to a design unit, by the routing method's own test. No entry
@@ -182,7 +182,7 @@ A project that sets no list still works: the view groups by kind, and by whateve
 
 **Three dates.** `Created` is when an entry was captured, and nothing changes it. `Reviewed` is the last time a person
 decided about it, by moving it or choosing to keep it. `Checked` is the last time an agent compared it with the code
-and found it still true. A move or a return keeps all three. Today `entryForDestination` resets `Created` on a move
+and found it still true. A move or a return drops none of them. Today `entryForDestination` resets `Created` on a move
 and the drain restamps it on a hold; both stop. `inbound.retriage_after_days` reads `Reviewed` too, so a design unit's
 inbound list gains that field.
 
@@ -394,16 +394,17 @@ at the operation that fires it (`strategy-knowledge-evolution.md` Principles 1 a
 | The 30-day count                                   | One read of the list as it stood then   | Writes in those 30 days   | Once a housekeeping                           |
 
 **Receipts need a bound.** `markSurvivors` reads every receipt when it lists an inbox, `readProjectionInventory` lists
-both groups that hold them on a refresh, and a sync compares them all. `listCapturedRecords` reads every record's
+both groups that hold them on a refresh, and a sync that finds both sides changed
+compares them all (`reconcileSyncRecords`). `listCapturedRecords` reads every record's
 content before it filters, so a narrower listing would not help. There were 956 after 22 days, which is cheap now: a
 listing that reads none took as long, and ADR-049's limit is 1 s. But sending each entry through the project inbox adds
 about two receipts per entry, roughly 12,000 a year at the measured rate.
 
 Housekeeping therefore deletes receipts older than 30 days, except where an open Errand holds the entry, since
 `openErrandHolding` and an abandon read those. The project's receipts are anyone's to delete, and a person's own are
-theirs. Triage writes most of the added receipts, and it is part of housekeeping, so a project that stops housekeeping
-adds few. What is lost: an entry edited in a checkout that had not synced for 30 days can come back unmarked and be
-triaged twice.
+theirs. The receipts this design adds come from triage, which is part of housekeeping, so the step that adds them also
+deletes them. What is lost: an entry edited in a checkout that had not synced for 30 days can come back unmarked and
+be triaged twice.
 
 **Waits need a lookup that skips finished work.** Both ways to ask today read the archive: `selectLiveListingTips`
 includes it in a listing, even one that asks for open work only, and `selectLookupTips` includes it in a lookup by name.
@@ -419,8 +420,7 @@ migration for it, so nothing runs again later.
 
 This changes stored formats, so ADR-047 asks for a row in the storage-coupling register (`cohort-state-storage.md`) for
 each shape. It adds no record kind and drops no old shape; deleting an old receipt leaves nothing an older build would
-miss. A checkout on an older build keeps working until it merges
-`main`:
+miss. A checkout on an older build keeps working until it merges `main`:
 
 | Added                                                               | What an older build does with it                               |
 | ------------------------------------------------------------------- | -------------------------------------------------------------- |
