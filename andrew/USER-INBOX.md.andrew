@@ -1378,3 +1378,13 @@
   fixture. It still cannot see a failure the human-readable `arc locus` output never prints, which needs that command's
   JSON or a probe of its own.
 - _Captured during:_ `store-cross-call-sharing` verification (7.1), approved for capture 2026-12-17.
+
+### `[ ]` **Decide whether a later review pass is given the findings the person already declined**
+
+- _WU_Target:_ `TBD`
+- _Created:_ `2026-12-22`
+- _Id:_ `8df05ff4`
+
+- _Observation:_ In a two-day sample of 19 Errand review rounds (kept with the PM's notes), 12 left a finding unfixed, and 4 of those held a finding that repeated one already declined; each was asked and declined again. Handing a reviewer the declined findings would cut that churn but may bias an independent reader: it can drop a real neighboring defect, and a second fresh reader raising the same thing unprompted is a signal that would be lost. `adversarial-review` draws the line as "ground truth in, author beliefs about the artifact out" and gives pass two onward the prior findings as reported; `code-review-standard` keeps author conclusions out of first-pass context. How much a "declined" marker biases a model reviewer is not known.
+- _Approach:_ Three options leave the reviewer blind. (1) At disposition, carry the earlier decision to a later finding that matches a declined one and list it as a repeat, with the stop at three consecutive looks on one cause as the backstop; `autonomy-levels` takes this part for runs under a grant. (2) State intended behavior in the artifact: one of the sample's 18 rejections was for behavior that was real and intended. (3) Give every reviewer the project's bar for likelihood in real use: 17 of the 18 rejections were for contrived or unusual triggers. An eval could settle the bias question: the same change reviewed with and without the declined list, with a seeded defect beside a declined finding. Candidate homes: a follow-on to `review-orchestration-right-sizing`, whose spec fixes what a read is given, and `workflow-eval-harness` for the eval.
+- _Captured during:_ `autonomy-levels` draft design, while settling how a grant treats findings left unfixed.
