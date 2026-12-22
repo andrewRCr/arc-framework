@@ -2629,3 +2629,22 @@
 
 - _Captured during:_ `review-evaluator-isolation`'s draft design, 2026-12-08; capture confirmed by the Owner at 5:01 pm
   CT as a scope call: a home elsewhere.
+
+### `[ ]` **Keep an integration approval through store writes that leave its settlement plan unchanged**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `b19b3507`
+
+- _Hold rationale:_ reclassified from § Work Unit to an Errand at the 2026-12-15 drain (Owner, 7:49 am CT);
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ `arc integrate merge` refused an approved checkpoint as `settlement-invalidated` (settlement `stale`,
+  no action run). Between that checkpoint and the merge, only the store's state version and the required checks
+  (pending to green) changed; the head, base, disposition sets, and settlement actions were the same. The rerun
+  checkpoint then needed a fresh Owner approval at an unchanged head and base, so any unrelated store write between
+  approval and merge costs another approval round.
+
+- _Approach:_ bind the settlement plan to the records it settles, the disposition sets and their channel state, rather
+  than the store-wide version; or let the merge re-derive the plan and proceed when it equals the approved one.
+
+- _Captured during:_ `cutover-notes-removal` integration (#1491), 2026-12-08: the third integration approval.
