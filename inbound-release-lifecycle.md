@@ -65,13 +65,12 @@
   the same day.
 
 ### `[ ]` **Rebase release event proposals on the retired hook mechanism**
-- _Shapes:_ `inbound "Post-integration / post-merge extension fire-point"; § What ARC needs internally, its optional`
+
+- _Shapes:_ `inbound "Post-integration / post-merge extension fire-point"; § What ARC needs internally, its optional aggregation fire-points.`
 - _Created:_ `2026-10-15`
 - _Id:_ `5af8d1b3`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: release-lifecycle`), housekeep drain (2026-10-15).
-
-  aggregation fire-points.
 
 - _Observation:_ The proposed post-integration/post-merge and pre-tag/post-release extension points assume a mechanism
   retirement removes.
