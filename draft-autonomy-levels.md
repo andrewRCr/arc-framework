@@ -67,8 +67,10 @@ without the agent judging what it may do or the Owner being surprised.
       ask. That takes part 1 to an estimated 14 to 20 of the person's hours; if the part's forecast passes the size
       marks at the cut, this is the piece that becomes its own part, still before the release.
     - **Cohort re-cut.** The structure in § Cohort Restructure is approved: six units become three, by one extraction
-      and four retirements. `commit-increments`' two vocabulary entries are folded here, since part 1 writes the rule
-      that replaces "review increment". When each later part is built is tentative and follows the pace.
+      and four retirements. Two retirements have run: `errand-autonomous-advance` and `lifecycle-advancement-provenance`
+      are folded here and abandoned (§ Units Taken In). `commit-increments`' two vocabulary entries are folded here,
+      since part 1 writes the rule that replaces "review increment". When each later part is built is tentative and
+      follows the pace.
 - **Open:**
     - Whether a grant covers a finding left unfixed (`796c4af3`, `232b0d07`, `dab8a580`). In the same sample, 12 of 19
       review rounds rejected or deferred a finding, 18 rejections to 1 deferral, and 5 of the 12 followed the session
@@ -170,13 +172,14 @@ without the agent judging what it may do or the Owner being surprised.
         - **Where the removal would live.** Proposed, and waiting on the same answer: `interlock-release-refinement`
           stays as the unit that removes or thins the wrappers, after `review-orchestration-right-sizing`, which
           rewrites the workflows holding most of the fire-site tags. Its grant and provenance still come here. That
-          makes the cohort four units, not the three in § Cohort Restructure, and its retirement cut is held; if the
+          makes the cohort four units, not the three in § Cohort Restructure, and its retirement is held; if the
           wrappers stay as they are, it retires as planned. Ahead of the prerelease, one Errand would take the wrapper
           step out of first-time setup.
     - Six inbound entries. `232b0d07`, `796c4af3`, `0af0ef83`, `7a040e87`, `dab8a580` and `7eeb8405` go with the
       grant questions.
-- **Next:** settle the six open entries and the release-wrappers question after the first `workflow-eval-harness`
-  batch is read; run the extraction and the three retirements into this unit; then create-spec for this unit.
+- **Next:** settle the six open entries and the release-wrappers question after the first `workflow-eval-harness` batch
+  is read; run the extraction; retire `interlock-release-refinement` only if the wrappers stay as they are; then
+  create-spec for this unit.
 
 ---
 
@@ -798,35 +801,39 @@ a unit outside it (§ Cohort Restructure).
 
 `approval-flow-refinement` is re-cut around this model, from six units to three, with relays in a unit outside it.
 
-| Unit                                | After the re-cut                                                                               | How                                         |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| `autonomy-levels`                   | Part 1                                                                                         | Stays, as the origin of the extraction      |
-| `unit-scoped-review`                | Part 2. Its purpose is rewritten around the levels, and it depends on `autonomy-levels`        | Kept, as an existing home of the extraction |
-| `merge-ready-and-design-delegation` | Part 3. It depends on `unit-scoped-review`                                                     | Minted by the extraction                    |
-| `errand-autonomous-advance`         | Retired into `autonomy-levels`                                                                 | A retirement cut, before part 1's spec      |
-| `interlock-release-refinement`      | Retired into `autonomy-levels`; its other items go to Errands or the units that own them       | A retirement cut, before part 1's spec      |
-| `lifecycle-advancement-provenance`  | Retired into `autonomy-levels`; its delivery-landing items go to `delivery-rebuild-continuity` | A retirement cut, before part 1's spec      |
-| `commit-increments`                 | Retired into `unit-scoped-review`; its two vocabulary entries are folded here                  | A retirement cut, after part 1's spec       |
-| `execution-delegation-doctrine`     | Takes relays and orchestration, and stays outside the cohort                                   | An existing home of the extraction          |
+| Unit                                | After the re-cut                                                                               | How                                                  |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `autonomy-levels`                   | Part 1                                                                                         | Stays, as the origin of the extraction               |
+| `unit-scoped-review`                | Part 2. Its purpose is rewritten around the levels, and it depends on `autonomy-levels`        | Kept, as an existing home of the extraction          |
+| `merge-ready-and-design-delegation` | Part 3. It depends on `unit-scoped-review`                                                     | Minted by the extraction                             |
+| `errand-autonomous-advance`         | Retired into `autonomy-levels`                                                                 | Folded here by hand and abandoned (§ Units Taken In) |
+| `interlock-release-refinement`      | Retired into `autonomy-levels`; its other items go to Errands or the units that own them       | By hand, held on the release-wrappers question       |
+| `lifecycle-advancement-provenance`  | Retired into `autonomy-levels`; its delivery-landing items go to `delivery-rebuild-continuity` | Folded here by hand and abandoned (§ Units Taken In) |
+| `commit-increments`                 | Retired into `unit-scoped-review`; its two vocabulary entries are folded here                  | By hand, after part 1's spec                         |
+| `execution-delegation-doctrine`     | Takes relays and orchestration, and stays outside the cohort                                   | An existing home of the extraction                   |
 
-- **Order.** This unit's open entries come first, since a cut's origin holds none; then the extraction; then the three
-  retirements into this unit. Each cut has its own distribution approval. A retiring unit's inbound entries are placed
-  before its cut. Those of `lifecycle-advancement-provenance` and `interlock-release-refinement` are placed, and
-  `commit-increments`' 4 follow part 1's spec.
+- **Order.** This unit's open entries come first, since a cut's origin holds none; then the extraction, which has its
+  own distribution approval. A retirement is not a cut: no cut shape retires a unit wholly into existing ones (capture
+  `b3f0bf45` asks for one), so each runs by hand once the retiring unit's inbound entries are placed and its list is
+  empty. Its draft is folded into the receiving one, a table records where each section went, an independent reader
+  compares the two, and `arc abandon` removes the unit. `errand-autonomous-advance` and
+  `lifecycle-advancement-provenance` are retired this way. `interlock-release-refinement`'s entries are placed and its
+  retirement waits on the release-wrappers question. `commit-increments`' 4 entries and its retirement follow part 1's
+  spec, once `unit-scoped-review` no longer depends on it.
 - **Why `unit-scoped-review` is kept.** Its subject, how far a design unit runs between the person's looks, is part
   2's, and keeping its slug leaves the documents that name it valid.
 - **The delegation doctrine no longer precedes part 2.** `execution-delegation-doctrine`'s draft orders itself before
   `unit-scoped-review`'s planning, for the orchestration that unit once held. Levels say when the person looks and the
   doctrine says who executes, so part 2 depends on part 1 alone; orchestration and relays are the doctrine's.
 - **The storage register.** `cohort-state-storage.md` has three open rows that name retiring units, one for
-  `commit-increments` and two for `interlock-release-refinement`. Each is re-homed or closed in the cut that retires
-  its unit.
+  `commit-increments` and two for `interlock-release-refinement`. Each is re-homed or closed when its unit retires.
 - **`comprehension-preservation`** coordinates with this unit and with part 2: its orientation layer rides the stop
   reports and their reading guide.
-- **Outside the cohort,** drafts, metas and registers name the retiring units: `comprehension-preservation`,
+- **Outside the cohort,** drafts, metas and registers name the two units still to retire: `comprehension-preservation`,
   `execution-delegation-doctrine`, `review-activity-contracts`, `instruction-optimization`,
-  `documentation-surface-routing`, `customization-arch-realign`, and `cohort-state-storage`'s register. Each
-  retirement repoints them.
+  `documentation-surface-routing`, `customization-arch-realign`, and `cohort-state-storage`'s register. Each retirement
+  repoints them. The two retired units were named as live only in the cohort document, which now puts their subjects
+  under `autonomy-levels`.
 - **The cohort document's** Purpose, Coordination, Members and Closeout are rewritten at the extraction.
 
 ## Prior Art
@@ -907,11 +914,13 @@ to the final interlock, never to the merge, as the invariant this one succeeds a
 
 ## Units Taken In
 
-Two units of the cohort are taken into this one, section by section. No cut shape retires a unit wholly into an existing
-one (`cutShapeCardinalityIssue` asks every shape for a new member), so each is folded here by hand and then abandoned,
-and this table is the record of where its text went. An abandoned unit's records stay readable in the store's history
-under its UID: `errand-autonomous-advance` is `f1934491-a788-4243-ac1a-b479fd8fb27e` and
-`lifecycle-advancement-provenance` is `586e784b-fefd-40b3-a3ec-b83f891187ed`.
+Two units of the cohort were taken into this one, section by section, and then abandoned. No cut shape retires a unit
+wholly into an existing one (`cutShapeCardinalityIssue` asks every shape for a new member), so each was folded here by
+hand, and this table is the record of where its text went. An independent reader compared both retired drafts with this
+one twice, and what it found lost or weakened was restored. An abandoned unit's records stay readable in the store's
+history under its UID, at `refs/arc/history/work/<UID>`, in the commit before the abandon: `errand-autonomous-advance`
+is `f1934491-a788-4243-ac1a-b479fd8fb27e` and `lifecycle-advancement-provenance` is
+`586e784b-fefd-40b3-a3ec-b83f891187ed`.
 
 | Unit                               | Section                                        | Outcome                  | Where it is now, or why it is dropped                                                                                                                                                                                                                                                                           |
 | ---------------------------------- | ---------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
