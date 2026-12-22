@@ -15,6 +15,28 @@ import {
 const FIXTURE_DIR = join(import.meta.dirname, "..", "..", "fixtures", "session-envelope");
 const WORKFLOW = ".arc/system/workflows/arc/session-lifecycle/session-recover.md";
 
+const FIXTURE_READS = [
+  "Read these files in order, whole unless a part is named. They are the complete recovery read: read no harness"
+    + " instruction file, method or design file beyond them.",
+  "1. .arc/reference/agent-briefs/AGENT-BRIEF.ARC.md",
+  "2. .arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md",
+  "3. .arc/system/rules/DEV-RULES.ARC.md",
+  "4. .arc/system/rules/DEV-RULES.PROJECT.md",
+  "5. .arc/reference/strategies/STRATEGY-INDEX.md",
+  "6. .arc/reference/QUICK-REFERENCE.md: only the section \"Environment & Path Context\", with its subsections",
+  "7. .arc/active/current/meta-active-widget.md",
+  "8. /redacted/primary/.arc/user/test-user/WORKING-MEMORY.md",
+  "9. .arc/active/current/tasks-active-widget.md: the header, the current phase preamble and task 1.1 \"Exercise"
+    + " the envelope\" (near line 12; current item 1.1), sliced as .arc/system/methods/read-load-set.md says",
+  "10. .arc/system/workflows/arc/process-task-loop.md",
+  "11. .arc/backlog/planned/fixture-cohort/cohort-fixture-cohort.md",
+];
+const CLOSING =
+  "Recovered ARC context governs procedure and state; the compacted summary covers only the work in progress."
+  + " Context loaded on demand before compaction (methods, design files, nested workflows) is not restored: load"
+  + " it at its usual trigger. Recovery runs nothing else (no session-init, sync, pull, commit or push); keep any"
+  + " recovery note brief.";
+
 type Recover = NonNullable<RecoverAuditReport["recover"]>;
 type ReadyFrame = Extract<Extract<Recover["recoveryFrame"], { ok: true }>["value"], { kind: "resolved" }>;
 
@@ -92,24 +114,8 @@ describe("recovery-audit page", () => {
       "recover-audit: ready",
       "Checkout: /redacted/worktree. Run every read and resumed command there.",
       "Resume: process-task-loop for design unit active-widget (execution), after the reads below.",
-      "Read these files in order, whole unless a part is named. They are the complete recovery read: read no harness"
-        + " instruction file, method or design file beyond them.",
-      "1. .arc/reference/agent-briefs/AGENT-BRIEF.ARC.md",
-      "2. .arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md",
-      "3. .arc/system/rules/DEV-RULES.ARC.md",
-      "4. .arc/system/rules/DEV-RULES.PROJECT.md",
-      "5. .arc/reference/strategies/STRATEGY-INDEX.md",
-      "6. .arc/reference/QUICK-REFERENCE.md: only the section \"Environment & Path Context\", with its subsections",
-      "7. .arc/active/current/meta-active-widget.md",
-      "8. /redacted/primary/.arc/user/test-user/WORKING-MEMORY.md",
-      "9. .arc/active/current/tasks-active-widget.md: the header, the current phase preamble and task 1.1 \"Exercise"
-        + " the envelope\" (near line 12; current item 1.1), sliced as .arc/system/methods/read-load-set.md says",
-      "10. .arc/system/workflows/arc/process-task-loop.md",
-      "11. .arc/backlog/planned/fixture-cohort/cohort-fixture-cohort.md",
-      "Recovered ARC context governs procedure and state; the compacted summary covers only the work in progress."
-        + " Context loaded on demand before compaction (methods, design files, nested workflows) is not restored: load"
-        + " it at its usual trigger. Recovery runs nothing else (no session-init, sync, pull, commit or push); keep any"
-        + " recovery note brief.",
+      ...FIXTURE_READS,
+      CLOSING,
     ]);
   });
 
@@ -260,28 +266,22 @@ describe("recovery-audit page", () => {
       [{ kind: "errand", key: "handed-off", claimId }, "/redacted/handed-off", AWAITING],
       [{ kind: "errand", key: "entering", claimId }, "/redacted/primary"],
     ])));
-    const reads = page.filter((line) => /^\d+\. /u.test(line));
-    expect(reads).not.toHaveLength(0);
-    expect(page.slice(0, -1)).toEqual([
+    expect(page).toEqual([
       "recover-audit: ready",
       "Checkout: /redacted/primary. Run every read there.",
       "Resume: no work is open in this checkout (between work items), after the reads below.",
-      "Read these files in order, whole unless a part is named. They are the complete recovery read: read no harness"
-        + " instruction file, method or design file beyond them.",
-      ...reads,
+      ...FIXTURE_READS,
       "Open in other checkouts, by this session or another:",
       "- Errand fix-it, at /redacted/fix-it: .arc/system/workflows/arc/supplemental/run-errand.md",
       "- Grooming set sort-it, at /redacted/sort-it: .arc/system/workflows/arc/draft-design.md",
       "- Housekeep sweep sweep, at /redacted/sweep: .arc/system/workflows/arc/supplemental/drain-inbox.md",
-      "- Errand set-aside (paused), at /redacted/set-aside: .arc/system/workflows/arc/supplemental/run-errand.md",
-      "- Errand handed-off (awaiting-merge), at /redacted/handed-off:"
-        + " .arc/system/workflows/arc/supplemental/run-errand.md",
       "If the compacted summary names one of these as this session's work, they agree: after the reads above, load the"
         + " workflow on its line and continue in its checkout. If it is an Errand with a reviewer's findings to"
         + " answer, also load .arc/system/methods/code-review.md, only its override when active and the section"
         + " \"Findings round\", and .arc/system/methods/review-triage.md. Leave the others alone.",
       "If the summary claims open Errand or other transient work not listed here, stop for direction: durable state and"
         + " the summary disagree.",
+      CLOSING,
     ]);
   });
 

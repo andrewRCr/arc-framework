@@ -150,13 +150,15 @@ function resumeTarget(frame: RecoveryLocusFrame): string {
     + (frame.parentCheckoutPath === null ? "" : `, before its parent design unit at ${frame.parentCheckoutPath}`);
 }
 
-// no record says which session opened a transient, so the page lists every one and the summary picks its own
+// no record says which session opened a transient, so the page lists every open one and the summary picks its own; one
+// paused or awaiting merge resumes only by reopening, so a checkout its cleanup left behind is not listed
 function noWorkLines(enteringCheckoutPath: string, recover: Recover): string[] {
   const roster = recover.derivedLocusState.ok ? recover.derivedLocusState.value.roster ?? [] : [];
   const elsewhere = roster.flatMap((row) =>
     row.kind === "transient" && row.subject.kind !== "work-unit" && row.checkout.path !== enteringCheckoutPath
-      ? [`- ${TRANSIENT_LABELS[row.subject.kind]} ${row.subject.key}${retainedState(row.identity)}, at`
-        + ` ${row.checkout.path}: ${transientWorkflow(row.subject).path}`] : []);
+      && (row.identity === null || row.identity.state === "open")
+      ? [`- ${TRANSIENT_LABELS[row.subject.kind]} ${row.subject.key}, at ${row.checkout.path}:`
+        + ` ${transientWorkflow(row.subject).path}`] : []);
   if (elsewhere.length === 0) {
     return ["If the compacted summary claims open Errand or other transient work, stop for direction: durable state"
       + " and the summary disagree."];
@@ -171,11 +173,6 @@ function noWorkLines(enteringCheckoutPath: string, recover: Recover): string[] {
     "If the summary claims open Errand or other transient work not listed here, stop for direction: durable state and"
       + " the summary disagree.",
   ];
-}
-
-// a pause or an awaited merge whose checkout cleanup failed keeps its checkout, so its line says it is not open
-function retainedState(identity: { state: string } | null): string {
-  return identity === null || identity.state === "open" ? "" : ` (${identity.state})`;
 }
 
 function frameLines(frame: RecoveryLocusFrame, recover: Recover): string[] {
