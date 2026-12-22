@@ -2502,8 +2502,15 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
     - `active-review-access` (four cases, Windows only): Phase 4's singleton check reads the configuration from the
       test's fake `/bound` and `/unavailable` paths, which Windows does not take as a root. A test fix.
     - 25 time-outs, 7 of them in this branch's `review-accepted-stop.e2e`. The fourth batch (`50964207151`): macOS
-      clean; Windows 39 cases with `main`'s text and 5 more time-outs. The twelve files with a time-out run again at
-      the same head as `50969712732`.
+      clean; Windows 39 cases with `main`'s text and 5 more time-outs. The twelve files with a time-out ran again at
+      the same head as `50969712732`, still one Windows shard: macOS clean; Windows 99 failures, 70 with `main`'s
+      text or its kind, and 29 from load. `errand.e2e` traded its 10 time-outs for 18 seeding failures (a missing
+      project identity, inbox or owner right after setup) and 3 time-outs, where alone at the same head (the
+      mistaken one-file run, `50930087932`) it failed only `main`'s two cases; 10 more time-outs in four files. Of
+      `review-accepted-stop.e2e`'s seven, one remained: "supersedes an unperformed errand fix approval after a stop",
+      60 s at that head, 25 s on Linux now. Its cases get limits of at least ten times their Linux time, as Phase 4's
+      three files did. A one-shard dispatch of heavy files loads a Windows runner past what `main`'s seven-shard
+      nightly does, so the rest is left to the nightly after the merge.
 - **Windows and macOS runs start after 5 pm CT until Wednesday night, 2026-12-23** (the Owner, 2026-12-21, 2:00 pm CT, to
   project-manager.ARC: "yes, I agree with your proposal here overall"). It covers a phase's selection; a run of one or
   two files is fine at any time. The four that remain start this evening, after
