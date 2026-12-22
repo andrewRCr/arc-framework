@@ -2497,3 +2497,23 @@
   invalid session-pull preference can stop base-ref and merge-method resolution.
 - _Approach:_ the Owner (2026-12-14, 11:44 am CT): refuse an unreadable or invalid setting the operation uses; report
   other warnings and leave them to their owning operation.
+
+### `[ ]` **Refuse a machine path in a new verified-fix evidence reference**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `16930ed1`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ the shipped text now says an evidence reference names a commit, a CI run ID, or a check and its result
+  at a named head, never a local path, but `arc review respond -` still accepts a path in
+  `verifiedFix.verificationEvidenceRefs`. Of 127 closed records' reference lists, 39 hold machine paths, mostly under
+  `/tmp/`. A refusal in `RespondVerifiedFixSchema` would also refuse an exact replay of a response an older build
+  recorded with a path, and a replay with other references conflicts with the record, so that work could never replay
+  its verified fix.
+- _Approach:_ refuse an absolute or home-relative path only when a new response is recorded, with the remedy naming
+  the allowed forms, and let an exact replay of a recorded response through. The delivery-member, Errand and Candidate
+  persistence paths in `respond-command.ts` each detect their own replay, so each needs the check and a test of both
+  arms.
+- _Captured during:_ the guidance queue's 12-14 item 4 (`52fed835`), which landed the text only.
