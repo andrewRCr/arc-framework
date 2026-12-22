@@ -1,4 +1,4 @@
-/** Stable raw file copying with pathname, opened-handle and permission fidelity. */
+/** stable raw file copying with pathname, opened-handle and permission fidelity */
 import type { BigIntStats } from "node:fs";
 import { captureEnvironmentFile } from "../environment-file.js";
 import type { SourceManifestEntry } from "./contract-source.js";
@@ -8,7 +8,7 @@ import { FrozenFileVerificationError, sameFrozenFileMetadata as sameFile, verify
 
 type SourceFileEntry = Extract<SourceManifestEntry, { kind: "file" }>;
 
-/** Copy one regular file while ensuring both the opened object and its pathname remain stable. */
+/** copy one regular file while ensuring both the opened object and its pathname remain stable */
 export async function freezeSourceFile(io: SourcePresentationIO, source: string, destination: string,
   path: string, before: BigIntStats): Promise<SourceManifestEntry> {
   if (!before.isFile()) throw new SourceCaptureError("Source entry is not a supported regular file or link");
@@ -29,7 +29,7 @@ export async function freezeSourceFile(io: SourcePresentationIO, source: string,
   return { path, kind: "file", mode, digest: captured.digest, bytes: captured.bytes };
 }
 
-/** Verify raw bytes, permissions and stable pathname binding without creating a disposable copy. */
+/** verify raw bytes, permissions and stable pathname binding without creating a disposable copy */
 export async function verifySourceFile(io: SourcePresentationIO, source: string, entry: SourceFileEntry): Promise<void> {
   try { await verifyFrozenFile(io, source, entry); }
   catch (cause) {

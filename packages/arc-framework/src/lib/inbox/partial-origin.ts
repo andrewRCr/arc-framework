@@ -1,4 +1,4 @@
-/** Resolve version-bound or pre-flip digest-bound partial captures exactly once. */
+/** resolve version-bound or pre-flip digest-bound partial captures exactly once */
 import { resolveEntryList } from "./lists.js";
 import { rowsInList } from "./listing.js";
 import { removeInboxEntry, type EntryRemoval } from "./removal.js";
@@ -6,10 +6,10 @@ import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
 import { entryConflictRefusal } from "./conflicts.js";
 import { maskComments } from "../store/concurrency/entries.js";
 import { matchInboxEntryTitle } from "../store/kinds/entry-fields.js";
-/** Remove a partial origin using its original source basis, retaining unmatched legacy captures.
- * @param binding - Exact authority origin; legacy digest comes from the selected marker.
- * @param context - Current identity and store.
- * @returns Exact settlement disposition.
+/** remove a partial origin using its original source basis, retaining unmatched legacy captures
+ * @param binding - exact authority origin; legacy digest comes from the selected marker
+ * @param context - current identity and store
+ * @returns exact settlement disposition
  */
 export async function removePartialOrigin(binding: { originEntry: string | null; originEntryVersion?: string; originEntrySourceDigest?: string }, context: InboxContext, legacyDigest?: (content: string, title: string, expectedDigest?: string) => string): Promise<InboxOutcome<EntryRemoval>> {
   if (binding.originEntry === null) return { status: "ok", result: { disposition: "absent" } };
@@ -26,7 +26,7 @@ export async function removePartialOrigin(binding: { originEntry: string | null;
   if (candidates.length > 1) return { status: "ok", result: { disposition: "retained" } };
   if (row === undefined) return { status: "ok", result: { disposition: "absent" } };
   let matches = false;
-  try { matches = legacyDigest?.(inbox.result.saved?.content ?? "", binding.originEntry, binding.originEntrySourceDigest) === binding.originEntrySourceDigest; } catch { /* An unresolvable legacy binding retains its capture. */ }
+  try { matches = legacyDigest?.(inbox.result.saved?.content ?? "", binding.originEntry, binding.originEntrySourceDigest) === binding.originEntrySourceDigest; } catch { /* an unresolvable legacy binding retains its capture */ }
   return matches ? removeInboxEntry({ list: "personal", id: row.id, expectedVersion: row.version }, context)
     : { status: "ok", result: { disposition: "retained", foundVersion: row.version } };
 }

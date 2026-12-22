@@ -1,4 +1,4 @@
-/** Disposable full logs and advisory measured costs for repository checks. */
+/** disposable full logs and advisory measured costs for repository checks */
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { z } from "zod";
@@ -6,15 +6,15 @@ import { z } from "zod";
 const MeasurementSchema = z.strictObject({
   schemaVersion: z.literal(1), id: z.string(), logPath: z.string(), costMs: z.number().nonnegative(),
 });
-/** Full-log location and wall-clock execution cost. */
+/** full-log location and wall-clock execution cost */
 export type CheckMeasurement = z.infer<typeof MeasurementSchema>;
-/** Best-effort logging and latest-cost lookup, independent of pass reuse. */
+/** best-effort logging and latest-cost lookup, independent of pass reuse */
 export interface CheckReportStore {
   save(id: string, output: string, costMs: number): Promise<CheckMeasurement | undefined>;
   latest(id: string): Promise<CheckMeasurement | undefined>;
 }
 
-/** Filesystem boundaries for disposable execution reports. */
+/** filesystem boundaries for disposable execution reports */
 export interface CheckReportIO {
   directory(): Promise<string>;
   readFile(path: string): Promise<string>;
@@ -22,9 +22,9 @@ export interface CheckReportIO {
 }
 
 /**
- * Bind full logs and timing metadata to a checkout's disposable record directory.
- * @param io - Directory and atomic complete-file boundaries
- * @returns Advisory storage whose failures never change a check outcome
+ * bind full logs and timing metadata to a checkout's disposable record directory
+ * @param io - directory and atomic complete-file boundaries
+ * @returns advisory storage whose failures never change a check outcome
  */
 export function createCheckReportStore(io: CheckReportIO): CheckReportStore {
   return {

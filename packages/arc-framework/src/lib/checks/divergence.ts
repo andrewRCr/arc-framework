@@ -1,16 +1,16 @@
-/** Compare checked content with the worktree over a check's declared inputs. */
+/** compare checked content with the worktree over a check's declared inputs */
 import type { GitExec } from "../git/exec.js";
 import { selectChangedInputs } from "./matching.js";
 
 /**
- * Resolve paths a check could read outside its checked content.
+ * resolve paths a check could read outside its checked content
  * @param git - Git process boundary
- * @param root - Repository root
- * @param tree - Checked tree
- * @param worktree - Snapshot of staged-worktree content
- * @param inputs - Declared Git glob inputs
- * @param globalInputs - Independently matched shared Git glob inputs
- * @returns Differing input paths, refusing an unavailable comparison
+ * @param root - repository root
+ * @param tree - checked tree
+ * @param worktree - snapshot of staged-worktree content
+ * @param inputs - declared Git glob inputs
+ * @param globalInputs - independently matched shared Git glob inputs
+ * @returns differing input paths, refusing an unavailable comparison
  */
 export async function readCheckDivergence(git: GitExec, root: string, tree: string, worktree: string, inputs: readonly string[], globalInputs: readonly string[] = []): Promise<string[]> {
   if (tree === worktree) return [];

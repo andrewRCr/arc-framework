@@ -1,4 +1,4 @@
-/** Current work-unit inbound pressure over operational records. */
+/** current work-unit inbound pressure over operational records */
 import { describeRecordConflicts } from "../store/conflict-diagnostics.js";
 import { inboundPendingFigures, setAsidePending } from "../inbox/pending.js";
 import { ParsedMetaRecordSchema } from "../active/meta-schema.js";
@@ -9,7 +9,7 @@ import type { Store } from "../store/contract.js";
 import { z } from "zod";
 import { SessionActionsSchema } from "./actions.js";
 
-/** Inbound figures and thresholds, or no list while the checkout-backed lifecycle is active. */
+/** inbound figures and thresholds, or no list while the checkout-backed lifecycle is active */
 export const InboundBackPressureResultSchema = z.strictObject({
   pendingCount: z.number().int().nonnegative(),
   oldestAgeDays: z.number().nonnegative().nullable(),
@@ -19,15 +19,15 @@ export const InboundBackPressureResultSchema = z.strictObject({
 }).nullable();
 export type InboundBackPressureResult = z.infer<typeof InboundBackPressureResultSchema>;
 
-/** Report no inbound list while the checkout-backed lifecycle is active. */
+/** report no inbound list while the checkout-backed lifecycle is active */
 export interface RunInboundBackPressureOptions {
   store: Store; workUnit: string; countThreshold: number; ageThresholdDays: number; now?: Date;
-  /** The current planning checkout, with its generation when known. */
+  /** the current planning checkout, with its generation when known */
   planningUnit?: { uid?: string };
 }
 export function runInboundBackPressure(): InboundBackPressureResult;
 export function runInboundBackPressure(options: RunInboundBackPressureOptions): Promise<InboundBackPressureResult>;
-/** Keep the pre-flip result dormant and read the bound inbound kind after the flip. */
+/** keep the pre-flip result dormant and read the bound inbound kind after the flip */
 export function runInboundBackPressure(options?: RunInboundBackPressureOptions): InboundBackPressureResult | Promise<InboundBackPressureResult> {
   return options === undefined ? null : readInboundBackPressure(options);
 }

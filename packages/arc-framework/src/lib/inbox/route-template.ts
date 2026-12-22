@@ -1,4 +1,4 @@
-/** A destination section's entry template, with the managed fields its author writes and those arc route stamps. */
+/** a destination section's entry template, with the managed fields its author writes and those arc route stamps */
 import { z } from "zod";
 import { ENTRY_CONFIGS, type EntryKind } from "../store/kinds/entry-configs.js";
 import { ENTRY_FIELD_GRAMMAR, ENTRY_FIELDS, type EntryField } from "../store/kinds/entry-fields.js";
@@ -9,34 +9,34 @@ import { listCoordinate } from "./receipts.js";
 import { failure } from "./refusals.js";
 import type { InboxOutcome } from "./types.js";
 
-/** A managed field the template's destination admits: stamped by arc route, or written by the entry's author. */
+/** a managed field the template's destination admits: stamped by arc route, or written by the entry's author */
 export const EntryTemplateFieldSchema = z.strictObject({
   field: z.enum(ENTRY_FIELDS),
   use: z.enum(["stamped", "required", "optional"]),
   grammar: z.string().min(1),
 });
-/** One templated field and its grammar. */
+/** one templated field and its grammar */
 export type EntryTemplateField = z.infer<typeof EntryTemplateFieldSchema>;
 
-/** The printed template: where it routes, the entry to fill in, and its managed fields. */
+/** the printed template: where it routes, the entry to fill in, and its managed fields */
 export const RouteTemplateSchema = z.strictObject({ destination: RoutingListSchema, template: z.string().min(1), fields: z.array(EntryTemplateFieldSchema) });
-/** A template result's body. */
+/** a template result's body */
 export type RouteTemplate = z.infer<typeof RouteTemplateSchema>;
 
-/** The command line that prints a destination section's template, for a refusal's remedy.
- * @param destination - Resolved destination list.
- * @param section - Its selected section.
- * @returns The exact command.
+/** the command line that prints a destination section's template, for a refusal's remedy
+ * @param destination - resolved destination list
+ * @param section - its selected section
+ * @returns the exact command
  */
 export function templateCommand(destination: ResolvedEntryList, section: string): string {
   const sectioned = ENTRY_CONFIGS[destination.kind].sections.length > 1;
   return `arc route --template --to ${destination.selector}${sectioned ? ` --section ${JSON.stringify(section)}` : ""}`;
 }
 
-/** Print the template for a destination section; a template request takes no entry or source.
- * @param request - Whether an entry or source was supplied, and the requested section.
- * @param destination - Resolved destination list that accepts entries.
- * @returns The template or a refusal.
+/** print the template for a destination section; a template request takes no entry or source
+ * @param request - whether an entry or source was supplied, and the requested section
+ * @param destination - resolved destination list that accepts entries
+ * @returns the template or a refusal
  */
 export function prepareTemplate(request: { supplied: boolean; section?: string }, destination: ResolvedEntryList): InboxOutcome<RouteTemplate> {
   if (request.supplied) return failure("invalid-input", "A template request takes only --to and --section.", "Drop the entry ID, --from, --expected-version and standard input, or drop --template to write the entry.");

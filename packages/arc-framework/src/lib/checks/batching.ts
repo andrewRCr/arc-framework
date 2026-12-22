@@ -1,14 +1,14 @@
-/** Bound file-check command lines by conservative platform argument budgets. */
+/** bound file-check command lines by conservative platform argument budgets */
 import { posix, win32 } from "node:path";
 import type { CheckDeclaration } from "./declaration.js";
 
 /**
- * Translate repository paths relative to a check's working directory.
- * @param root - Absolute repository root
- * @param cwd - Absolute check working directory
- * @param paths - Repository-relative paths
- * @param platform - Operating-system identifier
- * @returns Paths relative to cwd, retaining repository slash separators
+ * translate repository paths relative to a check's working directory
+ * @param root - absolute repository root
+ * @param cwd - absolute check working directory
+ * @param paths - repository-relative paths
+ * @param platform - operating-system identifier
+ * @returns paths relative to cwd, retaining repository slash separators
  */
 export function checkFileArguments(root: string, cwd: string, paths: readonly string[], platform: NodeJS.Platform): string[] {
   const style = platform === "win32" ? win32 : posix;
@@ -16,35 +16,35 @@ export function checkFileArguments(root: string, cwd: string, paths: readonly st
 }
 
 /**
- * Return the command-line budget used for file-check batches.
- * @param platform - Operating-system identifier
- * @returns Bytes on POSIX systems or escaped UTF-16 code units on Windows
+ * return the command-line budget used for file-check batches
+ * @param platform - operating-system identifier
+ * @returns bytes on POSIX systems or escaped UTF-16 code units on Windows
  */
 export function checkArgumentBudget(platform: NodeJS.Platform): number {
-  // Leave framing space below cmd.exe's 8191-character ceiling.
+  // leave framing space below cmd.exe's 8191-character ceiling
   return platform === "win32" ? 8192 - 256 : 16 * 1024;
 }
 
 /**
- * Divide received paths without changing their order or literal values.
- * @param command - Program and fixed arguments
- * @param paths - Received paths relative to the check's working directory
- * @param platform - Operating-system identifier
- * @param shell - Budget shell text without executable-path normalization
- * @returns Ordered path batches
- * @throws When the fixed command alone, or with any single path, exceeds the platform's argument budget
+ * divide received paths without changing their order or literal values
+ * @param command - program and fixed arguments
+ * @param paths - received paths relative to the check's working directory
+ * @param platform - operating-system identifier
+ * @param shell - budget shell text without executable-path normalization
+ * @returns ordered path batches
+ * @throws when the fixed command alone, or with any single path, exceeds the platform's argument budget
  */
 export function batchCheckPaths(command: readonly string[], paths: readonly string[], platform: NodeJS.Platform, shell = false): string[][] {
   return batchPaths(command, paths, [platform], shell);
 }
 
 /**
- * Partition complete fixed argv and ordered paths so every batch fits both supported command-line models.
- * @param command - Complete fixed argv
- * @param paths - Received paths in their declared order
- * @param shell - Treat the first member as literal shell text rather than an executable pathname
- * @returns Ordered path batches
- * @throws When the fixed command alone, or with any single path, exceeds either platform's argument budget
+ * partition complete fixed argv and ordered paths so every batch fits both supported command-line models
+ * @param command - complete fixed argv
+ * @param paths - received paths in their declared order
+ * @param shell - treat the first member as literal shell text rather than an executable pathname
+ * @returns ordered path batches
+ * @throws when the fixed command alone, or with any single path, exceeds either platform's argument budget
  */
 export function batchPortableCheckPaths(command: readonly string[], paths: readonly string[], shell = false): string[][] {
   return batchPaths(command, paths, ["linux", "win32"], shell);
@@ -76,20 +76,20 @@ function batchPaths(command: readonly string[], paths: readonly string[], platfo
 }
 
 /**
- * Divide the paths a check's command receives: a project check, or a files check that withholds its paths, runs once
- * with none.
- * @param check - Validated declaration
- * @param command - Program and fixed arguments
- * @param paths - Received paths relative to the check's working directory
- * @param platform - Operating-system identifier
- * @returns Ordered path batches, or one empty batch
+ * divide the paths a check's command receives: a project check, or a files check that withholds its paths, runs once
+ * with none
+ * @param check - validated declaration
+ * @param command - program and fixed arguments
+ * @param paths - received paths relative to the check's working directory
+ * @param platform - operating-system identifier
+ * @returns ordered path batches, or one empty batch
  */
 export function checkArgumentBatches(check: CheckDeclaration["checks"][string], command: readonly string[],
   paths: readonly string[], platform: NodeJS.Platform): string[][] {
   return check.mode !== "project" && check.pass_paths ? batchCheckPaths(command, paths, platform) : [[]];
 }
 
-/** Apply declared path policy while validating complete fixed argv against both platform budgets. */
+/** apply declared path policy while validating complete fixed argv against both platform budgets */
 export function portableCheckArgumentBatches(check: CheckDeclaration["checks"][string], command: readonly string[],
   paths: readonly string[]): string[][] {
   const received = check.mode !== "project" && check.pass_paths;
@@ -104,7 +104,7 @@ function argumentUnits(value: string, platform: NodeJS.Platform, program = false
     const next = text[offset + backslashes.length];
     return next === '"' || next === undefined ? backslashes.repeat(2) : backslashes;
   }).replaceAll('"', '\\"');
-  // Command shims can expand arguments twice; size the more expensive form.
+  // command shims can expand arguments twice; size the more expensive form
   return escapeMeta(escapeMeta(`"${quoted}"`)).length + 1;
 }
 

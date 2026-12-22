@@ -1,4 +1,4 @@
-/** Construct independent code-only Git administration beside frozen presentation. */
+/** construct independent code-only Git administration beside frozen presentation */
 import type { SourceMaterializationIO } from "./source-materialize.js";
 import type { FrozenSourcePresentation } from "./source-presentation.js";
 import { join } from "node:path";
@@ -30,7 +30,7 @@ async function requireUnusedGitDirectory(io: SourceMaterializationIO, directory:
   throw new SourceCaptureError("Source Git administration already exists; retry with a fresh captured root");
 }
 
-/** Add self-contained Git objects and coordinates without checking out source files again. */
+/** add self-contained Git objects and coordinates without checking out source files again */
 export async function addSourceGitMetadata(io: SourceMaterializationIO, callerRoot: string,
   source: FrozenSourcePresentation): Promise<void> {
   const directory = join(source.root, ".git");
@@ -46,10 +46,10 @@ export async function addSourceGitMetadata(io: SourceMaterializationIO, callerRo
     const administration = [`--git-dir=${directory}`, `--work-tree=${source.root}`, "-c", `core.hooksPath=${hooks}`];
     await io.git("git", [...administration, "-c", "init.defaultRefFormat=files", "init", "--quiet", "--template=",
       `--object-format=${format}`, "--initial-branch=source"], options);
-    // Scoped matching must not create its empty-tree object after the context is prepared.
+    // scoped matching must not create its empty-tree object after the context is prepared
     await io.gitRaw([...administration, "hash-object", "-t", "tree", "-w", "--stdin"], { ...options, input: Buffer.alloc(0) });
-    // A basename pack is first written in the caller's object directory, then
-    // renamed. Stream instead so a capture on another filesystem stays owned
+    // a basename pack is first written in the caller's object directory, then
+    // renamed. stream instead so a capture on another filesystem stays owned
     // by its destination and never needs a cross-device rename or pack buffer.
     const transfer = join(directory, "pack-transfer");
     const inputPack = join(transfer, "input.pack");

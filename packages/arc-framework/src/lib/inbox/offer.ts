@@ -1,4 +1,4 @@
-/** Queue offers are read-only selections with separate left-out and conflict reports. */
+/** queue offers are read-only selections with separate left-out and conflict reports */
 import { z } from "zod";
 import { readQueueState, type QueueState } from "./queue-storage.js";
 import { resolveEntryList } from "./lists.js";
@@ -10,20 +10,20 @@ import { entryConflictReason } from "./conflicts.js";
 import type { StoreRecord } from "../store/read.js";
 import type { QueueReference } from "./queue-ranks.js";
 import type { InboxContext, InboxOutcome } from "./types.js";
-/** One queue member which cannot currently start. */
+/** one queue member which cannot currently start */
 export const QueueOfferProblemSchema = z.strictObject({ inbox: z.enum(["personal", "project"]), id: z.string(), reason: z.string(), remedy: z.strictObject({ text: z.string() }) });
-/** A typed queue problem shared by startup and close contracts. */
+/** a typed queue problem shared by startup and close contracts */
 export type QueueOfferProblem = z.infer<typeof QueueOfferProblemSchema>;
-/** Selected entry and every member rejected before it. */
+/** selected entry and every member rejected before it */
 export interface QueueExecutionOffer {
   nextOffer: { kind: "errand"; key: string; parentCheckoutPath: string | null } | null;
   leftOut: QueueOfferProblem[];
   skipped: QueueOfferProblem[];
 }
-/** Find the first member eligible for an execution offer without changing queue state.
- * @param context - Store and identity.
- * @param parentCheckoutPath - Warm parent checkout for a continuation.
- * @returns First offer and individual reports, or unreadable queue evidence.
+/** find the first member eligible for an execution offer without changing queue state
+ * @param context - store and identity
+ * @param parentCheckoutPath - warm parent checkout for a continuation
+ * @returns first offer and individual reports, or unreadable queue evidence
  */
 export async function resolveQueueExecutionOffer(context: InboxContext, parentCheckoutPath: string | null = null): Promise<InboxOutcome<QueueExecutionOffer>> {
   const queue = await readQueueState(context);
@@ -31,7 +31,7 @@ export async function resolveQueueExecutionOffer(context: InboxContext, parentCh
   return { status: "ok", result: await selectQueueExecutionOffer(queue.result, context, parentCheckoutPath) };
 }
 
-/** Select an offer from the validated queue using the current inbox entries. */
+/** select an offer from the validated queue using the current inbox entries */
 export async function selectQueueExecutionOffer(queue: QueueState, context: InboxContext, parentCheckoutPath: string | null): Promise<QueueExecutionOffer> {
   const result: QueueExecutionOffer = { nextOffer: null, leftOut: [], skipped: [] };
   for (const member of queue.members) {

@@ -1,4 +1,4 @@
-/** Disposable index views for checks that explicitly read indexed content. */
+/** disposable index views for checks that explicitly read indexed content */
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -8,17 +8,17 @@ import type { CheckRequest } from "./request.js";
 import type { ResolvedCheckRequest } from "./resolve-request.js";
 import { checkRecordDirectory } from "./record.js";
 
-/** One private index and its complete cleanup boundary. */
+/** one private index and its complete cleanup boundary */
 export interface CheckIndexView { file: string; remove(): Promise<void> }
 
-/** One private scratch directory and its best-effort cleanup boundary. */
+/** one private scratch directory and its best-effort cleanup boundary */
 export interface CheckIndexDirectory { directory: string; remove(): Promise<void> }
 
 /**
- * Allocate index scratch space without making disposable record storage mandatory.
+ * allocate index scratch space without making disposable record storage mandatory
  * @param git - Git process boundary
- * @param root - Repository root
- * @returns Private record-local storage, or system temporary storage when unavailable
+ * @param root - repository root
+ * @returns private record-local storage, or system temporary storage when unavailable
  */
 export async function createCheckIndexDirectory(git: GitExec, root: string): Promise<CheckIndexDirectory> {
   let directory: string;
@@ -31,16 +31,16 @@ export async function createCheckIndexDirectory(git: GitExec, root: string): Pro
   }
   return { directory, remove: async () => {
     try { await rm(directory, { recursive: true, force: true }); }
-    catch { /* Disposable scratch cleanup cannot refuse an executed check. */ }
+    catch { /* disposable scratch cleanup cannot refuse an executed check */ }
   } };
 }
 
 /**
- * Build a private index equal to a checked tree without changing the worktree.
+ * build a private index equal to a checked tree without changing the worktree
  * @param git - Git process boundary
- * @param root - Repository root
- * @param tree - Checked tree object identity
- * @returns An absolute index path and cleanup operation
+ * @param root - repository root
+ * @param tree - checked tree object identity
+ * @returns an absolute index path and cleanup operation
  */
 export async function createCheckIndexView(git: GitExec, root: string, tree: string): Promise<CheckIndexView> {
   const scratch = await createCheckIndexDirectory(git, root);
@@ -55,16 +55,16 @@ export async function createCheckIndexView(git: GitExec, root: string, tree: str
   }
 }
 
-/** Lazily shared views belonging to one request. */
+/** lazily shared views belonging to one request */
 export interface CheckIndexViews { get(): Promise<string>; remove(): Promise<void> }
 
 /**
- * Share the retained snapshot or a private tree index among declared index readers.
+ * share the retained snapshot or a private tree index among declared index readers
  * @param git - Git process boundary
- * @param root - Repository root
- * @param request - Event and exact hook index
- * @param coordinates - Current checked content, updated between fixer turns
- * @returns Lazy view resolution and cleanup for the whole request
+ * @param root - repository root
+ * @param request - event and exact hook index
+ * @param coordinates - current checked content, updated between fixer turns
+ * @returns lazy view resolution and cleanup for the whole request
  */
 export function createCheckIndexViews(git: GitExec, root: string, request: CheckRequest, coordinates: ResolvedCheckRequest): CheckIndexViews {
   const views: CheckIndexView[] = [];

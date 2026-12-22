@@ -1,16 +1,16 @@
-/** Resolve a routed cwd without crossing the selected source root. */
+/** resolve a routed cwd without crossing the selected source root */
 import { realpath, stat } from "node:fs/promises";
 import { relative, resolve, sep } from "node:path";
 import { sourcePathContains } from "./source-paths.js";
 
-/** Physical path geometry with the validated relative cwd used for transport. */
+/** physical path geometry with the validated relative cwd used for transport */
 export interface SourceDirectoryGeometry {
   readonly root: string;
   readonly directory: string;
   readonly cwd: string;
 }
 
-/** Filesystem operations that establish where a directory physically resolves. */
+/** filesystem operations that establish where a directory physically resolves */
 export interface SourceDirectoryIO {
   realpath(path: string): Promise<string>;
   stat(path: string): Promise<{ isDirectory(): boolean }>;
@@ -18,12 +18,12 @@ export interface SourceDirectoryIO {
 
 const nodeSourceDirectoryIO: SourceDirectoryIO = { realpath, stat };
 
-/** Validate lexical and resolved directory containment, returning a slash-relative cwd. */
+/** validate lexical and resolved directory containment, returning a slash-relative cwd */
 export async function resolveSourceCwd(root: string, checkRoot: string, io: SourceDirectoryIO = nodeSourceDirectoryIO): Promise<string> {
   return (await resolveSourceDirectory(root, checkRoot, io)).cwd;
 }
 
-/** Establish physical file-argument coordinates and the captured directory's actual relative spelling. */
+/** establish physical file-argument coordinates and the captured directory's actual relative spelling */
 export async function resolveSourceDirectory(root: string, checkRoot: string,
   io: SourceDirectoryIO = nodeSourceDirectoryIO): Promise<SourceDirectoryGeometry> {
   try {

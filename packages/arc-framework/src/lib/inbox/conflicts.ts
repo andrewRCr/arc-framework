@@ -1,4 +1,4 @@
-/** Conflict authority for selected entries and whole-document decisions. */
+/** conflict authority for selected entries and whole-document decisions */
 import { ConflictRecordSchema } from "../store/conflict.js";
 import type { StoreRecord } from "../store/read.js";
 import type { InboxContext, InboxOutcome } from "./types.js";
@@ -6,12 +6,12 @@ import { familyOf } from "../store/catalog.js";
 import { KindIdSchema, sameReference, type RecordReference } from "../store/identity.js";
 import type { ResolvedEntryList } from "./lists.js";
 
-/** Inspect entry-specific or document-wide conflicts without hiding an unavailable conflict record.
- * @param record - Queue or inbox record holding conflict references.
- * @param id - Selected entry identity; undefined requires the whole document to be settled.
- * @param context - Store reader.
- * @param reference - Exact list coordinate used to inspect conflicts when its subject is absent.
- * @returns A reason to skip the member, or null for complete conflict-free evidence.
+/** inspect entry-specific or document-wide conflicts without hiding an unavailable conflict record
+ * @param record - queue or inbox record holding conflict references
+ * @param id - selected entry identity; undefined requires the whole document to be settled
+ * @param context - store reader
+ * @param reference - exact list coordinate used to inspect conflicts when its subject is absent
+ * @returns a reason to skip the member, or null for complete conflict-free evidence
  */
 export async function entryConflictReason(record: StoreRecord | null, id: string | undefined, context: InboxContext, reference?: RecordReference): Promise<string | null> {
   if (record === null && reference !== undefined) return absentConflictReason(reference, id, context);
@@ -25,7 +25,7 @@ export async function entryConflictReason(record: StoreRecord | null, id: string
   }
   return reasons.length === 0 ? null : reasons.join(" ");
 }
-/** Refuse a dependent entry decision while retaining exact conflict references and a repair route. */
+/** refuse a dependent entry decision while retaining exact conflict references and a repair route */
 export async function entryConflictRefusal(list: Pick<ResolvedEntryList, "reference" | "saved"> | null, id: string | undefined, context: InboxContext): Promise<Extract<InboxOutcome<never>, { status: "refused" }> | null> {
   if (list === null) return null;
   const reason = await entryConflictReason(list.saved, id, context, list.reference);
@@ -53,7 +53,7 @@ function savedConflictReason(saved: StoreRecord, id: string | undefined, subject
   const parsed = ConflictRecordSchema.safeParse(candidate);
   if (!parsed.success) return `Conflict evidence ${named} is malformed.`;
   const conflict = parsed.data;
-  // The project inbox is a singleton; absence has no record from which to recover its owner generation.
+  // the project inbox is a singleton; absence has no record from which to recover its owner generation
   if (subject !== undefined && !(subject.kind === "project-inbox/inbox" && subject.owner.type !== "person" && subject.owner.uid === undefined
     ? conflict.record.kind === subject.kind : sameReference(conflict.record, subject))) return null;
   return id === undefined || conflict.location.kind !== "entry" || conflict.location.id === id ? `The entry has an unresolved conflict: ${named}.` : null;

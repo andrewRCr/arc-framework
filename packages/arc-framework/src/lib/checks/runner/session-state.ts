@@ -1,9 +1,9 @@
-/** Attempt and context authority retained independently of transport diagnostics. */
+/** attempt and context authority retained independently of transport diagnostics */
 import type { CancelParams, RecoveryParams, RunParams, RunGroupParams, RunnerNotification, RunnerRequest, TerminalOutcome } from "./contract.js";
 import { RunnerExecution, callerRequestError, indexRunnerPlan, validateRunnerPreparation, validateRunnerRecovery,
   type KnownRunnerRuntime, type PreparedRunnerContext, type RunnerPlanIndex, type RunnerResultByMethod } from "./correlation.js";
 
-/** Ordered application state for one adapter process and its fixed attempt. */
+/** ordered application state for one adapter process and its fixed attempt */
 export class RunnerConversationState {
   private phase: "new" | "preparing" | "ready" | "unavailable" | "releasing" | "released" = "new";
   private plan: RunnerPlanIndex | undefined;
@@ -14,30 +14,30 @@ export class RunnerConversationState {
   private readonly outcomes = new Map<string, Readonly<TerminalOutcome>>();
   private warning: string | undefined;
 
-  /** Recovery retained before accepting any ready context. */
+  /** recovery retained before accepting any ready context */
   get recovery(): Readonly<RecoveryParams> | undefined { return this.guidance; }
 
-  /** Immutable terminal observations remain available after a transport fault. */
+  /** immutable terminal observations remain available after a transport fault */
   get observedOutcomes(): ReadonlyMap<string, Readonly<TerminalOutcome>> { return new Map(this.outcomes); }
 
-  /** Context that can be released after preparation and execution have settled. */
+  /** context that can be released after preparation and execution have settled */
   get releaseContextId(): string | undefined { return this.phase === "ready" && this.execution === undefined ? this.context?.contextId : undefined; }
 
-  /** Terminal reply arm already observed before process closure. */
+  /** terminal reply arm already observed before process closure */
   get closureKind(): "context" | "no-context" | undefined {
     return this.phase === "released" ? "context" : this.phase === "unavailable" ? "no-context" : undefined;
   }
 
-  /** Work or lifetime operations that still need their own terminal reply. */
+  /** work or lifetime operations that still need their own terminal reply */
   get hasOutstandingWork(): boolean { return this.phase === "preparing" || this.phase === "releasing" || this.execution !== undefined; }
 
-  /** Disposable cleanup trouble after the adapter proved context settlement. */
+  /** disposable cleanup trouble after the adapter proved context settlement */
   get cleanupWarning(): string | undefined { return this.warning; }
 
-  /** Complete per-invocation qualification, absent for explicitly unknown runtime. */
+  /** complete per-invocation qualification, absent for explicitly unknown runtime */
   get runtime(): KnownRunnerRuntime | undefined { return this.context?.runtime; }
 
-  /** Validate an operation before its request can reach the adapter. */
+  /** validate an operation before its request can reach the adapter */
   begin(request: RunnerRequest): void {
     if (request.method === "check/prepare") {
       if (this.phase !== "new") throw callerRequestError("preparation was already requested");
@@ -55,7 +55,7 @@ export class RunnerConversationState {
     this.startExecution(request.params);
   }
 
-  /** Validate and retain protocol notifications before required delivery. */
+  /** validate and retain protocol notifications before required delivery */
   notify(notification: RunnerNotification): void {
     if (notification.method === "check/recovery") {
       if (this.plan === undefined || this.phase !== "preparing") throw conversationError("recovery is outside preparation");
@@ -70,7 +70,7 @@ export class RunnerConversationState {
     this.outcomes.set(notification.params.invocationId, Object.freeze({ ...notification.params.outcome }));
   }
 
-  /** Apply a structurally correlated result before resolving its caller. */
+  /** apply a structurally correlated result before resolving its caller */
   reply(request: RunnerRequest, result: RunnerResultByMethod[RunnerRequest["method"]]): void {
     if (request.method === "check/prepare" && "status" in result) {
       if (this.plan === undefined) throw conversationError("preparation has no fixed plan");

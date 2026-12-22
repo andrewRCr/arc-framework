@@ -1,5 +1,5 @@
 /**
- * Command-owned schema parsing and registry composition over the shared kernel.
+ * command-owned schema parsing and registry composition over the shared kernel
  */
 
 import { z } from "zod";
@@ -15,21 +15,21 @@ import {
   type InputSource,
 } from "./resolution.js";
 
-/** One canonical command schema and any syntax aliases sharing its identity. */
+/** one canonical command schema and any syntax aliases sharing its identity */
 export interface CommandInputRegistration<T extends z.ZodType = z.ZodType> {
   readonly commandPath: string;
   readonly aliases?: readonly string[];
   readonly schema: T;
-  /** Explicit AST site-to-schema-field mapping owned by the command adapter. */
+  /** explicit AST site-to-schema-field mapping owned by the command adapter */
   readonly schemaFields?: Readonly<Record<string, string>>;
 }
 
-/** Kernel registry extended with canonical command-path lookup. */
+/** kernel registry extended with canonical command-path lookup */
 export interface CommandInputRegistry extends KernelRegistry {
   getCommand(commandPath: string): z.ZodType | undefined;
 }
 
-/** Convert a canonical command path into its versioned schema identity. */
+/** convert a canonical command path into its versioned schema identity */
 export function commandInputSchemaId(commandPath: string): string {
   const normalized = commandPath.trim().replaceAll(" ", "-");
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(normalized)) {
@@ -41,7 +41,7 @@ export function commandInputSchemaId(commandPath: string): string {
   return `command-${normalized}-input`;
 }
 
-/** Parse raw Commander or prompt values through one command-owned schema. */
+/** parse raw Commander or prompt values through one command-owned schema */
 export function parseCommandInput<T extends z.ZodType>(
   schema: T,
   value: unknown,
@@ -51,10 +51,10 @@ export function parseCommandInput<T extends z.ZodType>(
 }
 
 /**
- * Compose a fresh kernel registry with the supplied command-owned schemas.
+ * compose a fresh kernel registry with the supplied command-owned schemas
  *
- * @param registrations - Canonical command registrations; opaque-only paths are omitted by callers.
- * @returns Isolated registry with alias-aware command lookup.
+ * @param registrations - canonical command registrations; opaque-only paths are omitted by callers
+ * @returns isolated registry with alias-aware command lookup
  */
 export function createCommandInputRegistry(
   registrations: readonly CommandInputRegistration[] = [],

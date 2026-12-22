@@ -1,31 +1,31 @@
-/** Normalize native terminal observations before reducing complete or incomplete check work. */
+/** normalize native terminal observations before reducing complete or incomplete check work */
 
-/** A completed native process or an explicitly unavailable invocation, independent of transport. */
+/** a completed native process or an explicitly unavailable invocation, independent of transport */
 export type CheckInvocationObservation =
   | { readonly status: "completed"; readonly exitCode: number; readonly notice?: string; readonly notRunReason?: string }
   | { readonly status: "unavailable" | "cancelled"; readonly reason: string; readonly remedy?: string; readonly notice?: string };
 
-/** Native interpretation retained independently from final check publication policy. */
+/** native interpretation retained independently from final check publication policy */
 export type NormalizedCheckInvocationOutcome =
   | { readonly kind: "success" | "failure" | "no-evidence"; readonly exitCode: number; readonly notice?: string }
   | { readonly kind: "unavailable"; readonly reason: string; readonly remedy?: string; readonly exitCode?: number; readonly notice?: string };
 
-/** Reduced terminal evidence; unavailable fallback codes never assert native completion. */
+/** reduced terminal evidence; unavailable fallback codes never assert native completion */
 export interface CheckInvocationReduction {
   readonly kind: "success" | "failure" | "no-evidence" | "unavailable";
   readonly exitCode: number;
   readonly incomplete: readonly string[];
-  /** Repair instructions an executor supplied with unavailable invocations. */
+  /** repair instructions an executor supplied with unavailable invocations */
   readonly remedies: readonly string[];
   readonly notices: readonly string[];
 }
 
-/** Native shell/runner status convention for SIGKILL, unless declared as no evidence. */
+/** native shell/runner status convention for SIGKILL, unless declared as no evidence */
 const KILLED_EXIT_CODE = 137;
-/** Actionable interpretation of the native killed-before-completion status. */
+/** actionable interpretation of the native killed-before-completion status */
 const KILLED_REASON = "killed before it finished: SIGKILL, most often for lack of memory";
 
-/** Interpret exact native status and explicit unavailability with declared no-evidence precedence. */
+/** interpret exact native status and explicit unavailability with declared no-evidence precedence */
 export function normalizeCheckInvocationOutcome(outcome: CheckInvocationObservation | undefined,
   noEvidenceExit?: number): NormalizedCheckInvocationOutcome {
   if (outcome === undefined) return { kind: "unavailable", reason: "A required invocation has no terminal outcome." };
@@ -39,7 +39,7 @@ export function normalizeCheckInvocationOutcome(outcome: CheckInvocationObservat
   return { kind: exitCode === 0 ? "success" : "failure", exitCode, ...notice };
 }
 
-/** Preserve completed failures beside incomplete work, requiring complete evidence for success. */
+/** preserve completed failures beside incomplete work, requiring complete evidence for success */
 export function reduceCheckInvocationOutcomes(outcomes: readonly NormalizedCheckInvocationOutcome[],
   noEvidenceExit?: number, incompleteWork: readonly string[] = []): CheckInvocationReduction {
   const incomplete = [...incompleteWork];

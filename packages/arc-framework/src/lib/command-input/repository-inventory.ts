@@ -1,4 +1,4 @@
-/** Repository-owned command-input declaration projection and inventory rendering. */
+/** repository-owned command-input declaration projection and inventory rendering */
 
 import { resolve } from "node:path";
 
@@ -11,7 +11,7 @@ import {
   type DiscoveredCommand,
 } from "./source-scanner.js";
 
-/** One immutable source snapshot used for repository inventory projection. */
+/** one immutable source snapshot used for repository inventory projection */
 export interface RepositoryCommandInputSnapshot {
   readonly source: CommandInputSourceInventory;
   readonly sourceFiles: Readonly<Record<string, string>>;
@@ -74,10 +74,10 @@ function syntaxSites(
 }
 
 /**
- * Load the source discoveries and texts used by one inventory projection.
+ * load the source discoveries and texts used by one inventory projection
  *
- * @param sourceRoot - Package source root to inspect.
- * @returns One internally consistent repository source snapshot.
+ * @param sourceRoot - package source root to inspect
+ * @returns one internally consistent repository source snapshot
  */
 export async function loadRepositoryCommandInputSnapshot(
   sourceRoot: string,
@@ -86,11 +86,11 @@ export async function loadRepositoryCommandInputSnapshot(
 }
 
 /**
- * Build and reconcile an inventory from one repository source snapshot.
+ * build and reconcile an inventory from one repository source snapshot
  *
- * @param snapshot - Preloaded repository source snapshot.
- * @param registrations - Command-owned schema registrations.
- * @returns Reconciled command-input inventory.
+ * @param snapshot - preloaded repository source snapshot
+ * @param registrations - command-owned schema registrations
+ * @returns reconciled command-input inventory
  */
 export function buildRepositoryCommandInputInventoryFromSnapshot(
   snapshot: RepositoryCommandInputSnapshot,
@@ -136,11 +136,11 @@ export function buildRepositoryCommandInputInventoryFromSnapshot(
 }
 
 /**
- * Build and reconcile the live repository command-input inventory.
+ * build and reconcile the live repository command-input inventory
  *
- * @param sourceRoot - Package source root to inspect.
- * @param registrations - Command-owned schema registrations.
- * @returns Reconciled command-input inventory.
+ * @param sourceRoot - package source root to inspect
+ * @param registrations - command-owned schema registrations
+ * @returns reconciled command-input inventory
  */
 export async function buildRepositoryCommandInputInventory(
   sourceRoot: string,
@@ -151,7 +151,7 @@ export async function buildRepositoryCommandInputInventory(
   return buildRepositoryCommandInputInventoryFromSnapshot(snapshot, registrations, policyDeclarations);
 }
 
-/** Render the inventory as stable tab-separated rows. */
+/** render the inventory as stable tab-separated rows */
 export function renderCommandInputInventory(inventory: CommandInputInventory): string {
   const header = "identity\torigin\tacquisition\tschema\tno-input\tsubprocess\tmutation-boundary";
   const rows = inventory.entries.map((entry) => [

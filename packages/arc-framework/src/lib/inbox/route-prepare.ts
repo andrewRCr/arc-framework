@@ -1,4 +1,4 @@
-/** Read and authorize the exact source/version for an entry mover's atomic write set. */
+/** read and authorize the exact source/version for an entry mover's atomic write set */
 import { drawEntryId } from "../store/kinds/entry-fields.js";
 import type { RoutingReceipt } from "../store/kinds/routing-receipt.js";
 import { stampEntryIds } from "../store/concurrency/stamp.js";
@@ -15,13 +15,13 @@ import type { RouteEntryInput } from "./route.js";
 import { entryConflictRefusal } from "./conflicts.js";
 import { templateCommand } from "./route-template.js";
 
-/** Idempotence reports a proven home while writing nothing. */
+/** idempotence reports a proven home while writing nothing */
 export type RoutePreparation = { kind: "move"; plan: PreparedEntryMove } | { kind: "already-home"; entryId: string; destination: RoutingCoordinate };
-/** Prepare one insertion or move at the records and entry version just read.
- * @param input - Command's observed source/version or inserted entry bytes.
- * @param destination - Exact destination record and lifecycle evidence.
- * @param context - Store runtime.
- * @returns Atomic plan or a condition that permits no writes.
+/** prepare one insertion or move at the records and entry version just read
+ * @param input - command's observed source/version or inserted entry bytes
+ * @param destination - exact destination record and lifecycle evidence
+ * @param context - store runtime
+ * @returns atomic plan or a condition that permits no writes
  */
 export async function prepareRoute(input: RouteEntryInput, destination: ResolvedEntryList, context: InboxContext): Promise<InboxOutcome<RoutePreparation>> {
   const section = destinationSection(destination, input.section);

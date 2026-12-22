@@ -1,4 +1,4 @@
-/** Freeze selected source using caller-side execution presentation. */
+/** freeze selected source using caller-side execution presentation */
 import type { ResolvedCheckRequest } from "../resolve-request.js";
 import type { SourceBoundary, SourceBoundaryIO } from "./source-boundary.js";
 import type { SourcePresentationIO } from "./source-io.js";
@@ -7,10 +7,10 @@ import { join, sep } from "node:path";
 import { SourceCaptureError, sourceCaptureFailure } from "./source-error.js";
 import { verifySelectedSourcePresentation } from "./source-selected.js";
 
-/** Caller-side Git and filesystem operations for selected materialization. */
+/** caller-side Git and filesystem operations for selected materialization */
 export interface SourceMaterializationIO extends SourceBoundaryIO { source: SourcePresentationIO }
 
-/** Materialize the selected code basis on the caller and freeze its resulting presentation. */
+/** materialize the selected code basis on the caller and freeze its resulting presentation */
 export async function freezeSelectedSource(io: SourceMaterializationIO, root: string,
   request: ResolvedCheckRequest, boundary: SourceBoundary): Promise<FrozenSourcePresentation> {
   let directory: string | undefined;

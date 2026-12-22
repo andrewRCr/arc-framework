@@ -1,13 +1,13 @@
 /**
- * Work-unit-state composer for session-init.
+ * work-unit-state composer for session-init.
  *
- * The I/O boundary around the pure work-unit completion-tail helpers. The
+ * the I/O boundary around the pure work-unit completion-tail helpers. the
  * presence tier reads each owned WU's branch-tip committer date, enumerates the
  * operator's in-flight (`Integrating`) work units from the roster, and
- * classifies them from tracked state alone — no network. A committer-date read
+ * classifies them from tracked state alone — no network. a committer-date read
  * failure degrades to age 0 plus a soft warning rather than blocking the sweep.
  *
- * This is the WU-side analog of {@link runErrandState}; immutable advertised
+ * this is the WU-side analog of {@link runErrandState}; immutable advertised
  * base evidence supplies the behind-base overlay, while an optional live PR
  * source sharpens the completion state.
  *
@@ -35,7 +35,7 @@ import {
 import type { NudgeMarkerState } from "./nudge-rate-limit.js";
 import type { CleanupBaseEvidence } from "./cleanup-remote-evidence.js";
 
-/** Live PR disposition facts for one branch, sharpening a presence-tier leaf. */
+/** live PR disposition facts for one branch, sharpening a presence-tier leaf */
 export type WorkUnitPrFacts = Pick<
   InFlightWorkUnitFacts,
   "merged" | "hasOpenPr" | "approved" | "changesRequested" | "checksFailed" | "mergeReadinessProvisional"
@@ -44,7 +44,7 @@ export type WorkUnitPrFacts = Pick<
 /**
  * PR-state source for the mergeable-sharpening tier — resolves live PR facts
  * for the given branches, keyed by branch (branches with no resolvable PR are
- * absent from the map). A source that rejects (e.g. `gh` is absent,
+ * absent from the map). a source that rejects (e.g. `gh` is absent,
  * unauthenticated, or the network is unreachable) degrades the sweep to the
  * presence tier — the composer catches the throw and never propagates it.
  */
@@ -52,34 +52,34 @@ export type WorkUnitPrSource = (
   branches: readonly string[],
 ) => Promise<Map<string, WorkUnitPrFacts>>;
 
-/** Composite work-unit completion-sweep state exposed by the session-init envelope. */
+/** composite work-unit completion-sweep state exposed by the session-init envelope */
 export type WorkUnitStateResult = z.infer<typeof WorkUnitStateResultSchema>;
 
 export interface RunWorkUnitStateOptions {
   exec: GitExec;
-  /** The identity-filtered worktree roster resolved by session-init. */
+  /** the identity-filtered worktree roster resolved by session-init */
   roster: readonly WorktreeRosterEntry[];
-  /** The operator's identity; `null` passes every roster entry. */
+  /** the operator's identity; `null` passes every roster entry */
   identity: string | null;
-  /** Resolved `branch.base` — the integration base each WU's behind-base fact is read against. */
+  /** resolved `branch.base` — the integration base each WU's behind-base fact is read against */
   baseBranch: string;
-  /** Supplied advertised-base prerequisites; omitted only by compatibility callers. */
+  /** supplied advertised-base prerequisites; omitted only by compatibility callers */
   baseEvidence?: CleanupBaseEvidence;
-  /** Whole-day threshold for classifying an awaiting-review WU as stale. */
+  /** whole-day threshold for classifying an awaiting-review WU as stale */
   staleThresholdDays: number;
-  /** Once-per-day marker state for the batched `stale` nudge, threaded onto the result. */
+  /** once-per-day marker state for the batched `stale` nudge, threaded onto the result */
   nudge: NudgeMarkerState;
   /**
-   * Optional live-PR source for the mergeable-sharpening tier. When provided
+   * optional live-PR source for the mergeable-sharpening tier. when provided
    * (the handoff / no-active-WU network slice), the presence-tier leaves are
    * sharpened from live PR state; when omitted, the sweep stays presence-only.
    */
   prSource?: WorkUnitPrSource;
-  /** ISO-8601 reference time for deterministic age calculation. */
+  /** ISO-8601 reference time for deterministic age calculation */
   now?: string;
 }
 
-/** Supplied prerequisites for behind-base analysis against one advertised base commit. */
+/** supplied prerequisites for behind-base analysis against one advertised base commit */
 export interface AnalyzeBehindBaseSnapshotOptions {
   exec: GitExec;
   branches: readonly string[];
@@ -91,10 +91,10 @@ export interface AnalyzeBehindBaseSnapshotOptions {
 }
 
 /**
- * Analyze each local branch against immutable advertised base evidence.
+ * analyze each local branch against immutable advertised base evidence
  *
- * @param options - Branches, advertised evidence, local prerequisites, and Git executor.
- * @returns One evidence-qualified behind-base relation per requested branch.
+ * @param options - branches, advertised evidence, local prerequisites, and Git executor
+ * @returns one evidence-qualified behind-base relation per requested branch
  */
 export async function analyzeBehindBaseSnapshot(
   options: AnalyzeBehindBaseSnapshotOptions,
@@ -157,17 +157,17 @@ function relationsFor(
 }
 
 /**
- * Compose the session-init work-unit completion-sweep state.
+ * compose the session-init work-unit completion-sweep state.
  *
- * Reads branch-tip committer dates, enumerates the operator's owned
+ * reads branch-tip committer dates, enumerates the operator's owned
  * `Integrating` work units from the roster, projects them onto the classifier's
  * fact shape using tracked state alone, overlays a network-free behind-base read
  * against supplied advertised evidence when present, and classifies the
- * completion tail. Every WU remains `awaiting-review` (or `stale` past the
+ * completion tail. every WU remains `awaiting-review` (or `stale` past the
  * threshold) until a PR source sharpens it.
  *
- * @param options - Git adapter, roster, identity, base branch, staleness threshold, nudge, and reference time.
- * @returns The composed work-unit completion-sweep state.
+ * @param options - Git adapter, roster, identity, base branch, staleness threshold, nudge, and reference time
+ * @returns the composed work-unit completion-sweep state
  */
 export async function runWorkUnitState(
   options: RunWorkUnitStateOptions,
@@ -206,8 +206,8 @@ async function overlayBehindBaseSnapshot(
   baseBranch: string,
   evidence: CleanupBaseEvidence,
 ): Promise<InFlightWorkUnitFacts[]> {
-  // No branch means no conclusion requires an advertised object, so the analyzer's
-  // availability prerequisite does not apply. The compatibility overlay short-circuits
+  // no branch means no conclusion requires an advertised object, so the analyzer's
+  // availability prerequisite does not apply. the compatibility overlay short-circuits
   // the same way; without this the slot fails over evidence that nothing consulted.
   if (facts.length === 0) return [...facts];
 
@@ -276,10 +276,10 @@ async function refExists(exec: GitExec, ref: string): Promise<boolean> {
 }
 
 /**
- * Sharpen the presence-tier facts from live PR state — the mergeable-sharpening
- * tier. Queries the PR source for the enumerated branches and overlays each
+ * sharpen the presence-tier facts from live PR state — the mergeable-sharpening
+ * tier. queries the PR source for the enumerated branches and overlays each
  * resolved PR's disposition onto its presence fact; branches with no resolvable
- * PR keep their presence facts. A source that rejects degrades to presence —
+ * PR keep their presence facts. a source that rejects degrades to presence —
  * the original facts are returned and a soft warning is appended.
  */
 async function sharpenFromPrState(
@@ -302,15 +302,15 @@ async function sharpenFromPrState(
 }
 
 interface BranchCommitterDates {
-  /** Local branch → committer-date (unix seconds). */
+  /** local branch → committer-date (Unix seconds) */
   dates: Map<string, number>;
   warnings: string[];
 }
 
 /**
- * Read committer-date timestamps for local branch tips (`refs/heads`) in one
- * `for-each-ref`. Roster WUs are always checked out locally, so the local ref
- * is the staleness anchor. A read failure degrades to an empty map plus a soft
+ * read committer-date timestamps for local branch tips (`refs/heads`) in one
+ * `for-each-ref`. roster WUs are always checked out locally, so the local ref
+ * is the staleness anchor. a read failure degrades to an empty map plus a soft
  * warning — ages fall back to 0 rather than blocking the sweep.
  */
 async function readLocalBranchCommitterDates(exec: GitExec): Promise<BranchCommitterDates> {

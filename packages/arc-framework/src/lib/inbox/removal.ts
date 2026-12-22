@@ -1,4 +1,4 @@
-/** Version-bound removals preserve edits racing their observed source mutation. */
+/** version-bound removals preserve edits racing their observed source mutation */
 import { z } from "zod";
 import { resolveEntryList, failure, withProvenance } from "./lists.js";
 import { rowsInList } from "./listing.js";
@@ -6,17 +6,17 @@ import { withoutEntry } from "./entry-text.js";
 import type { InboxContext, InboxOutcome } from "./types.js";
 import { entryConflictRefusal } from "./conflicts.js";
 
-/** The listed ID required for exact removal. */
+/** the listed ID required for exact removal */
 export const InboxRemovalIdSchema = z.string({ error: "Provide --id <id>." }).regex(/^[0-9a-f]{8}$/u);
-/** The listed entry version required for exact removal. */
+/** the listed entry version required for exact removal */
 export const InboxRemovalVersionSchema = z.string({ error: "Provide --expected-version <version>." }).regex(/^v1:[0-9a-f]{16}$/u);
 
-/** Exact source entry's settlement. */
+/** exact source entry's settlement */
 export interface EntryRemoval { disposition: "removed" | "retained" | "absent"; foundVersion?: string }
-/** Remove only the entry bytes at the caller's observed version and read back survivors.
- * @param input - Inbox identity and entry version listed by the caller.
- * @param context - Invocation store and identity.
- * @returns Removed, retained with current version, absent, or refusal.
+/** remove only the entry bytes at the caller's observed version and read back survivors
+ * @param input - inbox identity and entry version listed by the caller
+ * @param context - invocation store and identity
+ * @returns removed, retained with current version, absent, or refusal
  */
 export async function removeInboxEntry(input: { list: "personal" | "project"; id: string; expectedVersion: string }, context: InboxContext): Promise<InboxOutcome<EntryRemoval>> {
   if (!InboxRemovalIdSchema.safeParse(input.id).success || !InboxRemovalVersionSchema.safeParse(input.expectedVersion).success) {

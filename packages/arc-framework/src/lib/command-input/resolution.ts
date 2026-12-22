@@ -1,5 +1,5 @@
 /**
- * Typed command-input acquisition outcomes and authority-aware confirmation gates.
+ * typed command-input acquisition outcomes and authority-aware confirmation gates
  */
 
 import { z } from "zod";
@@ -7,42 +7,42 @@ import { z } from "zod";
 import { ArcError } from "../kernel/index.js";
 import type { InteractionContext } from "./interaction-context.js";
 
-/** Stable provenance for one successfully acquired value. */
+/** stable provenance for one successfully acquired value */
 export type InputSource = "argument" | "stdin" | "prompt" | "derived" | "default";
 
-/** One unavailable input and every accepted way to supply it. */
+/** one unavailable input and every accepted way to supply it */
 export interface InputRequirement {
   readonly name: string;
   readonly acceptedSyntax: readonly string[];
 }
 
-/** One schema-path validation issue safe for user-facing diagnostics. */
+/** one schema-path validation issue safe for user-facing diagnostics */
 export interface InputIssue {
   readonly path: readonly PropertyKey[];
   readonly message: string;
 }
 
-/** Closed acquisition result; only `resolved` carries mutation authority. */
+/** closed acquisition result; only `resolved` carries mutation authority */
 export type InputResolution<T> =
   | { readonly kind: "resolved"; readonly value: T; readonly source: InputSource }
   | { readonly kind: "cancelled" }
   | { readonly kind: "unavailable"; readonly missing: readonly InputRequirement[] }
   | { readonly kind: "invalid"; readonly issues: readonly InputIssue[] };
 
-/** Raw acquisition presented to the shared schema boundary. */
+/** raw acquisition presented to the shared schema boundary */
 export type InputCandidate =
   | { readonly kind: "value"; readonly value: unknown; readonly source: InputSource }
   | { readonly kind: "cancelled" }
   | { readonly kind: "missing"; readonly requirement: InputRequirement };
 
-/** Stable command-input failure variants. */
+/** stable command-input failure variants */
 export type CommandInputErrorCode =
   | "command-input.invalid"
   | "command-input.unavailable"
   | "command-input.cancelled"
   | "command-input.unexpected";
 
-/** Command-input boundary failure with a locally exhaustive code contract. */
+/** command-input boundary failure with a locally exhaustive code contract */
 export class CommandInputError extends ArcError {
   override readonly code: CommandInputErrorCode;
 
@@ -54,11 +54,11 @@ export class CommandInputError extends ArcError {
 }
 
 /**
- * Parse one acquired value after cancellation and availability have resolved.
+ * parse one acquired value after cancellation and availability have resolved
  *
- * @param schema - Command-owned runtime schema.
- * @param candidate - Value, cancellation, or missing requirement.
- * @returns Typed acquisition result.
+ * @param schema - command-owned runtime schema
+ * @param candidate - value, cancellation, or missing requirement
+ * @returns typed acquisition result
  */
 export function resolveInputValue<T extends z.ZodType>(
   schema: T,
@@ -76,7 +76,7 @@ export function resolveInputValue<T extends z.ZodType>(
   return { kind: "resolved", value: parsed.data, source: candidate.source };
 }
 
-/** Resolve a prompt answer while preventing cancellation symbols from reaching schemas. */
+/** resolve a prompt answer while preventing cancellation symbols from reaching schemas */
 export function resolvePromptInput<T extends z.ZodType>(
   schema: T,
   value: unknown,
@@ -87,11 +87,11 @@ export function resolvePromptInput<T extends z.ZodType>(
 }
 
 /**
- * Resolve one value by explicit precedence without inventing an undeclared default.
+ * resolve one value by explicit precedence without inventing an undeclared default
  *
- * @param schema - Command-owned field schema.
- * @param input - Available acquisition candidates and required-input guidance.
- * @returns The first available value parsed through the shared schema boundary.
+ * @param schema - command-owned field schema
+ * @param input - available acquisition candidates and required-input guidance
+ * @returns the first available value parsed through the shared schema boundary
  */
 export function acquireInputValue<T extends z.ZodType>(
   schema: T,
@@ -116,23 +116,23 @@ export function acquireInputValue<T extends z.ZodType>(
   return { kind: "unavailable", missing: [input.requirement] };
 }
 
-/** Return one unavailable outcome containing every independently known requirement. */
+/** return one unavailable outcome containing every independently known requirement */
 export function collectMissingRequirements(
   requirements: readonly InputRequirement[],
 ): InputResolution<never> {
   return { kind: "unavailable", missing: [...requirements] };
 }
 
-/** Confirmation policies whose authority must never be conflated. */
+/** confirmation policies whose authority must never be conflated */
 export type ConfirmationKind = "courtesy" | "protected" | "interactive-only" | "evidence";
 
 /**
- * Resolve non-prompt confirmation facts; interactive callers supply the prompt result explicitly.
+ * resolve non-prompt confirmation facts; interactive callers supply the prompt result explicitly
  *
- * @param kind - Command-owned confirmation strength.
- * @param context - Invocation interaction and authority axes.
- * @param input - Explicit evidence or completed prompt result.
- * @returns A resolved affirmative or a typed stop/refusal.
+ * @param kind - command-owned confirmation strength
+ * @param context - invocation interaction and authority axes
+ * @param input - explicit evidence or completed prompt result
+ * @returns a resolved affirmative or a typed stop/refusal
  */
 export function resolveConfirmation(
   kind: ConfirmationKind,
@@ -174,7 +174,7 @@ export function resolveConfirmation(
     ]);
 }
 
-/** Convert an unknown boundary failure to a safe command-owned error. */
+/** convert an unknown boundary failure to a safe command-owned error */
 export function adaptCommandInputError(
   value: unknown,
   fallback: { readonly code: CommandInputErrorCode; readonly message: string },

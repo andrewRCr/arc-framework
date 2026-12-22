@@ -1,25 +1,25 @@
-/** Determine changed-input reach and conservative widening for a resolved request. */
+/** determine changed-input reach and conservative widening for a resolved request */
 import type { CheckDeclaration } from "./declaration.js";
 import type { CheckRequest } from "./request.js";
 import type { ResolvedCheckRequest } from "./resolve-request.js";
 import { matchTreeInputs, selectChangedInputs, type InputSelection, type TreeMatchIO } from "./matching.js";
 import { readTreeChange, type TreeChange, type TreePathChange } from "./tree.js";
 
-/** Own-input observations and whether shared uncertainty widens this request. */
+/** own-input observations and whether shared uncertainty widens this request */
 export interface CheckSelection {
   own: Map<string, InputSelection>;
   widened: boolean;
 }
 
 /**
- * Read the request's changed inputs and shared widening triggers.
- * @param io - Repository matching boundaries
- * @param root - Repository root
- * @param declaration - Complete validated declaration, including checks outside the requested gates
- * @param request - Requested form and selection scope
- * @param resolved - Exact checked tree and optional base
- * @param declarationLocation - Repository-relative declaration path supplied by the configuration reader
- * @returns Own-input observations plus the shared widening decision
+ * read the request's changed inputs and shared widening triggers
+ * @param io - repository matching boundaries
+ * @param root - repository root
+ * @param declaration - complete validated declaration, including checks outside the requested gates
+ * @param request - requested form and selection scope
+ * @param resolved - exact checked tree and optional base
+ * @param declarationLocation - repository-relative declaration path supplied by the configuration reader
+ * @returns own-input observations plus the shared widening decision
  */
 export async function resolveCheckSelection(
   io: TreeMatchIO, root: string, declaration: CheckDeclaration, request: CheckRequest, resolved: ResolvedCheckRequest, declarationLocation: string,
@@ -74,17 +74,17 @@ async function namedPathChange(io: TreeMatchIO, root: string, resolved: Resolved
 }
 
 
-/** Selected changed paths, all matching paths, or an explicit exclusion. */
+/** selected changed paths, all matching paths, or an explicit exclusion */
 export type SelectedCheckInputs = { status: "selected"; paths?: TreePathChange[] }
   | { status: "not selected"; reason: string };
 
-/** Why a request outside CI leaves a CI-only check unrun. */
+/** why a request outside CI leaves a CI-only check unrun */
 export const CI_ONLY_UNSELECTED_REASON = "CI-only check requires --ci";
 
 /**
- * Apply one check's explicit invocation, CI policy, and widening opt-out to observed input reach.
- * @param input - Check identity, declaration, request, resolved scope, and observed reach
- * @returns Changed paths, all paths, or a named exclusion
+ * apply one check's explicit invocation, CI policy, and widening opt-out to observed input reach
+ * @param input - check identity, declaration, request, resolved scope, and observed reach
+ * @returns changed paths, all paths, or a named exclusion
  */
 export function selectCheckInputs(input: {
   id: string; check: CheckDeclaration["checks"][string]; request: CheckRequest;
@@ -112,6 +112,6 @@ function selectAllScopeInputs(id: string, check: CheckDeclaration["checks"][stri
   selection: CheckSelection): SelectedCheckInputs {
   if (!boundedDefaultMergeCheck(request, check)) return { status: "selected" };
   const own = selection.own.get(id);
-  // Unavailable change evidence retains whole-input enforcement rather than omitting the check.
+  // unavailable change evidence retains whole-input enforcement rather than omitting the check
   return own === undefined || own.status === "unresolved" ? { status: "selected" } : own;
 }

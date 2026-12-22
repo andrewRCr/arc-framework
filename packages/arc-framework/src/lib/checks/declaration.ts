@@ -1,4 +1,4 @@
-/** Typed project declarations for executable checks. */
+/** typed project declarations for executable checks */
 import { z } from "zod";
 import type { KernelRegistry } from "../kernel/index.js";
 import { EnvironmentInputsSchema } from "./environment-declaration.js";
@@ -52,7 +52,7 @@ const SelectionInputSchema = z.strictObject({
   select_deletions: z.never({ error: "selection cannot declare select_deletions: projected paths carry no Git deletions." }).optional(),
   increment: z.never({ error: "selection cannot declare increment: an increment already runs every selection check." }).optional(),
 });
-// Validate authored presence before supplying the common execution fields.
+// validate authored presence before supplying the common execution fields
 const SelectionCheckSchema = z.codec(SelectionInputSchema, z.strictObject({
   ...SelectionFields,
   shell: z.literal(false).default(false), ci_only: z.literal(false).default(false),
@@ -64,7 +64,7 @@ const SelectionCheckSchema = z.codec(SelectionInputSchema, z.strictObject({
   encode: check => SelectionInputSchema.parse({ ...check, shell: undefined, ci_only: undefined, reads_index: undefined,
     fixes: undefined, select_deletions: undefined, increment: undefined }),
 });
-/** Refuse the fields only a check with no gate may declare. */
+/** refuse the fields only a check with no gate may declare */
 function refineGatelessFields(check: { gate?: string; increment: boolean; no_evidence_exit?: number }, context: z.RefinementCtx): void {
   if (check.gate === undefined) return;
   if (check.increment) {
@@ -110,9 +110,9 @@ export const CheckDeclarationSchema = z.strictObject({
 export type CheckDeclaration = z.infer<typeof CheckDeclarationSchema>;
 
 /**
- * Register the declaration's shared runtime and editor-document schema.
- * @param registry - Registry receiving the project-authored contract
- * @returns The registry with the declaration registered
+ * register the declaration's shared runtime and editor-document schema
+ * @param registry - registry receiving the project-authored contract
+ * @returns the registry with the declaration registered
  */
 export function registerCheckDeclarationSchemas(registry: KernelRegistry): KernelRegistry {
   registry.register(CheckDeclarationSchema, {

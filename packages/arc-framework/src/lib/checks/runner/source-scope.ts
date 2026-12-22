@@ -1,14 +1,14 @@
-/** Resolve frozen presentation dependencies without expanding native check-key scope. */
+/** resolve frozen presentation dependencies without expanding native check-key scope */
 import { SourceManifestEntrySchema, type SourceManifestEntry } from "./contract-source.js";
 import type { FrozenSourcePresentation } from "./source-presentation.js";
 
-/** A canonical dependency label and its actual stored entry, or an unresolved scoped read. */
+/** a canonical dependency label and its actual stored entry, or an unresolved scoped read */
 export type SourcePresentationRead = { status: "present"; path: string; entry: SourceManifestEntry }
   | { status: "unavailable"; path: string; reason: string };
-/** Lookups only establish present catalog dependencies; callers retain explicit historical absence separately. */
+/** lookups only establish present catalog dependencies; callers retain explicit historical absence separately */
 export interface SourcePresentationIndex { read(path: string): SourcePresentationRead }
 
-/** Index captured names for scoped dependency reads; final check-key composition remains with the caller. */
+/** index captured names for scoped dependency reads; final check-key composition remains with the caller */
 export function indexSourcePresentation(source: Pick<FrozenSourcePresentation, "manifest" | "codePaths">): SourcePresentationIndex {
   const codePaths = new Map(source.codePaths);
   const entries = new Map<string, SourceManifestEntry | undefined>();

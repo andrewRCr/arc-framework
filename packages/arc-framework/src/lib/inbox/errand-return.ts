@@ -1,4 +1,4 @@
-/** Abandon and failed-open rollback share the same observed-version return plan. */
+/** abandon and failed-open rollback share the same observed-version return plan */
 import type { Mutation } from "../store/write.js";
 import { RecordVersionSchema, sameReference, sameOwner } from "../store/identity.js";
 import { resolveEntryList, resolveWorkItemList, failure, type ResolvedEntryList } from "./lists.js";
@@ -8,12 +8,12 @@ import { openErrandHolding } from "./errand-home.js";
 import { prepareEntryMove } from "./mover.js";
 import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
 import { entryConflictRefusal } from "./conflicts.js";
-/** Returned descriptions retain entries held by another open Errand. */
+/** returned descriptions retain entries held by another open Errand */
 export interface ErrandReturn { writes: Mutation[]; disposition: "retained" | "absent"; returned: string[]; held: { id: string; errand: string }[] }
-/** Compose every description return at observed record versions without writing.
- * @param slug - Errand whose entries return.
- * @param context - Abandoner's identity and clock.
- * @returns One companion batch, including receipts and remaining description.
+/** compose every description return at observed record versions without writing
+ * @param slug - Errand whose entries return
+ * @param context - abandoner's identity and clock
+ * @returns one companion batch, including receipts and remaining description
  */
 export async function prepareErrandReturn(slug: string, context: InboxContext): Promise<InboxOutcome<ErrandReturn>> {
   const found = await resolveWorkItemList(slug, context);

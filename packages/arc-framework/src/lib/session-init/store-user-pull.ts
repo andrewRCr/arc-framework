@@ -1,18 +1,18 @@
-/** Session-entry store synchronization, independent of the retired notes channel. */
+/** session-entry store synchronization, independent of the retired notes channel */
 import { z } from "zod";
 import type { Store } from "../store/contract.js";
 import { PullResultSchema, pullResultNotices, type PullResult, type StoreSyncPort } from "../store/operational-sync.js";
 import { consumePull, pullDesignation } from "../store/pull-consumption.js";
 import { SessionActionsSchema } from "./actions.js";
 
-/** Complete off-branch user slot; it contains no notes fields. */
+/** complete off-branch user slot; it contains no notes fields */
 export const StoreSessionInitUserValueSchema = z.union(PullResultSchema.options.map(schema => schema.extend({
   summary: z.string(), actions: SessionActionsSchema.optional(),
 })));
-/** Off-branch user slot with one orientation line and any executable remedy. */
+/** off-branch user slot with one orientation line and any executable remedy */
 export type StoreSessionInitUserValue = PullResult & { summary: string; actions?: z.infer<typeof SessionActionsSchema> };
 
-/** Produce the shared orientation and typed action for a pull outcome. */
+/** produce the shared orientation and typed action for a pull outcome */
 export function describeStorePull(result: PullResult): StoreSessionInitUserValue {
   const actions = pullActions(result);
   const notices = [...pullResultNotices(result), ...(result.advisories ?? [])];
@@ -56,7 +56,7 @@ function pullActions(result: PullResult): z.infer<typeof SessionActionsSchema> {
   return [...new Map(remedies.map(remedy => [JSON.stringify(remedy), remedy])).values()];
 }
 
-/** Pull only after the flip, when remote sync and a backend binding are present. */
+/** pull only after the flip, when remote sync and a backend binding are present */
 export async function probeStoreUserPull(input: { store: Store; remoteSyncEnabled: boolean; sync?: StoreSyncPort }): Promise<StoreSessionInitUserValue | null> {
   if (!input.store.capabilities.stateOffBranch || !input.remoteSyncEnabled || input.sync === undefined) return null;
   return describeStorePull(await input.sync.pull());

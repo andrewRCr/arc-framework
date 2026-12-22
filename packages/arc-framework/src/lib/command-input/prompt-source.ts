@@ -1,4 +1,4 @@
-/** Single-file syntax bindings for exported prompt constants and their passing calls. */
+/** single-file syntax bindings for exported prompt constants and their passing calls */
 import { posix } from "node:path";
 import ts from "typescript";
 import { ArcError } from "../kernel/index.js";
@@ -12,12 +12,12 @@ interface ModuleBindings {
   readonly sites: Map<string, { id: string; declaration: ts.VariableDeclaration }>;
   readonly lookup: ReturnType<typeof syntaxBindingLookup>;
 }
-/** Parsed source and declaration identities at concrete passing-call positions. */
+/** parsed source and declaration identities at concrete passing-call positions */
 export interface PromptSourceBinding {
   readonly id: string;
   readonly source: { readonly file: string; readonly symbol: string };
 }
-/** Parsed source and resolved prompt constants at concrete passing-call positions. */
+/** parsed source and resolved prompt constants at concrete passing-call positions */
 export interface PromptSourceIndex {
   readonly files: ReadonlyMap<string, ts.SourceFile>;
   readonly calls: ReadonlyMap<string, ReadonlyMap<number, PromptSourceBinding>>;
@@ -200,10 +200,10 @@ function passingCalls(module: ModuleBindings, modules: ReadonlyMap<string, Modul
 }
 
 /**
- * Resolve prompt constant bindings and concrete calls from one immutable text snapshot.
- * @param sources - Source-relative module texts
- * @param parsed - Syntax trees already parsed from these exact texts, reused by path
- * @returns Reusable parsed files and passing-call identities
+ * resolve prompt constant bindings and concrete calls from one immutable text snapshot
+ * @param sources - source-relative module texts
+ * @param parsed - syntax trees already parsed from these exact texts, reused by path
+ * @returns reusable parsed files and passing-call identities
  */
 export function buildPromptSourceIndex(
   sources: Readonly<Record<string, string>>,

@@ -1,4 +1,4 @@
-/** Context-backed prompt and presentation capabilities. */
+/** context-backed prompt and presentation capabilities */
 
 import { z } from "zod";
 
@@ -9,7 +9,7 @@ import {
   type InputResolution,
 } from "./resolution.js";
 
-/** Acquire and validate one prompt answer only when interaction is available. */
+/** acquire and validate one prompt answer only when interaction is available */
 export async function acquirePromptInput<T extends z.ZodType>(
   context: Pick<InteractionContext, "interaction">,
   schema: T,
@@ -19,7 +19,7 @@ export async function acquirePromptInput<T extends z.ZodType>(
   if (context.interaction === "forbidden") return { kind: "unavailable", missing: [requirement] };
   return resolvePromptInput(schema, await prompt());
 }
-/** Render directly when presenter interaction is forbidden; otherwise use the supplied presenter. */
+/** render directly when presenter interaction is forbidden; otherwise use the supplied presenter */
 export async function presentWithInteraction(
   context: { readonly subprocess: { readonly presenters: "allowed" | "forbidden" } },
   content: string,

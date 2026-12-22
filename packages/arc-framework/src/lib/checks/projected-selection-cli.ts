@@ -1,11 +1,11 @@
-/** Spawn and validate the local ARC selection command without composing a store in this process. */
+/** spawn and validate the local ARC selection command without composing a store in this process */
 import { execa } from "execa";
 import { z } from "zod";
 import { environmentForGitCwd } from "../git/process-executor.js";
 import { isManagedPath } from "../kernel/index.js";
 import type { PathListSelection } from "./path-list.js";
 
-/** Literal local CLI execution boundary. */
+/** literal local CLI execution boundary */
 export type ProjectedSelectionCommand = (command: string, args: readonly string[], root: string) =>
   Promise<{ exitCode: number; stdout: string; stderr: string }>;
 
@@ -14,7 +14,7 @@ const SelectionRefusalSchema = z.object({ status: z.literal("refused"), refusal:
   code: z.string().min(1), condition: z.string().min(1), remedy: z.object({ text: z.string().min(1) }),
 }) });
 
-/** Ask ARC for this checkout's editable projected Markdown paths. */
+/** ask ARC for this checkout's editable projected Markdown paths */
 export async function readProjectedSelectionViaCli(root: string, options: { changed: boolean },
   run: ProjectedSelectionCommand = runSelection): Promise<PathListSelection> {
   return decodeSelection(await run("npx", ["arc", "selection", "--json", ...(options.changed ? ["--changed"] : [])], root));
@@ -27,7 +27,7 @@ async function runSelection(command: string, args: readonly string[], root: stri
 
 function decodeSelection(result: Awaited<ReturnType<ProjectedSelectionCommand>>): PathListSelection {
   let output: unknown;
-  try { output = JSON.parse(result.stdout); } catch { /* Preserve process diagnostics before reporting malformed output. */ }
+  try { output = JSON.parse(result.stdout); } catch { /* preserve process diagnostics before reporting malformed output */ }
   const refusal = SelectionRefusalSchema.safeParse(output);
   if (refusal.success) return { status: "unavailable",
     reason: `${refusal.data.refusal.code}: ${refusal.data.refusal.condition}\n${refusal.data.refusal.remedy.text}` };

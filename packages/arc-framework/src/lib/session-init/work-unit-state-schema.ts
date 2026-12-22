@@ -1,8 +1,8 @@
-/** Full contracts for in-flight completion reports and their session state. */
+/** full contracts for in-flight completion reports and their session state */
 import { z } from "zod";
 import { SessionActionsSchema } from "./actions.js";
 import { NudgeMarkerStateSchema } from "./nudge-schema.js";
-/** Evidence-qualified base relation; an unavailable read grants no mergeability. */
+/** evidence-qualified base relation; an unavailable read grants no mergeability */
 export const BehindBaseRelationSchema = z.discriminatedUnion("status", [
   z.strictObject({ status: z.literal("known"), value: z.boolean(), remoteEvidence: z.literal("exact") }),
   z.discriminatedUnion("remoteEvidence", [
@@ -25,7 +25,7 @@ export const BehindBaseRelationSchema = z.discriminatedUnion("status", [
   z.strictObject({ status: z.literal("not-applicable"), remoteEvidence: z.literal("not-applicable") }),
 ]);
 
-/** Complete event classification with evidence-qualified mergeability. */
+/** complete event classification with evidence-qualified mergeability */
 export const InFlightWorkUnitReportSchema = z.discriminatedUnion("state", [
   z.strictObject({
     name: z.string(), branch: z.string(), ageDays: z.number(),
@@ -44,7 +44,7 @@ export const InFlightWorkUnitReportSchema = z.discriminatedUnion("state", [
   }),
 ]);
 
-/** Complete completion-tail session state, including nudge facts and warnings. */
+/** complete completion-tail session state, including nudge facts and warnings */
 export const WorkUnitStateResultSchema = z.strictObject({
     inFlight: z.strictObject({ workUnits: z.array(InFlightWorkUnitReportSchema) }),
     nudge: NudgeMarkerStateSchema,

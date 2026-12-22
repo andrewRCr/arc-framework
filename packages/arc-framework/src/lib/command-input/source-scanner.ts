@@ -1,5 +1,5 @@
 /**
- * TypeScript-AST discovery for Commander syntax and interaction-capable source sites.
+ * TypeScript-AST discovery for Commander syntax and interaction-capable source sites
  */
 
 import { readdir, readFile } from "node:fs/promises";
@@ -14,26 +14,26 @@ interface SourceInput {
   readonly sourceFiles?: Readonly<Record<string, string>>;
 }
 
-/** Stable source locus emitted by the scanner. */
+/** stable source locus emitted by the scanner */
 export interface DiscoveredSourceLocus {
   readonly file: string;
   readonly line: number;
   readonly column: number;
 }
 
-/** Commander operand syntax owned by a canonical command path. */
+/** Commander operand syntax owned by a canonical command path */
 export interface DiscoveredOperand extends DiscoveredSourceLocus {
   readonly name: string;
   readonly required: boolean;
   readonly variadic: boolean;
 }
 
-/** Commander option syntax owned by a canonical command path. */
+/** Commander option syntax owned by a canonical command path */
 export interface DiscoveredOption extends DiscoveredSourceLocus {
   readonly flags: string;
   readonly valueName: string | null;
   readonly required: boolean;
-  /** Whether Commander requires the option itself to be present. */
+  /** whether Commander requires the option itself to be present */
   readonly presenceRequired: boolean;
   readonly variadic: boolean;
   readonly choices: readonly string[];
@@ -41,15 +41,15 @@ export interface DiscoveredOption extends DiscoveredSourceLocus {
   readonly conflicts: readonly string[];
 }
 
-/** Handler adapter reached by a command's action callback. */
+/** handler adapter reached by a command's action callback */
 export interface DiscoveredAction extends DiscoveredSourceLocus {
   readonly symbol: string;
   readonly interactionContext: boolean;
-  /** Source-declared machine mode that applies to every invocation of this action. */
+  /** source-declared machine mode that applies to every invocation of this action */
   readonly constantMachineMode: boolean;
 }
 
-/** Canonical command and its syntax-discovered input surface. */
+/** canonical command and its syntax-discovered input surface */
 export interface DiscoveredCommand {
   readonly path: string;
   readonly aliases: readonly string[];
@@ -61,19 +61,19 @@ export interface DiscoveredCommand {
   readonly source: DiscoveredSourceLocus;
 }
 
-/** Result of scanning the Commander entry module. */
+/** result of scanning the Commander entry module */
 export interface CommanderSourceScan {
   readonly commands: readonly DiscoveredCommand[];
 }
 
-/** Interaction-capable syntax class found outside the Commander tree. */
+/** interaction-capable syntax class found outside the Commander tree */
 export type DiscoveredInteractionKind =
   | "prompt"
   | "environment-policy"
   | "explicit-stdin"
   | "subprocess";
 
-/** One prompt, explicit-stdin, or process-launch source site. */
+/** one prompt, explicit-stdin, or process-launch source site */
 export interface DiscoveredInteractionSite extends DiscoveredSourceLocus {
   readonly kind: DiscoveredInteractionKind;
   readonly declaredId?: string;
@@ -81,12 +81,12 @@ export interface DiscoveredInteractionSite extends DiscoveredSourceLocus {
   readonly callee: string;
 }
 
-/** Result of scanning one source module for interaction-capable sites. */
+/** result of scanning one source module for interaction-capable sites */
 export interface InteractionSourceScan {
   readonly sites: readonly DiscoveredInteractionSite[];
 }
 
-/** Complete source discovery used by inventory reconciliation. */
+/** complete source discovery used by inventory reconciliation */
 export interface CommandInputSourceInventory {
   readonly commands: readonly DiscoveredCommand[];
   readonly interactions: readonly DiscoveredInteractionSite[];
@@ -307,7 +307,7 @@ function actionHasConstantMachineMode(call: ts.CallExpression): boolean {
       && value.body.kind === ts.SyntaxKind.TrueKeyword);
 }
 
-/** Extract the canonical Commander tree and its syntax-owned values. */
+/** extract the canonical Commander tree and its syntax-owned values */
 export function scanCommanderSource(input: SourceInput): CommanderSourceScan {
   const file = sourceFile(input);
   const initializers = new Map<string, ts.Expression>();
@@ -367,7 +367,7 @@ export function scanCommanderSource(input: SourceInput): CommanderSourceScan {
               }
             }
             const option = parseOption(call, file, input.file);
-            // A flag wired solely to an explicit refusal is not an accepted command input.
+            // a flag wired solely to an explicit refusal is not an accepted command input
             if (option !== undefined && !(rejectsJson && option.flags === "--json")) options.push(option);
             if (chainedMethod?.name === "allowUnknownOption") allowUnknownOption = true;
             if (chainedMethod?.name === "action") {
@@ -449,7 +449,7 @@ function interactionBindings(file: ts.SourceFile): {
   return { processFunctions };
 }
 
-/** Discover declared prompts, explicit-stdin, and process-launch source sites. */
+/** discover declared prompts, explicit-stdin, and process-launch source sites */
 export function scanInteractionSource(input: SourceInput,
   promptIndex: PromptSourceIndex = buildPromptSourceIndex({ ...input.sourceFiles, [input.file]: input.sourceText })): InteractionSourceScan {
   const file = promptIndex.files.get(input.file) ?? sourceFile(input);
@@ -486,8 +486,8 @@ export function scanInteractionSource(input: SourceInput,
     if (
       ts.isPropertyAccessExpression(node)
       && node.getText(file) === "process.env.CI"
-      // The shared resolver is the policy boundary, not a command-owned
-      // acquisition site. Raw CI reads anywhere else remain inventory sites.
+      // the shared resolver is the policy boundary, not a command-owned
+      // acquisition site. raw CI reads anywhere else remain inventory sites.
       && input.file !== "lib/command-input/interaction-context.ts"
     ) {
       sites.push({
@@ -525,11 +525,11 @@ async function typescriptFiles(root: string): Promise<readonly string[]> {
 }
 
 /**
- * Collect relative module specifiers that contribute to one source module's reachable graph.
+ * collect relative module specifiers that contribute to one source module's reachable graph
  *
- * @param sourceText - TypeScript source to inspect.
- * @param fileName - Filename used for TypeScript parsing and diagnostics.
- * @returns Relative module specifiers in source order.
+ * @param sourceText - TypeScript source to inspect
+ * @param fileName - filename used for TypeScript parsing and diagnostics
+ * @returns relative module specifiers in source order
  */
 export function importedModuleSpecifiers(sourceText: string, fileName: string): readonly string[] {
   return moduleSpecifiers(sourceFile({ file: fileName, sourceText }));
@@ -597,18 +597,18 @@ function cliReachableTypescriptFiles(
   return [...reachable].map((file) => relative(sourceRoot, file).replaceAll("\\", "/")).sort();
 }
 
-/** One filesystem snapshot shared by discovery and declaration-source checks. */
+/** one filesystem snapshot shared by discovery and declaration-source checks */
 export interface CommandInputSourceSnapshot {
   readonly source: CommandInputSourceInventory;
   readonly sourceFiles: Readonly<Record<string, string>>;
 }
 
 /**
- * Read the TypeScript source tree once and derive every command-input discovery
- * from that immutable text snapshot.
+ * read the TypeScript source tree once and derive every command-input discovery
+ * from that immutable text snapshot
  *
- * @param options - Package source root and optional CLI module path.
- * @returns Source discoveries and the exact texts from which they were derived.
+ * @param options - package source root and optional CLI module path
+ * @returns source discoveries and the exact texts from which they were derived
  */
 export async function loadCommandInputSourceSnapshot(options: {
   readonly sourceRoot: string;
@@ -621,7 +621,7 @@ export async function loadCommandInputSourceSnapshot(options: {
   const cliText = sourceFiles[cliPath];
   if (cliText === undefined) throw new Error(`CLI source is outside the source snapshot: ${cliFile}`);
   const commands = scanCommanderSource({ file: cliPath, sourceText: cliText }).commands;
-  // Parsing dominates the scan; the reachability walk and the prompt index share one tree per module.
+  // parsing dominates the scan; the reachability walk and the prompt index share one tree per module
   const parsed = new Map<string, ts.SourceFile>();
   const parse = (file: string): ts.SourceFile => {
     const tree = sourceFile({ file, sourceText: sourceFiles[file] ?? "" });
@@ -645,10 +645,10 @@ export async function loadCommandInputSourceSnapshot(options: {
 }
 
 /**
- * Scan the canonical CLI module and its reachable TypeScript module graph.
+ * scan the canonical CLI module and its reachable TypeScript module graph
  *
- * @param options - Package source root and optional CLI module path.
- * @returns Deterministically ordered command and interaction discoveries.
+ * @param options - package source root and optional CLI module path
+ * @returns deterministically ordered command and interaction discoveries
  */
 export async function scanCommandInputSources(options: {
   readonly sourceRoot: string;
