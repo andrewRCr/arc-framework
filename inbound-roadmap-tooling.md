@@ -246,13 +246,12 @@
   Unbounded inline lists are unsolvable under the 120-char budget by naming alone; boundedness is the rule.
 
 ### `[ ]` **Weigh joining a direction cohort with `goal-aware-direction`, designed together after the cutover**
-- _Shapes:_ `its § Dependencies and Sequencing (placement and timing), read with its held entry "§ Unknowns`
+
+- _Shapes:_ `` its § Dependencies and Sequencing (placement and timing), read with its held entry "§ Unknowns 'Direction's home' resolved by `goal-aware-direction` + two render consequences". ``
 - _Created:_ `2026-10-11`
 - _Id:_ `f3116437`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: roadmap-tooling`), housekeep drain (2026-10-11).
-
-  'Direction's home' resolved by `goal-aware-direction` + two render consequences".
 
 - _Observation:_ `goal-aware-direction`'s grooming (2026-10-11) kept it one work unit with a `Depends On:
   storage-cutover` edge, and predicted a cut into the vector primitive and `next-work-recommender`, placed as a cohort
