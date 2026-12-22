@@ -1,4 +1,4 @@
-/** Per-identity pause listing and shared review marks. */
+/** per-identity pause listing and shared review marks */
 import { ownerHolderRequest, type LocusPorts, type HoldingCheckoutResult } from "../work-unit/locus-ports.js";
 import { describeRecordConflicts } from "../store/conflict-diagnostics.js";
 import { z } from "zod";
@@ -18,7 +18,7 @@ import { storeInFlightLocationUnavailable, type StoreInFlightEntry } from "../gi
 import { selectWorkBranchLink } from "../store/lifecycle-branch.js";
 import { createProjectIdentityReader } from "../store/project-identity.js";
 
-/** Complete paused-work payload, including each item's waiting context and repair actions. */
+/** complete paused-work payload, including each item's waiting context and repair actions */
 export const PausedWorkResultSchema = z.strictObject({
   items: z.array(z.strictObject({
     slug: SlugSchema,
@@ -35,7 +35,7 @@ export const PausedWorkResultSchema = z.strictObject({
 });
 export type PausedWorkResult = z.infer<typeof PausedWorkResultSchema>;
 
-/** Report no paused work while the checkout-backed lifecycle is active. */
+/** report no paused work while the checkout-backed lifecycle is active */
 export interface RunPausedWorkOptions {
   cwd: string; store: Store; identity: string; reviewAfterDays: number; now?: Date;
   findHoldingCheckout: LocusPorts["findHoldingCheckout"];
@@ -46,7 +46,7 @@ export interface RunPausedWorkOptions {
 }
 export function runPausedWork(): PausedWorkResult;
 export function runPausedWork(options: RunPausedWorkOptions): Promise<PausedWorkResult>;
-/** Keep the dormant projection synchronous and acquire records only for a bound store invocation. */
+/** keep the dormant projection synchronous and acquire records only for a bound store invocation */
 export function runPausedWork(options?: RunPausedWorkOptions): PausedWorkResult | Promise<PausedWorkResult> {
   return options === undefined ? { items: [] } : readPausedWork(options);
 }
@@ -103,13 +103,13 @@ async function unknownCurrentBranch(options: RunPausedWorkOptions, record: Pick<
   return selection.kind === "linked";
 }
 
-/** Marks shared by the person's session slot and the status surface for any owner. */
+/** marks shared by the person's session slot and the status surface for any owner */
 export interface PausedWorkMarks {
   marks: ("resumable" | "review-due")[];
   reviewPrompt?: string;
   actions: { text: string; argv?: string[] }[];
 }
-/** Mark one pause from its original date and logical prerequisite without reading a checkout. */
+/** mark one pause from its original date and logical prerequisite without reading a checkout */
 export async function markPausedWorkItem(item: { slug: string; pause: MetaPause },
   options: { store: Store; reviewAfterDays: number; now?: Date }): Promise<PausedWorkMarks> {
   const waiting = item.pause.waitsOn;

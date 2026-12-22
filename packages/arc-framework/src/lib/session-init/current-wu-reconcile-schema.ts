@@ -1,4 +1,4 @@
-/** Full read-only current-work-unit reconcile session contract. */
+/** full read-only current-work-unit reconcile session contract */
 import { z } from "zod";
 import { SessionActionsSchema } from "./actions.js";
 import { RecordReferenceSchema } from "../store/identity.js";
@@ -9,7 +9,7 @@ const NON_EMPTY_TEXT = z.string().min(1);
 const evidence = z.strictObject({ subject: z.string() });
 const conflictReason = z.enum(["self-dependency", "missing-evidence", "missing-target", "ambiguous-evidence",
   "unmapped-dependent", "namespace-corrupt", "rename-cycle", "reference-history-conflict", "invalid-meta", "stale-content"]);
-/** Complete reconcile facts and dispatch coherence. */
+/** complete reconcile facts and dispatch coherence */
 const PreparedSessionResultSchema = z.strictObject({
     status: z.enum(["clean", "pending", "conflict"]),
     actions: SessionActionsSchema.optional(),
@@ -53,7 +53,7 @@ const PreparedSessionResultSchema = z.strictObject({
   });
 
 
-/** Acquisition failures carry their condition and repair without inventing a reconcile plan. */
+/** acquisition failures carry their condition and repair without inventing a reconcile plan */
 export const CurrentWuReconcileSessionResultSchema = z.union([PreparedSessionResultSchema, z.strictObject({
   status: z.literal("unavailable"), slug: NON_EMPTY_TEXT, condition: NON_EMPTY_TEXT,
   actions: SessionActionsSchema, recommendedAction: z.literal("surface"), recommendedCommand: z.null(), recommendedPromptText: NON_EMPTY_TEXT,

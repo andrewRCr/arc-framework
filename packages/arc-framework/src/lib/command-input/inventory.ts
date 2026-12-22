@@ -1,5 +1,5 @@
 /**
- * Deterministic reconciliation of discovered input sites with command-owned policy declarations.
+ * deterministic reconciliation of discovered input sites with command-owned policy declarations
  */
 
 import { ArcError } from "../kernel/index.js";
@@ -16,14 +16,14 @@ import type {
   DiscoveredSourceLocus,
 } from "./source-scanner.js";
 
-/** Stable inventory reconciliation failure variants. */
+/** stable inventory reconciliation failure variants */
 export type CommandInputInventoryErrorCode =
   | "command-input.inventory.unclassified"
   | "command-input.inventory.duplicate"
   | "command-input.inventory.stale-source"
   | "command-input.inventory.unknown-command";
 
-/** Inventory failure with a command-domain diagnostic. */
+/** inventory failure with a command-domain diagnostic */
 export class CommandInputInventoryError extends ArcError {
   override readonly code: CommandInputInventoryErrorCode;
 
@@ -33,7 +33,7 @@ export class CommandInputInventoryError extends ArcError {
     this.code = code;
   }
 }
-/** One joined source-site and policy record. */
+/** one joined source-site and policy record */
 export interface CommandInputInventoryEntry {
   readonly identity: string;
   readonly commandPath: string;
@@ -51,7 +51,7 @@ export interface CommandInputInventoryEntry {
   readonly liveSource: DiscoveredSourceLocus | { readonly file: string; readonly symbol?: string; readonly line?: number };
 }
 
-/** Complete deterministic inventory. */
+/** complete deterministic inventory */
 export interface CommandInputInventory {
   readonly entries: readonly CommandInputInventoryEntry[];
 }
@@ -137,10 +137,10 @@ function declaredInteraction(site: CommandInputDeclaration["sites"][number],
 }
 
 /**
- * Join the scanner oracle with typed declarations and reject every mismatch.
+ * join the scanner oracle with typed declarations and reject every mismatch
  *
- * @param input - Source discoveries, declarations, and source text used to verify declared loci.
- * @returns Stable inventory entries sorted by identity.
+ * @param input - source discoveries, declarations, and source text used to verify declared loci
+ * @returns stable inventory entries sorted by identity
  */
 export function reconcileCommandInputInventory(input: {
   readonly source: CommandInputSourceInventory;

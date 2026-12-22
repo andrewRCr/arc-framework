@@ -1,4 +1,4 @@
-/** Public entry-list, routing, survivor, and queue services over the storage contract. */
+/** public entry-list, routing, survivor, and queue services over the storage contract */
 export { listInbox, rowsInList } from "./listing.js";
 export { InboxResultSchema, InboxRowSchema, type InboxContext, type InboxResult, type InboxRow, type InboxOutcome, type InboxRefusal } from "./types.js";
 export { resolveEntryList, type ResolvedEntryList } from "./lists.js";

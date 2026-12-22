@@ -1,8 +1,8 @@
-/** Shared normalization for identities acquired at command boundaries. */
+/** shared normalization for identities acquired at command boundaries */
 
 import { SlugSchema, type Slug } from "../kernel/index.js";
 
-/** Normalize a display identity to the canonical filesystem-safe slug form. */
+/** normalize a display identity to the canonical filesystem-safe slug form */
 export function normalizeCommandIdentity(value: string): Slug | null {
   const normalized = value
     .toLowerCase()

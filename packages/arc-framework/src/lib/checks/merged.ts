@@ -1,4 +1,4 @@
-/** Merges carried by a request's first-parent commit range, and the checked files a base merge brought in. */
+/** merges carried by a request's first-parent commit range, and the checked files a base merge brought in */
 import type { GitExec } from "../git/exec.js";
 import { isGitObjectId } from "../git/object-id.js";
 import { normalizeGitRejection } from "../git/process-error.js";
@@ -6,18 +6,18 @@ import { selectChangedInputs } from "./matching.js";
 import type { CheckScope } from "./request.js";
 import type { TreePathChange } from "./tree.js";
 
-/** One merge on a first-parent range: the merge commit, its first parent, and the parents it merged in. */
+/** one merge on a first-parent range: the merge commit, its first parent, and the parents it merged in */
 export interface CheckMerge { commit: string; firstParent: string; merged: string[] }
 
 type ReadChanges = (from: string, to: string) => Promise<Map<string, TreePathChange> | undefined>;
 
 /**
- * Read every merge on one first-parent range, without a history cap.
+ * read every merge on one first-parent range, without a history cap
  * @param git - Git process boundary
- * @param root - Repository root
- * @param base - Exact start of the change
- * @param tip - Commit tip, distinct from the checked tree
- * @returns Merges in Git's range traversal order
+ * @param root - repository root
+ * @param base - exact start of the change
+ * @param tip - commit tip, distinct from the checked tree
+ * @returns merges in Git's range traversal order
  */
 export async function readCheckMerges(git: GitExec, root: string, base: string, tip: string): Promise<CheckMerge[]> {
   let output: string;
@@ -36,13 +36,13 @@ export async function readCheckMerges(git: GitExec, root: string, base: string, 
 }
 
 /**
- * Name the checked files a base merge brought in unchanged: a merge on the range changed each from its first parent
- * to the content of a merged-in parent already on the base branch, and the checked tree still carries that content.
+ * name the checked files a base merge brought in unchanged: a merge on the range changed each from its first parent
+ * to the content of a merged-in parent already on the base branch, and the checked tree still carries that content
  * @param git - Git process boundary
- * @param root - Repository root
- * @param content - Base, checked tree, the range's merges, the base branch's remote tip, the check's inputs, and the
+ * @param root - repository root
+ * @param content - base, checked tree, the range's merges, the base branch's remote tip, the check's inputs, and the
  *   files it examined
- * @returns The examined files in their given order, or undefined when Git could not answer a comparison
+ * @returns the examined files in their given order, or undefined when Git could not answer a comparison
  */
 export async function readMergedInPaths(git: GitExec, root: string, content: {
   base: string; tree: string; merges: readonly CheckMerge[]; remoteBase: string; inputs: readonly string[];
@@ -57,7 +57,7 @@ export async function readMergedInPaths(git: GitExec, root: string, content: {
   if (sinceBase === undefined) return undefined;
   const pending = new Set(content.paths.filter(path => sinceBase.has(path)));
   const mergedIn = new Set<string>();
-  // One comparison at a time, since a long range carries any number of merges; stop once every file is settled.
+  // one comparison at a time, since a long range carries any number of merges; stop once every file is settled
   for (const merge of content.merges) {
     if (pending.size === 0) break;
     const introduced = await changes(merge.firstParent, merge.commit);
@@ -74,12 +74,12 @@ export async function readMergedInPaths(git: GitExec, root: string, content: {
   return content.paths.filter(path => mergedIn.has(path));
 }
 
-/** Whether a merge left a file with the content the checked tree still carries. */
+/** whether a merge left a file with the content the checked tree still carries */
 function sameContent(merge: TreePathChange | undefined, tree: TreePathChange | undefined): boolean {
   return merge !== undefined && tree !== undefined && merge.newBlob === tree.newBlob && merge.newMode === tree.newMode;
 }
 
-/** Name the carried files whose merge result equals a merged-in parent already on the base branch. */
+/** name the carried files whose merge result equals a merged-in parent already on the base branch */
 async function readBaseParentPaths(git: GitExec, root: string, content: {
   merge: CheckMerge; remoteBase: string; carried: readonly string[]; changes: ReadChanges;
 }): Promise<string[] | undefined> {
@@ -97,7 +97,7 @@ async function readBaseParentPaths(git: GitExec, root: string, content: {
   return content.carried.filter(path => settled.has(path));
 }
 
-/** Answer one containment question. `--is-ancestor` exits one for no, so any other failure leaves it unanswered. */
+/** answer one containment question. `--is-ancestor` exits one for no, so any other failure leaves it unanswered. */
 async function isAncestor(git: GitExec, root: string, ancestor: string, descendant: string): Promise<boolean | undefined> {
   const args = ["merge-base", "--is-ancestor", ancestor, descendant];
   try {
@@ -110,15 +110,15 @@ async function isAncestor(git: GitExec, root: string, ancestor: string, descenda
 }
 
 /**
- * Name the files a file check on a range leaves unchecked: a merge on the range brought each in from a parent already
+ * name the files a file check on a range leaves unchecked: a merge on the range brought each in from a parent already
  * on the base branch, and the range changed it no further, so its content is the base's rather than the range's own.
- * Staged requests keep their own merge selection. Leaving a file out narrows what the check certifies, so a base
+ * staged requests keep their own merge selection. leaving a file out narrows what the check certifies, so a base
  * branch with no remote tip, or a comparison Git cannot answer, leaves every file in.
  * @param git - Git process boundary
- * @param root - Repository root
- * @param content - Request scope, base, merges, the base branch's remote tip, checked tree, the check's inputs, and
+ * @param root - repository root
+ * @param content - request scope, base, merges, the base branch's remote tip, checked tree, the check's inputs, and
  *   its selected files
- * @returns The selected files to leave unchecked, in their given order
+ * @returns the selected files to leave unchecked, in their given order
  */
 export async function readRangeMergedInPaths(git: GitExec, root: string, content: {
   scope: CheckScope; base?: string; merges?: readonly CheckMerge[]; remoteBase?: string; tree: string;

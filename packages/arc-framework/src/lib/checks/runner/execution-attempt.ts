@@ -1,9 +1,9 @@
-/** In-memory interruption controls available before a prepared context exists. */
+/** in-memory interruption controls available before a prepared context exists */
 import type { CancelResult } from "./contract.js";
 import type { RetainedCheckExecution } from "./execution.js";
 import type { CheckRunnerSession } from "./session.js";
 
-/** One caller-known attempt's local capture and adapter control surface. */
+/** one caller-known attempt's local capture and adapter control surface */
 export interface ExecutionAttemptControl {
   readonly planId: string;
   readonly cancelled: boolean;
@@ -16,7 +16,7 @@ export interface ExecutionAttemptControl {
   terminate(): void;
 }
 
-/** Create interruption control without inventing remote settlement or a durable job record. */
+/** create interruption control without inventing remote settlement or a durable job record */
 export function createExecutionAttemptControl(planId: string): ExecutionAttemptControl {
   const controller = new AbortController();
   let describe: (() => RetainedCheckExecution) | undefined;

@@ -1,9 +1,9 @@
-/** Best-effort invocation-attributable display and report output, separate from terminal authority. */
+/** best-effort invocation-attributable display and report output, separate from terminal authority */
 import { StringDecoder } from "node:string_decoder";
 import type { PrepareSelectedCheckExecutionInput } from "./execution.js";
 import { checkInvocationLabel, type CheckInvocationDetail } from "./parent.js";
 
-/** Collected presentation bytes; protocol settlement remains the facade's responsibility. */
+/** collected presentation bytes; protocol settlement remains the facade's responsibility */
 export interface CheckOutputCollector {
   onOutput: NonNullable<PrepareSelectedCheckExecutionInput["onOutput"]>;
   onDiagnostic: NonNullable<PrepareSelectedCheckExecutionInput["onDiagnostic"]>;
@@ -19,7 +19,7 @@ interface OutputChunk {
   bytes: Buffer;
 }
 
-/** Collect display bytes without inferring whether an invocation completed. */
+/** collect display bytes without inferring whether an invocation completed */
 export function createCheckOutputCollector(): CheckOutputCollector {
   const chunks: OutputChunk[] = [];
   const diagnostics: OutputChunk[] = [];

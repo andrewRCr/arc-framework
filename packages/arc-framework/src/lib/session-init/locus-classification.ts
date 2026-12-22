@@ -1,11 +1,11 @@
-/** Derived-roster classification helpers for session cleanup surfaces. */
+/** derived-roster classification helpers for session cleanup surfaces */
 import { ownerHolderRequest } from "../work-unit/locus-ports.js";
 
 import { resolveStoreBranch, type StoreBranchOptions } from "./store-branch-classification.js";
 import type { DerivedCheckoutRow } from "../locus/derived-roster.js";
 import { branchToWorkUnitSlug } from "../work-unit/work-unit-slug.js";
 
-/** True when an exact transient identity or derived work-unit role owns the branch. */
+/** true when an exact transient identity or derived work-unit role owns the branch */
 export function locusOwnsBranch(roster: readonly DerivedCheckoutRow[], branch: string): boolean;
 export function locusOwnsBranch(roster: readonly DerivedCheckoutRow[], branch: string, options: StoreBranchOptions): Promise<boolean>;
 export function locusOwnsBranch(roster: readonly DerivedCheckoutRow[], branch: string, options?: StoreBranchOptions): boolean | Promise<boolean> {
@@ -22,7 +22,7 @@ export function locusOwnsBranch(roster: readonly DerivedCheckoutRow[], branch: s
   );
 }
 
-/** Exact derived WU role for one registered checkout, when authority is retained. */
+/** exact derived WU role for one registered checkout, when authority is retained */
 export function locusWorkUnitAtPath(
   roster: readonly DerivedCheckoutRow[],
   checkoutPath: string,

@@ -1,21 +1,21 @@
-/** Bounded read-only verification of regular files and stable pathname bindings. */
+/** bounded read-only verification of regular files and stable pathname bindings */
 import { createHash } from "node:crypto";
 import type { BigIntStats } from "node:fs";
 import type { EnvironmentCaptureIO, EnvironmentInputFile } from "../environment-file.js";
 
-/** Open and pathname observations required to verify a captured file. */
+/** open and pathname observations required to verify a captured file */
 export interface FrozenFileVerificationIO {
   files: Pick<EnvironmentCaptureIO, "openInput">;
   lstat(path: string): Promise<BigIntStats>;
 }
 
-/** Captured byte identity, optionally including source permission fidelity. */
+/** captured byte identity, optionally including source permission fidelity */
 export interface FrozenFileIdentity { readonly bytes: number; readonly digest: string; readonly mode?: number }
 
-/** Path-free explanation of a failed file verification. */
+/** path-free explanation of a failed file verification */
 export class FrozenFileVerificationError extends Error {}
 
-/** Compare regular-file metadata observed through a pathname or opened handle. */
+/** compare regular-file metadata observed through a pathname or opened handle */
 export function sameFrozenFileMetadata(before: BigIntStats, after: BigIntStats): boolean {
   return after.isFile() && before.dev === after.dev && before.ino === after.ino && before.mode === after.mode
     && before.size === after.size && before.mtimeNs === after.mtimeNs && before.ctimeNs === after.ctimeNs;
@@ -45,7 +45,7 @@ async function verifyOpenedFile({ io, input, path, expected, before }: Verificat
   }
 }
 
-/** Verify exact bytes and optional permissions while closing the observed handle on every path. */
+/** verify exact bytes and optional permissions while closing the observed handle on every path */
 export async function verifyFrozenFile(io: FrozenFileVerificationIO, path: string, expected: FrozenFileIdentity): Promise<void> {
   const before = await io.lstat(path);
   if (!before.isFile() || before.size !== BigInt(expected.bytes)

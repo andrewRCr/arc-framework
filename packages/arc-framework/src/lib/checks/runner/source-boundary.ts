@@ -1,4 +1,4 @@
-/** Acquire and recheck the caller-side source coordinates and enumerated paths. */
+/** acquire and recheck the caller-side source coordinates and enumerated paths */
 import type { GitExec, RawGitExec } from "../../git/exec.js";
 import type { CheckSourceSelection, ResolvedCheckRequest } from "../resolve-request.js";
 import type { SourceCoordinates } from "./contract-source.js";
@@ -6,9 +6,9 @@ import { createWorktreeSnapshot, stagedIndexTree, type WorktreeSnapshot } from "
 import { readCheckHead } from "../head.js";
 import { requireSourceCoordinates } from "./source-selection.js";
 
-/** Git operations needed to acquire a selected source boundary. */
+/** Git operations needed to acquire a selected source boundary */
 export interface SourceBoundaryIO { git: GitExec; gitRaw: RawGitExec }
-/** Owned coordinate guard; raw path bytes remain separate from file presentation evidence. */
+/** owned coordinate guard; raw path bytes remain separate from file presentation evidence */
 export interface SourceBoundary {
   readonly coordinates: SourceCoordinates;
   readonly pathListing: Uint8Array;
@@ -16,7 +16,7 @@ export interface SourceBoundary {
   remove(): Promise<void>;
 }
 
-/** Acquire the selected code coordinates and retain any private index through capture. */
+/** acquire the selected code coordinates and retain any private index through capture */
 export async function acquireSourceBoundary(io: SourceBoundaryIO, root: string,
   request: ResolvedCheckRequest): Promise<SourceBoundary> {
   const coordinates = requireSourceCoordinates(request);

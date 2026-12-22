@@ -1,4 +1,4 @@
-/** Work-preserving retry commands for declared check failures. */
+/** work-preserving retry commands for declared check failures */
 import type { CheckRequest, CheckScope } from "./request.js";
 import type { ResolvedCheckRequest } from "./resolve-request.js";
 
@@ -16,7 +16,7 @@ function originalArguments(request: CheckRequest): string[] {
   const args = form.kind === "gate" ? ["gate", form.gate]
     : form.kind === "run" ? ["run", ...form.ids]
     : form.kind === "new-head" ? ["new-head", "--from", form.from] : [form.kind];
-  // Variadic paths remain last so the native parser cannot consume later flags.
+  // variadic paths remain last so the native parser cannot consume later flags
   if (request.ci) args.push("--ci");
   if (request.force) args.push("--force");
   if (request.serial) args.push("--serial");
@@ -29,9 +29,9 @@ function quote(argument: string): string {
 }
 
 /**
- * Name a retry that retains the request's selection and applies permitted fixes.
- * @param input - Failed check identity, request, coordinates, and whether widening supplied all file inputs
- * @returns A check command or the guarded Git operation
+ * name a retry that retains the request's selection and applies permitted fixes
+ * @param input - failed check identity, request, coordinates, and whether widening supplied all file inputs
+ * @returns a check command or the guarded Git operation
  */
 export function checkRetryCommand(input: {
   id: string; request: CheckRequest; resolved: ResolvedCheckRequest; widenedFiles: boolean; selection?: boolean;

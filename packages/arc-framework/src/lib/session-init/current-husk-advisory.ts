@@ -1,8 +1,8 @@
 /**
- * Current-locus husk orientation derived from detached checkout evidence.
+ * current-locus husk orientation derived from detached checkout evidence.
  *
- * This advisory does not widen worktree sync state. It recognizes only an
- * exact stamped work-unit husk. Authorization-bearing stamps expose only the
+ * this advisory does not widen worktree sync state. it recognizes only an
+ * exact stamped work-unit husk. authorization-bearing stamps expose only the
  * decoder's validated evidence; malformed markers remain ordinary detached
  * HEAD.
  *
@@ -52,7 +52,7 @@ const DecodedWorktreeHuskStampSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
-/** Terminal orientation for a WU husk at the current worktree. */
+/** terminal orientation for a WU husk at the current worktree */
 export const CurrentHuskAdvisorySchema = z.strictObject({
   worktreePath: z.string(),
   subject: z.strictObject({ kind: z.literal("work-unit"), name: z.string(), uid: z.uuid().optional() }),
@@ -71,10 +71,10 @@ export interface DeriveCurrentHuskAdvisoryOptions {
 }
 
 /**
- * Derive a work-unit husk advisory from current-checkout evidence.
+ * derive a work-unit husk advisory from current-checkout evidence
  *
- * @param options - Current worktree, marker, and HEAD facts
- * @returns A terminal advisory only for an exact stamped WU
+ * @param options - current worktree, marker, and HEAD facts
+ * @returns a terminal advisory only for an exact stamped WU
  */
 export function deriveCurrentHuskAdvisory(
   options: DeriveCurrentHuskAdvisoryOptions,
@@ -98,11 +98,11 @@ export function deriveCurrentHuskAdvisory(
 }
 
 /**
- * Resolve current-locus orientation while treating known retirement evidence as untrusted input.
+ * resolve current-locus orientation while treating known retirement evidence as untrusted input
  *
- * @param options - Current worktree, marker, and HEAD facts
- * @param revalidateEvidence - Authoritative committed-evidence resolver
- * @returns A trusted advisory, a forward-compatible manual advisory, or `null`
+ * @param options - current worktree, marker, and HEAD facts
+ * @param revalidateEvidence - authoritative committed-evidence resolver
+ * @returns a trusted advisory, a forward-compatible manual advisory, or `null`
  */
 export async function resolveCurrentHuskAdvisory(
   options: DeriveCurrentHuskAdvisoryOptions,

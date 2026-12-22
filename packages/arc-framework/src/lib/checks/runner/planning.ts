@@ -1,4 +1,4 @@
-/** Build fixed portable invocations and runtime probes before placement. */
+/** build fixed portable invocations and runtime probes before placement */
 import { randomUUID } from "node:crypto";
 import { checkInvocationArguments, checkShardArguments, checkShardBatches, type CheckInvocationCoordinate } from "../shards.js";
 import type { CheckDeclaration } from "../declaration.js";
@@ -9,7 +9,7 @@ import { batchPortableCheckPaths, checkFileArguments } from "../batching.js";
 import { resolveSourceDirectory } from "./source-cwd.js";
 import { sourcePathContains } from "./source-paths.js";
 
-/** Native selection and captured source used to form one check's execution plan. */
+/** native selection and captured source used to form one check's execution plan */
 export interface PlanCheckExecutionInput {
   callerRoot: string;
   source: Pick<FrozenSourcePresentation, "root" | "manifest" | "codePaths">;
@@ -17,14 +17,14 @@ export interface PlanCheckExecutionInput {
   paths: readonly string[];
   globalRuntimeInputs?: readonly (readonly string[])[];
 }
-/** Owned immutable commands whose order and partitions cannot change during preparation. */
+/** owned immutable commands whose order and partitions cannot change during preparation */
 export interface CheckExecutionPlan {
   readonly invocations: readonly Invocation[];
   readonly coordinates?: readonly CheckInvocationCoordinate[];
   readonly probes: Readonly<{ global: readonly Probe[]; check: readonly Probe[] }>;
 }
 
-/** Plan commands against captured source while retaining native selection and content policy. */
+/** plan commands against captured source while retaining native selection and content policy */
 export async function planCheckExecution(input: PlanCheckExecutionInput): Promise<CheckExecutionPlan> {
   const check = { ...input.check, ...(input.check.shards === undefined ? {} : { shards: { ...input.check.shards } }) };
   const callerRoot = input.callerRoot;

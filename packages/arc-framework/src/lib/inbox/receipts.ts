@@ -1,4 +1,4 @@
-/** Inbox-scoped write-once provenance and latest-home selection across both receipt refs. */
+/** inbox-scoped write-once provenance and latest-home selection across both receipt refs */
 import { randomUUID } from "node:crypto";
 import { parseRoutingReceipt, writeRoutingReceipt, type RoutingReceipt } from "../store/kinds/routing-receipt.js";
 import { OwnerIdentitySchema, recordReferences } from "../store/identity.js";
@@ -6,12 +6,12 @@ import type { Mutation } from "../store/write.js";
 import { failure, withProvenance, type ResolvedEntryList } from "./lists.js";
 import type { InboxContext, InboxOutcome } from "./types.js";
 
-/** The semantic list coordinate recorded at a move's time. */
+/** the semantic list coordinate recorded at a move's time */
 export type RoutingCoordinate = RoutingReceipt["destination"];
-/** Derive a stable work-item generation or identity-qualified inbox coordinate.
- * @param list - Exact resolved list.
- * @param section - Entry's source or destination section.
- * @returns Receipt coordinate independent of projection paths.
+/** derive a stable work-item generation or identity-qualified inbox coordinate
+ * @param list - exact resolved list
+ * @param section - entry's source or destination section
+ * @returns receipt coordinate independent of projection paths
  */
 export function listCoordinate(list: ResolvedEntryList, section?: string): RoutingCoordinate {
   const owner = list.primary?.reference.owner ?? list.reference.owner;
@@ -19,17 +19,17 @@ export function listCoordinate(list: ResolvedEntryList, section?: string): Routi
   return { list: list.inbox ?? workItem,
     ...(section === undefined ? {} : { section }), ...(list.inbox === "personal" ? { identity: list.reference.owner.name } : {}) };
 }
-/** List equality ignores section: IDs are unique throughout one list.
- * @param a - First coordinate.
- * @param b - Second coordinate.
- * @returns Whether both name the same identity-scoped or project list.
+/** list equality ignores section: IDs are unique throughout one list
+ * @param a - first coordinate
+ * @param b - second coordinate
+ * @returns whether both name the same identity-scoped or project list
  */
 export function sameRoutingList(a: RoutingCoordinate | null, b: RoutingCoordinate): boolean {
   return a !== null && a.list === b.list && (a.list !== "personal" || a.identity === b.identity);
 }
-/** Read both receipt kinds at one store snapshot, refusing incomplete evidence.
- * @param context - Store and current person.
- * @returns Every validated receipt the reader may inspect.
+/** read both receipt kinds at one store snapshot, refusing incomplete evidence
+ * @param context - store and current person
+ * @returns every validated receipt the reader may inspect
  */
 export async function readRoutingReceipts(context: InboxContext): Promise<InboxOutcome<RoutingReceipt[]>> {
   const version = await context.store.version();
@@ -52,32 +52,32 @@ export async function readRoutingReceipts(context: InboxContext): Promise<InboxO
   }
   return { status: "ok", result: receipts };
 }
-/** Select only receipts relevant to this ID in this list, then compare actual instants.
- * @param receipts - Complete receipt reading.
- * @param entryId - List-local identity.
- * @param list - List being read or named.
- * @returns Latest relevant move or null.
+/** select only receipts relevant to this ID in this list, then compare actual instants
+ * @param receipts - complete receipt reading
+ * @param entryId - list-local identity
+ * @param list - list being read or named
+ * @returns latest relevant move or null
  */
 export function latestReceiptFrom(receipts: readonly RoutingReceipt[], entryId: string, list: RoutingCoordinate): RoutingReceipt | null {
   return receipts.filter((receipt) => receipt.entryId === entryId && (sameRoutingList(receipt.source, list) || sameRoutingList(receipt.destination, list)))
     .reduce<RoutingReceipt | null>((latest, receipt) => latest === null || Date.parse(receipt.time) > Date.parse(latest.time) ? receipt : latest, null);
 }
-/** Read one entry's latest receipt across the person's and project inbox refs.
- * @param entryId - List-local identity.
- * @param list - List being inspected.
- * @param context - Store and identity.
- * @returns Latest relevant move or a completeness refusal.
+/** read one entry's latest receipt across the person's and project inbox refs
+ * @param entryId - list-local identity
+ * @param list - list being inspected
+ * @param context - store and identity
+ * @returns latest relevant move or a completeness refusal
  */
 export async function latestRoutingReceipt(entryId: string, list: RoutingCoordinate, context: InboxContext): Promise<InboxOutcome<RoutingReceipt | null>> {
   const read = await readRoutingReceipts(context);
   return read.status === "refused" ? read : { status: "ok", result: latestReceiptFrom(read.result, entryId, list) };
 }
-/** Compose receipts beside the entry mutations, one for each inbox ref touched.
- * @param source - Source list, null for insertion.
- * @param destination - Exact destination list.
- * @param receipt - Full provenance shared by both refs.
- * @param context - Fresh-key provider.
- * @returns Create-only receipt mutations for the mover's atomic batch.
+/** compose receipts beside the entry mutations, one for each inbox ref touched
+ * @param source - source list, null for insertion
+ * @param destination - exact destination list
+ * @param receipt - full provenance shared by both refs
+ * @param context - fresh-key provider
+ * @returns create-only receipt mutations for the mover's atomic batch
  */
 export function routingReceiptMutations(source: ResolvedEntryList | null, destination: ResolvedEntryList, receipt: RoutingReceipt, context: InboxContext): Mutation[] {
   const lists = [source, destination].filter((list): list is ResolvedEntryList => list !== null && list.inbox !== null);

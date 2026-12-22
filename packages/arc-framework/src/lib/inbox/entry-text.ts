@@ -1,4 +1,4 @@
-/** Lossless existing-entry edits and canonical newly inserted list fragments. */
+/** lossless existing-entry edits and canonical newly inserted list fragments */
 import { maskComments, rejoinEntryList, splitEntryList } from "../store/concurrency/entries.js";
 import { ENTRY_CONFIGS, type EntryKind } from "../store/kinds/entry-configs.js";
 import { ENTRY_FIELDS, matchInboxEntryTitle, writeEntryFields, writeRoutedFrom } from "../store/kinds/entry-fields.js";
@@ -6,13 +6,13 @@ import type { RoutingCoordinate } from "./receipts.js";
 
 const TRAILING_LINE_ENDS = /(?:\r?\n[ \t]*)+$/u;
 
-/** Apply the destination's field rules while retaining every unowned prose descriptor.
- * @param raw - Existing entry bytes.
- * @param kind - Destination grammar.
- * @param date - Date entering the destination.
- * @param source - List and section left, null on insertion.
- * @param preserveCreated - A return to its original inbox keeps the entry's date.
- * @returns Entry bytes ready for insertion.
+/** apply the destination's field rules while retaining every unowned prose descriptor
+ * @param raw - existing entry bytes
+ * @param kind - destination grammar
+ * @param date - date entering the destination
+ * @param source - list and section left, null on insertion
+ * @param preserveCreated - a return to its original inbox keeps the entry's date
+ * @returns entry bytes ready for insertion
  */
 export function entryForDestination(raw: string, kind: EntryKind, date: string, source: RoutingCoordinate | null, preserveCreated = false): string {
   const admitted: readonly string[] = ["Id", ...ENTRY_CONFIGS[kind].managedFields];
@@ -23,10 +23,10 @@ export function entryForDestination(raw: string, kind: EntryKind, date: string, 
   return writeRoutedFrom(rewritten, origin);
 }
 
-/** Adapt a moved heading to the destination grammar, retaining any checkbox and remaining bytes.
- * @param raw - Admitted source entry.
- * @param kind - Destination grammar.
- * @returns Personal captures use bold titles; other destinations retain their heading.
+/** adapt a moved heading to the destination grammar, retaining any checkbox and remaining bytes
+ * @param raw - admitted source entry
+ * @param kind - destination grammar
+ * @returns personal captures use bold titles; other destinations retain their heading
  */
 export function entryHeadingForDestination(raw: string, kind: EntryKind): string {
   const visible = maskComments(raw).split("\n")[0] ?? "";

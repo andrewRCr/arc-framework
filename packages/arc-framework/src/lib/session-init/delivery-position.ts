@@ -1,4 +1,4 @@
-/** Read-only session orientation over one work unit's canonical delivery binding. */
+/** read-only session orientation over one work unit's canonical delivery binding */
 
 import { z } from "zod";
 
@@ -22,7 +22,7 @@ const ActiveOperationViewSchema = z.strictObject({
   operationId: z.string().min(1),
 });
 
-/** Stable session-envelope value for one coherent delivery binding. */
+/** stable session-envelope value for one coherent delivery binding */
 export const DeliveryPositionViewSchema = z.strictObject({
   planId: DeliveryPlanIdSchema,
   workUnitId: SlugSchema,
@@ -36,7 +36,7 @@ export const DeliveryPositionViewSchema = z.strictObject({
 });
 export type DeliveryPositionView = z.infer<typeof DeliveryPositionViewSchema>;
 
-/** Fresh read-only facts used for clean and interrupted orientation. */
+/** fresh read-only facts used for clean and interrupted orientation */
 export type DeliveryPositionObservation =
   | {
     readonly status: "observed";
@@ -46,7 +46,7 @@ export type DeliveryPositionObservation =
   }
   | { readonly status: "refused" };
 
-/** Narrow dependencies that cannot publish plan or state records. */
+/** narrow dependencies that cannot publish plan or state records */
 export interface DeliveryPositionReaderDependencies {
   readonly plans: {
     enumerateCurrentReadOnly(): Promise<DeliveryStoreResult<
@@ -62,7 +62,7 @@ export interface DeliveryPositionReaderDependencies {
   ) => Promise<DeliveryPositionObservation>;
 }
 
-/** Closed result for the independent session-init probe slot. */
+/** closed result for the independent session-init probe slot */
 export type ReadDeliveryPositionViewResult =
   | { readonly status: "ok"; readonly value: DeliveryPositionView | null }
   | {
@@ -78,11 +78,11 @@ export type ReadDeliveryPositionViewResult =
   };
 
 /**
- * Read one owning work unit's delivery position without changing delivery or Git state.
+ * read one owning work unit's delivery position without changing delivery or Git state
  *
- * @param workUnitId - Exact owning work-unit identity from the resolved session locus.
- * @param dependencies - Read-only plan, state, and bounded observation ports.
- * @returns A coherent precomposed view, authoritative absence, or a closed slot-local refusal.
+ * @param workUnitId - exact owning work-unit identity from the resolved session locus
+ * @param dependencies - read-only plan, state, and bounded observation ports
+ * @returns a coherent precomposed view, authoritative absence, or a closed slot-local refusal
  */
 export async function readDeliveryPositionView(
   workUnitId: string,

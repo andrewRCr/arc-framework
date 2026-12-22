@@ -1,4 +1,4 @@
-/** Freeze links after certifying containment and caller-side link fidelity. */
+/** freeze links after certifying containment and caller-side link fidelity */
 import type { BigIntStats } from "node:fs";
 import type { SourceManifestEntry } from "./contract-source.js";
 import type { SourcePresentationIO } from "./source-io.js";
@@ -24,7 +24,7 @@ function manifestTarget(platform: NodeJS.Platform, target: string): string {
   return platform === "win32" ? target.replaceAll("\\", "/") : target;
 }
 
-/** Preserve a contained relative link, encoding Windows target separators portably. */
+/** preserve a contained relative link, encoding Windows target separators portably */
 export async function freezeSourceLink(io: SourcePresentationIO, root: string, source: string,
   destination: string, path: string, before: BigIntStats): Promise<SourceManifestEntry> {
   const target = decodeSourceLinkTarget(await io.readlink(source));
@@ -40,7 +40,7 @@ export async function freezeSourceLink(io: SourcePresentationIO, root: string, s
   return { path, kind: "symlink", target: manifestTarget(io.platform, target) };
 }
 
-/** Verify a captured literal link and its contained target chain without changing either. */
+/** verify a captured literal link and its contained target chain without changing either */
 export async function verifySourceLink(io: SourcePresentationIO, root: string, source: string,
   entry: Extract<SourceManifestEntry, { kind: "symlink" }>): Promise<void> {
   const before = await io.lstat(source);

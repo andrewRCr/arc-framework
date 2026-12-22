@@ -1,4 +1,4 @@
-/** Resolve checked trees and base coordinates before executing repository checks. */
+/** resolve checked trees and base coordinates before executing repository checks */
 import type { GitExec } from "../git/exec.js";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { resolveSoleMergeBase } from "../git/base-overlap.js";
@@ -8,11 +8,11 @@ import { readMergeCheckPaths } from "./merge.js";
 import { createWorktreeSnapshot, stagedIndexTree, stagedWorktreeTree, type WorktreeSnapshot } from "./tree.js";
 import { readCheckHead, type CheckHeadEvidence } from "./head.js";
 
-/** Selected code basis, retained separately from the materialized execution presentation. */
+/** selected code basis, retained separately from the materialized execution presentation */
 export type CheckSourceSelection = ({ kind: "worktree" } | { kind: "index"; indexFile?: string }
   | { kind: "commit"; commit: string }) & { head: CheckHeadEvidence };
 
-/** Coordinates retained by a resolved request. An unavailable automatic base is deliberately absent. */
+/** coordinates retained by a resolved request. an unavailable automatic base is deliberately absent. */
 export interface ResolvedCheckRequest {
   scope: CheckScope;
   tree: string;
@@ -20,7 +20,7 @@ export interface ResolvedCheckRequest {
   base?: string;
   merged?: string[];
   merges?: CheckMerge[];
-  /** The base branch's remote tip, never its local branch: what a file must already be on to count as merged in. */
+  /** the base branch's remote tip, never its local branch: what a file must already be on to count as merged in */
   remoteBase?: string;
   mergePaths?: string[];
   mergePathsUnresolved?: true;
@@ -40,12 +40,12 @@ async function revision(git: GitExec, root: string, ref: string): Promise<string
 }
 
 /**
- * Resolve the configured base using its own upstream or a pushed remote before local fallback.
+ * resolve the configured base using its own upstream or a pushed remote before local fallback
  * @param git - Git process boundary
- * @param root - Repository root
- * @param branch - Configured local base branch
- * @param remote - Optional remote receiving a push
- * @returns The resolved base commit or an unavailable coordinate
+ * @param root - repository root
+ * @param branch - configured local base branch
+ * @param remote - optional remote receiving a push
+ * @returns the resolved base commit or an unavailable coordinate
  */
 export async function resolveCheckBaseBranch(git: GitExec, root: string, branch: string, remote?: string): Promise<string | undefined> {
   return await revision(git, root, remoteBranchRef(branch, remote)) ?? await revision(git, root, `refs/heads/${branch}`);
@@ -75,12 +75,12 @@ async function automaticBase(git: GitExec, root: string, request: CheckRequest, 
 }
 
 /**
- * Resolve a validated form into one checked tree and base, or refuse an explicitly unresolved ref.
+ * resolve a validated form into one checked tree and base, or refuse an explicitly unresolved ref
  * @param git - Git process boundary
- * @param root - Repository root
- * @param request - Typed request and configured base branch
- * @param snapshotDirectory - Retain a worktree snapshot in this directory when supplied
- * @returns Coordinates or a refusal naming the explicit input and safe retry
+ * @param root - repository root
+ * @param request - typed request and configured base branch
+ * @param snapshotDirectory - retain a worktree snapshot in this directory when supplied
+ * @returns coordinates or a refusal naming the explicit input and safe retry
  */
 export async function resolveCheckRequest(git: GitExec, root: string, request: CheckRequest, snapshotDirectory?: string): Promise<CheckRequestResolution> {
   const normalized = normalizePathScope(root, requestScope(request));

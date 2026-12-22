@@ -10,12 +10,12 @@
  * the presence tier. a branch with no matching PR is simply absent from the
  * result map.
  *
- * The list is scoped to the operator's own PRs (`--author @me`) — the sweep
+ * the list is scoped to the operator's own PRs (`--author @me`) — the sweep
  * sharpens the operator's owned in-flight work units, whose PRs they opened, so
- * author scope matches the consumed set exactly. Without it the repo-wide window
+ * author scope matches the consumed set exactly. without it the repo-wide window
  * would fill with other authors' PRs at team scale and bury an operator's own
  * awaiting-review PR past the result cap; scoping keeps the cap from biting
- * regardless of repo throughput. A PR opened by someone else on the operator's
+ * regardless of repo throughput. a PR opened by someone else on the operator's
  * branch (a person-to-person handoff) falls to the presence tier — a benign,
  * rare degradation.
  *
@@ -26,19 +26,19 @@ import type { GitExec } from "../git/exec.js";
 
 import type { WorkUnitPrFacts, WorkUnitPrSource } from "./work-unit-state.js";
 
-/** Cap on PRs fetched in one list call — awaiting-review WUs are few and recent. */
+/** cap on PRs fetched in one list call — awaiting-review WUs are few and recent */
 const PR_LIST_LIMIT = "100";
 
-/** Network bound for the `gh` call, matching the repo's remote-read timeout posture. */
+/** network bound for the `gh` call, matching the repo's remote-read timeout posture */
 const DEFAULT_GH_TIMEOUT_MS = 5000;
 
 /**
- * Build a {@link WorkUnitPrSource} backed by the GitHub CLI.
+ * build a {@link WorkUnitPrSource} backed by the GitHub CLI
  *
- * @param exec - Injectable command executor (runs `gh`).
- * @param timeoutMs - Network bound for the `gh` call; an over-run aborts and
- *   rejects, so the composer degrades to the presence tier.
- * @returns A PR source that resolves live disposition facts for the given branches.
+ * @param exec - injectable command executor (runs `gh`)
+ * @param timeoutMs - network bound for the `gh` call; an over-run aborts and
+ *   rejects, so the composer degrades to the presence tier
+ * @returns a PR source that resolves live disposition facts for the given branches
  */
 export function createGhWorkUnitPrSource(
   exec: GitExec,
@@ -93,7 +93,7 @@ function toFacts(pr: GhPr): WorkUnitPrFacts {
   };
 }
 
-/** Parse and defensively narrow the `gh pr list --json` array. */
+/** parse and defensively narrow the `gh pr list --json` array */
 function parsePrList(stdout: string): GhPr[] {
   const parsed: unknown = JSON.parse(stdout);
   if (!Array.isArray(parsed)) return [];

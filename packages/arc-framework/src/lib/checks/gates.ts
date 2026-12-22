@@ -1,4 +1,4 @@
-/** Cumulative gate membership and request-derived result kind. */
+/** cumulative gate membership and request-derived result kind */
 import type { CheckDeclaration } from "./declaration.js";
 import type { CheckForm, CheckGate } from "./request.js";
 import { assertNever } from "../kernel/index.js";
@@ -7,9 +7,9 @@ const membership: Record<CheckGate, readonly CheckGate[]> = {
 };
 export type CheckResultKind = "enforcement" | "feedback";
 /**
- * Derive the event whose included checks enforce this request.
- * @param form - Validated request form
- * @returns Its deadline gate, or no deadline for an explicit named request
+ * derive the event whose included checks enforce this request
+ * @param form - validated request form
+ * @returns its deadline gate, or no deadline for an explicit named request
  */
 export function checkRequestDeadline(form: CheckForm): CheckGate | undefined {
   switch (form.kind) {
@@ -21,10 +21,10 @@ export function checkRequestDeadline(form: CheckForm): CheckGate | undefined {
   }
 }
 /**
- * Select declaration entries belonging to a form's cumulative gates or explicit identifiers.
- * @param checks - Validated entries in declaration order
- * @param form - Requested gates or identifiers
- * @returns Every requested entry, including CI-only entries for explicit exclusion reporting
+ * select declaration entries belonging to a form's cumulative gates or explicit identifiers
+ * @param checks - validated entries in declaration order
+ * @param form - requested gates or identifiers
+ * @returns every requested entry, including CI-only entries for explicit exclusion reporting
  */
 export function selectRequestChecks(checks: CheckDeclaration["checks"], form: CheckForm): [string, CheckDeclaration["checks"][string]][] {
   const deadline = checkRequestDeadline(form);
@@ -37,10 +37,10 @@ export function selectRequestChecks(checks: CheckDeclaration["checks"], form: Ch
   });
 }
 /**
- * Select the push-gate entries an increment leaves for the push to run, so its report can name them.
- * @param checks - Validated entries in declaration order
- * @param form - Requested gates or identifiers
- * @returns Push-gate entries outside an increment's selection; none for any other form
+ * select the push-gate entries an increment leaves for the push to run, so its report can name them
+ * @param checks - validated entries in declaration order
+ * @param form - requested gates or identifiers
+ * @returns push-gate entries outside an increment's selection; none for any other form
  */
 export function selectIncrementDeferredChecks(checks: CheckDeclaration["checks"], form: CheckForm): [string, CheckDeclaration["checks"][string]][] {
   if (form.kind !== "increment") return [];
@@ -48,10 +48,10 @@ export function selectIncrementDeferredChecks(checks: CheckDeclaration["checks"]
   return Object.entries(checks).filter(([id, check]) => check.gate === "push" && !selected.has(id));
 }
 /**
- * Label a check from this request's deadline without reading approval or interlock policy.
- * @param form - Validated request form
- * @param check - Validated declaration entry
- * @returns Enforcement at an included deadline, feedback otherwise
+ * label a check from this request's deadline without reading approval or interlock policy
+ * @param form - validated request form
+ * @param check - validated declaration entry
+ * @returns enforcement at an included deadline, feedback otherwise
  */
 export function checkResultKind(form: CheckForm, check: CheckDeclaration["checks"][string]): CheckResultKind {
   const deadline = checkRequestDeadline(form);

@@ -1,11 +1,11 @@
 /**
- * Branch-gone recovery assembler — the I/O layer over the pure cascade.
+ * branch-gone recovery assembler — the I/O layer over the pure cascade.
  *
- * Consumes the already-computed session-init roster (so the roster is gathered
+ * consumes the already-computed session-init roster (so the roster is gathered
  * once and read here, not recomputed), enriches each in-flight worktree with
  * the per-worktree signals the action decision needs, folds in recently-active
  * remote branches as the fallback tier, and hands both tiers to the pure
- * {@link resolveCascade}. The current (branch-gone) branch and the integration
+ * {@link resolveCascade}. the current (branch-gone) branch and the integration
  * base are excluded so recovery never points back at the gone branch or
  * pre-empts the explicit `main` fallback.
  *
@@ -42,7 +42,7 @@ import {
 import { projectCleanupRemoteEvidence, type CleanupBaseEvidence } from "./cleanup-remote-evidence.js";
 
 /**
- * Recency window for the fallback remote-branch tier, in days. A fixed
+ * recency window for the fallback remote-branch tier, in days. a fixed
  * Foundation-internal constant — the configurable `coord.recency_days` key is
  * Coord Probe's to add, not ours.
  */
@@ -50,36 +50,36 @@ export const RECOVERY_RECENCY_DAYS = 30;
 
 export interface RunBranchGoneRecoveryOptions {
   store?: Store;
-  /** The same reader-owned checkout rows used by session entry. */
+  /** the same reader-owned checkout rows used by session entry */
   derivedRoster: readonly DerivedCheckoutRow[] | null;
-  /** Projection policy used by read-only removal observations. */
+  /** projection policy used by read-only removal observations */
   projectionRemovalSlots?: ProjectionRemovalSlots;
-  /** Filesystem boundary for checkout folder observations. */
+  /** filesystem boundary for checkout folder observations */
   folderExists?: (path: string) => Promise<boolean>;
-  /** Pre-computed, identity-filtered roster from the session-init roster slot. */
+  /** pre-computed, identity-filtered roster from the session-init roster slot */
   roster: WorktreeRosterResult;
-  /** The branch-gone branch — excluded from candidates (cannot recover onto it). */
+  /** the branch-gone branch — excluded from candidates (cannot recover onto it) */
   currentBranch: string | null;
-  /** Integration base branch short-name (e.g. `main`) — the merge target and the fallback. */
+  /** integration base branch short-name (e.g. `main`) — the merge target and the fallback */
   baseBranch: string;
-  /** Recently-active remote branch short-names, newest first, from the recency probe. */
+  /** recently-active remote branch short-names, newest first, from the recency probe */
   recentBranches: string[];
-  /** Eligible advertised branch tips whose objects are not locally available. */
+  /** eligible advertised branch tips whose objects are not locally available */
   recentPendingBranchCount?: number;
-  /** Supplied advertised-base prerequisites; omitted only by compatibility callers pending composition cutover. */
+  /** supplied advertised-base prerequisites; omitted only by compatibility callers pending composition cutover */
   baseEvidence?: CleanupBaseEvidence;
   exec: GitExec;
-  /** Reads a worktree's ownership marker; injected for testability. */
+  /** reads a worktree's ownership marker; injected for testability */
   readMarker?: (worktreePath: string) => Promise<WorktreeMarkerReadResult>;
-  /** Filesystem seam for ignored identity-global user-surface safety scans. */
+  /** filesystem seam for ignored identity-global user-surface safety scans */
   userSurfaceFs?: UserSurfaceMigrationFs;
 }
 
 /**
- * Assemble candidate tiers and resolve the branch-gone recovery cascade.
+ * assemble candidate tiers and resolve the branch-gone recovery cascade
  *
- * @param options - Roster, current/base branches, recent branches, and I/O bindings
- * @returns The cascade resolution (resolved / surface / main-fallback)
+ * @param options - roster, current/base branches, recent branches, and I/O bindings
+ * @returns the cascade resolution (resolved / surface / main-fallback)
  */
 export async function runBranchGoneRecovery(
   options: RunBranchGoneRecoveryOptions,
@@ -113,9 +113,9 @@ export async function runBranchGoneRecovery(
     ),
   );
 
-  // The fallback tier: recent branches that are not the gone branch, not the
+  // the fallback tier: recent branches that are not the gone branch, not the
   // base (that resolves through the explicit main-fallback), and not already
-  // represented by a local worktree candidate.
+  // represented by a local worktree candidate
   const worktreeCandidates = candidates.filter((candidate): candidate is CascadeCandidate => candidate !== null);
   const represented = new Set(roster.entries.map((entry) => entry.branch));
   const recentBranchCandidates: CascadeCandidate[] = recentBranches
@@ -130,9 +130,9 @@ export async function runBranchGoneRecovery(
     recentBranchCandidates,
     pendingBranchCount: options.recentPendingBranchCount,
     baseBranch,
-    // The compatibility path (no supplied prerequisites) resolves containment
+    // the compatibility path (no supplied prerequisites) resolves containment
     // through a direct remote-tracking read, so it does establish the merged
-    // fact and reports `exact`. Supplied prerequisites project through the
+    // fact and reports `exact`. supplied prerequisites project through the
     // shared vocabulary, which reports whatever they actually establish.
     evidence: options.baseEvidence === undefined
       ? { remoteEvidence: "exact" }
@@ -178,8 +178,8 @@ async function buildWorktreeCandidate(
       diagnostics: ctx.row.diagnostics.length > 0 ? ctx.row.diagnostics
         : [{ code: "unresolved-checkout", message: "Checkout role could not be established." }] };
   }
-  // Main / admin destinations need a fresh folder observation, without
-  // gathering marker, cleanliness or removal authority.
+  // main / admin destinations need a fresh folder observation, without
+  // gathering marker, cleanliness or removal authority
   if (entry.workUnit === undefined && entry.metaFilePath === undefined) {
     return { branch: entry.branch, worktreePath: entry.worktreePath,
       proposedAction: await administrativeFolderAction(entry.worktreePath, ctx.folderExists) };

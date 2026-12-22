@@ -1,7 +1,7 @@
-/** Shared diagnostics for automatic JSON review commands. */
+/** shared diagnostics for automatic JSON review commands */
 import type { Command } from "commander";
 import { formatCommandPath } from "./command-path.js";
-/** Reject a redundant output flag on JSON request commands. */
+/** reject a redundant output flag on JSON request commands */
 export function rejectUnsupportedReviewJson(_command: Command, actionCommand: Command): void {
   if (actionCommand.opts().json !== true) return;
   actionCommand.error(
@@ -11,7 +11,7 @@ export function rejectUnsupportedReviewJson(_command: Command, actionCommand: Co
   );
 }
 
-/** Reject a redundant output flag on automatic JSON commands. */
+/** reject a redundant output flag on automatic JSON commands */
 export function rejectUnsupportedReviewOutputJson(this: Command): void {
   const commandPath = formatCommandPath(this);
   this.error(

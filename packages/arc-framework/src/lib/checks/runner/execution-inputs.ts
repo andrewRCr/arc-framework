@@ -1,4 +1,4 @@
-/** Capture one selected check's source and explicit inputs before forming its complete plan. */
+/** capture one selected check's source and explicit inputs before forming its complete plan */
 import { relative, resolve } from "node:path";
 import { captureEnvironmentInputs, type CapturedEnvironmentInputs } from "../environment-inputs.js";
 import { acquireSourceBoundary } from "./source-boundary.js";
@@ -10,7 +10,7 @@ import type { FrozenSourcePresentation } from "./source-presentation.js";
 import type { CheckExecutionIO, PrepareSelectedCheckExecutionInput } from "./execution.js";
 import { disposeSettledExecutionInputs } from "./execution-lifetime.js";
 
-/** Captures whose disposal transfers to the single execution lifetime owner. */
+/** captures whose disposal transfers to the single execution lifetime owner */
 export interface CapturedCheckExecutionInputs {
   readonly source: FrozenSourcePresentation;
   readonly environment: CapturedEnvironmentInputs;
@@ -18,14 +18,14 @@ export interface CapturedCheckExecutionInputs {
   dispose(): Promise<void>;
 }
 
-/** Preparation refusal retaining observed trouble removing caller-owned temporary inputs. */
+/** preparation refusal retaining observed trouble removing caller-owned temporary inputs */
 export class CapturedInputPreparationError extends Error {
   constructor(cause: unknown, readonly cleanupWarning: string | undefined) {
     super(cause instanceof Error ? cause.message : "Selected inputs could not be captured.", { cause });
   }
 }
 
-/** Capture actual selected presentation and explicit bindings before invoking a consumer plan builder. */
+/** capture actual selected presentation and explicit bindings before invoking a consumer plan builder */
 export async function captureCheckExecutionInputs(input: PrepareSelectedCheckExecutionInput,
   io: CheckExecutionIO): Promise<CapturedCheckExecutionInputs> {
   const callerRoot = input.callerRoot;

@@ -1,4 +1,4 @@
-/** Placement and exact marker claims select off-branch cleanup candidates. */
+/** placement and exact marker claims select off-branch cleanup candidates */
 import { ParsedMetaRecordSchema } from "../active/meta-schema.js";
 import type { OwnerIdentity } from "../store/identity.js";
 import type { Store } from "../store/contract.js";
@@ -14,7 +14,7 @@ import { classifyUnboundMarker } from "../locus/unbound-marker.js";
 type SelectionInput = { store: Store; topology: readonly RegisteredWorktree[]; derivedRoster: readonly DerivedCheckoutRow[];
   readMarker: (path: string) => Promise<WorktreeMarkerReadResult>; identity?: string | null; excludeWorktreePath?: string };
 type Selected = { kind: "ended"; owner: OwnerIdentity } | { kind: "release"; name: string; actions?: readonly SessionAction[] } | null;
-/** Read complete authority before treating a missing claim as a marker with no record. */
+/** read complete authority before treating a missing claim as a marker with no record */
 export async function selectStoreWorktreeCleanup(input: SelectionInput): Promise<{
   ended: { checkout: RegisteredWorktree; owner: OwnerIdentity }[]; releases: StaleWorktreeReport[]; warnings: string[] }> {
   const result: { ended: { checkout: RegisteredWorktree; owner: OwnerIdentity }[]; releases: StaleWorktreeReport[]; warnings: string[] } = { ended: [], releases: [], warnings: [] };
@@ -84,7 +84,7 @@ function cleanupAuthorityRow(rows: readonly DerivedCheckoutRow[], path: string):
   }
   return row;
 }
-/** Retain only checkouts whose derived authority permits cleanup inspection. */
+/** retain only checkouts whose derived authority permits cleanup inspection */
 export function selectStoreCleanupTopology(rows: readonly DerivedCheckoutRow[], topology: readonly RegisteredWorktree[], warnings: string[]): RegisteredWorktree[] {
   return topology.filter(checkout => {
     try { cleanupAuthorityRow(rows, checkout.path); return true; }

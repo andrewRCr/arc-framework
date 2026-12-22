@@ -1,8 +1,8 @@
-/** Require certified Git coordinates before a selected source can be routed. */
+/** require certified Git coordinates before a selected source can be routed */
 import type { ResolvedCheckRequest } from "../resolve-request.js";
 import { SourceCoordinatesSchema, type SourceCoordinates } from "./contract-source.js";
 
-/** Extract portable coordinates, refusing unavailable HEAD evidence with a safe retry. */
+/** extract portable coordinates, refusing unavailable HEAD evidence with a safe retry */
 export function requireSourceCoordinates(request: ResolvedCheckRequest): SourceCoordinates {
   const head = request.source.head;
   const result = SourceCoordinatesSchema.safeParse({ tree: request.tree,

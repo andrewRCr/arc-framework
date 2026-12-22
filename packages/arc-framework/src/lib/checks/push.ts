@@ -1,17 +1,17 @@
-/** Git's push event and the equivalent native pre-commit.com environment. */
+/** Git's push event and the equivalent native pre-commit.com environment */
 import { isGitObjectId } from "../git/object-id.js";
-/** One proposed ref update; omitted coordinates are resolved from the local ref. */
+/** one proposed ref update; omitted coordinates are resolved from the local ref */
 export interface PushRefUpdate { localRef: string; localOid?: string; remoteRef?: string; remoteOid?: string }
-/** One hook event, captured before running its gate. */
+/** one hook event, captured before running its gate */
 export interface PushEvent { remote?: string; url?: string; refs: PushRefUpdate[] }
-/** One ref's reported gate disposition. */
+/** one ref's reported gate disposition */
 export interface PushRefDisposition { ref: string; outcome: "checked" | "skipped" | "not selected"; reason?: string }
 
 /**
- * Exclude state refs and ref deletions before resolving any checked content.
- * @param update - Proposed Git ref update
- * @param currentRef - Current checkout's branch ref, or null for a detached checkout
- * @returns The ref's gate disposition
+ * exclude state refs and ref deletions before resolving any checked content
+ * @param update - proposed Git ref update
+ * @param currentRef - current checkout's branch ref, or null for a detached checkout
+ * @returns the ref's gate disposition
  */
 export function classifyPushRef(update: PushRefUpdate, currentRef?: string | null): PushRefDisposition {
   if (update.localRef.startsWith("refs/arc/") || update.remoteRef?.startsWith("refs/arc/")) {
@@ -20,7 +20,7 @@ export function classifyPushRef(update: PushRefUpdate, currentRef?: string | nul
   if (update.localOid !== undefined && /^0+$/u.test(update.localOid)) {
     return { ref: update.localRef, outcome: "skipped", reason: "ref deletion" };
   }
-  // Git preserves HEAD as the source spelling in hook input even when it names the checkout branch.
+  // Git preserves HEAD as the source spelling in hook input even when it names the checkout branch
   const sourceRef = update.localRef === "HEAD" ? currentRef : update.localRef;
   if (!sourceRef?.startsWith("refs/heads/") || sourceRef !== currentRef) return { ref: update.localRef, outcome: "not selected",
     reason: "no worktree for this pushed ref in the current checkout" };
@@ -28,12 +28,12 @@ export function classifyPushRef(update: PushRefUpdate, currentRef?: string | nul
 }
 
 /**
- * Capture explicit ref input or the hook manager's equivalent environment.
- * @param stdin - Complete Git push protocol input
- * @param remote - Optional positional remote name
- * @param url - Optional positional remote URL
- * @param environment - Captured process environment
- * @returns Remote identity and proposed ref updates
+ * capture explicit ref input or the hook manager's equivalent environment
+ * @param stdin - complete Git push protocol input
+ * @param remote - optional positional remote name
+ * @param url - optional positional remote URL
+ * @param environment - captured process environment
+ * @returns remote identity and proposed ref updates
  */
 export function readPushEvent(stdin: string, remote: string | undefined, url: string | undefined, environment: NodeJS.ProcessEnv): PushEvent {
   const refs = stdin.trim().split(/\r?\n/u).filter(line => line.trim() !== "").map(parsePushRef);
