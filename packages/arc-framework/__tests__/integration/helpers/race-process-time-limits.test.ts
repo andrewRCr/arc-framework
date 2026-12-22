@@ -40,6 +40,18 @@ it.each([false, true])("keeps an early race-worker failure (output held open: %s
   expect(performance.now() - started).toBeLessThan(4_000);
 }, 10_000);
 
+it("reports a worker that failed before the barrier, not the time limit its slower peer met", async () => {
+  launch.mockImplementationOnce((_file, _args, options) => spawn(process.execPath,
+    ["-e", 'process.stderr.write("worker error"); process.exitCode = 7;'], { ...options, env: { ...process.env, FORCE_COLOR: undefined } }));
+  launch.mockImplementationOnce((_file, _args, options) => spawn(process.execPath,
+    ["-e", "setInterval(() => {}, 1000)"], { ...options, env: { ...process.env, FORCE_COLOR: undefined } }));
+  const error: unknown = await runRound([[], []], { readyTimeoutMs: 500 }).catch((reason: unknown) => reason);
+  expect(error).not.toBeInstanceOf(TestTimeLimitError);
+  expect(error).toMatchObject({ message: expect.stringContaining("true-race worker 0 exited 7 before the barrier") });
+  expect(error).toMatchObject({ message: expect.stringContaining("worker error") });
+  expect((error as Error).cause).toBeUndefined();
+}, 10_000);
+
 it("rejects when the Git daemon cannot become ready before its limit", async () => {
   launchProgram("setInterval(() => {}, 1000)");
   await expect(readOnlyGitEndpoint(".")).rejects.toThrow(TestTimeLimitError);

@@ -102,7 +102,15 @@ export async function runRound(
         child.stderr?.destroy();
       }
     }, readyTimeoutMs);
-    await waitForReady(barrierDir, workers.length, done, readyTimeoutMs, pollMs);
+    const unready = await waitForReady(barrierDir, workers.length, done, readyTimeoutMs, pollMs)
+      .then(() => undefined, (error: unknown) => error instanceof Error ? error : new Error(String(error)));
+    if (unready !== undefined) {
+      // a worker that already failed is the round's failure, not its slower peer's time limit, which it must not carry
+      const failed = await failedBeforeBarrier(results, done);
+      if (failed === undefined) throw unready;
+      throw new Error(`true-race worker ${String(failed.index)} exited ${String(failed.exitCode)} before the barrier `
+        + `while a peer never reached it (${unready.message}):\n${failed.stderr}`);
+    }
     await writeFile(join(barrierDir, "go"), "1", "utf-8");
     return await Promise.all(results);
   } finally {
@@ -116,6 +124,21 @@ export async function runRound(
     await Promise.allSettled(results);
     await rm(barrierDir, { recursive: true, force: true });
   }
+}
+
+/** the first worker that exited nonzero before the barrier, read within a bounded wait for its output to close */
+async function failedBeforeBarrier(
+  results: readonly Promise<WorkerResult>[], done: readonly boolean[],
+): Promise<(WorkerResult & { index: number }) | undefined> {
+  for (const [index, result] of results.entries()) {
+    if (!done[index]) continue;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settled = await Promise.race([result.catch(() => undefined),
+      new Promise<undefined>(resolveWait => { timer = setTimeout(() => { resolveWait(undefined); }, 2_000); })]);
+    clearTimeout(timer);
+    if (settled !== undefined && settled.exitCode !== 0) return { ...settled, index };
+  }
+  return undefined;
 }
 
 /**
