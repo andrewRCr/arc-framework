@@ -229,3 +229,19 @@
   `errand-autonomous-advance` holds the Errand instance of the ladder. Pick a first class narrow enough to land before
   the first public release.
 - _Captured during:_ the review of the release plan's scope, 2026-12-21.
+
+### `[ ]` **Say that a task closes when its commit lands, and that approval is recorded on the span**
+
+- _Shapes:_ `§ Commits and pushes inside a span, and what the grant and autonomy log record`
+- _Created:_ `2026-12-22`
+- _Id:_ `b9cdee9a`
+
+- _Observation:_ the draft has the agent commit each task as it completes from `phase` up, but never says what closes a
+  task there. If tasks stayed open until the span's approval, a wide level would show a whole plan unfinished until its
+  end, and a resumed session would be sent back to the span's first task. Today a closed task has always been through an
+  approval, so closing at the commit removes the only sign that work is unreviewed.
+- _Approach:_ state that the commit closes the task at every level: closed means built, committed and passing its checks,
+  and approval belongs to the span. Give the unreviewed range a record of its own, on the grant or in the autonomy log,
+  that status and a resumed session can show. The smaller fix for today's deferred ranges (`a035ee87`) settles the same
+  rule and keeps an "awaiting review" line in the unit's notes until this lands; this work replaces that line.
+- _Captured during:_ `shared-inbox-model` draft design, while settling `a035ee87`.
