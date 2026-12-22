@@ -335,6 +335,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   each report row's `duration`, `location` and `meta`, which `portability-verdict`'s report parser drops. These are at
   that change's head `65aafc463d`, unmerged; 2.1's effective-limit arithmetic is shared too.
 
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 4.3's audit, 2026-12-21
+
     - `[ ]` **4.3.a Read nights, named runs and their reports**
         - Build `test-first` (one behavior at a time):
             - § 6 "Nights" and "The window", the window's count given by the caller until the nights-read setting
@@ -342,11 +344,22 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
             - every run read, named runs included, only once completed and only at attempt 1
             - every report § 6 "Samples" names, Linux's and the timing jobs' included
             - every run ID and attempt read returned with its platform, for the derivation record
+            - report artifacts matched by a name check of the script's own, for all three platforms and the timing
+              jobs; `reportArtifact` (`src/lib/portability-verdict/reports.ts`) keeps accepting only Windows and macOS,
+              since `portability-check`'s shard reading relies on it
+            - a run's artifacts listed from every attempt, attempt 1's kept by name; an expired report refused with its
+              remedy
+            - the report chosen by its file name from an artifact that also holds the shard record
 
     - `[ ]` **4.3.b Turn report rows into samples**
         - Build `test-first` (one behavior at a time):
             - § 6 "Samples"
             - § 6 "Grouping"
+            - each platform's report path (`D:/a/…` or `D:\a\…`, `/Users/runner/…`, `/home/runner/…`) read as the
+              package-relative file
+            - a row without `location`, and a failed row whose `meta` holds no limit
+            - the timing jobs' `full-portability-timing-report.json`, and a file that did not load, which gives no
+              samples
 
     - `[ ]` **4.3.c Classify timeouts from the shard record**
         - Build `test-first` (one behavior at a time):
