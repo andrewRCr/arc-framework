@@ -243,3 +243,17 @@
   buckets. The mid-January start is unchanged.
 - _Captured during:_ `project-manager.ARC`, relaying `project-manager.HL`'s portfolio read, 2026-12-15.
 
+### `[ ]` **Say that ARC sets `core.longpaths` in a repository's Git config on Windows**
+
+- _Shapes:_ `Items to Sweep`
+- _Created:_ `2026-12-21`
+- _Id:_ `d244f21f`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ on Windows, before ARC creates, removes or moves a worktree, it sets `core.longpaths=true` in the
+  repository's own Git config when no config scope sets it. A value already set stays, and with `false` a worktree
+  change past 260 characters fails with a message naming the key. Nothing a Windows user reads says ARC writes it.
+
+- _Approach:_ one sentence where the docs describe Windows support or what ARC writes to a repository's Git config.
+
+- _Captured during:_ Errand `windows-path-limit`, its author check (Owner, 4:06 pm CT 2026-12-16).
