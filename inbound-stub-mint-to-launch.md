@@ -136,3 +136,45 @@
 - _Observation:_ An older build fails closed on a claim it cannot parse when it lists claims (`acquireStoreClaims`, the locus checks), but the exact lookup does not: `storedClaimId` in `lib/store/ref/lookup-claims.ts` parses the claim without a format check and returns no ID when it cannot, so the claim looks like no match. Once `claims/groom` gains a purpose an older build's parser rejects, one person's older checkout can read its newer claim as not its own. `frontline-lane-removal`'s draft states this as a limit and names this unit, the first to add to a claims kind, to decide it: for example, keep the addition readable by the older parser, or have the lookup refuse on a claim it cannot parse before the addition lands. It goes beyond the rollout step in `7c52831e`, which tells live checkouts to merge `main`.
 - _Captured during:_ `frontline-lane-removal`'s third design review (finding F14; action approved by the Owner, 2026-12-10, 8:13 am CT).
 
+### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
+
+- _Shapes:_ `D4. Consume DTI's closed decomposition publication`
+- _Created:_ `2026-12-21`
+- _Id:_ `0fb9ee23`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Hold rationale:_ owner adoption at housekeep drain — `stub-mint-to-launch` is in flight; its owning session must
+  integrate this concern against the live design.
+
+- _Observation:_ `decompose-transition-record` retires `arc decompose <origin> --handoff` and the
+  `LandedDecompositionHandoff` payload, but `draft-stub-mint-to-launch.md` still requires that command and its
+  selected-readiness/blocker vocabulary. Implementing the draft unchanged would target a deleted contract.
+
+- _Approach:_ Re-plan the decomposition-entry arm around ordinary `arc status` lifecycle and ready/blocked facts,
+  preserving the existing asynchronous PR, base-sync, and idempotent re-entry requirements without recreating a
+  parallel readiness or launch-advice vocabulary.
+
+- _Files:_ `.arc/backlog/planned/stub-mint-to-launch/draft-stub-mint-to-launch.md` and its eventual task/spec
+  artifacts.
+
+- _Scope:_ Required compatibility follow-through from the handoff removal, routed rather than edited here because
+  `stub-mint-to-launch` is concurrently owned in its planning worktree. Settle before that WU reaches
+  implementation.
+
+- _Captured during:_ `decompose-transition-record` local standard review, 2026-08-09.
+
+- _Live failure (2026-09-08):_ `arc start local-ci-capacity-qualification` refused a planned Light stub at
+  `meta-local-ci-capacity-qualification.md#Design` with `planning-tuple: design-mismatch`. The meta carried
+  `Design: [none]`, which is also the value `arc stub` deliberately emits, so the producer-supported tuple is not
+  consumable by graduation. The same stub carried a `notes-*` companion; after the design mismatch, the current
+  exact-family validator would reject that companion even though `init-work-unit` promises to relocate notes and
+  other companions.
+
+- _Guard:_ add producer-to-consumer coverage that feeds every supported `arc stub` planning tuple through the
+  shared `arc start` graduation core, including absent design and companion-bearing variants. Preserve D7's
+  derivation of `draft-design` from absent design and make the accepted artifact family match the lifecycle
+  relocation contract rather than maintaining two independent shape lists.
+
+- _Resolved facet (2026-10-03):_ `84841770a` admits the producer-supported meta-only planned tuple and notes
+  companions; the current producer/graduation tests pass. The decomposition-entry re-plan remains for
+  owner adoption, so this broader capture stays held. The separate re-verification capture is dismissed.
