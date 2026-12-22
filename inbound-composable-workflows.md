@@ -331,13 +331,12 @@
 - _Captured during:_ `schema-introspection-layer` draft close, 2026-10-07.
 
 ### `[ ]` **Co-design D3's `render` and `offer` step arguments with `cli-output-contract`'s result types**
-- _Shapes:_ `D3, the session-agenda compiler — § Open questions, "Agenda schema residuals": the remaining per-step`
+
+- _Shapes:_ `` D3, the session-agenda compiler — § Open questions, "Agenda schema residuals": the remaining per-step argument schemas (`render` / `note` surfaces, `offer`). ``
 - _Created:_ `2026-10-24`
 - _Id:_ `85c63a55`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-24).
-
-  argument schemas (`render` / `note` surfaces, `offer`).
 
 - _Observation:_ `cli-output-contract` (draft at `maturing`, commit `87ed54c11`) settled that every command's
   machine-mode result carries an Owner-facing part: a precomposed `report` and an optional `offer` — text plus a choice
@@ -484,13 +483,12 @@
 - _Captured during:_ `review-coverage-cadence` draft-design, 2026-10-16.
 
 ### `[ ]` **Record in `composable-workflows`' draft that the agenda compiler's session-init application moved to `session-init-agenda`**
-- _Shapes:_ `` D3 (its first consumer, the `session-init` Step 3 rewire), § Worked example, § Scope Estimate, and ``
+
+- _Shapes:_ `` D3 (its first consumer, the `session-init` Step 3 rewire), § Worked example, § Scope Estimate, and `cohort-instruction-discipline.md` § Sequencing. ``
 - _Created:_ `2026-10-31`
 - _Id:_ `3ec9763c`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-31).
-
-  `cohort-instruction-discipline.md` § Sequencing.
 
 - _Observation:_ the Owner moved the session-init overhaul into Gate B (`RELEASE-GATES.md`, 2026-10-30) and carved it
   as its own work unit, `session-init-agenda`, started 2026-10-31 with `arc start --new` and now in draft-design. It
