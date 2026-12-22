@@ -312,6 +312,11 @@ must survive, the effect measured above (§ Measurement-task audits) adds about 
 flagged as a suspected hang is 4.3.c's question, after 4.2: 108 to 142 Windows cut cases a night follow another cut in
 their file.
 
+**For 4.2's merge** (`project-manager.ARC`, 2026-12-22): besides the known-failures files, expect conflicts in
+`store-ref-projection-timing` (changed on `main` by #1583), `rename-store-command` and `store-ref-errand-uid-cli`. The
+known-failures change lands after a third review pass, 12-23 at the earliest, so the lifted run's dispatch (4.5.a)
+moves to the first evening after 4.4; 12-24 suits, with the Owner away from about 3 to 8 pm CT.
+
 ## Task-list review, loop 1
 
 - **Pass 1 of 2** (2026-12-17; `Class` `Heavy`): one fresh headless Codex pass (gpt-6.3-astra, xhigh) through the
