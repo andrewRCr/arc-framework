@@ -284,7 +284,8 @@ arc decompose <origin> --discard [--apply <authority>]
 arc abandon <slug> --yes
 
 # Archive a shipped design unit's records to their dated completed/ placement (archive-design-unit.md)
-arc archive [slug|uid] [--pr-url <url>] [--completed <date>]
+# --yes archives one whose record shows no merge
+arc archive [slug|uid] [--pr-url <url>] [--completed <date>] [--yes]
 # Post-merge cleanup — reap branch, remove worktree, prune refs — no ceremony (invoked from integrate-design-unit.md Step 11)
 arc teardown <name> [--husk <absolute-path>]
 

@@ -8,6 +8,7 @@ import { ActivateCommandInputSchema } from "../../src/handlers/lifecycle.js";
 import { runActivate, type ActivateContext } from "../../src/lib/work-unit/verbs/activate-deactivate.js";
 import { buildStoreCurrentWuReconcile } from "../../src/lib/work-unit/store-current-wu-reconcile.js";
 import type { GitExec } from "../../src/lib/git/exec.js";
+import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { writeMetaDependsOn } from "../../src/lib/store/kinds/meta/writers.js";
 import { parseMetaRecord, setMetaBulletFields } from "../../src/lib/active/meta-reader.js";
@@ -92,7 +93,8 @@ it("uses the checked-out activation branch for the push when its name differs fr
 
 it("reports a discharged dependency's stale blocker while completing the activation", async () => {
   const h = await freshActivation();
-  await h.seedMeta("released", { state: "Integrating", currentWorkflow: "integrate-work-unit" });
+  await h.seedMeta("released", { state: "Shipped", currentWorkflow: null },
+    { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
   const blockers = "`released` must land before implementation.";
   const content = setMetaBulletFields(writeMetaDependsOn(h.meta.content, ["released"]), { Blockers: blockers });
   lifecycleSuccess(await h.store.write({ ...recordPut(h.meta, { content }),

@@ -1,5 +1,7 @@
 /** Shared planner composition for Errand terminal merge evidence. */
 
+import { resolve } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { composeErrandFinalPlan, createErrandMergeDependencies, selectCurrentErrandMergeIdentity } from
@@ -273,7 +275,7 @@ describe("Errand merge dependencies over the native store", () => {
     const { store } = createReviewHarness();
     const target = { repository: "owner/repo", pullRequest: 42, baseRef: "main", headRef: "chore/repair", headSha: "c".repeat(40) };
     const calls: string[][] = [];
-    const dependencies = createErrandMergeDependencies({ cwd: "/unavailable", exec: scriptGitExec([]).exec,
+    const dependencies = createErrandMergeDependencies({ cwd: resolve("/unavailable"), exec: scriptGitExec([]).exec,
       identity: "test-user", slug: "example-errand", store,
       hostedRunner: { run: async args => { calls.push([...args]); throw new Error("host unavailable"); } },
       changeRequestPort: { resolveRepository: async () => target.repository,

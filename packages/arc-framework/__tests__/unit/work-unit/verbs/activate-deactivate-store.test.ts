@@ -170,6 +170,8 @@ describe("store activation", () => {
     const h = await harness({ branch: "plan/demo", commits: [local, remote], remoteHead: remote,
       link: { repository: "repo", ref: "plan/demo", linkedAs: "created", excluded: [] } });
     expect(await runActivate(h.ctx, params)).toMatchObject({ status: "activated", remoteDelete: {
+      text: "Once feat/demo is pushed, the Owner decides whether to delete the old origin branch: "
+        + `git push --force-with-lease=refs/heads/plan/demo:${remote} origin --delete plan/demo`,
       argv: ["git", "push", `--force-with-lease=refs/heads/plan/demo:${remote}`, "origin", "--delete", "plan/demo"],
     } });
   });
@@ -228,7 +230,8 @@ it("refuses activation on a branch linked by its completed namesake", async () =
 
 it("activation reconciles the live namesake's records through the real store ceremony", async () => {
   const h = await harness({ branch: "main", archived: true });
-  await h.seedMeta("done", { state: "Integrating", currentWorkflow: "integrate-work-unit" });
+  await h.seedMeta("done", { state: "Shipped", currentWorkflow: null },
+    { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
   const blockers = "`done` must land first (`Depends On`).";
   const content = setMetaBulletFields(writeMetaDependsOn(h.meta.content, ["done"]), { Blockers: blockers });
   lifecycleSuccess(await h.store.write({ ...recordPut(h.meta, { content }), provenance: { verb: "edit", lifecycleAction: "edit" } }));

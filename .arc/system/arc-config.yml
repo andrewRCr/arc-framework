@@ -295,9 +295,8 @@ sync.auto_pull: false
 # --- Archival ---
 
 # Design-unit archival cadence.
-#   with-integration - Archive as part of integration, before the merge: a store
-#                      write where operational state is kept off the branch,
-#                      otherwise a separate commit in the integration PR. (default)
+#   with-integration - Archive as part of integration, once the merge is
+#                      confirmed. (default)
 #   manual           - Defer archival until explicitly invoked after the merge.
 archive.cadence: with-integration
 

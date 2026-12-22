@@ -69,7 +69,7 @@ async function resolveLive(ctx: ResolutionContext, primary: StoreRecord, resolve
   if (sameOwner(owner, ctx.dependent)) return { status: "ok", result: null };
   const fields = readLifecycleMetaFields(primary);
   if (fields.status === "refused") return { status: "refused", refusal: fields.refusal };
-  const complete = primary.placement?.kind === "completed" || fields.result.state === "Integrating";
+  const complete = primary.placement?.kind === "completed";
   if (!complete && owner.name !== resolvedName) {
     const current = await ctx.store.lookup({ kind: "slug", slug: owner.name });
     if (current.status === "refused") return current.refusal.code === "not-found" || current.refusal.code === "ambiguous-match"

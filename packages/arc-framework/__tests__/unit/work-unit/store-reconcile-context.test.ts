@@ -6,7 +6,7 @@ import { createLifecycleHarness, lifecycleSuccess } from "../../helpers/store/li
 import { recordReferences, OwnerIdentitySchema } from "../../../src/lib/store/identity.js";
 import { recordPut, batchLifecycleWrites } from "../../../src/lib/store/lifecycle-write.js";
 import { writeMetaTitle, writeMetaDesign, writeMetaDependsOn, writeMetaPause } from "../../../src/lib/store/kinds/meta/writers.js";
-import { SlugSchema } from "../../../src/lib/kernel/index.js";
+import { ArchiveQuarterSchema, SlugSchema } from "../../../src/lib/kernel/index.js";
 import { writeLineageRecord } from "../../../src/lib/store/kinds/lineage/writer.js";
 import { runStoreRename } from "../../../src/lib/work-unit/verbs/rename-store.js";
 import { buildStoreCurrentWuReconcile } from "../../../src/lib/work-unit/store-current-wu-reconcile.js";
@@ -81,7 +81,8 @@ describe("store reconcile context", () => {
   });
   it.each([false, true])("reconciles a renamed subject through its former slug, stalePath=%s", async (stalePath) => {
     const h = createLifecycleHarness();
-    await h.seedMeta("done", { state: "Integrating", currentWorkflow: "integrate-work-unit" });
+    await h.seedMeta("done", { state: "Shipped", currentWorkflow: null },
+      { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
     const prior = await h.seedMeta("former", { dependsOn: ["done"] });
     lifecycleSuccess(await h.store.write({ ...recordPut(prior, { content: writeMetaTitle(prior.content, SlugSchema.parse("current")) }),
       reference: { ...prior.reference, owner: OwnerIdentitySchema.parse({ ...prior.reference.owner, name: "current" }) },
@@ -135,17 +136,18 @@ describe("store reconcile context", () => {
     expect(await acquired.context.queryDisposition?.({ origin: "abandoned", dependentSlug: "example" })).toEqual({ status: "unique", disposition: { kind: "abandoned" } });
     expect(await acquired.context.queryDisposition?.({ origin: "cut", dependentSlug: "example" })).toEqual({ status: "unique", disposition: { kind: "replace", replacementTargets: ["member"], references: [{ name: "member" }] } });
   });
-  it("discharges an integrating prerequisite while retaining live dependencies and acquiring prose", async () => {
+  it("discharges a shipped prerequisite while retaining an integrating one and acquiring prose", async () => {
     const h = createLifecycleHarness();
-    await h.seedMeta("done", { state: "Integrating", currentWorkflow: "integrate-work-unit" });
-    await h.seedMeta("live");
-    const meta = await h.seedMeta("example", { dependsOn: ["done", "live"] });
+    await h.seedMeta("done", { state: "Shipped", currentWorkflow: null },
+      { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
+    await h.seedMeta("integrating", { state: "Integrating", currentWorkflow: "integrate-work-unit" });
+    const meta = await h.seedMeta("example", { dependsOn: ["done", "integrating"] });
     const notes = await h.seed(recordReferences["work-item/notes"](meta.reference.owner), "# Notes\n\nContext.\n");
     const prepared = lifecycleSuccess(await createStoreReconcilePrepareContext("/project", h.store, "example"));
     expect(prepared.records.map((record) => record.reference)).toContainEqual(notes.reference);
     const result = await prepareCurrentWuReconcile(prepared.context, { slug: "example", metaPath: await workUnitMetaPath("/project", meta) });
     expect(result.status).toBe("pending");
-    expect(result.prepared.plan.dependency.after).toEqual(["live"]);
+    expect(result.prepared.plan.dependency.after).toEqual(["integrating"]);
     expect(result.prepared.plan.dependency.discharged).toEqual(["done"]);
   });
 });

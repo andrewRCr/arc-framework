@@ -92,6 +92,8 @@ export interface ArchiveParams {
   completed?: string;
   /** Ephemeral next-step suggestion to surface (advisory; never persisted). */
   suggestion?: string;
+  /** reject a work unit in progress whose stored record shows no merge, instead of shipping it */
+  confirmLanding?: boolean;
 }
 
 /** The outcome of an `archive` attempt — a rejection, or the completed sweep. */

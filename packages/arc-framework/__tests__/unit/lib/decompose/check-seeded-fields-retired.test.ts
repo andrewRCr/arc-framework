@@ -24,7 +24,7 @@ async function check(ctx: DecomposeContext) {
   return checkDecomposeSeededFields(ctx, acquired.result);
 }
 
-it.each(["abandoned", "shipped", "Integrating"] as const)("accepts a reconciled removal of a seeded provider now %s", async outcome => {
+it.each(["abandoned", "shipped", "Integrating"] as const)("accepts a seeded provider's removal once it is retired or shipped: %s", async outcome => {
   const h = await createDecomposeTerminalFixture({ provider: true });
   const provider = lifecycleSuccess(await readWorkUnit(h.store, "provider"));
   if (outcome === "abandoned") await h.seedRetiredWorkUnit(provider);
@@ -40,9 +40,11 @@ it.each(["abandoned", "shipped", "Integrating"] as const)("accepts a reconciled 
   await h.handEdit(member, writeMetaDependsOn(member.content, []));
   const before = lifecycleSuccess(await h.store.version());
   const result = await check(h.ctx);
-  expect(result.status).toBe("ok");
-  if (result.status === "refused") throw new Error(JSON.stringify(result));
-  expect(result.result.observations.map(record => record.reference.owner.name)).toContain("provider");
+  if (outcome === "Integrating") expect(result).toMatchObject({ status: "refused", reason: "seed-divergence", locus: "member-b.Depends On" });
+  else {
+    if (result.status === "refused") throw new Error(JSON.stringify(result));
+    expect(result.result.observations.map(record => record.reference.owner.name)).toContain("provider");
+  }
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
 });
 

@@ -1,0 +1,77 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { performance } from "node:perf_hooks";
+import { execa } from "execa";
+import { median } from "../../../../src/lib/test-cost/normalize.js";
+
+export interface RunnerWorkSample {
+  readonly gitMs: number;
+  readonly nodeMs: number;
+}
+
+const refCount = 256;
+const input = Array.from({ length: refCount }, (_, index) => {
+  const name = String(index).padStart(4, "0");
+  const content = `Record ${name}\n${"A fixed fixture payload.\n".repeat(12)}`;
+  return `commit refs/heads/sample-${name}\ncommitter Timing Fixture <timing@example.test> 1767225600 +0000\n` +
+    `data 6\nsample\nM 100644 inline record.txt\ndata ${Buffer.byteLength(content)}\n${content}\n\n`;
+}).join("") + "done\n";
+
+const nodeWork = `
+const records = Array.from({ length: 4096 }, (_, id) => ({ id, name: "record-" + id, active: id % 3 === 0 }));
+const encoded = JSON.stringify(records);
+let count = 0;
+for (let i = 0; i < 24; i++) {
+  const parsed = JSON.parse(encoded);
+  const active = parsed.filter(record => record.active);
+  active.sort((a, b) => a.name < b.name ? -1 : Number(a.name > b.name));
+  count += active.length;
+}
+process.stdout.write(String(count));
+`;
+
+async function measureGit(root: string): Promise<number> {
+  const git = (args: string[], stdin?: string) => execa("git", ["--git-dir=.", ...args], {
+    cwd: root, ...(stdin === undefined ? { stdin: "ignore" as const } : { input: stdin }), timeout: 30_000,
+  });
+  const start = performance.now();
+  await git(["init", "--bare", "--object-format=sha1", "--ref-format=files", "--template="]);
+  await git(["fast-import", "--quiet"], input);
+  const { stdout } = await git(["for-each-ref", "--format=%(refname)", "refs/heads/sample-*"]);
+  const elapsed = performance.now() - start;
+  if (stdout.split("\n").length !== refCount) throw new Error("Runner measurement imported the wrong number of refs");
+  return elapsed;
+}
+
+async function measureNode(root: string): Promise<number> {
+  const start = performance.now();
+  const { stdout } = await execa(process.execPath, ["--eval", nodeWork], {
+    cwd: root, stdin: "ignore", env: { NODE_OPTIONS: undefined }, timeout: 30_000,
+  });
+  const elapsed = performance.now() - start;
+  if (stdout !== String(1366 * 24)) throw new Error("Runner measurement parsed the wrong number of records");
+  return elapsed;
+}
+
+/** Run fixed Git and Node work in fresh scratch repositories without loading ARC. */
+export async function measureProjectionRunner(): Promise<readonly RunnerWorkSample[]> {
+  const samples: RunnerWorkSample[] = [];
+  for (let index = 0; index < 3; index++) {
+    const root = await mkdtemp(join(tmpdir(), "arc-runner-speed-"));
+    try {
+      samples.push({ gitMs: await measureGit(root), nodeMs: await measureNode(root) });
+    } finally {
+      await rm(root, { recursive: true, force: true, maxRetries: 3 });
+    }
+  }
+  return samples;
+}
+
+/** Summarize the complete measurement and retain both sets of samples. */
+export function summarizeRunnerWork(before: readonly RunnerWorkSample[] | undefined,
+  after: readonly RunnerWorkSample[] | undefined) {
+  if (before === undefined || after === undefined) return undefined;
+  const totals = [...before, ...after].map(sample => sample.gitMs + sample.nodeMs);
+  return { before, after, medianMs: median(totals, "runner workload") };
+}

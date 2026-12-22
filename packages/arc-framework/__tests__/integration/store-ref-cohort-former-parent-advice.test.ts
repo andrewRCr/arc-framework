@@ -41,7 +41,7 @@ describe.each(["close", "remove", "archive"] as const)("%s advice over a former 
     const subjectRef = f.reference("work-item/meta", "subject");
     if (operation === "archive") await seed(f, subjectRef, makeMetaFixture(subjectRef.owner.name, { cohort: "renamed" }));
     const before = success(await f.store.version());
-    const args = operation === "archive" ? ["archive", subjectRef.owner.name]
+    const args = operation === "archive" ? ["archive", subjectRef.owner.name, "--yes"]
       : ["cohort", operation, "renamed", "--yes", "--json"];
     const result = await repairCli(cli, args, options);
     expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(operation === "archive" ? 0 : 1);

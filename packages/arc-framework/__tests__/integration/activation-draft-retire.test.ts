@@ -5,8 +5,9 @@ import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { runActivate, type ActivateContext } from "../../src/lib/work-unit/verbs/activate-deactivate.js";
 import { runRepointDesign } from "../../src/lib/work-unit/verbs/repoint-design.js";
 import { buildStoreCurrentWuReconcile } from "../../src/lib/work-unit/store-current-wu-reconcile.js";
-import { createDefaultRefStorePorts, createRefStore, OwnerIdentitySchema, recordReferences, type Store } from "../../src/lib/store/index.js";
-import { SlugSchema } from "../../src/lib/kernel/index.js";
+import { createDefaultRefStorePorts, createRefStore, OwnerIdentitySchema, recordReferences, type Store,
+  type WritePlacement } from "../../src/lib/store/index.js";
+import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
 import { renderMetaFile } from "../../src/lib/store/kinds/meta/writers.js";
 
 let root: string | undefined;
@@ -29,14 +30,16 @@ async function planningUnit(options: { design: string[]; currentWorkflow: string
   await exec("git", ["commit", "--allow-empty", "-m", "base"]);
   const reopen = () => openPersistedStore(checkoutRoot);
   const store = reopen();
-  const seedMeta = async (slug: string, fields: Parameters<typeof renderMetaFile>[1]) => {
+  const seedMeta = async (slug: string, fields: Parameters<typeof renderMetaFile>[1],
+    placement: WritePlacement = { kind: "active" }) => {
     const reference = recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name: slug }));
-    const written = lifecycleSuccess(await store.write({ action: "put", reference, expected: null, placement: { kind: "active" },
+    const written = lifecycleSuccess(await store.write({ action: "put", reference, expected: null, placement,
       content: renderMetaFile(slug, { owner: identity, workClass: "Light", ...fields }),
       provenance: { verb: "fixture", lifecycleAction: "seed" } }));
     return written.reference;
   };
-  if (options.withDependency) await seedMeta("done", { state: "Integrating", currentWorkflow: "integrate-work-unit" });
+  if (options.withDependency) await seedMeta("done", { state: "Shipped", currentWorkflow: null },
+    { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
   const meta = await seedMeta("example", { state: "Planning", currentWorkflow: options.currentWorkflow, design: options.design,
     dependsOn: options.withDependency ? ["done"] : [] });
   const draft = recordReferences["work-item/draft"](meta.owner);

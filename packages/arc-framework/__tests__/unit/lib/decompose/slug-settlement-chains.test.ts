@@ -85,7 +85,7 @@ it.each(["cycle", "self", "unmapped"] as const)("leaves a %s replacement unresol
   expect(await h.planSettlement()).toMatchObject({ status: "ok", result: { settlements: [] } });
 });
 
-it("discharges an Integrating replacement and matches a renamed dependent by generation", async () => {
+it("keeps an Integrating replacement as the edge and matches a renamed dependent by generation", async () => {
   const h = await scenario();
   const closing = await h.seedMeta("closing", { state: "Integrating", currentWorkflow: "integrate-work-unit" });
   await h.retire(h.prior, [closing]);
@@ -95,7 +95,7 @@ it("discharges an Integrating replacement and matches a renamed dependent by gen
     { operand: "consumer", targetSlug: "renamed-consumer" })).toMatchObject({ status: "renamed" });
   expect(await h.planSettlement()).toMatchObject({ status: "ok", result: { settlements: [{ primary: {
     reference: { owner: { name: "renamed-consumer", uid: identity(h.dependent).uid } },
-  }, disposition: { kind: "drop" } }] } });
+  }, disposition: { kind: "replace", replacementTargets: ["closing"] } }] } });
 });
 
 it("matches a legacy dependent name through its unique current alias", async () => {

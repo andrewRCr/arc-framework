@@ -20,13 +20,13 @@ function create(): Mutation {
     expected: null, content: renderMetaFile("reused", { owner: "test-user", state: "Planning", currentWorkflow: null, workClass: "Light" }),
     placement: { kind: "backlog", commitment: "planned" } };
 }
-async function fixture(kind: "shipped" | "abandoned" | "decomposed" | "unmapped" = "shipped") {
+async function fixture(kind: "shipped" | "abandoned" | "decomposed" | "integrating" | "unmapped" = "shipped") {
   const h = createDecomposeHarness();
   const prior = kind === "shipped" ? await h.seedCompletedWorkUnit("reused") : await h.seedStub("reused");
   await h.seedStub("before"); await h.seedStub("after");
   const dependent = await h.seedMeta("consumer", { state: "Planning", currentWorkflow: null, dependsOn: ["before", "reused", "after"] },
     { kind: "backlog", commitment: "planned" });
-  const leaf = await h.seedStub("leaf");
+  const leaf = kind === "integrating" ? await h.seedMeta("leaf", { state: "Integrating", currentWorkflow: "integrate-work-unit" }) : await h.seedStub("leaf");
   if (kind !== "shipped") await h.seedRetiredWorkUnit(prior, kind === "abandoned" ? { kind: "abandon", successors: [] }
     : { kind: "decompose", successors: [identity(leaf)], incoming: kind === "unmapped" ? [] : [{ dependent: identity(dependent),
       disposition: { kind: "replace", replacementTargets: [identity(leaf)] } }] });
@@ -36,11 +36,11 @@ async function fixture(kind: "shipped" | "abandoned" | "decomposed" | "unmapped"
     { verb: "stub", lifecycleAction: "stub" }, p.observations); };
   return { ...h, prior, dependent, leaf, creation, plan, apply };
 }
-it.each(["shipped", "abandoned", "decomposed"] as const)("settles a %s provider's edge with its create", async kind => {
+it.each(["shipped", "abandoned", "decomposed", "integrating"] as const)("settles a %s provider's edge with its create", async kind => {
   const h = await fixture(kind);
   lifecycleSuccess(await h.apply());
   expect(lifecycleSuccess(await h.store.read({ reference: h.dependent.reference })).fields).toMatchObject({
-    dependsOn: kind === "decomposed" ? ["before", "leaf", "after"] : ["before", "after"] });
+    dependsOn: kind === "decomposed" || kind === "integrating" ? ["before", "leaf", "after"] : ["before", "after"] });
   expect(lifecycleSuccess(await h.store.lookup({ kind: "slug", slug: SlugSchema.parse("reused") })).reference.owner)
     .not.toEqual(h.prior.reference.owner);
 });
