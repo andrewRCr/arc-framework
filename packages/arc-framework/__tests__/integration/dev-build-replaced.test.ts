@@ -19,7 +19,10 @@ let root: string;
 let packageRoot: string;
 let running: ReturnType<typeof start> | undefined;
 
-/** a CLI that marks each start in its gate directory, waits there to be released, then admits itself and prints a label */
+/**
+ * a CLI that marks each start in its gate directory, waits there to be released, then admits itself and prints a label.
+ * a start left unreleased ends itself, since a re-run on Windows outlives the process the case can stop.
+ */
 function runtime(label: string): string {
   return `
 import { existsSync, readdirSync, writeFileSync } from "node:fs";
@@ -29,7 +32,11 @@ import { createDevBuildGuardDeps, rerunDevCommand, runDevBuildGuard } from "./li
 const gate = process.argv[2];
 const start = readdirSync(gate).filter((file) => file.startsWith("loaded-")).length + 1;
 writeFileSync(join(gate, \`loaded-\${start}\`), "");
-while (!existsSync(join(gate, \`release-\${start}\`))) await new Promise((settle) => setTimeout(settle, 20));
+const deadline = Date.now() + 45_000;
+while (!existsSync(join(gate, \`release-\${start}\`))) {
+  if (Date.now() > deadline) throw new Error(\`start \${start} was never released\`);
+  await new Promise((settle) => setTimeout(settle, 20));
+}
 const admission = await runDevBuildGuard({ commandPath: "arc marker" },
   createDevBuildGuardDeps(fileURLToPath(import.meta.url)));
 if (admission.kind === "rerun") await rerunDevCommand();
@@ -57,7 +64,9 @@ async function start() {
     child,
     loaded: async (count: number) => {
       while (!existsSync(join(gate, `loaded-${count}`))) {
-        if (child.exitCode !== null) throw new Error(`The CLI ended before start ${count}: ${stderr}`);
+        if (child.exitCode !== null || child.signalCode !== null) {
+          throw new Error(`The CLI ended before start ${count}: ${stderr}`);
+        }
         await delay(20);
       }
     },
