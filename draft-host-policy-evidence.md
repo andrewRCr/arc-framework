@@ -6,15 +6,15 @@
 
 ## Planning Continuity
 
-- **Readiness:** maturing. Every direction is settled but one, which waits on right-sizing.
+- **Readiness:** every design decision is settled; the author's readiness check is running.
 - **Resolved:** the unit stays whole and builds after `review-orchestration-right-sizing` lands in the merge commands. A
   merge approval carries through clean base merges by default, on hosts that require a current base too, for at most
-  three rounds. One host read serves each observation. An unexplained `BLOCKED` stops before the ask. The reconcile gate
-  on base history goes, ahead of this unit, as its own Errand.
-- **Open:** two items. Whether ARC holds the ask while the host waits for a required review (leaning: hold; see § What
-  the native merge state decides). And a pull request whose checks will never run, which is proposed as right-sizing's
-  (its amendment row A9), pending approval there; if it is declined, the case is this unit's to settle.
-- **Next:** the inbound dispositions and the readiness check.
+  three rounds. One host read serves each observation. An unexplained `BLOCKED` stops before the ask, and so does a
+  required review the host is still waiting for, unless the approver says to ask anyway. The reconcile gate on base
+  history goes, ahead of this unit, as its own Errand. Right-sizing takes the pull request whose checks will never run
+  (its amendment A9).
+- **Open:** none.
+- **Next:** the readiness check, the offer of an independent review, and approval of the draft.
 - **Evidence:** `notes-host-policy-evidence.md` holds the probes and the source readings behind this draft.
 
 ## Problem / Motivation
@@ -42,7 +42,7 @@ Read at `main` `a072d7b51f` and at right-sizing's branch `34976d2f24`.
 | The merge method ignores branch rules                              | open: `createGhMergeMethodPolicyPort` reads three repository flags                                       | unchanged                                                                 | all of it                                             |
 | A change to an unused method voids the approval                    | open: `resolveMergeMethod` fingerprints every allowed method                                             | unchanged                                                                 | all of it                                             |
 | Unreported required checks read as none required                   | fixed (`4c62517d83`): `mergeConfiguredChecks` adds each configured context as pending                    | adds the pull request's own Actions runs                                  | the rules that hold a merge on another kind of result |
-| No required check and no run of its own                            | proceeds as `not-required`                                                                               | never clears: refused at the checkpoint, `awaiting-checks` at both merges | nothing, if right-sizing takes it as proposed         |
+| No required check and no run of its own                            | proceeds as `not-required`                                                                               | never clears: refused at the checkpoint, `awaiting-checks` at both merges | nothing: right-sizing takes it (A9)                   |
 | Same-named checks from two providers                               | open: `rulesetRequiredContexts` drops `integration_id`                                                   | unchanged                                                                 | matching the required provider                        |
 | Attempts of one check                                              | a replaced failing run reads pending (`supersededRunIds`)                                                | binds each Actions check to its workflow's latest run and attempt         | providers other than Actions                          |
 | Reconcile ignores the native merge state                           | open, though `createGhChangeRequestMergeObservationPort` now reads strict currency and stale test merges | unchanged                                                                 | the native state as backstop                          |
@@ -62,9 +62,10 @@ with their parameters, the merge methods the repository allows, and each check w
 required. One query costs one rate-limit point, needs no administrator access, and describes one moment, so the facts
 cannot disagree with each other about the head.
 
-- It replaces the reads in `createGhMergeMethodPolicyPort`, `readGhRequiredStatusPolicy` and
-  `createGhChangeRequestMergeObservationPort`, and the required-check rows. Each decision keeps its own port and takes
-  its part of the result.
+- It replaces the reads in `createGhMergeMethodPolicyPort`, `readGhRequiredStatusPolicy`,
+  `createGhChangeRequestMergeObservationPort` and `createGhHostReviewPort`, and the required-check rows. Every other
+  caller of those ports, such as review status, the failed-check logs and the checks wait, gets the new read through the
+  same port. The checkpoint and both merge commands share one result across their ports.
 - Right-sizing's read of a pull request's own workflow runs stays, since it answers a different question: whether a run
   belongs to this head and is the latest attempt.
 - A rule type ARC does not know is kept by name, never dropped, so a refusal can say which rules ARC did not evaluate.
@@ -75,33 +76,44 @@ A method is allowed only when the repository, every `pull_request` rule's `allow
 allow it. Linear history comes from the rulesets and from `refUpdateRule` for classic protection, and it rules out a
 merge commit. A merge queue is reported as a rule ARC does not drive, and stops before the ask.
 
+`resolveMergeMethod` knows only the repository today, so it gains the target branch. `arc review merge-method resolve`
+gains an option that names it and defaults to `branch.base`. Delivery's call passes none and keeps reading the
+repository's methods, since a stack member's base is another member's branch.
+
 ### What the native merge state decides
 
-| State                            | Meaning here                                                           |
-| -------------------------------- | ---------------------------------------------------------------------- |
-| `BEHIND`                         | the host requires a current base, so ARC reconciles                    |
-| `DIRTY`                          | the host sees a conflict; local Git decides whether that is still true |
-| `UNKNOWN`                        | not computed yet, so ARC waits within the existing bound               |
-| `BLOCKED`                        | a rule holds the merge; see below                                      |
-| `UNSTABLE`, `HAS_HOOKS`, `CLEAN` | no obstacle                                                            |
+| State                            | Meaning here                                                                                     |
+| -------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `BEHIND`                         | the host requires a current base, so ARC reconciles                                              |
+| `DIRTY`                          | the host sees a conflict; where local Git merges cleanly, ARC waits as for `UNKNOWN`, then stops |
+| `UNKNOWN`                        | not computed yet, so ARC waits within the existing bound                                         |
+| `BLOCKED`                        | a rule holds the merge; see below                                                                |
+| `UNSTABLE`, `HAS_HOOKS`, `CLEAN` | no obstacle                                                                                      |
 
 `BEHIND` also closes a gap nobody had reported. ARC learns that classic protection requires a current base from a
 `strict` field that GitHub omits for a reader without administrator access, and `classicStrictCurrentness` reads the
 missing field as not required.
 
-`BLOCKED` is expected while a check or review ARC knows about is outstanding, and that cause is the one reported. When
-everything ARC reads is satisfied and the state is still `BLOCKED` after a second read, a rule ARC does not read is
-holding the merge. ARC then stops before asking for approval and names the rules it could not evaluate, since the host
-would refuse the merge that approval is for.
+`BLOCKED` is expected while something ARC reads is outstanding: a required check, a required review, or a review thread
+where the branch requires them resolved. That cause is the one reported. When everything ARC reads is satisfied and the
+state is still `BLOCKED` after a second read, a rule ARC does not read is holding the merge. ARC then stops before
+asking for approval and names the rules it could not evaluate, since the host would refuse the merge that approval is
+for.
 
-**Open: a required review the host is still waiting for.** ARC reads it (`createGhHostReviewPort`, `approval-required`)
-and names it beside the ask, but makes the ask anyway. The merge command does not check it, so an approval given then is
-spent: the host refuses, and `mergeIntegration` relocks and needs a new checkpoint and a new approval.
+**A required review the host is still waiting for holds the ask.** Today ARC reads it (`createGhHostReviewPort`,
+`approval-required`), names it beside the ask and asks anyway. No merge command checks it, so an approval given then is
+spent: the host refuses, and `mergeIntegration` relocks and needs a new checkpoint and a new approval. A review needs
+another person and may change the work.
 
-Leaning: hold the ask and say which review is missing. A pending check needs nobody and can finish after the approval; a
-review needs another person, may change the work, and makes an earlier approval worthless. The hold is a default, since
-some accounts can bypass the rule (`viewerCanMergeAsAdmin`): the approver can tell ARC to ask anyway. A policy the host
-does not encode stays with `autonomy-levels`.
+- **At the ask,** ARC stops and names the missing review. For a design unit the checkpoint does this, beside the green
+  checks right-sizing already has it wait for. For an Errand, `run-errand.md` does it where it reads `hostReview`.
+- **The approver can say to ask anyway,** since some accounts may bypass the rule (`viewerCanMergeAsAdmin`). The
+  direction is recorded with the approval's scope, and the merge is then sent for the host to decide.
+- **At the merge,** a review that has gone missing makes the command wait with the approval standing, as it does for a
+  check. This happens where the branch dismisses reviews on a push (`dismissStaleReviewsOnPush`,
+  `requireLastPushApproval`): a carried base merge is a push, so the host may ask its reviewer again while the merge
+  approval stands.
+- A review policy the host does not encode stays with `autonomy-levels`.
 
 ### Which provider a required check must come from
 
@@ -134,8 +146,9 @@ the expected base and head.
 
 ### Approval carry across a clean base merge
 
-An approval binds one exact head today. When `main` moves on overlapping files, ARC merges it in, which makes a new
-head, and the person approves again though nobody changed anything.
+An approval binds one exact head today. When `main` moves on files the branch does not touch, the head stays and the
+approval holds. When it moves on overlapping files, ARC merges it in, which makes a new head, and the person approves
+again though nobody changed anything.
 
 **The merge command decides the carry, from a proof it reads in Git.** It accepts the earlier approval for a new head
 only when all of these hold:
@@ -153,9 +166,10 @@ only when all of these hold:
   and every required one passed. Where no hosted check ran, ARC asks again.
 - **Review still covers it,** by right-sizing's comparison, or the read that comparison orders leaves nothing to decide.
 
-A later clean base merge extends the same chain. Anything else asks again: a conflict, one ARC resolves by regenerating
-a file included; a hand edit inside the merge; any other commit; a proof that cannot run. The merge's result names every
-base commit it took in.
+The same approved request is sent again at the new head. A later clean base merge extends the chain, and its length is
+the number of merges Git shows between the approved head and this one, so nothing counts it separately. Anything else
+asks again: a conflict, one ARC resolves by regenerating a file included; a hand edit inside the merge; any other
+commit; a proof that cannot run. The merge's result names every base commit it took in.
 
 The second parent is what makes this safe: everything the merge adds is already on the protected base. The identical
 tree then shows that nothing else came with it. This answers right-sizing's objection, since
@@ -166,8 +180,9 @@ not enough. Of three known breaks that merged with no conflict, two were in unit
 one was in an integration test, which only hosted CI runs.
 
 **It amends an invariant.** `DEV-RULES.ARC` § Review-Increment Invariant withholds "prospective merge authority over a
-head that does not yet exist". The amendment is a forward change for approval, in both copies, along with
-`strategy-integration.md`, `run-errand.md` and `integrate-design-unit.md`, which each send a new head back for approval.
+head that does not yet exist", and its base-reconcile item ends in "exact-head authorization". The amendment is a
+forward change for approval, in both copies. Three documents send a reconciled head back for approval and change with
+it: `strategy-integration.md`, `run-errand.md` and `integrate-design-unit.md`.
 
 Two other units edit that section, in an agreed order: right-sizing, which changes how a hand-resolved merge is read;
 then this unit; then `autonomy-levels`, which replaces the section with a successor and carries both changes over. None
@@ -223,23 +238,27 @@ a case most asks never meet.
 - After a clean base merge, the approved request merges with no second ask, and its result names the base commits it
   took in. An edited merge, a conflict and a head with no hosted check each ask again.
 - A required check that fails and then passes on one head needs no second approval.
+- On a branch that requires an approving review, ARC does not ask for the merge until the review is given or the
+  approver says to ask anyway, and a review dismissed by a carried base merge does not cost a second merge approval.
 - A merge makes fewer host reads than right-sizing's landing does, counted per command.
 
 ## Cost
 
 Nothing here runs at session start, or in `arc status`, `agenda`, `locus`, `inbox`, `save`, `sync` or a projection
-refresh. The host reads grow with one pull request's checks, a page per hundred.
+refresh. The host reads grow with one pull request's checks and threads, a page per hundred. The carry's proof redoes at
+most three merges.
 
 ## ADR Dispositions
 
-| Decision                                                                   | Disposition                                                                          |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| What an approval binds, and its carry through a clean base merge           | ADR-054                                                                              |
-| Which host facts decide a landing, with the native merge state as backstop | ADR-054                                                                              |
-| Removing the reconcile gate on base history                                | ADR-054, for the reason; the change ships as `26d7facd`                              |
-| The merge method follows the branch's rules                                | `none`: obvious from code, a fuller read behind the check `resolveMergeMethod` makes |
+| Decision                                                                                                           | Disposition                                                                          |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| What an approval binds, and its carry through a clean base merge                                                   | a new ADR, 054                                                                       |
+| Which host facts decide a landing: one read, the native merge state as backstop, a required review holding the ask | a new ADR, 054                                                                       |
+| Removing the reconcile gate on base history                                                                        | a new ADR, 054, for the reason; the change ships as `26d7facd`                       |
+| The merge method follows the branch's rules                                                                        | `none`: obvious from code, a fuller read behind the check `resolveMergeMethod` makes |
+| A required check is matched to its provider                                                                        | `none`: obvious from code, it applies a field the rule already carries               |
 
-## Inbound Dispositions (proposed)
+## Inbound Dispositions
 
 | Entry      | Outcome                                                                                                                            | Where it lands                                 |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
