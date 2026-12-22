@@ -62,3 +62,24 @@
   `packages/arc-framework/__tests__/unit/scripts/review-gate/core/canonical-caller-inventory.test.ts`,
   `.arc/system/arc-checks.yml`.
 - _Captured during:_ `review-orchestration-right-sizing`'s deferred-review batch (Phase 2's close, 2026-12-17).
+
+### `[ ]` **Select the unit tests that read shipped Markdown when only that Markdown changes**
+
+- _Shapes:_ `Test selection by reach`
+- _Created:_ `2026-12-21`
+- _Id:_ `90b30429`
+- _Routed from:_ personal (andrew) § Errand
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ `decompose-command-mode.test.ts:19` checks the documented `arc decompose --revise` form against the
+  command schema by reading the Quick Reference template, and `stub.test.ts:279` reads that template and
+  `draft-design.md`, but a change to only those files selects no unit test (the unit exclusion at
+  `.arc/system/arc-checks.yml:427`), so an edit that makes the map look optional passes the local checks. Reproduced
+  with the selectors at both `0c18201c28` and `2987aa91d3`: both select `test:arc-contracts` and
+  `test:integration:content` and skip both unit checks for a one-line edit.
+- _Approach:_ select the unit tests that read a shipped Markdown file when that file changes, or move those reads into a
+  tier the selection already runs for Markdown.
+- _Captured during:_ `cutover-tracked-state-removal`'s pre-publication review (finding
+  CODE3/code3-decompose-doc-selection, deferred 2026-12-07).
