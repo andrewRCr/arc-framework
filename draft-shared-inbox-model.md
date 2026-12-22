@@ -19,7 +19,7 @@
   meaning depends on the others. Re-read once the open decisions settle (§ Boundary).
 - **Resolved:** the labels, their values and where they are stored (§ Labels); the pool's move, done on 2026-12-22;
   taking in `inbox-publication-concurrency` (§ Several sessions can write at once).
-- **Next:** the concurrency questions left in Open Decision 9, then what an entry's date means (Open Decision 8).
+- **Next:** what an entry's date means (Open Decision 8), with the review period that depends on it (Open Decision 4).
 
 ## Problem / Motivation
 
@@ -189,11 +189,12 @@ against the store's in-memory model showed both sides:
 `checkRecordObservations` compares them inside the write and refuses the whole batch on a mismatch. A batch may observe
 a record it also writes, as `arc rename` does. The inbox verbs never use it, so this needs no new store mechanism.
 
-**Proposed rules:**
+**Rules.** The first and the status rule below are settled; the rest are proposed.
 
 - **Replacing the whole queue refuses** if the queue changed since the caller's listing, and the caller rebuilds from a
-  fresh one. This changes a storage-contract decision: a whole-queue set merges with other writers there, and a test
-  asserts that two independent reorders both apply.
+  fresh one. This reverses a storage-contract decision, that a whole-queue set merges with other writers, and the test
+  that two independent reorders both apply changes with it. A queue is one person's chosen order, so a merge of two
+  orders is an order nobody chose, and rebuilding costs one read.
 - **Moving, removing or starting one entry tries again** when the list changed but the entry did not, up to three
   attempts, as `mutatePersonalRecord` does. It refuses, saying where the entry went, once the entry has changed, moved or
   been started. The third row above is why: about 24 captures arrive a day, and none should stop a drain.
@@ -203,10 +204,10 @@ a record it also writes, as `arc rename` does. The inbox verbs never use it, so 
   costs one read.
 - **A removal racing an edit keeps today's rule:** the edit survives and the entry stays, as the storage contract chose.
 
-**Stated limit:** the check sees this machine's store. Two machines that start the same entry before either syncs both
-succeed, and the work is duplicated; nothing is lost. The storage contract's answer is that status lists the clash and
-the later start yields. Status lists only name clashes today (`renderLifecycleClashWarnings`), so this design either
-adds that or says who notices.
+**Two machines.** The check sees this machine's store, so two machines that start the same entry before either syncs both
+succeed. Nothing is lost, but the work is duplicated. Status therefore reports two open Errands started from one entry,
+as it reports name clashes today (`renderLifecycleClashWarnings`), and the later start yields unless the two people agree
+otherwise, as the storage contract intended.
 
 **Moves come in sets.** `arc route` should take several entries with their labels in one request and write them as one
 batch, so that a drain is one write with one check.
@@ -240,11 +241,9 @@ Principles 1 and 3).
 8. **What an entry's date means.** `entryForDestination` resets `Created` on a move, and the drain restamps it on a
    hold, so it measures neither capture nor review. Review by age needs a date that means one thing. The moved entries
    keep their old date on a line of their own until this is settled.
-9. **Concurrent writes.** The unit is taken in; § Several sessions can write at once has the proposed rules. To settle:
-    - whether a whole-queue set refuses, reversing the storage contract's merge;
-    - partial protection, where a started entry stays in the inbox and the claim is a marker in a checkout, which the
-      store cannot observe. Leaning: write the marker, read the entry again, and back out if it has gone;
-    - who notices two machines starting the same entry.
+9. **Concurrent writes.** Mostly settled in § Several sessions can write at once. Left: partial protection, where a
+   started entry stays in the inbox and the claim is a marker in a checkout, which the store cannot observe. Leaning:
+   write the marker, read the entry again, and back out if it has gone.
 10. **Capture volume.** Whether to raise the bar for capture. No good published evidence was found on limiting
     agent-filed work, so the first step is to report intake against exits.
 
