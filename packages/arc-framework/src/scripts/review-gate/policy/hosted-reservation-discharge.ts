@@ -67,7 +67,6 @@ import {
   selectedOwnerCleanAttempt,
   retainedOwnerCleanAttempt,
   retainedLocalTerminalAttempt,
-  attemptsStandingBesideLocal,
   pendingHostedReservationReview,
   retainedSafeUnavailableAttempt,
   HostedReservationDischarge,
@@ -413,19 +412,18 @@ export async function projectHostedReservationDischarge(input: {
   }
   const delta = projectHostedDeltaCheck({ sources: reservation.sources, retrigger: reservation.obligation.retrigger,
     nextPassContext: input.nextPassContext, currentHeadSha: target.headSha, vehicle: target.vehicle });
-  if (delta !== null) return await retainedFindingsBeforeRequest() ?? { ...delta, completedPasses, requestAttempts: [],
+  // open findings, running reviews and unreadable records on any source come before every question or request below
+  const openWork = await retainedFindingsBeforeRequest();
+  if (openWork !== null) return openWork;
+  if (delta !== null) return { ...delta, completedPasses, requestAttempts: [],
     ...(input.invocation === undefined ? {} : { invocation: input.invocation }) };
   const orderedLogicalPass = Math.max(latestTerminal?.logicalPass ?? 0, retainedTerminalLogicalPass) || activeLogicalPass;
-  // a converged local review settles the plan past every earlier coverage question, as it does at its own head
+  // a converged local review settles the plan past every earlier settled review, as it does at its own head
   const retainedLocal = input.invocation === undefined
     ? retainedLocalTerminalAttempt(retainedAttempts, currentAttempts) : undefined;
   const localReviewConverged = retainedLocal !== undefined
     && (await input.resolveEarlierTerminalPolicy(retainedLocal)).state === "pass-complete";
-  const standing = localReviewConverged ? attemptsStandingBesideLocal(retainedAttempts, retainedLocal) : undefined;
-  const outstanding = standing === undefined ? null : await retainedFindingsBeforeRequest();
-  if (outstanding !== null) return outstanding;
-  for (const sourceId of requestSources) {
-    if (standing !== undefined && !standing.some((attempt) => attempt.sourceId === sourceId)) continue;
+  for (const sourceId of localReviewConverged ? [retainedLocal.sourceId] : requestSources) {
     const orderedSourceAttempts = currentAttemptHistory.filter((attempt) => (
       attempt.sourceId === sourceId && attempt.logicalPass === orderedLogicalPass
     ));
@@ -454,8 +452,6 @@ export async function projectHostedReservationDischarge(input: {
         ? input.requireEarlierApplicabilityEvidence(sourceId)
         : input.requireEarlierApplicabilityEvidence === true;
       if (earlier.status === "not-found" && !evidenceRequired) {
-        const retainedFindings = await retainedFindingsBeforeRequest();
-        if (retainedFindings !== null) return retainedFindings;
         return {
           discharged: false,
           detail: `The reserved standard-review source order beginning at \`${requestSources[0]}\` has not produced `
@@ -475,8 +471,8 @@ export async function projectHostedReservationDischarge(input: {
         };
       }
       const selected = earlier.attempts.filter((attempt) => attempt.sourceId === sourceId);
-      const coverageAttempts = standing?.filter((attempt) => attempt.sourceId === sourceId)
-        ?? await selectRetainedCoverageAttempts(selected, input.resolveEarlierTerminalPolicy);
+      const coverageAttempts = localReviewConverged ? [retainedLocal]
+        : await selectRetainedCoverageAttempts(selected, input.resolveEarlierTerminalPolicy);
       const standardAttempts = coverageAttempts.filter(({ requestedCoverage, effectiveCoverage, outcome }) => (
         requestedCoverage === "complete"
         || effectiveCoverage === "complete"
@@ -489,7 +485,7 @@ export async function projectHostedReservationDischarge(input: {
         const completeCorrection = projectHostedCorrectionDefault({ sources: reservation.sources,
           nextPassContext: input.nextPassContext });
         if (input.nextPassContext?.incremental === null && completeCorrection.nextSource !== undefined) {
-          return await retainedFindingsBeforeRequest() ?? { discharged: false,
+          return { discharged: false,
             detail: uncheckedMaterialFixDetail(completeCorrection.nextSource),
             ...requestContext(), ...completeCorrection, nextSource: completeCorrection.nextSource };
         }
@@ -517,8 +513,6 @@ export async function projectHostedReservationDischarge(input: {
         };
       }
       if (standardAttempts.some(({ applicability }) => applicability === "request-review")) {
-        const retainedFindings = await retainedFindingsBeforeRequest();
-        if (retainedFindings !== null) return retainedFindings;
         return {
           discharged: false,
           detail: `Hosted source \`${sourceId}\` requires a new review by Owner selection.`,
@@ -576,8 +570,6 @@ export async function projectHostedReservationDischarge(input: {
         continue;
       }
     }
-    const retainedFindings = await retainedFindingsBeforeRequest();
-    if (retainedFindings !== null) return retainedFindings;
     return {
       discharged: false,
       detail: `The reserved standard-review source order beginning at \`${requestSources[0]}\` has not produced `

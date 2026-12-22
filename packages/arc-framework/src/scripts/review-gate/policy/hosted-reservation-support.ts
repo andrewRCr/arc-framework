@@ -287,15 +287,6 @@ function isTerminal({ outcome }: { readonly outcome: string }): boolean {
   return outcome === "clean" || outcome === "settled-findings";
 }
 
-/** list the settled reviews whose applicability can't be established, then the converged local review itself */
-export function attemptsStandingBesideLocal(
-  attempts: readonly EarlierApplicableAttempt[],
-  local: EarlierApplicableAttempt,
-): readonly EarlierApplicableAttempt[] {
-  return [...attempts.filter((attempt) => isTerminal(attempt) && attempt !== local
-    && attempt.applicability === "stop" && attempt.authorityState !== "decision-required"), local];
-}
-
 /**
  * find the settled local review a later head may still rely on, whichever source the plan names first
  *

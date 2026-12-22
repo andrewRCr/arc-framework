@@ -111,7 +111,8 @@ async function hostedFirstUnit(reviewRisk: "routine" | "sensitive") {
     host: { readRequest: async (repository, binding) => ({ status: "observed", request: { repository, binding,
       headRepository: repository, headRef: branch, headSha: await git("rev-parse", "HEAD"), baseRef: "main",
       state: "open", draft: false } }) } });
-  const discharge = async (record = candidate) => reader({ reservation, approvedHead: await git("rev-parse", "HEAD"),
+  const discharge = async (record = candidate, chosen?: "delegated-agent") => reader({ reservation,
+    ...(chosen === undefined ? {} : { invocation: { mode: "force" as const, sourceId: chosen } }), approvedHead: await git("rev-parse", "HEAD"),
     baseRevision: await git("merge-base", "HEAD", "main"), changeRequest: pull, candidate: record });
   const removeReviewCopy = async () => { await git("rm", "-q", reviewCopy); await git("commit", "-m", "Remove the review copy"); };
   return { branch, candidate, cleanHostedPass, cleanLocalPass, commit, discharge, git, removeReviewCopy, requestHostedPass,
@@ -192,7 +193,7 @@ it("keeps the plan discharged by a checked follow-up commit after the review cop
 }, 40_000);
 
 it("keeps following a hosted request in flight after the review copy is removed", async () => {
-  const { cleanLocalPass, commit, discharge, removeReviewCopy, requestHostedPass } = await hostedFirstUnit("sensitive");
+  const { candidate, cleanLocalPass, commit, discharge, removeReviewCopy, requestHostedPass } = await hostedFirstUnit("sensitive");
   await cleanLocalPass();
   await commit("example.ts", "export const value = 2;\n");
   await requestHostedPass();
@@ -201,18 +202,19 @@ it("keeps following a hosted request in flight after the review copy is removed"
 
   await removeReviewCopy();
   expect(await discharge()).toMatchObject(pending);
+  expect(await discharge(candidate, "delegated-agent")).toMatchObject(pending);
 }, 40_000);
 
-it("holds the plan while an earlier review's reviewed commit can't be read", async () => {
+it("keeps the plan discharged past an earlier review whose commit can't be read, as at the local review's own head", async () => {
   const { cleanHostedPass, cleanLocalPass, commit, discharge, git, removeReviewCopy, unreadable }
     = await hostedFirstUnit("sensitive");
   await cleanHostedPass();
   const hostedHead = await git("rev-parse", "HEAD");
   await commit("example.ts", "export const value = 2;\n");
   await cleanLocalPass(2);
-  await removeReviewCopy();
+  unreadable.add(hostedHead);
   expect(await discharge()).toMatchObject({ discharged: true, nextSource: null });
 
-  unreadable.add(hostedHead);
-  expect(await discharge()).toMatchObject({ discharged: false, nextSource: null, applicabilityAuthority: "blocked" });
+  await removeReviewCopy();
+  expect(await discharge()).toMatchObject({ discharged: true, nextSource: null });
 }, 40_000);

@@ -165,8 +165,9 @@ describe("a settled local review under a hosted-first plan, after the head moves
   const hosted: EarlierApplicableAttempt = { ...retained, operationId: "lane-progress/hosted", attemptId: "hosted-attempt",
     logicalPass: 1, hosted: undefined };
   const read = (attempts: readonly EarlierApplicableAttempt[], options: {
-    invocation?: { mode: "force"; sourceId: string }; materialFix?: boolean; unreadable?: string } = {}) =>
-    discharge(attempts, options.invocation, false, undefined, { ...options, sources: plan });
+    invocation?: { mode: "force"; sourceId: string }; materialFix?: boolean; unreadable?: string;
+    sources?: readonly [string, ...string[]] } = {}) =>
+    discharge(attempts, options.invocation, false, undefined, { sources: plan, ...options });
 
   it.each(["clean", "settled-findings"] as const)("discharges from its %s result while it still applies", async outcome => {
     await expect(read([{ ...local, outcome }])).resolves.toMatchObject({
@@ -212,26 +213,31 @@ describe("a settled local review under a hosted-first plan, after the head moves
       "decision-required"],
   ] as const)("beside a converged local review that %s", (_state, latest, ownQuestion) => {
     const settled = { discharged: ownQuestion === null, nextSource: null, applicabilityAuthority: ownQuestion };
-    const blocked = { discharged: false, nextSource: null, applicabilityAuthority: "blocked" };
     const unfinished = { discharged: false, nextSource: null, applicabilityAuthority: null };
     it.each([
       ["clean", {}, settled],
       ["clean", { applicability: "request-review" }, settled],
       ["clean", { applicability: "stop", authorityState: "decision-required" }, settled],
-      ["clean", { applicability: "stop", authorityState: "blocked" }, blocked],
+      ["clean", { applicability: "stop", authorityState: "blocked" }, settled],
       ["settled-findings", {}, settled],
       ["settled-findings", { applicability: "request-review" }, settled],
       ["settled-findings", { applicability: "stop", authorityState: "decision-required" }, settled],
-      ["settled-findings", { applicability: "stop", authorityState: "blocked" }, blocked],
+      ["settled-findings", { applicability: "stop", authorityState: "blocked" }, settled],
       ["findings", { applicability: "stop", authorityState: "decision-required" }, unfinished],
       ["pending", { applicability: "stop", authorityState: "decision-required" }, unfinished],
       ["rate-limited", {}, settled],
       ["terminal-failure", { applicability: "stop", authorityState: "decision-required" }, settled],
     ] as const)("reads an earlier %s record with %j", async (outcome, applicability, expected) => {
-      for (const sourceId of plan) {
+      const others = ["codex-pr", "delegated-agent"] as const, choices = [undefined, "delegated-agent"] as const;
+      const plans = [plan, ["delegated-agent", "codex-pr"], ["coderabbit-pr", "delegated-agent", "codex-pr"]] as const;
+      for (const sources of plans) for (const sourceId of others) for (const choice of choices) {
+        // a review chosen by name reads its own source's earlier attempts in order, so only the other source varies
+        if (choice !== undefined && sourceId === choice) continue;
         const { discharged, nextSource, applicabilityAuthority = null } = await read([latest,
-          { ...hosted, sourceId, outcome, ...applicability }]);
-        expect({ sourceId, discharged, nextSource, applicabilityAuthority }).toEqual({ sourceId, ...expected });
+          { ...hosted, sourceId, outcome, ...applicability }],
+        { sources, ...(choice === undefined ? {} : { invocation: { mode: "force", sourceId: choice } }) });
+        expect({ sources, sourceId, choice, discharged, nextSource, applicabilityAuthority })
+          .toEqual({ sources, sourceId, choice, ...expected });
       }
     });
   });
