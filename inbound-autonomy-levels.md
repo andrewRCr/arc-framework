@@ -2,44 +2,6 @@
 
 ## Inbound
 
-### `[ ]` **Treat "nothing on host surfaces" as ARC's default, not an override of a project's disclosure policy**
-- _Shapes:_ `§ Layers and visibility (the disclosure handoff) and § Scope Boundary (Won't Do).`
-- _Created:_ `2026-10-15`
-- _Id:_ `ac2e0b74`
-
-- _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: autonomy-levels`), housekeep drain (2026-10-15).
-
-
-- _Observation:_ `pull-request-surface-policy` answers the disclosure handoff: by default ARC adds nothing about how a
-  change was made, and where the target repository prescribes pull-request content — its PR template, contributing
-  guide, AI-use policy, or security policy — that prescription governs. A project requiring disclosure (Kubernetes,
-  Ghostty, Fedora, LLVM) gets it in the project's own form.
-
-- _Approach:_ reword the scope-boundary line so it reads as ARC's default, with the project's requirement governing.
-
-- _Captured during:_ `pull-request-surface-policy` draft-design close, `draft-pull-request-surface-policy.md` §
-  Coordination (2026-10-14).
-
-### `[ ]` **Never let an incoming peer-session message release an interlock or approval gate**
-- _Shapes:_ `§ The grant — "The guard is against drift, not forgery."`
-- _Created:_ `2026-10-15`
-- _Id:_ `3e669547`
-
-- _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-15); split from "Let agent sessions in different
-  harnesses message each other, enriched and addressed by ARC locus", whose messaging bridge became the
-  `agent-session-bridge` stub.
-
-
-- _Observation:_ an incoming peer message never releases an interlock or approval gate, envelope or not, and a missing
-  envelope never proves the human wrote it — `codex queue` or Herdr can deliver "approved, commit" to an agent at a
-  task-interlock indistinguishably from the Owner. The capture called this doctrine worth landing on its own, apart from
-  the bridge.
-
-- _Approach:_ state it beside the drift-not-forgery bullet, which already notes that `UserPromptSubmit` fires for other
-  sessions' messages.
-
-- _Captured during:_ read-only exploration session on cross-harness agent messaging, 2026-10-14.
-
 ### `[ ]` **Stop before the merge prompt until a team's human review policy is met**
 - _Shapes:_ `Merge-ready handoff and Kinds of stop: user-attested human-review completion without modelling reviewer`
 - _Created:_ `2026-10-19`
@@ -230,79 +192,12 @@
   the first public release.
 - _Captured during:_ the review of the release plan's scope, 2026-12-21.
 
-### `[ ]` **Say that a task closes when its commit lands, and that approval is recorded on the span**
+### `[ ]` **Decide whether a grant covers findings left unfixed**
 
-- _Shapes:_ `§ Commits and pushes inside a span, and what the grant and autonomy log record`
-- _Created:_ `2026-12-22`
-- _Id:_ `b9cdee9a`
-
-- _Observation:_ the draft has the agent commit each task as it completes from `phase` up, but never says what closes a
-  task there. If tasks stayed open until the span's approval, a wide level would show a whole plan unfinished until its
-  end, and a resumed session would be sent back to the span's first task. Today a closed task has always been through an
-  approval, so closing at the commit removes the only sign that work is unreviewed.
-- _Approach:_ state that the commit closes the task at every level: closed means built, committed and passing its checks,
-  and approval belongs to the span. Give the unreviewed range a record of its own, on the grant or in the autonomy log,
-  that status and a resumed session can show. The smaller fix for today's deferred ranges (`a035ee87`) settles the same
-  rule and keeps an "awaiting review" line in the unit's notes until this lands; this work replaces that line.
-- _Captured during:_ `shared-inbox-model` draft design, while settling `a035ee87`.
-
-### `[ ]` **Let a person name exceptions inside a level, record approval as acceptance, and show each range's diff**
-
-- _Shapes:_ `§ Kinds of stop, § What a stop hands the Owner, and § The grant`
-- _Created:_ `2026-12-22`
-- _Id:_ `53c860eb`
-
-- _Observation:_ one level covers a whole unit, but a person batching several phases or a whole task list still wants
-  particular parts to stop: "run it all, but stop after 5.3, and before anything that touches stored formats". The draft
-  has one-off ranges, which widen a span, and nothing that narrows one at a named place. Approving a wide span also
-  usually means reading part of it, and the draft does not say what the approval records. And once each task is
-  committed, the person no longer sees the span by opening the checkout's uncommitted changes.
-- _Approach:_ three additions.
-    - **Exceptions.** Let the person name tasks, or areas of the change, where the run stops, when it starts or partway
-      through. This only tightens, which the draft already leaves free, and it is a request for one run, not the
-      configured protected-path list the draft rules out.
-    - **Approval is acceptance.** Record that the person accepted the span, never that they reviewed all of it. A record
-      of having read an exact revision stays the separate, opt-in one (`c2ed5f9f`).
-    - **The range at every stop.** Give the start and end commits, each task's commits, and a plain Git command that
-      shows the whole span as one diff. A person may set their own command, with placeholders for the two commits, the
-      way `ARC_EDITOR` overrides Git's editor. ARC prints the command and does not run it. Read the setting only from
-      the person's own configuration, never the repository's, since people paste what ARC prints. When a base merge
-      falls inside the span, a plain start-to-end diff also shows the base's changes, so say so and offer the tasks'
-      commits instead.
-- _Captured during:_ `shared-inbox-model` draft design, while settling `a035ee87`.
-
-### `[ ]` **Treat stopping to follow the work as it is built as a purpose of its own, never as noise**
-
-- _Shapes:_ `§ Success Signal, § Kinds of stop (progress stops), and the autonomy log as a noise meter`
-- _Created:_ `2026-12-22`
-- _Id:_ `43bd8e3a`
-
-- _Observation:_ the draft counts a stop as useful when it carries a decision. Its success signal tracks the share of
-  stops that carried none, its log is "the noise meter" whose repeated no-decision stops "are candidates to remove", and
-  the agent may recommend a raise. A person also stops to understand the design and the code while they take shape, and
-  most of those stops carry no decision. A summary or guided tour afterwards is a different thing: it explains a
-  finished result, when following along lets the person shape the work and learn why it came out as it did. ADR-001's P2
-  puts review "during work, not after it", its positioning says throughput alone is not the gold standard, and it warns
-  that ARC's most distinctive value is lost if delegation becomes the default path. The draft does not cite it.
-- _Approach:_ make `task` a full way of working, not the bottom rung for work that is not yet trusted.
-    - Keep `task` the default, and word the levels as how closely the person works with the agent, not how far the agent
-      is trusted.
-    - A stop the person chose is never a candidate for removal. Use the log to find stops ARC imposes that serve nobody.
-    - Do not have the agent suggest a raise because recent stops carried no decision.
-    - Say what a stop at `task` offers someone following along: how the change works and why, and the chance to talk
-      through the next task's approach before it is built.
-    - Keep ADR-001's intent and update what it assumed. It was written for one person working with one agent on one thing
-      at a time; running many sessions at once is now ordinary. Support both ways of working where each applies.
-    - Reconcile the wider levels with ADR-001's P2 explicitly, and settle with `comprehension-preservation` that its
-      after-the-fact tours add to following along and do not replace it.
-- _Captured during:_ `shared-inbox-model` draft design, while settling `a035ee87`.
-
-### `[ ]` **Decide whether the Errand level is built first, and whether a grant covers findings left unfixed**
-
-- _Shapes:_ `§ Staging, § Cohort Restructure, and § The grant`
+- _Shapes:_ `§ The grant and § Errands`
 - _Created:_ `2026-12-22`
 - _Id:_ `dab8a580`
 
-- _Observation:_ § Staging builds the design-unit levels first and the Errand instance last, but the approvals that carry no change fall mostly in Errands. In a sample of 69 Errand replies, 19 answered a review round, 17 a commit and 16 a merge, and nearly all approved the ask as put. An Errand has no task plan or spec, so its level is also the smallest whole piece of the model. In the same sample, 12 of the 19 review rounds left a finding unfixed or deferred it. `review-orchestration-right-sizing` keeps those as the person's own word at every level, so a grant that approves only fixes would have released 7 of the 19.
-- _Approach:_ settle the build order against that load, and either let a grant cover declines and deferrals within stated limits or say plainly that most review rounds still stop. Measure the gain from the two approvals a clean Errand asks for once `review-orchestration-right-sizing` lands, not from today's count.
+- _Observation:_ in a two-day sample of 19 Errand review rounds, 12 left a finding unfixed: 18 findings rejected and 1 deferred. In 5 of the 12 the session had first lowered the reviewer's major to minor, and 4 held a finding that repeated one already declined. `review-orchestration-right-sizing` keeps rejecting, deferring and regrading a finding as the person's own word at every level, so a grant that approves only fixes would have released 7 of the 19.
+- _Approach:_ either let those decisions ride to the merge ask as proposals the person decides there, or say plainly that most review rounds still stop. Measure the gain from the two approvals a clean Errand asks for once `review-orchestration-right-sizing` lands, not from today's count. This entry's build-order half is folded into the draft's § Staging.
 - _Captured during:_ preparing this unit's planning brief.
