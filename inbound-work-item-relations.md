@@ -46,13 +46,12 @@
   2026-10-23.
 
 ### `[ ]` **Let a work unit start and activate past an unlanded dependency on a recorded Owner override**
-- _Shapes:_ `` Open question 4, where an Owner's override of a `start` or `task` stop is recorded (D1–D3 already design the ``
+
+- _Shapes:_ `` Open question 4, where an Owner's override of a `start` or `task` stop is recorded (D1–D3 already design the gated edges). ``
 - _Created:_ `2026-11-10`
 - _Id:_ `ec328caf`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-10).
-
-  gated edges).
 
 - _Observation:_ the storage chain keeps starting dependents before their dependency lands, a part at a time:
   `storage-ref-hardening` planned ahead of `store-operation-git-access`, `cohort-identity-verbs`' Phase 1 runs during
