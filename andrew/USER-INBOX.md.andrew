@@ -261,38 +261,6 @@
   Neighbor: `review-orchestration-right-sizing`'s entry "Let identical-tree host CI evidence discharge the local
   post-reconcile check".
 
-### `[ ]` **Say when `arc check increment`'s staged checks miss unstaged edits**
-
-- _Hold:_ `true`
-- _Created:_ `2026-11-16`
-- _Id:_ `14b4df78`
-- _Hold rationale:_ waits for `cutover-flip` to land; after it, selection checks read projected drafts, so re-scope this
-  to unstaged tracked Markdown under `arc check increment` (2026-11-16 drain).
-
-- _Observation:_ `arc check increment` runs its commit checks when the worktree has a changed path, but
-  `lint:md:staged`, `lint:md:underwrap` and `lint:arc:links` certify the index. With a Markdown file modified and not
-  staged, the index holds the committed bytes, so those checks pass over content the edit does not contain, while the
-  selection feedback checks (`lint:md:selection` and its siblings) report "no files to check". Reproduced 2026-11-10:
-  a draft carrying an unstaged 206-character line reported `Checks: 4 passed, 16 not selected`; with nothing changed
-  the same command reports `20 not selected`. `lint:md`'s fail-closed guard covers only a staged path that still
-  differs in the worktree. `draft-design.md` asks for `arc check increment` before readiness approval without saying
-  to stage the draft, so its reported pass can cover none of the draft's edits. Observed behavior, not yet traced in
-  source.
-
-- _Recurred:_ 2026-11-19, at generate-tasks' Finalize in `cutover-tracked-state-removal`: with the task list, spec,
-  notes, and meta unstaged, the command reported `Checks: 4 passed, 16 not selected` again and was reported to the
-  Owner as a result over those files. Staged, the same count covered them, and the commit gate reused 3 of the 4.
-  `generate-tasks.md`'s Finalize step ("run `arc check increment` and report its result at the pre-save approval")
-  doesn't say to stage the files either. The human report lists only checks with something to say and counts passes
-  (`renderDeclaredChecks`, `handlers/check/run-output.ts`), so it never shows which checks passed or over what.
-
-- _Approach:_ where a path a commit check would select is modified but unstaged, report that check as not covering
-  it, naming the paths, rather than passed, or fail closed as `lint:md` does for a staged path; and have
-  `draft-design.md`'s and `generate-tasks.md`'s increment steps stage the planning files first. Neighbor:
-  `check-gate-semantics` (which checks increment feedback runs).
-
-- _Captured during:_ `cutover-tracked-state-removal` draft-design close, 2026-11-10 (Owner-approved friction capture).
-
 ### `[ ]` **Pull and retry once on `state-unresolvable` in `arc reopen` and the other lifecycle verbs after the flip**
 
 - _Hold:_ `true`
