@@ -296,14 +296,12 @@
 - _Captured during:_ `session-locus-model` Task 7.E.i handoff, 2026-07-25.
 
 ### `[ ]` **Re-check the confirm-gate batching gap now that the gate stops only for a decision**
-- _Shapes:_ `the inbound entry "Structural task-list-shape conventions for long-running / observational / absorptive`
+
+- _Shapes:_ `` the inbound entry "Structural task-list-shape conventions for long-running / observational / absorptive WUs", gap 6, and § Scope's "Strengthen `2_generate-tasks.md` Pass 3 interlock language", whose unconditional stop `generate-tasks` reversed in PR #949. ``
 - _Created:_ `2026-10-13`
 - _Id:_ `28109ee3`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: task-list-conventions`), housekeep drain (2026-10-13).
-
-  WUs", gap 6, and § Scope's "Strengthen `2_generate-tasks.md` Pass 3 interlock language", whose unconditional stop
-  `generate-tasks` reversed in PR #949.
 
 - _Observation:_ the gap's premise is that the grounding audit's confirm gate fires once per substantive phase.
   `generate-tasks` now stops it only for a phase whose audit returns a fix-before-starting finding, a masked design
@@ -317,13 +315,12 @@
 - _Captured during:_ the `generate-tasks-conditional-confirm` Errand, 2026-10-13.
 
 ### `[ ]` **Let a task name the work unit it waits on, in a form the cursor reads**
-- _Shapes:_ `the inbound entries "Let a task list express a sequencing override the cursor can read", "Forbid`
+
+- _Shapes:_ `the inbound entries "Let a task list express a sequencing override the cursor can read", "Forbid non-linear blocked-open leaves in generated task lists", and "Task-list cursor marker grammar as a CLI contract".`
 - _Created:_ `2026-10-15`
 - _Id:_ `80fc6f79`
 
 - _Routed from:_ the `work-item-relations` mint Errand (2026-10-15).
-
-  non-linear blocked-open leaves in generated task lists", and "Task-list cursor marker grammar as a CLI contract".
 
 - _Observation:_ some tasks need another work unit to land when the tasks before them do not. `seam-locus`'s Tasks
   1.1–1.4 need nothing from `seam-lifecycle` and Task 1.5 does; `storage-ref-backend`'s `seam-locus` edge holds only
