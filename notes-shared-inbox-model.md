@@ -225,6 +225,8 @@ The draft states each rule and its reason. The specification settles these cases
   that differs from a person naming an entry.
 - **Triage.** Where the target's scope window is read from just before a move. Which commands set labels, waits and
   dates and split an entry, alone or in a set.
+- **Reviews.** What the review recommends for an entry whose wait is still open, since nobody could have chosen it.
+  How the agent knows whether anyone chose an entry.
 - **Past removals.** One search serves a whole triage or review batch. An ID is unique only within one list, so a match
   names its list.
 - **Fields.** The personal inbox and an Errand's description share `PERSONAL_FIELDS`; the project inbox and a design
