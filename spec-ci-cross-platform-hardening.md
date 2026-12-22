@@ -184,8 +184,9 @@ The record holds:
   (`TestCase.result().errors`, `TestSuite.errors()`, `TestModule.errors()`);
 - the run's own errors: unhandled errors (`state.getUnhandledErrors()`), the diagnostics of `checkVitestCompletion`
   and `checkVitestUnitLaunchFloor`, an error the controller's close throws or logs, and an error any level of the run
-  throws, the lease's release and the admission included. Vitest's reporters print test failures through the same
-  logger, so the record takes these sources by name, never the logger's whole output;
+  throws, the lease's release and the admission included, and, when the run sets a failing exit status and no failed
+  test or other run error is recorded, one error naming that status (A3). Vitest's reporters print test failures
+  through the same logger, so the record takes these sources by name, never the logger's whole output;
 - for each error, its `name` and `message`, and those along its `cause` chain.
 
 The runner keeps what it logs today and adds the copy. A Linux probe at `5e2698accd` showed that an error's `name`,
@@ -786,6 +787,8 @@ This unit lands when:
 11. A `run_full_portability_pair` dispatch is green under § 4, its Windows and macOS timing jobs pass on it, and in that
     run no entry names a shared fix, no failed removal of a prepared copy follows a time limit, and no teardown hook
     that removes one reaches its time limit; and every later commit has the cover § 1 gives it (A2).
+12. The writer's integration test shows a run that sets a failing exit status, with no failed test or other run error
+    recorded, gaining one run error naming that status, and that error turns the check red (A3).
 
 Goal 1 is the queue's: its verification Errand confirms it (§ 8).
 
@@ -804,3 +807,5 @@ None blocks the build. Two diagnoses are the build's, each with its outcome fixe
   § 2 `text`, § 4 rule, § 11, § Alternatives ¶7. _Trigger:_ 3.4.b door. _Work:_ 3.R. _Revalidated:_ 3.5.
 - **A2** — 2026-12-21 — design: a small change after the landing run takes a run of the affected test files.
   _Supersedes:_ § 1 ¶3, Criterion 1. _Trigger:_ 6.1 door. _Work:_ none. _Revalidated:_ 6.1.
+- **A3** — 2026-12-22 — spec-depth: a failing exit status with no failure recorded becomes a run error naming it.
+  _Supersedes:_ none. _Trigger:_ pass-1-F704 review. _Work:_ review-fix. _Revalidated:_ review-fix.
