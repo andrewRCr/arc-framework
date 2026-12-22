@@ -1222,6 +1222,15 @@
 - _Files:_ `integrate-design-unit.md`, `scripts/integration/checkpoint-store.ts`.
 - _Captured during:_ project planning, from an audit of ARC on a repository that allows only squash merges.
 
+### `[ ]` **Reconcile draft-design's "await approval before saving any draft" with edits being saved by any command**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `272dd191`
+
+- _Observation:_ `draft-design.md` § Capture the draft stops for approval "before persisting `Class` and saving any draft", and its shaping loop says to amend the draft each pass. `strategy-state-storage.md` says an ARC command that runs projection work takes in pending edits at startup, so a draft amended during shaping is in the store at the next command, before any approval. The stop cannot hold as written: a session that follows it literally either stops amending or works past it.
+- _Approach:_ say what the stage approval covers now (readiness, `Class` and the stage advance) and that amendments made during shaping are saved as they are made; check `create-spec.md` and `generate-tasks.md` for the same wording. Decide whether a draft under shaping should show that it is not yet approved.
+- _Captured during:_ `autonomy-levels` draft design, on finding a draft edit already saved.
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
