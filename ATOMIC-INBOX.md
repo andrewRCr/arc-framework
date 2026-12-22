@@ -2604,3 +2604,28 @@
   find it is a known sweep. Candidate homes to check: the guidance audit's queue and the `state-storage` cohort.
 
 - _Captured during:_ `applicability-by-head-movement` draft-design.
+
+### `[ ]` **A change that edits its own review rubric can steer its own local review**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `50d529f5`
+
+- _Hold rationale:_ reclassified from § Work Unit to an Errand at the 2026-12-15 drain (Owner, 7:49 am CT);
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ Local review reads the selected rubric method from the preparing checkout
+  (`createLocalReviewRubricBindingPort`), and `renderStandardReviewReviewerInstructions` prints a project dimension's
+  instruction text verbatim into the evaluator's instructions (`StandardReviewProjectDimensionSchema` accepts
+  single-line free text). So a work unit that edits its active rubric can put its own conclusion about the reviewed
+  change into text ARC prints, and the evaluator truthfully discloses that the caller supplied nothing. The edit is
+  visible in the reviewed diff and the receipt binds the rubric digest, but nothing compares the rubric with the base
+  branch's or shows the Owner that it changed.
+
+- _Approach:_ Read the rubric from the base branch, or surface a rubric that differs from the base's at the result.
+  Either changes rubric binding for hosted review as well; not traced.
+
+- _Scope:_ Found in `review-evaluator-isolation`'s design review; that unit's disclosure and refusals do not cover it,
+  and no unit is known to own rubric binding. The project manager places it.
+
+- _Captured during:_ `review-evaluator-isolation`'s draft design, 2026-12-08; capture confirmed by the Owner at 5:01 pm
+  CT as a scope call: a home elsewhere.
