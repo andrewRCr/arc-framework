@@ -9,6 +9,35 @@ braces, esbuild, and KaTeX dispositions. It replaces that snapshot's graph-wide 
 Zod is an affected production dependency, and repository Markdown reaches affected development-tool parsing paths.
 Recording an update candidate does not apply it or make the installed version safe.
 
+## December 21 refresh
+
+This refresh covers six advisories against the lockfile at `f40c842813`, using Node.js 26.13.1 and npm 11.20.0.
+The November sections below record that earlier snapshot.
+
+- **semver.** Lock 7.8.6 for the range-parsing advisory. The CLI's runtime imports use `valid` in the changelog,
+  `gt` and `lte` for changelog version comparisons, `lt` for the update command, and `neq` for health checks.
+  These call sites parse or compare individual versions. No first-party call consumes a version range.
+  [GHSA-rfgr-cjwv-66j6][semver-range].
+- **Vite.** Lock 8.3.7 through Vitest and its mocker. The advisory requires a network-exposed development server.
+  The normal Vitest configuration does not expose one. Vite remains a development dependency.
+  [GHSA-p4f5-76q4-ffq7][vite-exposed-server].
+- **cross-spawn.** Lock 7.1.1 through ESLint for all three Windows advisories. The package remains a development
+  dependency. [GHSA-ghv9-86vm-4v8m][spawn-batch], [GHSA-w3gc-668g-rf8f][spawn-command], and
+  [GHSA-m6qr-m48x-3xhh][spawn-arguments].
+- **minimatch.** Retain 10.2.6. The installed ESLint, config-array, typescript-estree, and SonarJS callers use
+  the matcher function or construct `Minimatch` instances. The inspected call sites do not call `escape()`.
+  The fixed 11.0.8 is outside their major-10 ranges. Reassess if a lint consumer starts calling `escape()` or
+  upstream releases admit the patched major. [GHSA-c859-jr93-m5j4][minimatch-escape].
+
+Only the lockfile changed in the dependency graph. Vite also requires newer PostCSS and Rolldown ranges.
+The update selects PostCSS 8.5.32 and Rolldown 1.2.18 with their required transitives. A clean `npm ci`
+and `npm ls` confirmed all three intended versions. Package manifests and overrides stayed unchanged.
+
+`npm audit --json` reported 19 affected package entries before the refresh and 16 after it. The distinct
+advisories fell from 12 to 7, and the two critical entries cleared. `npm audit --omit=dev --json` moved from
+one moderate entry for semver to zero. The remaining seven advisories cover markdown-it, esbuild, KaTeX,
+and minimatch. The refresh carries forward the recorded dispositions for the other advisories.
+
 ## Audit reconciliation
 
 Fresh default and lockfile-only audits both report 28 vulnerable-package entries: 3 high, 17 moderate, and 8 low.
@@ -205,3 +234,9 @@ changed input boundary removes it; compatible updates, changed usage, and new ad
 [minimatch-advisory]: https://github.com/advisories/GHSA-g3hv-75wg-m249
 [esbuild-advisory]: https://github.com/advisories/GHSA-g7r4-m6w7-qqqr
 [katex-advisory]: https://github.com/advisories/GHSA-238p-pmpm-9mq7
+[semver-range]: https://github.com/advisories/GHSA-rfgr-cjwv-66j6
+[vite-exposed-server]: https://github.com/advisories/GHSA-p4f5-76q4-ffq7
+[spawn-batch]: https://github.com/advisories/GHSA-ghv9-86vm-4v8m
+[spawn-command]: https://github.com/advisories/GHSA-w3gc-668g-rf8f
+[spawn-arguments]: https://github.com/advisories/GHSA-m6qr-m48x-3xhh
+[minimatch-escape]: https://github.com/advisories/GHSA-c859-jr93-m5j4

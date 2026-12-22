@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -11,7 +11,7 @@ import { makeGitExec } from "../helpers/integration.js";
 import { createRawGitExec, gitExec } from "../../src/lib/io-context.js";
 import { selectMarkdownlintPaths } from "../../src/lib/markdown/lint-selection.js";
 import { MARKDOWN_SELECTION } from "../../src/lib/markdown/selection.js";
-import { runWorktreeMarkdownlint } from "../../src/lib/markdown/worktree-lint.js";
+import { runExplicitMarkdownlint, runWorktreeMarkdownlint } from "../../src/lib/markdown/worktree-lint.js";
 import {
   enforceStagedMarkdownWorktreeAlignment,
   runMarkdownLintComposition,
@@ -63,12 +63,41 @@ describe("worktree Markdown lint", () => {
     const inboxes = [".arc/user/alice/USER-INBOX.md", ".arc/user/alice/INBOX.USER.md"];
     const notes = ".arc/user/alice/design/SESSION-NOTES.md";
     for (const path of [...inboxes, notes]) await write(path, "# Probe\n\nTrailing whitespace. \n");
-    const result = await execa(process.execPath, [join(repository, "node_modules/markdownlint-cli2/markdownlint-cli2-bin.mjs")], {
+    const result = await execa(process.execPath, [join(repository, "node_modules/markdownlint-cli2/markdownlint-cli2-bin.mjs"), "**/*.md"], {
       cwd: root, reject: false, env: { FORCE_COLOR: "0" },
     });
     expect(result.exitCode, result.stdout + result.stderr).toBe(1);
     expect(result.stderr).toContain(`${notes}:3:21 error MD009`);
     for (const path of inboxes) expect(result.stderr).not.toContain(path);
+  });
+
+  it("checks one named projected record and refuses other ignored operands", async () => {
+    const path = ".arc/active/current/spec-example.md";
+    const other = ".arc/active/current/ignored.md";
+    const cli = join(repository, "node_modules/markdownlint-cli2/markdownlint-cli2-bin.mjs");
+    await write(".markdownlint-cli2.jsonc", await readFile(join(repository, ".markdownlint-cli2.jsonc"), "utf8"));
+    await write(".gitignore", ".arc/active/\n");
+    await write(path, "# Spec\n");
+    await write(other, "# Unselected\n\nTrailing whitespace. \n");
+    const execute = (cwd: string, args: readonly string[]) =>
+      execa(process.execPath, [cli, ...args], { cwd, reject: false, env: { FORCE_COLOR: "0" } });
+    const direct = await execute(root, [path]);
+    expect(direct.exitCode, direct.stdout + direct.stderr).toBe(0);
+    expect(direct.stdout).toContain("Linting: 1 file\n");
+    const executeLinter = vi.fn(async (cwd: string, args: readonly string[]) => (await execute(cwd, args)).exitCode ?? 1);
+    const options = {
+      root, paths: [path], exec: makeGitExec(root), readText: (file: string) => readFile(file, "utf8"),
+      rawGit: createRawGitExec(root), lstat, realpath, executeLinter,
+      readProjectedSelection: async () => ({ status: "ok" as const, paths: [path] }),
+    };
+
+    await expect(runExplicitMarkdownlint(options)).resolves.toEqual({ exitCode: 0, paths: [path] });
+    await write(path, "# Spec\n\nTrailing whitespace. \n");
+    await expect(runExplicitMarkdownlint(options)).resolves.toEqual({ exitCode: 1, paths: [path] });
+    await expect(runExplicitMarkdownlint({ ...options, paths: [other] })).rejects.toThrow(
+      "Update its Git ignore rule or choose an included file",
+    );
+    expect(executeLinter).toHaveBeenCalledTimes(2);
   });
 
   it("validates configs and passes shared-selector paths explicitly", async () => {
@@ -117,7 +146,7 @@ describe("worktree Markdown lint", () => {
       exec: makeGitExec(root),
       readText: (path) => readFile(path, "utf8"),
       executeLinter,
-    })).rejects.toThrow("Root globs do not match the authoritative selector in order");
+    })).rejects.toThrow("Root configuration must not define globs");
     expect(executeLinter).not.toHaveBeenCalled();
 
     await write(".markdownlint-cli2.jsonc", rootConfig());
