@@ -508,7 +508,7 @@ async function readRespondProvisionalPassFacts(context: RespondPolicyContext,
     currentTarget: result.target, currentLineage: result.admission.lineage,
     standardReview: { obligation, reasons, rubricVersion, rubricDigest, retrigger, count }, resultReader, dispositionStore,
     readResponsePerformance, confirmApplicability });
-  const facts = await deriveNextPassFacts({ ...history, proposed: proposal, nextPassContext,
+  const facts = await deriveNextPassFacts({ ...history, proposed: proposal, nextPassContext, launchedLooks: launched?.looks,
     target: result.target, ceiling: configuredMaxPasses, exec: rawGit });
   const workUnit = selected?.workUnit ?? (result.admission.lineage.kind === "delivery-member" ? result.admission.lineage.workUnitId : undefined);
   const boundary = workUnit === undefined ? null : (await readSubmissionBoundaryVersioned(input.cwd, workUnit, { store: input.store, exec: input.exec, owner: input.workItem })).boundary;
@@ -523,7 +523,6 @@ async function readRespondProvisionalPassFacts(context: RespondPolicyContext,
     .filter(record => record.operationId !== result.producerId && basis.producerIds.includes(record.operationId))
     .flatMap(record => currentApprovedDispositionNode(record).approvedDisposition.dispositionSet.findings);
   return { facts, ...route, earlierMaterialFindings: countVerifiedMaterialFindings(earlierFindings),
-    nextLogicalPass: launched?.next, lastCompleteLogicalPass: launched?.lastComplete,
     chainAdequate: basis.status === "adequate",
     delegatedAgentSelectable: (configuredSources.length === 0 || configuredSources.includes("delegated-agent"))
       && (routeSources.length === 0 || routeSources.includes("delegated-agent")) };

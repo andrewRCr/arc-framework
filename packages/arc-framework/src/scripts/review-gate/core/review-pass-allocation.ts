@@ -14,11 +14,18 @@ export interface ReviewPassClaim {
   hostedIntent?: string;
 }
 
+/** a launch-named result and its ordinal when it spent a complete pass */
+export interface LaunchedReviewLook {
+  producerId: string;
+  completePassOrdinal?: number;
+}
+
 /** accounting and logical identities of one launched terminal producer */
 export interface LaunchedReviewPassProgress {
   completedPasses: number;
   completePasses: number;
   lastComplete?: number;
+  looks?: readonly LaunchedReviewLook[];
   refusedAfter?: { producerId: string; completedPasses: number };
   terminal: number;
   next: number;

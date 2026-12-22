@@ -6,14 +6,18 @@ import { expect, it, onTestFinished } from "vitest";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { readStoredSubmissionBoundaryVersioned } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { readCandidateRecord } from "../../src/lib/store/kinds/review/candidate/access.js";
+import { composeReviewDispositionRecord } from "../../src/lib/store/kinds/review/evidence/composed-record.js";
 import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
 import { listReviewLaunches } from "../../src/lib/store/kinds/review/launch/access.js";
 import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
 import { readLatestReviewStartingPoint } from "../../src/lib/store/kinds/review/launch/starting-point.js";
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
+import { publishNativeReviewApproval } from "../../src/scripts/review-gate/runtime/native-review-approval.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
+import { reviewEvidenceFixture } from "../fixtures/review-evidence.js";
+import { approveDispositionState, createDispositionSet, proposeDispositionSet } from "../../src/scripts/review-gate/core/dispositions.js";
 import { localOutcome } from "../fixtures/review-outcome.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { verificationTaskList } from "../fixtures/verification-task.js";
@@ -713,4 +717,57 @@ it("closes at the ceiling after a major criteria gap and its code difference are
       completeProducerId: complete.operationId, throughProducerId: difference.operationId, critical: 0, major: 0,
     } } });
   expect(readResult(await publish(f), 0)).toMatchObject({ status: "published" });
+}, testTimeout);
+
+async function seedCauseLook(f: Fixture, logicalPass: number, restartCause?: string): Promise<string> {
+  const { family } = createReviewCompositionContext({ ...f, workItem: f.owner });
+  if (family.mode !== "stored" || f.owner.type !== "work-item" || f.owner.uid === undefined) {
+    throw new Error("Expected a native singleton");
+  }
+  const outcome = ReviewOutcomeSchema.parse({ ...localOutcome({
+    target: f.prior.target, lineage: f.prior.lineage, logicalPass,
+    vehicle: { kind: "work-unit", identity: slug }, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest,
+    outcome: "findings", authority: { authorIdentity: "test-user" },
+    findings: ["lookup", "ordering"].map((cause, index) => ({ findingId: cause, severity: "minor",
+      locus: `${retainedPath}:${index + 1}`, evidenceUrlOrId: cause, sourceOrdinal: index + 1 })),
+  }), endedAt: `2026-10-19T13:0${logicalPass}:00Z` });
+  await family.ports.outcomes.create(outcome);
+  await seedLocalReviewLaunch(f.store, f.owner, outcome);
+  const evidence = reviewEvidenceFixture(outcome);
+  const { dispositionSetId, proposedVerification, ...fields } = evidence.dispositionSet;
+  void dispositionSetId;
+  void proposedVerification;
+  const proposal = proposeDispositionSet(createDispositionSet({ ...fields, findings: fields.findings.map(finding =>
+    ({ ...finding, cause: finding.findingId })) }));
+  const { approval, dispositionSet } = approveDispositionState({
+    proposed: proposal, approvedAt: outcome.endedAt, approvedBy: "test-user", restartCause,
+  });
+  const approved = composeReviewDispositionRecord(outcome, [{ ...evidence, dispositionSet, approval,
+    binding: { kind: "singleton", singleton: { workUnit: SlugSchema.parse(slug), uid: f.owner.uid, headSha: f.head } },
+  }], f.owner);
+  const approvalPort = { ...family.ports, now: () => outcome.endedAt, readProjectId: async () => f.repositoryId };
+  const written = await publishNativeReviewApproval({ ...approvalPort, record: approved });
+  if (restartCause !== undefined) {
+    const stored = await family.ports.dispositions.readDispositionRecord(outcome.attemptId);
+    if (stored === null) throw new Error("Expected the approved restart");
+    expect(await publishNativeReviewApproval({ ...approvalPort, record: stored })).toEqual(written);
+  }
+  return outcome.attemptId;
+}
+
+it("reads a saved cause restart in a later process and counts only the launched complete passes", async () => {
+  const f = await singleton({ adopt: false, seed: false, ceiling: 4 });
+  const { family } = createReviewCompositionContext({ ...f, workItem: f.owner });
+  if (family.mode !== "stored") throw new Error("Expected native review records");
+  await family.ports.outcomes.create(f.prior);
+  const first = await seedCauseLook(f, 3);
+  const second = await seedCauseLook(f, 5, "lookup");
+  const third = await seedCauseLook(f, 7);
+  const later = readResult(await f.review(["lane", "read"], { schemaVersion: 1 }), 0);
+  expect(later).toMatchObject({ state: "ready", payload: { facts: {
+    completePasses: 3, ceiling: 4,
+    materialTrend: [first, second, third].map((producerId, index) => ({ producerId, completePassOrdinal: index + 1 })),
+    recurrenceStops: [{ cause: "ordering", looks: [first, second, third].map(producerId =>
+      ({ producerId, findingIds: ["ordering"] })) }],
+  } } });
 }, testTimeout);

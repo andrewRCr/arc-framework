@@ -62,17 +62,17 @@ export async function createLocalContinuationFixture(scopeMode: "whole-target" |
     return prepare(coverageAdmission);
   }
   async function conclude(state: LocalReviewState, result: "clean" | "findings" | "failed",
-    disclosure?: RecordedEvaluatorDisclosure) {
+    disclosure?: RecordedEvaluatorDisclosure, findingIds = ["finding-1"]) {
     const receipt = createReviewReceipt({
       target: state.target, requirement: state.requirement, request: state.request,
       applicabilityId: null, reviewRunId: `run-${state.retryGeneration}`,
       evaluatorIdentity: state.request.evaluatorIdentity,
       attestingRuntimeIdentity: state.attestation.runtimeIdentity,
       attestationMechanism: state.attestation.mechanism, providerEventIdentity: null,
-      result, findings: result === "findings" ? [{
-        findingId: "finding-1", severity: "major", locus: "src/example.ts:1",
-        evidenceUrlOrId: "finding-1", sourceOrdinal: 1,
-      }] : [], disclosure,
+      result, findings: result === "findings" ? findingIds.map((findingId, index) => ({
+        findingId, severity: "major", locus: `src/example.ts:${index + 1}`,
+        evidenceUrlOrId: findingId, sourceOrdinal: index + 1,
+      })) : [], disclosure,
     });
     receipts.push(receipt);
     await recordLocalReceiptConclusion(fixture.dependencies.operationStore, { state, receipt, now: fixture.dependencies.now() });

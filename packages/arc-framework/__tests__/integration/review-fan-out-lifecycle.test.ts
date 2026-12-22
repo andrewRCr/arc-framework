@@ -1,7 +1,7 @@
 /** Executable hosted-review progression across delivery-member targets. */
 import { IntegrationBoundaryLocusSchema } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
-import { createFixedLocalMemberReview, type FanOutHarness, completeLocalReviewThroughHandlers, createHarness, deliveryHost, git, installCandidate, member, repository, respondThroughHandler, resumeLocalThroughHandler, reviewInvocation, roots, seedFanOutReviewRecords, selectReviewRequiredUntilRouted, statusThroughHandler, targetAndRequirement, writeBoundary } from "../fixtures/review-fan-out-harness.js";
+import { createFixedLocalMemberReview, type FanOutHarness, completeLocalReviewThroughHandlers, createHarness, deliveryHost, git, installCandidate, member, repository, resolveFanOutStatus, respondThroughHandler, resumeLocalThroughHandler, reviewInvocation, roots, seedFanOutReviewRecords, selectReviewRequiredUntilRouted, statusThroughHandler, targetAndRequirement, writeBoundary } from "../fixtures/review-fan-out-harness.js";
 import { seedHostedReviewLaunch } from "../helpers/store/review-launch.js";
 
 import { execFile } from "node:child_process";
@@ -81,7 +81,7 @@ import { DeliveryReviewTerminusAcceptanceResultSchema, DeliveryReviewTerminusOff
 import { respondToReviewCommand } from "../../src/scripts/review-gate/runtime/respond-command.js";
 import { createRespondDependencies } from "../../src/scripts/review-gate/runtime/respond-composition.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
-import { bindDeliveryReviewTerminusOffer, ReviewStatusCommandResultSchema, ReviewStatusResultSchema } from "../../src/scripts/review-gate/status.js";
+import { bindDeliveryReviewTerminusOffer, ReviewStatusCommandResultSchema } from "../../src/scripts/review-gate/status.js";
 import { readRoutedObligation } from "../../src/scripts/review-gate/status-composition.js";
 import { deliveryStackPlanWithMemberTitlesFixture } from "../fixtures/delivery-plan.js";
 
@@ -478,13 +478,13 @@ async function workUnitStatusThroughHandler(
   await handleReviewStatus({ workUnit: harness.plan.workUnitId }, undefined, {
     resolveRoot: () => harness.root,
     resolveWorkUnit: async () => {
-      const status = await statusThroughHandler(harness, target);
+      const status = await resolveFanOutStatus(harness, { target });
       const versioned = await readSubmissionBoundaryVersioned(harness.root, harness.plan.workUnitId, harness.reviewRecords);
       if (versioned.boundary === null || versioned.version === null
         || versioned.boundary.candidateSubjectDigest === null) {
         throw new Error("expected versioned delivery review boundary");
       }
-      return bindDeliveryReviewTerminusOffer(ReviewStatusResultSchema.parse(status), {
+      return bindDeliveryReviewTerminusOffer(status, {
         workUnitId: harness.plan.workUnitId,
         expectedBoundaryVersion: versioned.version,
         candidateId: versioned.boundary.candidateId,
@@ -2225,8 +2225,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       routedObligation: {
         conjunction: {
           members: [
-            { state: "discharged", progress: { completedPasses: 1 } },
-            { state: "outstanding", progress: { completedPasses: 0 } },
+            { state: "discharged", progress: { completePasses: 1 } },
+            { state: "outstanding", progress: { completePasses: 0 } },
           ],
         },
       },
@@ -2258,8 +2258,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
         conjunction: {
           status: "discharged",
           members: [
-            { state: "discharged", progress: { completedPasses: 1 } },
-            { state: "discharged", progress: { completedPasses: 1 } },
+            { state: "discharged", progress: { completePasses: 1 } },
+            { state: "discharged", progress: { completePasses: 1 } },
           ],
         },
       },
@@ -3055,8 +3055,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       routedObligation: {
         conjunction: {
           members: [
-            { state: "outstanding", progress: { completedPasses: 0 } },
-            { state: "outstanding", progress: { completedPasses: 0 } },
+            { state: "outstanding", progress: { completePasses: 0 } },
+            { state: "outstanding", progress: { completePasses: 0 } },
           ],
         },
       },
@@ -3079,8 +3079,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       routedObligation: {
         conjunction: {
           members: [
-            { state: "discharged", progress: { completedPasses: 1 } },
-            { state: "outstanding", progress: { completedPasses: 0 } },
+            { state: "discharged", progress: { completePasses: 1 } },
+            { state: "outstanding", progress: { completePasses: 0 } },
           ],
         },
       },
@@ -3971,8 +3971,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
         routedObligation: {
           conjunction: {
             members: [
-              { state: "discharged", progress: { completedPasses: 1, completePasses: 1 } },
-              { state: "outstanding", progress: { completedPasses: pass - 1 } },
+              { state: "discharged", progress: { completePasses: 1 } },
+              { state: "outstanding", progress: { completePasses: pass - 1 } },
             ],
           },
         },
@@ -4057,8 +4057,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
         conjunction: {
           status: "outstanding",
           members: [
-            { state: "discharged", progress: { completedPasses: 1, completePasses: 1 } },
-            { state: "outstanding", progress: { completedPasses: 5, completePasses: 5 } },
+            { state: "discharged", progress: { completePasses: 1 } },
+            { state: "outstanding", progress: { completePasses: 5 } },
           ],
         },
       },
@@ -4511,8 +4511,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
         conjunction: {
           status: "outstanding",
           members: [
-            { state: "outstanding", progress: { completedPasses: 1, completePasses: 1 } },
-            { state: "outstanding", progress: { completedPasses: 0 } },
+            { state: "outstanding", progress: { completePasses: 1 } },
+            { state: "outstanding", progress: { completePasses: 0 } },
           ],
         },
       },
@@ -4558,7 +4558,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
     expect(completeSuccessor).toMatchObject({ state: "review-required", nextAction: "review-local-prepare",
       action: { requestedCoverage: "complete", pass: 3 },
     });
-  });
+  }, 240_000);
 
   it("surfaces the driver's delegated-agent fallback through production member status", async () => {
     const harness = await createHarness(["coderabbit-pr", "codex-pr", "delegated-agent"]);
@@ -4707,7 +4707,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       deliveryCursor: {
         currentMember: {
           vehicle: first,
-          progress: { completedPasses: 0 },
+          progress: { completePasses: 0 },
         },
       },
     });

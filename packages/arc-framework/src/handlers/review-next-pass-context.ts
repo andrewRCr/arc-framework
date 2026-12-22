@@ -41,11 +41,20 @@ async function readCandidateContext(input: ReviewInvocationInput, workUnit: stri
   }) };
 }
 
+function readPolicyLaunchProgress(store: Pick<ReviewOperationStateStore, "nativeFacts">, lineage: LaneSubjectLineage,
+  predecessor: ReviewResult | null, submitted: ReviewResult | null, captured?: LaunchedReviewPassProgress) {
+  if (lineage.kind === "delivery-member") return undefined;
+  if (predecessor?.producerId === submitted?.producerId && captured !== undefined) return captured;
+  return store.nativeFacts?.readLaunchedPassProgress?.(predecessor?.producerId);
+}
+
 /** Read the command's exact producer lineage, including Candidate supersession owners. */
 export async function readResolveNextPassContext(input: ReviewInvocationOptions & {
   readonly readObservedBaseTip?: () => Promise<string>;
   readonly request: ReviewPolicyCommandRequest;
   readonly singletonLineage?: SingletonPublicationLineage;
+  readonly launchedProgress?: LaunchedReviewPassProgress;
+  readonly captureCompletePasses?: (completePasses: number) => void;
   readonly closure?: ReviewClosure;
   readonly outcomes?: ReviewOutcomePort;
   readonly localCodeReaderUnavailable?: true;
@@ -100,13 +109,17 @@ export async function readResolveNextPassContext(input: ReviewInvocationOptions 
   }) : null;
   const predecessor = terminalResult ?? carried ?? (earlier === undefined
     ? null : await resultReader.readResult(earlier.attemptId));
-  const launched = predecessor === null || lineage.kind === "delivery-member" ? undefined
-    : await operationStore.nativeFacts?.readLaunchedPassProgress?.(predecessor.producerId);
+  const headBoundLaterReads = hasHeadBoundLaterReads(lineage, invocation.store.capabilities.stateOffBranch,
+    settings["branch.protection"] === "full");
+  const launched = await readPolicyLaunchProgress(operationStore, lineage, predecessor, terminalResult, input.launchedProgress);
+  const completePasses = launched?.completePasses
+    ?? countCompleteLogicalPasses(owner?.attempts ?? []) + (inherited?.inheritedCompletePasses ?? 0);
+  input.captureCompletePasses?.(headBoundLaterReads ? launched?.completePasses ?? 0 : completePasses);
   const context = await deriveReviewNextPassContext({ predecessor, completedPasses: request.completedPasses,
-    headBoundLaterReads: hasHeadBoundLaterReads(lineage, invocation.store.capabilities.stateOffBranch, settings["branch.protection"] === "full"),
+    headBoundLaterReads,
     predecessorLogicalPass: carried?.admission.logicalPass ?? launched?.terminal,
     ...(carried === null ? {} : { predecessorCarries: true }),
-    completePasses: launched?.completePasses ?? countCompleteLogicalPasses(owner?.attempts ?? []) + (inherited?.inheritedCompletePasses ?? 0),
+    completePasses,
     currentTarget: target, currentLineage: lineage,
     standardReview: request.standardReview, resultReader, dispositionStore, rangeProof: { cwd: root, exec },
     deltaAdmission: { sources: input.configuredSources, surface: live.context.errand !== null

@@ -1,6 +1,7 @@
 /** Complete-pass ceilings retain logical attempt bindings across fix checks. */
 import { describe, expect, it } from "vitest";
 import { resolveReviewPolicy } from "../../../../../src/scripts/review-gate/policy/review-policy-driver.js";
+import { projectReviewResolveCommandResult, ReviewResolveCommandEnvelopeSchema } from "../../../../../src/scripts/review-gate/review-resolve-envelope.js";
 import { CanonicalDigestSchema } from "../../../../../src/lib/kernel/index.js";
 
 const target = { repository: "arc/example", pullRequest: 42, headSha: "a".repeat(40) };
@@ -98,5 +99,20 @@ describe("coverage-selected ceiling admission", () => {
         maxConfirmedSeverity: null, materialFix: false, effectiveCoverage: "complete", coverageAdequate: true },
       additionalPassAuthorization: { target, lane: "standard", precedingProducerId: "local/final-five", completedPasses: 5, nextPass: 6 },
     })).toMatchObject({ state: "ready", payload: { pass: 6, ceilingOverrideApplied: true } });
+  });
+});
+
+it("reports the complete-pass budget on readiness and at the ceiling beside the admission identity", () => {
+  function show(ceiling: number) {
+    const result = resolveReviewPolicy({ ...base, maxPasses: ceiling, passNumbers: { next: 17 } });
+    return ReviewResolveCommandEnvelopeSchema.parse(projectReviewResolveCommandResult({
+      ...result, passBudget: { completePasses: base.nextPassContext.completePasses, ceiling },
+    }));
+  }
+  const ready = show(3);
+  expect(ready).toMatchObject({ state: "ready", passBudget: { completePasses: 2, ceiling: 3 }, payload: { pass: 17 } });
+  expect(ready).not.toHaveProperty("payload.maxPasses");
+  expect(show(2)).toMatchObject({
+    state: "approval-required", passBudget: { completePasses: 2, ceiling: 2 }, payload: { consequence: { nextPass: 17 } },
   });
 });

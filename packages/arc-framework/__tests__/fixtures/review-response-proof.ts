@@ -83,6 +83,7 @@ export function approvedRecord(
     sourceVerification: "verified";
     verifiedSeverity: "critical" | "major" | "minor";
     disposition: "fix" | "defer" | "reject";
+    cause?: string;
   } | {
     sourceVerification: "not-supported";
     verifiedSeverity: null;

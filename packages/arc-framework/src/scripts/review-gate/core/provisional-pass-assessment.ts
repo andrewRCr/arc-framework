@@ -3,6 +3,7 @@
 import { z } from "zod";
 
 import { isMaterialSeverity, ReviewLaneOfferSchema } from "./review-convergence.js";
+import { ReviewCauseRecurrenceSchema } from "./review-cause-facts.js";
 import { ReviewPassSchema } from "./review-pass.js";
 
 /** What approving the proposal's fixes does to the lane: whether the head moves, and what that head then needs. */
@@ -40,15 +41,17 @@ export const ProvisionalPassAssessmentSchema = z.strictObject({
     /** Whether the proposal fixes a major or critical finding, which needs another pass on every lane. */
     materialFix: z.boolean(),
   }),
+  /** causes whose consecutive findings require a stop at this proposal */
+  recurrenceStops: z.array(ReviewCauseRecurrenceSchema).min(1).optional(),
   capPosition: z.enum(["below-ceiling", "at-ceiling", "above-ceiling"]),
   fixConsequence: ProvisionalFixConsequenceSchema,
   laneOffer: ReviewLaneOfferSchema.optional(),
   potentialStopReason: z.literal("cap-exhausted").nullable(),
   nextPassAuthority: z.literal("none"),
   summaryText: z.string().trim().min(1),
-  /** The look's kind, position, and source, such as `Standard code review — pass 2, delegated agent (local)`. */
+  /** The look's kind, position, and source, such as `Standard code review — complete passes 2 of 4, delegated agent (local)`. */
   positionText: z.string().trim().min(1),
-  /** What the fixed head needs next, such as `standard pass 2`, or null when no fix moves the head. */
+  /** What the fixed head needs next, such as `another standard complete pass`, or null when no fix moves the head. */
   nextActivityText: z.string().trim().min(1).nullable(),
 }).superRefine((assessment, context) => {
   const position = assessment.ceilingPassCount < assessment.configuredMaxPasses

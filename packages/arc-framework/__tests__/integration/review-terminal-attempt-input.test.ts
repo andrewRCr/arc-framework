@@ -128,7 +128,8 @@ describe("terminal attempt recovery through the CLI and repository records", () 
     const replay = await runCli(["review", "resolve", input], { cwd: root });
     expect(replay.exitCode, replay.stderr).toBe(0);
     expect(JSON.parse(replay.stdout)).toMatchObject({ state: "pass-complete", nextAction: "none",
-      payload: { completedPasses: 2, verifiedTerminalSignal: { coverageAdequate: true, confirmedFindingCount: 0 } } });
+      passBudget: { completePasses: 2, ceiling: 2 },
+      payload: { verifiedTerminalSignal: { coverageAdequate: true, confirmedFindingCount: 0 } } });
     expect(await store.readOperation(operationId)).toEqual(before);
   });
 

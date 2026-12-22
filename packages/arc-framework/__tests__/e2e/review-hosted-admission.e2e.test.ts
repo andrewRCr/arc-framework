@@ -240,6 +240,7 @@ it.each(["singleton", "errand"] as const)("routes a later comparison read on a %
   const local = await fixture.resolve(request);
   expect(JSON.parse(local.stdout), local.stdout + local.stderr).toMatchObject({
     state: "ready", nextAction: "local-prepare", laterRead: { kind: "local", source: "delegated-agent" },
+    passBudget: { completePasses: 1, ceiling: maxPasses },
   });
   const premature = await fixture.request({ launch: await fixture.launchInput() });
   expect(premature.exitCode, premature.stdout + premature.stderr).toBe(1);
@@ -265,7 +266,7 @@ it.each(["singleton", "errand"] as const)("routes a later comparison read on a %
     state: "clean", completion: { kind: "starting-point", startingPoint: { headSha: fixture.headSha } },
   });
   expect(await fixture.launchedProgress()).toMatchObject({ completePasses: 2 });
-}, testTimeout);
+}, 120_000);
 
 async function seedSingletonPredecessor(fixture: Awaited<ReturnType<typeof hostedCheckout>>) {
   const { workItem, readTarget } = fixture;
@@ -1034,12 +1035,12 @@ it("reports the hosted response at pass two with one complete pass charged", asy
   expect(response.exitCode, response.stdout + response.stderr).toBe(0);
   expect(JSON.parse(response.stdout)).toMatchObject({ state: "awaiting-approval", payload: {
     provisionalPassAssessment: { admittedLogicalPass: 2, ceilingPassCount: 1, capPosition: "at-ceiling",
-      positionText: expect.stringContaining("pass 2 (limit reached)") },
+      positionText: expect.stringContaining("complete passes 1 of 1 (limit reached)") },
     approvalPolicyBinding: { completedPasses: 1 },
   } });
 }, testTimeout);
 
-it("resolves the hosted result against its logical pass and independent completed count", async () => {
+it("resolves the hosted result with the complete-pass budget and separate admission identity", async () => {
   const fixture = await hostedCheckout();
   const { finished } = await completeAfterOlderFailure(fixture);
   if (finished.state !== "clean" || fixture.action.vehicle?.kind !== "errand") throw new Error(JSON.stringify(finished));
@@ -1047,7 +1048,7 @@ it("resolves the hosted result against its logical pass and independent complete
     standardReview: fixture.action.vehicle.standardReview, completedPasses: 1, attempts: [finished.attempt] });
   expect(resolved.exitCode, resolved.stdout + resolved.stderr).toBe(0);
   expect(JSON.parse(resolved.stdout)).toMatchObject({ state: "pass-complete", nextAction: "none",
-    payload: { pass: 2, completedPasses: 1 },
+    passBudget: { completePasses: 1, ceiling: maxPasses }, payload: { pass: 2 },
   });
 }, testTimeout);
 

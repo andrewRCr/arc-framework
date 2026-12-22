@@ -520,6 +520,37 @@ export async function createHarness(
   return harness;
 }
 
+/** resolve the status observation before the handler projects its display */
+export function resolveFanOutStatus(
+  harness: Pick<FanOutHarness, "root" | "exec" | "baseHead" | "plan" | "states">,
+  input: Parameters<typeof resolveReviewStatus>[0],
+  host = deliveryHost(harness),
+): ReturnType<typeof resolveReviewStatus> {
+  return resolveReviewStatus(input, {
+    observe: async (statusTarget, admittedOverride, admittedCoverage, admittedSourceId, admittedAdditional) => ({
+      actualHeadSha: statusTarget.headSha,
+      requiredChecks: "green",
+      routedObligation: await readRoutedObligation(
+        harness.root,
+        harness.exec,
+        statusTarget,
+        42,
+        new RepositoryDeliveryMemberLookup({ cwd: harness.root, exec: harness.exec }),
+        harness.baseHead,
+        optionalReviewStatusJudgment({
+          ceilingOverride: admittedOverride,
+          additionalPassAuthorization: admittedAdditional,
+          coverage: admittedCoverage,
+          sourceId: admittedSourceId,
+        }),
+        host,
+      ),
+      currentBaseOid: harness.baseHead,
+      baseContained: true,
+    }),
+  });
+}
+
 export async function statusThroughHandler(
   harness: Pick<FanOutHarness, "root" | "exec" | "baseHead" | "plan" | "states">,
   target: { repository: string; headRef: string; headSha: string },
@@ -539,29 +570,7 @@ export async function statusThroughHandler(
     ...(sourceId === undefined ? {} : { source: sourceId }),
   }, undefined, {
     resolveRoot: () => harness.root,
-    resolve: (root, input) => resolveReviewStatus(input, {
-      observe: async (statusTarget, admittedOverride, admittedCoverage, admittedSourceId, admittedAdditional) => ({
-        actualHeadSha: statusTarget.headSha,
-        requiredChecks: "green",
-        routedObligation: await readRoutedObligation(
-          root,
-          harness.exec,
-          statusTarget,
-          42,
-          new RepositoryDeliveryMemberLookup({ cwd: root, exec: harness.exec }),
-          harness.baseHead,
-          optionalReviewStatusJudgment({
-            ceilingOverride: admittedOverride,
-            additionalPassAuthorization: admittedAdditional,
-            coverage: admittedCoverage,
-            sourceId: admittedSourceId,
-          }),
-          host,
-        ),
-        currentBaseOid: harness.baseHead,
-        baseContained: true,
-      }),
-    }),
+    resolve: (_root, input) => resolveFanOutStatus(harness, input, host),
     write: (text) => output.push(text),
     setExitCode: (code) => exitCodes.push(code),
   });

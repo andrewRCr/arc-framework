@@ -135,12 +135,12 @@ export const DeliveryReviewAttemptProgressSchema = z.strictObject({
 });
 
 export const DeliveryReviewMemberProgressSchema = z.strictObject({
-  completedPasses: z.number().int().nonnegative(),
+  completedPasses: z.number().int().nonnegative().optional(),
   completePasses: z.number().int().nonnegative(),
   passCeiling: z.number().int().positive(),
   attempts: z.array(DeliveryReviewAttemptProgressSchema),
 }).superRefine((progress, context) => {
-  if (progress.completePasses > progress.completedPasses) {
+  if (progress.completedPasses !== undefined && progress.completePasses > progress.completedPasses) {
     context.addIssue({
       code: "custom",
       path: ["completePasses"],
@@ -1290,25 +1290,38 @@ export function bindDeliveryReviewTerminusOffer(
   return terminusAction === undefined ? result : ReviewStatusResultSchema.parse({ ...result, terminusAction });
 }
 
-const ReviewStatusCommandResultSchemaInternal = z.union([
-  ReviewStatusResultSchema,
-  z.strictObject({
-    schemaVersion: z.literal(1),
-    mode: z.literal("review-status"),
-    target: ChangeRequestTargetRefSchema.nullable(),
-    requiredChecks: z.literal("unavailable"),
-    routedObligation: z.strictObject({ state: z.literal("blocked"), detail: z.string().trim().min(1) }),
-    currentBaseOid: z.null(),
-    state: z.literal("blocked"),
-    nextAction: z.literal("stop"),
-    reason: z.enum(["invalid-input", "wrong-route", "status-unavailable"]),
-    detail: z.string().trim().min(1),
-    remedy: SpineRemedySchema,
-  }),
+const ReviewStatusCommandFailureSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  mode: z.literal("review-status"),
+  target: ChangeRequestTargetRefSchema.nullable(),
+  requiredChecks: z.literal("unavailable"),
+  routedObligation: z.strictObject({ state: z.literal("blocked"), detail: z.string().trim().min(1) }),
+  currentBaseOid: z.null(),
+  state: z.literal("blocked"),
+  nextAction: z.literal("stop"),
+  reason: z.enum(["invalid-input", "wrong-route", "status-unavailable"]),
+  detail: z.string().trim().min(1),
+  remedy: SpineRemedySchema,
+});
+export type ReviewStatusCommandResult = ReviewStatusResult | z.infer<typeof ReviewStatusCommandFailureSchema>;
+
+export const ReviewStatusCommandResultSchema: z.ZodType<ReviewStatusCommandResult> = z.union([
+  ReviewStatusResultSchema, ReviewStatusCommandFailureSchema,
 ]);
-export type ReviewStatusCommandResult = z.infer<typeof ReviewStatusCommandResultSchemaInternal>;
-export const ReviewStatusCommandResultSchema: z.ZodType<ReviewStatusCommandResult> =
-  ReviewStatusCommandResultSchemaInternal;
+
+/** project the display after any exact terminus offer has bound its authority */
+export function projectReviewStatusCommandResult(result: ReviewStatusCommandResult): ReviewStatusCommandResult {
+  const display = ReviewStatusCommandResultSchema.parse(result);
+  // the exact terminus offer already binds its completed looks before the display is projected
+  if ("deliveryCursor" in display) {
+    const member = display.deliveryCursor?.currentMember;
+    if (member != null) delete member.progress.completedPasses;
+  }
+  if ("conjunction" in display.routedObligation) {
+    for (const member of display.routedObligation.conjunction.members) delete member.progress.completedPasses;
+  }
+  return display;
+}
 
 export interface ReviewStatusObservation {
   actualHeadSha: string;

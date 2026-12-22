@@ -71,6 +71,7 @@ it("accepts an incremental singleton chain without a projected meta", async () =
   { store: h.reference.store, projectId: h.reference.projectId });
   expect(exits, output).toEqual([]);
   expect(ReviewResolveCommandEnvelopeSchema.parse(JSON.parse(output))).toMatchObject({ state: "pass-complete",
-    payload: { pass: 2, completedPasses: 2, verifiedTerminalSignal: { coverageAdequate: true } } });
+    passBudget: { completePasses: 1 },
+    payload: { pass: 2, verifiedTerminalSignal: { coverageAdequate: true } } });
   await expect(access(join(cwd, ".arc/active/meta-example.md"))).rejects.toMatchObject({ code: "ENOENT" });
 }, 30_000);

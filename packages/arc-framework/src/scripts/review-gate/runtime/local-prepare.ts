@@ -174,6 +174,7 @@ export interface LocalPrepareDependencies {
     terminalResponsePerformed: boolean;
     predecessorOperationId?: string;
     predecessorLogicalPass?: number;
+    launchedLooks?: LaunchedReviewPassProgress["looks"];
     coverageAdmission?: LocalReviewCoverageAdmission;
     judgment?: ReviewLaneJudgment;
     order?: LocalComparisonOrder;
@@ -496,6 +497,7 @@ async function resolveSettlementPolicyAdmission(
       ? { workUnitId: input.authority.vehicle.identity }
       : {}),
     standardReview: projection,
+    launchedLooks: launchedCounts?.looks,
     completePasses: launchedCounts?.completePasses ?? (allocatedPass === undefined ? inherited.inheritedCompletePasses : 0)
       + countCompleteLogicalPasses(owner?.attempts ?? []),
     completedPasses: launchedCounts?.completedPasses ?? (allocatedPass === undefined ? inherited.inheritedCompletedPasses : 0) + (owner?.completedPasses ?? 0),

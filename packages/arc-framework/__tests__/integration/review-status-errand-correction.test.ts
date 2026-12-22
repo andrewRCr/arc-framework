@@ -1,6 +1,7 @@
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import type { GitExec } from "../../src/lib/git/exec.js";
-import { ReviewResolveEnvelopeSchema, type ReviewAdditionalPassAuthorization } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
+import type { ReviewAdditionalPassAuthorization } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
+import { ReviewResolveCommandEnvelopeSchema } from "../../src/scripts/review-gate/review-resolve-envelope.js";
 import type { ReviewCeilingOverride } from "../../src/scripts/review-gate/policy/review-ceiling-override.js";
 import type { StandardReviewObligationProjection } from "../../src/scripts/review-gate/policy/standard-review-projection-schema.js";
 import { LocalPrepareEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
@@ -969,7 +970,8 @@ describe("ordinary resolve next-pass records", () => {
       const predecessor = await createRepositoryReviewResultReader(errand.publisher).readResult(errand.firstAttemptId);
       expect(await resolveErrandReview(errand, predecessor, 42)).toMatchObject({ exitCodes: [], result: {
         state: "ready", nextAction: "hosted-request",
-        payload: { sourceId: "codex-pr", pass: 2, maxPasses: 2, coverage: "complete", ceilingOverrideApplied: false },
+        passBudget: { completePasses: 1, ceiling: 2 },
+        payload: { sourceId: "codex-pr", pass: 2, coverage: "complete", ceilingOverrideApplied: false },
       } });
     });
   });
@@ -993,7 +995,7 @@ describe("ordinary resolve next-pass records", () => {
         state: "approval-required", payload: { consequence: { exhaustedPassCount: 2, nextPass: 3 } },
       } });
       if (open) expect(await errand.readStatus()).toMatchObject({ state: "approval-required",
-        detail: expect.stringContaining("used 1 complete standard-review passes") });
+        detail: expect.stringContaining("used 1 of 1 complete standard-review passes") });
     });
   });
 
@@ -1185,7 +1187,7 @@ describe("full Errand cadence", () => {
           message: expect.stringMatching(/requires a pull request\. Once the pull request is open, run `arc review change-request resolve --head-ref <branch> --head-sha <sha>`.*arc review status --target <targetRef>.*review-hosted-request.*action unchanged\.$/u),
         }]),
       } });
-    const diagnostic = ReviewResolveEnvelopeSchema.parse(waiting.result).diagnostics
+    const diagnostic = ReviewResolveCommandEnvelopeSchema.parse(waiting.result).diagnostics
       .find(entry => entry.code === "source-awaits-change-request");
     const command = /`arc review status --target <targetRef>(?: --source ([\w-]+))?`/u.exec(diagnostic?.message ?? "");
     if (command === null) throw new Error(`expected a status command in: ${diagnostic?.message}`);

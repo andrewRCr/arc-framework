@@ -14,8 +14,6 @@ export interface ProvisionalStandardPassFacts {
   readonly facts: NextPassFacts;
   readonly chainAdequate: boolean;
   readonly delegatedAgentSelectable: boolean;
-  readonly nextLogicalPass?: number;
-  readonly lastCompleteLogicalPass?: number;
   readonly completePassSources?: readonly string[];
   readonly earlierMaterialFindings?: ReturnType<typeof countVerifiedMaterialFindings>;
   readonly fixReader?: LaterReviewSource;
@@ -120,18 +118,17 @@ function sourceText(result: ReviewResult): string {
 }
 
 /**
- * Mark a pass at or past the configured limit, where another pass needs an override; below it the limit goes unsaid,
- * since the reader configured it.
+ * mark a budget at or past the configured limit, where another complete pass needs an override
  */
 function limitNote(pass: number, limit: number): string {
   return pass < limit ? "" : pass === limit ? " (limit reached)" : " (over limit)";
 }
 
-function standardPosition(result: ReviewResult, facts: NextPassFacts, ceiling: number, pass: number): string {
-  const note = limitNote(facts.completePasses, ceiling);
-  if (result.admission.effectiveCoverage === "complete") return `pass ${pass}${note}`;
-  if (result.admission.effectiveCoverage === null) return `unproven coverage since pass ${pass}${note}`;
-  return `fix check, round ${fixCheckRound(result, facts)} since pass ${pass}${note}`;
+function standardPosition(result: ReviewResult, facts: NextPassFacts, ceiling: number): string {
+  const budget = `complete passes ${facts.completePasses} of ${ceiling}${limitNote(facts.completePasses, ceiling)}`;
+  if (result.admission.effectiveCoverage === "complete") return budget;
+  if (result.admission.effectiveCoverage === null) return `unproven coverage, ${budget}`;
+  return `fix check, round ${fixCheckRound(result, facts)}, ${budget}`;
 }
 
 /** Project a proposal against repository-derived standard facts. */
@@ -182,14 +179,15 @@ export function projectProvisionalPassAssessment(input: {
     ? "No confirmed findings."
     : `${confirmedFindingCount} confirmed finding${confirmedFindingCount === 1 ? "" : "s"}, `
       + `highest ${severitySymbol[maxConfirmedSeverity]} ${maxConfirmedSeverity}.`;
-  const lastComplete = input.standardFacts.lastCompleteLogicalPass ?? ceilingPassCount;
-  const nextPass = `standard complete pass ${input.standardFacts.nextLogicalPass ?? ceilingPassCount + 1}`;
-  const nextFixCheck = `fix check, round ${fixCheckRound(input.result, input.standardFacts.facts) + 1} since pass ${lastComplete}`;
+  const nextPass = "another standard complete pass";
+  const nextFixCheck = `fix check, round ${fixCheckRound(input.result, input.standardFacts.facts) + 1}`;
   const belowCeiling = capPosition === "below-ceiling";
   const consequenceText = fixConsequenceText(fixConsequence, belowCeiling, nextPass, nextFixCheck);
-  const position = standardPosition(input.result, input.standardFacts.facts, input.configuredMaxPasses, lastComplete);
+  const position = standardPosition(input.result, input.standardFacts.facts, input.configuredMaxPasses);
   const reviewText = `Standard code review — ${position}, ${sourceText(input.result)}`;
+  const { recurrenceStops } = input.standardFacts.facts;
   return ProvisionalPassAssessmentSchema.parse({
+    ...(recurrenceStops?.length ? { recurrenceStops } : {}),
     status: "provisional",
     lane: input.lane,
     admittedLogicalPass: input.admittedLogicalPass,

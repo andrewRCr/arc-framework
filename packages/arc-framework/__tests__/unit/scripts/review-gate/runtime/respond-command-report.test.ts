@@ -37,7 +37,7 @@ it("renders caller judgments beside computed facts without changing or storing t
   expect(response.state).toBe("awaiting-approval");
   if (response.state !== "awaiting-approval") throw new Error("expected a proposed report");
   const text = response.payload.dispositionReportText;
-  expect(text.startsWith("**Standard code review — pass 1, delegated agent (local)** · 🟠 1 major\n\n### F1 — Repair the branch\n\n"
+  expect(text.startsWith("**Standard code review — complete passes 1 of 2, delegated agent (local)** · 🟠 1 major\n\n### F1 — Repair the branch\n\n"
     + "🟠 major · unusual trigger · FIX (new design) · fails Correctness and failure behavior\n")).toBe(true);
   expect(response.payload.showReportWhole).toMatch(/dispositionReportText.*whole.*before you ask/u);
   expect(text.match(/\*\*Decisions\*\*/gu)).toHaveLength(1);

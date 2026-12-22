@@ -135,14 +135,31 @@ function createLocalPolicyRequest(
   return policyRequest;
 }
 
+type LocalPolicyAdmission = Parameters<LocalPrepareDependencies["validatePolicyAdmission"]>[0];
+
+interface LocalPolicyAdmissionContext {
+  input: LocalReviewInvocationInput;
+  resultReader: ReturnType<typeof createRepositoryReviewResultReader>;
+  dispositionStore: ApprovedDispositionRecordReader;
+  operationStore: ReviewOperationStateStore;
+}
+
+async function localReviewOfferFacts(request: LocalPolicyAdmission, context: LocalPolicyAdmissionContext,
+  nextPassContext: Parameters<typeof deriveNextPassFacts>[0]["nextPassContext"], ceiling: number) {
+  const { repositoryId, target, lineage, workUnitId, order } = request;
+  const { input, operationStore, dispositionStore } = context;
+  const history = await readReviewLaneHistory({ store: operationStore, dispositionStore,
+    repositoryId, headSha: target.headSha, lineage, workUnitId,
+    resolveSupersessionAncestors: createLocalReviewCandidateReader(input).readSupersessionAncestors });
+  return deriveNextPassFacts({ ...history, nextPassContext, target, ceiling,
+    launchedLooks: request.passNumbers === undefined ? undefined : request.launchedLooks ?? [],
+    exec: input.reads?.rawExec(input.rawGit) ?? input.rawGit ?? createRawGitExec(input.cwd),
+    ...(order === undefined ? {} : { reviewDifference: buildReviewDifferenceInput(order.comparison) }) });
+}
+
 async function validateLocalPolicyAdmission(
-  request: Parameters<LocalPrepareDependencies["validatePolicyAdmission"]>[0],
-  context: {
-    input: LocalReviewInvocationInput;
-    resultReader: ReturnType<typeof createRepositoryReviewResultReader>;
-    dispositionStore: ApprovedDispositionRecordReader;
-    operationStore: ReviewOperationStateStore;
-  },
+  request: LocalPolicyAdmission,
+  context: LocalPolicyAdmissionContext,
 ): ReturnType<LocalPrepareDependencies["validatePolicyAdmission"]> {
   const {
     repositoryId, target, lineage, standardReview, workUnitId,
@@ -212,12 +229,7 @@ async function validateLocalPolicyAdmission(
       const unresolved = await resolveEvidenceBoundReviewPolicyContinuation(policyRequest, {
         terminalResponsePerformed,
       }, policyDependencies);
-      const history = await readReviewLaneHistory({ store: context.operationStore,
-        dispositionStore: context.dispositionStore, repositoryId, headSha: target.headSha, lineage, workUnitId,
-        resolveSupersessionAncestors: createLocalReviewCandidateReader(context.input).readSupersessionAncestors });
-      const facts = await deriveNextPassFacts({ ...history, nextPassContext, target, ceiling: policy.maxPasses,
-        exec: context.input.rawGit ?? createRawGitExec(context.input.cwd),
-        ...(order === undefined ? {} : { reviewDifference: buildReviewDifferenceInput(order.comparison) }) });
+      const facts = await localReviewOfferFacts(request, context, nextPassContext, policy.maxPasses);
       const coverage = resolveLocalReviewCoverageSelection({
         policy: unresolved, target, sourceId: "delegated-agent", standardReview, nextPassContext: coverageContext, facts,
         completedPasses: request.completedPasses,

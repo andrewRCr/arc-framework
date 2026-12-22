@@ -542,8 +542,9 @@ describe("arc review respond for an Errand", () => {
     const recorded = await invokeReview(repository, stop, { schemaVersion: 1, action: "accept", ...offer.payload,
       judgment: { mode: "owner-accepted", reason: "Proceed before opening a pull request.", covers: "The first code pass." },
     });
-    expect(await resolve()).toMatchObject({ state: "owner-accepted", nextAction: "none", payload: {
-      completedPasses: 0, consumedPass: false, attemptedSources: [],
+    expect(await resolve()).toMatchObject({ state: "owner-accepted", nextAction: "none",
+      passBudget: { completePasses: 0 }, payload: {
+      consumedPass: false, attemptedSources: [],
       terminus: { decisionKey: (recorded.payload.reference as { key: string }).key, completedPasses: 0 },
     } });
   }, 60_000);

@@ -1,9 +1,11 @@
 /** Unstored standard-lane facts shared by offers, reports, and lane reads. */
 import { z } from "zod";
 import { LaneResponsePerformanceSchema } from "../core/operation-state-schema.js";
+import { ReviewCauseRecurrenceSchema, ReviewMaterialCauseSchema } from "../core/review-cause-facts.js";
 
 const LookSchema = z.strictObject({
   producerId: z.string().min(1), logicalPass: z.number().int().positive(),
+  completePassOrdinal: z.number().int().positive().optional(),
   coverage: z.enum(["complete", "fix-check"]), outcome: z.string().min(1),
 });
 const TrendSchema = LookSchema.extend({
@@ -26,6 +28,8 @@ export const NextPassFactsSchema = z.strictObject({
   chainProven: z.boolean(), rangeSize: z.strictObject({ target: SizeSchema, fix: SizeSchema.nullable() }),
   completePasses: z.number().int().nonnegative(), ceiling: z.number().int().positive(),
   fixChecksSinceLastComplete: z.array(LookSchema), materialTrend: z.array(TrendSchema),
+  recurrenceStops: z.array(ReviewCauseRecurrenceSchema).optional(),
+  materialOccurrences: z.array(ReviewMaterialCauseSchema).optional(),
   coveragePaths: z.array(z.string().min(1)).optional(),
 });
 export type NextPassFacts = z.infer<typeof NextPassFactsSchema>;

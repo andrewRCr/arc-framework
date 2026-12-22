@@ -20,7 +20,8 @@ export async function projectReviewLaneRead(input: Omit<Parameters<typeof derive
   const lineages = [input.lineage, ...(input.inheritedLineages ?? [])];
   const progress = input.progress.filter(owner => owner.lane === "standard"
     && lineages.some(lineage => laneSubjectOwnerMatches(owner.lineage, lineage)));
-  const producers = new Set(progress.flatMap(owner => owner.attempts.map(attempt => attempt.attemptId)));
+  const producers = new Set(input.launchedLooks?.map(look => look.producerId)
+    ?? progress.flatMap(owner => owner.attempts.map(attempt => attempt.attemptId)));
   const dispositions = input.dispositions.filter(record => producers.has(record.operationId));
   const rejections = dispositions.flatMap(record => currentApprovedDispositionNode(record).approvedDisposition.dispositionSet
     .findings.filter(finding => finding.disposition === "reject").map(finding => ({ lane: "standard",

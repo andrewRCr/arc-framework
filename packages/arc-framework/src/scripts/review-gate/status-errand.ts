@@ -375,7 +375,7 @@ async function resolveErrandLaneAtHead(input: {
   readonly sourceId?: string;
   readonly automaticGrants?: NativeAutomaticGrants;
   readonly progressThroughRefusal?: LaunchedReviewPassProgress;
-}): Promise<ReviewResolveEnvelope> {
+}): Promise<{ policy: ReviewResolveEnvelope; completePasses: number; ceiling: number }> {
   const { store, terminal, result, policyTarget } = input;
   const settings = (await readConfigSettings(input.cwd)).settings;
   const configured = resolveConfiguredLanePolicy({
@@ -398,7 +398,7 @@ async function resolveErrandLaneAtHead(input: {
       cwd: input.cwd, exec: input.exec, predecessor, current, store, dispositionStore, errand: input.errand,
     }),
   });
-  return resolveEvidenceBoundReviewPolicyContinuation({
+  const policy = await resolveEvidenceBoundReviewPolicyContinuation({
     ...(input.sourceId === undefined ? {} : { invocation: { mode: "force" as const, sourceId: input.sourceId } }),
     schemaVersion: 1,
     target: policyTarget,
@@ -434,6 +434,7 @@ async function resolveErrandLaneAtHead(input: {
     }),
     confirmTarget: (target) => Promise.resolve(target),
   });
+  return { policy, completePasses: nextPassContext.completePasses, ceiling: configured.maxPasses };
 }
 
 /**
@@ -479,7 +480,7 @@ async function readCarriedErrandReview(input: {
     || !completesCurrentRubric(terminal, pullRequest)) return null;
   const proof = input.proofKind === "comparison" ? "comparison" : await readLegacyCarryProof(input, terminal.sourceId);
   if (proof === null) return null;
-  const policy = await resolveErrandLaneAtHead({
+  const { policy } = await resolveErrandLaneAtHead({
     cwd: input.cwd, exec: input.exec, publisher: input.publisher, store: input.store, resultReader: input.resultReader,
     dispositionStore: input.dispositionStore,
     errand: input.errand, policyTarget: { repository: target.repository, pullRequest, headSha: priorHead },
@@ -979,7 +980,7 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
         currentBase: await currentErrandDiffBase(exec, input.target.headSha, input.currentBaseOid, baseRef),
       });
     }
-    const policy = await resolveErrandLaneAtHead({
+    const { policy, completePasses, ceiling } = await resolveErrandLaneAtHead({
       automaticGrants: grants.automaticGrants,
       dispositionStore,
       cwd: input.cwd, exec, publisher, store, resultReader, errand: selected.record, sourceId: input.sourceId,
@@ -999,9 +1000,9 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
       allowOwnerStop: true });
     if (refusal !== null) return refusal;
     if (policy.state === "approval-required") {
+      const count = `This Errand claim has used ${completePasses} of ${ceiling} complete standard-review passes. `;
       return { state: "approval-required", scope: "errand",
-        detail: `This Errand claim has used ${progress.completePasses} complete standard-review passes; `
-          + "another complete pass needs an exact one-pass Owner override.",
+        detail: `${count}Another complete pass needs an exact one-pass Owner override.`,
         consequence: policy.payload.consequence };
     }
     if (policy.state === "invalid-override") {

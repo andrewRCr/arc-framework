@@ -24,6 +24,7 @@ import {
   composeDeliveryReviewObligation,
   composeSingletonReviewObligation,
   ReviewStatusResultSchema,
+  projectReviewStatusCommandResult,
   ReviewStatusWorkUnitInputSchema,
   RoutedReviewObligationSchema,
   resolveReviewStatus,
@@ -857,7 +858,7 @@ describe("review status", () => {
     });
   });
 
-  it("reports logical and complete member-pass counts independently", () => {
+  it("reports complete member passes against the ceiling in the status result", async () => {
     const discharge = {
       ...deliveryDischarge({
         discharged: false,
@@ -873,11 +874,13 @@ describe("review status", () => {
       discharges: [discharge],
     });
 
-    expect(obligation).toMatchObject({
-      conjunction: {
-        members: [{ progress: { completedPasses: 2, completePasses: 1 } }],
-      },
-    });
+    const status = await resolveReviewStatus({ target }, port({ routedObligation: obligation }));
+    const result = projectReviewStatusCommandResult(status);
+    expect(result.routedObligation).toMatchObject({ conjunction: {
+      members: [{ progress: { completePasses: 1, passCeiling: 2, attempts: [] } }],
+    } });
+    expect(result.routedObligation).not.toHaveProperty("conjunction.members.0.progress.completedPasses");
+    expect(result).not.toHaveProperty("deliveryCursor.currentMember.progress.completedPasses");
   });
 
   it("binds a ceiling stop to one submit-ready exact member terminus offer", async () => {

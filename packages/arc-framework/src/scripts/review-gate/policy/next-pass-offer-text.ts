@@ -23,7 +23,7 @@ export function materialTrendEntries(
     let placed = positions.get(look.producerId);
     if (placed === undefined) {
       if (look.coverage === "complete") {
-        completePass += 1;
+        completePass = look.completePassOrdinal ?? completePass + 1;
         round = 0;
         placed = { position: `complete pass ${completePass} of ${facts.ceiling}`, pass: completePass };
       } else {
@@ -119,7 +119,7 @@ export function nextPassConsiderations(facts: NextPassFacts, retrigger: ReviewRe
     `Complete passes: ${facts.completePasses} of ${facts.ceiling}. A complete pass spends this budget; a fix check does not. `
       + "A tight budget favors verifying repairs in a fix check, preserving complete passes for a successor look when the defect signal justifies one. "
       + "At the ceiling, another complete pass needs the Owner’s override.",
-    `Fix checks since the last complete pass: ${facts.fixChecksSinceLastComplete.length}${checks === "" ? "" : ` (${checks})`}. `
+    `Fix checks under the latest complete pass: ${checks === "" ? "none" : checks}. `
       + "Their results show repair convergence; material fixes remaining favor another fix check before a successor pass is considered.",
     `Fix range: ${sizeText(facts.rangeSize.fix)}; target: ${sizeText(facts.rangeSize.target)}. `
       + `When the chain is proven, a smaller fix range favors a fix check; a broad range supports considering ${followingPass}.`,

@@ -589,7 +589,7 @@ it("reports one completed pass in the response to findings on logical pass two",
   expect(response).toMatchObject({ payload: {
     approvalPolicyBinding: { completedPasses: 1, finalAttempt: { reviewOperationId: prepared.payload.operationId } },
     provisionalPassAssessment: { admittedLogicalPass: 2, ceilingPassCount: 1,
-      positionText: expect.stringContaining("pass 2"), nextActivityText: expect.stringContaining("since pass 2") },
+      positionText: expect.stringContaining("complete passes 1 of 4"), nextActivityText: expect.stringContaining("fix check, round 1") },
   } });
 }, 60_000);
 

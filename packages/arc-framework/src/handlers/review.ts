@@ -48,7 +48,7 @@ import { compareSingletonReviewProducer } from "../scripts/review-gate/runtime/s
 import { hasDeliveryReviewPlan, olderReviewProducer, readAcceptedStopComparison, readAcceptedStopFailure, usesLaunchedReviewAuthority } from "../scripts/review-gate/runtime/accepted-stop-policy.js";
 import type { ReviewIntegrationBoundary } from "../lib/store/kinds/review/integration-boundary/schema.js";
 import type { ReviewClosure } from "../scripts/review-gate/review-closure-schema.js";
-import { ReviewResolveCommandEnvelopeSchema } from "../scripts/review-gate/review-resolve-envelope.js";
+import { projectReviewResolveCommandResult, ReviewResolveCommandEnvelopeSchema } from "../scripts/review-gate/review-resolve-envelope.js";
 import { resolveErrandActClosure } from "../scripts/review-gate/runtime/errand-act-closure.js";
 import { allocateFreshReviewPass } from "../scripts/review-gate/core/review-pass-allocation.js";
 import { readResolveNextPassContext, readHostedErrandNextPassContext } from "./review-next-pass-context.js";
@@ -435,6 +435,7 @@ import {
 import { spineRemedy } from "../scripts/integration/spine-refusal.js";
 import {
   ReviewStatusCommandResultSchema,
+  projectReviewStatusCommandResult,
   resolveReviewStatus,
   ReviewStatusSourceIdSchema,
   ReviewStatusTargetInputSchema,
@@ -994,7 +995,7 @@ export async function handleReviewStatus(
     return;
   }
   try {
-    dependencies.write(`${JSON.stringify(ReviewStatusCommandResultSchema.parse(
+    dependencies.write(`${JSON.stringify(projectReviewStatusCommandResult(
       await commandReads.run(() => ("target" in parsed.data
         ? dependencies.resolve(cwd, parsed.data)
         : dependencies.resolveWorkUnit(cwd, parsed.data))),
@@ -1529,7 +1530,9 @@ async function resolveConfiguredReviewPolicy(
       return openResolveClosure(closure);
     }
     const routingRequest = requestAtStandingReview(request, closure);
-    const policy = await resolveBoundReviewPolicy(routingRequest, root, exec, bound, undefined, closure);
+    let budget: ResolveBudget | undefined;
+    const resolved = await resolveBoundReviewPolicy(routingRequest, root, exec, bound, undefined, closure, value => { budget = value; });
+    const policy = { ...resolved, ...(budget === undefined ? {} : { passBudget: budget }) };
     if (closure === undefined) return policy;
     if (policy.state === "owner-accepted") return { ...policy, closure: { ...closure, blockers: [] } };
     if (policy.laterRead !== undefined) return { ...policy, closure };
@@ -1586,6 +1589,25 @@ async function readResolveLaunchPosition(request: StandardReviewPolicyCommandReq
   return { request, launched, next };
 }
 
+async function confirmBoundPolicyTarget(attemptedTarget: ReviewResult["target"],
+  input: { exec: GitExec; cwd: string }, target: ReviewPolicyCommandRequest["target"]): Promise<ReviewResult["target"]> {
+  const confirmation = await confirmLocalReviewTarget({ exec: input.exec, cwd: input.cwd, attemptedTarget });
+  if (confirmation.state === "current") return confirmation.target;
+  // only a request already at the checkout's head is stale in its attempts alone
+  if (confirmation.currentTarget.headSha === target.headSha
+    && confirmation.attemptedTarget.headSha !== target.headSha) {
+    throw new StaleLaneAttemptsError({
+      attemptHeadSha: confirmation.attemptedTarget.headSha, targetHeadSha: target.headSha,
+    });
+  }
+  if (confirmation.currentTarget.headSha !== target.headSha) {
+    throw new StaleReviewTargetError(target, confirmation.currentTarget.headSha);
+  }
+  throw new Error("review producer target does not match the current exact target");
+}
+
+type ResolveBudget = { completePasses: number; ceiling: number };
+
 async function resolveBoundReviewPolicy(
   submitted: StandardReviewPolicyCommandRequest,
   root: string,
@@ -1593,6 +1615,7 @@ async function resolveBoundReviewPolicy(
   bound: Awaited<ReturnType<typeof resolveReviewPolicyInvocation>>,
   singletonLineage?: SingletonPublicationLineage,
   closure?: ReviewClosure,
+  captureBudget?: (budget: ResolveBudget) => void,
 ): Promise<z.infer<typeof ReviewResolveEnvelopeSchema>> {
   const { localCodeReaderUnavailable, ...inputRequest } = submitted;
   let request: StandardReviewPolicyCommandRequest = inputRequest;
@@ -1602,6 +1625,7 @@ async function resolveBoundReviewPolicy(
     settings,
   });
   if (bound.store.capabilities.stateOffBranch && bound.workItem === undefined) {
+    captureBudget?.({ completePasses: 0, ceiling: maxPasses });
     return resolveNativeOwnerlessReviewPolicy(request, { sources: configuredSources, maxPasses });
   }
   const { publisher, family } = createReviewCompositionContext({ ...bound, cwd: root });
@@ -1643,38 +1667,19 @@ async function resolveBoundReviewPolicy(
     confirmIncrementalApplicability: createResolveContributionConfirmation({
       ...bound, root, exec, request, dispositionStore, readResponsePerformance, baseRef: settings["branch.base"], readObservedBaseTip,
     }),
-    confirmTarget: async (attemptedTarget) => {
-      const confirmation = await confirmLocalReviewTarget({
-        exec,
-        cwd: root,
-        attemptedTarget,
-      });
-      if (confirmation.state !== "current") {
-        // Only a request already at the checkout's head is stale in its attempts alone.
-        if (confirmation.currentTarget.headSha === request.target.headSha
-          && confirmation.attemptedTarget.headSha !== request.target.headSha) {
-          throw new StaleLaneAttemptsError({
-            attemptHeadSha: confirmation.attemptedTarget.headSha,
-            targetHeadSha: request.target.headSha,
-          });
-        }
-        if (confirmation.currentTarget.headSha !== request.target.headSha) {
-          throw new StaleReviewTargetError(request.target, confirmation.currentTarget.headSha);
-        }
-        throw new Error("review producer target does not match the current exact target");
-      }
-      return confirmation.target;
-    },
+    confirmTarget: attemptedTarget => confirmBoundPolicyTarget(attemptedTarget, { exec, cwd: root }, request.target),
   };
   if (sources.length === 0 || request.standardReview.obligation === "exempt" || stoppedFailure !== undefined) {
+    captureBudget?.({ completePasses: launched?.completePasses ?? 0, ceiling: maxPasses });
     const composed = await composeNativePolicyGrants({ ...bound, cwd: root, request, singletonLineage,
       operationStore, resultReader, baseBranch: settings["branch.base"], incremental: false, readObservedBaseTip });
     return resolveEvidenceBoundReviewPolicy(composed, { ...dependencies, ...heldPolicyAuthority(composed, operationStore.stateOffBranch === true) });
   }
   const nextPassContext = await readResolveNextPassContext({
     ...bound, request, root, exec, operationStore, resultReader, dispositionStore, configuredSources: sources, singletonLineage,
-    closure, localCodeReaderUnavailable, outcomes: family.mode === "stored" ? family.ports.outcomes : undefined,
+    closure, launchedProgress: launched, localCodeReaderUnavailable, outcomes: family.mode === "stored" ? family.ports.outcomes : undefined,
     confirmApplicability: dependencies.confirmIncrementalApplicability, readObservedBaseTip,
+    captureCompletePasses: completePasses => captureBudget?.({ completePasses, ceiling: maxPasses }),
   });
   const resolveAt = async (chosenCoverage?: "complete") => {
     const composed = await composeNativePolicyGrants({ ...bound, cwd: root, request, singletonLineage, operationStore, resultReader,
@@ -1994,6 +1999,7 @@ export async function handleReviewResolve(
       return dependencies.resolve(parsed, root)
         .catch((error: unknown) => staleReviewTargetResult(error, parsed))
         .then(result => requireReviewSourceSelection(result, parsed))
+        .then(projectReviewResolveCommandResult)
         .catch((error: unknown) => { throw reviewResolveError(error, request); });
     },
     remedyFor: reviewResolveRemedy,

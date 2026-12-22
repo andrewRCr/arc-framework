@@ -67,11 +67,15 @@ export function reviewLaunchRequestIds(launches: readonly ReviewLaunch[]): Reado
 export function countLaunchedProducerPasses(launches: readonly ReviewLaunch[], outcomes: readonly ReviewOutcome[],
   producerId?: string) {
   const requests = reviewLaunchRequestIds(launches);
-  const completed = outcomes.filter(outcome => outcome.lane === "standard"
-    && (outcome.outcome === "clean" || outcome.outcome === "findings")
-    && requests.has(reviewOutcomeLaunchRequestId(outcome) ?? ""));
-  const ordered = completed.sort((left, right) => Date.parse(left.endedAt) - Date.parse(right.endedAt)
-    || left.logicalPass - right.logicalPass);
+  const order = new Map(launches.flatMap(launch => launch.codeRead === undefined ? []
+    : [[launch.codeRead.requestId, Date.parse(launch.recordedAt)] as const]));
+  const ordered = outcomes.flatMap(outcome => {
+    const requestId = reviewOutcomeLaunchRequestId(outcome);
+    if (outcome.lane !== "standard" || (outcome.outcome !== "clean" && outcome.outcome !== "findings")
+      || requestId === null || !requests.has(requestId)) return [];
+    return [{ outcome, recordedAt: order.get(requestId) ?? 0 }];
+  }).sort((left, right) => left.recordedAt - right.recordedAt || left.outcome.logicalPass - right.outcome.logicalPass)
+    .map(({ outcome }) => outcome);
   const producer = producerId === undefined ? ordered.at(-1) : ordered.find(outcome => outcome.attemptId === producerId);
   if (producer === undefined) return undefined;
   const throughProducer = ordered.slice(0, ordered.indexOf(producer) + 1);
@@ -81,7 +85,12 @@ export function countLaunchedProducerPasses(launches: readonly ReviewLaunch[], o
     producerId: standing.attemptId,
     completedPasses: new Set(throughProducer.slice(0, throughProducer.indexOf(standing) + 1).map(outcome => outcome.logicalPass)).size,
   };
+  const spentPasses = new Set<number>();
+  const looks = throughProducer.map(outcome => {
+    const spent = reviewOutcomeSpentCompletePass(outcome);
+    if (spent) spentPasses.add(outcome.logicalPass);
+    return { producerId: outcome.attemptId, ...(spent ? { completePassOrdinal: spentPasses.size } : {}) };
+  });
   return { terminal: producer.logicalPass, completedPasses: new Set(throughProducer.map(outcome => outcome.logicalPass)).size,
-    completePasses: new Set(throughProducer.filter(reviewOutcomeSpentCompletePass).map(outcome => outcome.logicalPass)).size,
-    lastComplete: complete.at(-1)?.logicalPass, refusedAfter };
+    completePasses: spentPasses.size, lastComplete: complete.at(-1)?.logicalPass, refusedAfter, looks };
 }

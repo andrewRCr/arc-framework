@@ -199,6 +199,8 @@ export const DispositionApprovalSchema = z.strictObject({
   dispositionSetId: CanonicalDigestSchema,
   approvedBy: IdentifierSchema,
   approvedAt: z.iso.datetime({ offset: true }),
+  /** the Owner starts this cause afresh at the producer look bound by the approved set */
+  restartCause: DispositionCauseSchema.optional(),
 });
 export type DispositionApproval = z.infer<typeof DispositionApprovalSchema>;
 
