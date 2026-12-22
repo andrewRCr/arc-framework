@@ -674,24 +674,6 @@
   after a refused commit) leaves it captured under tasks that do not own it, and only a hand edit of the stored meta
   corrects it; it proposed an `--uncapture <sha>` option.
 
-### `[ ]` **Attribute the 1.6 s Node-side stretch in the Windows join before the store opens**
-- _Hold:_ `true`
-- _Created:_ `2026-12-15`
-- _Id:_ `50a0ab56`
-- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
-  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
-
-- _Observation:_ `adopter-install-authority`'s Windows trace of the join case in `store-ref-init-designation.test.ts`
-  (2026-12-04, desktop Windows runner through arc-offload, against hosted run `47239291548`) found a 1.6 s stretch with
-  no Git process between the ignore guard and the store open, against 0.19 s on Linux. It is not Git process cost, so it
-  stays outside `git-read-reuse`, which takes the same entry's Git rereads (inbound `49384a59`).
-
-- _Approach:_ profile the join on a Windows runner (`--cpu-prof`) across that stretch, name the work in it (file system
-  calls, module loading, synchronous waits), and fix it if it is ARC's; otherwise record what it is.
-
-- _Captured during:_ `git-read-reuse` planning, the owner's planning pass over inbound `49384a59` (2026-12-07); split
-  from that entry's Git rereads, which fold into the draft.
-
 ### `[ ]` **Remove a retired framework skill's harness copy on `arc update`**
 - _Hold:_ `true`
 - _Created:_ `2026-12-15`
