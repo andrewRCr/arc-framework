@@ -2564,8 +2564,8 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
       key needs a stored member. 5.5 adds `precondition.renewal` to an approved-fix decision (gate step 3: D1.16's
       table gains a row). The smaller fix the findings rule gives an unusual case stores nothing: after both cancels,
       the refusal names the accepted stop at that head, or a new head, where a new approval has its own key. 5.5 and
-      5.R stay open and uncommitted until the answer; `main`'s build reads beside the renewed decision as beside the
-      other new choices.
+      5.R stay open and uncommitted until the answer, staged at tree `4ef67f77`, whose full checks passed; `main`'s
+      build reads beside the renewed decision as beside the other new choices.
     - Fix reads in the recurrence count. D2.7 counts "three consecutive looks", a look includes a fix's read, and as
       built a clean fix read ends a cause's streak; so pass, fix, clean read, pass, repeated, never stops, though D2.7
       says approving a repair does not restart the count and fix reads are bounded by the stop. Leaving a streak
