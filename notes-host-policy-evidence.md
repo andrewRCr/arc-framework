@@ -58,12 +58,34 @@ From GitHub's published REST description and GraphQL introspection.
 - Rules that hold a merge on a result: `required_status_checks`, `workflows`, `code_scanning`, `code_quality`,
   `code_coverage`, `required_deployments`, `license_compliance_scanning`. ARC reads the first only.
 - `MergeStateStatus` values: `DIRTY`, `UNKNOWN`, `BLOCKED`, `BEHIND`, `UNSTABLE`, `HAS_HOOKS`, `CLEAN`.
-- `RefUpdateRule`, described as the protection rules enforced on the viewer, has `requiresLinearHistory`,
-  `requiresConversationResolution` and `requiredStatusCheckContexts`. Not yet probed on a repository with classic
-  protection.
+- `RefUpdateRule` answers for a reader without administrator access. On `nodejs/node` it reports linear history
+  required, and on `cli/cli` the required check names. `branchProtectionRule` is null for the same reader.
+- The REST branch summary's `required_status_checks` has `checks`, `contexts` and `enforcement_level` for that reader,
+  and no `strict` field (`cli/cli`, `nodejs/node`).
+- One query returned the merge state, the test merge's parents, the rules with their parameters, and every check with
+  its app and whether it is required. It cost one rate-limit point, on pull requests with 30 and 33 checks.
+- A draft pull request with its required check green reports `CLEAN`, and one whose required check has not been created
+  reports `BLOCKED`.
 
 **This repository's `main`:** one ruleset, no classic protection. It requires `ci-ok` from integration 15368, does not
 require a current base, allows only merge commits, and requires review threads to be resolved.
+
+## The reconcile gate and base history
+
+`analyzeIntegrationEvidence` marks its coverage `partial` when a first-parent base commit is not a merge and the
+resolver cannot tie it to a work unit, or when more than 256 commits are in range. `createStoreCompletedResolver` ties a
+single-parent commit only to an archived design unit with that pull request number.
+
+- In a throwaway repository whose base gained one squash commit, the analysis with no resolver returned `partial`, with
+  `unclassified-commits`.
+- `composeCheckpointMovementPlan`, called directly with clean Git feasibility:
+
+| Evidence | Overlapping move            | Host requires a current base | Disjoint move |
+| -------- | --------------------------- | ---------------------------- | ------------- |
+| complete | reconcile                   | reconcile                    | proceed       |
+| partial  | blocked, `unsafe-reconcile` | blocked, `unsafe-reconcile`  | proceed       |
+
+This repository's `main` has no such commit since 2026-10-01, so it has not met this.
 
 ## The pull request that never clears
 
