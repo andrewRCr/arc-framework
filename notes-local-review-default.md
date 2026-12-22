@@ -1,6 +1,29 @@
 # Notes: local-review-default
 
-## Design review (draft-design)
+## Contents
+
+- [Design review](#design-review)
+    - [Loop 1 — ended as re-entered (2026-12-08)](#loop-1--ended-as-re-entered-2026-12-08)
+    - [Loop 2 — ended as re-entered (2026-12-08)](#loop-2--ended-as-re-entered-2026-12-08)
+    - [Loop 3 — ended as re-entered (2026-12-08)](#loop-3--ended-as-re-entered-2026-12-08)
+    - [Probes kept from the review](#probes-kept-from-the-review)
+- [Spec review](#spec-review)
+    - [Pass 1 (limit reached)](#pass-1-limit-reached)
+    - [Pass 2](#pass-2)
+    - [Test inventory from the spec review](#test-inventory-from-the-spec-review)
+- [Task plan decisions](#task-plan-decisions)
+    - [Order, landing condition and refusal shapes (the Owner, 2026-12-09, 8:00 am CT)](#order-landing-condition-and-refusal-shapes-the-owner-2026-12-09-800-am-ct)
+    - [Default-dependent tests](#default-dependent-tests)
+    - [Brought up to date with main (2026-12-21)](#brought-up-to-date-with-main-2026-12-21)
+- [Task-list review](#task-list-review)
+    - [Pass 1](#pass-1)
+    - [Pass 2 (limit reached)](#pass-2-limit-reached)
+- [Design context from the draft](#design-context-from-the-draft)
+    - [Code traced during design](#code-traced-during-design)
+    - [The design walk (2026-12-08)](#the-design-walk-2026-12-08)
+    - [Inbound entries settled during design](#inbound-entries-settled-during-design)
+
+## Design review
 
 Each look is an independent Codex run on a disposable clone, given the artifacts and none of the session's reasoning.
 Prompts and reports are kept by content hash in the identity's scratch folder for this unit, under
@@ -66,7 +89,7 @@ Recorded as the `draft-readiness` pass 3 record (the third loop's pass 1 of 2).
 - Surviving files import 63 exports from 27 lane-named modules at `a6cb1bece0`, counted from every import of a
   lane-named module by a file that is not lane-named.
 
-## Spec review (create-spec)
+## Spec review
 
 Form `outline`, Class `Light` (cap 1). Each look is an independent Codex run on a disposable clone at `a6cb1bece0`,
 given the artifacts and none of the session's reasoning. Prompts and reports are kept by content hash in the
@@ -381,9 +404,9 @@ commands, not policy helpers; this list is where task generation starts, not a c
     - `host-failure` can come from a local `git merge-base` error after `gh` returned the pull request (the GitHub
       port's `isAncestor`; its unit test supplies exit 128, `fatal: bad object`).
 
-## Task generation
+## Task plan decisions
 
-### Decisions at the skeleton (the Owner, 2026-12-09, 8:00 am CT)
+### Order, landing condition and refusal shapes (the Owner, 2026-12-09, 8:00 am CT)
 
 - **The flip comes first.** About 45 test files reach `arc review local prepare` and about 16 assert Errand status's
   `review-required` or `approval-required` without setting the list. With the off value built first, each would break
@@ -460,7 +483,7 @@ what follows if it lands first.
 | `230bcee6` | fold    | Task 6.1, and "design unit" through both documents     | The renames landed.                               |
 | `7394c70a` | hold    | `review-request-contracts` inbound                     | No configuration reaches routing today; D2 holds. |
 
-## Task-list review (generate-tasks)
+## Task-list review
 
 Class `Heavy` (cap 2). Each look is an independent Codex run on a disposable clone at `a6cb1bece0` with the spec, task
 list and notes copied in, given the artifacts and none of the session's reasoning. Prompts and reports are kept by content
@@ -545,7 +568,7 @@ Moved from `draft-local-review-default.md` when the spec was finalized (2026-12-
 design stage read at source and ran for real. The spec holds every decision and boundary; where a later spec decision
 differs from what is described here, the spec governs.
 
-### Traced
+### Code traced during design
 
 What this unit read at source on 2026-12-08.
 
@@ -580,7 +603,7 @@ What this unit read at source on 2026-12-08.
 - **This repository's lane today.** `review.frontline_sources` is `[]` here and no frontline pass runs; sessions still
   send `lanes.frontline.invocation: { mode: "skip" }`.
 
-### The Walk (2026-12-08)
+### The design walk (2026-12-08)
 
 The local-only path run for real, on throwaway projects built with this checkout's CLI at `a6cb1bece0`: `arc init`,
 `review.standard_sources: [delegated-agent]`, no frontline source, and an origin with no pull request. Four evaluator
@@ -657,7 +680,7 @@ Three things the Errand half showed:
 - The evaluator ran on a clone made by the caller's own tooling, not in the review root `prepare` materialized; the two
   are independent, and ARC's contract names only the root.
 
-### Inbound dispositions at the design stage
+### Inbound entries settled during design
 
 | Entry      | Outcome | Location                                    | Reason                                      |
 | ---------- | ------- | ------------------------------------------- | ------------------------------------------- |
