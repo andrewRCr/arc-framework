@@ -615,11 +615,11 @@ relays.
   stood before a reopen permits nothing by itself: only the grant does. Inside its span a grant permits the ceremonies
   that are reversible or safe to repeat, and an act that cannot be undone only where the grant names it. A route a
   person chose at a checkpoint is kept across re-entry only while the head, the classified path set, the outstanding
-  delivery member and the alternatives on offer are all unchanged, unless the rule that owns the checkpoint says
-  otherwise: `review-orchestration-right-sizing` does after the head moves, and `delivery-rebuild-continuity` holds the
-  case of a landing retried after no effect. A stop keeps its driver resumable, so a run never becomes a chain of fixed
-  stops. Which facts prove an effect is uniquely derived from an approved decision is each driver's to state, under the
-  Approval-Gate Invariant's rule.
+  delivery member and the alternatives on offer are all unchanged. The one exception is
+  `review-orchestration-right-sizing`'s own rule for review after the head moves; no other checkpoint keeps a choice
+  once any of the four has changed. `delivery-rebuild-continuity` holds the case of a landing retried after no effect. A
+  stop keeps its driver resumable, so a run never becomes a chain of fixed stops. Which facts prove an effect is
+  uniquely derived from an approved decision is each driver's to state, under the Approval-Gate Invariant's rule.
 - **Replay safety:** each action records the identity of the grant it ran under and that grant's generation, so a
   replayed or concurrent action cannot act twice on one grant event and an effect stays traceable after its grant ends
   or is replaced; every resumed action first re-reads the current generation and whether the grant was revoked, and
@@ -770,9 +770,10 @@ Provisional until it reads right where surfaced.
 - The Errand level reimplements no review convergence, applicability or request contract and uses their records as they
   stand, takes no provider-specific path, has no workflow logic that depends on where a record is stored, and infers no
   authority from a branch name or a checkout path. Delivery topology and changes on the host stay with their owners. The
-  defects the originating run met in neighboring commands (a review source the request boundary refused, the order of a
-  verified fix's commit and re-entry, recovery from a stale build) are no prerequisite for the grant and no part of its
-  authority model.
+  defects the originating run met in neighboring commands are no prerequisite for the grant and no part of its authority
+  model: a review source the person chose that the hosted-request boundary refused, and a request schema that the
+  runtime validator did not match (`review-request-contracts`); the order of a verified fix's commit and re-entry on a
+  clean worktree (`review-activity-contracts`); and recovery from a stale build, which shipped.
 
 ## Staging
 
@@ -948,7 +949,7 @@ only to the final interlock, never to the merge, as the invariant this one succe
 Two units of the cohort were taken into this one, section by section, and then abandoned. No cut shape retires a unit
 wholly into an existing one (`cutShapeCardinalityIssue` asks every shape for a new member), so each was folded here by
 hand, and this table is the record of where its text went. Independent readers compared both retired drafts with this
-one in five full passes. What each pass found lost or weakened was restored, and each difference it found that is
+one in six full passes. What each pass found lost or weakened was restored, and each difference it found that is
 deliberate is named in the table. An abandoned unit's records stay readable in the store's history under its UID, at
 `refs/arc/history/work/<UID>`, in the commit before the abandon: `errand-autonomous-advance` is
 `f1934491-a788-4243-ac1a-b479fd8fb27e` and `lifecycle-advancement-provenance` is `586e784b-fefd-40b3-a3ec-b83f891187ed`.
@@ -967,7 +968,7 @@ deliberate is named in the table. An abandoned unit's records stay readable in t
 | `errand-autonomous-advance`        | Durable provenance without storage coupling    | carried                                     | § The grant: binding, replay safety                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `errand-autonomous-advance`        | Operator-facing closeout                       | carried                                     | § What a stop hands the Owner: an Errand's merge ask under a grant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `errand-autonomous-advance`        | Composition / Ownership                        | carried, in part                            | § Staging, part 1: the grant and the review protocol's authorization. Its relations to sibling units are replaced by § Cohort Restructure. Whether the grant consumes the release wrappers waits on the wrappers question, and part 1 also waits for `review-orchestration-right-sizing`. The term `review increment`, which it took from `commit-increments`, retires (§ Vocabulary)                                                                                                                                                                                   |
-| `errand-autonomous-advance`        | Explicitly Separate Friction                   | dropped                                     | Three side defects held elsewhere: the inbound lists of `review-request-contracts` and `review-activity-contracts` hold two, and recovery from a stale self-hosted build shipped; § Scope Boundary keeps all three out of the grant's prerequisites and its authority model                                                                                                                                                                                                                                                                                             |
+| `errand-autonomous-advance`        | Explicitly Separate Friction                   | dropped                                     | Its side defects are held elsewhere: `review-request-contracts`' inbound list holds the refused review source and the schema mismatch, `review-activity-contracts`' holds the verified-fix ordering, and recovery from a stale self-hosted build shipped; § Scope Boundary keeps them all out of the grant's prerequisites and its authority model                                                                                                                                                                                                                      |
 | `errand-autonomous-advance`        | Design Questions                               | carried                                     | § Open Questions; § Grooming Status, for which dispositions a policy may cover and for the merge                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `errand-autonomous-advance`        | Scope Boundary                                 | carried                                     | § Scope Boundary                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `errand-autonomous-advance`        | Provenance                                     | carried                                     | § Provenance                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
