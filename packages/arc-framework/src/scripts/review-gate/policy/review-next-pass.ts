@@ -50,13 +50,10 @@ async function approvedDispositionSet(input: Pick<PerformedResponseProofInput, "
   ).approvedDisposition.dispositionSet;
 }
 
-/**
- * Read the predecessor's convergence and response obligation, and whether its performed fixes were approved for `full`
- * verification, meaning they change behavior. A performed fix is never narrower than its approval.
- */
 async function predecessorFacts(input: Pick<PerformedResponseProofInput,
   "predecessor" | "dispositionStore" | "readResponsePerformance"
->): Promise<Pick<ReviewNextPassContext, "convergence" | "responseDue"> & { readonly performedFix: boolean; readonly behavioralFix: boolean }> {
+> & { headBoundLaterReads?: true }): Promise<Pick<ReviewNextPassContext, "convergence" | "responseDue">
+  & { readonly performedFix: boolean; readonly fixCheckRequired: boolean }> {
   const { predecessor } = input;
   const response = await readIncrementalPredecessorResponseEvidence(
     predecessor, input.dispositionStore, input.readResponsePerformance,
@@ -70,7 +67,7 @@ async function predecessorFacts(input: Pick<PerformedResponseProofInput,
     convergence,
     responseDue: predecessor.originalOutcome === "findings" && response.status !== "performed",
     performedFix,
-    behavioralFix: performedFix && set?.proposedVerification === "full",
+    fixCheckRequired: performedFix && (input.headBoundLaterReads === true || set?.proposedVerification === "full"),
   };
 }
 
@@ -103,15 +100,14 @@ function samePolicy(predecessor: ReviewResult, input: ReviewNextPassInput,
 }
 
 /**
- * Under `full-final`, a converged look offers a fix check only when its approved fixes change behavior and the local
- * source can run it; the lane still closes only on a complete pass at the settled head.
+ * under full-final a converged look can admit a fix check when its vehicle calls for one and a local source can run it
  */
 function incrementalBasis(input: ReviewNextPassInput, ground: IncrementalPredecessorApplicability,
-  facts: Pick<Awaited<ReturnType<typeof predecessorFacts>>, "convergence" | "behavioralFix">,
+  facts: Pick<Awaited<ReturnType<typeof predecessorFacts>>, "convergence" | "fixCheckRequired">,
 ): "fix-check" | "delta-check" | null {
   if (ground !== "range-proven") {
     const repairsNeedCheck = facts.convergence === "unconverged" || (facts.convergence === "converged"
-      && facts.behavioralFix && input.deltaAdmission?.sources.includes("delegated-agent") === true);
+      && facts.fixCheckRequired && input.deltaAdmission?.sources.includes("delegated-agent") === true);
     return input.standardReview.retrigger === "full-final" && !repairsNeedCheck ? null : "fix-check";
   }
   const admission = input.deltaAdmission;

@@ -13,6 +13,7 @@ import {
   hostedCheckout, identity, interruptedExit, repositoryId, requestResult, seedConcludedLocalRead, testTimeout, timestamp,
 } from "../helpers/hosted-admission-e2e.js";
 import { continuation } from "../helpers/review-protocol.js";
+import { readResult } from "../helpers/review-closure-e2e.js";
 import { localReviewResult, type PreparedLocalReview } from "../helpers/in-process-review.js";
 
 type Fixture = Awaited<ReturnType<typeof hostedCheckout>>;
@@ -32,7 +33,7 @@ async function accept(fixture: Fixture, terms?: unknown) {
 }
 
 function fixProposal(findings: { findingId: string; severity: "major" | "minor" | "critical" }[]) {
-  return { proposedVerification: "focused", severityGatingPolicy: { minorGating: "record-only" },
+  return { severityGatingPolicy: { minorGating: "record-only" },
     findings: findings.map(finding => ({
       findingId: finding.findingId, sourceVerification: "verified", verifiedSeverity: finding.severity,
       verificationRefs: ["source:change.ts"], disposition: "fix", title: "Correct the value",
@@ -82,7 +83,7 @@ it.each(["singleton", "errand"] as const)("refuses a split code-fix withdrawal o
       mode: "owner-accepted", covers: "The remaining review.", reason: "Proceed with only one fix.",
     } });
   expect(JSON.parse(acceptance.stdout), acceptance.stdout + acceptance.stderr).toMatchObject(refused);
-}, testTimeout);
+}, testTimeout * 3);
 
 it.each([
   ["singleton", "before"],
@@ -120,7 +121,7 @@ it.each([
   const stop = await accept(fixture, { fixes: [{ kind: "code", dispositionSetId: successor.dispositionSet.dispositionSetId,
     findingIds: successorFixes }], withdrawals: [] });
   expect(stop.decision.choice.offer.fixes).toMatchObject([{ dispositionSetId: successor.dispositionSet.dispositionSetId }]);
-}, testTimeout);
+}, testTimeout * 3);
 
 it.each(["before", "with", "withdrawn by"] as const)("handles an approved Errand fix set %s the stop", async terms => {
   const fixture = await hostedCheckout();
@@ -138,11 +139,21 @@ it.each(["before", "with", "withdrawn by"] as const)("handles an approved Errand
       blockers: [{ kind: "response-unperformed", dispositionSetId }],
     } });
   }
+  if (terms === "with") {
+    await writeFile(join(fixture.cwd, "change.ts"), "export const value = false;\nexport const fallback = true;\n");
+    await fixture.git("commit", "-am", "Correct the first reported value");
+    const interrupted = await fixture.respond(withReviewReport({ schemaVersion: 1, source, dispositions, policyRequest }));
+    expect(readResult(interrupted, 0)).toMatchObject({ state: "stale-target",
+      payload: { detail: expect.stringContaining("complete the entire approved set") } });
+    expect(await fixture.dispositions.list()).toMatchObject({ status: "complete", records: [{ value:
+      expect.not.objectContaining({ performance: expect.anything() }) }] });
+  }
   await writeFile(join(fixture.cwd, "change.ts"), "export const value = false;\nexport const fallback = false;\n");
   await fixture.git("commit", "-am", "Correct the reported values");
   const fixedHead = await fixture.git("rev-parse", "HEAD");
+  const checkResult = readResult(await fixture.run(["check", "new-head", "--from", fixture.headSha, "--json"]), 0);
   const response = await fixture.respond(withReviewReport({ schemaVersion: 1, source, dispositions, policyRequest,
-    verifiedFix: { applicability: "focused", verificationEvidenceRefs: ["check:fix-passed"] } }));
+    verifiedFix: { checkResult } }));
   if (withdrawn) {
     expect.soft(JSON.parse(response.stdout), response.stdout + response.stderr).toMatchObject({
       error: { message: expect.stringMatching(/withdrawn/iu) },
@@ -162,7 +173,7 @@ it.each(["before", "with", "withdrawn by"] as const)("handles an approved Errand
       closure: { blockers: [], skippedCodeFixReads: [{ dispositionSetId, headSha: fixedHead, reason: "owner-accepted" }] } });
     expect(await fixture.dispatches()).toBe("request");
   }
-}, testTimeout);
+}, testTimeout * 3);
 
 const resolve = (fixture: Fixture, headSha = fixture.headSha, errandAct?: "push" | "merge",
   attempts: unknown[] = []) => fixture.resolve({

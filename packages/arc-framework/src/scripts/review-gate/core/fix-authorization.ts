@@ -60,7 +60,8 @@ export function createFixAuthorization(input: {
     oldHeadSha: oldTarget.headSha,
     dispositionSetId: state.dispositionSet.dispositionSetId,
     authorizedFindingIds,
-    approvedVerification: state.dispositionSet.proposedVerification,
+    ...(state.dispositionSet.proposedVerification === undefined ? {}
+      : { approvedVerification: state.dispositionSet.proposedVerification }),
     authorizedBy: state.approval.approvedBy,
     authorizedAt: state.approval.approvedAt,
   });

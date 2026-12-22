@@ -390,7 +390,7 @@ it("keeps a confirmed held pass's starting point and historical response after t
     .toEqual({ kind: "read", startingPoint: { headSha: target.headSha, diffBaseSha: target.diffBaseSha } });
   const response = await invoke(handleReviewRespond, withReviewReport({
     schemaVersion: 1, source: { kind: "attested-local", receiptRef: attested.payload.receiptRef },
-    proposal: { proposedVerification: "focused", severityGatingPolicy: { minorGating: "record-only" },
+    proposal: { severityGatingPolicy: { minorGating: "record-only" },
       findings: [{ findingId: finding.findingId, sourceVerification: "verified", verificationRefs: ["source:example.ts:1"],
         verifiedSeverity: "major", disposition: "fix", title: "Incorrect value", issue: "The value is incorrect.",
         rationale: "The source confirms the finding.", recommendation: "Correct the value.", openQuestions: [] }] },
@@ -576,7 +576,7 @@ async function launchedFindingsProposal() {
   const source = { kind: "attested-local", receiptRef: attested.payload.receiptRef };
   const response = RespondEnvelopeSchema.parse(await invoke(handleReviewRespond, withReviewReport({
     schemaVersion: 1, source,
-    proposal: { proposedVerification: "focused", severityGatingPolicy: { minorGating: "record-only" },
+    proposal: { severityGatingPolicy: { minorGating: "record-only" },
       findings: [{ findingId: finding.findingId, sourceVerification: "verified", verificationRefs: ["source:example.ts:1"],
         verifiedSeverity: "major", disposition: "fix", title: "Incorrect value", issue: "The value is incorrect.",
         rationale: "The source confirms the finding.", recommendation: "Correct the value.", openQuestions: [] }] },

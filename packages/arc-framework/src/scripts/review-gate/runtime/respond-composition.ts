@@ -608,8 +608,6 @@ function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInv
     ...(prepare.operationStore.stateOffBranch === true ? { stateOffBranch: true as const,
       extraPassFacts: prepare.operationStore.nativeFacts,
     } : {}),
-    bindSingletonFixTarget: (target, headSha) => deriveLocalReviewTargetFromCoordinates({ ...input, repositoryId: target.repositoryId,
-      coordinates: { kind: target.kind, baseRef: target.baseRef, diffBaseSha: target.diffBaseSha, headSha } }),
     bindSingletonResponse: result => {
       const { workItem } = input;
       const lineage = result.admission.lineage;

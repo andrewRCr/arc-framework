@@ -4,6 +4,7 @@ import { reviewEvidenceFixture, privateMemberEvidenceFixture } from "../../../..
 
 import { frontlineOutcome, localOutcome } from "../../../../../../fixtures/review-outcome.js";
 import { ApprovedDispositionRecordSchema } from "../../../../../../../src/scripts/review-gate/core/advisory-records.js";
+import { createDispositionSet } from "../../../../../../../src/scripts/review-gate/core/dispositions.js";
 import { bindReviewSourceReference } from "../../../../../../../src/scripts/review-gate/core/review-source-reference.js";
 import { ReviewOutcomeSchema } from "../../../../../../../src/lib/store/kinds/review/outcome/schema.js";
 
@@ -31,6 +32,18 @@ describe("review evidence envelopes", () => {
   it("parses the Candidate-owned private-member binding with a production frontline context", () => {
     const { value } = privateMemberEvidenceFixture();
     expect(parseReviewEvidence(JSON.stringify(value))).toEqual(JSON.parse(JSON.stringify(value)));
+  });
+  it.each(["candidate-member", "delivery-member"] as const)("requires verification scope on a %s approval", kind => {
+    const { value: privateMember } = privateMemberEvidenceFixture();
+    const value = kind === "candidate-member" ? privateMember
+      : { ...reviewEvidenceFixture(), binding: { kind, deliveryMember: member } };
+    const { dispositionSetId, proposedVerification, ...fields } = value.dispositionSet;
+    expect(proposedVerification).toBeDefined();
+    const dispositionSet = createDispositionSet(fields);
+    const approval = { ...value.approval, dispositionSetId: dispositionSet.dispositionSetId };
+    expect(dispositionSet.dispositionSetId).not.toBe(dispositionSetId);
+    expect(parseReviewEvidence(JSON.stringify({ ...value, dispositionSet, approval }))).toBeNull();
+    expect(parseReviewEvidence(JSON.stringify(value))?.dispositionSet.proposedVerification).toBe(proposedVerification);
   });
   it.each(["approver", "approval-set", "set-id", "result-digest", "pending-successor"] as const)(
     "refuses an inconsistent %s", (field) => {

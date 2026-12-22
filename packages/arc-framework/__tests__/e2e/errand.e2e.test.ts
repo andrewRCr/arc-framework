@@ -389,7 +389,6 @@ const reviewRoutingFacts = {
 };
 
 const fixProposal = {
-  proposedVerification: "focused",
   severityGatingPolicy: { minorGating: "record-only" },
   findings: [{
     findingId: "finding-1",
@@ -427,10 +426,12 @@ function approveDispositions(proposed: ReviewEnvelope) {
   };
 }
 
-const verifiedFix = {
-  applicability: "focused",
-  verificationEvidenceRefs: ["verification://focused-fix"],
-};
+async function checkErrandFix(repository: string, from?: string) {
+  const form = from === undefined ? ["increment"] : ["new-head", "--from", from];
+  const result = await runArc(["check", ...form, "--json"], repository);
+  expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+  return { checkResult: JSON.parse(result.stdout) };
+}
 
 /** Stage the approved fix to the reviewed change, leaving its commit to the caller. */
 async function stageApprovedFix(repository: string): Promise<void> {
@@ -587,8 +588,9 @@ describe("arc review respond for an Errand", () => {
       dispositions,
     }))).resolves.toMatchObject({ state: "ready-to-fix", nextAction: "apply-fix" });
 
-    const verifiedRequest = { schemaVersion: 1, source, policyRequest, dispositions, verifiedFix };
     await stageApprovedFix(repository);
+    const verifiedFix = await checkErrandFix(repository);
+    const verifiedRequest = { schemaVersion: 1, source, policyRequest, dispositions, verifiedFix };
     const uncommitted = await runArcWithStdin(
       ["review", "respond", "-"],
       repository,
@@ -608,7 +610,7 @@ describe("arc review respond for an Errand", () => {
       .resolves.toMatchObject({ state: "errand-advanced", nextAction: "continue-review" });
     await expect(invokeReview(repository, ["review", "respond", "-"], withReviewReport(verifiedRequest)))
       .resolves.toMatchObject({ state: "errand-current", nextAction: "continue-review" });
-  }, 60_000);
+  }, 150_000);
 
   it("records the Owner's stop with an Errand fix and takes its head from performed review response", async () => {
     const { repository, source, prepared, invocation } = await errandWithReviewedFinding();
@@ -636,7 +638,7 @@ describe("arc review respond for an Errand", () => {
     expect(await invokeReview(repository, command, request)).toMatchObject({ payload: {
       startingPoint: { diffBaseSha, headSha },
     } });
-    await expect(inProcessReview.respond(repository, { schemaVersion: 1, source, policyRequest, dispositions, verifiedFix }, invocation))
+    await expect(inProcessReview.respond(repository, { schemaVersion: 1, source, policyRequest, dispositions, verifiedFix: await checkErrandFix(repository, headSha) }, invocation))
       .resolves.toMatchObject({ state: "errand-advanced" });
     await git(repository, ["commit", "--allow-empty", "--no-verify", "-m", "Unrelated head"]);
     expect(await invokeReview(repository, command, request)).toMatchObject({ state: "owner-accepted", payload: {
@@ -649,7 +651,7 @@ describe("arc review respond for an Errand", () => {
     const current = responsePolicyRequestFixture({ headSha: currentHead });
     expect(await invokeReview(repository, ["review", "resolve", "-"], { ...current, attempts: [], completedPasses: 0 }))
       .toMatchObject({ state: "owner-accepted", payload: { terminus: { decisionKey: (original.payload.reference as { key: string }).key } } });
-  }, 60_000);
+  }, 150_000);
 
   it("settles the Errand through an incremental correction pass after its verified fix", async () => {
     const { repository, prepared, source, invocation } = await errandWithReviewedFinding();
@@ -664,7 +666,7 @@ describe("arc review respond for an Errand", () => {
     await stageApprovedFix(repository);
     await commitFixture(repository, "apply approved fix");
     await expect(inProcessReview.respond(repository, {
-      schemaVersion: 1, source, policyRequest, dispositions, verifiedFix,
+      schemaVersion: 1, source, policyRequest, dispositions, verifiedFix: await checkErrandFix(repository, prepared.target.headSha),
     }, invocation)).resolves.toMatchObject({ state: "errand-advanced" });
 
     const correctionRequest = { schemaVersion: 1, evaluatorIdentity: "reviewer-1", routingFacts: reviewRoutingFacts };
@@ -733,7 +735,7 @@ describe("arc review respond for an Errand", () => {
       pullRequest: 42,
       currentBaseOid: (await git(repository, ["rev-parse", "main"])).trim(),
     })).resolves.toMatchObject({ state: "settled" });
-  }, 60_000);
+  }, 150_000);
 });
 
 describe("arc errand JSON topology failures", () => {

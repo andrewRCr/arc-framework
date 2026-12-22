@@ -128,7 +128,7 @@ it("replays a stored local review approval and makes its singleton head ready to
   const source = { kind: "attested-local", receiptRef: attested.payload.receiptRef } as const;
   const proposed = RespondEnvelopeSchema.parse(await invoke(handleReviewRespond, withReviewReport({
     schemaVersion: 1, source, proposal: {
-      proposedVerification: "full", severityGatingPolicy: { minorGating: "record-only" },
+      severityGatingPolicy: { minorGating: "record-only" },
       findings: [{
         findingId: finding.findingId, sourceVerification: "verified", verifiedSeverity: finding.verifiedSeverity,
         disposition: finding.disposition, verificationRefs: finding.verificationRefs,

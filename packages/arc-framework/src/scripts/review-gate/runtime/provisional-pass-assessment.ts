@@ -135,6 +135,7 @@ export function projectProvisionalPassAssessment(input: {
   admittedLogicalPass: number;
   configuredMaxPasses: number;
   standardFacts: ProvisionalStandardPassFacts;
+  launched?: boolean;
 }): z.infer<typeof ProvisionalPassAssessmentSchema> {
   const proposedSignal = proposedReviewSignal(input.proposal);
   const { confirmedFindingCount, maxConfirmedSeverity, materialFix } = proposedSignal;
@@ -151,6 +152,7 @@ export function projectProvisionalPassAssessment(input: {
     delegatedAgentSelectable: input.standardFacts.delegatedAgentSelectable,
     materialFix,
     belowCeiling: capPosition === "below-ceiling",
+    launched: input.launched,
   });
   const potentialStopReason = fixConsequence.kind === "ceiling-decision" ? "cap-exhausted" as const : null;
   const severitySymbol = { minor: "🟡", major: "🟠", critical: "🔴" } as const;

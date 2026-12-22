@@ -123,7 +123,7 @@ const DispositionSetFieldsShape = {
   rubricDigest: CanonicalDigestSchema.optional(),
   frontlineBinding: StoredFrontlineDispositionBindingSchema.optional(),
   proposedBy: IdentifierSchema,
-  proposedVerification: CandidateVerificationApplicabilitySchema,
+  proposedVerification: CandidateVerificationApplicabilitySchema.optional(),
   findings: z.array(DispositionReportItemSchema).min(1),
 };
 

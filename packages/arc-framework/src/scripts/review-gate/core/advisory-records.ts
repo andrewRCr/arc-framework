@@ -63,7 +63,7 @@ export type ErrandReviewBinding = z.infer<typeof ErrandReviewBindingSchema>;
 export const ErrandReviewFixResponseSchema = z.strictObject({
   oldTarget: ReviewTargetSchema,
   newTarget: ReviewTargetSchema,
-  applicability: CandidateVerificationApplicabilitySchema,
+  applicability: CandidateVerificationApplicabilitySchema.optional(),
   fixConsumption: FixAuthorizationConsumptionSchema,
   hostedTarget: HostedTargetSchema.nullable(),
 });
@@ -344,6 +344,11 @@ export const LocalApprovedDispositionRecordSchema = ApprovedDispositionRecordObj
       });
     }
 
+    if ((record.deliveryMember !== null || record.candidate !== null)
+      && node.approvedDisposition.dispositionSet.proposedVerification === undefined) {
+      context.addIssue({ code: "custom", path: ["approvedDispositionLineage", index, "approvedDisposition"],
+        message: "a Candidate or delivery-member disposition requires a verification scope" });
+    }
     validateErrandFixResponse(record, node, index, context);
 
     validateDeliveryMemberFixResponse(record, node, index, context);

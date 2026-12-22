@@ -11,11 +11,12 @@ import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/loc
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { localOutcome } from "../fixtures/review-outcome.js";
+import { withReviewReport } from "../fixtures/review-report-input.js";
 import { branch, claimId, createCrisscross, identity, pullRequest, repository, repositoryId, seedHostedErrand, slug,
   writeHostedBoundary } from "../helpers/hosted-admission-e2e.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { setupWorktreeSiblings } from "../helpers/multi-clone.js";
-import { additionalRead, approveScenarioFix, attestRead, installReviewScenarioHost, moveReviewBase, prepareRead,
+import { additionalRead, approveScenarioFinding, approveScenarioFix, attestRead, installReviewScenarioHost, moveReviewBase, prepareRead,
   olderCandidate, readResult, revertAdoptedReview, stopReason, stopWithFix, watchCandidate } from "../helpers/review-closure-e2e.js";
 import { localPrepareRequest } from "../helpers/review-protocol.js";
 import { seedStore } from "../helpers/store/seed-store.js";
@@ -32,7 +33,7 @@ const standardReview = { obligation: "required", reasons: ["sensitive-change-set
 const resolveArgv = ["review", "resolve", "-"];
 const mergeArgv = ["errand", "merge", slug, "-", "--json"];
 
-async function errand(withPriorReview = true, candidateHistory?: "absent" | "retained") {
+async function errand(withPriorReview = true, candidateHistory?: "absent" | "retained", checks?: object) {
   const { sibling: cwd, primary, origin, cleanup } = await setupWorktreeSiblings({ siblingBranch: branch });
   onTestFinished(cleanup);
   const exec = makeGitExec(cwd);
@@ -45,6 +46,7 @@ async function errand(withPriorReview = true, candidateHistory?: "absent" | "ret
   const sources = candidateHistory === "retained" ? "delegated-agent, codex-pr" : "delegated-agent";
   await writeFile(join(cwd, ".arc", "system", "arc-config.yml"),
     `branch.base: main\nbranch.protection: full\nreview.standard_sources: [${sources}]\nreview.standard_max_passes: 8\n`);
+  if (checks !== undefined) await writeFile(join(cwd, ".arc", "system", "arc-checks.yml"), JSON.stringify({ checks }));
   await mkdir(join(cwd, ".arc", "user"), { recursive: true });
   await writeFile(join(cwd, ".arc", "user", ".npmignore"), "*\n");
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/*\n!.arc/user/.npmignore\n");
@@ -329,6 +331,131 @@ it.each([
 );
 
 const fixedPath = "retained.ts";
+
+it("approves a full Errand fix without a verification scope", async () => {
+  const f = await errand();
+  const look = await prepareRead(f.review, { ...reviewRequest,
+    policyJudgment: additionalRead(f.head, f.prior.attemptId).policyJudgment }, "complete");
+  await attestRead(f.review, look, "errand-finding", fixedPath);
+  const review: typeof f.review = async (args, input) => {
+    if (args[0] === "respond" && input !== null && typeof input === "object" && "proposal" in input) {
+      const scoped = { ...input, proposal: { ...input.proposal as object, proposedVerification: "focused" } };
+      expect(readResult(await f.review(args, scoped), 1).error).toMatchObject({ code: "invalid-input",
+        message: expect.stringMatching(/proposedVerification.*focused.*remove.*retry/iu) });
+    }
+    return f.review(args, input);
+  };
+  const { dispositions, response } = await approveScenarioFinding({ cwd: f.cwd, review }, look, fixedPath, identity, "fix");
+  expect(dispositions.dispositionSet).not.toHaveProperty("proposedVerification");
+  expect(response).toMatchObject({ state: "ready-to-fix" });
+  expect(response.payload.dispositionReportText).not.toContain("verification");
+  expect(response.payload.fixAuthorization).not.toHaveProperty("approvedVerification");
+}, scenarioTimeout);
+
+
+it("rejects check evidence for another tree and accepts the check over the approved fix range", async () => {
+  const f = await errand();
+  const look = await prepareRead(f.review, { ...reviewRequest,
+    policyJudgment: additionalRead(f.head, f.prior.attemptId).policyJudgment }, "complete");
+  await attestRead(f.review, look, "errand-finding", fixedPath);
+  const { request, dispositions } = await approveScenarioFinding(f, look, fixedPath, identity, "fix");
+  const retryCheck = ["check", "new-head", "--from", f.head, "--json"];
+  const settle = (settledFixTarget: unknown) => f.review(["respond"], withReviewReport({ ...request, settledFixTarget }));
+  const unperformed = readResult(await settle(look.target), 0);
+  expect(unperformed).toMatchObject({ state: "fix-not-performed", nextAction: "complete-verified-fix", payload: {
+    dispositionSetId: dispositions.dispositionSet.dispositionSetId,
+    interactionText: expect.stringContaining(`arc ${retryCheck.join(" ")}`),
+  } });
+  expect(unperformed.payload).not.toHaveProperty("approvedVerification");
+  const earlier = readResult(await f.cli(["check", "increment", "--json"]), 0);
+  const fixedHead = await fixErrand(f);
+  await f.git("push", "origin", `${f.head}:main`);
+  const perform = (checkResult: unknown) => f.review(["respond"], withReviewReport({ ...request, verifiedFix: { checkResult } }));
+  const interrupted = readResult(await f.review(["respond"], withReviewReport(request)), 0);
+  expect(interrupted).toMatchObject({ state: "stale-target", payload: {
+    attemptedTarget: { headSha: f.head }, currentTarget: { headSha: fixedHead, diffBaseSha: f.head },
+    detail: expect.stringContaining(`arc ${retryCheck.join(" ")}`),
+  } });
+  expect(interrupted.payload.detail).not.toContain("verification scope");
+  const refused = readResult(await perform(earlier), 1);
+  expect(refused.error).toMatchObject({ code: "invalid-input",
+    message: expect.stringContaining(`arc ${retryCheck.join(" ")}`) });
+  expect(refused.error.message).toContain(earlier.result.tree);
+  const narrowed = readResult(await f.cli(["check", "new-head", "--from", fixedHead, "--json"]), 0);
+  expect(readResult(await perform(narrowed), 1).error.message)
+    .toContain(`The new-head check started at ${fixedHead}, but the approval names ${f.head}.`);
+  const checked = readResult(await f.cli(retryCheck), 0);
+  expect(readResult(await perform(checked), 0)).toMatchObject({ state: "errand-advanced" });
+  expect(await f.dispositions()).toMatchObject({ status: "complete", records: [{ value: { performance: {
+    dispositionSetId: dispositions.dispositionSet.dispositionSetId, originatingHeadSha: f.head, producedHeadSha: fixedHead,
+    fixResponse: { newTarget: { diffBaseSha: look.target.diffBaseSha },
+      fixConsumption: { verificationRefs: [`arc-check:new-head:${checked.result.tree}`] } },
+  } } }] });
+  expect(readResult(await perform(earlier), 1).error.message).toContain(earlier.result.tree);
+  const differentRequest = readResult(await f.cli(["check", "segment", "--json"]), 0);
+  expect(differentRequest.result.tree).toBe(checked.result.tree);
+  expect(readResult(await perform(differentRequest), 1).error.message)
+    .toContain(`arc-check:new-head:${checked.result.tree}`);
+  expect(readResult(await perform(checked), 0)).toMatchObject({ state: "errand-current" });
+  expect(readResult(await settle(interrupted.payload.currentTarget), 0)).toMatchObject({ state: "already-settled" });
+}, scenarioTimeout);
+
+it.each(["missing", "failed", "named", "forecast", "unselected"] as const)(
+  "recovers a verified Errand fix with %s check evidence", async kind => {
+    const script = "process.exit(Number(require('node:fs').readFileSync('retained.ts', 'utf8').includes('true')))";
+    const f = await errand(true, undefined, { repaired: { command: [process.execPath, "-e", script], gate: "commit" } });
+    const look = await prepareRead(f.review, { ...reviewRequest,
+      policyJudgment: additionalRead(f.head, f.prior.attemptId).policyJudgment }, "complete");
+    await attestRead(f.review, look, "errand-finding", fixedPath);
+    const { request } = await approveScenarioFinding(f, look, fixedPath, identity, "fix");
+    if (kind === "failed") {
+      await writeFile(join(f.cwd, fixedPath), "export const retained = true; // repair started\n");
+      await f.git("commit", "-am", "Leave the repair unfinished");
+    }
+    const retryCheck = ["check", "new-head", "--from", f.head, "--json"];
+    const named = ["check", "run", "repaired", "--json"];
+    if (kind !== "failed") await fixErrand(f);
+    const checkArgs = { missing: [], failed: retryCheck, named, forecast: [...retryCheck, "--dry-run"],
+      unselected: ["check", "increment", "--json"] };
+    const checkResult = kind === "missing" ? undefined : readResult(await f.cli(checkArgs[kind]), kind === "failed" ? 1 : 0);
+    const perform = (result: unknown) => f.review(["respond"], withReviewReport({
+      ...request, verifiedFix: { checkResult: result },
+    }));
+    const expected = { missing: "no check result", failed: "repaired: failed", named: "came from run",
+      forecast: "dry-run mode", unselected: "selected no checks" };
+    const refused = readResult(await perform(checkResult), 1);
+    expect(refused.error).toMatchObject({ code: "invalid-input", message: expect.stringContaining(expected[kind]) });
+    expect(refused.error.message).toContain(`arc ${retryCheck.join(" ")}`);
+    expect(await f.dispositions()).toMatchObject({ status: "complete", records: [{ value: expect.not.objectContaining({
+      performance: expect.anything(),
+    }) }] });
+    if (kind === "failed") await fixErrand(f);
+    const passing = readResult(await f.cli(retryCheck), 0);
+    expect(passing.result.checks).toMatchObject([{ id: "repaired", outcome: kind === "named" ? "reused" : "passed" }]);
+    expect(readResult(await perform(passing), 0)).toMatchObject({ state: "errand-advanced" });
+  }, scenarioTimeout,
+);
+
+it("records the fix using the increment result for the tree formed by its fixer", async () => {
+  const fixer = [process.execPath, "-e",
+    "const fs = require('node:fs'); const path = 'retained.ts'; fs.writeFileSync(path, fs.readFileSync(path, 'utf8').trimEnd() + '\\n');"];
+  const f = await errand(true, undefined, { format: { command: fixer, gate: "commit", fixes: true, inputs: [fixedPath] } });
+  const look = await prepareRead(f.review, { ...reviewRequest,
+    policyJudgment: additionalRead(f.head, f.prior.attemptId).policyJudgment }, "complete");
+  await attestRead(f.review, look, "errand-finding", fixedPath);
+  const { request } = await approveScenarioFinding(f, look, fixedPath, identity, "fix");
+  await writeFile(join(f.cwd, fixedPath), "export const retained = false;   \n");
+  const result = readResult(await f.cli(["check", "increment", "--json"]), 0);
+  expect(result.result.checks).toMatchObject([{ id: "format", outcome: "passed", rewritten: [fixedPath] }]);
+  await f.git("commit", "-am", "Commit the checked repair");
+  const tree = await f.git("rev-parse", "HEAD^{tree}");
+  expect(result.result.tree).toBe(tree);
+  const response = await f.review(["respond"], withReviewReport({ ...request, verifiedFix: { checkResult: result } }));
+  expect(readResult(response, 0)).toMatchObject({ state: "errand-advanced" });
+  expect(await f.dispositions()).toMatchObject({ status: "complete", records: [{ value: { performance: {
+    fixResponse: { fixConsumption: { verificationRefs: [`arc-check:increment:${tree}`] } },
+  } } }] });
+}, scenarioTimeout);
 
 async function fixErrand(f: Fixture) {
   await writeFile(join(f.cwd, fixedPath), "export const retained = false;\n");

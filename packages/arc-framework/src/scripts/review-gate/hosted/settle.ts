@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { CanonicalDigestSchema } from "../../../lib/kernel/schema/vocabulary.js";
 
-import { FIX_NOT_PERFORMED_INTERACTION_TEXT } from "../core/fix-not-performed-envelope.js";
+import { checkedFixNotPerformedText, FIX_NOT_PERFORMED_INTERACTION_TEXT } from "../core/fix-not-performed-envelope.js";
 import { ReviewFindingIdentitySchema } from "../core/finding-records.js";
 import { HostedTargetSchema, type HostedTarget } from "./request.js";
 import { observeHostedFixHead, type HostedSettlementHeadRegistration } from "./settlement-head.js";
@@ -172,12 +172,12 @@ function resultBase(request: HostedSettleEnvelope): HostedSettleBase {
  * @param request - The validated settlement request.
  * @returns The typed refusal naming the verified-fix response as its remedy.
  */
-export function hostedFixNotPerformedResult(request: HostedSettleEnvelope): HostedSettleResult {
+export function hostedFixNotPerformedResult(request: HostedSettleEnvelope, launched: boolean): HostedSettleResult {
   return {
     ...resultBase(request),
     state: "fix-not-performed",
     nextAction: "complete-verified-fix",
-    interactionText: FIX_NOT_PERFORMED_INTERACTION_TEXT,
+    interactionText: launched ? checkedFixNotPerformedText(request.target.headSha) : FIX_NOT_PERFORMED_INTERACTION_TEXT,
   };
 }
 

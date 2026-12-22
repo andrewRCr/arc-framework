@@ -64,7 +64,7 @@ interface ProposedDispositionState {
     rubricVersion: string;
     rubricDigest: string;
     proposedBy: string;
-    proposedVerification: "targeted" | "focused" | "full";
+    proposedVerification?: "targeted" | "focused" | "full";
     findings: unknown[];
     dispositionSetId: string;
   };
@@ -202,7 +202,7 @@ export async function approvedRejection(
     schemaVersion: 1,
     source,
     proposal: {
-      proposedVerification: "full",
+      ...(onStore() ? {} : { proposedVerification: "full" }),
       severityGatingPolicy: { minorGating: "record-only" },
       findings: [{
         findingId: "finding-1",

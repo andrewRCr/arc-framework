@@ -21,6 +21,10 @@ export function validateReviewEvidenceContent(value: ReviewEvidence, context: z.
     fail("an evidence record cannot succeed or precede itself");
   }
   const binding = value.binding;
+  if ((binding?.kind === "delivery-member" || binding?.kind === "candidate-member" || binding?.kind === "candidate")
+    && value.dispositionSet.proposedVerification === undefined) {
+    fail("a Candidate or delivery-member disposition requires a verification scope");
+  }
   if (binding?.kind === "candidate-member" && (binding.candidate.workUnit !== binding.deliveryMember.workUnitId
     || value.dispositionSet.frontlineBinding === undefined)) fail("a Candidate-owned member requires its exact frontline response owner");
   if (value.result.resultDigest !== value.dispositionSet.resultDigest) fail("result digest must match the approved set");

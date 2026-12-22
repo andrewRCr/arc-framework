@@ -221,7 +221,9 @@ async function handleDeclaredRequest(options: CheckScopeOptions, interaction: In
       reported.add(check);
     };
   const outcome = await runDeclaredCliRequest(options, interaction, form, control, overrides, onCheckResult);
-  report(await finishRunnerRequest(control, outcome), options.json === true, reported);
+  report(await finishRunnerRequest(control, outcome), options.json === true, reported,
+    { form: form.kind === "gate" ? `gate-${form.gate}` : form.kind,
+      dryRun: options.dryRun === true, scoped: scopeRequest(options) !== undefined });
 }
 
 /** Run the ordinary unforced merge gate without emitting a separate command result. */
@@ -278,8 +280,9 @@ async function runDeclaredCliRequest(options: CheckScopeOptions, interaction: Pi
   return outcome;
 }
 
-function report(outcome: RunDeclaredChecksResult, json: boolean, reported?: ReadonlySet<DeclaredCheckResult>): void {
-  const rendered = renderDeclaredChecks(outcome, json, reported);
+function report(outcome: RunDeclaredChecksResult, json: boolean, reported?: ReadonlySet<DeclaredCheckResult>,
+  request?: Parameters<typeof renderDeclaredChecks>[3]): void {
+  const rendered = renderDeclaredChecks(outcome, json, reported, request);
   if (outcome.kind === "error" && !json) process.stderr.write(rendered);
   else process.stdout.write(rendered);
   process.exitCode = outcome.exitCode;

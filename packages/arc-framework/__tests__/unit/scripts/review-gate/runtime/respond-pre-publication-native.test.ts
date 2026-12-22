@@ -36,7 +36,7 @@ it("responds to the stored local outcome named by a singleton response source", 
     workItem: owner, operationId: producerId, durableRef: reviewOutcomeKey(outcome.value) });
   const dependencies = createRespondDependencies({ ...invocation, rawGit: scriptRawGitExec([]).exec });
   const response = await respondToReviewCommand(withReviewReport({ schemaVersion: 1, source: responseSource,
-    proposal: { proposedVerification: "full", severityGatingPolicy: { minorGating: "record-only" },
+    proposal: { severityGatingPolicy: { minorGating: "record-only" },
       findings: result.findings.map(finding => ({ findingId: finding.findingId, sourceVerification: "verified",
         verificationRefs: [finding.evidenceUrlOrId], verifiedSeverity: finding.severity, disposition: "defer",
         title: "Known limitation", issue: "The reported behavior remains visible.", rationale: "Defer this bounded repair.",

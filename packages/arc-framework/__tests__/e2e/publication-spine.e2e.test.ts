@@ -326,12 +326,13 @@ async function completeLocalReview(
 async function approveFix(
   root: string,
   source: FindingsReductionPayload["responseSource"],
+  singleton = false,
 ) {
   const proposed = await invokeReview(root, ["review", "respond", "-"], withReviewReport({
     schemaVersion: 1,
     source,
     proposal: {
-      proposedVerification: "focused",
+      ...(singleton ? {} : { proposedVerification: "focused" }),
       severityGatingPolicy: { minorGating: "record-only" },
       findings: [{
         findingId: "finding-1",
@@ -416,7 +417,7 @@ it("takes an accepted singleton code fix from the performed response", async () 
   const findings = await completeLocalReview(root, "findings", "run-stop-fix", true);
   expect(findings).toMatchObject({ state: "findings" });
   const source = (findings.payload as unknown as FindingsReductionPayload).responseSource;
-  const dispositions = await approveFix(root, source);
+  const dispositions = await approveFix(root, source, true);
   const { dispositionSetId } = dispositions.dispositionSet;
   const policyRequest = await responsePolicyRequest(root, source);
   const response = { schemaVersion: 1, source, dispositions, policyRequest };
@@ -435,8 +436,10 @@ it("takes an accepted singleton code fix from the performed response", async () 
   await git(root, ["add", "src/example.ts"]);
   await git(root, ["commit", "-m", "Apply the approved fix"]);
   const fixedHead = await git(root, ["rev-parse", "HEAD"]);
+  const checked = await runArc(["check", "new-head", "--from", policyRequest.target.headSha, "--json"], root);
+  expect(checked.exitCode, checked.stdout + checked.stderr).toBe(0);
   expect(await invokeReview(root, ["review", "respond", "-"], withReviewReport({ ...response,
-    verifiedFix: { applicability: "focused", verificationEvidenceRefs: ["verification://focused-fix"] },
+    verifiedFix: { checkResult: JSON.parse(checked.stdout) },
   }))).toMatchObject({ state: "singleton-advanced" });
   expect.soft(await invokeReview(root, command, request)).toMatchObject({ payload: { startingPoint: { headSha: fixedHead } } });
   const { scopeSelection, ...routing } = policyRequest;

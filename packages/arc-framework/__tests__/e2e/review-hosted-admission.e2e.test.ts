@@ -31,7 +31,7 @@ import { ReviewCommandReads } from "../../src/scripts/review-gate/runtime/comman
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { observeHostedCompletion } from "../../src/scripts/review-gate/runtime/hosted-completion-observation.js";
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
-import { olderCandidate } from "../helpers/review-closure-e2e.js";
+import { olderCandidate, readResult } from "../helpers/review-closure-e2e.js";
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import {
@@ -339,7 +339,7 @@ it("keeps a launched hosted fix open after approval and before performance", asy
   }
   const source = { kind: "hosted" as const, attemptRef: review.responseSourceRef };
   const proposed = await fixture.respond(withReviewReport({
-    schemaVersion: 1, source, proposal: { proposedVerification: "focused", severityGatingPolicy: { minorGating: "record-only" },
+    schemaVersion: 1, source, proposal: { severityGatingPolicy: { minorGating: "record-only" },
       findings: review.findings.map(finding => ({ findingId: finding.findingId, sourceVerification: "verified",
         verifiedSeverity: finding.severity, verificationRefs: ["source:change.ts:1"], disposition: "fix",
         title: "Correct the default", issue: "The default changes the public result.", rationale: "The source shows the wrong default.",
@@ -375,7 +375,7 @@ it.each(["reject", "fix", "carry"] as const)("disposes a refused hosted finding 
   await fixture.git("commit", "--allow-empty", "-am", "Move after the refused completion");
   const proposed = await fixture.respond(withReviewReport({
     schemaVersion: 1, source,
-    proposal: { proposedVerification: "focused", severityGatingPolicy: { minorGating: "record-only" },
+    proposal: { severityGatingPolicy: { minorGating: "record-only" },
       findings: review.findings.map(finding => ({ findingId: finding.findingId, sourceVerification: "verified",
         verifiedSeverity: finding.severity, verificationRefs: ["source:change.ts:1"], disposition,
         title: "Preserve the default", issue: "The suggested alternative changes the result.", rationale: "The default is intentional.",
@@ -402,8 +402,9 @@ it.each(["reject", "fix", "carry"] as const)("disposes a refused hosted finding 
   }
   await writeFile(join(fixture.cwd, "change.ts"), `export const value = ${scenario === "carry" ? "true" : "false"};\n`);
   await fixture.git("commit", "-am", "Apply the approved finding fix");
+  const checkResult = readResult(await fixture.run(["check", "new-head", "--from", fixture.headSha, "--json"]), 0);
   const performed = await fixture.respond(withReviewReport({ schemaVersion: 1, source, dispositions, policyRequest,
-    verifiedFix: { applicability: "focused", verificationEvidenceRefs: ["check:fix-passed"] } }));
+    verifiedFix: { checkResult } }));
   expect(JSON.parse(performed.stdout), performed.stdout + performed.stderr).toMatchObject({ state: "errand-advanced" });
   const result = await fixture.dispositions.list();
   expect(result).toMatchObject({ status: "complete", records: [{ value: { performance: {
@@ -421,7 +422,7 @@ it.each(["reject", "fix", "carry"] as const)("disposes a refused hosted finding 
   await fixture.git("commit", "-am", "Disable further code review");
   expect(await resolveCurrent(true)).toMatchObject({ state: "no-op", closure: { blockers: [],
     skippedCodeFixReads: [{ reason: "review-off", dispositionSetId: dispositions.dispositionSet.dispositionSetId }] } });
-}, testTimeout);
+}, testTimeout * 3);
 
 it("holds an acknowledged look at its head and retires it on movement", async () => {
   const fixture = await hostedCheckout();
@@ -939,7 +940,7 @@ it("reports the hosted response at pass two with one complete pass charged", asy
   if (finished.state !== "findings" || finished.responseSourceRef === undefined) throw new Error(JSON.stringify(finished));
   const response = await fixture.respond(withReviewReport({ schemaVersion: 1,
     source: { kind: "hosted", attemptRef: finished.responseSourceRef },
-    proposal: { proposedVerification: "focused", severityGatingPolicy: { minorGating: "record-only" },
+    proposal: { severityGatingPolicy: { minorGating: "record-only" },
       findings: finished.findings.map(finding => ({ findingId: finding.findingId, sourceVerification: "verified",
         verifiedSeverity: finding.severity, verificationRefs: ["source:change.ts:1"], disposition: "defer",
         title: "Verify the default", issue: "The default changes the public result.", rationale: "The source shows the new default.",

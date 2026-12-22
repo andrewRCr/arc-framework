@@ -1,4 +1,6 @@
 /** Source-authoritative orchestration for `arc review respond`. */
+import { readFixCheckEvidence } from "./fix-check-evidence.js";
+import { createReviewTarget } from "../core/gate-contract-v2.js";
 import { requireResponseErrand, staleErrandResponseEnvelope } from "./respond-errand-context.js";
 import { requireNativeReviewDecisionReferences, withoutReviewDecisionReferences } from "../policy/review-grant-references.js";
 import { ReviewFixTagsSchema, ReviewReportInputSchema } from "../core/review-report-inputs.js";
@@ -56,7 +58,7 @@ import {
   proposeDispositionSet,
   validateDispositionState,
 } from "../core/dispositions.js";
-import { FIX_NOT_PERFORMED_INTERACTION_TEXT } from "../core/fix-not-performed-envelope.js";
+import { checkedFixNotPerformedText, fixCheckCommand, FIX_NOT_PERFORMED_INTERACTION_TEXT } from "../core/fix-not-performed-envelope.js";
 import { ReviewFindingIdentitySchema } from "../core/finding-records.js";
 import { ReviewSeveritySchema } from "../core/review-primitives.js";
 import { SeverityGatingPolicySchema } from "../core/severity-gating-policy.js";
@@ -161,7 +163,7 @@ const RespondProposalRequestSchema = z.strictObject({
   source: ReviewResponseSettlementSourceSchema,
   supersedes: RespondSupersessionSchema.optional(),
   proposal: z.strictObject({
-    proposedVerification: CandidateVerificationApplicabilitySchema,
+    proposedVerification: CandidateVerificationApplicabilitySchema.optional(),
     severityGatingPolicy: SeverityGatingPolicySchema,
     findings: z.array(AuthorDispositionSchema).min(1),
   }),
@@ -173,10 +175,20 @@ const RespondProposalRequestSchema = z.strictObject({
  * Its presence distinguishes the post-fix settlement pass from the approval pass. The approved
  * disposition set supplies the minimum scope; this record supplies the actual scope and its evidence.
  */
-export const RespondVerifiedFixSchema = z.strictObject({
+const ScopedVerifiedFixSchema = z.strictObject({
   applicability: CandidateVerificationApplicabilitySchema,
   verificationEvidenceRefs: z.array(z.string().trim().min(1)).min(1),
 });
+
+/** confirmation from a head-bound or scoped response request */
+export const RespondVerifiedFixSchema = z.union([
+  z.strictObject({ checkResult: z.unknown().optional() }),
+  ScopedVerifiedFixSchema,
+]);
+
+type VerifiedFixRequest = z.infer<typeof RespondVerifiedFixSchema>;
+type ScopedVerifiedFix = z.infer<typeof ScopedVerifiedFixSchema>;
+type PerformedFixProof = Omit<ScopedVerifiedFix, "applicability"> & { applicability?: ScopedVerifiedFix["applicability"] };
 
 const VerificationApplicabilityRank = {
   targeted: 0,
@@ -221,7 +233,8 @@ const RespondApprovedRequestSchema = ReviewResponseSettlementRequestSchema.exten
       message: "a settlement replay cannot also submit a verified fix",
     });
   }
-  if (request.verifiedFix !== undefined
+  if (request.verifiedFix !== undefined && "applicability" in request.verifiedFix
+    && request.dispositions.dispositionSet.proposedVerification !== undefined
     && VerificationApplicabilityRank[request.verifiedFix.applicability]
       < VerificationApplicabilityRank[request.dispositions.dispositionSet.proposedVerification]) {
     context.addIssue({
@@ -330,7 +343,6 @@ interface HostedDispositionFindingBinding {
 }
 
 export interface RespondCommandDependencies {
-  bindSingletonFixTarget?(oldTarget: ReviewTarget, newHead: string): Promise<ReviewTarget>;
   bindSingletonResponse?(result: ReviewResult): NonNullable<ApprovedDispositionRecord["singleton"]>;
   /** Present when the invocation's store keeps review state off the branch. */
   stateOffBranch?: true;
@@ -719,7 +731,8 @@ function prepareDispositionProposal(
       targetId: source.target.targetId,
       ...dispositionContext,
       proposedBy: source.actors.proposerIdentity,
-      proposedVerification: request.proposal.proposedVerification,
+      ...(request.proposal.proposedVerification === undefined ? {}
+        : { proposedVerification: request.proposal.proposedVerification }),
       findings,
     }, request.proposal.severityGatingPolicy));
   } catch (error) {
@@ -897,7 +910,7 @@ async function assertCompleteCandidateReplay(input: {
   matching: CandidateReviewResponseEvidenceV1;
   candidateTarget: ReviewTarget;
   dispositions: ApprovedDispositionSet;
-  verifiedFix: z.infer<typeof RespondVerifiedFixSchema>;
+  verifiedFix: ScopedVerifiedFix;
   source: ResolvedResponseSource;
   dependencies: RespondCommandDependencies;
 }): Promise<void> {
@@ -942,7 +955,7 @@ async function assertCompleteCandidateReplay(input: {
 async function replayCandidateResponse(
   source: ResolvedResponseSource,
   dispositions: ApprovedDispositionSet,
-  verifiedFix: z.infer<typeof RespondVerifiedFixSchema>,
+  verifiedFix: ScopedVerifiedFix,
   dispositionReportText: string,
   continuation: PerformedResponseContinuation,
   lineage: CandidateLineageBinding,
@@ -1072,7 +1085,7 @@ async function assertCandidateResponseAuthority(
 async function persistCandidateResponse(
   source: ResolvedResponseSource,
   dispositions: ApprovedDispositionSet,
-  verifiedFix: z.infer<typeof RespondVerifiedFixSchema>,
+  verifiedFix: ScopedVerifiedFix,
   dispositionReportText: string,
   continuation: PerformedResponseContinuation,
   dependencies: RespondCommandDependencies,
@@ -1171,7 +1184,7 @@ function errandResponseMatches(
     source: ResolvedResponseSource;
     dispositions: ApprovedDispositionSet;
     newTarget: ReviewTarget;
-    verifiedFix: z.infer<typeof RespondVerifiedFixSchema>;
+    verifiedFix: PerformedFixProof;
   },
 ): boolean {
   const hostedTarget = input.source.hostedAttempt?.target ?? null;
@@ -1184,12 +1197,20 @@ function errandResponseMatches(
     && canonicalize(existing.hostedTarget) === canonicalize(hostedTarget);
 }
 
+function performedFixReplayConflict(existing: z.infer<typeof ErrandReviewFixResponseSchema>,
+  received: PerformedFixProof, legacyMessage: string): RespondCommandError {
+  if (received.applicability !== undefined) return new RespondCommandError("invalid-input", legacyMessage);
+  return new RespondCommandError("invalid-input", `The replay supplies ${received.verificationEvidenceRefs.join(", ")}. `
+    + `The performed response recorded ${existing.fixConsumption.verificationRefs.join(", ")} at ${existing.newTarget.headSha}. `
+    + "At that head, replay the approved response with the original check result.");
+}
+
 /** Persist one verified fix against an exact active Errand instead of a Work Unit Candidate. */
 async function replayErrandResponse(
   source: ResolvedResponseSource,
   dispositions: ApprovedDispositionSet,
   newTarget: ReviewTarget,
-  verifiedFix: z.infer<typeof RespondVerifiedFixSchema>,
+  verifiedFix: PerformedFixProof,
   dispositionReportText: string,
   continuation: PerformedResponseContinuation,
   existing: ApprovedDispositionRecord,
@@ -1206,7 +1227,7 @@ async function replayErrandResponse(
       newTarget,
       verifiedFix,
     })) {
-      throw new RespondCommandError("invalid-input", "Errand response replay conflicts with the recorded response");
+      throw performedFixReplayConflict(current.errandFixResponse, verifiedFix, "Errand response replay conflicts with the recorded response");
     }
     const { dispositionRecordRef } = await dependencies.dispositionStore.appendDispositionRecord(existing);
     await recordPerformedResponse(
@@ -1250,13 +1271,12 @@ NonNullable<ApprovedDispositionRecord["singleton"]> {
 
 async function persistSingletonResponse(input: {
   source: ResolvedResponseSource; dispositions: ApprovedDispositionSet; changedTarget: ReviewTarget;
-  verifiedFix: z.infer<typeof RespondVerifiedFixSchema>; dispositionReportText: string;
+  verifiedFix: PerformedFixProof; dispositionReportText: string;
   continuation: PerformedResponseContinuation; existing: ApprovedDispositionRecord; dependencies: RespondCommandDependencies;
 }): Promise<z.infer<typeof RespondEnvelopeSchema>> {
   const { source, dispositions, verifiedFix, existing, dependencies } = input;
-  const changedTarget = input.changedTarget.diffBaseSha === source.target.diffBaseSha ? input.changedTarget
-    : await dependencies.bindSingletonFixTarget?.(source.target, input.changedTarget.headSha);
-  if (changedTarget === undefined || changedTarget.headSha === source.target.headSha) {
+  const { changedTarget } = input;
+  if (changedTarget.headSha === source.target.headSha) {
     throw new RespondCommandError("invalid-input", "Replay the fix at its committed head with the original review base available.");
   }
   const current = currentApprovedDispositionNode(existing);
@@ -1267,10 +1287,11 @@ async function persistSingletonResponse(input: {
   }
   const saved = current.singletonFixResponse;
   if (saved !== undefined && !errandResponseMatches(saved, { source, dispositions, verifiedFix, newTarget: changedTarget })) {
-    throw new RespondCommandError("invalid-input", "The singleton fix conflicts with the recorded response.");
+    throw performedFixReplayConflict(saved, verifiedFix, "The singleton fix conflicts with the recorded response.");
   }
   const response = saved ?? {
-    oldTarget: source.target, newTarget: changedTarget, applicability: verifiedFix.applicability,
+    oldTarget: source.target, newTarget: changedTarget,
+    ...(verifiedFix.applicability === undefined ? {} : { applicability: verifiedFix.applicability }),
     hostedTarget: source.hostedAttempt?.target ?? null,
     fixConsumption: consumeFixAuthorization({ authorization: fixAuthorization, oldTarget: source.target, newTarget: changedTarget,
       appliedBy: dispositions.dispositionSet.proposedBy, consumedAt: dependencies.now(),
@@ -1295,7 +1316,7 @@ async function persistErrandResponse(
   source: ResolvedResponseSource,
   dispositions: ApprovedDispositionSet,
   newTarget: ReviewTarget,
-  verifiedFix: z.infer<typeof RespondVerifiedFixSchema>,
+  verifiedFix: PerformedFixProof,
   dispositionReportText: string,
   continuation: PerformedResponseContinuation,
   dependencies: RespondCommandDependencies,
@@ -1344,7 +1365,7 @@ async function persistErrandResponse(
             errandFixResponse: {
               oldTarget: source.target,
               newTarget,
-              applicability: verifiedFix.applicability,
+              ...(verifiedFix.applicability === undefined ? {} : { applicability: verifiedFix.applicability }),
               fixConsumption,
               hostedTarget: source.hostedAttempt?.target ?? null,
             },
@@ -1381,7 +1402,7 @@ function deliveryMemberResponseMatches(
     currentTarget: ReviewTarget;
     hostedFixTarget: HostedTarget;
     dispositions: ApprovedDispositionSet;
-    verifiedFix: z.infer<typeof RespondVerifiedFixSchema>;
+    verifiedFix: ScopedVerifiedFix;
   },
 ): boolean {
   const hosted = input.source.result.kind === "hosted";
@@ -1403,7 +1424,7 @@ async function replayDeliveryMemberResponse(
   dispositions: ApprovedDispositionSet,
   currentTarget: ReviewTarget,
   hostedFixTarget: HostedTarget,
-  verifiedFix: z.infer<typeof RespondVerifiedFixSchema>,
+  verifiedFix: ScopedVerifiedFix,
   dispositionReportText: string,
   continuation: PerformedResponseContinuation,
   existing: ApprovedDispositionRecord,
@@ -1482,7 +1503,7 @@ async function persistDeliveryMemberResponse(
   dispositions: ApprovedDispositionSet,
   currentTarget: ReviewTarget,
   hostedFixTarget: HostedTarget,
-  verifiedFix: z.infer<typeof RespondVerifiedFixSchema>,
+  verifiedFix: ScopedVerifiedFix,
   dispositionReportText: string,
   continuation: PerformedResponseContinuation,
   dependencies: RespondCommandDependencies,
@@ -1673,6 +1694,7 @@ async function settleApprovedReplay(
   dispositions: ApprovedDispositionSet,
   dispositionReportText: string,
   dependencies: RespondCommandDependencies,
+  launched: boolean,
 ): Promise<z.infer<typeof RespondEnvelopeSchema>> {
   const existing = await dependencies.dispositionStore.readDispositionRecord(source.operationId);
   if (existing === null) {
@@ -1700,8 +1722,9 @@ async function settleApprovedReplay(
         payload: {
           operationId: source.operationId,
           dispositionSetId: dispositions.dispositionSet.dispositionSetId,
-          approvedVerification: dispositions.dispositionSet.proposedVerification,
-          interactionText: FIX_NOT_PERFORMED_INTERACTION_TEXT,
+          ...(launched ? { interactionText: checkedFixNotPerformedText(source.target.headSha) }
+            : { approvedVerification: dispositions.dispositionSet.proposedVerification,
+              interactionText: FIX_NOT_PERFORMED_INTERACTION_TEXT }),
         },
       });
     }
@@ -1895,6 +1918,7 @@ async function prepareResponseProposal(
   source: ResolvedResponseSource,
   supersession: z.infer<typeof RespondSupersessionSchema> | undefined,
   dependencies: RespondCommandDependencies,
+  launched: boolean,
 ): Promise<z.infer<typeof RespondEnvelopeSchema>> {
     if (supersession !== undefined) {
       const existing = await dependencies.dispositionStore.readDispositionRecord(source.operationId);
@@ -1945,7 +1969,7 @@ async function prepareResponseProposal(
       }
     }
     const proposal = prepareDispositionProposal(request, source);
-    const { assessment: provisionalPassAssessment, standardFacts } = await readResponsePassAssessment(source.result, proposal, dependencies);
+    const { assessment: provisionalPassAssessment, standardFacts } = await readResponsePassAssessment(source.result, proposal, dependencies, launched);
     const release = await proposedApprovalRelease(source, proposal, supersession, dependencies);
     const report = readProposedResponseReport({ proposal, release, producerFindings: source.findings,
       assessment: provisionalPassAssessment, report: request.report, standardFacts });
@@ -1966,15 +1990,37 @@ async function prepareResponseProposal(
     });
 }
 
+function retainApprovedDiffBase(oldTarget: ReviewTarget, currentTarget: ReviewTarget): ReviewTarget {
+  const { targetId: ignored, ...fields } = oldTarget;
+  void ignored;
+  return createReviewTarget({ ...fields, headSha: currentTarget.headSha, headTree: currentTarget.headTree });
+}
+
+function verifiedFixProof(verifiedFix: VerifiedFixRequest, oldTarget: ReviewTarget, changedTarget: ReviewTarget,
+  launched: boolean): PerformedFixProof {
+  if (!launched && "applicability" in verifiedFix) return verifiedFix;
+  if (!launched) {
+    throw new RespondCommandError("invalid-input", "This response carries checkResult. Supply the approved applicability and verificationEvidenceRefs and retry.");
+  }
+  const evidence = "applicability" in verifiedFix ? { condition: "The verified fix supplies applicability and evidence references." }
+    : readFixCheckEvidence(verifiedFix.checkResult, changedTarget.headTree, oldTarget.headSha);
+  if ("condition" in evidence) {
+    throw new RespondCommandError("invalid-input", `${evidence.condition} At the committed fix head, run ${fixCheckCommand(oldTarget.headSha)} `
+      + "and retry the approved response with that JSON as verifiedFix.checkResult.");
+  }
+  return { verificationEvidenceRefs: [evidence.reference] };
+}
+
 async function persistVerifiedReviewFix(
   source: ResolvedResponseSource,
   dispositions: ApprovedDispositionSet,
-  verifiedFix: z.infer<typeof RespondVerifiedFixSchema>,
+  submittedFix: VerifiedFixRequest,
   changedTarget: ReviewTarget,
   deliveryMemberFixTarget: { currentTarget: ReviewTarget; hostedFixTarget: HostedTarget } | null,
   recordedFix: ApprovedDispositionRecord | null,
   dispositionReportText: string,
   dependencies: RespondCommandDependencies,
+  launched: boolean,
 ): Promise<z.infer<typeof RespondEnvelopeSchema>> {
     if (recordedFix === null) {
       throw new RespondCommandError("invalid-input", "a verified fix requires its exact approved response record");
@@ -1989,6 +2035,8 @@ async function persistVerifiedReviewFix(
         "approved response policy projection is pending; replay the approved response before submitting its verified fix",
       );
     }
+    const verifiedFix = verifiedFixProof(submittedFix, source.target, changedTarget, launched);
+    const responseTarget = launched ? retainApprovedDiffBase(source.target, changedTarget) : changedTarget;
     const policyRequest = approvedNode.responsePolicyRequest;
     const conditionalPassAuthorizationId = policyRequest.ceilingOverride
       ?.conditionalPassAuthorizationId;
@@ -1999,7 +2047,7 @@ async function persistVerifiedReviewFix(
         : { conditionalPassAuthorizationId }),
     };
     const settlement = projectApprovedResponse(source, dispositions, {
-      candidateTarget: changedTarget,
+      candidateTarget: responseTarget,
       verificationEvidenceRefs: verifiedFix.verificationEvidenceRefs,
     });
     if (settlement.state !== "ready-to-persist") {
@@ -2008,37 +2056,38 @@ async function persistVerifiedReviewFix(
         `a verified fix produced unsupported state '${settlement.state}'`,
       );
     }
-    if (deliveryMemberFixTarget !== null) {
+    if (deliveryMemberFixTarget !== null && "applicability" in submittedFix) {
       return persistDeliveryMemberResponse(
         source,
         dispositions,
         deliveryMemberFixTarget.currentTarget,
         deliveryMemberFixTarget.hostedFixTarget,
-        verifiedFix,
+        submittedFix,
         dispositionReportText,
         performedResponseContinuation,
         dependencies,
       );
     }
     if (recordedFix.singleton !== undefined) {
-      return persistSingletonResponse({ source, dispositions, changedTarget, verifiedFix,
+      return persistSingletonResponse({ source, dispositions, changedTarget: responseTarget, verifiedFix,
         dispositionReportText, continuation: performedResponseContinuation, existing: recordedFix, dependencies });
     }
     if (recordedFix.candidate === null) {
       return persistErrandResponse(
         source,
         dispositions,
-        changedTarget,
+        responseTarget,
         verifiedFix,
         dispositionReportText,
         performedResponseContinuation,
         dependencies,
       );
     }
+    if (!("applicability" in submittedFix)) throw new Error("Candidate fix proof lost its applicability");
     return persistCandidateResponse(
       source,
       dispositions,
-      verifiedFix,
+      submittedFix,
       dispositionReportText,
       performedResponseContinuation,
       dependencies,
@@ -2121,7 +2170,7 @@ async function resolveBoundMemberFixTarget(
 async function resolveCandidateBoundFix(
   source: ResolvedResponseSource,
   recordedFix: ApprovedDispositionRecord | null,
-  verifiedFix: z.infer<typeof RespondVerifiedFixSchema> | undefined,
+  verifiedFix: VerifiedFixRequest | undefined,
   dependencies: RespondCommandDependencies,
 ): Promise<CandidateLineageBinding | null> {
   if (verifiedFix === undefined || recordedFix?.candidate === null || recordedFix?.candidate === undefined
@@ -2132,7 +2181,7 @@ async function resolveCandidateBoundFix(
 async function resolveVerifiedFixTarget(
   source: ResolvedResponseSource,
   confirmation: LocalTargetConfirmation,
-  verifiedFix: z.infer<typeof RespondVerifiedFixSchema> | undefined,
+  verifiedFix: VerifiedFixRequest | undefined,
   dependencies: RespondCommandDependencies,
 ): Promise<{
   recordedFix: ApprovedDispositionRecord | null;
@@ -2172,12 +2221,37 @@ async function resolveVerifiedFixTarget(
   return { recordedFix, currentTarget, changedTarget, deliveryMemberFixTarget };
 }
 
+async function movedApprovalPosition(
+  source: ResolvedResponseSource,
+  confirmation: Extract<LocalTargetConfirmation, { state: "stale-target" }>,
+  dependencies: RespondCommandDependencies,
+  launched: boolean,
+): Promise<{ kind: "refused"; envelope: z.infer<typeof RespondEnvelopeSchema> }
+  | { kind: "ready"; lineage: CandidateLineageBinding | null }> {
+  const { attemptedTarget, currentTarget } = confirmation;
+  const lineage = await readSourceCandidateLineage(source, dependencies);
+  const currentness = lineage === null ? null : projectEffectiveCandidateCurrentness(lineage.effective);
+  const historical = await dependencies.readLaunchConclusion?.(source.result) === "concluded";
+  const currentCandidate = currentness !== null && "status" in currentness && currentness.status === "current";
+  if (source.errand === undefined) return historical || currentCandidate ? { kind: "ready", lineage }
+    : { kind: "refused", envelope: staleTargetEnvelope(source.operationId, attemptedTarget, currentTarget) };
+  if (currentCandidate) return { kind: "ready", lineage };
+  const record = await dependencies.dispositionStore.readDispositionRecord(source.operationId);
+  const node = record === null ? undefined : currentApprovedDispositionNode(record);
+  const recoveredFix = launched && currentTarget.headSha !== attemptedTarget.headSha && node?.fixAuthorization != null
+    && node.errandFixResponse === null;
+  return historical && !recoveredFix ? { kind: "ready", lineage }
+    : { kind: "refused", envelope: staleErrandResponseEnvelope({ operationId: source.operationId,
+      attemptedTarget, currentTarget, errand: source.errand, result: source.result, record, checkedFix: launched }) };
+}
+
 async function resolveResponsePosition(
   source: ResolvedResponseSource,
   confirmation: LocalTargetConfirmation,
-  verifiedFix: z.infer<typeof RespondVerifiedFixSchema> | undefined,
+  verifiedFix: VerifiedFixRequest | undefined,
   settledFixTarget: ReviewTarget | undefined,
   dependencies: RespondCommandDependencies,
+  launched: boolean,
 ): Promise<
   | { kind: "refused"; envelope: z.infer<typeof RespondEnvelopeSchema> }
   | {
@@ -2198,22 +2272,12 @@ async function resolveResponsePosition(
     return { kind: "refused" as const, envelope: staleTargetEnvelope(source.operationId, settledFixTarget, currentTarget) };
   }
   if (confirmation.state === "stale-target" && verifiedFix === undefined && settledFixTarget === undefined) {
-    const lineage = await readSourceCandidateLineage(source, dependencies);
-    const currentness = lineage === null
-      ? null
-      : projectEffectiveCandidateCurrentness(lineage.effective);
-    const historical = await dependencies.readLaunchConclusion?.(source.result) === "concluded";
-    if (!historical && (currentness === null || !("status" in currentness) || currentness.status !== "current")) {
-      return { kind: "refused" as const, envelope: source.errand === undefined
-        ? staleTargetEnvelope(source.operationId, confirmation.attemptedTarget, confirmation.currentTarget)
-        : staleErrandResponseEnvelope({ operationId: source.operationId, attemptedTarget: confirmation.attemptedTarget,
-          currentTarget: confirmation.currentTarget, errand: source.errand, result: source.result,
-          record: await dependencies.dispositionStore.readDispositionRecord(source.operationId) }) };
-    }
+    const moved = await movedApprovalPosition(source, confirmation, dependencies, launched);
+    if (moved.kind === "refused") return moved;
     // Lifecycle ceremony may commit around an unchanged Candidate after its review target was minted.
     // The managed Candidate subject, not the stale whole-repository target, is authoritative for whether
     // that operational-only head move invalidates the approved response.
-    unchangedCandidateLineage = lineage;
+    unchangedCandidateLineage = moved.lineage;
   }
   return { kind: "resolved", recordedFix, changedTarget, deliveryMemberFixTarget, unchangedCandidateLineage };
 }
@@ -2624,6 +2688,27 @@ async function settleNewApprovedResponse(
   });
 }
 
+async function validateResponseScope(request: z.infer<typeof RespondRequestSchema>, source: ResolvedResponseSource,
+  dependencies: RespondCommandDependencies, launched: boolean): Promise<void> {
+  if ("conditionalNextPassWithdrawal" in request) return;
+  const proposal = "proposal" in request;
+  const scope = proposal ? request.proposal.proposedVerification : request.dispositions.dispositionSet.proposedVerification;
+  if (launched && proposal && scope !== undefined) {
+    throw new RespondCommandError("invalid-input", `The proposal supplies proposedVerification '${scope}'. Remove it and retry the proposal.`);
+  }
+  if (!launched && scope === undefined) {
+    throw new RespondCommandError("invalid-input", "This response supplies no verification scope. "
+      + "Supply proposedVerification on the proposal, then submit the exact approved set.");
+  }
+  if (!launched || proposal || scope === undefined) return;
+  const existing = await dependencies.dispositionStore.readDispositionRecord(source.operationId);
+  const setId = request.dispositions.dispositionSet.dispositionSetId;
+  if (existing?.currentDispositionSetId !== setId) {
+    throw new RespondCommandError("invalid-input", `The submitted approval names verification scope '${scope}' without a matching saved approval. `
+      + "Propose the dispositions without proposedVerification and submit the resulting approved set.");
+  }
+}
+
 async function respondToResolvedReviewCommand(
   request: z.infer<typeof RespondRequestSchema>,
   source: ResolvedResponseSource,
@@ -2631,9 +2716,11 @@ async function respondToResolvedReviewCommand(
 ): Promise<z.infer<typeof RespondEnvelopeSchema>> {
   const errand = await requireResponseErrand(source.result, () => dependencies.resolveActiveErrand());
   if (errand !== null) source.errand = errand;
+  const launched = await dependencies.usesLaunchedAuthority?.(source.result) ?? isSingletonSource(source);
   if (await dependencies.readLaunchConclusion?.(source.result) === "unconfirmed") {
     throw new RespondCommandError("invalid-input", "The launched local result is unconfirmed. Resume the exact local operation at its reviewed head before responding.");
   }
+  await validateResponseScope(request, source, dependencies, launched);
   const verifiedFix = "verifiedFix" in request ? request.verifiedFix : undefined;
   const settledFixTarget = "settledFixTarget" in request ? request.settledFixTarget : undefined;
   const supersession = "supersedes" in request ? request.supersedes : undefined;
@@ -2647,12 +2734,12 @@ async function respondToResolvedReviewCommand(
   if (targetConfirmation.kind === "refused") return targetConfirmation.envelope;
   const confirmation = targetConfirmation.confirmation;
   const position = await resolveResponsePosition(
-    source, confirmation, verifiedFix, settledFixTarget, dependencies,
+    source, confirmation, verifiedFix, settledFixTarget, dependencies, launched,
   );
   if (position.kind === "refused") return position.envelope;
   const { recordedFix, changedTarget, deliveryMemberFixTarget, unchangedCandidateLineage } = position;
   if ("proposal" in request) {
-    return prepareResponseProposal(request, source, supersession, dependencies);
+    return prepareResponseProposal(request, source, supersession, dependencies, launched);
   }
   let dispositions: ApprovedDispositionSet;
   try {
@@ -2681,15 +2768,15 @@ async function respondToResolvedReviewCommand(
     }
     validateFindings(dispositions, source);
     const dispositionReportText = await readApprovedResponseReport({ dispositions, producerFindings: source.findings,
-      producerId: source.operationId, incomingTags: request.tags, settlementReplay: true,
+      producerId: source.operationId, incomingTags: request.tags, settlementReplay: true, launched,
       readRecord: dependencies.dispositionStore.readDispositionRecord.bind(dependencies.dispositionStore) });
-    return settleApprovedReplay(source, dispositions, dispositionReportText, dependencies);
+    return settleApprovedReplay(source, dispositions, dispositionReportText, dependencies, launched);
   }
   validateActors(dispositions, source.actors);
   validateFindings(dispositions, source);
   validateConditionalNextPassAuthorization(request.conditionalNextPassAuthorization, dispositions, source);
   const dispositionReportText = await readApprovedResponseReport({ dispositions, producerFindings: source.findings,
-    producerId: source.operationId, incomingTags: request.tags, settlementReplay: false,
+    producerId: source.operationId, incomingTags: request.tags, settlementReplay: false, launched,
     readRecord: dependencies.dispositionStore.readDispositionRecord.bind(dependencies.dispositionStore) });
   if (verifiedFix !== undefined && changedTarget !== null) {
     if (await dependencies.isCodeFixWithdrawn?.(source.result, dispositions.dispositionSet) === true) {
@@ -2698,7 +2785,7 @@ async function respondToResolvedReviewCommand(
     }
     return persistVerifiedReviewFix(
       source, dispositions, verifiedFix, changedTarget,
-      deliveryMemberFixTarget, recordedFix, dispositionReportText, dependencies,
+      deliveryMemberFixTarget, recordedFix, dispositionReportText, dependencies, launched,
     );
   }
   return settleNewApprovedResponse(

@@ -44,7 +44,7 @@ it("responds natively to a singleton source from a checkout naming no work item"
     projectId: h.projectId }, source.receiptRef, "attested-local");
   expect(selected.invocation.workItem).toEqual(owner);
   const response = await respondToReviewCommand(withReviewReport({ schemaVersion: 1, source,
-    proposal: { proposedVerification: "full", severityGatingPolicy: { minorGating: "record-only" },
+    proposal: { severityGatingPolicy: { minorGating: "record-only" },
       findings: producer.findings.map(finding => ({ findingId: finding.findingId, sourceVerification: "verified",
         verificationRefs: [finding.evidenceUrlOrId], verifiedSeverity: finding.severity, disposition: "defer",
         title: "Known limitation", issue: "The reported behavior remains.", rationale: "Defer this bounded repair.",

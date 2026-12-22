@@ -651,7 +651,8 @@ it.each(["work-unit", "errand"] as const)("binds a %s response proposal from the
   if (resumed.state !== "respond-to-findings") throw new Error(JSON.stringify(resumed));
   expect(resumed.payload.responsePlan.source).toEqual({ kind: "attested-local", receiptRef: attested.payload.receiptRef });
   const request = withReviewReport({ schemaVersion: 1, source: resumed.payload.responsePlan.source,
-    proposal: { proposedVerification: "focused", severityGatingPolicy: { minorGating: "record-only" },
+    proposal: { ...(vehicle === "errand" ? { proposedVerification: "focused" } : {}),
+      severityGatingPolicy: { minorGating: "record-only" },
       findings: resumed.payload.responsePlan.findings.map(finding => ({ findingId: finding.findingId,
         sourceVerification: "verified", verifiedSeverity: finding.severity, verificationRefs: [finding.evidenceUrlOrId],
         disposition: "defer", title: "Preserve target facts", issue: "The target changes before continuation.",

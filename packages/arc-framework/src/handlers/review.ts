@@ -3874,10 +3874,9 @@ function defaultHostedSettleDependencies(context: InteractionContext, invocation
         async () => {
           const { state: persisted, attempt } = await readHostedSettlementAttempt(operationStore, reference);
           const hosted = attempt.hosted;
-          if (hosted === undefined) {
-            throw new Error(`Hosted settlement attempt has no hosted binding: ${reference.durableRef}`);
-          }
-          if (await usesLaunchedReviewAuthority(selected, persisted.lineage)
+          if (hosted === undefined) throw new Error(`Hosted settlement attempt has no hosted binding: ${reference.durableRef}`);
+          const launched = await usesLaunchedReviewAuthority(selected, persisted.lineage);
+          if (launched
             && await operationStore.nativeFacts?.readLaunchedPassProgress?.(attempt.attemptId) === undefined) throw olderReviewProducer();
           const bindingMismatch = explainHostedSettlementBindingMismatch(hosted, request);
           if (bindingMismatch !== null) {
@@ -3910,7 +3909,7 @@ function defaultHostedSettleDependencies(context: InteractionContext, invocation
             responsePerformance: attempt.responsePerformance,
             confirmedContinuation,
           })) {
-            return hostedFixNotPerformedResult(request);
+            return hostedFixNotPerformedResult(request, launched);
           }
           const result = await settleHostedFinding(request, { port,
             headRegistration: createHostedSettlementHeadRegistration(exec, root) });

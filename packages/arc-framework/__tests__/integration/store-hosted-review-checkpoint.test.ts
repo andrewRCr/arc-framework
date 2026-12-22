@@ -268,7 +268,7 @@ it("replays a stored hosted review approval and discharges the original admissio
   const source = { kind: "hosted", attemptRef: awaited.responseSourceRef } as const;
   const proposed = RespondEnvelopeSchema.parse(await invoke(handleReviewRespond, withReviewReport({
     schemaVersion: 1, source, proposal: {
-      proposedVerification: "full", severityGatingPolicy: { minorGating: "record-only" },
+      severityGatingPolicy: { minorGating: "record-only" },
       findings: [{
         findingId: finding.findingId, sourceVerification: "verified", verifiedSeverity: "minor", disposition: "defer",
         verificationRefs: [finding.url], title: "Add a usage example", issue: "The exported value has no usage example.",

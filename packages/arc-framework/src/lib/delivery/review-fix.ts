@@ -84,6 +84,7 @@ export function advanceDeliveryReviewFixResponse(input: {
   if (record.data.source.kind === "frontline") throw new FrontlineReviewWorkError("unit");
   const current = currentApprovedDispositionNode(record.data);
   if (record.data.deliveryMember === null || current.fixAuthorization === null
+    || current.fixAuthorization.approvedVerification === undefined
     || input.oldTarget.kind !== "delivery-member"
     || input.oldTarget.targetId !== current.approvedDisposition.dispositionSet.targetId
     || input.oldTarget.headSha !== record.data.deliveryMember.head

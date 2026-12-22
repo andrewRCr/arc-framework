@@ -7,7 +7,7 @@ function nextPassCoverage(
   input: Parameters<typeof projectFixConsequence>[0], errand: boolean, convergedFixCheck: boolean,
 ): Extract<ProvisionalFixConsequence, { kind: "next-pass" }>["coverage"] {
   if (input.chainAdequate && input.delegatedAgentSelectable) {
-    if (input.materialFix) return "incremental-when-proven";
+    if (input.materialFix || input.launched === true) return "incremental-when-proven";
     // A minor-only fix converges the look, so the configured source's complete pass comes first, beside a fix check:
     // under `full-final`, only where the approved fixes change behavior, as the performed fixes then must too.
     const { retrigger } = input.result.requirement;
@@ -15,7 +15,7 @@ function nextPassCoverage(
       return "complete-or-incremental";
     }
   }
-  return errand || convergedFixCheck ? "complete" : null;
+  return input.launched === true || errand || convergedFixCheck ? "complete" : null;
 }
 
 /** What approving the proposal's fixes does to the lane subject that owns the reviewed result's pass progress. */
@@ -26,6 +26,7 @@ export function projectFixConsequence(input: {
   delegatedAgentSelectable: boolean;
   materialFix: boolean;
   belowCeiling: boolean;
+  launched?: boolean;
 }): ProvisionalFixConsequence {
   if (!input.proposal.dispositionSet.findings.some((finding) => finding.disposition === "fix")) {
     return { kind: "no-fix" };
@@ -37,7 +38,7 @@ export function projectFixConsequence(input: {
   const convergedFixCheck = !input.materialFix
     && lineage.kind === "delivery-member" && result.requirement.retrigger === "full-final"
     && result.admission.effectiveCoverage === "incremental";
-  if (input.materialFix || errand || convergedFixCheck) {
+  if (input.materialFix || input.launched === true || errand || convergedFixCheck) {
     const coverage = nextPassCoverage(input, errand, convergedFixCheck);
     if (!input.belowCeiling && coverage !== "incremental-when-proven" && coverage !== "complete-or-incremental") {
       return { kind: "ceiling-decision" };

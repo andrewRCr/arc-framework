@@ -29,7 +29,7 @@ it.each(["work item", "project"] as const)("refuses a source reference bound to 
   const receiptRef = bindReviewSourceReference(foreign === "work item" ? { ...own, workItem: other.reference.owner }
     : { ...own, repositoryId: "123e4567-e89b-42d3-a456-426614174000" });
   const error = await respondToReviewCommand(withReviewReport({ schemaVersion: 1, source: { kind: "attested-local", receiptRef },
-    proposal: { proposedVerification: "full", severityGatingPolicy: { minorGating: "record-only" }, findings: [finding] } }),
+    proposal: { severityGatingPolicy: { minorGating: "record-only" }, findings: [finding] } }),
   { ...dependencies, confirmTarget: async () => ({ state: "current", target: f.outcome.target }),
     resolveLocalActors: async () => ({ approverIdentity: "author", proposerIdentity: "arc-cli/0.1.0" }) })
     .catch((caught: unknown) => caught);
@@ -56,7 +56,7 @@ it.each([
   let repaired = false;
   const respond = () => respondToReviewCommand(withReviewReport({ schemaVersion: 1,
     source: { kind: "attested-local", receiptRef: bindReviewSourceReference(own) },
-    proposal: { proposedVerification: "full", severityGatingPolicy: { minorGating: "record-only" }, findings: [finding] } }),
+    proposal: { severityGatingPolicy: { minorGating: "record-only" }, findings: [finding] } }),
   { ...dependencies, confirmTarget: async () => ({ state: "current", target: f.outcome.target }),
     resolveLocalActors: async () => ({ approverIdentity: "author", proposerIdentity: "arc-cli/0.1.0" }),
     parseSourceReference: async (reference, kind) => {

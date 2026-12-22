@@ -212,13 +212,16 @@ export function additionalRead(headSha: string, precedingProducerId: string) {
 }
 
 /** Approve the local finding and return the request used to record its performance. */
-export async function approveScenarioFix(fixture: { cwd: string; review: Review }, prepared: PreparedRead, path: string, approvedBy: string) {
+export async function approveScenarioFix(fixture: { cwd: string; review: Review; cli(args: string[]): Promise<Result> },
+  prepared: PreparedRead, path: string, approvedBy: string) {
   const { request, dispositions, response } = await approveScenarioFinding(fixture, prepared, path, approvedBy, "fix");
   expect(response).toMatchObject({ state: "ready-to-fix" });
   return {
     term: { kind: "code", dispositionSetId: dispositions.dispositionSet.dispositionSetId, findingIds: ["fix-value"] },
-    perform: () => fixture.review(["respond"], withReviewReport({ ...request,
-      verifiedFix: { applicability: "focused", verificationEvidenceRefs: ["check:fix-passed"] } })),
+    perform: async () => {
+      const checkResult = readResult(await fixture.cli(["check", "new-head", "--from", prepared.target.headSha, "--json"]), 0);
+      return fixture.review(["respond"], withReviewReport({ ...request, verifiedFix: { checkResult } }));
+    },
   };
 }
 
@@ -230,7 +233,7 @@ export async function approveScenarioFinding(fixture: { cwd: string; review: Rev
   expect(reduced, JSON.stringify(reduced)).toMatchObject({ state: "findings" });
   const source = reduced.payload.responseSource;
   const proposed = RespondEnvelopeSchema.parse(readResult(await review(["respond"], withReviewReport({
-    schemaVersion: 1, source, proposal: { proposedVerification: "focused",
+    schemaVersion: 1, source, proposal: {
       severityGatingPolicy: { minorGating: "record-only" },
       findings: [{ findingId: "fix-value", sourceVerification: "verified", verifiedSeverity: "major",
         verificationRefs: [path], disposition, title: "Correct the default",

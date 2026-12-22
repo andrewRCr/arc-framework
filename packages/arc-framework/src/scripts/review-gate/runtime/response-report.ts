@@ -53,7 +53,11 @@ function reportDecisions(input: ProposedResponseReportInput): string[] {
   return [`${next === null ? "" : `After the fix: ${next}. `}Recommended: ${recommendation}`];
 }
 
-/** Ask for the set's approval, naming what it releases and never the next pass, which approval leaves open. */
+function verificationDetails(set: ProposedDispositionSet["dispositionSet"]): string[] {
+  return set.proposedVerification === undefined ? [] : [`${set.proposedVerification} verification`];
+}
+
+/** ask for the set's approval, naming what it releases and never the next pass, which approval leaves open */
 function reportCloser(input: ProposedResponseReportInput): string {
   const set = input.proposal.dispositionSet;
   const counts = { fix: 0, defer: 0, reject: 0 };
@@ -62,7 +66,7 @@ function reportCloser(input: ProposedResponseReportInput): string {
     .map(action => plural(counts[action], action, action === "fix" ? "es" : "s"));
   const { commit, push, threads } = input.release;
   const fixSteps = counts.fix === 0 ? []
-    : [`${set.proposedVerification} verification`, ...(commit ? ["commit"] : []), ...(commit && push ? ["push"] : [])];
+    : [...verificationDetails(set), ...(commit ? ["commit"] : []), ...(commit && push ? ["push"] : [])];
   const settled = threads === null ? 0 : threads.beforeFix + (commit && push ? threads.afterFix : 0);
   const settleSteps = settled === 0 ? [] : [`settle ${plural(settled, "thread")}`];
   return `Approve: ${[actions.join(", "), ...fixSteps, ...settleSteps].join(" → ")}?`;
@@ -96,13 +100,14 @@ export function readProposedResponseReport(input: ProposedResponseReportInput): 
 export async function readResponsePassAssessment(
   result: ReviewResult, proposal: ProposedDispositionSet,
   dependencies: Pick<RespondCommandDependencies, "readConfiguredLanePolicy" | "readProvisionalPassFacts">,
+  launched: boolean,
 ) {
   const configured = await dependencies.readConfiguredLanePolicy("standard");
   const standardFacts = await dependencies.readProvisionalPassFacts({
     result, proposal, configuredSources: configured.sources, configuredMaxPasses: configured.maxPasses,
   });
   return { standardFacts, assessment: projectProvisionalPassAssessment({ proposal, result, lane: "standard",
-    admittedLogicalPass: result.admission.logicalPass, configuredMaxPasses: configured.maxPasses, standardFacts }) };
+    admittedLogicalPass: result.admission.logicalPass, configuredMaxPasses: configured.maxPasses, standardFacts, launched }) };
 }
 
 
@@ -113,6 +118,7 @@ export async function readApprovedResponseReport(input: {
   producerId: string;
   incomingTags: ReviewFixTags | undefined;
   settlementReplay: boolean;
+  launched?: boolean;
   readRecord(producerId: string): Promise<ApprovedDispositionRecord | null>;
 }): Promise<string> {
   const record = await input.readRecord(input.producerId);
@@ -124,7 +130,7 @@ export async function readApprovedResponseReport(input: {
   }
   const tags = node === undefined ? input.incomingTags : node.advisoryFixTags;
   return renderDispositionReport({ dispositionSet: set, producerFindings: input.producerFindings,
-    header: { title: `Approved disposition set ${set.dispositionSetId}`, details: [`${set.proposedVerification} verification`] },
+    header: { title: `Approved disposition set ${set.dispositionSetId}`, details: input.launched ? [] : verificationDetails(set) },
     includeDecisions: false,
     ...(tags === undefined ? {} : { tags }) });
 }
