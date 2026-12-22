@@ -3,15 +3,13 @@
 ## Inbound
 
 ### `[ ]` **Derive the hand-kept artifact-kind lists from the record-family registry**
-- _Shapes:_ `` its _Exposes_ line in `cohort-storage-cutover.md`, and that record's register-shares row "Hand-maintained ``
+
+- _Shapes:_ `` its _Exposes_ line in `cohort-storage-cutover.md`, and that record's register-shares row "Hand-maintained artifact-kind lists", whose flip share moves here. ``
 - _WU_Target:_ `cutover-in-repo-removal`
 - _Created:_ `2026-11-16`
 - _Id:_ `cc1cec67`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-16).
-
-  artifact-kind lists", whose flip share moves here.
-
 
 - _Observation:_ The register's fate for that row has the flip derive the surviving artifact-kind lists from the
   family registry, the `design` selector included. The selector is already in `VIEW_KINDS` (`lib/view/types.ts`), and
@@ -26,15 +24,13 @@
 - _Captured during:_ `cutover-flip` create-spec, Gate 1 decisions, 2026-11-10 (Owner-decided).
 
 ### `[ ]` **Remove the override's CI condition and test-setup clearing, and rename the flip's refusal**
-- _Shapes:_ `` its item deleting "the environment override in `createStore` and the flip build's unimported-repository ``
+
+- _Shapes:_ `` its item deleting "the environment override in `createStore` and the flip build's unimported-repository refusal". ``
 - _WU_Target:_ `cutover-in-repo-removal`
 - _Created:_ `2026-11-16`
 - _Id:_ `aca70a75`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-16).
-
-  refusal".
-
 
 - _Observation:_ `cutover-flip`'s spec review (pass 1, F5 and F6) changed both pieces. The refusal is now the
   tracked-state refusal: without the override, the flip build refuses a ref store over any tree that still tracks ARC
@@ -52,13 +48,12 @@
   (Owner-approved).
 
 ### `[ ]` **Remove the review gate's local records nothing reads, once the import and the in-repo arms are gone**
-- _Shapes:_ `` its items "The in-repo arms the seam members left" (`seam-delivery-review`'s retired arms, the per-clone ``
+
+- _Shapes:_ `` its items "The in-repo arms the seam members left" (`seam-delivery-review`'s retired arms, the per-clone repository ID record) and "The import's capability-false arms". ``
 - _Created:_ `2026-11-16`
 - _Id:_ `f56a64e7`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-16).
-
-  repository ID record) and "The import's capability-false arms".
 
 - _Observation:_ `cutover-tracked-state-removal` held #35, "Remove the review gate's inert local folders" (about 26 MB
   under `.git/arc/review-gate/` on the Owner's clones that predate the flip). Its spec review moved the item here
