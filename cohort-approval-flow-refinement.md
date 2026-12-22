@@ -3,19 +3,17 @@
 > _Identity and coordination record for this cohort. Membership is **derived** from each member's `Cohort`
 > field — recorded here only as shared coordination, never as a roster or status table._
 
-**Purpose:** Refine ARC's approval flow around one question: **what is the unit of approval, and how does
-widening, routing, or retaining it compose across the review, commit, and integration boundaries?** ARC currently
-conflates the unit (one leaf = one review checkpoint = one commit = one approval signal), and the rules that touch
-any one of those boundaries reach across all of them. The members separate the axes and refine each.
-`commit-increments` decouples the _commit_ boundary from the _review_ boundary; `interlock-release-refinement`
-settles _routing_
-("approval is approval; routing follows opt-in + interlock mode"); `unit-scoped-review` widens the _review_
-increment to its maximum (the whole work unit) as a first-class, principle-aligned option.
-`lifecycle-advancement-provenance` owns how a deliberate grant survives safe lifecycle re-entry and which
-proof-bounded controller effects it can authorize without inventing a second decision. The shared concern is the
-unit of approval — not a pile of loosely-related interlock tweaks. `errand-autonomous-advance` applies the same
-model to an Errand's complete post-opt-in tail: standing authority through review and integration preparation, with
-hard break-outs and the exact-head integration interlock preserved.
+**Purpose:** Refine ARC's approval flow around one question: **what is the unit of approval, and how does widening,
+routing, or retaining it compose across the review, commit, and integration boundaries?** ARC currently conflates the
+unit (one leaf = one review checkpoint = one commit = one approval signal), and the rules that touch any one of those
+boundaries reach across all of them. The members separate the axes and refine each. `commit-increments` decouples the
+_commit_ boundary from the _review_ boundary; `interlock-release-refinement` settles _routing_ ("approval is approval;
+routing follows opt-in + interlock mode"); `unit-scoped-review` widens the _review_ increment to its maximum (the whole
+work unit) as a first-class, principle-aligned option. `autonomy-levels` owns how a deliberate grant survives safe
+lifecycle re-entry and which proof-bounded controller effects it can authorize without inventing a second decision. The
+shared concern is the unit of approval — not a pile of loosely-related interlock tweaks. `autonomy-levels` also applies
+the same model to an Errand's complete post-opt-in tail: standing authority through review and integration preparation,
+with hard break-outs and the exact-head integration interlock preserved.
 
 ---
 
@@ -25,9 +23,8 @@ hard break-outs and the exact-head integration interlock preserved.
 commit-increments            (decouples review/commit increments; establishes the vocabulary)
   └─> unit-scoped-review     (widens the review increment to WU scope; rests on the decoupling)
 interlock-release-refinement (routing: "approval is approval"; parallel-able — coordinates, doesn't gate)
-lifecycle-advancement-provenance
-                             (retention/invalidation across re-entry; parallel-able — coordinates, doesn't gate)
-errand-autonomous-advance    (Errand-scoped standing grant; composes every axis and stops at integration approval)
+autonomy-levels              (the level model; a grant's retention/invalidation across re-entry; the Errand-scoped
+                             standing grant, which composes every axis and stops at integration approval)
 ```
 
 `commit-increments` is the substrate member: `unit-scoped-review` carries a hard `Depends On` edge to it (a
@@ -49,7 +46,7 @@ is parallel-able; it shares machinery with both but gates neither.
   for evaluation in `commit-increments` § Unknowns and re-surfaced from the wrapper angle in
   `interlock-release-refinement`. `unit-scoped-review`'s batch authorization is a provenance source with WU scope;
   its deviation ledger composes with this. Genuinely cross-member — settle the home at PRD.
-- **Errand standing authority composes; it does not replace the axes.** `errand-autonomous-advance` consumes the
+- **Errand standing authority composes; it does not replace the axes.** `autonomy-levels`' Errand level consumes the
   commit/review vocabulary, wrapper release path, and retained-direction model to authorize a bounded sequence of
   ordinary Errand actions. Each owning controller still decides target validity, review evidence, and integration
   readiness.
@@ -89,11 +86,11 @@ is parallel-able; it shares machinery with both but gates neither.
   coverage gap is upgraded to delegation-critical; `commit-increments`' gate-shaping + vocabulary likewise. It
   does **not** gate `interlock-release-refinement` or reorder the cohort; buffer entries in each member's draft
   carry the specifics.
-- **`review-protocol-alignment` (cohort)** — `errand-autonomous-advance` consumes its source selection, request,
-  activity, convergence, pass-accounting, and Owner-acceptance contracts. The Errand grant may authorize use of
-  those controllers, but does not become another review evidence model. The approval-flow member produces the
-  witnessed grant envelope; the review cohort must derive any exact disposition authorization from that envelope,
-  the complete source-bound set, and its policy rather than trusting an agent-authored approval claim.
+- **`review-protocol-alignment` (cohort)** — `autonomy-levels`' Errand level consumes its source selection, request,
+  activity, convergence, pass-accounting, and Owner-acceptance contracts. The Errand grant may authorize use of those
+  controllers, but does not become another review evidence model. The approval-flow member produces the witnessed grant
+  envelope; the review cohort must derive any exact disposition authorization from that envelope, the complete
+  source-bound set, and its policy rather than trusting an agent-authored approval claim.
 
 ### Closeout criteria
 
@@ -105,13 +102,16 @@ by default, and the integration-interlock floor intact.
 
 ### `autonomy-levels`
 
-_Exposes:_ the unified autonomy-level model the other members are facets of — one ordinal level per work unit
-naming where the agent next stops for the Owner, the kinds of stop it releases, its interlock composition, and the
-staging plan. `draft-autonomy-levels.md` § Cohort Restructure proposes this cohort's re-cut around it, a routing
-change of its own; read it before starting any member.
+_Exposes:_ the unified autonomy-level model the other members are facets of — one ordinal level per work unit naming
+where the agent next stops for the Owner, the kinds of stop it releases, its interlock composition, and the staging
+plan. It also exposes scoped forward-direction grants, exact invalidation across re-entry, retained attended route
+selection, and the proof boundary for driver-internal record or uniquely derived composition effects; and one explicit
+per-Errand standing grant through execution, review, finding response, and integration preparation, with its
+break-out/invalidation contract and the final exact-head integration stop. `draft-autonomy-levels.md` § Cohort
+Restructure records this cohort's re-cut around it, which is under way; read it before starting any member.
 
 _Consumes:_ every member's design as input; coordinates with `execution-delegation-doctrine` on relays and executor
-assignment.
+assignment; consumes review-protocol-alignment controllers without taking ownership of their evidence.
 
 ### `commit-increments`
 
@@ -140,22 +140,6 @@ and the DEV-RULES.ARC § Sub-agent scope carve-out it implies.
 
 _Consumes:_ `commit-increments`' commit/review decoupling (hard `Depends On`); `interlock-release-refinement`'s
 non-blocking release path + provenance work (coordination); `compaction-recovery` as a cross-cohort backstop.
-
-### `lifecycle-advancement-provenance`
-
-_Exposes:_ scoped forward-direction grants, exact invalidation across re-entry, retained attended route selection,
-and the proof boundary for driver-internal record or uniquely derived composition effects.
-
-_Consumes:_ the cohort's first-class approval-provenance framing and existing commit/push-interlock axes;
-coordinates with `commit-increments` and `interlock-release-refinement` without depending on either.
-
-### `errand-autonomous-advance`
-
-_Exposes:_ one explicit per-Errand standing grant through execution, review, finding response, and integration
-preparation; its break-out/invalidation contract; and the final exact-head integration stop.
-
-_Consumes:_ the other members' increment vocabulary, release routing, break-out discipline, and retained-direction
-provenance; consumes review-protocol-alignment controllers without taking ownership of their evidence.
 
 ## ADR anchors
 
