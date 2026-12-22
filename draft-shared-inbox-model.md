@@ -11,8 +11,8 @@
 
 ## Planning Continuity
 
-- **Readiness:** maturing. The direction is settled. § Decisions and Their Records marks what the consolidation added and
-  still needs a decision.
+- **Readiness:** maturing. The direction is settled. § Decisions and Their Records marks what the consolidation added
+  and still needs a decision.
 - **Depth and Class:** `high`; `Heavy`. The model is composed from shipped parts (entry moves, the Errand queue, the
   routing method), so it does not reach `Novel`.
 - **Boundary:** one design unit, after a split (§ Boundary). Size estimate: 12 to 16 hours of the maintainer's time.
@@ -78,9 +78,9 @@ The store cutover and later units delivered much of the July design and removed 
 - **The project inbox lacks a removal command.** `removeInboxEntry` accepts `project`, but `arc user inbox-remove`
   reaches only the personal inbox, so the routing method's binding edits the file.
 - **Moving entries is slow and lossy.** `arc route` takes one entry at a time, so moving 136 took six minutes. A move
-  resets `Created`, drops `Shapes`, and cannot set labels. `entryForDestination` removes only the first line of a wrapped
-  `Routed from`, leaving the rest as stray text. Each move and each inbox listing also reads every
-  routing receipt ever written (`readRoutingReceipts`), so their cost grows with history.
+  resets `Created`, drops `Shapes`, and cannot set labels. `entryForDestination` removes only the first line of a
+  wrapped `Routed from`, leaving the rest as stray text. Each move and each inbox listing also reads every routing
+  receipt ever written (`readRoutingReceipts`), so their cost grows with history.
 - **Two sessions can undo each other's decisions.** § Several sessions can write at once has the evidence.
 - **The vocabulary overlaps.** The workflow says retain, defer, queued and execute-now; the prompts from
   `buildErrandNextResult` still say "execute-bound".
@@ -104,14 +104,15 @@ The store cutover and later units delivered much of the July design and removed 
   An Errand can still start straight from a personal entry, since starting is itself the decision.
 - **"Hold" is retired.** What it covered splits into the project inbox (not now), a named wait (waiting on an event or a
   decision), and the queue (soon).
-- **A wait names what it waits for,** as a design unit, an Errand or an entry in backticks, or a date. The view compares
-  those names with the work now open. When none is open any more, or the date has passed, it says the wait looks over and
-  puts the entry with the ready ones. That is a prompt: nothing is rewritten until someone decides. A wait that names none
-  of these, such as an outside release, is asked about at review. An entry with no wait is ready, and none needs an
-  invented date.
-- **Starting is the only claim**, as `spec-storage-contract.md` D11 settles. The queue stays personal and claims nothing.
-- **Where a project keeps unassigned work in an outside tracker,** the tracker fills the project inbox's role: work worth
-  doing, not yet started. Every rule here names that role, so `external-pm-composition` can fill it.
+- **A wait names what it waits for,** as a design unit, an Errand or an entry in backticks, or a date. The view
+  compares those names with the work now open. When none is open any more, or the date has passed, it says the wait
+  looks over and puts the entry with the ready ones. That is a prompt: nothing is rewritten until someone decides. A
+  wait that names none of these, such as an outside release, is asked about at review. An entry with no wait is ready,
+  and none needs an invented date.
+- **Starting is the only claim**, as `spec-storage-contract.md` D11 settles. The queue stays personal and claims
+  nothing.
+- **Where a project keeps unassigned work in an outside tracker,** the tracker fills the project inbox's role: work
+  worth doing, not yet started. Every rule here names that role, so `external-pm-composition` can fill it.
 
 ### Choosing is its own step
 
@@ -123,7 +124,8 @@ The store cutover and later units delivered much of the July design and removed 
   come back to, and the view shows it too.
 - **A view, not a file.** `arc inbox project` shows the pool by area and kind with counts and ages, what is due for
   review, and each entry by its title and sentence, and narrows to one area or kind. Today it prints an ID, a version
-  and a title per line. Its JSON form gains fields and loses none. The projected Markdown file stays the editable source.
+  and a title per line. Its JSON form gains fields and loses none. The projected Markdown file stays the editable
+  source.
 - **A short list.** On request, an agent proposes five to ten candidates, each with its reason, including clusters one
   Errand could clear. The person picks, and the picks join the queue.
 
@@ -159,9 +161,9 @@ A project that sets no list still works: the view groups by kind, and by whateve
   every labelled entry not yet started. **Split:** the same, with a judgment per entry.
 - A write naming an unlisted area warns and names the list; it does not refuse.
 - An unknown kind reads the same way, so an older build tolerates a kind a newer one adds.
-- The project inbox's grammar (`ENTRY_CONFIGS`) manages only `Created` today. It gains the labels, the wait and `Reviewed`.
-  An older build reads them as ordinary lines and keeps them, but still resets `Created` on a move until its checkout
-  merges `main`.
+- The project inbox's grammar (`ENTRY_CONFIGS`) manages only `Created` today. It gains the labels, the wait and
+  `Reviewed`. An older build reads them as ordinary lines and keeps them, but still resets `Created` on a move until
+  its checkout merges `main`.
 - An Errand's description keeps both labels. `prepareErrandAdoption` moves the entry into it and an abandon moves it
   back, and `entryForDestination` drops any managed field the destination does not admit, so both ends must admit them.
 
@@ -181,8 +183,8 @@ after new captures are triaged:
 - Once 90 days have passed since a person last decided, an entry goes to the person even if the agent would keep it, so
   agents cannot renew one forever unseen. Counting from capture instead would bring an old entry back at every review,
   just after its person had decided to keep it. Both periods are settings.
-- When more are due than one batch holds, housekeeping says how many remain and offers another. Ten a run keeps up today:
-  the pool holds 144, and housekeeping ran on 17 of the last 30 days.
+- When more are due than one batch holds, housekeeping says how many remain and offers another. Ten a run keeps up
+  today: the pool holds 144, and housekeeping ran on 17 of the last 30 days.
 - On a team, whoever runs housekeeping takes a batch: first the entries they captured, which `_Routed from:_` names,
   since they know those best, then the oldest of anyone's. The dates keep two people from repeating one.
 
@@ -217,8 +219,8 @@ the first sign is a refused write.
 **Two limits, accepted:**
 
 - **Entries already routed to an unstarted design unit** are not reviewed by age; they come up when the unit starts. A
-  read of all 668 on 2026-12-22 found five that could not wait, so the loss is real but under one in a hundred. The stops
-  in the next section keep new ones out, and that read can be repeated.
+  read of all 668 on 2026-12-22 found five that could not wait, so the loss is real but under one in a hundred. The
+  stops in the next section keep new ones out, and that read can be repeated.
 - **Untriaged captures of someone who is away** wait for them. A personal inbox is its person's own, so ARC shows nobody
   else its contents, though anyone who can read the store's remote can read it. Someone leaving a project for good has
   to run housekeeping first.
@@ -246,8 +248,8 @@ them arrived over 30 days ago. Three gaps let it happen:
 - `runInboundBackPressure` looks only at the design unit in hand, and a drain offers re-triage only for a unit it routes
   into, so nothing asks about the rest.
 
-A read-only pass over all 668 confirmed the loss is real but small. Four entries had a part that could not wait and fitted
-an Errand, and one needed its unit scheduled sooner. The most serious others were already known.
+A read-only pass over all 668 confirmed the loss is real but small. Four entries had a part that could not wait and
+fitted an Errand, and one needed its unit scheduled sooner. The most serious others were already known.
 
 The stop therefore shows, for each entry, what waiting costs and what the unit is waiting for. An entry that cannot wait
 is split: the part that hurts now becomes an Errand, and only the design question goes to the unit.
@@ -263,8 +265,8 @@ only protection is a habit outside ARC: no Errand opens or closes while a drain 
 
 **The problem.** `setErrandQueue`, `removeInboxEntry` and `prepareEntryMove` each check that a list is current, then
 write a moment later. If another session wrote in between, the store does not refuse. It merges the older write
-(`mergeCapturedStaleWrite`), which suits two independent edits and not a decision made from an old list. A throwaway test
-against the store's in-memory model showed both sides:
+(`mergeCapturedStaleWrite`), which suits two independent edits and not a decision made from an old list. A throwaway
+test against the store's in-memory model showed both sides:
 
 | Another session, between the check and the write | Today                                      | With the list observed |
 | ------------------------------------------------ | ------------------------------------------ | ---------------------- |
@@ -283,8 +285,8 @@ a record it also writes, as `arc rename` does. The inbox verbs never use it, so 
   that two independent reorders both apply changes with it. A queue is one person's chosen order, so a merge of two
   orders is an order nobody chose, and rebuilding costs one read.
 - **Moving, removing or starting one entry tries again** when the list changed but the entry did not, up to three
-  attempts, as `mutatePersonalRecord` does. It refuses, saying where the entry went, once the entry has changed, moved or
-  been started. The third row above is why: about 24 captures arrive a day, and none should stop a drain.
+  attempts, as `mutatePersonalRecord` does. It refuses, saying where the entry went, once the entry has changed, moved
+  or been started. The third row above is why: about 24 captures arrive a day, and none should stop a drain.
 - **A conflict is settled only by someone who saw it.** The queue listing's version covers its conflict records too, so
   a conflict recorded after the listing is not settled unseen.
 - **These refusals have no override.** Forcing an old list over a newer one is the lost write itself, and rebuilding
@@ -311,8 +313,8 @@ An entry that changed since it was listed is left where it is and named in the r
 
 One read returns the facts a triage plan needs: undecided entries, queue membership, entries a running partial Errand
 holds, survivors, and each one's allowed next actions. It is asked for by name, so a plain listing costs no more than
-today. This is `strategy-procedure-evolution.md` Principle 1. Terms are defined once (Principle 7), and each rule sits at
-the operation that fires it (`strategy-knowledge-evolution.md` Principles 1 and 3).
+today. This is `strategy-procedure-evolution.md` Principle 1. Terms are defined once (Principle 7), and each rule sits
+at the operation that fires it (`strategy-knowledge-evolution.md` Principles 1 and 3).
 
 ### What this costs as a project grows
 
@@ -327,17 +329,17 @@ the operation that fires it (`strategy-knowledge-evolution.md` Principles 1 and 
 | A queue or entry write | One version check                       | —                           | Three attempts                      |
 | Finding a removal      | One search of the store's history       | Every write ever made       | On request, and once a housekeeping |
 
-**Receipts need a bound.** Session start and every inbox listing go through `listInbox`, whose `markSurvivors` reads every
-receipt: 951 on 2026-12-22. That is cheap now. A listing that reads none took as long, about 0.7 s, and ADR-049's limit is
-1 s. But sending each entry through the project inbox adds about two receipts per entry, roughly 12,000 a year at the
-measured rate, and the rule forbids that growth whatever it costs today. A listing and a move therefore read receipts
-only for the entries they handle. That needs a receipt's key to carry its entry's ID, where today it is random. The key
-is any string, so older builds read the new ones. The specification picks between one receipt per entry, which
-`readMany` can fetch by exact name but two machines can write at once, and several per entry, which needs a read
-narrowed to part of a key.
+**Receipts need a bound.** Session start and every inbox listing go through `listInbox`, whose `markSurvivors` reads
+every receipt: 951 on 2026-12-22. That is cheap now. A listing that reads none took as long, about 0.7 s, and
+ADR-049's limit is 1 s. But sending each entry through the project inbox adds about two receipts per entry, roughly
+12,000 a year at the measured rate, and the rule forbids that growth whatever it costs today. A listing and a move
+therefore read receipts only for the entries they handle. That needs a receipt's key to carry its entry's ID, where
+today it is random. The key is any string, so older builds read the new ones. The specification picks between one
+receipt per entry, which `readMany` can fetch by exact name but two machines can write at once, and several per entry,
+which needs a read narrowed to part of a key.
 
-**One-time step:** one edit of the project inbox when this lands. It puts the first capture date back in `Created` for the
-entries moved on 2026-12-22, sets `Reviewed` to that day, and puts the labels in backticks, without which
+**One-time step:** one edit of the project inbox when this lands. It puts the first capture date back in `Created` for
+the entries moved on 2026-12-22, sets `Reviewed` to that day, and puts the labels in backticks, without which
 `managedFieldValue` reads them as absent. ARC ships no migration for it, so nothing runs again later.
 
 ## Decisions and Their Records
