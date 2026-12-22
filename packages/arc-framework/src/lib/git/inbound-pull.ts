@@ -107,8 +107,8 @@ export function decideInboundPull(input: InboundPullInput): InboundPullDecision 
 export interface ExecuteInboundPullInput {
   /** Git executor pinned to the target worktree. */
   exec: GitExec;
-  /** The checked-out branch to compare against `origin/<branch>` and fast-forward. */
-  branch: string;
+  /** the branch on `origin` to fast-forward from: the checked-out branch's upstream, whose name may differ */
+  remoteBranch: string;
   /** Pull policy. `arc sync` passes `always`; the base-ref pull passes config. */
   policy: InboundPullPolicy;
   /** Whether the session is interactive — a non-TTY auto-skips a would-be prompt. */
@@ -139,14 +139,14 @@ export interface InboundPullExecution {
  * comparing. Only the `ff-pull` decision mutates anything; `block`, `refuse`,
  * `no-op`, `prompt`, and `surface` leave the branch untouched.
  *
- * @param input - The worktree executor, target branch, policy, interactivity,
+ * @param input - The worktree executor, remote branch, policy, interactivity,
  *   and fetch timeout.
  * @returns The decision taken and whether the branch was fast-forwarded.
  */
 export async function executeInboundPull(
   input: ExecuteInboundPullInput,
 ): Promise<InboundPullExecution> {
-  const fetch = await boundedFetch(input.exec, input.branch, input.fetchTimeoutMs);
+  const fetch = await boundedFetch(input.exec, input.remoteBranch, input.fetchTimeoutMs);
   if (fetch.outcome !== "ok") {
     return { decision: "surface", fastForwarded: false, ahead: 0, behind: 0 };
   }
@@ -158,7 +158,7 @@ export async function executeInboundPull(
     ({ ahead, behind, state } = await countAheadBehindRef(
       input.exec,
       "HEAD",
-      `origin/${input.branch}`,
+      `origin/${input.remoteBranch}`,
     ));
   } catch {
     return { decision: "surface", fastForwarded: false, ahead: 0, behind: 0 };
@@ -176,7 +176,7 @@ export async function executeInboundPull(
   }
 
   try {
-    await input.exec("git", ["merge", "--ff-only", `origin/${input.branch}`]);
+    await input.exec("git", ["merge", "--ff-only", `origin/${input.remoteBranch}`]);
     return { decision: "ff-pull", fastForwarded: true, ahead, behind };
   } catch {
     // The remote moved between the compare and the merge, so the fast-forward no
