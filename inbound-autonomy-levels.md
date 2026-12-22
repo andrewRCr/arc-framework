@@ -3,12 +3,11 @@
 ## Inbound
 
 ### `[ ]` **Stop before the merge prompt until a team's human review policy is met**
-- _Shapes:_ `Merge-ready handoff and Kinds of stop: user-attested human-review completion without modelling reviewer`
+- _Shapes:_ `Merge-ready handoff and Kinds of stop: user-attested human-review completion without modelling reviewer policy`
 - _Created:_ `2026-10-19`
 - _Id:_ `c15b2509`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-19).
-  policy
 
 - _Observation:_ ARC governs agentic review only; human review is out of band and follows once agentic review has closed
   (ADR-034). On a team, a teammate's human review would follow every agentic pass, and nothing tells the agent the
@@ -148,11 +147,10 @@
 
 ### `[ ]` **Let a grant release the merge for a named class of Errands, under hard conditions**
 
-- _Shapes:_ `` `§ Kinds of stop ("No level releases the merge gate"), the Errand ladder, and DEV-RULES.ARC's exact-head ``
+- _Shapes:_ `§ Kinds of stop (the merge approval, which no level releases), § Errands, and DEV-RULES.ARC's exact-head integration rule`
 - _Created:_ `2026-12-21`
 - _Id:_ `0af0ef83`
 
-  integration rule`
 - _Observation:_ the stops do not vary with the kind of work, which is a weak point today. Determinate Errands of the
   kind the Codex runner takes are approved without real feedback by design: the person reads nothing at the merge that
   would change it. The person would set hard conditions and let a runner carry such Errands through unattended, merge
