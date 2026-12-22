@@ -838,7 +838,7 @@ with the CLI carrying every step between asks.
   again leaves the stored ending as it was; an ending with a recorded receipt ends as attested, ahead of the mark; an
   unmarked receiptless failure still blocks another source and a stop at that head.
 
-### `[ ]` **5.R2 A fix's read that does not draw a cause leaves its streak standing — D2.7**
+### `[x]` **5.R2 A fix's read that does not draw a cause leaves its streak standing — D2.7**
 
 - _Goal:_ A cause's looks are counted across approved fixes (A6): a fix's read that does not draw the cause leaves its
   streak standing and only a complete pass without it ends the streak, so a cause drawn at three complete passes with
