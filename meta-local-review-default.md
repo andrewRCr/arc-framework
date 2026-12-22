@@ -102,12 +102,12 @@ says; its switch to `[delegated-agent]` is planned as an Errand right after this
 
 **Evidence.** Verification at `0506742325` met all 13 criteria. Full CI run `50949506907` passed there, and hosted run
 `50954532248` passed the slowed review-off tests on Windows and macOS. The run of Phases 1 to 5 on those platforms,
-`50933529788`, had 220 failing cases: one was this work's, a time limit since raised, and the rest also fail on `main`. A
-recorded walk took a change on a new project through a local review with findings, a fix and a fix check with no pull
-request. The independent criteria read ran one pass of two and found one gap, an override left from an earlier commit
-that blocked an Errand's status with review off, fixed in `3bf730421f`. Standard review ran on the local source, in one
-complete pass at `2b5510c995`: two findings, one deferred to `review-source-authority`'s `a5a53f8e` and one rejected. Its
-brief had named three of the repository's rule files, which the disclosure check reads as a separation failure, and the
-result was accepted.
+`50933529788`, had 220 failing cases: one was this work's, a time limit since raised, and the rest also fail on
+`main`. A recorded walk took a change on a new project through a local review with findings, a fix and a fix check
+with no pull request. The independent criteria read ran one pass of two and found one gap, an override left from an
+earlier commit that blocked an Errand's status with review off, fixed in `3bf730421f`. Standard review ran on the
+local source, in one complete pass at `2b5510c995`: two findings, one deferred to `review-source-authority`'s
+`a5a53f8e` and one rejected. Its brief had named three of the repository's rule files, which the disclosure check
+reads as a separation failure, and the result was accepted.
 
 ---
