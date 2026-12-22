@@ -329,32 +329,6 @@
   the record grows by whole subjects. Each commit staging it drew the pre-commit gate's large-file warning. The commit
   warning ends with the flip; the per-transition growth does not.
 
-### `[ ]` **Expose the supported recovery after Candidate response staging fails**
-
-- _Hold rationale:_ Keep held until cutover. Native Candidate writes skip staging (seam-delivery-review Task 6.5.a);
-  retire at the flip. A pre-flip remedy remains a separate legacy-only Errand if needed sooner.
-
-- _Hold:_ `true`
-
-- _Created:_ `2026-10-27`
-- _Id:_ `58e3bb0f`
-
-- _Observation:_ Verified response appends the Candidate record before `git add`. A read-only shared index then made
-  staging fail; exact retry with access refused dirty-worktree before its idempotent replay branch. Source inspection
-  established an already-supported recovery: commit only the emitted record as a clean direct successor of the
-  verified fix, then replay the exact approved request. The public error did not name that continuation, requiring a
-  source scout and primary provenance audit. No ledger edit, rewritten approval or new response was needed.
-
-- _Approach:_ Expose that existing exact-record continuation in the staging failure remedy, with source/record
-  coordinates and the original request retained. Preserve the clean-target guard and complete canonical response
-  comparison. Account for the cutover's retirement of branch-carried record commits before deciding whether to fix now.
-
-- _Files:_ review-gate/runtime/respond-composition.ts appendCandidateResponse; respond-command.ts replay guard and
-  candidate-response-head-continuation.ts. Private evidence: standard-pass-7-fix-check-1/respond-verified-fix-sandbox-error.json,
-  respond-verified-fix-dirty-retry-error.json, partial-candidate-projection-provenance.json and candidate-projection-commit.json.
-
-- _Captured during:_ storage-ref-backend verified-response recovery, 2026-10-27; deferred review capture only.
-
 ### `[ ]` **Refuse or support routed checks in sparse-checkout worktrees**
 
 - _Hold:_ `true`
