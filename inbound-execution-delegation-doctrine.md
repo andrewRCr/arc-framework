@@ -178,13 +178,12 @@
 - _Captured during:_ `storage-ref-backend` verification (process lessons), 2026-10-22.
 
 ### `[ ]` **Move the delegation doctrine's Codex arm onto native custom roles, and fold in the economics research**
-- _Shapes:_ `the draft's delegation-log entry, items (4) per-harness carrier, (5) and (6) economics; "Ground delegation`
+
+- _Shapes:_ `the draft's delegation-log entry, items (4) per-harness carrier, (5) and (6) economics; "Ground delegation choices in verification-cost economics".`
 - _Created:_ `2026-11-16`
 - _Id:_ `2bad7ebd`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-16).
-
-  choices in verification-cost economics".
 
 - _Observation:_ the Codex worker path the draft and `.claude/agents/delegation-log.md` describe is stale.
     - On Codex 0.167.2, native `spawn_agent` with `agent_type: "worker"` resolved a custom role's pinned model and
