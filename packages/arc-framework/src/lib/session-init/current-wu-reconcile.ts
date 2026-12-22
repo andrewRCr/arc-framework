@@ -68,7 +68,9 @@ function projectCurrentWuResult(result: Awaited<ReturnType<typeof prepareCurrent
     text: `arc design-unit reconcile ${op.slug} --json`,
     argv: ["arc", "design-unit", "reconcile", op.slug, "--json"],
   };
-  if (result.status === "clean") {
+  // read-only findings leave nothing to apply or repair, so entry stays quiet and the command still lists them
+  const quiet = result.status === "pending" && result.prepared.edits.length === 0 && (result.prepared.plan.dependency.held?.length ?? 0) === 0;
+  if (result.status === "clean" || quiet) {
     return {
       status: "clean",
       slug: op.slug,
@@ -120,8 +122,7 @@ function pendingPromptText(slug: string, hasTrackedEdits: boolean, held: readonl
   if (hasTrackedEdits) return `Current design unit \`${slug}\` has pending tracked reconcile edits. `
     + `Apply them in its own review increment with \`arc design-unit reconcile ${slug} --apply --json\`.`
     + (heldNames === "" ? "" : ` It also has held dependency edges: ${heldNames}.`);
-  const findings = heldNames === "" ? "advisory reference findings" : `held dependency edges: ${heldNames}`;
-  return `Current design unit \`${slug}\` has ${findings}. Inspect them with`
+  return `Current design unit \`${slug}\` has held dependency edges: ${heldNames}. Inspect them with`
     + ` \`arc design-unit reconcile ${slug} --json\`.`;
 }
 

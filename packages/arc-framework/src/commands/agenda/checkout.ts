@@ -14,11 +14,13 @@ const render = (surface: string, text: string): Render => ({ type: "render", sur
 /** Compile checkout attention surfaces for the path's synchronization decisions. */
 export function compileCheckoutOrientation(input: AgendaCompileInput, sync: AgendaSyncState): OrientationSurface[] {
   const steps: Render[] = [...worktreeSurfaces(input, sync), ...baseSurfaces(input, sync)];
+  const base = input.envelope.baseDistance;
+  const degradedBase = base.ok && base.value.register?.kind === "degraded";
   const superseded = renderSuperseded(input);
   if (superseded !== null) steps.push(superseded);
   const dirty = input.envelope.dirty;
   if (dirty.ok && dirty.value.state === "dirty") steps.push(render("dirty", `**Uncommitted changes:** ${dirty.value.fileCount} file(s) dirty in working tree.`));
-  return steps.map(step => ({ id: step.surface, steps: [step] }));
+  return steps.map(step => ({ id: step.surface, steps: [step], informational: step.surface === "base-drift" && degradedBase }));
 }
 
 function worktreeSurfaces(input: AgendaCompileInput, sync: AgendaSyncState): Render[] {
@@ -58,7 +60,10 @@ function worktreeStateSurface(value: SessionInitWorktreeValue, unsynced: boolean
 function baseSurfaces(input: AgendaCompileInput, sync: AgendaSyncState): Render[] {
   const steps: Render[] = [];
   const distance = input.envelope.baseDistance;
-  if (distance.ok && distance.value.recommendedAction === "surface") steps.push(render("base-drift", distance.value.recommendedPromptText));
+  // a calm register means the base moved without touching this branch's files, so there is nothing to act on
+  if (distance.ok && distance.value.recommendedAction === "surface" && distance.value.register?.kind !== "calm") {
+    steps.push(render("base-drift", distance.value.recommendedPromptText));
+  }
   const slot = input.envelope.baseBranchSync;
   if (!slot.ok) return steps;
   const value = slot.value;

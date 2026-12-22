@@ -16,9 +16,10 @@ export async function compileWorkUnitResume(input: AgendaCompileInput): Promise<
   const reads = context.steps.filter(step => step.type === "read");
   const findings = context.steps.filter(step => step.type === "render" || step.type === "note");
   const sync = compileSyncState(input);
-  const orientation = orderOrientationSurfaces(compileSessionOrientation(input, findings, sync));
-  const steps = [...prefix, ...reads, ...orientation];
+  const orientation = compileSessionOrientation(input, findings, sync);
+  const leading = [...prefix, ...reads];
   return createSessionInitAgenda(input, { shape: "work-state" }, carryAgendaAnswers(input, [
-    ...steps, { type: "gate", kind: "proceed", autoProceed: canAutoProceed(input, steps, context.metaContent, context.projectedMetaContent) },
+    ...leading, ...orderOrientationSurfaces(orientation),
+    { type: "gate", kind: "proceed", autoProceed: canAutoProceed(input, leading, orientation, context.metaContent, context.projectedMetaContent) },
   ]));
 }

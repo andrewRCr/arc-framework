@@ -46,6 +46,20 @@ async function compile(value: AgendaCompileInput): Promise<SessionInitAgenda> {
   return result.agenda;
 }
 
+/** an off-branch resume whose saved and projected meta hold the same handoff, so freshness adds no line of its own */
+async function inputAtHandoff(probes: SessionInitProbeOverrides, signals: AgendaSignals): Promise<AgendaCompileInput> {
+  const value = await input(probes, signals, true);
+  const f = createReferenceFixture(ENTRY_CONFIGS, createKindRegistry(PRODUCTION_REGISTRATIONS));
+  const reference = recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name: "work" }));
+  const saved = writeMetaSessionContext(makeMetaFixture("work", { currentWorkflow: "process-task-loop" }), "Resume the parser.");
+  const record = await seed(f, reference, saved);
+  const anchored = writeMetaStateAtHandoff(saved, success(await f.store.version()));
+  success(await f.store.write({ ...update(f, record, anchored), provenance: { verb: "handoff-write", lifecycleAction: "handoff" } }));
+  value.entry.store = f.store;
+  value.read.read = async () => anchored;
+  return value;
+}
+
 describe("agenda work-unit resume", () => {
   it("compiles context, unchanged residuals and a bare-clean proceed gate under next", async () => {
     const value = await input({}, { next: true });
@@ -132,13 +146,13 @@ describe("agenda work-unit resume", () => {
       .toEqual([{ type: "gate", kind: "proceed", autoProceed: true }]);
   });
 
-  it.each(["no-next", "dirty", "freshness", "blockers", "seed", "offer", "domain-warning", "degraded"] as const)("withholds automatic proceed for %s", async cause => {
+  it.each(["no-next", "dirty", "freshness", "blockers", "offer", "domain-warning", "degraded"] as const)("withholds automatic proceed for %s", async cause => {
       const probes: SessionInitProbeOverrides = {};
       if (cause === "dirty") probes.dirty = async () => dirtyState({ state: "dirty", fileCount: 2 });
       if (cause === "offer") probes.worktree = async () => worktreeSync({ branch: "feat/work", state: "remote-ahead", behind: 2 });
       if (cause === "domain-warning") probes.domainRules = async () => domainRulesSessionInit({ warnings: ["Rule warning", "Other warning"] });
       if (cause === "degraded") probes.worktree = async () => { throw new Error("Worktree probe failed"); };
-      const value = await input(probes, cause === "no-next" ? {} : { next: true, ...(cause === "seed" ? { seed: "new concern" } : {}) });
+      const value = await input(probes, cause === "no-next" ? {} : { next: true });
       if (cause === "freshness" || cause === "blockers") value.read.read = async path => path.endsWith("SESSION-NOTES.md")
         ? cause === "freshness" ? "" : "**Commit at Handoff:** aaaaaaa\n"
         : makeMetaFixture("work", { currentWorkflow: "process-task-loop", blockers: cause === "blockers" ? "Waiting for an answer" : null });
@@ -152,10 +166,61 @@ describe("agenda work-unit resume", () => {
       if (cause === "dirty") expect(agenda.steps).toEqual(expect.arrayContaining([
         { type: "render", surface: "header", text: "**ARC session initialized** · `feat/work` · uncommitted changes" },
       ]));
-      if (cause === "seed") expect(agenda.steps).toEqual(expect.arrayContaining([
-        { type: "note", surface: "unconsumed-signal", text: expect.stringContaining("new worktree") },
-      ]));
     });
+
+  const drift = (kind: "calm" | "attention" | "degraded"): SessionInitProbeOverrides => ({ baseDistance: async () =>
+    baseDistance({ verdict: "reconcile", state: "diverged", ahead: 1, behind: 2, register: { kind, text: `Base is ${kind}.` } }) });
+  const pull = (advisories: Parameters<typeof describeStorePull>[0]["advisories"]): SessionInitProbeOverrides => ({
+    user: async () => describeStorePull({ status: "pulled", ...(advisories === undefined ? {} : { advisories }) }) });
+  const reconcile = (held: boolean, status: "pending" | "conflict" = "pending", paused = false): SessionInitProbeOverrides => ({
+    currentWuReconcile: async params => {
+      const clean = await cleanCurrentWuReconcile(params);
+      const command = status === "conflict" ? ["arc", "design-unit", "reconcile", "work", "--json"]
+        : ["arc", "design-unit", "reconcile", "work", "--apply", "--json"];
+      const offered = paused ? ["arc", "resume", "work"] : command;
+      return { ...clean, status, dependency: { ...clean.dependency, ...(held ? { held: [{ edge: "old", name: "old", cause: "unresolved-follow" as const,
+        candidates: [], repair: { text: "Repair the edge." } }] } : {}) },
+      actions: [{ text: offered.join(" "), argv: offered }], recommendedAction: "surface", recommendedCommand: command,
+      recommendedPromptText: "Review the reconcile." };
+    } });
+  const position: SessionInitProbeOverrides = { deliveryPosition: async (_remote, { workUnitId }) => ({
+    planId: "123e4567-e89b-42d3-a456-426614174000", workUnitId: SlugSchema.parse(workUnitId), landedCount: 1, totalCount: 2,
+    activeOperation: null, line: "Delivery position: 1/2 landed; active operation: none." }) };
+
+  it.each<[string, string, SessionInitProbeOverrides, AgendaSignals]>([
+    ["a delivery position", "delivery-position", position, {}],
+    ["a base whose overlap could not be read", "base-drift", drift("degraded"), {}],
+    ["pending tracked edits", "current-wu-reconcile", reconcile(false), {}],
+    ["an entry seed the resume does not take", "unconsumed-signal", {}, { seed: "new concern" }],
+    ["a finished store pull", "store-sync", pull(undefined), {}],
+  ])("shows %s and still proceeds under next", async (_name, surface, probes, signals) => {
+    const agenda = await compile(await (surface === "store-sync" ? inputAtHandoff : input)(probes, { next: true, ...signals }));
+    expect(agenda.steps.filter(step => step.type === "render" || step.type === "note").map(step => step.surface)).toContain(surface);
+    expect(agenda.steps.at(-1)).toEqual({ type: "gate", kind: "proceed", autoProceed: true });
+  });
+
+  it.each<[string, string, SessionInitProbeOverrides]>([
+    ["a base change in this branch's files", "base-drift", drift("attention")],
+    ["a held dependency edge", "current-wu-reconcile", reconcile(true)],
+    ["a blocked reconcile", "current-wu-reconcile", reconcile(false, "conflict")],
+    ["edits a paused unit cannot apply yet", "current-wu-reconcile", reconcile(false, "pending", true)],
+    ["a misconfigured hooks path", "hooks-path", { hooksPath: async () =>
+      runHooksPathSessionAdvisory({ cwd: "/repo", exec: async () => ({ stdout: "/missing" }), pathExists: () => false }) }],
+    ["a store pull that leaves something to do", "store-sync", pull([{ condition: "A remote move remains unfinished.",
+      remedy: { text: "Finish the move." } }])],
+    ["an unreadable task cursor", "task-cursor", { taskCursor: async () =>
+      ({ status: "malformed", error: { line: 3, message: "Task heading is malformed." } }) as never }],
+  ])("shows %s and waits for the person under next", async (_name, surface, probes) => {
+    const agenda = await compile(await (surface === "store-sync" ? inputAtHandoff : input)(probes, { next: true }));
+    expect(agenda.steps.filter(step => step.type === "render" || step.type === "note").map(step => step.surface)).toEqual(["header", surface]);
+    expect(agenda.steps.at(-1)).toEqual({ type: "gate", kind: "proceed", autoProceed: false });
+  });
+
+  it("says nothing about a base that moved without touching this branch's files", async () => {
+    const agenda = await compile(await input(drift("calm"), { next: true }));
+    expect(agenda.steps.filter(step => step.type === "render" || step.type === "note").map(step => step.surface)).toEqual(["header"]);
+    expect(agenda.steps.at(-1)).toEqual({ type: "gate", kind: "proceed", autoProceed: true });
+  });
 
   it("permits the answered note beside the header for automatic proceed", async () => {
     const value = await input({}, { next: true });
@@ -286,7 +351,7 @@ describe("agenda work-unit resume", () => {
     const agenda = await compile(await input({ config: async () => config,
       worktree: async () => worktreeSync({ branch: "feat/work", state: "diverged", ahead: 1, behind: 2 }),
       dirty: async () => dirtyState({ state: "dirty", fileCount: 2 }),
-      baseDistance: async () => baseDistance({ verdict: "reconcile", state: "diverged", ahead: 1, behind: 2, register: { kind: "calm", text: "Base changed." } }),
+      baseDistance: async () => baseDistance({ verdict: "reconcile", state: "diverged", ahead: 1, behind: 2, register: { kind: "attention", text: "Base changed." } }),
       baseBranchSync: async () => baseBranchSync({ state: "remote-ahead", behind: 2 }),
       hooksPath: async () => runHooksPathSessionAdvisory({ cwd: "/repo", exec: async () => ({ stdout: "/missing" }), pathExists: () => false }),
       user: async () => null,

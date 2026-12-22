@@ -59,7 +59,7 @@ describe("agenda checkout orientation", () => {
   it("keeps worktree, base drift and dirty surfaces in table order", async () => {
     const value = await input({ worktree: async () => worktreeSync({ state: "local-ahead", ahead: 2 }),
       baseDistance: async () => baseDistance({ verdict: "reconcile", state: "diverged", ahead: 1, behind: 3,
-        register: { kind: "calm", text: "Base changed; inspect advisory." } }),
+        register: { kind: "attention", text: "Base changed; inspect advisory." } }),
       dirty: async () => dirtyState({ state: "dirty", fileCount: 4 }),
     });
     const base = value.envelope.baseDistance;
