@@ -14,6 +14,7 @@ import {
   writeWorktreeMarker,
   writeWorktreeOwnershipMarker,
 } from "../../../src/lib/git/worktree-marker.js";
+import { IncompleteWorktreePreparationError } from "../../../src/lib/work-unit/incomplete-worktree-preparation.js";
 import { AdvisoryLockTimeoutError } from "../../../src/lib/advisory-lock.js";
 import {
   createNodeRenameWorktreeTransactionDriver,
@@ -228,6 +229,41 @@ describe("worktree rename transaction", () => {
     expect(outcome).toEqual({ kind: "refused", reason: "roster-changed" });
     expect(moved).toBe(false);
     expect(await markerBytes(h.source)).toEqual(original);
+  });
+
+  it.each([
+    ["the check after its marker write", 3, false],
+    ["the check after its folder move", 4, true],
+  ] as const)("restores the exact marker and path when %s cannot read the roster", async (_label, failing, moves) => {
+    const h = await harness();
+    const original = await markerBytes(h.source);
+    h.setScanHook((count) => {
+      if (count === failing) throw new Error("roster unavailable");
+    });
+
+    await expect(createNodeRenameWorktreeTransactionDriver({ exec: h.exec }).rename({
+      ...h.request,
+      ...(moves ? { move: h.move() } : { targetCheckoutPath: h.source }),
+    })).rejects.toThrow("roster unavailable");
+    expect(await markerBytes(h.source)).toEqual(original);
+  });
+
+  it("reports the checkout and both failures when a failed check leaves a marker it cannot restore", async () => {
+    const h = await harness();
+    h.setScanHook(async (count) => {
+      if (count !== 3) return;
+      const marker = await readWorktreeMarker(h.source);
+      if (marker.kind !== "present") throw new Error("expected the renamed marker");
+      await writeWorktreeMarker(h.source, { ...marker.marker, spawningIdentity: "another-user" });
+      throw new Error("roster unavailable");
+    });
+
+    const failure = await createNodeRenameWorktreeTransactionDriver({ exec: h.exec })
+      .rename({ ...h.request, targetCheckoutPath: h.source }).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(IncompleteWorktreePreparationError);
+    expect(failure).toMatchObject({ message: expect.stringContaining("roster unavailable"), checkoutPaths: [h.source],
+      recoveryReason: expect.stringContaining("marker generation changed during rollback") });
+    expect(await readWorktreeMarker(h.source)).toMatchObject({ marker: { spawningIdentity: "another-user" } });
   });
 
   it("refuses foreign marker ownership before physical mutation", async () => {

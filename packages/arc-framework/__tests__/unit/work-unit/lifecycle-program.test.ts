@@ -19,7 +19,8 @@ function repository() {
   const exec: GitExec = async (_command, args) => {
     calls.push(args);
     const absent = (): never => { throw makeGitProcessError({ command: "git", args, exitCode: 1, stderr: "absent" }); };
-    if (args[0] === "symbolic-ref") return state.current === null ? absent() : { stdout: state.current };
+    if (args[0] === "symbolic-ref") return state.current === null ? absent()
+      : { stdout: args.includes("--short") ? state.current : `refs/heads/${state.current}` };
     if (args[0] === "remote" || args[0] === "check-ref-format") return { stdout: "" };
     if (args.includes("rev-parse")) {
       const ref = (args.at(-1) ?? "").replace(/\^\{commit\}$/u, "");
