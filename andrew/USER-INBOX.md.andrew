@@ -316,30 +316,6 @@
 - _Captured during:_ `windows-session-init-wrappers`, 2026-11-19; approved separately for later triage, outside the
   current batch's repairs.
 
-### `[ ]` **Find why a check-runner unit test timed out once at its 5-second default**
-- _Hold:_ `true`
-- _Created:_ `2026-12-02`
-- _Id:_ `f11770bb`
-- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
-  the held pool (Owner, 2026-12-02).
-
-- _Observation:_ `local-example-inputs.test.ts > keeps a probe's leading byte order mark in known runtime qualification`
-  (`packages/arc-framework/__tests__/unit/lib/checks/runner/`) timed out at 5,064 ms against vitest's 5,000 ms default
-  in the `test:unit` check of a forced merge gate at `587ddf1bd7` on 2026-11-24, on the m4 mini's runner. The same gate
-  passed on a rerun at that commit and on the commit before it. That branch changes neither the test nor `lib/checks`,
-  so the slow run comes from `main`'s code. The cause is not established.
-
-- _Approach:_ Measure the test's time on each runner. If importing `local-runtime.mjs` dominates, give the test an
-  explicit timeout or a lighter import; if the run was a one-off under load, close this with the measurements.
-
-- _Files:_ `packages/arc-framework/__tests__/unit/lib/checks/runner/local-example-inputs.test.ts`
-
-- _Evidence:_ kept outside the repository, in the inbox evidence folder `local-example-inputs-timeout-2026-11-24`: the
-  failed and the passing gate output and the failed `test:unit` log.
-
-- _Captured during:_ `projection-team-scale`'s review-fix verification; the passing rerun was accepted after review of
-  both results.
-
 ### `[ ]` **Decide whether a companion saved by mistake needs a verb that removes it**
 
 - _Observation:_ on a flipped rehearsal copy, a file added to a planned stub's projected folder and saved became a
