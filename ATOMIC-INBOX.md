@@ -1211,3 +1211,21 @@
 
 - _Captured during:_ `adopter-install-authority` Task 1.1 (2026-12-02), pinning `02_define-project.template.md`'s
   render per `pm.mode`.
+
+### `[ ]` **Find why `store-marker-creation`'s after-batch case read a missing worktree marker on hosted Windows**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `0b9479bd`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ In CI run 47126008294's Windows rerun (a targeted 16-file portability dispatch at `7a0d99fc9d`),
+  "refuses acting readers, warns in reports, and recovers after-batch unbound creation" failed with `ENOENT` opening
+  `.arc/system/.internal/worktree-marker.json` in its fixture, while its before-batch sibling in the same file timed out
+  at 30 s. First sighting: the case passed in every other run of the Errand.
+
+- _Approach:_ reproduce on hosted Windows under load, and check whether the sibling's timed-out cleanup or a concurrent
+  marker rewrite races the read.
+
+- _Captured during:_ the `windows-main-failures` Errand's hosted verification, 2026-12-03.
