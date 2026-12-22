@@ -2614,11 +2614,10 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   tests asserted the old replay. A marked pending look routes resume, reduce, prepare, status and hosted admission back
   to the cancel, and the sweep keeps an expired source while its mark awaits the outcome. Hosted admission now refuses a
   fresh hosted launch beside an unmarked failed local look at its head and names the local retry, so an attested
-  failure blocks another source on both vehicles. A renewed approval after both cancels is asked for explicitly
-  (`conditionalNextPassAuthorization.renewCancelled: true` with `settledFixTarget`): the decision key comes from content,
-  so a resent approval without it replays the spent key. The build's two refusals named only "a fresh approval"; they
-  now name the request members; the renewal adds `precondition.renewal` to an approved-fix decision, which D1.16's
-  table does not list (open with the Owner). `main`'s build at `9d965e4ea4`, run over the combined tree:
+  failure blocks another source on both vehicles. After both cancels nothing renews the spent approval: the decision
+  key comes from content, so a resent approval replays the spent key, and both refusals name an Owner-accepted stop at
+  that head or a new head instead (the Owner, 7:38 am CT); a renewal built first, with a stored `precondition.renewal`,
+  was removed before the commit. `main`'s build at `9d965e4ea4`, run over the tree that still held it:
     - beside cancelled looks, a seeded mark-blind ending and a renewed approval, a neighbor checkout's whole battery
       (status, attest, local prepare with its sweep, save) exits as in the control, and its sweep releases a cancelled
       pin beside a pending look; in the same checkout this unit's own review commands stop on the new decision
