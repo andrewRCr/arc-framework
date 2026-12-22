@@ -11,20 +11,20 @@ Evidence behind `draft-host-policy-evidence.md`. Source readings are at `main` `
 redone with `git -c merge.directoryRenames=false merge-tree --write-tree <first parent> <second parent>` and compared
 with the commit's own tree. That setting is the one `createBaseMergePort` merges with. Git 2.55.0.
 
-| Result | Count |
-| --- | --- |
-| clean, identical tree | 168 |
-| clean, different tree | 4 |
-| conflict | 106 |
+| Result                | Count |
+| --------------------- | ----- |
+| clean, identical tree | 168   |
+| clean, different tree | 4     |
+| conflict              | 106   |
 
 The four that differ all carry an added edit:
 
-| Commit | What was edited in the merge |
-| --- | --- |
-| `d94fab23ff` | a test new on `main` used an option the branch removes |
-| `c787a4f150` | a test fixture updated to the branch's schema |
+| Commit       | What was edited in the merge                            |
+| ------------ | ------------------------------------------------------- |
+| `d94fab23ff` | a test new on `main` used an option the branch removes  |
+| `c787a4f150` | a test fixture updated to the branch's schema           |
 | `1e7b8096d5` | a fixture from `main` lacked fields the branch requires |
-| `0d16dbd592` | wording in a notes file |
+| `0d16dbd592` | wording in a notes file                                 |
 
 The first three are breaks that merged with no conflict, so checks on the combined head are what catches them.
 
