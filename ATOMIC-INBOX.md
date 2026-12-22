@@ -838,3 +838,20 @@
 
 - _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
   the held pool (Owner, 2026-12-02).
+
+### `[ ]` **Keep verification's close from recording an upstream commit as verification work**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `a6b3687e`
+
+- _Observation:_ the plain close is right when an author-review fix was committed during verification, but with a
+  failed fetch and lagging base refs it captures a newer base commit already on the branch. `--state-only` there loses
+  the author fix instead.
+
+- _Scope:_ after `cutover-flip` lands. Evidence: the fix-check report for `382a17d826`.
+
+- _Captured during:_ `cutover-flip`'s Thursday correction round (Owner, 8:54 am CT 2026-11-26, capture rather than
+  fix); placed by `project-manager.ARC`.
+
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
