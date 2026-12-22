@@ -478,6 +478,40 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           value rounded up to a class
         - a first derivation replays from the table it wrote (§ 8.6)
 
+### `[ ]` **5.R Keep a cut case's state out of later cases — § 15 (A3)**
+
+- _Goal:_ The files § 15 names keep each case's state in the case under its three mechanisms at every place they apply,
+  each mechanism has a controlled-overlap test, and the work lands before the dispatch that locates every case (A3).
+
+- **Additional Context:** inbound `9c741a69`; `notes-test-suite-contention-hardening.md` § Amendment A3
+
+    - `[ ]` **5.R.a List every place the mechanisms apply**
+        - Each file § 15 names is read at the merged head against its three mechanisms, and every place one applies
+          goes into the notes' § Amendment A3, with its mechanism, before anything changes.
+
+    - `[ ]` **5.R.b Keep shared process settings in one turn**
+        - Each place listed under the first mechanism takes its settings, and what its program launches inherit, from
+          one turn of `runWithPath`, `runHandlerAt` or `runInProcessAt` with the case's signal, or from the copy taken
+          when its file loads.
+        - Its test holds a case with a waiting turn and one with a running turn past their ends, and checks that the
+          next case's setup, its program launches and its turn see only their own settings.
+
+    - `[ ]` **5.R.c Build each shared template for its keyed store**
+        - Each shared template listed, among them `delivery-position-suite.ts`'s `initializedTemplate`, the template
+          build in `candidate-lineage-suite.ts` and `initializedRepository` in `initialized-repository.ts`, gives its
+          `arc init` the store it is keyed on when it starts, and neither reads nor restores the process's override.
+        - Its test switches the store while a template builds, under both stores, then has a later case reuse the
+          cached template, extending `initialized-repository.e2e.test.ts`.
+
+    - `[ ]` **5.R.d Keep per-case values and cleanup in the case**
+        - Each place listed under the third mechanism keeps what it builds in its own variables or on the test context,
+          registers its cleanup on its own test context before its first await, and shares no cleanup list across the
+          file's cases.
+        - Its test has a value and a resource arrive after the cut case's teardown, and checks that the next case
+          neither reads nor removes them.
+
+    - Each changed file's tests pass in every tier that runs them.
+
 ### `[ ]` **5.5 Derive the table and every declaration's class at the branch head — § 8.3, § 12**
 
 - _Goal:_ One reviewed diff sets the derived classes, factors, named settings, hook class, helper classes and project
@@ -487,6 +521,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
     - `[ ]` **5.5.a Locate every case at the head**
         - After the branch's last base merge, a whole-suite `full-portability.yml` dispatch at the head gives each row
           its location; its run ID goes into `notes-test-suite-contention-hardening.md`.
+        - § 15's count runs on this dispatch and goes into the notes' § Amendment A3 before 5.5.b; a cause it finds is
+          handled as 5.6 sets out.
 
     - `[ ]` **5.5.b Run the first derivation**
         - Over `main`'s nights in the window, the branch-head dispatches (4.1), the head's dispatch (5.5.a) and the
@@ -509,6 +545,11 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
     - `gh workflow run full-portability.yml --ref <branch>` at 5.5's head.
     - A time limit there is met by an evidenced move or a suspected-hang listing in a revision parent of this phase, and
       the dispatch runs again.
+    - § 15's count runs on this task's first dispatch, before any remedy or rerun, beside 5.5.a's and the same counts
+      on `main`'s nightlies in the window, into the notes' § Amendment A3 (A3). A failure traced to a waiting turn
+      whose caller passed no signal takes § 15's default through the amendment gate; one traced to another mechanism is
+      fixed at its site in a revision parent of this phase, and the dispatch runs again; an unresolved one is recorded
+      as unresolved.
     - Request `arc check segment`.
 
 ## **Phase 6:** The near-limit list, the script's lists and the ADR
@@ -622,7 +663,7 @@ behavior under test and their Git process starts counted, and each fix found is 
   and each fix found leaves as its own Errand capture.
 
     - On Windows, where the cost is, through a throwaway branch's named-file dispatch or the local Windows runner; the
-      instrumentation never lands, since this change alters no product code, Git process use or fixture.
+      instrumentation never lands, since this change speeds up no product code, Git process use or fixture.
     - Each fix keeps fresh mutable repositories, real Git and every assertion, and is captured as an Errand through
       `arc-inbox`; each profile goes into `notes-test-suite-contention-hardening.md` § Store-suite profile.
 
@@ -670,6 +711,12 @@ behavior under test and their Git process starts counted, and each fix found is 
 
 - `[ ]` The technical overview's Runners line, the project's test rules, the ESLint rules README and the limit-model ADR
   state the change.
+
+- `[ ]` The files § 15 names follow its three mechanisms at every place 5.R.a lists, each mechanism's
+  controlled-overlap test passes, and the count on 5.5.a's and the derived limits' first dispatch is recorded for
+  Windows and macOS in `notes-test-suite-contention-hardening.md`, each failure it traces to a cut case fixed at its
+  mechanism or brought to the amendment gate, each unresolved one recorded as unresolved, and a platform whose records
+  do not show its cases ran recorded as not counted (A3).
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
