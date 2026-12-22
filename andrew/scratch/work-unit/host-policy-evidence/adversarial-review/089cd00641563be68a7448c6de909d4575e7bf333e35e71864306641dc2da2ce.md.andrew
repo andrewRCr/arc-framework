@@ -1,0 +1,104 @@
+findings:
+
+  - title: "R1-F1. First-parent attributes can still make a hand-resolved conflict look clean"
+    severity: critical
+    locus: "`review-inputs/draft-host-policy-evidence.md:224–242` and `review-inputs/notes-host-policy-evidence.md:37–40,56–57`"
+    evidence: "On Git 2.55.0, the first-parent `--attr-source` replay reproduced the original conflict. After I added `data merge=union` to the disposable repository's `.git/info/attributes`, the same pinned replay exited successfully and produced the exact hand-resolved tree. `createBaseMergePort` on right-sizing at `34976d2f24`, `scripts/base/merge-composition.ts:135–153`, checks for a clean worktree and sets `merge.directoryRenames=false`, but leaves ambient attributes and merge configuration in effect."
+    rationale: "The object pair and identical tree can support a carry after a conflict the approver never authorized. The notes mention driver differences without naming this false-positive direction. The proof needs a reproducible merge environment or a refusal where that environment cannot be established. Any remaining historical uncertainty needs its loss, frequency, and route to closing stated."
+    fails: "F1 closure and behavioral grounding."
+    trigger: "Unusual. An affected merge attribute or driver differs between the original merge and replay. Reproduced in a disposable repository."
+
+  - title: "R1-F2. An Errand's approved head alone cannot bind the original merge request"
+    severity: major
+    locus: "`review-inputs/draft-host-policy-evidence.md:173–176,208–230`"
+    evidence: "The design-unit checkpoint has an earlier handle to load. The Errand passage only specifies that the new request names the approved head. Right-sizing's `scripts/integration/errand-merge.ts:47–65,599–618,1050–1069` binds one request's claim, lane, method policy, and full target. `run-errand.md:384–424,509–515` currently reconstructs those fields from the new head's live facts after reconciliation."
+    rationale: "A new request assembled that way can prove the Git chain while comparing its target and policy only with freshly reconstructed values. Git cannot recover the old PR, base ref, claim, lane, or policy fingerprint from a commit. The design needs to specify which original request supplies those fields and which coordinate the new request may replace."
+    fails: "F3 closure and propagation of F15's rule that changing a covered fact ends approval."
+    trigger: "Unusual. A PR target, selected method policy, or Errand claim changes while a clean reconcile is in flight and the new request is composed from live facts."
+
+  - title: "R1-F3. Required approval scope has no defined path through merge recovery"
+    severity: major
+    locus: "`review-inputs/draft-host-policy-evidence.md:208–223`"
+    evidence: "The draft makes scope a required merge input and says recovery after a lost reply needs no change. Right-sizing's `scripts/integration/merge.ts:709–714` can confirm a completed landing from the checkpoint before entering the live path. `scripts/integration/landing-link.ts:49–70` and `integrate-design-unit.md:659–683` resume that confirmation with the handle alone. The same handle-only shape appears in the pending-check retry in `merge.ts:754–814`."
+    rationale: "The new handle supplies the correct head for confirmation. A required scope value still changes the resume contract. The draft needs to say how mutation-capable retries preserve the actual answer and how an already-landed effect can be confirmed when that answer was lost. Otherwise recovery can reject a valid retry or ask for approval of a merge that already happened."
+    fails: "F5 propagation, with a new failure in the F4 recovery path."
+    trigger: "Normal use for a pending-check retry. Unusual for a lost merge reply or an unwritten landing link followed by a session restart."
+
+  - title: "R1-F4. A queued check on a carried head can force the repeat approval the fix removes"
+    severity: major
+    locus: "`review-inputs/draft-host-policy-evidence.md:171–185,208–234,308–317`"
+    evidence: "The draft keeps approval through failed checks and operational failures, but says the new checkpoint asks when the carry conditions fail and asks where no hosted check ran. On right-sizing, `finishReadyCheckpoint` blocks on non-green evidence before creating a handle in `scripts/integration/checkpoint.ts:1713–1777`. `observeRequiredChecks` gives an unreported head a bounded reread and can still return pending in `scripts/review-gate/checks-await.ts:121–131,177–204`. The retained Errand waiter also stops before the terminal command on pending evidence in `run-errand.md:476–500`."
+    rationale: "A newly pushed reconcile often has no completed hosted check at the first read. One implementation would retry readiness with the original approval and later carry it. Another would take the new draft's ask-again arm immediately. The design needs to distinguish pending or recoverable evidence from a completed observation that cannot establish the minimum hosted witness."
+    fails: "F3, F8, and F15 closure across the new-head wait and retry."
+    trigger: "Normal use. The first checkpoint or Errand readiness read follows a reconcile push before CI runs, or a failed check is still being rerun."
+
+  - title: "R1-F5. The host-read limit omits an unchecked advance of the same target branch"
+    severity: major
+    locus: "`review-inputs/draft-host-policy-evidence.md:69–76`"
+    evidence: "Right-sizing's `scripts/integration/merge-composition.ts:474–491` sends the approved head SHA and method, with no base condition. Right-sizing § D1.7 explicitly identifies both a target-branch advance and a retarget after the last observation. GitHub's documented loose checks permit an out-of-date head to merge. [GitHub branch protection](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches#require-status-checks-before-merging)"
+    rationale: "A stable head can land on a newer commit of the same base branch without ARC's comparison seeing that commit. A rule change in the window can also leave the merge allowed. The draft prices these events as refusal and retry, and only describes a successful landing on the wrong branch. Its stated limit needs to name the lost comparison and distinguish what a base condition would close from a rules-only change."
+    fails: "F9 closure under the stated-limit rule. The loss and route to closing are incomplete."
+    trigger: "Unusual. A non-strict target advances between ARC's last observation and the merge. A busy base can do this without a retarget or a change to the PR head."
+
+  - title: "R1-F6. The non-admin GraphQL read cannot distinguish a classic app pin from any source"
+    severity: major
+    locus: "`review-inputs/draft-host-policy-evidence.md:63–67,153–165,283–286`"
+    evidence: "GitHub's public schema exposes classic provider pins through `BranchProtectionRule.requiredStatusChecks[].app`. The non-admin `RefUpdateRule` exposes only `requiredStatusCheckContexts: [String]`. Classic protection supports app-bound checks. The draft's notes report `branchProtectionRule` as null for the non-admin reader, and today's `classicRequiredContexts` at `34976d2f24`, `scripts/review-gate/hosts/github/checks-await.ts:123–131`, consumes names only. [GitHub public GraphQL schema](https://docs.github.com/public/fpt/schema.docs.graphql) · [Classic branch protection API](https://docs.github.com/en/rest/branches/branch-protection#update-branch-protection)"
+    rationale: "A missing provider in this response can mean the reader could not observe the pin. Treating it as an unpinned requirement would admit a same-name run from the wrong app into ARC's evidence. Treating it as unknown requires a fallback or an explicit stop. The exception for a status-only result does not settle a same-name check run from another app."
+    fails: "F10 closure, behavioral grounding, and propagation to classic protection."
+    trigger: "Unusual. Classic branch protection pins a context to an app, the caller cannot read the full protection object, and a different app reports the same context."
+
+  - title: "R1-F7. Filtering to pull-request runs discards checks that GitHub accepts"
+    severity: major
+    locus: "`review-inputs/draft-host-policy-evidence.md:162–166,231–235,313`"
+    evidence: "`ownsRun` in right-sizing's `scripts/review-gate/hosts/github/published-head-runs.ts:26–30` requires the `pull_request` event. The fold adopts that rule for required-check filtering and leaves the context pending if no row survives. GitHub explicitly lists `push` and several other events as eligible for required status checks. The draft allows the native merge state to lift a local stop only for the legacy-status case. [GitHub required-check troubleshooting](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks#checks-from-some-workflow-jobs-are-not-evaluated)"
+    rationale: "A branch whose only required result is a passing Actions check triggered by `push` can remain pending in ARC indefinitely while GitHub accepts it. The fold needs to distinguish eligibility for host-required checks from the separate positive witness used to carry approval. Dropping a proved superseded row addresses the duplicate without discarding the only host-authoritative current result."
+    fails: "F11 closure and new failure in the shared waiter and merge-admission policy."
+    trigger: "Normal use on a repository with a required Actions workflow triggered by `push` or another eligible event and no matching `pull_request` run."
+
+  - title: "R1-F8. The precedence rule leaves out which commit's required checks govern"
+    severity: major
+    locus: "`review-inputs/draft-host-policy-evidence.md:63–71,97–109,153–169,231–235`"
+    evidence: "Right-sizing's `scripts/review-gate/hosts/github/checks-await.ts:269–296` gets rows from `gh pr checks`. Its upstream query reads the last PR commit's rollup. GitHub documents that the test merge's status takes precedence when present. The draft reads the test merge's parents, but only says the branch rules determine what is required and that a stale-base test merge can still admit the head. [GitHub CLI query source](https://github.com/cli/cli/blob/trunk/api/query_builder.go#L270) · [GitHub test-merge status precedence](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks#conflicts-between-head-commit-and-test-merge-commit)"
+    rationale: "With a red required row on the PR head and a passing authoritative result on its test merge, the retained head-only reduction can hold a merge GitHub admits. In the reverse case, ARC can report an unexplained `BLOCKED` instead of naming the failed required check. Git's conflict result can excuse stale conflict computation, but it does not decide which status result the host requires."
+    fails: "F13 closure and propagation of F9's shared observation and F11's check reduction."
+    trigger: "Normal use where CI reports on both the head and synthetic test merge. The defect appears when their results differ."
+
+  - title: "R1-F9. Early draft release opens a host merge window before the ARC interlock"
+    severity: major
+    locus: "`review-inputs/draft-host-policy-evidence.md:129–135` and `.arc/reference/strategies/arc/strategy-integration.md:114–122`"
+    evidence: "`releaseMergeLock` checks lifecycle readiness, then its GitHub adapter invokes `gh pr ready` (`scripts/review-gate/merge-lock.ts:226–250,396–451` and `hosts/github/merge-lock.ts:101–105`). The existing Errand redirect explicitly grants release only and allows later manual merge (`run-errand.md:456–468`). `AGENT-BRIEF.ARC.md:19–23` distinguishes the host-side hold from the ARC approval procedure."
+    rationale: "The required check holds the PR only while it is outstanding. Once it passes, someone with merge rights can land the PR while the ARC interlock is still pending. The draft says releasing early lets nothing land. The release offer needs to disclose the interval the approver is accepting and define when ARC restores the hold if the landing does not proceed."
+    fails: "F14 new failure and propagation of the draft-lock correction into the approval boundary."
+    trigger: "Unusual. A required workflow starts only after the approver releases the lock, then passes before ARC obtains merge approval and someone lands through the host."
+
+  - title: "R1-F10. A rewritten ref can hide rounds already spent under the same approval"
+    severity: major
+    locus: "`review-inputs/draft-host-policy-evidence.md:265–267,298–300`"
+    evidence: "Using the actual three-merge chain under landing `399a47394b`, I moved a disposable ref from its third merge back to its first. Git's first-parent count from the same anchor fell from three to one, and the resulting head was still a merge commit. `review-inputs/draft-history-policy.md:21–37` permits lease-guarded rewrites and leaves existing ancestry consumers' treatment open."
+    rationale: "Counting the visible chain works on append-only history. The stated rewrite boundary excludes a rewritten head on the premise that it cannot be a merge commit. A rewind can preserve a qualifying merge and make another carry look like round two. An observed rewind can stop for a fresh read. An unseen rewind needs a stated limit that covers the lost count, likely frequency, and what would close it."
+    fails: "F16 closure under the rule for histories ARC cannot witness."
+    trigger: "Unusual. A permitted rewrite or manual rollback drops previously carried hops while the original approval remains available. The count loss was reproduced locally."
+
+  - title: "R1-F11. Correction: the base-history handoff still omits the post-refusal reader"
+    severity: minor
+    locus: "`review-inputs/draft-host-policy-evidence.md:55,187–200,294–295`"
+    evidence: "`mergeIntegration` directly tests `final.observation.integrationEvidenceComplete` after the host reports currentness required, on `main` at `scripts/integration/merge.ts:1008` and on right-sizing at `:1081`. The draft and notes explain the checkpoint gate, and the table names `manualBaseReconcile`, but neither names the direct merge reader."
+    rationale: "Removing only the checkpoint gate leaves the same history condition in the design-unit post-refusal path. This corrects the consumer inventory for Errand `26d7facd` without changing which work owns the removal."
+    fails: "F18 propagation correction."
+    trigger: "Normal use for the code path. A host currentness requirement is classified after an attempted design-unit merge."
+
+withstood:
+
+  - "The first-parent rule excludes the original F2 counterexample. In a disposable repository, the intermediate commit was reachable from the base but absent from its first-parent line."
+  - "Using the new checkpoint's settlement and exact head addresses the original stale settlement target and gives landing confirmation the head the host actually merged. The required scope still needs to follow that handle through recovery."
+  - "The positive hosted witness now excludes skipped and neutral outcomes, which the existing check reducer treats as green for host admission. The Errand correction also accurately distinguishes its workflow's `arc check new-head` invocation from the evidence read by `arc errand merge`."
+  - "F12 narrows earlier-attempt reporting to a provider that exposes attempt history. GitHub's published REST contract includes a per-attempt read. [GitHub workflow-run attempts](https://docs.github.com/en/rest/actions/workflow-runs#get-a-workflow-run-attempt)"
+  - "Independent replay at `a072d7b51f` reproduced 169 identical, four edited, and 106 conflicting merges. The December sample had 172 landings, with 11 ending in clean base merges and two ending in conflicts. The clean terminal chains contained 13 merges. The revised notes distinguish those counts from approvals saved."
+
+unchecked:
+
+  - "I checked the public GitHub schema, REST contract, and CLI source. I did not run an authenticated PR query or a host mutation, so live query cost, permission-dependent field visibility, merge-state behavior, bypass enforcement, and GitHub Enterprise Server compatibility remain unverified. This includes whether a status-only result satisfies a particular app pin and which earlier attempts remain retrievable on a live PR."
+  - "I traced the TypeScript and workflows and ran disposable Git probes. Dependencies were absent, so I did not execute the ARC commands. The actual number of repeated approval asks, hosted-run durations, and the status of separately tracked changes were unavailable from the supplied evidence."
+
+verdict: Andrew, the fixes do not all resolve their findings at fold scope across the draft, notes, and upstream seams. Runner independent. Session files loaded none.
