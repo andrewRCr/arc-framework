@@ -3239,3 +3239,21 @@
   its own checkout stays with `errand-launchpads` (`76bc717d`).
 
 - _Captured during:_ `shared-inbox-model`'s pass over entries on unstarted design units, split from `76bc717d`.
+
+### `[ ]` **Have verification find success criteria the spec has and the task list lacks**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `5e42bc5b`
+
+- _Kind:_ Fix
+- _Area:_ Design-unit lifecycle
+- _Waits on:_ `review-orchestration-right-sizing`, which rewrites the verification step this check goes in
+
+- _Observation:_ verification walks the task list's Success Criteria section only (`verify-design-unit.md` Step 2), so a
+  criterion that a review fix adds to the spec is never checked unless someone also adds its line to the task list. In
+  `storage-ref-backend`, fifteen criteria reached integration that way.
+
+- _Approach:_ before the criteria walk, compare the spec's criteria with the task list's and stop on any without a line.
+  Whether the task list should mirror the spec's criteria at all stays with `planning-iteration-mechanics` (`fff5308c`).
+
+- _Captured during:_ `shared-inbox-model`'s pass over entries on unstarted design units, split from `fff5308c`.
