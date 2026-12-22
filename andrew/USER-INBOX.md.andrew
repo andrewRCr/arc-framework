@@ -30,36 +30,6 @@
 - _Routed from:_ evacuated `ATOMIC-INBOX`, housekeep drain (2026-07-20); consolidates the TS7 adoption and TS6 bridge
   removal entries.
 
-### `[ ]` **Make `arc review status` report a planning-grooming exemption instead of `review-required`**
-
-- _Hold:_ `true`
-- _Created:_ `2026-10-01`
-- _Id:_ `10c71d52`
-- _Hold rationale:_ the storage seam's members have shipped, so the pull-forward filter no longer holds it, but
-  `cutover-tracked-state-removal` removes the planning-grooming command this would fix, and from `cutover-flip` no
-  planning-grooming landing exists. Held until `cutover-flip` lands, then removed unless a planning-grooming landing
-  still needs it (Owner, 2026-11-03).
-
-- _Observation:_ on PR #765 (a backlog-only Errand), `arc review planning-grooming resolve` returned
-  `exempt / none` for the exact head, both pre-PR and on the opened PR, yet `arc review status` for the same head
-  reported `review-required / run-review`. `scripts/review-gate/status.ts` never consults the planning-grooming
-  adapter, so the two review reads disagree. The merge itself is unaffected — the Errand path takes the adapter as
-  sole exemption authority and `arc errand merge` does not gate on status — but the interlock has to explain the
-  disagreement, and a reader trusting status would request a review the change is exempt from.
-
-- _Approach:_ have status derive the same exemption for an exact Errand head (or carry a typed `exempt` state from
-  a recorded adapter result), keeping the adapter's exact-diff proof as the authority rather than re-deriving
-  eligibility from paths.
-
-- _Observation:_ seen again on PRs #1029 and #1032 (2026-10-16). The Errand path reads lane progress through
-  `readLaneProgress` (`scripts/review-gate/status-errand.ts:860`), which returns `unrecorded` for the never-recorded
-  exemption, so status reports "No standard review is recorded for this Errand head." `run-errand` Step 5 shows that
-  status at the integration interlock. Re-deriving through `policy/planning-grooming-command.ts` keeps to the narrower,
-  filter-compatible form, since recording the exemption would add a stored review shape that `seam-delivery-review`
-  owns.
-
-- _Captured during:_ Errand `retire-ci-defer-backlog`, 2026-10-01 (PR #765).
-
 ### `[ ]` **Move ARC's remaining GitHub merges onto the async merge API**
 
 - _Hold:_ `true`
