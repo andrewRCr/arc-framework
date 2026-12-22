@@ -27,13 +27,12 @@
 - _Captured during:_ `project-manager.ARC`, from a quote on validation tiers the Owner shared, 2026-11-16.
 
 ### `[ ]` **Decide the guarantee routed check reuse rests on**
-- _Shapes:_ `the runner contract's wording, decided under the four-validations frame of the buffered "Design the gates`
+
+- _Shapes:_ `` the runner contract's wording, decided under the four-validations frame of the buffered "Design the gates around what each one proves: our rules, this change, `main`, a release". ``
 - _Created:_ `2026-11-16`
 - _Id:_ `f8399b77`
 
 - _Routed from:_ `USER-INBOX § Errand`, housekeep drain (2026-11-16).
-
-  around what each one proves: our rules, this change, `main`, a release".
 
 - _Observation:_ the external check runner's adapter answers every `check/prepare` with `runtime: {kind: "unknown"}`,
   so ARC forms no reuse key for a routed check and every gate re-runs it on an identical tree; no routed check has
