@@ -261,31 +261,6 @@
   Neighbor: `review-orchestration-right-sizing`'s entry "Let identical-tree host CI evidence discharge the local
   post-reconcile check".
 
-### `[ ]` **Make the worktree-mutator unit fixtures portable on Windows**
-- _Hold:_ `true`
-- _Created:_ `2026-12-02`
-- _Id:_ `ac80d838`
-- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
-  the held pool (Owner, 2026-12-02).
-
-- _Observation:_ `__tests__/unit/work-unit/mutators/reconcile-work-unit-worktree.test.ts` fails nine cases on
-  unchanged `main` at `e19c713be1` on `desktop-windows`: seven rename-path expectations use POSIX spelling,
-  a relative-symlink assertion expects forward slashes, and a mocked identity-global teardown refusal does not
-  fire. The containment fix corrects the native-path expectation of the rename-deferral case it extends, leaving
-  eight pre-existing failures. All its new `..copy` cases pass.
-
-- _Approach:_ make the six remaining rename expectations and symlink comparison use native path semantics, and
-  trace why the teardown refusal mock misses on Windows before correcting its fixture. Preserve the behavior
-  assertions; confirm the complete file passes on Windows and Linux.
-
-- _Evidence:_ `~/dev/agents/arc-framework/runs/inbox/windows-worktree-mutator-fixtures/evidence.json`. Unchanged-main
-  run `c316765eecd143249f37c2cfe3151213`: 33 passed, 9 failed. Final containment-change run
-  `122f44e9922042d38d50e19a7b07a3fe`: 80 passed, 8 failed across five files.
-
-- _Decided:_ defer the broader Windows fixture repairs and continue the containment fix (Owner, 2026-11-16).
-
-- _Captured during:_ `local-path-dotdot-child`, queue item 2, 2026-11-16.
-
 ### `[ ]` **Pass a `post_create` hook's quoted arguments through `cmd.exe` intact on Windows**
 
 - _Hold:_ `true`
