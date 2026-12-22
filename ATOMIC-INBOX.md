@@ -1583,3 +1583,23 @@
 - _Approach:_ continue only on an eligible planning generation; otherwise offer the new-unit route. At the drain, check
   whether the open Errand `completed-slug-reuse` is its home.
 - _Captured during:_ `cutover-tracked-state-removal`'s pre-publication review (finding N/n-001, deferred 2026-12-07).
+
+### `[ ]` **Reconcile the findings round's commit template with the commit body's line cap**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `0362753b`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ code-review § Findings round and review-triage ask a review-fix commit body to list every finding as
+  `<identity>: <severity> / <disposition> — <rationale>`. The commit check caps the body at 100 non-empty lines
+  (`hooks.body_max_lines`) of at most 100 characters each. A 62-finding set first failed `body.too-many-lines` at 131
+  lines. It fit only after every rationale was cut to one terse line, and a set approaching 100 findings cannot fit
+  at all.
+
+- _Approach:_ Either let the template group findings that share a cause, or point to the disposition set for
+  rationales past a threshold; or have the commit check exempt the disposition block. Decide which surface owns the
+  limit.
+
+- _Captured during:_ cutover-tracked-state-removal integration, the review fix commit `fa29bda4f1`.
