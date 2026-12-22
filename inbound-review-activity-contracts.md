@@ -498,14 +498,13 @@
       2026-10-08.
 
 ### `[ ]` **Let a minor-only fix close an Errand's standard lane outside `full-final` routes**
-- _Shapes:_ `the held entry "Carry proportionate review evidence and pass accounting across approved review fixes" —`
+
+- _Shapes:_ `the held entry "Carry proportionate review evidence and pass accounting across approved review fixes" — whether a fix's severity decides that its head needs another standard pass.`
 - _Created:_ `2026-10-11`
 - _Id:_ `7c776960`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: review-orchestration-right-sizing`),
   housekeep drain (2026-10-11).
-
-  whether a fix's severity decides that its head needs another standard pass.
 
 - _Observation:_ an Errand's fixed head always needs another standard pass, whatever the fixed finding's severity: the
   lane filters attempts by head, so the fix head has none and `readUnreviewedErrandHead` requires review
@@ -549,15 +548,13 @@
 - _Captured during:_ the `delivery-request-identity` errand, 2026-09-18.
 
 ### `[ ]` **Fire author self-review in an Errand when routing requires it, or exempt the Errand vehicle**
-- _Shapes:_ `the held entry "Stop letting an omitted activity flag silently deactivate a configured review lane" —`
+
+- _Shapes:_ `` the held entry "Stop letting an omitted activity flag silently deactivate a configured review lane" — how activity keeps author self-review `required` (`applyAssuranceAndActivity`), and which workflow discharges the obligation it routes. This entry is the Errand vehicle's case. ``
 - _Created:_ `2026-10-11`
 - _Id:_ `c2e21f28`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: review-orchestration-right-sizing`),
   housekeep drain (2026-10-11).
-
-  how activity keeps author self-review `required` (`applyAssuranceAndActivity`), and which workflow discharges
-  the obligation it routes. This entry is the Errand vehicle's case.
 
 - _Observation:_ Errand review routing returns `authorSelfReview: required` for a `sensitive` change whenever the
   project's `self-review` method is active (`applyAssuranceAndActivity` in `routing.ts` keeps the decision while
@@ -634,14 +631,13 @@
 - _Captured during:_ the `publish-errand-merge-skeleton` errand, PR #655, 2026-09-19.
 
 ### `[ ]` **Make a `recommended` standard obligation non-blocking, or stop documenting it as one**
-- _Shapes:_ `` the held entry "Make a `recommended` standard-review obligation stop for an Owner decision, not spend ``
+
+- _Shapes:_ `` the held entry "Make a `recommended` standard-review obligation stop for an Owner decision, not spend like `required`" — the same gap seen from the gate's enforcement; settle the two together. ``
 - _Created:_ `2026-10-11`
 - _Id:_ `81cd55e4`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: review-orchestration-right-sizing`),
   housekeep drain (2026-10-11).
-
-  like `required`" — the same gap seen from the gate's enforcement; settle the two together.
 
 - _Observation:_ `classify-review-risk` says a `recommended` standard pass "runs by default but does not block merge
   when it does not complete", but the live policy path treats it like `required`: the driver special-cases only
@@ -713,13 +709,12 @@
   stored.
 
 ### `[ ]` **Tell a fix-check reviewer the scope each repair was held to, without handing it a preferred fix**
-- _Shapes:_ `§ Hosted Guidance Contract item 3, the evaluator boundary that withholds preferred fixes and`
+
+- _Shapes:_ `` § Hosted Guidance Contract item 3, the evaluator boundary that withholds preferred fixes and author conclusions; and the fix-check prompt in `code-review`'s findings round. ``
 - _Created:_ `2026-10-28`
 - _Id:_ `bf6e4f15`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-28).
-
-  author conclusions; and the fix-check prompt in `code-review`'s findings round.
 
 - _Observation:_ two of four findings in `storage-ref-backend`'s fix check 2 carried a second half calling a repair
   broader than its finding required. Both repairs followed their approved actions, which the reviewer never saw, so it
@@ -760,13 +755,12 @@
 - _Captured during:_ `seam-delivery-review` pre-publication review, pass 1 disposition (2026-10-31).
 
 ### `[ ]` **Let a work unit waiting on a dependency start its complete review over the change set so far**
-- _Shapes:_ `"Represent authorized incremental review without whole-target clearance", beside the capture "Let an`
+
+- _Shapes:_ `"Represent authorized incremental review without whole-target clearance", beside the capture "Let an incremental pass settle a lane whose complete coverage already happened".`
 - _Created:_ `2026-11-10`
 - _Id:_ `f43b9b99`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-10).
-
-  incremental pass settle a lane whose complete coverage already happened".
 
 - _Observation:_ on 2026-11-02 `storage-ref-hardening` finished every task it could and stood idle at Task 5.12, which
   waits for `seam-delivery-review`'s merge; only 5.12, 5.13 and verification remained, and its review (likely three
@@ -806,13 +800,12 @@
 - _Captured during:_ the `coderabbit-reader-format-tolerance` Errand's completion report, 2026-11-08 (Owner-approved).
 
 ### `[ ]` **Settle a commented CodeRabbit review on its completion status when the reply is never edited**
-- _Shapes:_ `"Recognize CodeRabbit's edited incremental-clean signal", and "Recognize hosted acknowledgement and`
+
+- _Shapes:_ `"Recognize CodeRabbit's edited incremental-clean signal", and "Recognize hosted acknowledgement and retrigger semantics before completion waiting".`
 - _Created:_ `2026-11-10`
 - _Id:_ `a75a0f89`
 
 - _Routed from:_ `USER-INBOX § Errand`, housekeep drain (2026-11-10).
-
-  retrigger semantics before completion waiting".
 
 - _Observation:_ a commented CodeRabbit review settles only when CodeRabbit edits its tagged reply to the request at or
   after the review (`commentedReviewSettlement`, `hosted/coderabbit.ts`). If CodeRabbit stops editing that reply, the
@@ -828,13 +821,12 @@
 - _Captured during:_ the `coderabbit-reader-format-tolerance` Errand's completion report, 2026-11-08 (Owner-approved).
 
 ### `[ ]` **State what each review activity's evaluator needs, so reviewers spawn without ambient instructions**
-- _Shapes:_ `§ Audit Activity Control and § Hosted Guidance Contract; beside its inbound "Bound and disclose read-only`
+
+- _Shapes:_ `` § Audit Activity Control and § Hosted Guidance Contract; beside its inbound "Bound and disclose read-only scouts inside review activities" and "Settle which reviewers `AGENTS.md`'s review guidance reaches when trimming it". ``
 - _Created:_ `2026-11-16`
 - _Id:_ `65b7747f`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-16).
-
-  scouts inside review activities" and "Settle which reviewers `AGENTS.md`'s review guidance reaches when trimming it".
 
 - _Observation:_ from 2026-10-29 to 11-12, 653 Opus subagents took 19.2B input and cache tokens in this repository's
   Claude sessions; review and verification subagents were 609 of them and 95% of those tokens, averaging 147 turns
