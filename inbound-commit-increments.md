@@ -2,36 +2,6 @@
 
 ## Inbound
 
-### `[ ]` **Reconsider the `review increment` term holistically**
-- _Created:_ `2026-06-12`
-- _Id:_ `c8627b79`
-
-- _Routed from:_ `USER-INBOX § Backlog` (`WU_Target: commit-increments`), housekeep drain (2026-06-12); captured
-  during `merge-safety-mechanism` Task 1.2 after a batch-review proposal surfaced the wording problem.
-- _Concern:_ `review increment` reads as "an increment of review" and is inaccurate under deferred review, where
-  the unit is reviewable but not yet reviewed. The sharper concept is a bounded unit of work that constitutes a
-  reviewable unit. The acute wording symptom is phrasing like "review 4.2 as a single increment?", which can read
-  as the agent reviewing rather than implementing one reviewable increment for human review.
-- _Proposed:_ decide the term alongside the paired `commit increment` vocabulary this WU owns. Options include
-  `reviewable increment`, a `review boundary` / `commit boundary` pair, or another term; keep the rename cascade
-  whole rather than creating a canonical-but-inconsistent gap. Exclude ADRs as historical record.
-- _Scope:_ approximately 72 occurrences across roughly 22 files, with two-copy sync for methodology surfaces.
-  Coordinate with `naming-conventions` only for any general prose-vocabulary convention it codifies.
-
-### `[ ]` **Let agents shape completion gates when recommending a held commit**
-- _Created:_ `2026-06-12`
-- _Id:_ `7bad88b5`
-
-- _Routed from:_ `USER-INBOX § Backlog` (`WU_Target: commit-increments`), housekeep drain (2026-06-12); captured
-  during `merge-safety-mechanism` Task 1.2 alongside the term concern.
-- _Concern:_ the completion gate currently derives the literal prompt from `commitInterlock` mode, producing
-  contradictions when the agent's own recommendation is to hold the commit, such as "recommend holding this until
-  the next task lands. Commit and proceed?". The literal verb fights the intended structured approval gate.
-- _Proposed:_ separate the invariant from the string: preserve one explicit gate that names the work approval,
-  available commit action, and advancement target, while allowing context-fitting wording such as "Approve work;
-  hold the commit until X?". The current rules handle a user overriding with `y; hold the commit`; this fills the
-  agent-proactive recommendation case already motivating this draft's commit-interlock prompt work.
-
 ### `[ ]` **Coordinate vocabulary + decoupling with the new sibling `unit-scoped-review`**
 - _Created:_ `2026-06-15`
 - _Id:_ `38fc17ec`
@@ -125,4 +95,3 @@
   close one increment's tasks in a single call.
 
 - _Captured during:_ `storage-contract` create-spec, 2026-09-30.
-
