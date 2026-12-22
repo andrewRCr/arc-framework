@@ -1537,3 +1537,33 @@
   the refusal and the continuation.
 - _Captured during:_ `cutover-tracked-state-removal`'s pre-publication review (finding L1/l1-parked-start-remedy,
   deferred 2026-12-07).
+
+### `[ ]` **Align the in-flight scope check's workflow, method and output with what the store oracle establishes**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `bde99ec1`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ four claims predate the store-backed oracle and no longer match it, in both copies of the scope-check
+  workflow and method:
+    - a stored branch link yields `remoteOnly: true` with no remote or matching ref (`in-flight-store.ts:78`,
+      `handlers/active.ts:73`), and a branchless planning record falls into the workflow's local-branch fallback;
+    - the store-backed in-flight command does no advertised-candidate expansion, and the Errand check's
+      `reachable: true` does not show contact with a remote, yet the guidance presents both as fresh;
+    - in team mode the Errand check omits overlapping units another owner holds, while the workflow asks for an
+      all-owner coordination judgment from that result;
+    - both scope-check copies skip silently on an empty roster, including a successful response whose inventory
+      carries warnings.
+- _Approach:_ state in the workflow and method what the oracle establishes, compute `remoteOnly` only from remote
+  evidence, and surface inventory warnings on an empty roster.
+- _Captured during:_ `cutover-tracked-state-removal`'s pre-publication review (findings L2/l2-in-flight-location,
+  PROSE/prose-overlap-freshness, PROSE/prose-overlap-owners and PROSE/prose-incomplete-roster, deferred 2026-12-07).
+
+- _Folded in:_ at the 2026-12-15 drain, `e580e152`: on the store, `arc active in-flight` always returns `reachable:
+  false` and the store-backed `arc errand check` overlap always `reachable: true`, while installed text still describes
+  the in-repo arm's remote reach: `in-flight-scope-check.md`'s data input ("identity-filtered remote refs + PRs",
+  "across machines"), `QUICK-REFERENCE.template.md`'s comment that `arc active in-flight` "may fetch missing advertised
+  candidate objects", and `run-errand.md`'s remote-unreachable fallback. Rewrite those passages, in both copies, to the
+  store arm's behavior.
