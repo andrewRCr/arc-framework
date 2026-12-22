@@ -1,3 +1,6 @@
+import { readAdmittedLocalLaneAttempt, recordLaneAttempt } from "../../src/scripts/review-gate/lane-progress.js";
+import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
+import { localCancellationDecision } from "../../src/lib/store/kinds/review/decision/local-cancellation.js";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -12,8 +15,8 @@ import { withReviewReport } from "../fixtures/review-report-input.js";
 import {
   hostedCheckout, identity, interruptedExit, repositoryId, requestResult, seedConcludedLocalRead, timestamp,
 } from "../helpers/hosted-admission-e2e.js";
-import { continuation } from "../helpers/review-protocol.js";
-import { readResult } from "../helpers/review-closure-e2e.js";
+import { continuation, localPrepareRequest } from "../helpers/review-protocol.js";
+import { attestRead, prepareRead, readResult } from "../helpers/review-closure-e2e.js";
 import { localReviewResult, type PreparedLocalReview } from "../helpers/in-process-review.js";
 
 type Fixture = Awaited<ReturnType<typeof hostedCheckout>>;
@@ -21,6 +24,8 @@ type Fixture = Awaited<ReturnType<typeof hostedCheckout>>;
 // hosted Windows runs these up to six times slower than Linux, whose slowest case takes 25 s
 const caseTimeout = 180_000;
 const scenarioTimeout = 360_000;
+// the Errand's double cancel takes 40 s on Linux under a full run
+const doubleCancelTimeout = 480_000;
 
 const standardReview = { obligation: "required", reasons: ["sensitive-change-set"], count: 1, retrigger: "full-final",
   rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest };
@@ -397,13 +402,15 @@ it.each(["singleton", "errand"] as const)("reports the accepted risk on the %s b
   expect(await status()).toMatchObject({ routedObligation: { state: "settled", acceptedStop: accepted } });
 }, caseTimeout);
 
-async function pendingLocalLook(fixture: Fixture) {
-  const prepared = await fixture.prepareLocal({ launch: await fixture.launchInput() });
+async function pendingLocalLook(fixture: Fixture, withoutCriteria = false, freshnessMs?: number) {
+  const launch = await fixture.launchInput();
+  const prepared = await fixture.prepareLocal({ freshnessMs, launch: withoutCriteria ? { ...launch, criteriaReaderUnavailable: true } : launch });
   expect(prepared.exitCode, prepared.stdout + prepared.stderr).toBe(0);
   const payload = JSON.parse(prepared.stdout).payload as PreparedLocalReview;
-  return { operation: { schemaVersion: 1, ...continuation(payload) }, result: {
+  const result: ReturnType<typeof localReviewResult> = {
     ...localReviewResult(payload, "completed-local", []), ...continuation(payload),
-  } };
+  };
+  return { operation: { schemaVersion: 1, ...continuation(payload) }, result };
 }
 
 it("refuses a local result returning after the exact pending look was retired", async () => {
@@ -479,3 +486,237 @@ it("reports accepted risk after a hosted terminal failure at the same head", asy
     routedObligation: { state: "settled", acceptedStop: { kind: "holds", decisionKey: stop.reference.key } },
   });
 }, caseTimeout);
+
+const cancelledCases = [
+  ["singleton", "cancel"],
+  ["errand", "cancel"],
+  ["singleton", "older failure"],
+  ["errand", "older failure"],
+] as const;
+
+it.each(cancelledCases)("lets a cancelled %s look switch source and settle under a stop after %s", async (vehicle, writer) => {
+  const fixture = await hostedCheckout(undefined, 5, vehicle, "delegated-agent, codex-pr", undefined, true);
+  const { operation } = await pendingLocalLook(fixture, vehicle === "singleton");
+  const before = writer === "older failure" ? await seedReceiptlessFailure(fixture, operation.operationId) : null;
+  const cancelled = await fixture.cancelLocal(operation);
+  expect(JSON.parse(cancelled.stdout), cancelled.stdout + cancelled.stderr).toMatchObject({
+    state: "cancelled", payload: { outcome: before === null ? "recorded" : "already-ended", sourceRelease: "released" },
+  });
+  if (before !== null) expect(await fixture.outcomes.read(operation.operationId)).toEqual(before);
+  const resolution = failedLocalPolicyRequest(fixture);
+  const switched = await fixture.resolve({ ...resolution, invocation: { mode: "force", sourceId: "codex-pr" } });
+  expect.soft(JSON.parse(switched.stdout), switched.stdout + switched.stderr).toMatchObject({
+    state: "ready", nextAction: "hosted-request", closure: { cancelled: [{ operationId: operation.operationId }] },
+  });
+  const stop = await accept(fixture);
+  const stopped = await fixture.resolve(resolution);
+  expect(JSON.parse(stopped.stdout), stopped.stdout + stopped.stderr).toMatchObject({
+    state: "owner-accepted", payload: { terminus: { decisionKey: stop.reference.key } }, closure: { blockers: [] },
+  });
+}, scenarioTimeout);
+
+async function approveLocalFixPass(fixture: Fixture, prepared: Awaited<ReturnType<typeof prepareRead>>, fixedValue: string) {
+  const attested = await attestRead(fixture.review, prepared, "approved-fix-finding", "change.ts");
+  const source = { kind: "attested-local" as const, receiptRef: attested.payload.receiptRef };
+  const proposed = RespondEnvelopeSchema.parse(readResult(await fixture.respond(withReviewReport({
+    schemaVersion: 1, source, proposal: fixProposal([{ findingId: "fix-value", severity: "major" }]),
+  })), 0));
+  if (proposed.state !== "awaiting-approval") throw new Error(JSON.stringify(proposed));
+  const progress = await fixture.launchedProgress();
+  if (progress === undefined) throw new Error("Expected launched pass progress");
+  const passes = { exhaustedPassCount: progress.completedPasses, nextPass: progress.next };
+  const policyRequest = { ...await responsePolicyRequest(fixture.cwd, source), completedPasses: progress.completedPasses };
+  const request = { schemaVersion: 1, source,
+    dispositions: approveDispositionState({ proposed: proposed.payload.proposal, approvedBy: identity, approvedAt: timestamp }),
+    conditionalNextPassAuthorization: { authorizedBy: identity, ...passes } };
+  const ceilingOverride = { target: policyRequest.target, lane: "standard", ...passes };
+  const approved = RespondEnvelopeSchema.parse(readResult(await fixture.respond(withReviewReport({
+    ...request, policyRequest: { ...policyRequest, ceilingOverride },
+  })), 0));
+  if (approved.state !== "ready-to-fix" || approved.payload.conditionalPassAuthorizationId === undefined) {
+    throw new Error(JSON.stringify(approved));
+  }
+  const { conditionalPassAuthorizationId } = approved.payload;
+  await writeFile(join(fixture.cwd, "change.ts"), fixedValue);
+  await fixture.git("commit", "-am", "Apply the approved fix");
+  const head = await fixture.git("rev-parse", "HEAD");
+  await fixture.reportHead(head);
+  const checkResult = readResult(await fixture.run(["check", "new-head", "--from", prepared.target.headSha, "--json"]), 0);
+  const performed = readResult(await fixture.respond(withReviewReport({
+    ...request, policyRequest: { ...policyRequest, ceilingOverride: { ...ceilingOverride, conditionalPassAuthorizationId } },
+    verifiedFix: { checkResult },
+  })), 0);
+  expect(performed.state).toMatch(/^(singleton|errand)-advanced$/u);
+  return { head, ceilingOverride: { ...passes, conditionalPassAuthorizationId } };
+}
+
+it.each(["singleton", "errand"] as const)("takes an accepted stop after both approved-fix dispatches are cancelled on the %s", async vehicle => {
+  const fixture = await hostedCheckout(undefined, 1, vehicle, "delegated-agent", undefined, true);
+  const launch = async (head: string) => ({ ...await fixture.launchInput(head),
+    ...(vehicle === "singleton" ? { criteriaReaderUnavailable: true } : {}) });
+  const coverageAdmission = { requestedCoverage: "complete" };
+  const first = await prepareRead(fixture.review, { ...localPrepareRequest(), launch: await launch(fixture.headSha),
+    coverageAdmission }, "complete");
+  const fixed = await approveLocalFixPass(fixture, first, "export const value = false;\n");
+  const input = { launch: await launch(fixed.head), coverageAdmission,
+    policyJudgment: { ceilingOverride: fixed.ceilingOverride } };
+  const dispatch = async (retryOfLaunchId?: string) => {
+    const { payload } = readResult(await fixture.prepareLocal({ ...input, retryOfLaunchId }), 0);
+    expect(payload.target.headSha).toBe(fixed.head);
+    const cancelled = readResult(await fixture.cancelLocal({ schemaVersion: 1, ...continuation(payload) }), 0);
+    expect(cancelled).toMatchObject({ state: "cancelled", payload: { outcome: "recorded", sourceRelease: "released" } });
+    const last = (await fixture.launches()).at(-1)?.value;
+    if (last === undefined) throw new Error("Expected a cancelled launch");
+    return last;
+  };
+  const original = await dispatch();
+  const replacement = await dispatch(original.id);
+  expect(replacement.codeRead).toMatchObject({ logicalPass: fixed.ceilingOverride.nextPass, retryGeneration: 1 });
+  const refused = await fixture.prepareLocal({ ...input, retryOfLaunchId: replacement.id });
+  expect.soft(readResult(refused, 1)).toMatchObject({ error: { message: expect.stringMatching(
+    /approval's one replacement was also cancelled.*Owner-accepted stop at this head.*arc review stop.*new head.*arc review respond.*launch a fresh review/i,
+  ) } });
+  const stop = await accept(fixture);
+  expect(stop.decision.subject.headSha).toBe(fixed.head);
+  expect(readResult(await resolve(fixture, fixed.head), 0)).toMatchObject({
+    state: "owner-accepted", payload: { terminus: { decisionKey: stop.reference.key } }, closure: { blockers: [] },
+  });
+  if (vehicle === "errand") {
+    await writeFile(join(fixture.cwd, "change.ts"), "export const value = null;\n");
+    await fixture.git("commit", "-am", "Change the value at a new head");
+    const head = await fixture.git("rev-parse", "HEAD");
+    await fixture.reportHead(head);
+    const progress = await fixture.launchedProgress();
+    if (progress === undefined) throw new Error("Expected launched pass progress");
+    const freshLook = await prepareRead(fixture.review, { ...localPrepareRequest(), launch: await launch(head), coverageAdmission,
+      policyJudgment: { additionalPassAuthorization: { headSha: head, completedPasses: progress.completedPasses,
+        nextPass: progress.next, basis: { kind: "accepted-stop", decisionKey: stop.reference.key } } } }, "complete");
+    const fresh = await approveLocalFixPass(fixture, freshLook, "export const value = false;\n");
+    expect(fresh.ceilingOverride.conditionalPassAuthorizationId).not.toBe(fixed.ceilingOverride.conditionalPassAuthorizationId);
+    const review = await prepareRead(fixture.review, { ...localPrepareRequest(), launch: await launch(fresh.head),
+      coverageAdmission, policyJudgment: { ceilingOverride: fresh.ceilingOverride } }, "complete");
+    await attestRead(fixture.review, review, "fresh-approved-pass");
+    expect((await fixture.outcomes.read(review.operationId))?.value).toMatchObject({
+      outcome: "clean", retryGeneration: 0, admittedBy: fresh.ceilingOverride.conditionalPassAuthorizationId,
+    });
+  }
+}, doubleCancelTimeout);
+
+function failedLocalPolicyRequest(fixture: Fixture) {
+  return { schemaVersion: 1, lane: "standard", target: fixture.action.target, standardReview,
+    completedPasses: 0, attempts: [{ sourceId: "delegated-agent", outcome: "terminal-failure" }] };
+}
+
+async function seedReceiptlessFailure(fixture: Fixture, operationId: string) {
+  const { state } = await fixture.inFlight.readOperation(operationId);
+  if (state?.kind !== "local-review") throw new Error("Expected a pending look");
+  const attempt = await readAdmittedLocalLaneAttempt(fixture.inFlight, state);
+  if (attempt === null) throw new Error("Expected the admitted attempt");
+  await seedCancelMark(fixture, operationId);
+  await recordLaneAttempt(fixture.inFlight, { lane: "standard", repositoryId: state.repositoryId, changeRequestId: null,
+    headSha: state.target.headSha, lineage: state.lineage, logicalPass: state.logicalPass, retryGeneration: state.retryGeneration,
+    attemptId: state.operationId, sourceId: state.laneSourceId, outcome: "terminal-failure", consumedPass: false,
+    localOutcome: { state }, local: attempt.local, now: new Date().toISOString(), advancePendingAttempt: true });
+  const ended = await fixture.outcomes.read(operationId);
+  if (ended === null) throw new Error("Expected the older writer's outcome");
+  return ended;
+}
+
+it.each(["singleton", "errand"] as const)("keeps an attested %s failure without a receipt or mark blocking at its head", async vehicle => {
+  const fixture = await hostedCheckout(undefined, 5, vehicle, "delegated-agent, codex-pr", undefined, true);
+  const { operation, result } = await pendingLocalLook(fixture, vehicle === "singleton");
+  const admitted = result["result"] as Record<string, unknown>;
+  const failed = await fixture.attestLocal({ ...result, result: { ...admitted, status: "failed", result: null } });
+  expect(JSON.parse(failed.stdout), failed.stdout + failed.stderr).toMatchObject({ state: "not-attestable" });
+  const ending = await fixture.outcomes.read(operation.operationId);
+  expect(ending?.value).toMatchObject({ outcome: "terminal-failure" });
+  expect(ending?.value.local?.receipt).toBeUndefined();
+  expect(JSON.parse((await fixture.cancelLocal(operation)).stdout)).toMatchObject({ state: "terminal-operation" });
+  expect(await fixture.outcomes.read(operation.operationId)).toEqual(ending);
+  const resolution = failedLocalPolicyRequest(fixture);
+  const blocked = { state: "blocked", payload: { sourceId: "delegated-agent", outcome: "terminal-failure" } };
+  const switched = await fixture.resolve({ ...resolution, invocation: { mode: "force", sourceId: "codex-pr" } });
+  expect(JSON.parse(switched.stdout), switched.stdout + switched.stderr).toMatchObject(blocked);
+  const launched = await fixture.request({ launch: await fixture.launchInput() });
+  expect(launched.exitCode, launched.stdout + launched.stderr).toBe(1);
+  if (vehicle === "errand") expect(JSON.parse(launched.stdout)).toMatchObject({ error: {
+    message: expect.stringMatching(/local review.*failed.*retry/i),
+  } });
+  await accept(fixture);
+  expect(JSON.parse((await fixture.resolve(resolution)).stdout)).toMatchObject(blocked);
+  await fixture.git("commit", "--allow-empty", "-m", "Move after the failed look");
+  await fixture.git("push", "origin", "HEAD");
+  const headSha = await fixture.git("rev-parse", "HEAD");
+  await fixture.reportHead(headSha);
+  expect(JSON.parse((await resolve(fixture, headSha)).stdout)).toMatchObject({ state: "owner-accepted", closure: { blockers: [] } });
+}, scenarioTimeout);
+
+it.each([["singleton", false], ["errand", false], ["singleton", true], ["errand", true]] as const)(
+  "offers a stop from the %s status after a hosted failure (held=%s)", async (vehicle, held) => {
+  const fixture = await hostedCheckout(undefined, 5, vehicle);
+  const prior = held ? await accept(fixture) : undefined;
+  await fixture.rejectRequest();
+  const target = fixture.action.target;
+  const started = await fixture.request({
+    launch: { ...await fixture.launchInput(), ...(vehicle === "singleton" ? { criteriaReaderUnavailable: true } : {}) },
+    ...(prior === undefined ? {} : { additionalPassAuthorization: { target, lane: "standard", completedPasses: 0, nextPass: 1,
+      basis: { kind: "accepted-stop", decisionKey: prior.reference.key } } }),
+  });
+  expect(JSON.parse(started.stdout), started.stdout + started.stderr).toMatchObject({ state: "terminal-failure" });
+  const status = await fixture.status();
+  const failure = JSON.parse(status.stdout).routedObligation;
+  const heldPass = (await fixture.launches()).at(-1)?.value.codeRead?.heldPass;
+  if (held) {
+    expect(heldPass).toBeDefined();
+    expect(failure.stopRemedy).toMatchObject({ text: expect.stringContaining(heldPass!),
+      stdin: { terms: { heldPass } } });
+  }
+  expect(failure).toMatchObject({ state: "blocked", reason: "source-attempt-terminal",
+    remedy: { text: expect.stringContaining("new head") },
+    stopRemedy: { argv: ["arc", "review", "stop", "-"], stdin: { schemaVersion: 1, action: "offer" } },
+  });
+  const offered = await fixture.review(failure.stopRemedy.argv.slice(2, -1), failure.stopRemedy.stdin);
+  expect(offered.exitCode, offered.stdout + offered.stderr).toBe(0);
+  const accepted = await fixture.stop({ schemaVersion: 1, action: "accept", ...JSON.parse(offered.stdout).payload,
+    judgment: { mode: "owner-accepted", covers: "The remaining review.", reason: "Proceed with the accepted change." } });
+  expect(accepted.exitCode, accepted.stdout + accepted.stderr).toBe(0);
+  const decisionKey = JSON.parse(accepted.stdout).payload.reference.key;
+  expect(JSON.parse((await fixture.status()).stdout)).toMatchObject({
+    routedObligation: { state: "settled", acceptedStop: { decisionKey } },
+  });
+  expect(JSON.parse((await resolve(fixture)).stdout)).toMatchObject({ state: "owner-accepted", closure: { blockers: [] } });
+}, scenarioTimeout);
+
+it("directs a marked pending look to cancel before resuming another source", async () => {
+  const fixture = await hostedCheckout(undefined, 5, "errand", "delegated-agent, codex-pr");
+  const { operation, result } = await pendingLocalLook(fixture, false, 1);
+  await seedCancelMark(fixture, operation.operationId);
+  const resumed = await fixture.resumeLocal(operation);
+  const pin = `refs/arc/review/local/${operation.operationId}`;
+  expect.soft(await fixture.git("for-each-ref", pin)).not.toBe("");
+  expect.soft(JSON.parse(resumed.stdout)).toMatchObject({ error: { message: expect.stringContaining("arc review local cancel") } });
+  const reduced = await fixture.reduceLocal(operation);
+  expect.soft(JSON.parse(reduced.stdout)).toMatchObject({ error: { message: expect.stringContaining("arc review local cancel") } });
+  const repeated = await fixture.prepareLocal({ launchId: (await fixture.launches())[0]?.value.id });
+  expect.soft(JSON.parse(repeated.stdout)).toMatchObject({ error: { message: expect.stringContaining("arc review local cancel") } });
+  const status = await fixture.status();
+  expect.soft(JSON.parse(status.stdout).routedObligation).toMatchObject({ state: "blocked",
+    detail: expect.stringMatching(/marked cancelled.*arc review local cancel/) });
+  const refused = await fixture.attestLocal(result);
+  expect.soft(JSON.parse(refused.stdout)).toMatchObject({ error: { message: expect.stringContaining("arc review local cancel") } });
+  const launch = await fixture.launchInput();
+  const held = await fixture.request({ launch });
+  expect.soft(JSON.parse(held.stdout)).toMatchObject({ reason: "local-review-pending", operationId: operation.operationId,
+    exits: [{ kind: "cancel" }] });
+  expect(JSON.parse((await fixture.cancelLocal(operation)).stdout)).toMatchObject({ state: "cancelled" });
+  expect(await fixture.git("for-each-ref", pin)).toBe("");
+  const requested = await fixture.request({ launch });
+  expect(JSON.parse(requested.stdout), requested.stdout + requested.stderr).toMatchObject({ state: "requested" });
+}, scenarioTimeout);
+
+async function seedCancelMark(fixture: Fixture, operationId: string) {
+  const state = (await fixture.inFlight.readOperation(operationId)).state;
+  if (state?.kind !== "local-review") throw new Error("Expected a pending look");
+  const decisions = createReviewDecisionPort(fixture.store, fixture.workItem);
+  return decisions.create(localCancellationDecision(state, new Date().toISOString()));
+}

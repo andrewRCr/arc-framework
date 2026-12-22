@@ -1,4 +1,5 @@
 /** Compose the actionable review status of one published singleton Candidate. */
+import { readReviewStatusPassFailure } from "./status-pass-failure.js";
 
 import { selectReviewSources } from "./policy/review-source-eligibility.js";
 import { projectLaterReviewStatus, projectSingletonLocalCoverageRefusal, projectReviewSourceRefusal } from "./status-driver-refusal.js";
@@ -227,6 +228,8 @@ export async function readHeadBoundSingletonStatus(input: ReviewInvocationInput 
   }
   if (boundary.locus === "review-pending") return { state: "review-required",
     detail: "Pre-publication review is in progress.", prePublicationAction: boundary.nextAction };
+  const failure = await readHeadBoundSingletonPassFailure(input);
+  if (failure !== null) return failure;
   const accepted = input.judgment?.additionalPassAuthorization === undefined
     ? await readSingletonAcceptedStopStatus({ ...input, headSha: target.headSha }) : undefined;
   if (accepted !== undefined) return accepted;
@@ -254,6 +257,15 @@ export async function readHeadBoundSingletonStatus(input: ReviewInvocationInput 
     statusRoute: input.statusRoute, discharge, request,
     publication: { workUnitId: boundary.workUnit, ownerUid: boundary.ownerUid, headSha: boundary.headSha },
   });
+}
+
+async function readHeadBoundSingletonPassFailure(input: Parameters<typeof readHeadBoundSingletonStatus>[0]) {
+  const context = createReviewCompositionContext(input);
+  if (context.family.mode !== "stored" || context.workItem === undefined) return null;
+  const { headSha } = input.target;
+  return readReviewStatusPassFailure({ ...input, ...context, route: input.statusRoute, headSha,
+    repositoryId: await context.projectId(), operationStore: context.family.ports.inFlight,
+    lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: input.boundary.ownerUid, headSha } });
 }
 
 async function readSingletonLaterStatus(input: Parameters<typeof readHeadBoundSingletonStatus>[0]):

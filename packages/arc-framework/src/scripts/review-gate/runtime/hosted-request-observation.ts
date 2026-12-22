@@ -110,7 +110,7 @@ export function projectHostedRequestRefusal(error: HostedRequestObservationError
   if (error instanceof HostedPendingLocalReviewError) {
     const { operationId, requestId } = error;
     return HostedRequestRefusalSchema.parse({ ...header, reason: "local-review-pending", operationId, requestId,
-      exits: [{ kind: "attest" }, { kind: "cancel" }] });
+      exits: error.markedCancelled ? [{ kind: "cancel" }] : [{ kind: "attest" }, { kind: "cancel" }] });
   }
   const { reason, detail, remedy } = error.refusal;
   return HostedRequestRefusalSchema.parse({ ...header, reason, exits: hostedObservationExits(detail, remedy, submittedRequest, error.localExit) });

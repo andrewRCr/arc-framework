@@ -30,11 +30,12 @@ export const ReviewDriverRefusalReasonSchema = z.enum([
   "material-fix-local-review-required", "material-fix-local-source-unconfigured", "hosted-incremental-unsupported", "singleton-local-coverage-required",
   "delta-check-local-review-required", "delta-check-local-source-unconfigured", "hosted-settlement-required",
   "candidate-applicability-required", "candidate-new-root-required", "candidate-publication-refresh-required",
-  "source-attempt-terminal",
+  "source-attempt-terminal", "local-cancellation-pending",
 ]);
 export const ReviewDriverRefusalSchema = z.strictObject({
   state: z.literal("blocked"), reason: ReviewDriverRefusalReasonSchema,
   detail: z.string().min(1), remedy: SpineRemedySchema,
+  stopRemedy: SpineRemedySchema.optional(),
   applicability: CandidateApplicabilityDecisionSelectionSchema.optional(),
 });
 

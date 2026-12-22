@@ -1,4 +1,5 @@
 /** machine-readable exits for hosted admission refusals */
+import { finishLocalCancellation } from "../../../lib/store/kinds/review/decision/local-cancellation.js";
 import { z } from "zod";
 import { pendingReviewPassRemedy } from "./review-pass-allocation.js";
 import { CanonicalDigestSchema } from "../../../lib/kernel/index.js";
@@ -19,8 +20,9 @@ const restore = z.strictObject({ kind: z.literal("restore-admitted-base"), base:
 
 export const HostedRequestRefusalSchema = z.discriminatedUnion("reason", [
   z.strictObject({ ...header, reason: z.literal("local-review-pending"), operationId: ReviewIdentifierSchema,
-    requestId: CanonicalDigestSchema, exits: z.tuple([
-      z.strictObject({ kind: z.literal("attest") }), z.strictObject({ kind: z.literal("cancel") }),
+    requestId: CanonicalDigestSchema, exits: z.union([
+      z.tuple([z.strictObject({ kind: z.literal("attest") }), z.strictObject({ kind: z.literal("cancel") })]),
+      z.tuple([z.strictObject({ kind: z.literal("cancel") })]),
     ]) }),
   z.strictObject({ ...header, reason: z.literal("observation-unavailable"), exits: z.tuple([retry]) }),
   z.strictObject({ ...header, reason: z.literal("ambiguous-merge-base"), exits: z.tuple([reconcile]) }),
@@ -34,8 +36,8 @@ export const HostedRequestRefusalSchema = z.discriminatedUnion("reason", [
 
 /** retain the local request that currently holds hosted admission */
 export class HostedPendingLocalReviewError extends Error {
-  constructor(readonly operationId: string, readonly requestId: string, operationRef?: string) {
-    super(operationRef === undefined
+  constructor(readonly operationId: string, readonly requestId: string, operationRef?: string, readonly markedCancelled = false) {
+    super(markedCancelled ? finishLocalCancellation(operationId) : operationRef === undefined
       ? `Local review operation ${operationId} (request ${requestId}) holds the lane. Attest it or cancel it before requesting a hosted read.`
       : pendingReviewPassRemedy({ pendingOperationId: operationId, pendingOperationRef: operationRef, pendingLocalRequestId: requestId }));
   }

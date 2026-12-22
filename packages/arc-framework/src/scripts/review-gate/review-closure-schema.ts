@@ -88,6 +88,7 @@ export const ReviewClosureSchema = z.strictObject({
     ResponseBlockerSchema, OwedCodeBlockerSchema, CodeFixBlockerSchema, AdditionalPassBlockerSchema,
   ])),
   retired: z.array(z.strictObject(ClosureLookShape)),
+  cancelled: z.array(z.strictObject({ ...ClosureLookShape, operationId: z.string().min(1) })).optional(),
   comparison: ReviewComparisonSchema.optional(),
   creditedLook: z.strictObject({ producerId: z.string().min(1), headSha: GitObjectIdSchema }).optional(),
   acceptedStop: StandingAcceptedStopSchema.optional(),

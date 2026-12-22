@@ -18,6 +18,7 @@ import type { ReviewInvocationInput } from "./invocation.js";
 import { prepareReviewLaunch } from "./review-launch-command.js";
 import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
+import { readAttestedLocalFailure } from "./accepted-stop-policy.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 
 export type HostedLaunchRead = Extract<ReviewLaunchCodeRead, { kind: "hosted" }> & { stopped?: boolean };
@@ -95,11 +96,21 @@ export function hostedLaunchWriter(input: ReviewInvocationInput, requested: Host
     const write = requested.launch === undefined || published === requestId ? undefined
       : await prepareHostedLaunch(requested.launch, input, admission, observed, requestId);
     if (write !== undefined) {
+      await requireNoFailedLocalLook(input, admission);
       await write();
       published = requestId;
     }
     await reserve(admission, requestId);
   };
+}
+
+async function requireNoFailedLocalLook(input: ReviewInvocationInput, admission: HostedAdmission): Promise<void> {
+  const { store, workItem: owner } = input;
+  if (store?.capabilities.stateOffBranch !== true || owner === undefined || admission.lineage.kind === "delivery-member") return;
+  const failed = await readAttestedLocalFailure({ store: input.reads?.live ?? store, owner,
+    repositoryId: admission.repositoryId, headSha: admission.reviewTarget.headSha });
+  if (failed !== undefined) throw new HostedLaunchError(`The local review ${failed.attemptId} failed at this head. `
+    + "Run arc review local prepare with a new launch and retryOfLaunchId naming the failed look, then retry the review.");
 }
 
 async function prepareHostedLaunch(launch: NonNullable<HostedLaunchInput["launch"]>, input: ReviewInvocationInput,

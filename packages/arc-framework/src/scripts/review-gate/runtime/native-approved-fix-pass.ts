@@ -1,6 +1,6 @@
 /** Read native approved-fix grants for additional review passes. */
 
-import { readConditionalAdmissions } from "./native-conditional-admission.js";
+import { conditionalCancellationExhausted, readConditionalAdmissions } from "./native-conditional-admission.js";
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
 import type { ReviewDecision } from "../../../lib/store/kinds/review/decision/schema.js";
 import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
@@ -50,7 +50,8 @@ export async function readNativeApprovedFixPassJudgment(facts: NativeReviewFactP
     const performance = await selectedFixPerformance(facts, precondition);
     if (performance === undefined) continue;
     const admissions = await readConditionalAdmissions(facts, key);
-    if (admissions.some(value => value.outcome === "clean" || value.outcome === "findings")) continue;
+    if (admissions.some(value => value.outcome === "clean" || value.outcome === "findings")
+      || await conditionalCancellationExhausted(facts, admissions)) continue;
     const launched = input.lineage.kind === "delivery-member" ? undefined
       : await facts.readLaunchedPassProgress?.(precondition.producerId);
     const fromHeadSha = performance.producedHeadSha;

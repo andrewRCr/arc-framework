@@ -38,6 +38,8 @@ const DecisionChoiceSchema = z.discriminatedUnion("kind", [
   HeldAdditionalPassChoiceSchema,
   z.strictObject({ kind: z.literal("lane-skip") }),
   z.strictObject({ kind: z.literal("withdrawal"), decisionKey: ReviewCanonicalDigestSchema }),
+  z.strictObject({ kind: z.literal("local-dispatch-cancelled"), operationId: ReviewIdentifierSchema,
+    repositoryId: ReviewIdentifierSchema, requestId: ReviewCanonicalDigestSchema }),
   z.strictObject({ kind: z.literal("local-result-confirmed"), requestId: ReviewCanonicalDigestSchema,
     outcomeKey: ReviewIdentifierSchema }),
 ]);
@@ -84,6 +86,7 @@ export const ReviewDecisionSchema = ReviewDecisionObjectSchema.superRefine((valu
     fail("a terminus binds the standard lane and a Candidate terminus carries no head");
   }
   if (choice.kind === "lane-skip" && value.lane !== "frontline") fail("only the frontline lane can be skipped");
+  checkLocalCancellation(value, fail);
   if (choice.kind === "local-result-confirmed" && (value.lane !== "standard" || value.subject.headSha === null
     || value.subject.lineage.kind === "delivery-member" || value.decidedBy !== null || value.decidedAt === null
     || value.subject.subjectDigest !== null)) fail("a local result confirmation binds an observed ordinary review head");
@@ -110,4 +113,14 @@ function bindsAcceptedStop(value: ReviewDecision, choice: z.infer<typeof Accepte
     && value.basis?.passCount === choice.offer.passCount
     && (choice.postPublicationFixes?.every(answer => choice.offer.fixes.flatMap(fix => fix.findingIds)
       .filter(id => id === answer.fixId).length === 1) ?? true);
+}
+
+function checkLocalCancellation(value: ReviewDecision, fail: (message: string) => void): void {
+  if (value.choice.kind !== "local-dispatch-cancelled") return;
+  const { lineage, headSha, subjectDigest } = value.subject;
+  if (value.lane !== "standard" || value.decidedBy !== null || value.decidedAt === null
+    || headSha === null || subjectDigest !== null || lineage.kind === "delivery-member"
+    || (lineage.kind === "head-bound" && lineage.headSha !== headSha)) {
+    fail("a local cancellation binds the ordinary standard review admission at its exact head");
+  }
 }

@@ -1,4 +1,6 @@
 /** assess the change's accepted stop before policy reduces it */
+import { createReviewDecisionPort } from "../../../lib/store/kinds/review/decision/access.js";
+import { cancelledLocalOutcome } from "../../../lib/store/kinds/review/decision/local-cancellation.js";
 import { projectAcceptedReviewRisk, readAcceptedStop, readAcceptedStopPair } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
 import { compareAcceptedStopToHead } from "../../../lib/git/accepted-stop-starting-point.js";
 import type { ReviewComparisonOptions, ReviewComparisonVerdict, ReviewStartingPoint } from "../../../lib/git/review-comparison.js";
@@ -102,8 +104,7 @@ export async function readStandingAcceptedStop(input: StopInput): Promise<Native
     owner: value.choice.offer.owner, acceptedBy: value.decidedBy, completedPasses: value.choice.offer.passCount });
 }
 
-/** recover the launched local failure which still owns review at this exact head */
-export async function readAttestedLocalFailure(input: { store: Store; owner: OwnerIdentity; repositoryId: string; headSha: string }) {
+async function latestLaunchedLocalFailure(input: { store: Store; owner: OwnerIdentity; repositoryId: string; headSha: string }) {
   const { store, owner, repositoryId, headSha } = input;
   const launches = (await listLiveReviewLaunches(store, owner)).map(record => record.value)
     .filter(launch => launch.repositoryId === repositoryId);
@@ -112,11 +113,28 @@ export async function readAttestedLocalFailure(input: { store: Store; owner: Own
   const outcomes = await createReviewOutcomePort(store, owner).list();
   if (outcomes.status !== "complete") throw reviewFactListingError(outcomes);
   const latest = outcomes.records.map(record => record.value).filter(value => value.lane === "standard"
-    && value.local !== undefined && value.lineage.kind !== "delivery-member"
+    && value.lineage.kind !== "delivery-member"
     && value.target.repositoryId === repositoryId && value.target.headSha === headSha
     && requests.has(reviewOutcomeLaunchRequestId(value) ?? ""))
     .sort((a, b) => b.logicalPass - a.logicalPass || b.retryGeneration - a.retryGeneration)[0];
-  return latest?.outcome === "terminal-failure" ? latest : undefined;
+  return latest?.local !== undefined && latest.outcome === "terminal-failure" ? latest : undefined;
+}
+
+/** recover the launched local failure which still owns review at this exact head */
+export async function readAttestedLocalFailure(input: Parameters<typeof latestLaunchedLocalFailure>[0]): Promise<ReviewOutcome | undefined> {
+  const latest = await latestLaunchedLocalFailure(input);
+  if (latest === undefined || await cancelledLocalOutcome(createReviewDecisionPort(input.store, input.owner), latest)) return undefined;
+  return latest;
+}
+
+/** corroborate a caller's source failure against the exact cancelled request at this head */
+export async function readCancelledPolicyFailure(input: Omit<Parameters<typeof latestLaunchedLocalFailure>[0], "headSha">,
+  request: Pick<ReviewPolicyCommandRequest, "lane" | "target" | "attempts">): Promise<string | undefined> {
+  const attempt = request.attempts.at(-1);
+  if (request.lane !== "standard" || attempt?.outcome !== "terminal-failure") return undefined;
+  const latest = await latestLaunchedLocalFailure({ ...input, headSha: request.target.headSha });
+  if (latest === undefined || latest.source.sourceId !== attempt.sourceId) return undefined;
+  return await cancelledLocalOutcome(createReviewDecisionPort(input.store, input.owner), latest) ? attempt.sourceId : undefined;
 }
 
 /** route a failed run through the driver even when the caller omitted it from the attempt list */

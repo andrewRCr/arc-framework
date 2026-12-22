@@ -359,6 +359,7 @@ export async function readReviewClosure(input: ClosureInput): Promise<ReviewClos
     ...(codeBar === undefined ? {} : { codeBar }),
     blockers: [...pending.blockers, ...criteria, ...code.blockers, ...routed.blockers, ...fixes.blockers,
       ...comparison.blockers],
+    ...(pending.cancelled === undefined ? {} : { cancelled: pending.cancelled }),
     retired: [...pending.retired, ...code.retired] };
 }
 

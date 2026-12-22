@@ -1,4 +1,6 @@
 /** Command orchestration for one local advisory review attestation. */
+import { finishLocalCancellation, readEndedLocalCancellationMark, readLocalCancellation } from "../../../lib/store/kinds/review/decision/local-cancellation.js";
+import type { ReviewDecisionPort } from "../core/ports.js";
 
 import { z } from "zod";
 import type { ReviewOutcome } from "../../../lib/store/kinds/review/outcome/schema.js";
@@ -74,6 +76,7 @@ export interface LocalAttestDependencies {
   sourceStore: LocalReviewSourceStore;
   receiptStore: ForwardReviewReceiptStore;
   outcomes?: ReviewOutcomePort;
+  decisions?: ReviewDecisionPort;
   resolveAuthority(
     evaluatorIdentity: string,
     memberHeadObjectId?: string,
@@ -190,9 +193,16 @@ async function attestLocalReviewWithinLocalReviewLock(request: z.infer<typeof Lo
   const persisted = await dependencies.operationStore.readOperation(request.operationId);
   if (dependencies.outcomes !== undefined) {
     const stored = await dependencies.outcomes.read(request.operationId);
-    if (stored?.value.local !== undefined) return replayEndedLocalAttestation(request, stored, persisted.version, dependencies);
+    if (stored?.value.local !== undefined) {
+      if (await readEndedLocalCancellationMark(dependencies.decisions, stored.value)) throw cancelledAttestation(request.operationId);
+      return replayEndedLocalAttestation(request, stored, persisted.version, dependencies);
+    }
   }
   return attestLocalReviewFromWorkingState(request, dependencies, persisted);
+}
+
+function cancelledAttestation(operationId: string): LocalAttestCommandError {
+  return new LocalAttestCommandError("invalid-input", finishLocalCancellation(operationId));
 }
 
 async function replayEndedLocalAttestation(request: z.infer<typeof LocalAttestRequestSchema>,
@@ -254,6 +264,7 @@ async function attestLocalReviewFromWorkingState(
   }
   const state = persisted.state;
   assertLocalReviewClaimBinding(state);
+  if (await readLocalCancellation(dependencies.decisions, state)) throw cancelledAttestation(state.operationId);
   const admittedAttempt = await readAdmittedLocalLaneAttempt(dependencies.operationStore, state);
   if (admittedAttempt === null) {
     throw new LocalAttestCommandError("corrupt-state", "local review operation is not durably admitted");

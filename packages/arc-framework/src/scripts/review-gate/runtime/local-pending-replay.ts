@@ -1,4 +1,5 @@
 /** Recover one exact pending local admission before resolving fresh evaluator input. */
+import { finishLocalCancellation, readLocalCancellation } from "../../../lib/store/kinds/review/decision/local-cancellation.js";
 
 import { projectDeliveryLocalReviewAdmissionIdentity } from "../policy/delivery-local-review-admission.js";
 import { localAttemptCoverageAdmission } from "../policy/local-review-coverage-selection.js";
@@ -228,6 +229,9 @@ export async function resolveStableLocalReplay<T>(
       throw new LocalPrepareCommandError("local pending admission does not match its live owner and operation");
     }
     assertLocalReviewClaimBinding(state);
+    if (await readLocalCancellation(dependencies.operationStore.nativeFacts?.decisions, state)) {
+      throw new LocalPrepareCommandError(finishLocalCancellation(state.operationId));
+    }
     const member = subject.member;
     if (await retireStalePendingAdmission(state, attempt, ownerVersion, dependencies,
       member === null ? undefined : () => dependencies.deriveTarget(repositoryId, member))) return null;

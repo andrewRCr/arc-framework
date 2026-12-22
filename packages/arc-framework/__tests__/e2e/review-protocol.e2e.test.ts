@@ -255,15 +255,17 @@ describe("built review protocol", () => {
     expect(cancelled.payload).not.toHaveProperty("result");
     expect(cancelled.payload).not.toHaveProperty("receiptRef");
     await expect(access(prepared.reviewerPayload.reviewRoot)).rejects.toMatchObject({ code: "ENOENT" });
+    const late = await runArcWithStdin(["review", "local", "attest", "-"], root, JSON.stringify({
+      ...request, result: localResult(prepared, "clean"),
+    }));
+    expect(late.exitCode, late.stdout + late.stderr).toBe(1);
+    expect(JSON.parse(late.stdout)).toMatchObject({ error: { message: expect.stringContaining("arc review local cancel") } });
     await expect(invoke(root, ["review", "local", "cancel", "-"], request)).resolves.toMatchObject({
-      state: "terminal-operation", nextAction: "resume-review",
+      state: "cancelled", nextAction: "rerun-review", payload: { outcome: "already-ended" },
     });
     await expect(invoke(root, ["review", "local", "resume", "-"], request)).resolves.toMatchObject({
       state: "terminal-operation", nextAction: "rerun-review",
     });
-    await expect(invoke(root, ["review", "local", "attest", "-"], {
-      ...request, result: localResult(prepared, "clean"),
-    })).resolves.toMatchObject({ state: "terminal-operation", nextAction: "rerun-review" });
 
     const fresh = await invoke(root, ["review", "local", "prepare", "-"], {
       ...localPrepareRequest(), evaluatorIdentity: "reviewer-2",
@@ -283,7 +285,7 @@ describe("built review protocol", () => {
       schemaVersion: 1, ...continuation(replacement),
     })).resolves.toMatchObject({ state: "review-complete", nextAction: "reduce" });
     expect(await git(root, ["status", "--porcelain"])).toBe("");
-  });
+  }, 180_000);
 
   it("settles local findings and replays the approved disposition through public verbs", async () => {
     const root = await fixture();

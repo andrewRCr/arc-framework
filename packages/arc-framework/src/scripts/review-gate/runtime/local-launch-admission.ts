@@ -1,4 +1,6 @@
 /** bind one fresh local admission to its launch before publishing the attempt */
+import { cancelledLocalOutcome, finishLocalCancellation, readLocalCancellation } from "../../../lib/store/kinds/review/decision/local-cancellation.js";
+import { localReviewRetryActorContract } from "../core/conditional-retry-contract.js";
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { sameOwner, type OwnerIdentity } from "../../../lib/store/identity.js";
@@ -104,7 +106,7 @@ export function createLocalLaunchAdmissionPort(input: LaunchContext,
 }
 
 /** recover the admitted read for a pending or ended local attempt */
-export async function readLocalAttemptLaunch(input: { request: LocalPrepareRequest; dependencies: LocalPrepareDependencies },
+export async function readLocalAttemptLaunch(input: { request: LocalPrepareRequest; dependencies: Pick<LocalPrepareDependencies, "launches"> },
   attempt: LaneProgressState["attempts"][number]): Promise<LocalCodeRead | undefined> {
   if (input.request.launchReplay !== undefined) return input.request.launchReplay.codeRead;
   const requestId = reviewAttemptLaunchRequestId(attempt);
@@ -126,7 +128,8 @@ export async function bindLocalLaunchReplay(request: LocalPrepareRequest,
   return { ...request, launchReplay: await launches.read(request.launchId) };
 }
 
-async function readRetryOfLaunch(request: LocalPrepareRequest, launches: LocalLaunchAdmissionPort, owner: LaneProgressState | null) {
+async function readRetryOfLaunch(request: LocalPrepareRequest, launches: LocalLaunchAdmissionPort, owner: LaneProgressState | null,
+  facts: LocalPrepareDependencies["operationStore"]["nativeFacts"]) {
   if (request.retryOfLaunchId === undefined) return undefined;
   const { codeRead } = await launches.read(request.retryOfLaunchId);
   const attempt = owner?.attempts.filter(attempt => attempt.logicalPass === codeRead.logicalPass).at(-1);
@@ -134,7 +137,62 @@ async function readRetryOfLaunch(request: LocalPrepareRequest, launches: LocalLa
     || (attempt.outcome !== "stale-target" && attempt.outcome !== "terminal-failure")) {
     throw new LocalPrepareCommandError("retry must name the last failed local request in its logical pass");
   }
-  return { attempt, codeRead };
+  const outcome = await facts?.outcomes.read(attempt.attemptId);
+  const local = outcome?.value.local;
+  const isCancelled = outcome !== undefined && outcome !== null && await cancelledLocalOutcome(facts?.decisions, outcome.value);
+  if (isCancelled && await hasPriorCancelledGeneration(facts, owner, attempt)) {
+    const replacement = attempt.admittedBy === undefined ? "the one replacement" : "the approval's one replacement";
+    throw new LocalPrepareCommandError(`${replacement} was also cancelled; take an Owner-accepted stop at this head with `
+      + "arc review stop, or move to a new head (the next fix commit or a base merge), obtain a fresh approval with "
+      + "arc review respond and launch a fresh review");
+  }
+  return { attempt, codeRead, local: isCancelled ? local : undefined };
+}
+
+function retryableLocalEnding(attempt: LaneProgressState["attempts"][number]): boolean {
+  return attempt.local !== undefined && (attempt.outcome === "terminal-failure" || attempt.outcome === "stale-target");
+}
+
+async function hasPriorCancelledGeneration(facts: LocalPrepareDependencies["operationStore"]["nativeFacts"],
+  owner: LaneProgressState | null, current: LaneProgressState["attempts"][number]): Promise<boolean> {
+  if (facts === undefined || owner === null) return false;
+  for (const attempt of owner.attempts) {
+    if (attempt.logicalPass !== current.logicalPass || attempt.retryGeneration >= current.retryGeneration
+      || !retryableLocalEnding(attempt)) continue;
+    const stored = await facts.outcomes.read(attempt.attemptId);
+    if (stored !== null && await cancelledLocalOutcome(facts.decisions, stored.value)) return true;
+  }
+  return false;
+}
+
+function retryTermsMatch(admission: LocalReviewAdmission, previous: NonNullable<Awaited<ReturnType<typeof readRetryOfLaunch>>>["local"]) {
+  if (previous === undefined) return true;
+  return isDeepStrictEqual(previous.vehicle, admission.authority.vehicle)
+    && isDeepStrictEqual(localReviewRetryActorContract(previous), localReviewRetryActorContract({
+      request: admission.carrier.request, attestation: admission.carrier.attestation,
+      attestationRuntimeKind: admission.authority.attestationRuntimeKind, policyBindingDigest: admission.policyBindingDigest,
+    }));
+}
+
+async function requireCancelledApprovalRetry(request: LocalPrepareRequest, launches: LocalLaunchAdmissionPort,
+  owner: LaneProgressState | null, facts: LocalPrepareDependencies["operationStore"]["nativeFacts"],
+  retry: Awaited<ReturnType<typeof readRetryOfLaunch>>): Promise<void> {
+  const conditional = request.policyJudgment?.ceilingOverride?.conditionalPassAuthorizationId;
+  const held = request.policyJudgment?.additionalPassAuthorization?.decisionKey;
+  if (facts === undefined || (conditional === undefined && held === undefined)) return;
+  for (const attempt of [...owner?.attempts ?? []].reverse()) {
+    if (!retryableLocalEnding(attempt)) continue;
+    const requestId = reviewAttemptLaunchRequestId(attempt);
+    const read = held === undefined || requestId === null ? undefined : await launches.findRead?.(requestId);
+    const sameApproval = (conditional !== undefined && attempt.admittedBy === conditional)
+      || (held !== undefined && held === read?.heldPass);
+    if (!sameApproval) continue;
+    const outcome = await facts.outcomes.read(attempt.attemptId);
+    if (outcome === null || !await cancelledLocalOutcome(facts.decisions, outcome.value)) return;
+    if (retry?.attempt.logicalPass === attempt.logicalPass) return;
+    throw new LocalPrepareCommandError("this approval's local dispatch was cancelled; name its last launch in retryOfLaunchId "
+      + "and retry the original terms, or obtain a fresh approval for a new review");
+  }
 }
 
 function readReusableLocalIntent(replay: LocalLaunchReplay | undefined, target: ReviewTarget, baseTipSha: string,
@@ -163,6 +221,11 @@ export async function localLaunchProgress(input: {
   const claims = await launches.readClaims();
   const blocker = pendingReviewPassBlocker(claims);
   if (blocker !== undefined) {
+    const store = input.dependencies.operationStore;
+    const { state } = await store.readOperation(blocker.pendingOperationId);
+    if (state?.kind === "local-review" && await readLocalCancellation(store.nativeFacts?.decisions, state)) {
+      throw new LocalPrepareCommandError(finishLocalCancellation(state.operationId));
+    }
     throw new LocalPrepareCommandError(pendingReviewPassRemedy(blocker));
   }
   const { target } = input;
@@ -171,7 +234,8 @@ export async function localLaunchProgress(input: {
   if (reused === undefined && request === undefined && launchReplay !== undefined) {
     throw new LocalPrepareCommandError("the unadmitted launch's head or base tip changed, or another request holds its pass; size the observed change set and launch it again");
   }
-  const retry = await readRetryOfLaunch(input.request, launches, owner);
+  const retry = await readRetryOfLaunch(input.request, launches, owner, input.dependencies.operationStore.nativeFacts);
+  if (reused === undefined) await requireCancelledApprovalRetry(input.request, launches, owner, input.dependencies.operationStore.nativeFacts, retry);
   const allocation = reused ?? (retry === undefined ? allocateFreshReviewPass(claims)
     : { logicalPass: retry.attempt.logicalPass, retryGeneration: retry.attempt.retryGeneration + 1 });
   const launched = await launches.requestIds();
@@ -181,9 +245,9 @@ export async function localLaunchProgress(input: {
   return { allocation, counts, retry: retry?.attempt, owner: owner === null ? null : { ...owner, attempts, completedPasses },
     publish: async (admission: LocalReviewAdmissionInput, orderedRead?: OrderedLocalRead) => {
       const resolved = createLocalReviewAdmission(admission);
-      if (retry !== undefined && localLaunchRequestId(createLocalReviewAdmission({
+      if (retry !== undefined && (!retryTermsMatch(resolved, retry.local) || localLaunchRequestId(createLocalReviewAdmission({
         ...admission, retryGeneration: retry.attempt.retryGeneration,
-      })) !== retry.codeRead.requestId) {
+      })) !== retry.codeRead.requestId)) {
         throw new LocalPrepareCommandError("the replacement changes the failed review's terms; retry the original terms or launch a fresh review");
       }
       if (reused !== undefined) {
@@ -191,6 +255,10 @@ export async function localLaunchProgress(input: {
           throw new LocalPrepareCommandError("the requested local review does not match the launch; retry its original review terms");
         }
         return;
+      }
+      if (retry?.local !== undefined && retry.attempt.admittedBy !== input.request.policyJudgment?.ceilingOverride?.conditionalPassAuthorizationId) {
+        throw new LocalPrepareCommandError("the replacement uses a different approved-fix decision; retry using the original approval "
+          + "or launch a fresh review with the new approval");
       }
       await launches.publish(request, resolved, baseTipSha, input.request.launchId, orderedRead);
     } };

@@ -412,8 +412,12 @@ it("keeps a single held pass through cancellation and a retry of its launch", as
   expect(await invoke(handleReviewResolve, { ...lookup, completedPasses: 0, attempts: [] }, h.native, null)).toMatchObject({
     closure: { blockers: [{ kind: "additional-pass-owed", headSha, decisionKey: heldPass }] },
   });
-  const replacement = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch,
-    retryOfLaunchId: original.id, coverageAdmission: { requestedCoverage: "complete" },
+  const originalTerms = { ...request, launch, coverageAdmission: { requestedCoverage: "complete" } };
+  expect(await invoke(handleReviewLocalPrepare, originalTerms, h.native, [1])).toMatchObject({ error: {
+    message: expect.stringMatching(/approval.*cancelled.*retryOfLaunchId/),
+  } });
+  const replacement = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...originalTerms,
+    retryOfLaunchId: original.id,
   }));
   if (replacement.state !== "ready") throw new Error(JSON.stringify(replacement));
   expect(replacement.payload.operationId).not.toBe(operationId);
@@ -659,6 +663,11 @@ it("replaces a cancelled launch at its logical pass and advances the retry gener
   expect(await invoke(handleReviewLocalCancel, { schemaVersion: 1, operationId: prepared.payload.operationId,
     operationRef: prepared.payload.operationRef })).toMatchObject({ state: "cancelled" });
 
+  expect(await invoke(handleReviewLocalPrepare, { ...request, launch,
+    retryOfLaunchId: original.value.id, evaluatorIdentity: "another-independent-reviewer",
+  }, h.native, [1])).toMatchObject({ error: { message: expect.stringMatching(/changes the failed review's terms.*original terms/) } });
+  expect(await listReviewLaunches(h.reference.store, owner)).toEqual([original]);
+
   const replacement = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, {
     ...request, launch, retryOfLaunchId: original.value.id,
   }));
@@ -714,6 +723,10 @@ it("recognizes the ended request after cancellation was interrupted at outcome p
     .toMatchObject({ error: { message: expect.stringContaining("Interrupted after writing the review outcome") } });
   const durable = await outcomes.read(prepared.payload.operationId);
   expect(durable?.value.outcome).toBe("terminal-failure");
+  expect(await invoke(handleReviewLocalCancel, { schemaVersion: 1, operationId: prepared.payload.operationId,
+    operationRef: prepared.payload.operationRef })).toMatchObject({
+    state: "cancelled", payload: { outcome: "already-ended", sourceRelease: "released" },
+  });
   expect(await invoke(handleReviewLocalPrepare, { ...request, launchId: original.value.id }, h.native, [1]))
     .toMatchObject({ error: { message: expect.stringContaining("already ended with terminal-failure") } });
   expect(await outcomes.read(prepared.payload.operationId)).toEqual(durable);
@@ -823,3 +836,79 @@ it("does not admit a redundant read after a complete result at the local admissi
     .toMatchObject({ error: { message: expect.stringContaining("pass-complete/none") } });
   expect(await listReviewLaunches(h.reference.store, owner)).toHaveLength(1);
 }, 60_000);
+
+it("allows one replacement of a cancelled launch and starts a fresh pass after a second cancel", async () => {
+  const { h, owner, invoke, launch, request, outcomes } = await launchableLocalReview();
+  const prepare = async (retryOfLaunchId?: string) => {
+    const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch, retryOfLaunchId }));
+    if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
+    return prepared.payload;
+  };
+  const cancel = (payload: Awaited<ReturnType<typeof prepare>>) => invoke(handleReviewLocalCancel, {
+    schemaVersion: 1, operationId: payload.operationId, operationRef: payload.operationRef,
+  });
+  const original = await prepare();
+  await cancel(original);
+  const originalLaunch = (await listReviewLaunches(h.reference.store, owner)).at(-1)!.value;
+  const replacement = await prepare(originalLaunch.id);
+  await cancel(replacement);
+  const replacementLaunch = (await listReviewLaunches(h.reference.store, owner)).at(-1)!.value;
+  expect(await invoke(handleReviewLocalPrepare, { ...request, launch, retryOfLaunchId: replacementLaunch.id }, h.native, null))
+    .toMatchObject({ error: { message: expect.stringMatching(/one replacement was also cancelled.*Owner-accepted stop at this head.*arc review stop.*new head.*arc review respond.*launch a fresh review/i) } });
+  const fresh = await prepare();
+  expect(await invoke(handleReviewLocalAttest, {
+    ...localReviewResult(fresh, "fresh-pass", []), operationRef: fresh.operationRef,
+  })).toMatchObject({ state: "attested-current" });
+  expect((await outcomes.read(fresh.operationId))?.value).toMatchObject({ logicalPass: 3, retryGeneration: 0, outcome: "clean" });
+}, 60_000);
+
+it.each(["cancel", "attest"] as const)("keeps one result when %s takes the local review lock first", async first => {
+  const { h, owner, invoke, launch, request, outcomes } = await launchableLocalReview();
+  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch }));
+  if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
+  const { operationId, operationRef } = prepared.payload;
+  const operation = { schemaVersion: 1, operationId, operationRef };
+  const attestation = { ...localReviewResult(prepared.payload, "racing-review", []), operationRef };
+  const reached = cancelRaceBarrier();
+  const resume = cancelRaceBarrier();
+  const store = new Proxy(h.reference.store, { get(target, key) {
+    if (key !== "write") return Reflect.get(target, key, target) as unknown;
+    return async (input: Parameters<typeof target.write>[0]) => {
+      if (input.reference.kind === (first === "cancel" ? "review/decision" : "review/outcome")) {
+        reached.release();
+        await resume.promise;
+      }
+      return target.write(input);
+    };
+  } });
+  const paused = { ...h.native, store };
+  const winner = first === "cancel" ? invoke(handleReviewLocalCancel, operation, paused, null)
+    : invoke(handleReviewLocalAttest, attestation, paused, null);
+  const won = await Promise.race([reached.promise.then(() => true), winner.then(() => false)]);
+  expect(won).toBe(true);
+  const loser = first === "cancel" ? invoke(handleReviewLocalAttest, attestation, h.native, null)
+    : invoke(handleReviewLocalCancel, operation, h.native, null);
+  resume.release();
+  const [wonResult, lostResult] = await Promise.all([winner, loser]);
+  if (first === "cancel") {
+    expect(wonResult).toMatchObject({ state: "cancelled" });
+    expect(lostResult).toMatchObject({ error: { message: expect.stringContaining("arc review local cancel") } });
+    expect(await invoke(handleReviewLocalCancel, operation)).toMatchObject({ state: "cancelled", payload: { outcome: "already-ended" } });
+  } else {
+    expect(wonResult).toMatchObject({ state: "attested-current" });
+    expect(lostResult).toMatchObject({ state: "terminal-operation", nextAction: "resume-review" });
+  }
+  const ending = await outcomes.read(operationId);
+  expect(ending?.value.outcome).toBe(first === "cancel" ? "terminal-failure" : "clean");
+  const decisions = await createReviewDecisionPort(h.reference.store, owner).list();
+  if (decisions.status !== "complete") throw new Error(decisions.reason);
+  expect(decisions.records.filter(({ value }) => value.choice.kind === "local-dispatch-cancelled"))
+    .toHaveLength(first === "cancel" ? 1 : 0);
+}, 60_000);
+
+
+function cancelRaceBarrier() {
+  let complete: (() => void) | undefined;
+  const promise = new Promise<void>(resolve => { complete = resolve; });
+  return { promise, release: () => complete?.() };
+}

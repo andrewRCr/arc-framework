@@ -18,7 +18,7 @@ import type { ReviewPolicyCommandRequest, ReviewPolicyBoundRequest } from "../po
 import { resolveReviewInvocation, type ReviewInvocationInput } from "./invocation.js";
 import { resolveNativeInvocationExtraPassJudgment } from "./native-extra-pass.js";
 import { nativeBoundaryTerminusReference, resolveNativeReviewTerminus } from "./native-terminus.js";
-import { hasDeliveryReviewPlan, readStandingAcceptedStop } from "./accepted-stop-policy.js";
+import { hasDeliveryReviewPlan, readCancelledPolicyFailure, readStandingAcceptedStop } from "./accepted-stop-policy.js";
 import type { NativeExtraPassResolution } from "./native-extra-pass.js";
 import { requestedExtraPasses } from "./native-extra-pass-input.js";
 import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
@@ -156,7 +156,18 @@ async function readPolicyTerminusContext(input: Parameters<typeof composeNativeP
     && await hasDeliveryReviewPlan({ ...input, owner: input.workItem, baseRef: input.baseBranch.trim() });
   if (delivery) return { request: input.request, legacyTerminus: hasLegacyTerminus, terminus: input.request.terminus };
   const terminus = await resolvePolicyStop(input, records);
-  return { request: { ...input.request, terminus: undefined }, legacyTerminus: false, terminus };
+  const request = records.some(({ value }) => value.choice.kind === "local-dispatch-cancelled")
+    ? await omitCancelledPolicyAttempt(input) : input.request;
+  return { request: { ...request, terminus: undefined }, legacyTerminus: false, terminus };
+}
+
+async function omitCancelledPolicyAttempt(input: Parameters<typeof composeNativePolicyGrants>[0]): Promise<ReviewPolicyCommandRequest> {
+  const { request, store, workItem: owner } = input;
+  if (store === undefined || owner === undefined || request.attempts.at(-1)?.outcome !== "terminal-failure") return request;
+  const repositoryId = await input.operationStore.nativeFacts?.readProjectId();
+  if (repositoryId === undefined) return request;
+  const cancelled = await readCancelledPolicyFailure({ store, owner, repositoryId }, request);
+  return cancelled === undefined ? request : { ...request, attempts: request.attempts.slice(0, -1) };
 }
 
 async function resolveDeliveryPolicyTerminus(input: Parameters<typeof composeNativePolicyGrants>[0],

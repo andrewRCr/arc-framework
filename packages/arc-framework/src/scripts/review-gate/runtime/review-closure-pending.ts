@@ -1,4 +1,5 @@
 /** inspect and retire exact pending admissions belonging to launched reads */
+import { cancelledLocalOutcome, finishLocalCancellation, readLocalCancellation } from "../../../lib/store/kinds/review/decision/local-cancellation.js";
 import { reviewAttemptLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import type { ReviewLaunch } from "../../../lib/store/kinds/review/launch/schema.js";
 import type { LaneProgressState, LocalReviewState } from "../core/operation-state-schema.js";
@@ -57,6 +58,12 @@ export async function retireStopPendingLooks(input: Context, repositoryId: strin
 async function readPendingLook(input: Context & { readOnly?: boolean }, closure: ReviewClosure, look: Look, head: string,
   stopped: boolean, lane?: Lane): Promise<void> {
   const outcome = lane?.attempt.outcome;
+  const cancellation = lane === undefined ? undefined : await lookCancellation(input, lane);
+  if (cancellation !== undefined) {
+    if (outcome === "pending") closure.blockers.push({ launchId: look.launchId, headSha: look.headSha, requestId: look.requestId, kind: "code-read-pending", remedy: finishLocalCancellation(cancellation) });
+    else (closure.cancelled ??= []).push({ launchId: look.launchId, headSha: look.headSha, operationId: cancellation });
+    return;
+  }
   if (outcome === "stale-target") {
     if (look.headSha !== head || lane?.attempt.terminalProducer !== true) {
       closure.retired.push({ launchId: look.launchId, headSha: look.headSha });
@@ -69,6 +76,19 @@ async function readPendingLook(input: Context & { readOnly?: boolean }, closure:
   if (retired) closure.retired.push({ launchId: look.launchId, headSha: look.headSha });
   else closure.blockers.push({ launchId: look.launchId, headSha: look.headSha, requestId: look.requestId,
     kind: "code-read-pending", remedy: pendingRemedy(look.kind, lane?.attempt) });
+}
+
+async function lookCancellation(input: Context, { state, attempt }: Lane): Promise<string | undefined> {
+  const { local } = attempt;
+  if (local === undefined) return undefined;
+  const { decisions, outcomes } = input.ports;
+  const lineage = state.lineage.kind === "head-bound" ? { ...state.lineage, headSha: attempt.headSha } : state.lineage;
+  if (attempt.outcome === "pending" && await readLocalCancellation(decisions, {
+    ...attempt, ...local, lineage,
+  })) return local.operationId;
+  if (attempt.outcome !== "terminal-failure" && attempt.outcome !== "stale-target") return undefined;
+  const stored = await outcomes.read(local.operationId);
+  return stored !== null && await cancelledLocalOutcome(decisions, stored.value) ? local.operationId : undefined;
 }
 
 function pendingRemedy(kind: Look["kind"], attempt?: LaneAttempt): string {
@@ -136,6 +156,7 @@ async function retireIfPending(input: Context, lane: Lane, atAcceptedHead: boole
   if (pending.local !== undefined && localState?.kind !== "local-review") {
     throw new Error("Restore the pending local review's admitted operation, then retry closure.");
   }
+  if (localState?.kind === "local-review" && await readLocalCancellation(input.ports.decisions, localState)) return false;
   await recordLaneAttempt(inFlight, {
     ...staleAttempt(pending), lane: state.lane, repositoryId: state.repositoryId, lineage: state.lineage,
     advancePendingAttempt: true, consumedPass: false,

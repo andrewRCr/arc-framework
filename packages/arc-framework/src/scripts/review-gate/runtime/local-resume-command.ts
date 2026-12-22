@@ -1,4 +1,5 @@
 /** Command orchestration for re-entering one durable local advisory review. */
+import { finishLocalCancellation, readLocalCancellation } from "../../../lib/store/kinds/review/decision/local-cancellation.js";
 
 import { z } from "zod";
 import type { ReviewOutcome } from "../../../lib/store/kinds/review/outcome/schema.js";
@@ -161,6 +162,9 @@ async function resumeLocalReviewFromWorkingState(
     throw new LocalResumeCommandError("local review operation is not durably admitted");
   }
   assertLocalReviewClaimBinding(state);
+  if (await readLocalCancellation(dependencies.operationStore.nativeFacts?.decisions, state)) {
+    throw new LocalResumeCommandError(finishLocalCancellation(state.operationId));
+  }
   const receiptReference = (durableRef: string) => (dependencies.bindSourceReference ?? bindReviewSourceReference)({
     kind: "attested-local",
     operationId: state.operationId,

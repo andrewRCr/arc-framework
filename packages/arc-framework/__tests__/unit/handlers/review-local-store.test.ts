@@ -748,8 +748,8 @@ it("cancels a native dispatch through its produced reference and replays the sam
   expect(cancelled, JSON.stringify(cancelled)).toMatchObject({ mode: "review-local-cancel", state: "cancelled",
     nextAction: "rerun-review", payload: { operationId, operationRef } });
   expect(await h.operations.readOperation(operationId)).toMatchObject({ state: null });
-  expect(await h.cancel(operationId)).toMatchObject({ state: "terminal-operation", nextAction: "resume-review",
-    payload: { operationId, operationRef } });
+  expect(await h.cancel(operationId)).toMatchObject({ state: "cancelled", nextAction: "rerun-review",
+    payload: { operationId, operationRef, outcome: "already-ended" } });
 });
 
 it("refuses malformed and foreign native cancel references, then cancels with the produced one", async () => {

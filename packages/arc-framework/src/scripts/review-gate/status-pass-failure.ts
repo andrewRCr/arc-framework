@@ -1,4 +1,8 @@
 /** Project terminal hosted failures from the unfiltered standard lane owner. */
+import { finishLocalCancellation, readLocalCancellation } from "../../lib/store/kinds/review/decision/local-cancellation.js";
+import { bindNativeReviewOperationReference } from "./core/review-operation-reference.js";
+import { readHeldAdditionalPass } from "../../lib/store/kinds/review/decision/held-additional-pass.js";
+import { reviewDecisionKey } from "../../lib/store/kinds/review/decision/key.js";
 import { listLiveReviewLaunches, reviewLaunchRequestIds } from "../../lib/store/kinds/review/launch/access.js";
 import { reviewAttemptLaunchRequestId } from "../../lib/store/kinds/review/launch/request-id.js";
 import { readRepositoryCandidateSupersessionChain } from "../../lib/store/kinds/review/candidate/history.js";
@@ -20,7 +24,7 @@ type PassFailure = z.infer<typeof ReviewDriverRefusalSchema>;
 
 /** Find a terminal hosted failure at this head before filtering the current pass by configured sources. */
 export async function readReviewStatusPassFailure(input: ReviewInvocationInput & {
-  operationStore: Pick<ReviewOperationStateStore, "readOperation">;
+  operationStore: Pick<ReviewOperationStateStore, "readOperation" | "nativeFacts">;
   repositoryId: string;
   lineage: LaneSubjectLineage;
   headSha: string;
@@ -29,11 +33,17 @@ export async function readReviewStatusPassFailure(input: ReviewInvocationInput &
   candidate?: CandidateManagedRecordV1;
 }): Promise<PassFailure | null> {
   const coordinates = { ...input, lane: "standard" as const };
-  const owner = await readLaneProgressOwner(input.operationStore, coordinates);
-  if (owner === null || owner.attempts.length === 0) return null;
-  const failed = await selectStatusPassFailure(input, owner);
+  const progress = await readLaneProgressOwner(input.operationStore, coordinates);
+  if (progress === null || progress.attempts.length === 0) return null;
+  const cancel = await readPendingStatusCancellation(input, progress);
+  if (cancel !== null) return cancel;
+  const failed = await selectStatusPassFailure(input, progress);
   if (failed === undefined) return null;
-  if (await hostedFailureCoveredByStop(input)) return null;
+  const { workItem: owner, store, lineage, repositoryId } = input;
+  const ordinary = lineage.kind !== "delivery-member" && owner !== undefined && store?.capabilities.stateOffBranch === true
+    ? { store, owner, repositoryId } : undefined;
+  const held = ordinary === undefined ? undefined : await readHeldAdditionalPass(ordinary);
+  if (held === undefined && await hostedFailureCoveredByStop(input)) return null;
   const { logicalPass } = failed;
   const failure = failed.hosted?.requestFailureReason;
   const detail = `Review source '${failed.sourceId}' ended logical pass ${logicalPass} at this head with ${failed.outcome} `
@@ -41,7 +51,33 @@ export async function readReviewStatusPassFailure(input: ReviewInvocationInput &
   const updatedTarget = input.route.kind === "target" ? " with the new exact target in --target" : "";
   return { state: "blocked", reason: "source-attempt-terminal", detail, remedy: spineRemedy(detail,
     "A new head starts the next attempt. Push a fix commit or a base merge, then re-run status"
-      + updatedTarget, reviewStatusRouteArgv(input.route)) };
+      + updatedTarget, reviewStatusRouteArgv(input.route)),
+    ...(ordinary === undefined ? {} : { stopRemedy: hostedFailureStopRemedy(detail, held?.value) }) };
+}
+
+async function readPendingStatusCancellation(input: Parameters<typeof readReviewStatusPassFailure>[0],
+  progress: NonNullable<Awaited<ReturnType<typeof readLaneProgressOwner>>>): Promise<PassFailure | null> {
+  const { workItem, repositoryId, operationStore } = input;
+  const decisions = operationStore.nativeFacts?.decisions;
+  if (workItem === undefined || decisions === undefined) return null;
+  const pending = progress.attempts.find(attempt => attempt.outcome === "pending" && attempt.local !== undefined);
+  const local = pending?.local;
+  if (pending === undefined || local === undefined) return null;
+  const { operationId } = local;
+  const { state } = await operationStore.readOperation(operationId);
+  if (state?.kind !== "local-review" || !await readLocalCancellation(decisions, state)) return null;
+  const detail = finishLocalCancellation(operationId);
+  return { state: "blocked", reason: "local-cancellation-pending", detail, remedy: spineRemedy(detail,
+    "Finish cancellation before resuming review", ["arc", "review", "local", "cancel", "-"], {
+      schemaVersion: 1, operationId, operationRef: bindNativeReviewOperationReference({ operationId, repositoryId, workItem }),
+    }) };
+}
+
+function hostedFailureStopRemedy(detail: string, held: NonNullable<Awaited<ReturnType<typeof readHeldAdditionalPass>>>["value"] | undefined) {
+  const hold = held === undefined ? undefined : reviewDecisionKey(held);
+  return spineRemedy(detail, hold === undefined ? "Offer the Owner an accepted stop at this head"
+    : `Offer the Owner an accepted stop naming the held pass ${hold}`, ["arc", "review", "stop", "-"],
+  { schemaVersion: 1, action: "offer", ...(hold === undefined ? {} : { terms: { fixes: [], withdrawals: [], heldPass: hold } }) });
 }
 
 async function hostedFailureCoveredByStop(input: Parameters<typeof readReviewStatusPassFailure>[0]): Promise<boolean> {

@@ -1,4 +1,5 @@
 /** Durable hosted request admission and await transitions. */
+import { readLocalCancellation } from "../../lib/store/kinds/review/decision/local-cancellation.js";
 
 import type { ConfirmResponseHeadContinuation } from "./core/response-head-continuation.js";
 import { canonicalize } from "../../lib/kernel/index.js";
@@ -362,20 +363,28 @@ export async function recordHostedRequestAdmission(
   return lock === undefined ? prepare() : lock(prepare);
 }
 
-function assertHostedLaneAvailable(existing: LaneProgressState | null, input: HostedRequestAdmissionInput,
-  claims: readonly ReviewPassClaim[] | undefined): void {
+async function assertHostedLaneAvailable(store: ReviewOperationStateStore, existing: LaneProgressState | null,
+  input: HostedRequestAdmissionInput, claims: readonly ReviewPassClaim[] | undefined): Promise<void> {
   if (input.lineage.kind === "delivery-member") return;
   const local = existing?.attempts.find(attempt => attempt.outcome === "pending" && attempt.local !== undefined)?.local;
   if (local !== undefined) {
     const claim = claims?.find(value => value.pendingOperationId === local.operationId);
-    throw new HostedPendingLocalReviewError(local.operationId, local.requestId, claim?.pendingOperationRef);
+    throw new HostedPendingLocalReviewError(local.operationId, local.requestId, claim?.pendingOperationRef,
+      await pendingLocalCancellation(store, local.operationId));
   }
   const blocked = pendingReviewPassBlocker(claims ?? []);
   if (blocked === undefined) return;
   if (blocked.pendingLocalRequestId !== undefined) {
-    throw new HostedPendingLocalReviewError(blocked.pendingOperationId, blocked.pendingLocalRequestId, blocked.pendingOperationRef);
+    throw new HostedPendingLocalReviewError(blocked.pendingOperationId, blocked.pendingLocalRequestId, blocked.pendingOperationRef,
+      await pendingLocalCancellation(store, blocked.pendingOperationId));
   }
   throw new Error(pendingReviewPassRemedy(blocked));
+}
+
+async function pendingLocalCancellation(store: ReviewOperationStateStore, operationId: string): Promise<boolean> {
+  if (store.nativeFacts === undefined) return false;
+  const { state } = await store.readOperation(operationId);
+  return state?.kind === "local-review" && await readLocalCancellation(store.nativeFacts.decisions, state);
 }
 
 async function recordHostedRequestUnderAdmissionLock(store: ReviewOperationStateStore, input: HostedRequestAdmissionInput):
@@ -398,7 +407,7 @@ Promise<HostedRequestAdmissionDecision> {
       supersessionAncestors: input.supersessionAncestors,
     });
     const claims = input.lineage.kind === "delivery-member" ? undefined : await input.readPassClaims?.();
-    assertHostedLaneAvailable(existing, input, claims);
+    await assertHostedLaneAvailable(store, existing, input, claims);
     await input.confirmObservation?.();
     const logicalPass = claims === undefined ? inheritedCompletedPasses + (existing?.completedPasses ?? 0) + 1
       : (launchLogicalPass ??= allocateFreshReviewPass(claims).logicalPass);

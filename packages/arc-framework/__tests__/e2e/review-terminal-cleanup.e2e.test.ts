@@ -1,8 +1,11 @@
-import { access } from "node:fs/promises";
+import { access, unlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, it } from "vitest";
 import { recordReferences, type OwnerIdentity } from "../../src/lib/store/identity.js";
 import { ArchiveQuarterSchema, SlugSchema, type Slug } from "../../src/lib/kernel/index.js";
 import { createReviewTarget } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
+import { bindNativeReviewOperationReference } from "../../src/scripts/review-gate/core/review-operation-reference.js";
+import { runArcWithStdin } from "./helpers.js";
 import { createLocalReviewAdmission } from "../../src/scripts/review-gate/core/local-operation.js";
 import { publishLocalReviewPreparation } from "../../src/scripts/review-gate/core/local-prepare.js";
 import { nativeReviewInFlightRecordName } from "../../src/scripts/review-gate/hosts/local/in-flight-state-store.js";
@@ -398,3 +401,34 @@ it("treats an ordinary hosted request as fresh after teardown and retains exact 
   expect(ordinary.stdout + ordinary.stderr).not.toContain("ambiguous-delivery");
   expect(ordinary.stdout + ordinary.stderr).not.toContain("The hosted review has already ended as stale-target");
 }, timeout);
+
+it("retries a cancelled source release without dropping a namesake owner's shared pin", async () => {
+  const repo = await errandRepository("partial");
+  const slug = SlugSchema.parse("shared-cancelled-review");
+  const archived = await seedSingleton(repo, slug, 2, true);
+  const { candidateId } = olderCandidate(archived.owner, "test-user", repo.base);
+  const first = await prepareLocal(repo, archived.owner, slug, undefined, 1, candidateId);
+  await recordLocalPendingAttempt(first.inFlight, { state: first.prepared.state, ownerVersion: 0, now: time });
+  const operationId = first.admission.operationId;
+  const cancel = () => runArcWithStdin(["review", "local", "cancel", "-"], repo.root, JSON.stringify({ schemaVersion: 1, operationId,
+    operationRef: bindNativeReviewOperationReference({ operationId, repositoryId: first.admission.target.repositoryId,
+      workItem: archived.owner }) }));
+  const lock = join(await first.publisher.resolveCommonDir(), ...first.source.reachabilityRef.split("/")) + ".lock";
+  await writeFile(lock, "");
+  const incomplete = await cancel();
+  expect(JSON.parse(incomplete.stdout), incomplete.stdout + incomplete.stderr).toMatchObject({ state: "cancelled",
+    nextAction: "finish-cancel", payload: { outcome: "recorded", sourceRelease: "retry-cancel" } });
+  await unlink(lock);
+  const saved = await first.outcomes.read(operationId);
+  const live = await seedSingleton(repo, slug, 2, false, "feat/replacement-cancel");
+  const shared = await prepareLocal(repo, live.owner, slug, undefined, 1, candidateId);
+  expect(shared.admission.operationId).toBe(operationId);
+  await recordLocalPendingAttempt(shared.inFlight, { state: shared.prepared.state, ownerVersion: 0, now: time });
+  const resumed = await cancel();
+  expect(JSON.parse(resumed.stdout), resumed.stdout + resumed.stderr).toMatchObject({ state: "cancelled",
+    nextAction: "rerun-review", payload: { outcome: "already-ended", sourceRelease: "retained" } });
+  expect(await first.outcomes.read(operationId)).toEqual(saved);
+  expect(await shared.outcomes.read(operationId)).toBeNull();
+  await expect(access(shared.prepared.reviewRoot)).resolves.toBeUndefined();
+  expect(await repo.git(["for-each-ref", shared.source.reachabilityRef])).not.toBe("");
+}, timeout * 4);

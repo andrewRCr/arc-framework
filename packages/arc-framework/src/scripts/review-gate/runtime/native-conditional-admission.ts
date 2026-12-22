@@ -1,4 +1,5 @@
 /** Native pending admissions cite immutable approved-fix authority without rewriting the decision. */
+import { cancelledLocalOutcome } from "../../../lib/store/kinds/review/decision/local-cancellation.js";
 import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
 import { canonicalize } from "../../../lib/kernel/index.js";
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
@@ -73,11 +74,22 @@ async function observeNativeAdmission(store: Partial<ReviewOperationStateSnapsho
 }
 
 /** read all durable admissions cited by one approved-fix decision, in retry order */
-export async function readConditionalAdmissions(facts: NativeReviewFactPorts, authorizationId: string) {
+export async function readConditionalAdmissions(facts: Pick<NativeReviewFactPorts, "outcomes">, authorizationId: string) {
   const listing = await facts.outcomes.list();
   if (listing.status !== "complete") throw reviewFactListingError(listing);
   return listing.records.map(record => record.value).filter(outcome => outcome.admittedBy === authorizationId)
     .sort((a, b) => a.retryGeneration - b.retryGeneration);
+}
+
+/** tell whether the original approval has already had its cancelled replacement */
+export async function conditionalCancellationExhausted(facts: Pick<NativeReviewFactPorts, "decisions">,
+  outcomes: Awaited<ReturnType<typeof readConditionalAdmissions>>): Promise<boolean> {
+  const latest = outcomes.at(-1);
+  if (latest === undefined || !await cancelledLocalOutcome(facts.decisions, latest)) return false;
+  for (const prior of outcomes.slice(0, -1)) {
+    if (await cancelledLocalOutcome(facts.decisions, prior)) return true;
+  }
+  return false;
 }
 
 function assertNativeConsumedRetry(original: Awaited<ReturnType<typeof readConditionalAdmissions>>[number] | undefined,
@@ -101,6 +113,11 @@ export async function bindNativeConditionalAdmission(facts: NativeReviewFactPort
   const attempts = await readConditionalAdmissions(facts, input.authorizationId);
   const projected = input.lineage.kind === "delivery-member" ? undefined
     : await facts.readLaunchedPassProgress?.(bound.precondition.producerId);
+  if (await conditionalCancellationExhausted(facts, attempts)) {
+    throw new Error("The approval's one replacement was also cancelled. Take an Owner-accepted stop at this head with "
+      + "arc review stop, or move to a new head (the next fix commit or a base merge), obtain a fresh approval with "
+      + "arc review respond and launch a fresh review.");
+  }
   const authorizedPass = attempts[0]?.logicalPass ?? projected?.next ?? bound.passCount + 1;
   assertNamedAdmission({ lane: bound.decision.value.lane, repositoryId: bound.precondition.repositoryId,
     lineage: bound.decision.value.subject.lineage, nextPass: authorizedPass }, input, next);
