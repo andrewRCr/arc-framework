@@ -27,13 +27,12 @@
 - _Captured during:_ `schema-introspection-layer` draft close, 2026-10-07.
 
 ### `[ ]` **Leave the projection's machine-local files alone when the package projects `.arc/system/`**
-- _Shapes:_ `` the package as a second projection source with read-only copies (`storage-contract`'s D13, More than one ``
+
+- _Shapes:_ `` the package as a second projection source with read-only copies (`storage-contract`'s D13, More than one source), and the path list the projection's exclude writer accepts `.arc/system/` paths into. ``
 - _Created:_ `2026-10-11`
 - _Id:_ `798ebf82`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: framework-core-from-package`), housekeep drain (2026-10-11).
-
-  source), and the path list the projection's exclude writer accepts `.arc/system/` paths into.
 
 - _Observation:_ three per-worktree machine-local things sit under `.arc/system/.internal/`, inside the tree a package
   source would project: the projection's aside folder, `.arc/system/.internal/projection/`, which holds aside copies,
@@ -53,14 +52,13 @@
 - _Captured during:_ `storage-projection` draft close, 2026-10-10.
 
 ### `[ ]` **Give Configurable files a merge baseline no single checkout holds**
-- _Shapes:_ `§ Approach, "Each Configurable file splits so the project's part is its own tracked overlay over the`
+
+- _Shapes:_ `§ Approach, "Each Configurable file splits so the project's part is its own tracked overlay over the package default".`
 - _Created:_ `2026-10-23`
 - _Id:_ `1e353b5d`
 
 - _Routed from:_ `adopter-install-authority` draft-design, the `arc update` audit against scaffold-tool practice,
   2026-10-23.
-
-  package default".
 
 - _Observation:_ `arc update` three-way merges each Configurable file against its baseline in
   `.arc/system/.internal/pristine.json`, which is gitignored, and `arc join` does not rebuild it. In any checkout
@@ -74,13 +72,12 @@
   update.
 
 ### `[ ]` **Build what a read-only projection source adds, against the installed package as that source**
-- _Shapes:_ `§ Constraints (more than one source, read-only copies), beside "Leave the projection's machine-local files`
+
+- _Shapes:_ `` § Constraints (more than one source, read-only copies), beside "Leave the projection's machine-local files alone when the package projects `.arc/system/`". ``
 - _Created:_ `2026-11-10`
 - _Id:_ `fe390d39`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-10).
-
-  alone when the package projects `.arc/system/`".
 
 - _Observation:_ `projection-worktrees` builds only the projection's source seam (Owner, 2026-11-06, at its task
   generation): the engine reads records through `Pick<Store, "read" | "list" | "version" | "changes">`, refresh and
