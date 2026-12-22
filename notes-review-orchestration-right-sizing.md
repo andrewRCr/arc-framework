@@ -2785,6 +2785,24 @@ and no stored field beyond D1.16's table, since a launch and an accepted stop bo
 - **Covered as written:** D1, O3, S2, I2, I4, I5, Q1 (6.3.c's last bullet with the errata convention, cut by A7 the
   same day), Minor 1–3, and the other four proposed-answer rows. Each Phase 6 builder gets the re-check report.
 
+#### `main` merged before Phase 6's build (2026-12-22)
+
+`main` at `549e998efe` is merged before Task 6.1, so the Phase 6 build reads #1571's archive order (A7) and
+`local-review-default`'s #1577. Twenty-three files conflicted (38 regions), mostly where #1577 meets Phase 5's asks and
+fix reads; the places the two units meet keep the 12-21 rule (§ Phase 5's entry re-check): an Errand's pending or
+unanswered look at the head stays open on an empty source list, old attempts on an empty list are accepted, and
+`resolveLocalPolicyTarget`'s refusal takes main's typed code with this unit's text.
+
+- **One design question (the Owner, 2026-12-22, 11:38 am CT: "agreed as recommended, yes").** Main's case "prepares a
+  local target when a failed lookup never binds a repository" removes `origin`, and preparation reaches a local target;
+  this unit's fresh admission reads the remote-tracking base tip and refuses without it (D1.4,
+  `readLocalReviewBaseTip`). D1.4 stands: a repository with no remote cannot start a fresh local review, and its refusal
+  names the remote configuration and the fetch. Main's case keeps its assertion with `origin` pointed at a URL that names
+  no host repository, so the lookup still binds none while the tracking ref stays. Set aside: the local base branch where
+  no remote exists, which amends D1.4 for a repository that cannot publish a pull request anyway.
+- **Main's tests set up on a removed route.** #1577's review-off and empty-source tests that set up a Candidate on a
+  singleton's or an Errand's path are ported to the head-bound route, each keeping what it asserts.
+
 #### A2 — the landing asks show no disclosure line (2026-12-18)
 
 - **The decision.** The Owner, to project-manager.ARC at 2:27 pm CT: "yes, agreed on both errands and the RORS change";
