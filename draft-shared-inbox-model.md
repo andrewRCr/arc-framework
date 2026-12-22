@@ -326,15 +326,15 @@ Every settled decision is walked through this before the draft is ready, since o
 
 **First walk, 2026-12-22.** Four steps hold and four parts break:
 
-| Step                             | Result                                                                                      |
-| -------------------------------- | ------------------------------------------------------------------------------------------- |
-| Two captures of one defect       | Breaks. Nothing at triage looks for a duplicate, and nobody sees another's personal inbox   |
+| Step                             | Result                                                                                       |
+| -------------------------------- | -------------------------------------------------------------------------------------------- |
+| Two captures of one defect       | Breaks. Nothing at triage looks for a duplicate, and nobody sees another's personal inbox    |
 | Ana's entry joins Ben's unit     | Holds. It waits in Ben's inbound list, shown at his next planning session, for him to accept |
-| Ana declines one                 | Breaks. `removeInboxEntry` keeps no reason, so nobody can learn why it went                 |
-| Ben and Chao pick the same entry | Holds. The first start claims it, and the other's next offer skips it                       |
-| Chao goes on leave               | Holds for the started Errand. Breaks for captures Chao never triaged                        |
-| 40 entries with no reader        | Breaks. Whoever runs housekeeping most does everyone's reviews and decides on their entries |
-| An external tracker              | Holds, if every rule names the project inbox by its role: work worth doing, not yet started |
+| Ana declines one                 | Breaks. `removeInboxEntry` keeps no reason, so nobody can learn why it went                  |
+| Ben and Chao pick the same entry | Holds. The first start claims it, and the other's next offer skips it                        |
+| Chao goes on leave               | Holds for the started Errand. Breaks for captures Chao never triaged                         |
+| 40 entries with no reader        | Breaks. Whoever runs housekeeping most does everyone's reviews and decides on their entries  |
+| An external tracker              | Holds, if every rule names the project inbox by its role: work worth doing, not yet started  |
 
 Proposed answers:
 
