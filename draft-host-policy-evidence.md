@@ -68,13 +68,13 @@ threads changes it. The read names the head it is for; for any other head ARC re
 query `createGhHostReviewPort` already makes, and it needs no administrator access. A pull request held as a draft
 reports it the same way as any other.
 
-| State                            | What ARC does                                                                              |
-| -------------------------------- | ------------------------------------------------------------------------------------------ |
-| `CLEAN`, `UNSTABLE`, `HAS_HOOKS` | proceeds: every rule is met                                                                |
-| `BLOCKED`                        | explains, then waits or stops, as below                                                    |
-| `BEHIND`                         | reconciles: the host requires a current base                                               |
-| `DIRTY`                          | stops for the conflict; where local Git merges cleanly, waits as for `UNKNOWN`, then stops |
-| `UNKNOWN`                        | waits within the existing bound, then stops with a retry                                   |
+| State                            | What ARC does                                                                                                      |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `CLEAN`, `UNSTABLE`, `HAS_HOOKS` | proceeds: every rule is met                                                                                        |
+| `BLOCKED`                        | explains, then waits or stops, as below                                                                            |
+| `BEHIND`                         | reconciles: the host requires a current base; where Git shows the head already contains it, waits as for `UNKNOWN` |
+| `DIRTY`                          | stops for the conflict; where local Git merges cleanly, waits as for `UNKNOWN`, then stops                         |
+| `UNKNOWN`                        | waits within the existing bound, then stops with a retry                                                           |
 
 **`BLOCKED` is explained before it stops anything.** ARC names what it finds: a required check that failed, is running
 or has not reported; a review the host waits for; a thread that must be resolved. It waits for a check as it does today.
