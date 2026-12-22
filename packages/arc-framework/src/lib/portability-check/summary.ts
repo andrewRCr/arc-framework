@@ -114,7 +114,7 @@ const tempStem = /(?:^|[\\/])(arc-[\w.-]+-)[a-z\d]+(?=[\\/]|$)/iu;
 
 function maskMessage(message: string): string {
   // paths take precedence over digit runs so a masked path keeps its stem as written
-  return firstLine(message).replace(messageParts, (_part, quote: string | undefined,
+  return message.replaceAll("\r\n", "\n").replace(messageParts, (_part, quote: string | undefined,
     quotedPath: string | undefined, barePath: string | undefined) => {
     const path = quotedPath ?? barePath;
     if (path === undefined) return "<n>";
@@ -141,7 +141,7 @@ function formatLaterErrors(cases: PortabilityResult["timeLimits"]): string[] {
     }
   }
   return [...groups].flatMap(([message, { count, tasks }]) => [
-    `- ${count} ${count === 1 ? "error" : "errors"}`, "", `      ${message || "(empty message)"}`, "",
+    `- ${count} ${count === 1 ? "error" : "errors"}`, "", ...(message || "(empty message)").split("\n").map(line => `      ${line}`), "",
     ...[...tasks].map(([task, occurrences]) =>
       `  - ${taskLabel(task)}${occurrences === 1 ? "" : ` — ${occurrences} errors`}`),
   ]);

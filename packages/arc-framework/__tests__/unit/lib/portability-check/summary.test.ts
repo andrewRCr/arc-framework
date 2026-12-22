@@ -187,7 +187,7 @@ describe("portability summary", () => {
     ].join("\n"));
   });
 
-  it("groups every later error by its first line with paths and numbers masked", () => {
+  it("groups every later error by its whole message with paths and numbers masked", () => {
     const output = summary({
       windows: [fileTask(), testTask("copy", "reuses a prepared copy", [limit,
         error(String.raw`EPERM: operation not permitted, rmdir 'C:\Users\RUNNER~1\AppData\Local\Temp\arc-prepared-copy-Ab12Cd\repo'`),
@@ -203,14 +203,15 @@ describe("portability summary", () => {
     });
     const later = output.split("## Errors recorded after a time limit\n\n")[1];
     expect(later).toBe([
-      "- 3 errors", "", "      EPERM: operation not permitted, rmdir '<path:arc-prepared-copy->'", "",
+      "- 2 errors", "", "      EPERM: operation not permitted, rmdir '<path:arc-prepared-copy->'", "",
       `  - windows · ${file} · test "reuses a prepared copy" (shard 1, attempt 1, task copy) — 2 errors`,
-      `  - macos · ${file} · test "closes a worktree" (shard 1, attempt 1, task worktree)`,
       "- 2 errors", "", "      ENOENT: could not open <path:arc-test-> (attempt <n>)", "",
       `  - windows · ${file} · test "reuses a prepared copy" (shard 1, attempt 1, task copy)`,
       `  - macos · ${file} · test "closes a worktree" (shard 1, attempt 1, task worktree)`,
       "- 2 errors", "", "      ENOENT: could not rename '<path>' -> <path> (attempt <n>)", "",
       `  - windows · ${file} · test "reuses a prepared copy" (shard 1, attempt 1, task copy)`,
+      `  - macos · ${file} · test "closes a worktree" (shard 1, attempt 1, task worktree)`,
+      "- 1 error", "", "      EPERM: operation not permitted, rmdir '<path:arc-prepared-copy->'", "      Cleanup was retried", "",
       `  - macos · ${file} · test "closes a worktree" (shard 1, attempt 1, task worktree)`,
     ].join("\n"));
   });
