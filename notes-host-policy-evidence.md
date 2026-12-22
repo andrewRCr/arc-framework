@@ -100,7 +100,7 @@ tested.
 On right-sizing's branch, `createGhRequiredChecksPort` with a published head sets `emptyRollupRequiresReport`. With
 nothing required and no Actions run of the pull request's own, `observeRequiredChecks` returns `pending`,
 `checkpointIntegration` refuses anything but `green`, and both merge commands return `awaiting-checks`. A retry reads
-the same. Traced in source, not run. Reported to that unit's session.
+the same. Traced in source, not run. That unit takes the case (its amendment A9, Task 2.R).
 
 ## A required review at the ask
 
