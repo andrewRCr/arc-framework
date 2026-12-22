@@ -4475,6 +4475,30 @@
 - _Captured during:_ `local-review-default`'s second code review pass (#1577), deferred by the Owner, 2026-12-22,
   7:50 am CT
 
+### `[ ]` **Give end-to-end and macOS test runs a temporary folder that is always cleaned up**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `415009b5`
+
+- _Observation:_ Tests leave `arc-prepared-copy-*` and `arc-e2e-*` folders in the temporary root, and nothing removes
+  them later. Three check runners held 60 prepared copies (about 2.3 GB) and 196 `arc-e2e-*` folders, some four days
+  old. One small runner stops taking checks when its disk runs low, which has already held up gates. Only the integration
+  projects on Linux are covered: `__tests__/helpers/integration-temp-root.ts` gives each run its own folder, removes it
+  at teardown, and sweeps run folders older than 24 hours that interrupted runs left. The `e2e` project in
+  `vitest.config.ts` sets no such folder, and `selectIntegrationTempRoot` returns nothing off Linux, so those runs write
+  straight into the system temporary root and rely on each test's own `afterEach` or `afterAll`. Suspected trigger, not
+  reproduced: runs that are cancelled, killed or timed out before those hooks. Trigger class: seen, normal use. Loss:
+  disk space until someone clears it.
+- _Approach:_ Extend the per-run folder and its stale sweep to the `e2e` project and to macOS, keeping end-to-end runs on
+  the system temporary root rather than `/dev/shm`. First check whether a run that finishes normally leaves anything,
+  since that would be a separate defect in the test. Watch three things: `arc-e2e-hook-tools` in the same root is a
+  shared cache (`__tests__/helpers/hook-manager-tools.ts`) that must stay outside the per-run folder, or every run
+  reinstalls pre-commit; the extra path level counts against path limits on Windows and socket paths on macOS; and
+  Windows takes its temporary root from `TEMP` and `TMP`, not `TMPDIR`. Related but separate: `566506bc`, the same kind
+  of leak in a routed check's source copy, in shipped code. `test-suite-contention-hardening` and
+  `ci-cross-platform-hardening` both change `vitest.config.ts`, so this waits for them.
+- _Captured during:_ a disk count across the check runners
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
