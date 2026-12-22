@@ -18,8 +18,9 @@
 - **Boundary:** stays one design unit for now. Capture, triage, choosing and the queue are one model: each place's
   meaning depends on the others. Re-read once the open decisions settle (§ Boundary).
 - **Resolved:** the labels, their values and where they are stored (§ Labels); the pool's move, done on 2026-12-22;
-  taking in `inbox-publication-concurrency` (§ Several sessions can write at once).
-- **Next:** the review step (Open Decision 4) and which triage outcomes stop (Open Decision 5).
+  taking in `inbox-publication-concurrency` (§ Several sessions can write at once); an entry's two dates and its review
+  (§ Nothing sits unseen); which triage outcomes stop (§ Triage asks for decisions, not confirmations).
+- **Next:** the next-Errand filter (Open Decision 6) and stalled Errands (Open Decision 7).
 
 ## Problem / Motivation
 
@@ -160,7 +161,7 @@ ninth came from the pool pass: nine entries about installing, updating and confi
 someone decided about it, by moving it or by choosing to keep it. Every check for an entry that has sat too long reads
 `Reviewed`, `inbound.retriage_after_days` included.
 
-**Review by age, proposed.** Nothing in ARC runs by itself, so the review is a second step of housekeeping
+**Review by age, settled.** Nothing in ARC runs by itself, so the review is a second step of housekeeping
 (`drain-inbox.md`), after new captures are triaged:
 
 - The agent takes a limited batch of the project entries longest without a decision, about ten a run, and checks each
@@ -184,7 +185,8 @@ as well.
 
 Each move is now one small store write that a later move can reverse; the all-or-nothing confirmation dates from drains
 that ran on a branch. `drain-inbox.md` § 3 is a `workflow-interlock`, an always-stop, so changing it is an Owner
-decision this draft must record explicitly, in the terms `autonomy-levels` uses. The proposal:
+decision, recorded here: the stop over the whole plan is replaced by stops on named outcomes. The spec states them in the
+terms `autonomy-levels` uses.
 
 - **Goes ahead, then reported:** a move to the project inbox, or to a design unit already being planned or built that
   clearly owns the entry and whose scope is still open.
@@ -266,11 +268,11 @@ Principles 1 and 3).
 3. **What "project inbox in use" still needs early.** The ban is lifted and the inbox holds the pool. One design unit has
    one pull request, so anything needed before this one lands is an Errand. Candidates: removing a project entry by
    command, and the wrapped-field defect in `arc route`.
-4. **Review period and pool limit.** The periods, batch size and trigger proposed in § Nothing sits unseen, and whether
-   the pool has a cap that makes entries compete. Leaning: no cap until intake and exits have been watched under the new
-   model. Also open: whether the review covers entries waiting on unstarted design units, which outnumber the pool
-   nearly five to one.
-5. **Triage stops.** Whether the stops proposed in § Triage asks for decisions, not confirmations are the right ones.
+4. **Pool limit.** The review step is settled in § Nothing sits unseen; its periods and batch size are settings, to adjust
+   from use. Left: whether the pool has a cap that makes entries compete. Leaning: no cap until intake and exits have been
+   watched under the new model. The review does not cover entries waiting on unstarted design units: new ones are guarded
+   by the stop, and one read-only pass looks for those already there that cannot wait.
+5. **Triage stops.** Settled in § Triage asks for decisions, not confirmations.
 6. **The next-Errand filter.** Letting a session ask for the next Errand of its sort (`1ff5b3d5`): design-nuanced or
    mechanical is a different question from an entry's kind, and must not share its name. The same decision covers one
    person running several sessions at once, whose choices today live in files outside ARC.
