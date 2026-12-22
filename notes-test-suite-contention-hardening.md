@@ -279,6 +279,39 @@ goes with the slow run, and following a cut case adds about 10% to a sample. Of 
 sampled both right after a cut and elsewhere, 64 have their slowest sample there by over 25%, and a class covers the
 slowest sample.
 
+## Task 4.3's audit, 2026-12-21
+
+Full-depth audit of the half that reads no known-failures code (4.3.a without the shard records, 4.3.b), against the
+code at `7b2d5f9c23` and the known-failures change at `b8d13f1440`. Owner, 6:16 pm CT: both fixes recorded in 4.3's
+subtasks, the context below carried here, every passing sample kept.
+
+Fixed in the task list: the script matches report artifacts with a name check of its own for all three platforms,
+since widening `reportArtifact` would hand Linux archives to `portability-check`'s `readShardRecords` and its
+missing-archive check; and the test lists gain the report paths of each runner, a row without `location`, a failed row
+whose `meta` holds no limit, the timing report, a file that did not load, attempts and expiry.
+
+Context for the build:
+
+- After 4.2 the shard action uploads `full-portability-record.json` beside `full-portability-report.json` in one
+  artifact, so the reader takes the report by file name, as `reportArtifact`'s `fileName` already does.
+
+- A run's artifacts endpoint lists every attempt's archives (ci.yml run `50142161681` lists both `-1` and `-2`), so
+  attempt 1 is chosen by the name's last segment. Reports are kept 90 days.
+
+- The known-failures change rewrites `src/scripts/portability-verdict.ts` but leaves `reports.ts` alone. The new code
+  carries its own `gh` port, modeled on `PortabilityPort`, and reuses only `reports.ts`: exporting its path function
+  there rather than copying it. The modules go under `src/lib/time-limit-derivation/`; the script and its npm script
+  wait for 4.2, since both changes edit `package.json`.
+
+- About 170 full names a platform repeat within one file. § 6 "Grouping" already puts their rows in one case, whose
+  class covers the slowest.
+
+Samples after a cut case: every passing sample stays, with no amendment. Cut bodies stay on the nightlies the limits
+must survive, the effect measured above (§ Measurement-task audits) adds about 10% against a spread whose median is
+1.55×, and an extra sample only makes a class more generous. Whether a case cut right after another cut case may be
+flagged as a suspected hang is 4.3.c's question, after 4.2: 108 to 142 Windows cut cases a night follow another cut in
+their file.
+
 ## Task-list review, loop 1
 
 - **Pass 1 of 2** (2026-12-17; `Class` `Heavy`): one fresh headless Codex pass (gpt-6.3-astra, xhigh) through the
