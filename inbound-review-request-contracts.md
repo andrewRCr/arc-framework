@@ -317,13 +317,12 @@
 - _Captured during:_ the `register-review-request-schemas` errand, 2026-09-18.
 
 ### `[ ]` **Settle the review family's `--schema` flags against `arc schema get`**
-- _Shapes:_ `` its D4.2 per-verb `--schema`, and its inbound-buffer entries "Narrow public review schema discovery to the ``
+
+- _Shapes:_ `` its D4.2 per-verb `--schema`, and its inbound-buffer entries "Narrow public review schema discovery to the requested command" and "Make review request shapes discoverable and their projections derivable". ``
 - _Created:_ `2026-10-09`
 - _Id:_ `a1581638`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-09).
-
-  requested command" and "Make review request shapes discoverable and their projections derivable".
 
 - _Observation:_ `schema-introspection-layer` ships `arc schema get <id>` over `createProductionSchemaRegistry()`,
   returning one self-contained document (`$defs` only, `$id` `urn:arc:schema:<id>`) projected on the input side for
@@ -491,13 +490,12 @@
   2026-10-30, with the chunked-review verb gaps).
 
 ### `[ ]` **Make status agree with the typed continuation after a Candidate advance**
-- _Shapes:_ `the entry "Make review-verb judgment inputs durable and status inputs derivable": a status read without the`
+
+- _Shapes:_ `the entry "Make review-verb judgment inputs durable and status inputs derivable": a status read without the resume token.`
 - _Created:_ `2026-10-24`
 - _Id:_ `96b25924`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-24).
-
-  resume token.
 
 - _Observation:_ after `storage-ref-backend`'s fix round pushed, `arc status --json` projected `run-self-review` with a
   null policy, while the retained pre-publication resume returned `ready / local-prepare` for the fix check. Status
@@ -511,13 +509,12 @@
 - _Captured during:_ triage of `storage-ref-backend`'s process lessons, 2026-10-24.
 
 ### `[ ]` **Retire an acknowledged hosted review request before changing providers**
-- _Shapes:_ `the entry "Make a hosted review request idempotent for its exact target": what identity closes a`
+
+- _Shapes:_ `the entry "Make a hosted review request idempotent for its exact target": what identity closes a request, how stale outstanding requests end, and when an intentional replacement is admitted.`
 - _Created:_ `2026-10-28`
 - _Id:_ `b944111a`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-28).
-
-  request, how stale outstanding requests end, and when an intentional replacement is admitted.
 
 - _Observation:_ PR #1124 requested hosted Codex review of `adb72aad09c28ce83f2a94548ec2e22f3ffaf64b` at
   2026-10-24T20:19:12Z. Codex acknowledged it and kept its exact-head summary at Running for more than 25 minutes,
@@ -559,13 +556,12 @@
   if the review cohort did not already specify it.
 
 ### `[ ]` **Align known change-set routing between pre-publication and local review**
-- _Shapes:_ `` D4.4 — the CLI derives `changeSetState`, `assurance` and `activity` instead of taking them from the ``
+
+- _Shapes:_ `` D4.4 — the CLI derives `changeSetState`, `assurance` and `activity` instead of taking them from the caller; this is a concrete case of the two public paths composing `changeSetState` differently. ``
 - _Created:_ `2026-10-28`
 - _Id:_ `a535bba4`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-28).
-
-  caller; this is a concrete case of the two public paths composing `changeSetState` differently.
 
 - _Observation:_ A completed, attested local review cannot resume its pre-publication findings response when the
   caller supplied the five documented routing facts without `changeSetState`. Local prepare adds `known`, while
@@ -596,13 +592,12 @@
   Errand, outside this work unit. The public input correction restored the authorized fix route.
 
 ### `[ ]` **Keep the coordinated hosted-request retirement slice ready for a deliberate pull-forward**
-- _Shapes:_ `"Retire an acknowledged hosted review request before changing providers" — the bounded pull-forward slice;`
+
+- _Shapes:_ `` "Retire an acknowledged hosted review request before changing providers" — the bounded pull-forward slice; its coordination partner `seam-delivery-review` has shipped, so the slice re-plans without it. ``
 - _Created:_ `2026-11-10`
 - _Id:_ `6538aa54`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-10).
-
-  its coordination partner `seam-delivery-review` has shipped, so the slice re-plans without it.
 
 - _Direction (Owner, 2026-10-29):_ do not start this work now. If it is deliberately pulled forward, use the bounded
   approach below, with the scope decisions recorded before implementation. Otherwise the concern and this evidence
@@ -673,13 +668,12 @@
   `process-task-loop.SDR` (`01a15422-c53b-7bf3-9b69-97c96174ec4e`). Owner deferred the proposed start.
 
 ### `[ ]` **Decide whether `arc delivery plan inventory schema` stays beside `arc schema get`**
-- _Shapes:_ `` "Settle the review family's `--schema` flags against `arc schema get`" (`delivery-rebuild-continuity`'s ``
+
+- _Shapes:_ `` "Settle the review family's `--schema` flags against `arc schema get`" (`delivery-rebuild-continuity`'s design does not take it). ``
 - _Created:_ `2026-11-10`
 - _Id:_ `7428414c`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-10).
-
-  design does not take it).
 
 - _Observation:_ `schema-introspection-layer` routes `handleDeliveryPlanInventorySchema` through its shared lookup over
   `createProductionSchemaRegistry()`: the verb keeps its envelope but takes `schema` and `version` from the registry
@@ -692,13 +686,12 @@
 - _Captured during:_ `schema-introspection-layer` draft close, 2026-10-07.
 
 ### `[ ]` **Release a hosted review pass whose request never reached the host**
-- _Shapes:_ `the buffered "Retire an acknowledged hosted review request before changing providers" and "Make a hosted`
+
+- _Shapes:_ `the buffered "Retire an acknowledged hosted review request before changing providers" and "Make a hosted review request idempotent for its exact target": what a request that never reached the host leaves held.`
 - _Created:_ `2026-11-16`
 - _Id:_ `620cde92`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-16).
-
-  review request idempotent for its exact target": what a request that never reached the host leaves held.
 
 - _Observation:_ a hosted review request whose `gh api` comment write fails with anything other than an HTTP 4xx or a
   rate limit is recorded `ambiguous-delivery` (`writeFailure` in `hosted/gh-process.ts`), which is right while the
