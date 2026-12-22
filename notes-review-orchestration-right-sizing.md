@@ -1332,7 +1332,7 @@ of Phases 2 to 7 against the merged code.
 | The throughline's fix read                              | Throughline        | 7.4.b, 7.5.a   |
 | ADR-029's item 5                                        | ADRs               | 7.5.b          |
 | A promoted full Errand's pull request                   | D2.6, D2.12        | 5.3.c, 6.2.a   |
-| A fix after publication beyond an erratum               | D2.11              | 6.3.c          |
+| A fix after publication beyond an erratum (cut by A7)   | D2.11              | 6.3.c          |
 | The minutes of a duplicate new-head check               | D2.14              | 6.5            |
 | SC5's fixture                                           | Testing            | 6.6.b          |
 | A hosted finding that repeats a local one               | D2.6               | 5.3.a          |
@@ -2769,8 +2769,9 @@ and no stored field beyond D1.16's table, since a launch and an accepted stop bo
 - **Smaller fixes, each unusual:** another branch's merged pull request found by SHA counts only when this branch's
   refs are gone (G3: 6.2.a); only `reconcile-first` routes to the reconcile, and a conflicted reapplication goes to its
   read (O4: 6.4); the `lifecycle-incomplete` remedy archives only an Integrating unit not yet archived, and malformed
-  records keep their own repair (U1: 6.3.c); a replayed reopen finishes a close or draft whose result was lost, and an
-  unknown host state still refuses (O2's second half: 6.3.a).
+  records keep their own repair (U1: 6.3.c, superseded the same day by A7, under which the remedy never archives); a
+  replayed reopen finishes a close or draft whose result was lost, and an unknown host state still refuses (O2's second
+  half: 6.3.a).
 - **Cut:** 6.2.a's private-plan bullet, a rollout premise no test can check, replaced by the absent key, `none` and
   `specs` through the settings read (U3); 6.1.c's older-head disposal, already built, kept only as a regression test
   through the new reference (I1's first part); T1, gone with A2.
@@ -2781,8 +2782,8 @@ and no stored field beyond D1.16's table, since a launch and an accepted stop bo
 - **The promotion case, fixed although contrived (the Owner, 2026-12-22),** under DEV-RULES.PROJECT § Recovery-complete
   refusals: a promotion interrupted after its role write, whose closed pull request was then reopened and merged,
   completes on its rerun (6.2.a). Gate step 1: D2.6's closed pull request and the unit's own still hold.
-- **Covered as written:** D1, O3, S2, I2, I4, I5, Q1 (6.3.c's last bullet with the errata convention), Minor 1–3, and
-  the other four proposed-answer rows. Each Phase 6 builder gets the re-check report.
+- **Covered as written:** D1, O3, S2, I2, I4, I5, Q1 (6.3.c's last bullet with the errata convention, cut by A7 the
+  same day), Minor 1–3, and the other four proposed-answer rows. Each Phase 6 builder gets the re-check report.
 
 #### A2 — the landing asks show no disclosure line (2026-12-18)
 
@@ -2876,6 +2877,46 @@ and no stored field beyond D1.16's table, since a launch and an accepted stop bo
   derivation missed it. Depth `low`, so no independent pass is offered; the corrective parent is Task 5.R2, and the
   spec's body is unchanged.
 - **Approved** by the Owner on 2026-12-22, 7:38 am CT ("yes, agreed as recommended"), with the renewal's removal below.
+
+#### A7 — the archive follows the confirmed merge (2026-12-22)
+
+- **The decision.** The Owner, 2026-12-22, 11:26 am CT, on the drafted rows: "yes, agreed". Asked for by
+  project-manager.ARC (11:16 am CT) and primary.ARC (11:20 am CT; inbound `c42399ca`) once #1571 merged at 11:12 am CT
+  (`399a47394b`): under `archive.cadence: with-integration` the archive now runs only once the merge is confirmed.
+- **The read.** Gate step 4: § Throughline item 6, D1.2's reason for the late criteria record, D1.18's "Archived is not
+  landed", D2.1's order, D2.11's fix after publication and The archive's place, and D2.12's closeout line stated the old
+  order. Depth `low`: the order is `main`'s, and the one choice reads off D2.12's rule. No independent pass, no
+  corrective parent; the open tasks' bullets carry it.
+- **The choice.** The merge's result names the archive as its continuation, `arc archive <unit> --pr-url <url>`, which
+  asks nothing once the merge is recorded. Set aside: the merge running the archive itself, which puts a store write that
+  can fail inside the merge's result and a second recovery path beside session start's `merged-needs-archival`.
+- **What goes.** The erratum-or-new-unit choice at the merge ask (the unit is not archived before its merge, so a late fix
+  refreshes the release notes and the description as any fix after publication does); the archive's refusal while a
+  criteria read is pending or unrecorded (the merge before it already refuses there, `criteria-read-unfinished`);
+  6.2.b's re-marking launch binding an archived unit; the morning's U1 smaller fix in 6.3.c; and the carried answer on a
+  fix beyond an erratum.
+- **The sweep.** Folded: 6.2.b, 6.3.b, 6.3.c, 6.4 (a merged unit not yet archived resumes in the second workflow at the
+  archive), 7.1.b, 7.3.c and 7.3.d. Unaffected, checked: 7.4 (it states what the spec says), criteria 15 and 18, the
+  Testing section's late-reread case (still true), and every finished task: Phases 1 to 5 never archive, and Task 4.4's
+  teardown keeps its rule for archived owners.
+- **Superseded text.** § Throughline item 6: "The merge of the exact head, and the archive: before the merge, adding no
+  approval of its own, under `archive.cadence: with-integration`; after it, on its own invocation, under `manual`."
+  D2.11: "Under `archive.cadence: with-integration` the unit is already archived when the checkpoint's read draws such a
+  fix, so its release notes take it under `archive-design-unit` § Post-`Shipped` errata convention; where it is more than
+  an erratum, the merge ask names it, and the Owner chooses between an erratum and a new unit linked to this one, as that
+  convention has it." and "Under `archive.cadence: with-integration`, the default, the unit is archived before the merge,
+  the checkpoint requires it, and it adds no approval of its own." D2.12: "The merge calls closeout. Under
+  `with-integration` the archive comes before the checkpoint, which requires it (`lifecycle-incomplete`), and the
+  checkpoint's remedy runs it."
+
+#### A8 — each check named by what the session did (2026-12-22)
+
+- **The decision.** The Owner, 2026-12-22, 11:26 am CT, with A7: "yes, agreed". Inbound `4cd02f36`, relayed by
+  project-manager.ARC on 2026-12-21 as the Owner's (wording only, through one amendment step before 7.1, rows to the
+  Owner first).
+- **The read.** Gate step 3: no statement requires the shipped verification text to attribute its checks accurately,
+  and the text this unit writes is inside its Goals. D2.3 gains a paragraph and criterion 30 is appended. Depth `low`.
+  Task 7.R carries the work, built with Tasks 7.1 to 7.3's text.
 
 ## From the draft
 
