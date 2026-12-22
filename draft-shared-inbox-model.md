@@ -128,17 +128,26 @@ The store cutover and later units delivered much of the July design and removed 
 - **A short list.** On request, an agent proposes five to ten candidates, each with its reason, including clusters one
   Errand could clear. The person picks, and the picks join the queue.
 
-- **One Errand, several entries.** `arc errand link` refuses a second capture today (`inbox-link-conflict`), so entries
-  folded into one Errand stay in the inbox after it lands. Linking takes further entries: closing the Errand removes them
-  all, and abandoning it returns them all.
-- **A blocked queue says so.** When no queued entry can start, `arc errand next` reports `empty`. It names each blocked
-  entry with its reason instead, and names those it passed over when a later one can start.
+### Running what was chosen
+
 - **Named lists in the queue, settled.** A queue member may carry a list name the person chooses, such as `judgment` or
   `routine`; without one the queue works as it does today. `arc errand next` takes a list name and offers the first member
   of that list that can start, skipping one already started, as `selectQueueExecutionOffer` does, or still waiting on
   something named. This serves both sorting by kind of work and running several sessions at once. A label on the entry
   would serve only the first, since two sessions can do the same kind of work. ARC records the name and never chooses a
   model. Today `QueueReferenceSchema` holds only an inbox and an ID, so each session's order lives in files outside ARC.
+- **One Errand, several entries.** `arc errand link` refuses a second capture today (`inbox-link-conflict`), so entries
+  folded into one Errand stay in the inbox after it lands. Linking takes further entries: closing the Errand removes them
+  all, and abandoning it returns them all.
+- **A blocked queue says so.** When no queued entry can start, `arc errand next` reports `empty`. It names each blocked
+  entry with its reason instead, and names those it passed over when a later one can start.
+
+### Two machines can start one entry
+
+The store's check for concurrent writes sees one machine, so two machines that start the same entry before either syncs both
+succeed. Nothing is lost, but the work is duplicated. Status therefore reports two open Errands started from one entry,
+as it reports name clashes today (`renderLifecycleClashWarnings`), and the later start yields unless the two people agree
+otherwise, as the storage contract intended.
 
 ### A stalled Errand can change hands
 
@@ -277,11 +286,6 @@ a record it also writes, as `arc rename` does. The inbox verbs never use it, so 
 - **These refusals have no override.** Forcing an old list over a newer one is the lost write itself, and rebuilding
   costs one read.
 - **A removal racing an edit keeps today's rule:** the edit survives and the entry stays, as the storage contract chose.
-
-**Two machines.** The check sees this machine's store, so two machines that start the same entry before either syncs both
-succeed. Nothing is lost, but the work is duplicated. Status therefore reports two open Errands started from one entry,
-as it reports name clashes today (`renderLifecycleClashWarnings`), and the later start yields unless the two people agree
-otherwise, as the storage contract intended.
 
 **Partial protection.** Where Errands work directly on the base branch, a started entry stays in the inbox and the claim
 is a marker in a checkout, which the store cannot observe. Each side therefore writes first, then checks the other:
