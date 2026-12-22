@@ -10,7 +10,7 @@ import { posix } from "node:path";
 import { resolveArcPath } from "../layout/index.js";
 import type { LoadSetManifest } from "../load-set/types.js";
 import type { TaskListCursor } from "../task-list/cursor.js";
-import type { RecoveryLocusFrame } from "./locus-context.js";
+import { transientWorkflow, type RecoveryLocusFrame } from "./locus-context.js";
 import type { RecoverAuditReport } from "./report.js";
 
 const DETAIL_LIMIT = 300;
@@ -25,6 +25,14 @@ const LIFECYCLE_DOCUMENTS: Readonly<Record<string, string>> = {
 
 type LoadSetEntry = LoadSetManifest["entries"][number];
 type Recover = NonNullable<RecoverAuditReport["recover"]>;
+type TransientSubject = Parameters<typeof transientWorkflow>[0];
+
+const TRANSIENT_LABELS: Readonly<Record<TransientSubject["kind"], string>> = {
+  errand: "Errand",
+  "partial-errand": "Errand",
+  groom: "Grooming set",
+  housekeep: "Housekeep sweep",
+};
 
 /** Invocation facts the page repeats back to the session. */
 export interface RecoverAuditPageOptions {
@@ -78,7 +86,7 @@ function readyPage(report: RecoverAuditReport, seedPath: string | undefined): Pa
     ...missingWorkflowLines(frame, entries),
     ...addedDirtyPathLines(report),
     ...guidanceNotes(recover),
-    ...frameLines(frame),
+    ...frameLines(frame, recover),
     "Recovered ARC context governs procedure and state; the compacted summary covers only the work in progress."
       + " Context loaded on demand before compaction (methods, design files, nested workflows) is not restored: load"
       + " it at its usual trigger. Recovery runs nothing else (no session-init, sync, pull, commit or push); keep any"
@@ -142,11 +150,31 @@ function resumeTarget(frame: RecoveryLocusFrame): string {
     + (frame.parentCheckoutPath === null ? "" : `, before its parent design unit at ${frame.parentCheckoutPath}`);
 }
 
-function frameLines(frame: RecoveryLocusFrame): string[] {
-  if (frame.kind === "none") {
+// no record says which session opened a transient, so the page lists every one and the summary picks its own
+function noWorkLines(enteringCheckoutPath: string, recover: Recover): string[] {
+  const roster = recover.derivedLocusState.ok ? recover.derivedLocusState.value.roster ?? [] : [];
+  const elsewhere = roster.flatMap((row) =>
+    row.kind === "transient" && row.subject.kind !== "work-unit" && row.checkout.path !== enteringCheckoutPath
+      ? [`- ${TRANSIENT_LABELS[row.subject.kind]} ${row.subject.key}, at ${row.checkout.path}:`
+        + ` ${transientWorkflow(row.subject).path}`] : []);
+  if (elsewhere.length === 0) {
     return ["If the compacted summary claims open Errand or other transient work, stop for direction: durable state"
       + " and the summary disagree."];
   }
+  return [
+    "Open in other checkouts, by this session or another:",
+    ...elsewhere,
+    "If the compacted summary names one of these as this session's work, they agree: after the reads above, load the"
+      + " workflow on its line and continue in its checkout. If it has review findings to answer, also load"
+      + ` ${procedurePath("methods", "code-review.md")}, only the section "Findings round", and`
+      + ` ${procedurePath("methods", "review-triage.md")}. Leave the others alone.`,
+    "If the summary claims open Errand or other transient work not listed here, stop for direction: durable state and"
+      + " the summary disagree.",
+  ];
+}
+
+function frameLines(frame: RecoveryLocusFrame, recover: Recover): string[] {
+  if (frame.kind === "none") return noWorkLines(frame.checkoutPath, recover);
   if (frame.subject.kind !== "work-unit") {
     return [`When ${frame.workflow} leaves or closes, derive the fresh frame with arc status --recover --json and continue`
       + " from it, never by auditing this seed again."];

@@ -53,6 +53,25 @@ function withRoster(value: RecoverAuditReport, size: number): RecoverAuditReport
   };
 }
 
+type Roster = NonNullable<Extract<Recover["derivedLocusState"], { ok: true }>["value"]["roster"]>;
+type Subject = NonNullable<Roster[number]["subject"]>;
+
+function freeWithTransients(entering: string, transients: ReadonlyArray<[Subject, string]>): RecoverAuditReport {
+  const value = report("ready");
+  const recover = recoverOf(value);
+  if (!recover.derivedLocusState.ok) throw new Error("fixture carries no derived locus state");
+  const state = recover.derivedLocusState.value;
+  const rows = state.roster ?? [];
+  const first = rows[0];
+  if (first === undefined) throw new Error("fixture roster is empty");
+  const roster: Roster = [...rows, ...transients.map(([subject, path]) =>
+    ({ ...first, kind: "transient" as const, subject, context: null, checkout: { ...first.checkout, path } }))];
+  return { ...value, recover: { ...recover,
+    derivedLocusState: { ok: true, value: { ...state, roster } },
+    recoveryFrame: { ok: true, value: { kind: "none", subject: null, checkoutPath: entering, parentCheckoutPath: null,
+      workflow: null, sessionType: null } } } };
+}
+
 function lines(page: string): string[] {
   return page.trimEnd().split("\n");
 }
@@ -219,6 +238,40 @@ describe("recovery-audit page", () => {
     expect(page).toContain("… (whole in --json)");
     expect(page).toContain("Locus: Entering checkout /w is unresolved (missing-identity: no claim).");
     expect(page).toContain("Retry: arc recover audit\n");
+  });
+
+  it("names the transient work open in other checkouts, and stops only for work it does not list", () => {
+    const claimId = "c".repeat(32);
+    const page = lines(renderRecoverAuditPage(freeWithTransients("/redacted/primary", [
+      [{ kind: "errand", key: "fix-it", claimId }, "/redacted/fix-it"],
+      [{ kind: "groom", key: "sort-it", claimId }, "/redacted/sort-it"],
+      [{ kind: "housekeep", key: "sweep", claimId }, "/redacted/sweep"],
+      [{ kind: "errand", key: "entering", claimId }, "/redacted/primary"],
+    ])));
+    const start = page.indexOf("Open in other checkouts, by this session or another:");
+    expect(page.slice(start, -1)).toEqual([
+      "Open in other checkouts, by this session or another:",
+      "- Errand fix-it, at /redacted/fix-it: .arc/system/workflows/arc/supplemental/run-errand.md",
+      "- Grooming set sort-it, at /redacted/sort-it: .arc/system/workflows/arc/draft-design.md",
+      "- Housekeep sweep sweep, at /redacted/sweep: .arc/system/workflows/arc/supplemental/drain-inbox.md",
+      "If the compacted summary names one of these as this session's work, they agree: after the reads above, load the"
+        + " workflow on its line and continue in its checkout. If it has review findings to answer, also load"
+        + " .arc/system/methods/code-review.md, only the section \"Findings round\", and"
+        + " .arc/system/methods/review-triage.md. Leave the others alone.",
+      "If the summary claims open Errand or other transient work not listed here, stop for direction: durable state and"
+        + " the summary disagree.",
+    ]);
+  });
+
+  it("stops for any transient work the summary claims when no other checkout has some open", () => {
+    const page = renderRecoverAuditPage(freeWithTransients("/redacted/primary", []));
+    expect(page).not.toContain("Open in other checkouts");
+    expect(page).toContain("If the compacted summary claims open Errand or other transient work, stop for direction");
+  });
+
+  it("names a findings section the review method has", () => {
+    const method = join(import.meta.dirname, "..", "..", "..", "arc", "system", "methods", "code-review.md");
+    expect(readFileSync(method, "utf8")).toMatch(/^### Findings round$/mu);
   });
 
   it("lists every registered checkout only when asked", () => {
