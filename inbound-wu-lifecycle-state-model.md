@@ -532,13 +532,12 @@
 - _Captured during:_ Errand `current-workflow-lifecycle-name`, 2026-10-02.
 
 ### `[ ]` **Project verification as its own stage, not task work**
-- _Shapes:_ `the quick-scan lifecycle-stage signal entry (one stable per-WU stage value spanning the authored range and`
+
+- _Shapes:_ `` the quick-scan lifecycle-stage signal entry (one stable per-WU stage value spanning the authored range and the derived tail) and the verification-passed `Candidate` projection entry. ``
 - _Created:_ `2026-10-15`
 - _Id:_ `5d656a1b`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: wu-lifecycle-state-model`), housekeep drain (2026-10-15).
-
-  the derived tail) and the verification-passed `Candidate` projection entry.
 
 - _Observation:_ Verification is not implementation, but it runs as every task list's final task by convention, so
   the derived frame projects a WU in verification as `workflow: process-task-loop` / `workUnitStage: task-work` until
@@ -553,13 +552,12 @@
 - _Captured during:_ read-only exploration session on cross-harness agent messaging, 2026-10-14.
 
 ### `[ ]` **Keep spec approval, implementation start, and landing as named lifecycle boundaries**
-- _Shapes:_ `the core reform ("Unbundle planning-completion from activation") and the quick-scan lifecycle-stage signal`
+
+- _Shapes:_ `the core reform ("Unbundle planning-completion from activation") and the quick-scan lifecycle-stage signal entry.`
 - _Created:_ `2026-10-15`
 - _Id:_ `15606ba5`
 
 - _Routed from:_ the `work-item-relations` mint Errand (2026-10-15).
-
-  entry.
 
 - _Observation:_ `work-item-relations` binds its dependency gates to three boundaries a work unit crosses today: spec
   approval (`design`), the start of implementation and of a named task (`start`, `task`), and landing (`land`). Each
@@ -589,12 +587,12 @@
 - _Captured during:_ primary-session discussion of peer-coordination routing, 2026-10-17.
 
 ### `[ ]` **Show a started work unit's derived position in the project view's In Flight rows and horizon advisory**
-- _Shapes:_ `Existing quick-scan lifecycle-stage signal / any roster view, exposed stage distinctions, and`
+
+- _Shapes:_ `Existing quick-scan lifecycle-stage signal / any roster view, exposed stage distinctions, and verification-stage projection; project rows/facts/horizon as consumers of that one stage contract.`
 - _Created:_ `2026-10-19`
 - _Id:_ `4865763c`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-19).
-  verification-stage projection; project rows/facts/horizon as consumers of that one stage contract.
 
 - _Observation:_ In Flight rows show the meta's State, which misleads for started work: `storage-projection` shows
   Planning though its plan is finalized and waits on `seam-locus` and `storage-ref-backend`, and `seam-locus` shows
