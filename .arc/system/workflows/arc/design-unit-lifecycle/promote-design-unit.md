@@ -28,8 +28,9 @@ the [`classify-design-unit`][classify-design-unit] method (its single DRY home),
 declaration.
 
 > [!NOTE]
-> **arc-in-git only.** This workflow operates on the backlog pipeline, which exists only under `pm.mode: arc-in-git`.
-> Under `none` or `external` there is no provisional/planned ladder to promote within.
+> **arc-in-git only.** This workflow belongs to the planning conventions of `pm.mode: arc-in-git`, which move future
+> work up a ladder of provisional and planned stubs. Under `none` or `external`, future work follows the project's own
+> convention or its tracker.
 
 ---
 
