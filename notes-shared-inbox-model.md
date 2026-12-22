@@ -117,8 +117,9 @@ The draft states each rule and its reason. The specification settles these cases
   be marked as moved by an older receipt. Each group of receipts can check only its own inbox. Two Errands started
   from one entry each need the receipt their own return reads. What a move does when another session deleted the same
   receipts.
-- **Waits.** How a name is told apart as a design unit, a cohort, an Errand or an entry's ID. What the reader sees when
-  the named entry is in someone else's personal inbox. Which lookup skips finished work.
+- **Waits.** How a name is told apart as a design unit, a cohort, an Errand or an entry's ID, including one since
+  renamed. What the reader sees when the named entry is in someone else's personal inbox. Which lookup skips finished
+  work.
 - **Queue conflicts.** How a request names the conflict it settles. What starting or closing an Errand does to a queue
   with an open conflict, since each takes only its own entry off. How a conflict differs from a damaged queue.
 - **Partial protection.** What triage offers on a crossing, such as moving the entry back while the Errand still runs.
