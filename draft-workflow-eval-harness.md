@@ -5,8 +5,8 @@
 - **Purpose:** Build a behavioral evaluation and regression harness for ARC's agent-executed workflows, beginning with a
   small pre-release scenario suite and growing toward CI-integrated coverage.
 
-**Readiness:** rough. The scope, the scenario list, the cost rules and the runner's direction are settled. The keep, fix
-or drop rules, the pass marks and the final choice of runner are open (§ Open).
+**Readiness:** rough. The scope, the scenario list and the cost rules are settled, and the runner is chosen. The keep,
+fix or drop rules and the pass marks are open (§ Open).
 
 ---
 
@@ -94,14 +94,25 @@ Evaluation has to fit one person's subscription, so spending is always chosen:
   its question is answered.
 - **Scripts score first,** a model judges only what a script cannot, and a cheaper model plays the person and the judge.
   The agent under test stays on the model ARC is used with.
+- **Measured size:** the three sizing trials used about 1.5 million tokens each with the simulated person and the judge,
+  from 0.9 to 2.3 million, nine tenths of it context read again. A full set of 63 trials is then about 95 million.
 - **Three repeats show only large differences.** A smaller effect is a lead, never a verdict.
 
 ## Runner
 
-**Direction:** adopt a third-party runner and write only scenarios and checks. The candidate is Coder Eval (Apache 2.0,
-beta), pinned to one version with telemetry off. It drives Claude Code and Codex, plays a simulated person, repeats and
-compares versions, records tokens and cost, caps and resumes runs, and works with a normal Claude sign-in, its
-`agent_judge` included. The fallback is a small script in the style of the earlier pilot's.
+**Choice:** adopt Coder Eval (Apache 2.0, beta) and write only scenarios and checks, pinned to one version with
+telemetry off. It drives Claude Code and Codex, plays a simulated person, repeats and compares versions, records tokens
+and cost, caps and resumes runs, and works with a normal Claude sign-in, its `agent_judge` included.
+
+Three sizing trials ran on it end to end: a design conversation with ARC, the same with a plain agent told to ask, and
+a fresh session resuming from a handoff. ARC's stored state survived setup, copying and a second session. Three gaps
+need handling in our own scripts:
+
+- a usage limit has to stop a batch, where the tool would retry;
+- a judge's tools have to be denied by name, since its allowed list did not hold it to those tools;
+- a design scenario has to end at the approval, or a plain agent goes on to build and its cost is not comparable.
+
+If the tool stops fitting, the fallback is a small script in the style of the earlier pilot's.
 
 **Considered:** `claude plugin eval` has no simulated person and no custom scoring code. Superpowers' harness is close
 in purpose, but states no license. Inspect AI documents no subscription sign-in. A runner built from scratch would
@@ -118,13 +129,12 @@ Results name ties, losses, cost and time beside wins, and the person sees them b
 
 1. **The keep, fix or drop rule for each scenario,** written before its runs, with the result that would cut the part.
 2. **Pass marks,** and what counts as a large difference at three repeats.
-3. **The runner,** decided by the sizing trials.
-4. **One part at a time, or all of ARC against none.** The first says what to change; the second is what a reader asks.
-5. **Whether evals are ARC's "type system for prose"** (`ea511283`). Leaning: that describes the later unit's
+3. **One part at a time, or all of ARC against none.** The first says what to change; the second is what a reader asks.
+4. **Whether evals are ARC's "type system for prose"** (`ea511283`). Leaning: that describes the later unit's
    rule-by-rule coverage, not this one's job.
-6. **The success signal.** Leaning: at least one part of ARC is changed or cut because of a published result, and a
+5. **The success signal.** Leaning: at least one part of ARC is changed or cut because of a published result, and a
    release's scenarios can be chosen, priced and run with one command.
-7. **Where scenarios live** in the repository, and what stays out of the published package.
-8. **An ADR disposition** for each settled decision.
+6. **Where scenarios live** in the repository, and what stays out of the published package.
+7. **An ADR disposition** for each settled decision.
 
 ---
