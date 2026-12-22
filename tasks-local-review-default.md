@@ -216,59 +216,71 @@ _Exit criterion:_ The spec's success criteria 10 and 11 hold.
 
 ### `[ ]` **6.1 Complete verification** — load and follow `verify-design-unit.md`
 
+- _Quality gates:_ Full CI passed at `0506742325` with no diagnostic input (run `50949506907`): lint, type checks,
+  unit, integration, end-to-end, store and Linux portability. The forced local merge gate at that head passed 22 of 23
+  checks. `test:store` failed on six cases in two files this work did not change, one from the UTC date in a test and
+  five from this host's long process list (captured as `ca6058c8` and `f04dbc1d`). CI's store run, which covers every
+  suite the local check selected, was approved to stand for it. At `a4ecd974ee` the forced gate (23 checks) and full CI
+  (run `50942232525`) had both passed. The Windows and macOS run of Phases 1 to 5 (`50933529788`) was red: one case was
+  this work's, a time limit raised in `0506742325` and passing on Windows in run `50954532248`; the rest also fail on `main`.
+
+- _Success criteria:_ 13 criteria: 13 met, none superseded. The criteria report, the recorded walk that criterion 3 asks
+  for and the independent pass are in `notes-local-review-default.md` § Verification. The independent pass (1 of at most
+  2) found one gap, in criterion 6, fixed in `3bf730421f` with its test; it stopped there on approval.
+
 ---
 
 ## Success Criteria
 
-- `[ ]` With the key absent, `arc config status` reports `review.standard_sources` as `[delegated-agent]`, and the
+- `[x]` With the key absent, `arc config status` reports `review.standard_sources` as `[delegated-agent]`, and the
   packaged `arc-config.yml` writes `review.standard_sources: [delegated-agent]`.
 
-- `[ ]` On an `arc init` project with an origin naming a repository and nothing else configured, a verified, attested
+- `[x]` On an `arc init` project with an origin naming a repository and nothing else configured, a verified, attested
   design unit whose author check has settled gets `ready / local-prepare` for the standard lane from
   `arc review pre-publication`.
 
-- `[ ]` `publication-spine.e2e.test.ts` passes with its source-list rewrite removed, and a walk recorded at
+- `[x]` `publication-spine.e2e.test.ts` passes with its source-list rewrite removed, and a walk recorded at
   verification, which needs evaluator runs then, takes a verified design unit on such a project through a complete local
   pass with findings, an approved fix and a fix check to `candidate-publish-ready`, recording that each evaluator run
   was a fresh context that is not the author and that no pull request existed at any step.
 
-- `[ ]` On a project with an origin and `branch.protection: full` and nothing else configured, `arc review resolve`
+- `[x]` On a project with an origin and `branch.protection: full` and nothing else configured, `arc review resolve`
   for a changed Errand returns `ready / local-prepare`, and `arc review local prepare` then admits a complete pass.
 
-- `[ ]` With `review.standard_sources: []`, `arc review local prepare` refuses a fresh admission for a design unit and
+- `[x]` With `review.standard_sources: []`, `arc review local prepare` refuses a fresh admission for a design unit and
   an Errand, fresh or with a recorded pass after material fixes, records no pass and names `review.standard_sources`; it
   replays an admitted operation whose lane attempt is recorded, refuses an operation record with no lane attempt, and
   behaves as today for a design unit holding a stored standard-review reservation.
 
-- `[ ]` With `review.standard_sources: []` and an exact pull request open at the head, review status reads `settled`
+- `[x]` With `review.standard_sources: []` and an exact pull request open at the head, review status reads `settled`
   for a `full`-protection Errand claim in each case that read `review-required` or `approval-required`, and keeps the
   owed-host-reply refusal and any refusal reached before the policy runs; a design unit with no stored reservation,
   including one that retains a local attempt, reaches `candidate-publish-ready` with no reservation and reads `settled`
   once its pull request is open, and a pending findings response keeps pre-publication's stop.
 
-- `[ ]` With `review.standard_sources: []`, an Errand's `arc review resolve` returns `no-op` with a recorded attempt
+- `[x]` With `review.standard_sources: []`, an Errand's `arc review resolve` returns `no-op` with a recorded attempt
   that passes the evidence check and with the Owner's forced source, and a findings result with no approved
   dispositions keeps today's refusal; a findings response proposing a material fix projects no successor without a
   stored reservation and projects as today with a stored hosted-first one; a design unit holding a stored hosted
   reservation recomposes with its sources in order, and its direct `arc review resolve` returns `no-op`.
 
-- `[ ]` Under the default list, `arc review pre-publication` for a private delivery member refuses before any local
+- `[x]` Under the default list, `arc review pre-publication` for a private delivery member refuses before any local
   pass is prepared, naming `review.standard_sources` and the two working settings; a hosted source ahead of
   `delegated-agent` with whole-target review reaches `candidate-publish-ready` with a plan-bound reservation in the
   envelope and the stored boundary, and `[]` with chunked review reaches it with no reservation.
 
-- `[ ]` When a bound change-request lookup returns `host-failure`, from the host or from a local `git merge-base` error,
+- `[x]` When a bound change-request lookup returns `host-failure`, from the host or from a local `git merge-base` error,
   local prepare's refusal reports the lookup's detail and carries the remedy; other blocked or ambiguous results report
   what the lookup returned without it, and a lookup that binds no repository leaves prepare on a local target.
 
-- `[ ]` `arc init`'s closing note, the config comments and both setup-workflow passages, in the package and `.arc/`
+- `[x]` `arc init`'s closing note, the config comments and both setup-workflow passages, in the package and `.arc/`
   copies, state the six points; `code-review.md` § Local operation and `run-errand`'s instruction after a base
   reconcile, in both copies, state the no-skip sentence and the reading of `settled`; `review-gate-workflows.test.ts`
   passes asserting standard review on by default and the merge lock off; and none of these texts, nor the
   refusals' remedies, names a design unit, a planned change or "until".
 
-- `[ ]` A new ADR under `.arc/reference/adr/` records the decisions D8 lists, checked by reading it.
+- `[x]` A new ADR under `.arc/reference/adr/` records the decisions D8 lists, checked by reading it.
 
-- `[ ]` All quality gates pass (tests, linting, type checking)
+- `[x]` All quality gates pass (tests, linting, type checking)
 
-- `[ ]` Ready for integration
+- `[x]` Ready for integration
