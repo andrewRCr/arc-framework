@@ -42,8 +42,8 @@ without the agent judging what it may do or the Owner being surprised.
     - **The Review-Increment Invariant's edit order.** `review-orchestration-right-sizing` edits the section first and
       `host-policy-evidence` second, and this model's successor carries both changes over; whichever lands later
       carries the earlier. From `host-policy-evidence` the successor takes a merge approval's carry across a clean base
-      merge, so § The grant's "review evidence and merge stay exact-head" gives way to deferring to the rules that own
-      those bindings.
+      merge, which changes two places in the section: the base-reconcile item that ends in "exact-head authorization",
+      and the closing paragraph. § The grant defers to the rules that own those bindings.
     - **Errand tiers.** `routine` and `judgment` add no lever. The tier is carried by the grant and set only by the
       person's word: at the approval of a queue as a list of named entries, which covers exactly those entries, or when
       an Errand opens. A `judgment` Errand has a plan to approve before it is built, and that approval is its grant; a
@@ -560,13 +560,16 @@ The model is settled in this draft and then delivered in four parts, each its ow
   (§ The grant) ships as rule text.
 - **Part 1 — the grant and the Errand level,** built once `review-orchestration-right-sizing` lands, since that work
   rewrites the Errand's review and landing path: the grant record kind and its verbs (capture its storage-register
-  row), the boundary result, the autonomy log, the Approval-Gate Invariant and the ADR dispositions, and the Errand
-  level with its tiers (§ Errands). It comes first because the asks that change nothing fall mostly on Errands: in a
+  row), with the fields later parts use (the open span's start, named exceptions, room for a named waiver); the
+  boundary result; the autonomy log; stop reports with the range and its diff command; the grant and the open span's
+  log in the recovery and session-start load sets, with the rule that a recovery stop holds under every grant; the
+  Approval-Gate Invariant and the ADR dispositions; and the Errand level with its tiers (§ Errands). It comes first because the asks that change nothing fall mostly on Errands: in a
   sample of 53 Errand asks, 18 were the commit of a finished change, 19 a review round and 16 a merge, nearly all
   answered with a short yes. An Errand's level also exercises the whole grant path on two or three stops. Its release
   of review rounds needs a policy-authorized arm in the finding mutation guard, which the open grant questions settle.
 - **Part 2 — `task` through `implementation` for design units:** the task-loop changes, a task closing at its commit,
-  bundling, temporary levels and named exceptions. `arc release commit --close` is where task and phase stops consult
+  the `task` stop's content, bundling, temporary levels, named exceptions, and parking the work a break-out holds
+  while the rest continues. `arc release commit --close` is where task and phase stops consult
   the level, so its authorization should stay source-neutral (`spec-seam-lifecycle.md` § 9.3 and § 9.5).
 - **Part 3 — `merge-ready` and above for design units:** publication under a level, `design-delegated` and
   `hands-off`.
@@ -634,16 +637,17 @@ register row).
 
 ## Inbound Dispositions
 
-| Entry      | Outcome                       | Where                                                                                                                    |
-| ---------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `ac2e0b74` | fold                          | § Layers and visibility, § Scope Boundary                                                                                |
-| `3e669547` | fold, and an Errand           | § The grant; the rule itself ships as an Errand from the project inbox                                                   |
-| `b9cdee9a` | fold                          | § Commits and pushes inside a span, § The grant                                                                          |
-| `53c860eb` | fold                          | § Kinds of stop, § What a stop hands the Owner, § The grant                                                              |
-| `43bd8e3a` | fold, and a hold on a sibling | § Success Signal, § Direction, § The grant, § What a stop hands the Owner; one line held on `comprehension-preservation` |
-| `852bd4fb` | fold, and a hold on a sibling | § The grant; the seam answer held on `rule-overrides`                                                                    |
-| `7eeb8405` | fold, in part                 | § Detecting a break-out, § The grant, § Commits and pushes inside a span; its provisional design calls stay an entry     |
-| `dab8a580` | fold, in part                 | § Staging takes the build order; its question about findings left unfixed stays an entry                                 |
+| Entry                   | Outcome                       | Where                                                                                                                                                                                                                                                                                                                                           | Part                              |
+| ----------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `ac2e0b74`              | fold                          | § Layers and visibility, § Scope Boundary                                                                                                                                                                                                                                                                                                       | 1                                 |
+| `3e669547`              | fold, and an Errand           | § The grant; the rule itself ships as an Errand, project inbox `efe54aa3`                                                                                                                                                                                                                                                                       | 1                                 |
+| `b9cdee9a`              | fold                          | § Commits and pushes inside a span; the open span's start in § The grant                                                                                                                                                                                                                                                                        | 2; the field in 1                 |
+| `53c860eb`              | fold                          | § Kinds of stop (named exceptions), § What a stop hands the Owner (the range, approval as acceptance), § The grant                                                                                                                                                                                                                              | 1; the exceptions' use in 2       |
+| `43bd8e3a`              | fold, and a hold on a sibling | § Success Signal, § Direction, § The grant, § What a stop hands the Owner; one line held on `comprehension-preservation` (`3f7b7352`)                                                                                                                                                                                                           | 1; the `task` stop's content in 2 |
+| `852bd4fb`              | fold, and a hold on a sibling | § The grant; the seam answer held on `rule-overrides` (`38ef89c2`)                                                                                                                                                                                                                                                                              | 1                                 |
+| `7eeb8405`              | fold, in part                 | § Detecting a break-out (park, don't halt), § Commits and pushes inside a span (temporary levels), § The grant (recovery, the load set). Its never-list is covered by § Kinds of stop's break-outs and § Scope Boundary, and its log and return summary by the autonomy log and the span-end report. Its provisional design calls stay an entry | 2; recovery and the load set in 1 |
+| `7eeb8405`, measurement | dismiss                       | Resolved by `DEV-RULES.ARC` § Quality gate failure: a failed timing or performance bound gets one free look, keeps every raw result and leaves the bound unchanged                                                                                                                                                                              | none                              |
+| `dab8a580`              | fold, in part                 | § Staging takes the build order; its question about findings left unfixed stays an entry                                                                                                                                                                                                                                                        | 1                                 |
 
 ## Provenance
 
