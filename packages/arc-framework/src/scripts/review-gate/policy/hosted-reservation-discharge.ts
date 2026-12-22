@@ -412,17 +412,17 @@ export async function projectHostedReservationDischarge(input: {
   }
   const delta = projectHostedDeltaCheck({ sources: reservation.sources, retrigger: reservation.obligation.retrigger,
     nextPassContext: input.nextPassContext, currentHeadSha: target.headSha, vehicle: target.vehicle });
-  // open findings, running reviews and unreadable records on any source come before every question or request below
-  const openWork = await retainedFindingsBeforeRequest();
-  if (openWork !== null) return openWork;
-  if (delta !== null) return { ...delta, completedPasses, requestAttempts: [],
+  if (delta !== null) return await retainedFindingsBeforeRequest() ?? { ...delta, completedPasses, requestAttempts: [],
     ...(input.invocation === undefined ? {} : { invocation: input.invocation }) };
   const orderedLogicalPass = Math.max(latestTerminal?.logicalPass ?? 0, retainedTerminalLogicalPass) || activeLogicalPass;
-  // a converged local review settles the plan past every earlier settled review, as it does at its own head
-  const retainedLocal = input.invocation === undefined
+  // a converged local review settles the plan past every earlier settled review, as it does at its own head, once
+  // no source has open findings, a running review or an unreadable record
+  const retainedLocal = input.invocation === undefined || input.invocation.sourceId === "delegated-agent"
     ? retainedLocalTerminalAttempt(retainedAttempts, currentAttempts) : undefined;
   const localReviewConverged = retainedLocal !== undefined
     && (await input.resolveEarlierTerminalPolicy(retainedLocal)).state === "pass-complete";
+  const openWork = localReviewConverged ? await retainedFindingsBeforeRequest() : null;
+  if (openWork !== null) return openWork;
   for (const sourceId of localReviewConverged ? [retainedLocal.sourceId] : requestSources) {
     const orderedSourceAttempts = currentAttemptHistory.filter((attempt) => (
       attempt.sourceId === sourceId && attempt.logicalPass === orderedLogicalPass
@@ -452,6 +452,8 @@ export async function projectHostedReservationDischarge(input: {
         ? input.requireEarlierApplicabilityEvidence(sourceId)
         : input.requireEarlierApplicabilityEvidence === true;
       if (earlier.status === "not-found" && !evidenceRequired) {
+        const retainedFindings = await retainedFindingsBeforeRequest();
+        if (retainedFindings !== null) return retainedFindings;
         return {
           discharged: false,
           detail: `The reserved standard-review source order beginning at \`${requestSources[0]}\` has not produced `
@@ -485,7 +487,7 @@ export async function projectHostedReservationDischarge(input: {
         const completeCorrection = projectHostedCorrectionDefault({ sources: reservation.sources,
           nextPassContext: input.nextPassContext });
         if (input.nextPassContext?.incremental === null && completeCorrection.nextSource !== undefined) {
-          return { discharged: false,
+          return await retainedFindingsBeforeRequest() ?? { discharged: false,
             detail: uncheckedMaterialFixDetail(completeCorrection.nextSource),
             ...requestContext(), ...completeCorrection, nextSource: completeCorrection.nextSource };
         }
@@ -513,6 +515,8 @@ export async function projectHostedReservationDischarge(input: {
         };
       }
       if (standardAttempts.some(({ applicability }) => applicability === "request-review")) {
+        const retainedFindings = await retainedFindingsBeforeRequest();
+        if (retainedFindings !== null) return retainedFindings;
         return {
           discharged: false,
           detail: `Hosted source \`${sourceId}\` requires a new review by Owner selection.`,
@@ -570,6 +574,8 @@ export async function projectHostedReservationDischarge(input: {
         continue;
       }
     }
+    const retainedFindings = await retainedFindingsBeforeRequest();
+    if (retainedFindings !== null) return retainedFindings;
     return {
       discharged: false,
       detail: `The reserved standard-review source order beginning at \`${requestSources[0]}\` has not produced `

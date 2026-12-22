@@ -176,7 +176,7 @@ it("keeps the plan discharged by a local review that followed a hosted one after
 }, 40_000);
 
 it("keeps the plan discharged by a checked follow-up commit after the review copy is removed", async () => {
-  const { cleanLocalPass, commit, discharge, removeReviewCopy } = await hostedFirstUnit("routine");
+  const { candidate, cleanLocalPass, commit, discharge, removeReviewCopy } = await hostedFirstUnit("routine");
   await cleanLocalPass();
   await commit("example.ts", "export const value = 2;\n");
   const { correctionScope, ...offered } = await discharge();
@@ -187,6 +187,7 @@ it("keeps the plan discharged by a checked follow-up commit after the review cop
 
   await removeReviewCopy();
   expect(await discharge()).toMatchObject({ discharged: true, nextSource: null });
+  expect(await discharge(candidate, "delegated-agent")).toMatchObject({ discharged: true, nextSource: null });
   await commit("example.ts", "export const value = 3;\n");
   expect(await discharge()).toMatchObject({ discharged: false, nextSource: "delegated-agent",
     requestCoverage: "incremental" });

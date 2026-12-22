@@ -212,34 +212,31 @@ describe("a settled local review under a hosted-first plan, after the head moves
     ["awaits its own applicability decision", { ...local, applicability: "stop", authorityState: "decision-required" },
       "decision-required"],
   ] as const)("beside a converged local review that %s", (_state, latest, ownQuestion) => {
-    const settled = { discharged: ownQuestion === null, nextSource: null, applicabilityAuthority: ownQuestion };
-    const unfinished = { discharged: false, nextSource: null, applicabilityAuthority: null };
-    it.each([
-      ["clean", {}, settled],
-      ["clean", { applicability: "request-review" }, settled],
-      ["clean", { applicability: "stop", authorityState: "decision-required" }, settled],
-      ["clean", { applicability: "stop", authorityState: "blocked" }, settled],
-      ["settled-findings", {}, settled],
-      ["settled-findings", { applicability: "request-review" }, settled],
-      ["settled-findings", { applicability: "stop", authorityState: "decision-required" }, settled],
-      ["settled-findings", { applicability: "stop", authorityState: "blocked" }, settled],
-      ["findings", { applicability: "stop", authorityState: "decision-required" }, unfinished],
-      ["pending", { applicability: "stop", authorityState: "decision-required" }, unfinished],
-      ["rate-limited", {}, settled],
-      ["terminal-failure", { applicability: "stop", authorityState: "decision-required" }, settled],
-    ] as const)("reads an earlier %s record with %j", async (outcome, applicability, expected) => {
-      const others = ["codex-pr", "delegated-agent"] as const, choices = [undefined, "delegated-agent"] as const;
+    it("comes after open work and past every other earlier record, in every plan order, chosen by name or not", async () => {
       const plans = [plan, ["delegated-agent", "codex-pr"], ["coderabbit-pr", "delegated-agent", "codex-pr"]] as const;
-      for (const sources of plans) for (const sourceId of others) for (const choice of choices) {
-        // a review chosen by name reads its own source's earlier attempts in order, so only the other source varies
-        if (choice !== undefined && sourceId === choice) continue;
-        const { discharged, nextSource, applicabilityAuthority = null } = await read([latest,
-          { ...hosted, sourceId, outcome, ...applicability }],
-        { sources, ...(choice === undefined ? {} : { invocation: { mode: "force", sourceId: choice } }) });
-        expect({ sources, sourceId, choice, discharged, nextSource, applicabilityAuthority })
-          .toEqual({ sources, sourceId, choice, ...expected });
-      }
+      for (const sources of plans) for (const sourceId of ["codex-pr", "delegated-agent"]) for (const choice of [undefined, "delegated-agent"])
+        for (const outcome of ["clean", "settled-findings", "findings", "pending", "rate-limited", "terminal-failure"] as const)
+          for (const state of [{ applicability: "retain-prior-attempt" }, { applicability: "request-review" },
+            { applicability: "stop", authorityState: "decision-required" }, { applicability: "stop", authorityState: "blocked" }] as const) {
+            const { discharged, nextSource, applicabilityAuthority = null } = await read([latest, { ...hosted, ...state, sourceId, outcome }],
+              { sources, ...(choice === undefined ? {} : { invocation: { mode: "force", sourceId: choice } }) });
+            const unfinished = outcome === "findings" || outcome === "pending";
+            expect({ sources, sourceId, choice, outcome, state, discharged, nextSource, applicabilityAuthority }).toEqual({ sources, sourceId,
+              choice, outcome, state, discharged: !unfinished && ownQuestion === null, nextSource: null,
+              applicabilityAuthority: unfinished ? null : ownQuestion });
+          }
     });
+  });
+
+  it.each([
+    ["there is no local review", [], {}],
+    ["the local review's applicability could not be read", [{ ...local, applicability: "stop", authorityState: "blocked" }], {}],
+    ["the applicability choice asked for a new local review", [{ ...local, applicability: "request-review" }], {}],
+    ["the local review's findings took a material fix", [{ ...local, outcome: "settled-findings" }], { materialFix: true }],
+    ["the local review's coverage was incomplete", [{ ...local, effectiveCoverage: "incremental" }], {}],
+  ] as const)("asks whether an earlier hosted review still applies before its findings when %s", async (_case, locals, options) => {
+    await expect(read([...locals, { ...hosted, outcome: "findings", applicability: "stop", authorityState: "decision-required" }], options))
+      .resolves.toMatchObject({ discharged: false, nextSource: null, applicabilityAuthority: "decision-required" });
   });
 
   it("holds the plan while another source's evidence can't be read", async () => {
