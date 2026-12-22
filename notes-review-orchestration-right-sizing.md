@@ -2530,6 +2530,12 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
 - **Task 5.3 is built in four parts.** Promoting an Errand whose pull request is open or awaiting its merge (5.3.c's
   pull-request bullets) shares no file with Task 5.1 and builds beside it. The rest follow 5.1 in turn: 5.3.b, 5.3.a, then
   5.3.c's review side: whose looks count after a promotion, growth after a fix is recorded, and fixes not yet made.
+- **The rest of Phase 5's builds (2026-12-21, 7:40 pm CT).** 5.3.c's growth answers and Task 5.4.a build side by side
+  on 5.3.b, 5.3.a and the promotion's review side: 5.4.a reads no growth answer, and its brief keeps it off the fix's
+  read and response files the growth build changes. 5.4.b follows the growth build in its lane, then 5.5 with 5.R and
+  5.2 in the approved order. For the growth answers the build takes the task's settled-forward rule as written: after
+  the fix is recorded, the approval and its one performed response stand, rejected or deferred growth comes out in a
+  further commit, the next read covers it, and approving the wider fix then records nothing.
 - **Task 5.1 as built (2026-12-21).** The facts Task 5.2 will show, each a typed member of the command that returns it:
     - the two launch reads, their shared head and skips, and what the walk confirmed: `review launch`'s
       `payload.launch.criteriaRead`, `codeRead`, `binding` and `payload.criteriaMarks`; a hosted read owed,
