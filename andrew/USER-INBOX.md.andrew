@@ -600,23 +600,6 @@
 - _Captured during:_ split from "Let a fresh install's first commit pass its own pre-commit link check" at the
   2026-12-02 drain.
 
-### `[ ]` **Find why `arc status --json` listed another checkout's pending record and set-aside copies not on disk**
-- _Hold:_ `true`
-- _Created:_ `2026-12-15`
-- _Id:_ `7c5cc2e0`
-- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
-  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
-
-- _Observation:_ During `cutover-notes-removal` generate-tasks, the projection in `arc status --json` listed a pending
-  record that belonged to another checkout (2026-12-01), and later `copies` entries for this unit's task list and notes
-  naming set-aside paths that did not exist on disk (2026-12-02). Both had cleared by 2026-12-03 with no action taken.
-  generate-tasks' Finalize requires those lists to be empty after the save, so a phantom entry can block or mislead it.
-
-- _Approach:_ reproduce both, then confine the projection's status to the checkout it reports on and check that each
-  copy exists before listing it.
-
-- _Captured during:_ `cutover-notes-removal` generate-tasks, 2026-12-01 to 2026-12-03.
-
 ### `[ ]` **Say whether a deferred range's opted-in per-task commits close their tasks**
 - _Hold:_ `true`
 - _Created:_ `2026-12-15`
