@@ -1,0 +1,266 @@
+findings:
+  - id: F1
+    title: "A survivor carry can overwrite a newer decision at the destination"
+    severity: critical
+    locus: "D1.1–D1.2, D1.6 and D2.8, late edits and the route request"
+    evidence: "The route form at spec-shared-inbox-model.md:234 takes only the source version. The survivor rule in .arc/system/methods/route-discovered-work.md requires inspecting the home first. In packages/arc-framework/src/lib/inbox/route-prepare.ts, prepareObservedMove checks only entry.version. carry.ts replacementProse keeps managed fields from the destination and substitutes the source prose."
+    rationale: "After someone compares a personal survivor with its project copy, a teammate can add a requirement to the project copy before the command reads it. Observing the freshly read list succeeds and replacement discards that requirement. Retrying after a destination change can do the same. Bind the reviewed destination identity and entry version to the carry across all attempts, and return changed or missing homes for reconciliation."
+    fails: "Design-audit mechanism validity and spec-review binding completeness. Goal 5's same-clone loss protection fails."
+
+  - id: F2
+    title: "A partial start can refuse a changed offer after the Errand has already opened"
+    severity: critical
+    locus: "D1.1, D1.2, D1.4–D1.5 and D1.10, partial starts"
+    evidence: "In packages/arc-framework/src/handlers/errand.ts:587–647 adoption precedes provisioning. handlers/errand-entry-storage.ts completePartialQueueDrop submits only the queue change after provisioning, and skips an empty batch. ADR-042 explicitly leaves the marker live on failure. D1.1 observes only the queue for that step."
+    rationale: "If a session changes the head between adoption and the queue write, offer-changed is required even though the old choice now occupies the primary. A named, unqueued start has no store check against an intervening edit or removal. D1.5 covers a simultaneous move but leaves the changed-offer outcome and recovery unsettled. Specify when the choice becomes final, how the origin is rechecked, and how to undo or finish an exact provision after refusal. Test both paths."
+    fails: "Design-audit efficacy and recovery-complete refusals. D1.10's single result and the no-write promise cannot both hold under the specified ordering."
+
+  - id: F3
+    title: "Partial abandon drops the only retry evidence before writing Reviewed"
+    severity: major
+    locus: "D3.1, lines 556–558, and success criterion 5"
+    evidence: "packages/arc-framework/src/lib/errand/partial-settle-runtime.ts:62–71,117–139 obtains the origin from the marker, settles the inbox before releasing occupancy and returns idempotent success when the primary proves absence. handlers/errand.ts:1558–1582 currently leaves the stored entry alone on abandon."
+    rationale: "A crash, size refusal or competing edit after releasing the marker leaves an undated entry. Repeating abandon has no binding for the update and can report success. Preserve a retryable version-bound origin through the date write, or define a recoverable pending outcome and its completion. Verify a failed date write followed by repair and retry."
+    fails: "Design-audit failure modes and DEV-RULES.PROJECT recovery-complete refusals."
+
+  - id: F4
+    title: "Both new inbox reads require a history scan that project rules prohibit"
+    severity: critical
+    locus: "D1.7–D1.8, D3.2–D3.4 and Performance, lines 705–714"
+    evidence: "The RFC makes arc inbox personal --triage and arc inbox project --review search removal trailers on every invocation, with every design unit in scope. Its cost table says this grows with every write ever made. .arc/system/rules/DEV-RULES.PROJECT.md:191–198 prohibits adding history-dependent work to inbox. ADR-049's two-size count fixture varies finished units, not all writes."
+    rationale: "Even with unchanged live lists, unrelated historical writes increase work for each housekeeping read. A single Git process still traverses that history. The reported 115 ms cannot be repeated without refs/arc/*. Separate explicit historical lookup from bounded inbox reads or supply a bounded way to answer them, and verify growth with unrelated history."
+    fails: "Design-audit efficacy and DEV-RULES.PROJECT Cost at scale. The specified mechanism directly contradicts goal 6."
+
+  - id: F5
+    title: "An offer can settle a new queue conflict without a named start"
+    severity: major
+    locus: "D1.3–D1.4 and D2.7, offer revalidation"
+    evidence: "packages/arc-framework/src/lib/store/ref/record-version.ts refRecordVersion excludes conflicts. lib/store/concurrency/entry-merge.ts chooseEntries can preserve the current bytes and add a side conflict. lib/inbox/offer.ts inspectMember skips a conflicted member. D1.4 repeats that check only if the queue version changed."
+    rationale: "A pull after an offer can add a conflict on that member while both printed versions still match. Observing the post-pull conflict set simply confirms it. Starting from the offer could now settle a conflict D1.3 reserves for a named start. Revalidate eligibility after pull and on retry, including conflict-only changes."
+    fails: "Design-audit mechanism validity and spec-review coherence of the two start paths."
+
+  - id: F6
+    title: "Project queue picks can date work the person never saw or enqueue a missing entry"
+    severity: major
+    locus: "D1.1–D1.3, D2.6 step 5, D2.7 and D3.1"
+    evidence: "packages/arc-framework/src/lib/inbox/queue.ts QueueReferenceSchema carries inbox and ID only. setErrandQueue checks the queue version. queue-storage.ts renderQueueSet falls back to a prior title or ID for missing rows. D1.3 adds settles, while D1.1 observes a fresh project list and D1.2 retries when it changes."
+    rationale: "While the person chooses from a short list, someone can rewrite or remove a candidate without changing this person's queue. The setter has no reviewed entry version to distinguish the replacement from the pick, even on its first attempt. It can grant the replacement 90 days or store a dangling new reference. Define the evidence and outcome for changed, missing and conflicted additions, separately from preserving stale members already in the queue."
+    fails: "Spec-review binding completeness and design-audit efficacy of recording a person's last decision."
+
+  - id: F7
+    title: "The held-entry refusal blocks the documented repair for an Errand return"
+    severity: major
+    locus: "D1.2 lines 148–153, D1.5, D1.8 and D2.8 survivor handling"
+    evidence: "In packages/arc-framework/src/lib/inbox/errand-return.ts returnToDestination refuses a survivor collision and prescribes routing it to the holding Errand. admission.ts mayReplaceEntry and carry.ts append a cited copy there. packages/arc-framework/__tests__/unit/lib/inbox/errand-return.test.ts:44–63 demonstrates the carry then successful abandon. D1.2 refuses moves of held entries with no exception."
+    rationale: "When another clone edits a project entry during a full start, the surviving row is held by that same open Errand. A literal implementation refuses the prescribed carry, so the abandon cannot progress. Distinguish reconciliation into the proven holder from moving the entry elsewhere, and test the complete refusal, carry and return sequence."
+    fails: "Design-audit failure behavior, spec-review coherence and recovery-complete refusals."
+
+  - id: F8
+    title: "A partially successful batch leaves no safe rule for abandoning a newly minted unit"
+    severity: major
+    locus: "D2.8 lines 536–539 together with D1.2 set semantics"
+    evidence: "The drain groups related captures into one stub in .arc/system/workflows/arc/supplemental/drain-inbox.md §2. D1.2 moves successful members even when another fails. packages/arc-framework/src/handlers/abandon-store.ts requires --yes, lib/work-unit/verbs/abandon-store.ts resolves the current subject and lib/store/kinds/lineage/check.ts refuses retirement with inbound entries."
+    rationale: "If two approved captures share a new stub and one has changed, one move can land and the other refuse. Abandon then refuses on the successful entry. Another session could also have edited or started the stub by cleanup time. Define cleanup only for the exact unchanged empty creation with appropriate authority, preserve partial successes and describe retry and reporting when cleanup cannot run."
+    fails: "Design-audit failure modes and spec-review binding completeness for group minting and recovery."
+
+  - id: F9
+    title: "Activation still skips absorbed inbox entries in the default PM mode"
+    severity: major
+    locus: "D2.1 and Shipped text that changes, lines 658–662"
+    evidence: "The RFC applies the project inbox to none, and prescribes replacing the removal command in activate-design-unit.md. .arc/system/workflows/arc/design-unit-lifecycle/activate-design-unit.md §5 explicitly skips none and external. .arc/reference/strategies/arc/strategy-planning-module.md:110–115 leaves the source listed until that step."
+    rationale: "When a planner incorporates an untargeted project entry into a spec in none mode, changing the command spelling leaves the cleanup unreachable. The entry is offered as an Errand after incorporation. Make the absorption rule and its timing explicit for none and residual entries after switching to external, including races with a start."
+    fails: "Source-grounding propagation and design-audit goal coverage across PM modes."
+
+  - id: F10
+    title: "The one-time edit leaves 14 current project entries without readable labels"
+    severity: major
+    locus: "D3.6 and success criteria 4 and 11"
+    evidence: "review-probes/grammar.mjs ran packages/arc-framework/src/lib/store/kinds/entry-list.ts and entry-fields.ts over .arc/backlog/INBOX.PROJECT.md. All 150 entries have plain Kind and Area lines, zero parse as managed values, and 135 have an In the personal inbox since date. f9abee2a has a date in prose at line 238 and b9b19a51 is a Decide with First captured at lines 3529–3533. D3.6 targets 136 moved entries."
+    rationale: "Editing only 136 leaves at least 14 rows out of their intended filters and can hide decision status. Convert labels and waits for the whole current pool, distinguish date restoration by available evidence, and check the result with the shipped reader. Original dates cannot be verified against refs/arc/* here."
+    fails: "Spec-review grounding and binding completeness. The correction changes the one-time build step."
+
+  - id: F11
+    title: "Review can repeat the same ten entries forever"
+    severity: critical
+    locus: "D3.2–D3.3, lines 568–586 and 603–605, and the overdue outcome at 830"
+    evidence: "The read always starts at the oldest eligible entries. Unanswered entries stay due. Over half the record cap it also takes the closest dates until size drops. D2.3 has no entry length limit and packages/arc-framework/src/lib/store/limits.ts sets the record limit at 1 MiB."
+    rationale: "With 40 overdue entries, deferring the oldest ten makes the next request return those ten again. Even answering every question can loop if a few large entries exceed half the cap and are kept today. Moving dates frees no bytes. Define how to reach unseen entries, when a pass ends, and what is reported when no further progress is possible. Test both cases."
+    fails: "Design-audit efficacy. Goal 4 fails even with someone repeatedly requesting the next batch."
+
+  - id: F12
+    title: "Keeping every receipt for open entries still charges inbox reads for unlimited history"
+    severity: critical
+    locus: "D3.5, Performance row 702 and criterion 9"
+    evidence: "packages/arc-framework/src/lib/inbox/receipts.ts routingReceiptMutations allocates fresh keys and readRoutingReceipts lists both groups. survivors.ts markSurvivors calls it on a nonempty inbox. lib/store/ref/read.ts listCapturedRecords reads the group objects. D3.5 retains every receipt of a still-open entry."
+    rationale: "Repeatedly start and abandon one full Errand capture over months. Each round trip adds receipts that remain after 30 days because the same entry is back in the inbox. With live entries and recent moves held fixed, arc inbox project keeps reading more history. Bound the retained evidence needed for each relevant list and origin, and vary prior moves in the cost test. Scope criterion 9 to groups actually swept and complete reads."
+    fails: "Design-audit efficacy and Cost at scale. The claimed bound for goal 6 does not follow from the deletion rule."
+
+  - id: F13
+    title: "The triage stop table leaves some dispositions without an authority rule"
+    severity: major
+    locus: "D2.8, Shipped text that changes and criterion 3"
+    evidence: "draft-shared-inbox-model.md:311–321 reserves everything outside the automatic moves. The RFC enumerates stops and moves the rest. .arc/system/methods/route-discovered-work.md separates dismiss from rejection and sends filing disagreements to the plan. It invokes classify-design-unit.md:36–38, which still gives the person the placement decision and is absent from the change list."
+    rationale: "A clear Errand filed as spec-worthy has a clear home but fails the automatic test. A resolved entry can be dismissed as done without being declined. One implementer can act under criterion 3 while another asks. State the default for unlisted outcomes, reconcile the classification method and include the old Hold group in the one-ask test."
+    fails: "Spec-review reader independence, authority coherence and source-grounding propagation."
+
+  - id: F14
+    title: "Mandatory splitting assumes every urgent entry has an independent Errand"
+    severity: major
+    locus: "D2.8, lines 532–535"
+    evidence: "draft-shared-inbox-model.md:336–343 distinguishes four separable cases and one needing its unit scheduled sooner. The counts cannot be remeasured in this clone. .arc/system/methods/classify-design-unit.md boundary test 1 requires a design unit for any yes, including a costly-to-reverse choice."
+    rationale: "An urgent data migration may itself be the design decision, with no independently safe fix. The prescribed split either puts that choice in an Errand or leaves the urgent issue waiting. Gate the split on the residual passing the Errand test and allow a scheduling or placement decision when it fails."
+    fails: "Design-audit fit and binding completeness. No reason supports making the split unconditional."
+
+  - id: F15
+    title: "Switching to external mode loses the decision about new queue members"
+    severity: major
+    locus: "D2.1 lines 363–366 and D2.6–D2.7"
+    evidence: "draft-shared-inbox-model.md:144–147 allows new personal references only and preserves existing queue members. The RFC preserves existing project entries but says all short-list picks join the queue. packages/arc-framework/src/lib/inbox/queue.ts QueueReferenceSchema and setErrandQueue accept both inboxes regardless of mode."
+    rationale: "After switching modes, a person can pick an old project entry that was never queued. The picker could add it or limit them to starting it by name. Specify the guidance for new picks and already queued references, including continued use and return on abandon."
+    fails: "Spec-review binding completeness and compatibility with the settled external-mode boundary."
+
+  - id: F16
+    title: "A latest receipt is insufficient to locate all open Errand waits"
+    severity: major
+    locus: "D1.9, D2.4 lines 435–437 and criterion 6"
+    evidence: "packages/arc-framework/src/lib/inbox/errand-adoption.ts prepareCaptureMove moves a personal capture directly to a full description. receipts.ts routingReceiptMutations writes only to touched inboxes and readRoutingReceipts reads only the reader's own and the project group. D1.9 provides work names and UIDs, no description entry IDs."
+    rationale: "If Ana starts from her personal inbox and syncs, Ben can see the shared Errand but has no receipt linking the ID to it. A project wait on the ID reads unknown instead of waiting. Specify a visibility-limited answer or a bounded way to confirm a description without reading another person's inbox. Test both readers."
+    fails: "Design-audit mechanism validity and spec-review coherence of status and privacy."
+
+  - id: F17
+    title: "Valid bulk removal reasons can exceed Git's argument limit"
+    severity: major
+    locus: "D1.6–D1.7, removals in CallerProvenanceSchema"
+    evidence: "packages/arc-framework/src/lib/store/ref/write-commits.ts commitRefTreeOid passes the whole message as one -m argument. lib/git/command-line-capacity.ts caps Windows command lines at 32,767 units. review-probes/capacity.mjs parsed 450 project rows in 48,609 bytes and modeled a 202,515-byte trailer. Passing that argument to git --version failed at spawn with E2BIG here."
+    rationale: "A cleanup using permitted 300-character reasons can fail even with a small source list. Retrying the same batch cannot work. Specify delivery via standard input, available through lib/store/ref/context.ts execInput, or a recoverable preflight bound. Verify a large removal and lookup."
+    fails: "Design-audit mechanism validity and recovery-complete refusals."
+
+  - id: F18
+    title: "An unreadable primary marker lets a decision change an in-flight entry"
+    severity: major
+    locus: "D1.5 lines 209–228 and D1.10"
+    evidence: "packages/arc-framework/src/lib/locus/marker-occupancy.ts inspectCheckoutMarker distinguishes absent from unreadable and supplies repair advice. D1.5 reports a read failure and continues. lib/inbox/partial-origin.ts removePartialOrigin binds close to the original version."
+    rationale: "If a worktree cannot read the primary marker while a partial Errand is running, a queue pick can date the origin or triage can move it. Close then retains finished work or misses its origin. This lasts throughout the read fault and ARC detects it. Specify a safe default and explicit recovery or override, or account for the distinct loss and exposure as a limit."
+    fails: "Design-audit failure modes and coherence with the in-flight protection in D1.10."
+
+  - id: F19
+    title: "Bulk moves lack a rule for overlapping source and destination entries"
+    severity: major
+    locus: "D1.2 lines 159–161, D1.6 --file and D1.10"
+    evidence: "packages/arc-framework/src/lib/inbox/mover.ts prepareEntryMove builds whole list replacements. lib/store/write.ts BatchInputSchema permits each record once. lib/inbox/errand-return.ts uses mergeWrite and overlay to compose shared lists. D1.2 judges each entry independently."
+    rationale: "A generated plan can repeat the same source ID and version with two homes, or send two list-local IDs into one destination slot. Against the original lists both requests can pass. Ordered evaluation, rejecting both and copying twice have different results. Define duplicate and collision handling after resolving list aliases, and test shared lists alongside independent successes."
+    fails: "Spec-review binding completeness and design-audit failure behavior for goal 5."
+
+  - id: F20
+    title: "A named start can discard a conflict about a different entry"
+    severity: major
+    locus: "D1.3 lines 184–187"
+    evidence: "The RFC makes IDs unique within each list. packages/arc-framework/src/lib/inbox/queue.ts duplicateMember and lib/store/concurrency/entry-merge.ts chooseEntries key queue members solely by ID. lib/inbox/errand-adoption.ts matches both inbox and ID for the drop."
+    rationale: "Two clones of one person can queue personal:abcd1234 and project:abcd1234 independently. After sync, starting the current side by name does not consume the other inbox's entry. Automatically settling the conflict drops that independent choice. Limit implicit settlement to alternatives proven to name the same qualified entry and require deliberate resolution otherwise."
+    fails: "Design-audit validity of the assumption that neither alternative remains useful and coherence with goal 5."
+
+  - id: F21
+    title: "The short list can recommend entries the offer already knows to skip"
+    severity: major
+    locus: "D2.4–D2.7, especially the selection at 476–480"
+    evidence: "D2.4 makes a Fix with no wait ready. packages/arc-framework/src/lib/inbox/listing.ts listInbox marks survivors but does not classify entry conflicts. lib/inbox/offer.ts inspectMember skips conflicts, holders and survivors independently of readiness."
+    rationale: "After an edit survives a move, its defect may still reproduce. A short list can recommend it and a person can queue it, only to have the next offer pass it over. A full list of such candidates can hide runnable work. Separate readiness from eligibility and surface reconciliation or repair before offering a pick."
+    fails: "Design-audit goal coverage and spec-review coherence of the chooser and the queue."
+
+  - id: F22
+    title: "The named field readers do not round-trip the accepted values"
+    severity: major
+    locus: "D2.2 lines 386–391 and D2.4"
+    evidence: "review-probes/grammar.mjs exercised packages/arc-framework/src/lib/store/kinds/entry-fields.ts. readShapes returned bare 55108b6a from a line containing only that backticked ID. managedFieldValue returned undefined for a Kind containing embedded backticks emitted by writeEntryFields. lib/store/concurrency/entries.ts managedFieldLine excludes internal backticks."
+    rationale: "A wait consisting of one marked ID loses its only machine-readable reference if read like Shapes. An unlisted area with inline code satisfies the one-line rule yet cannot be recovered by the specified reader. Define a literal wait representation and a round-trippable grammar or explicit syntax limits for managed values. Test lone and mixed references across a move."
+    fails: "Spec-review grounding and binding completeness. Correcting the reader choice changes parsing and status tests."
+
+  - id: F23
+    title: "A queue pick and a triage move can both succeed on the same personal capture"
+    severity: critical
+    locus: "D1.1 observation table, D1.8 and D2.1"
+    evidence: "D1.8 sets aside queued captures. .arc/system/workflows/arc/supplemental/drain-inbox.md §1 preserves their execution disposition. D1.1 observes no queue on a triage move and no personal inbox on a queue addition. packages/arc-framework/src/lib/inbox/queue.ts and queue-storage.ts can render references without a present source."
+    rationale: "One session lists an undecided personal entry. Another queues it before the first moves it to a unit. The personal bytes have not changed, so the move succeeds and the execution choice now points to nothing. The inverse order also admits a stale pick. Bind personal membership on both sides of this decision and test both orders while preserving the rule that a project pick claims nothing."
+    fails: "Design-audit efficacy. The missing dependency loses a decision within one clone under goal 5."
+
+  - id: F24
+    title: "An automatic move into another person's unit is not reversible by the sender"
+    severity: major
+    locus: "D2.8 lines 498–512 and Authority and trust lines 690–692"
+    evidence: "packages/arc-framework/src/lib/inbox/admission.ts mayRemoveEntry allows only the started unit's owner to take an entry back. lists.ts resolves personal to the caller. entry-text.ts entryForDestination drops fields outside the target grammar, including Remind and WU_Target on inbound. The RFC justifies removing the confirmation on reversibility."
+    rationale: "When Ana routes to Ben's planning unit and spots a mistake in the report, she cannot withdraw the entry. Ben cannot route directly to Ana's personal list, and reversing the move does not restore the dropped fields. Give this case a real recovery procedure, or retain a targeted stop if the sender cannot undo the transfer."
+    fails: "Assess-design-proportionality adequacy-regression and design-audit fit. The narrower stop preserves the ordinary automatic path."
+
+  - id: F25
+    title: "The current pool has no opening sentences in the specified position"
+    severity: major
+    locus: "D2.3 lines 399–402, D2.5–D2.6, D3.6 and criterion 4"
+    evidence: "review-probes/grammar.mjs found a list item in the first block after the field group in all 150 entries of .arc/backlog/INBOX.PROJECT.md. For example, 76cb27f6 starts with an Observation bullet. D2.3 excludes list items, D3.6 adds no opening and D2.6 requires presenting one."
+    rationale: "Before first review, the view has no sentence to print for these entries. New queue picks can postpone review again. Specify the absent-opening result and a usable interim summary for the chooser, or include openings in the one-time edit. Exercise the view before reviews have populated it."
+    fails: "Design-audit goal coverage and binding completeness for choosing without opening full entries."
+
+  - id: F26
+    title: "Some successful reroutes leave no evidence for the promised new-home refusal"
+    severity: major
+    locus: "D1.2 entry-gone, D1.10 row 327 and D3.5"
+    evidence: "packages/arc-framework/src/lib/inbox/receipts.ts routingReceiptMutations filters out both non-inbox endpoints. mover.ts prepareEntryMove uses it. .arc/system/methods/route-discovered-work.md allows re-triage from one backlog stub into another. route-prepare.ts missingEntryOutcome allows no receipt."
+    rationale: "If another session moves an inbound entry from stub A to B first, the losing command may find no receipt or only the older arrival at A. It cannot reliably name B from that evidence. Define a truthful unknown-home result and recovery, or supply the missing evidence. Cover an inbound-to-inbound race."
+    fails: "Spec-review coherence and recovery-complete refusals. The universal race result is stronger than the evidence."
+
+  - id: F27
+    title: "The promised code check for obsolete work at Errand start has no workflow step"
+    severity: major
+    locus: "D3.2 lines 588–589, Alternatives line 673 and Shipped text line 657"
+    evidence: "draft-shared-inbox-model.md:239–241 assigns the agent a code check at start. .arc/system/workflows/arc/supplemental/run-errand.md Launch checks classification and path overlap, opens the Errand and reads its goal. D1.4 checks versions. The scheduled workflow change covers passing versions and refusals."
+    rationale: "If another change fixes a queued defect without editing the capture, a later start passes every listed check. Specify where the agent verifies the concern against current code and how an already resolved pick is settled with its reason and queue outcome, including a start by name."
+    fails: "Source-grounding propagation and design-audit fit of the promised substitute for periodic checking."
+
+  - id: F28
+    title: "Correction — the team walkthrough treats a partial start as visible after sync"
+    severity: minor
+    locus: "Three people, line 761"
+    evidence: "D1.5 and .arc/reference/adr/adr-042-store-the-errand-as-a-work-item.md item 6 say partial protection keeps only a local marker. packages/arc-framework/src/lib/inbox/errand-adoption.ts prepareErrandAdoption skips the description move in partial mode. handlers/errand-entry-storage.ts completePartialQueueDrop changes only the starter's queue."
+    rationale: "If Ben and Chao use default protection in separate clones, syncing Chao's start does not cause Ben's pull to refuse. Qualify the example by protection mode. The underlying limit is already stated in D1.5."
+    fails: "Spec-review coherence. This corrects the example without changing the design."
+
+  - id: F29
+    title: "Correction — queue selection reads more than the queue"
+    severity: minor
+    locus: "What is broken today, lines 61–62"
+    evidence: "packages/arc-framework/src/lib/inbox/offer.ts resolveQueueExecutionOffer calls selectQueueExecutionOffer and inspectMember, which read the source list, conflict evidence, receipts and possible holder. commands/agenda/errand-captures.ts projectErrandCaptures filters personal Errands to Hold or Remind."
+    rationale: "On a populated queue the selector reads other records but draws candidates only from queued references. Describe the existing candidate filters so the baseline for the new picker and its costs is clear."
+    fails: "Source-grounding behavior-grade correction. The proposed project chooser is still needed."
+
+  - id: F30
+    title: "ADR dispositions sit outside the RFC's task source and omit batch semantics"
+    severity: minor
+    locus: "Decision records, lines 766–793"
+    evidence: ".arc/system/methods/assess-draft-readiness.md §4 and .arc/reference/strategies/arc/strategy-adr-methodology.md:208–211 put dispositions in Proposed Design. The table is under Cross-cutting Considerations. draft-shared-inbox-model.md:530–531 separately disposes of sets and per-entry success. ADR-042 Operational behavior also says a re-ranked member stays queued."
+    rationale: "A task author enumerating Proposed Design can miss the ADR work and leave the old queue statement standing when a re-ranked head is reoffered and dropped. Carry the list into the substrate, include both batch decisions, and identify the affected operational wording."
+    fails: "Spec-review advisory ADR disposition check and coherence."
+
+  - id: F31
+    title: "A failed full open can consume the queue head and invalidate its own retry"
+    severity: major
+    locus: "D1.1, D1.4 and D3.1, full-start rollback"
+    evidence: "packages/arc-framework/src/lib/errand/open.ts:244–268 claims before allocation and can roll back on refusal. handlers/errand.ts:606–617 supplies prepareErrandReturn to lib/errand/open-runtime.ts rollbackClaim. lib/inbox/errand-return.ts returns entries and receipts but never restores a queue member. The same helper serves abandon."
+    rationale: "If allocation refuses after adoption, A returns to the inbox and B becomes the offer. Retrying with A's printed queue version now refuses. Dating all returns as abandonment would also record a decision nobody made. Specify how to recover the pick without overwriting intervening queue changes, preserve its review date and test retry after allocation succeeds."
+    fails: "Design-audit failure behavior and recovery-complete refusals."
+
+  - id: F32
+    title: "The verification plan stops at refusals on new recovery paths"
+    severity: major
+    locus: "D1.10, Refusals, Testing and criterion 1"
+    evidence: "The race matrix requires refusal or a diagnostic for queue-changed, queue conflicts and a changed offer. .arc/system/rules/DEV-RULES.PROJECT.md:185–189 also requires successful continuation after repair. packages/arc-framework/__tests__/unit/lib/inbox/queue.test.ts:37–54 exercises malformed repair, while lines 99–117 still use automatic conflict settlement."
+    rationale: "When a caller rebuilds a stale queue or names a listed conflict, the wrong key, version or remedy could make every retry fail while all the prescribed refusal assertions pass. Require the advertised repair and successful retry, checking unaffected members and conflicts, including simultaneous damage and conflict."
+    fails: "Spec-review verification completeness and the project's Recovery-complete refusals rule."
+
+withstood:
+  - "The same-record observation primitive fits the design. packages/arc-framework/src/lib/store/record-observations.ts checks presence, version and conflicts against the before-state through ref/write-checks.ts. ref/write-current.ts treats an expected-null put over an existing record as stale."
+  - "D1.9 can reuse lib/store/ref/live-owners.ts readLiveRefOwners for current names, aliases, primary presence and unreadable evidence. The existing general listing and lookup paths include archives. A bounded read has a concrete purpose."
+  - "The queue test fixture mismatch is real. packages/arc-framework/__tests__/helpers/store/reference-fixture.ts uses Entries for the queue while src/lib/store/kinds/entry-configs.ts uses Queue. The production-grammar race tests are justified."
+  - "The stated cross-clone partial-start limit follows from the local marker. The old provenance parser also ignores an extra removal trailer. Neither requires a new record kind."
+
+verdict: "Andrew, no. The specification leaves write safety, recovery and bounded review behavior unresolved. Scope artifact, runner independent, session files loaded none. The clone lacks refs/arc/*, so store history counts, timings and measured frequencies could not be reproduced."
+
+Findings: 6 critical, 23 major, 3 minor
