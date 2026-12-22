@@ -152,13 +152,12 @@
   a standalone cleanup.
 
 ### `[ ]` **Record in `loadset-composition`'s draft that its always-loaded trims for session-init moved to `session-init-agenda`**
-- _Shapes:_ `§ Working Framing's decision rule, and the layers its meta records as independent of`
+
+- _Shapes:_ `` § Working Framing's decision rule, and the layers its meta records as independent of `composable-workflows` (the decision rule and the manifest audit). ``
 - _Created:_ `2026-10-31`
 - _Id:_ `d824916a`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-31).
-
-  `composable-workflows` (the decision rule and the manifest audit).
 
 - _Observation:_ the Owner carved the session-init overhaul as `session-init-agenda` (2026-10-31, in draft-design):
   `composable-workflows`' D3 applied to session-init, with this draft's always-loaded trims (Gate B,
