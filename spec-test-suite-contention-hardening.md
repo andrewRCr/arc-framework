@@ -70,6 +70,10 @@ unknown: deriving their limits needs a run with the limits lifted.
    lists the cases near their limit, and the derivation flags suspected hangs for routing.
 5. **The store suites' cost is located:** the most expensive store-suite families are profiled, and each fix found is
    captured as its own Errand.
+6. **A case cut at its time limit does not change what a later case reads, in the files where that was found** (A3):
+   they keep each case's state in the case by three mechanisms, each shown by a controlled overlap, and the runs before
+   and after the first derivation count, on Windows and macOS, the failures of the case that runs next after each cut
+   (§ 15).
 
 ## Non-Goals
 
@@ -78,9 +82,14 @@ _Editable in place until activation, then frozen; changes after that append: `Am
 - **Fixing a failure that is not a time limit**, including a failed removal of a temporary tree after a timeout. Those
   are fixed against the known-failures list (§ 13), not here. This change loosens no assertion and adds none in place of
   a limit; a case the lifted run shows failing an assertion is handed on, not sized.
+  Amended 2026-12-22 — a failure that a case cut at its time limit causes in a later case comes here while this change
+  is open, wherever it shows, the lifted run included (§ 15) — the known-failures change's review deferred eight such
+  findings here (A3).
 - **Making tests or commands faster.** Derived limits make the store suites green, not cheaper. This change alters no
   product code, Git process use or fixture; the store-suite profile (§ 11) captures each fix as a separate Errand, and
   `store-cross-call-sharing` makes store calls cheaper. Loss: store cases keep their cost until those land.
+  Amended 2026-12-22 — test helpers and fixtures change to keep a cut case's state in the case (§ 15), never to make
+  them faster — the same deferral (A3).
 - **Admitting or scheduling local checks.** A local runner takes its platform's factor; a local machine slowed by
   concurrent plans or runs keeps timing out at its platform's hosted values until `local-gate-admission` lands.
 - **Changing shard composition, selecting tests by what a change reaches, or budgeting test stages.** The derived
@@ -393,6 +402,7 @@ Its purpose is a real duration for each case that never passes at its current li
       run, whether no report holds it or its row shows it skipped by a filter or a failed hook, is inconclusive. It
       runs once more, in a job of its own. A second inconclusive result stops for the session, which reads the job's
       log.
+    - Whatever its outcome above, a failure traced to a cut case before it in its file comes here (§ 15, A3).
 
 ### 8. The derivation script
 
@@ -508,7 +518,8 @@ as an Errand. Fixes keep fresh mutable repositories, real Git and every assertio
 2. **The lifted run** (§ 7), once its conditions hold.
 3. **The first derivation** (§ 8.3) with the derivation script's raising and mapping (8.1, 8.2, 8.5, 8.6): one reviewed
    diff setting the classes, factors, settings, hook class, helper classes, project defaults and every declaration's
-   class, and removing the interim classes and `nestedRunLimit`.
+   class, and removing the interim classes and `nestedRunLimit`. The cut-case sites (§ 15) land first, before the
+   dispatch that locates every case (A3).
 4. **The near-limit list and re-derivation:** the metadata for every project and the nightly step (§ 9), and the
    script's lists (8.4).
 5. **The store-suite profile** (§ 11).
@@ -581,6 +592,7 @@ is merged into this branch. This spec and build step 1 do not wait for them; ste
 | The boundary (§ 12); the landing check and the success run (§ Success Criteria)              | `none`: temporary, this change's criteria   |
 | Mapping by task location (8.5); nights and attempts (§ 6); the lint rule's forms (§ 4)       | `none`: tactical                            |
 | The evidence probes' four Git calls (1.6)                                                    | `none`: tactical, the stated loss accepted  |
+| Keeping a cut case's state out of later cases (§ 15)                                         | `none`: tactical                            |
 | Assertions stay strict; free hosted runners only                                             | `none`: meets none of the five criteria     |
 
 The new ADR records: a limit is a hang detector; every limit is a named class times a derived factor per platform, Linux
@@ -598,6 +610,63 @@ a case that ends at its case limit while its passing runs fit its class, or does
 investigated as a hang; each nightly publishes its near-limit cases, which prompts re-derivation; the lint rule and the
 type check enforce named classes. It names the alternatives weighed and how this differs from common practice: deriving
 each first class, and requiring evidence to move one.
+
+### 15. Cut cases
+
+Vitest stops waiting for a case or a per-case hook at its time limit but cannot stop its body, which runs on in the
+same worker beside the cases after it in its file; hosted Windows cuts about 150 to 270 cases a night. A cut body that
+changes process-wide state, a fixture its file's cases share, or a variable or cleanup list they share can change what
+a later case reads: that case most often fails with an error of its own, and it can run against the wrong state (A3).
+
+- **The rule.** Each case's state stays in the case, by three mechanisms:
+    - **Shared process settings,** `PATH` and other `process.env` keys, the working directory, a `vi.stubEnv` stub and
+      the in-repo store override: a case's change, and every read and program launch in its setup or body that depends
+      on one, a child's inherited environment and working directory included, take it from one turn of one queue,
+      `runWithPath` in `__tests__/helpers/process-path.ts` or `runHandlerAt` or `runInProcessAt` in
+      `__tests__/helpers/handler.ts`, passing the case's abort signal, so a queued turn whose case was cut never
+      starts; or from a copy taken when its file loads. The two queues do not order against each other, so a case keeps
+      a change and what depends on it in one of them;
+    - **Shared templates:** a template several cases copy is built for the store it is keyed on, which its `arc init`
+      is given when it starts, as a spawned CLI's environment is; the build neither reads nor restores the process's
+      store override;
+    - **Per-case values and cleanup:** a case or hook keeps what it builds in variables of its own or on its test
+      context, and registers its cleanup on its own test context before its first await, since Vitest attaches a
+      cleanup registered with the imported `onTestFinished` to whichever case is running when it is called; no list of
+      cleanups is shared across a file's cases.
+- **The sites** are the files under `__tests__/` where the rule was found broken:
+  `integration/integration-landing-link-native.test.ts`, `integration/review-status-errand-fallback.test.ts`,
+  `integration/init.test.ts`, `integration/start-dispatch.test.ts`, `e2e/wu-reconcile.e2e.test.ts`,
+  `e2e/errand.e2e.test.ts`, `e2e/delivery-plan.e2e.test.ts`, `helpers/candidate-lineage-suite.ts`,
+  `helpers/delivery-position-suite.ts`, `helpers/initialized-repository.ts`, `helpers/in-repo-store-override.ts` and
+  `helpers/handler.ts`. Each is read against the three mechanisms where it stands when the work starts, and every place
+  one applies is listed before any changes.
+
+- **The tests.** Each mechanism has a controlled-overlap test: it holds case A past its end, lets case B set up and
+  read, resumes A, and checks B's state again. The first covers a turn waiting and a turn running when A is cut, and a
+  program B's setup launches; the second covers both stores and a later case reusing the cached template; the third
+  covers a value and a resource that arrive after A's teardown, which B neither reads nor removes.
+
+- **What stays.** The queues drop a waiting turn whose case was cut only when its caller passes that case's signal, and
+  about 174 calls in 40 files pass none; their reads and writes stay outside the rule. Making the running case's signal
+  the default would also cancel the shared template builds the queues run, which outlive the case that starts them, so
+  that default is a design of its own, made only on the count's evidence. A turn already running when its case is cut
+  runs to its end: nothing here stops a cut body (§ Stated limits).
+
+- **The count.** It reads two runs on Windows and macOS: the dispatch that locates every case before the first
+  derivation, still under the interim limits, and the first whole-suite dispatch of the derived limits, before any
+  remedy or rerun. A cut is a case or per-case hook that Vitest stopped at its limit, as the run's shard record marks
+  it; a helper's limit is not a cut. For each run and platform, from the shard records in the order each file ran, the
+  count records the cuts, the case that ran next after each in its file, which of those failed with an error other than
+  a time limit, and each such failure's cause, read against the cut case: one of the mechanisms above, another
+  mechanism, unrelated, or unresolved. A platform whose records do not show its cases ran, in every shard, is recorded
+  as not counted there, never as zero. The same counts on `main`'s nightlies in the window that carry the shard record,
+  which run without these fixes, stand beside them; the timing job writes no shard record and is not counted. A failure
+  traced to a waiting turn whose caller passed no signal brings the default above to the amendment gate; one traced to
+  another mechanism is fixed at its site before the derived limits' dispatch runs again; an unresolved one is recorded
+  as unresolved, never as none.
+
+- **Not isolated:** a cut body's processor time. The cases after it run about 10% slower on Windows; § 6 keeps their
+  samples, and § 10's rules apply to them as to any case.
 
 ## Alternatives & Rationale
 
@@ -652,6 +721,8 @@ deriving each case's first class and in requiring evidence to move it.
   only, each list, mapping by location and wrapper, the first derivation's rules, reproducibility), and the near-limit
   step. The workflow contract tests pin the Linux leg, its `continue-on-error`, `--includeTaskLocation` and the
   near-limit step. A unit test holds each project's defaults to their classes.
+  Each cut-case mechanism has its controlled-overlap test, and the count records the failures of the case that runs
+  next after each cut (§ 15, A3).
 - **Cost.** The Linux leg adds Linux jobs to each nightly, and the lifted run and the branch-head dispatches each take a
   nightly's hosted time; all run on free hosted runners in this public repository. Collecting task locations adds a
   small cost at collection.
@@ -689,6 +760,11 @@ deriving each case's first class and in requiring evidence to move it.
   green night is rarely rerun, so this is expected seldom; the loss is one night counted on an attempt that a later one
   replaced, and the next derivation still reads attempt 1 alone (§ 6).
 - Until `test-cost-budgets` carries it, the near-limit list reaches only someone reading the nightly.
+- A case cut at its time limit runs on beside the cases after it in its file, and a turn of `runWithPath`,
+  `runHandlerAt` or `runInProcessAt` already running when its case is cut runs to its end. Outside the files § 15
+  names, and in the calls that pass no signal, what it changes can still reach a later case, and § 15's count sees only
+  a failure in the case that runs next after a cut; a resource the cut case creates after its cleanup has run can be
+  left on disk (A3).
 
 ## Success Criteria
 
@@ -718,6 +794,11 @@ This change lands when:
    routed as a suspected hang.
 8. **The store-suite families are profiled**, and each fix found is captured as an Errand.
 9. **The documents are updated** (§ Cross-cutting Considerations) and the new ADR is written.
+10. **Cut cases are kept apart** (A3): the files § 15 names follow its three mechanisms at every place they apply, each
+    mechanism's controlled-overlap test passes, and the count on the dispatch before the first derivation and on the
+    derived limits' first dispatch is recorded for Windows and macOS, with each failure it traces to a cut case fixed
+    at its mechanism or brought to the amendment gate, each unresolved one recorded as unresolved, and a platform whose
+    records do not show its cases ran recorded as not counted.
 
 **After landing, the success run.** A verification Errand, captured when this change lands, reads `main`'s nightlies
 under the known-failures check (§ 13), from the first nightly after that check starts counting time limits. It passes
@@ -748,3 +829,5 @@ the Linux leg's shard count.
   _Supersedes:_ § 5 ¶6. _Trigger:_ 4.1 door. _Work:_ none. _Revalidated:_ pending → 5.6.
 - **A2** — 2026-12-21 — design: with no recorded nightly yet, a run started on `main` picks the lifted run's cases.
   _Supersedes:_ § 7 ¶2, ¶3. _Trigger:_ 4.4 door. _Work:_ none. _Revalidated:_ pending → 5.6.
+- **A3** — 2026-12-22 — design: in the files found, a cut case no longer changes what later cases read.
+  _Supersedes:_ § Non-Goals ¶1, ¶2. _Trigger:_ 4.2 door. _Work:_ 5.R. _Revalidated:_ pending → 5.6.
