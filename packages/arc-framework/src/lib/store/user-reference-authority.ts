@@ -52,7 +52,12 @@ async function resolveTerminalAliases(store: Store, records: readonly StoreRecor
   const transitions: ReachableReferenceTransition[] = [];
   for (const [name, targets] of buildTerminalAliasMap(records)) {
     const found = await store.lookup({ kind: "slug", slug: SlugSchema.parse(name) });
-    if (found.status === "ok" || found.refusal.code === "ambiguous-match") continue;
+    const holders = unclearNameHolders(found);
+    if (holders !== null) {
+      transitions.push(...renamesTo(name, [...targets, ...holders.map(reference => reference.owner.name)]));
+      continue;
+    }
+    if (found.status === "ok") continue;
     if (found.refusal.code !== "not-found") return found;
     transitions.push(...renamesTo(name, targets));
   }

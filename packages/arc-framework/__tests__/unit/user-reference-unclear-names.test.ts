@@ -89,6 +89,17 @@ it("asks for a look at an abandoned unit's name after an Errand takes it", async
   expect(await reconcile(h)).toMatchObject({ status: "advisory", plan: { edits: [], advisories: [inspect("shared")] } });
 });
 
+it.each(["an Errand", "a cohort", "two units"] as const)("asks for a look at an ended unit's former name that %s now holds", async holder => {
+  const h = createDecomposeHarness();
+  await h.seedRetiredWorkUnit(await h.seedRenamedWorkUnit("shared", "ended"));
+  if (holder === "an Errand") await importFromClone(h.store, clone => seedErrand(clone, "shared"));
+  if (holder === "a cohort") await importFromClone(h.store, clone => clone.seedCohort("shared"));
+  const store = holder !== "two units" ? h.store : createClashDouble(h.store, { slug: "shared",
+    holders: [(await h.seedMeta("one")).reference, (await h.seedMeta("two")).reference] });
+  await seedInbox(h, "shared");
+  expect(await reconcile({ store })).toMatchObject({ status: "advisory", plan: { edits: [], advisories: [inspect("shared")] } });
+});
+
 it("leaves a former name alone while the unit's current name is tied", async () => {
   const h = createDecomposeHarness();
   const renamed = await h.seedRenamedWorkUnit("former", "shared"), other = await h.seedMeta("other");
@@ -110,17 +121,20 @@ it.each(["tied with another unit's", "held by an Errand"] as const)("reconciles 
   expect(prepared.authority.transitions).toEqual([{ subject: "plain-former", outcome: { kind: "rename", targetSlug: "plain-current" } }]);
 });
 
-it("holds a delivery plan recorded under a tied name and resolves every other plan", async () => {
+it.each([["shared", "plain-former"], ["plain-former", "shared"]])("holds a plan under a tied name back from its own holders only, stored as %s then %s", async (...records) => {
   const h = await formerNameTie();
   await h.seedRenamedWorkUnit("plain-former", "plain-current");
-  const resolve = (record: string, currentWorkUnitId: string) => resolveForwardDeliverySubject({ records: [record], currentWorkUnitId,
+  const resolve = (currentWorkUnitId: string) => resolveForwardDeliverySubject({ records, currentWorkUnitId,
     recordWorkUnitId: name => name, authority: { status: "established", ref: "store" },
     transitionSource: new StoreDeliveryRenameTransitionSource(h.store) });
-  expect(await resolve("plain-former", "plain-current")).toEqual({ status: "match", record: "plain-former" });
-  expect(await resolve("shared", "first-current")).toEqual({ status: "indeterminate", reason: "ambiguous-subject" });
+  expect(await resolve("plain-current")).toEqual({ status: "match", record: "plain-former" });
+  expect(await resolve("unrelated")).toEqual({ status: "no-match" });
+  for (const holder of ["first-current", "second-current"]) {
+    expect(await resolve(holder)).toEqual({ status: "indeterminate", reason: "ambiguous-subject" });
+  }
 });
 
-async function scratchFolders(h: Harness, ...names: string[]) {
+async function scratchFolders(h: { store: Store }, ...names: string[]) {
   const cwd = await mkdtemp(join(tmpdir(), "arc-scratch-unclear-"));
   onTestFinished(() => rm(cwd, { recursive: true, force: true }));
   const root = join(cwd, ".arc", "user", identity, "scratch", "work-unit");
@@ -138,6 +152,18 @@ it("keeps a scratch folder with a tied name in place and still moves the others"
   expect(await apply()).toEqual({ moves: [{ from: join(root, "plain-former"), to: join(root, "plain-current") }],
     advisories: [{ path: join(root, "shared"), reason: "ambiguous", text: expect.stringMatching(/stays where it is.*first-current.*second-current/u) }] });
   expect((await readdir(root)).sort()).toEqual(["plain-current", "shared"]);
+});
+
+it.each([["no folder", false], ["an empty folder", true]] as const)("keeps a renamed unit's scratch folder in place while its new name is tied and has %s", async (_, present) => {
+  const h = createDecomposeHarness();
+  const renamed = await h.seedRenamedWorkUnit("former", "shared"), other = await h.seedMeta("other");
+  const store = createClashDouble(h.store, { slug: "shared", holders: [renamed.reference, other.reference] });
+  const { root, apply } = await scratchFolders({ store }, "former");
+  if (present) await mkdir(join(root, "shared"));
+  const plan = await apply();
+  expect(plan.moves).toEqual([]);
+  expect(plan.advisories).toContainEqual({ path: join(root, "former"), reason: "ambiguous", text: expect.stringMatching(/'shared'.*stays where it is/u) });
+  expect(await readdir(join(root, "former"))).toEqual(["idea"]);
 });
 
 it.each([["ended", true], ["missing", false]] as const)("reports a scratch folder as %s when only an Errand holds its name", async (reason, retired) => {

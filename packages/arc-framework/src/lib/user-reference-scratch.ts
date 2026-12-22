@@ -4,7 +4,7 @@ import { chmod, lstat, mkdir, readdir, rename, rmdir } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { ParsedMetaRecordSchema } from "./active/meta-schema.js";
-import { SlugSchema } from "./kernel/index.js";
+import { SlugSchema, type Slug } from "./kernel/index.js";
 import { materializeArcPath, resolveArcPath } from "./layout/index.js";
 import { LineageRecordSchema, parseLineageRecord, type LineageRecord } from "./store/kinds/lineage/index.js";
 import type { Store } from "./store/contract.js";
@@ -99,8 +99,18 @@ async function planFolder(store: Store, root: string, name: string, plan: Scratc
     plan.advisories.push(endedAdvisory(path, record.reference.owner.name));
     return;
   }
-  if (record.reference.owner.name === name) return;
-  const destination = join(root, SlugSchema.parse(record.reference.owner.name));
+  if (record.reference.owner.name !== name) await planMove(store, root, path, SlugSchema.parse(record.reference.owner.name), plan);
+}
+/** plan a renamed unit's folder move, unless other work shares the new name or the destination holds content */
+async function planMove(store: Store, root: string, path: string, name: Slug, plan: ScratchReconcilePlan): Promise<void> {
+  const holder = await store.lookup({ kind: "slug", slug: name });
+  if (holder.status === "refused") {
+    if (holder.refusal.code !== "ambiguous-match") throw new Error(`${holder.refusal.condition} ${holder.refusal.remedy.text}`);
+    plan.advisories.push({ path, reason: "ambiguous",
+      text: `More than one piece of work holds '${name}', the current name for scratch folder ${path}, so it stays where it is. ${holder.refusal.remedy.text}` });
+    return;
+  }
+  const destination = join(root, name);
   if (await directoryExists(destination) && (await readdir(destination)).length > 0) {
     plan.advisories.push({ path, destination, reason: "occupied", text: `Combine scratch folders ${path} and ${destination} manually; both contain personal content and remain in place.` });
     return;
