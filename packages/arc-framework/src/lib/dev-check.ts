@@ -1,7 +1,7 @@
 /** Compiler-free self-hosting freshness checks, rebuild-and-rerun admission and isolated owned refresh. */
 import { createHash } from "node:crypto";
 import { execFile, spawn, type ChildProcess } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, type BigIntStats } from "node:fs";
 import { constants } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { selectFirstPartyInputs } from "./build-inputs.js";
@@ -67,8 +67,11 @@ export const DEV_BUILD_REFRESH_COMMAND = "npm run build:fast";
 /** Internal build-time override used to direct a fast build into a staging directory. */
 export const DEV_BUILD_OUTPUT_DIRECTORY_ENV = "ARC_DEV_BUILD_OUT_DIR";
 
-/** Marks the one re-run of a command after its stale build was rebuilt, which refuses rather than rebuilding again. */
+/** marks the one re-run of a command whose build was rebuilt or replaced, which never rebuilds or runs again */
 export const DEV_BUILD_RERUN_ENV = "ARC_DEV_BUILD_RERUN";
+
+/** where the launcher leaves the build stamp file it saw before loading this bundle, or null when it saw none */
+export const LAUNCH_STAMP = Symbol.for("arc.build-stamp-at-launch");
 
 /** Command families whose successful action may change the running development bundle's inputs. */
 export const DEV_BUILD_REFRESH_COMMAND_PATHS = Object.freeze([
@@ -141,8 +144,10 @@ export interface DevBuildGuardDeps {
   readonly readHolder: () => AdvisoryLockReadResult;
   readonly now: () => number;
   readonly freshness: DevCheckDeps;
-  /** Whether this process is the re-run of a command whose stale build was already rebuilt. */
+  /** whether this process is the re-run of a command whose build was already rebuilt or replaced */
   readonly rerunning: boolean;
+  /** whether another build has replaced the one this process loaded */
+  readonly replaced: () => boolean;
   /** Bring the runtime build current under checkout ownership. */
   readonly rebuild: DevBuildRefreshDeps["rebuild"];
   readonly writeStderr: (message: string) => void;
@@ -159,8 +164,10 @@ const RUN_WITHOUT_REFRESH: DevBuildAdmission = { kind: "run", refreshEligible: f
 /**
  * Admit a command against the live controller lease or ordinary build qualification.
  *
- * This process has already loaded the bundle it checks, so a stale build is rebuilt and the command runs again on the
- * new bundle. A failed rebuild, a rebuild that leaves the bundle stale, and the re-run itself refuse instead.
+ * this process has already loaded the bundle it checks, so a stale build is rebuilt and the command runs again on the
+ * new bundle. a failed rebuild, a rebuild that leaves the bundle stale, and the re-run itself refuse instead.
+ * a current build that replaced the loaded one needs no rebuild, so the command only runs again; it carries on with a
+ * warning when it is already the re-run.
  * @param input - Command path and compaction-seed exception
  * @param deps - Holder, freshness, rebuild and process boundaries
  * @returns Whether to run the command here and refresh the build after it, or to run it again on the rebuilt bundle
@@ -171,9 +178,7 @@ export async function runDevBuildGuard(
   if (shouldSkipDevBuildStaleness(deps.token, deps.readHolder(), deps.now())) return RUN_WITHOUT_REFRESH;
   const verdict = checkDevBuildStaleness(deps.freshness);
   if (verdict.kind === "skip") return RUN_WITHOUT_REFRESH;
-  if (verdict.kind === "fresh") {
-    return { kind: "run", refreshEligible: isDevBuildRefreshCommandPath(input.commandPath) };
-  }
+  if (verdict.kind === "fresh") return admitCurrentBuild(input, deps);
   const staleness = describeStaleness(verdict);
   // A stale seed is revalidated during recovery and is preferable to no seed.
   if (input.writeCompactionSeed === true) {
@@ -193,6 +198,19 @@ export async function runDevBuildGuard(
     + "dist; run `npm run build:fast`, then retry.\n");
   deps.exit(1);
   return RUN_WITHOUT_REFRESH;
+}
+
+/** admit a command whose published build is current, running it again when that is not the build it loaded */
+function admitCurrentBuild(input: DevBuildGuardInput, deps: DevBuildGuardDeps): DevBuildAdmission {
+  if (deps.replaced()) {
+    const cause = `another build replaced the arc dev build while \`${input.commandPath}\` was loading`;
+    if (!deps.rerunning && input.writeCompactionSeed !== true) {
+      deps.writeStderr(`info: ${cause}; running it again on the new one.\n`);
+      return { kind: "rerun" };
+    }
+    deps.writeStderr(`warn: ${cause}; this run may use older code.\n`);
+  }
+  return { kind: "run", refreshEligible: isDevBuildRefreshCommandPath(input.commandPath) };
 }
 
 function describeStaleness(verdict: Extract<DevCheckResult, { kind: "stale" }>): string {
@@ -230,10 +248,36 @@ export function createDevBuildGuardDeps(cliJsPath: string): DevBuildGuardDeps {
     },
     freshness: createDevCheckDeps(cliJsPath),
     rerunning,
+    replaced: () => isLoadedBuildReplaced(cliJsPath),
     rebuild: () => prepareDevBuild(packageRoot),
     writeStderr: (message) => { process.stderr.write(message); },
     exit: (code) => { process.exit(code); },
   };
+}
+
+/**
+ * whether a build was published after the launcher noted the stamp, so this process may hold an older bundle.
+ *
+ * publication removes the old stamp before it changes any other file and puts the new one in place last. a stamp that
+ * still matches the one noted before loading therefore belongs to the loaded bundle. a stamp absent now belongs to a
+ * build not yet published, which has replaced nothing.
+ * @param cliJsPath - absolute running CLI entry path
+ * @returns false as well when no launcher noted a stamp, as when the bundle is started directly
+ */
+export function isLoadedBuildReplaced(cliJsPath: string): boolean {
+  const noted = Reflect.get(globalThis, LAUNCH_STAMP) as BigIntStats | null | undefined;
+  if (noted === undefined) return false;
+  const current = readStampFile(join(dirname(cliJsPath), DEV_BUILD_STAMP_NAME));
+  return current !== null && (current.ino !== noted?.ino || current.mtimeNs !== noted.mtimeNs);
+}
+
+/** a stamp's file identity, or null when it is absent or, as Windows may report mid-replacement, unreadable */
+function readStampFile(file: string): BigIntStats | null {
+  try {
+    return statSync(file, { bigint: true });
+  } catch {
+    return null;
+  }
 }
 
 /**
