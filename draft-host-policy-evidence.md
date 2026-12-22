@@ -211,12 +211,12 @@ dependency on a scan of base history and adds none.
 
 ## ADR Dispositions
 
-| Decision                                                                   | Disposition                                                                   |
-| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| What an approval binds, and its carry through a clean base merge           | a new ADR, number requested                                                   |
-| Which host facts decide a landing, with the native merge state as backstop | the same new ADR                                                              |
-| Removing the reconcile gate on base history                                | the same new ADR, as a consequence                                            |
-| The merge method follows the branch's rules                                | covered by ADR-003, which makes the method a setting checked against the host |
+| Decision                                                                   | Disposition                                                                          |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| What an approval binds, and its carry through a clean base merge           | a new ADR, number requested                                                          |
+| Which host facts decide a landing, with the native merge state as backstop | the same new ADR                                                                     |
+| Removing the reconcile gate on base history                                | the same new ADR, as a consequence                                                   |
+| The merge method follows the branch's rules                                | `none`: obvious from code, a fuller read behind the check `resolveMergeMethod` makes |
 
 ## Inbound Dispositions (proposed)
 
