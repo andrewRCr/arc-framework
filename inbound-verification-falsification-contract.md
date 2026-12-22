@@ -231,3 +231,26 @@
   pattern governs the flip's other store writes (its archive, the register closures). Of the writers named above,
   write-back's take-in is the one still without a stated fence; the flip's spec names who states it.
 
+### `[ ]` **Stop assuming the session that verifies a unit also built it**
+
+- _Shapes:_ `§ Problem and the verification step's checks: who runs each and what it is called`
+- _Created:_ `2026-12-21`
+- _Id:_ `89c501a9`
+
+- _Observation:_ `verify-design-unit` calls itself the implementer's validation pass and has the verifying session run
+  an author check of the diff and an author criteria walk, then offers an independent criteria read. Under delegated
+  builds the verifying session often did not build the change: `local-review-default` was built by delegated runs and
+  verified by a fresh session, so its "author" checks were run by a non-author. The criteria walk and the independent
+  read use the same criteria, diff and tree; the walk asks for evidence per criterion, and the independent read asks
+  the reviewer to break each one with the notes and marks withheld. Neither difference depends on who built the
+  change. `review-orchestration-right-sizing` (D2.2, D2.3) makes the criteria read run by default and cuts the walk
+  to a mark and an evidence pointer, which settles most of the criteria side, but its spec still calls the verifying
+  session the author and says nothing of delegated builds.
+- _Approach:_
+    - Label each check by what the session did, not by its place in the workflow, using the runner labels
+      `source-grounding` already defines (author-run, separation failure, incidental exposure, independent).
+    - Decide whether the full author check of the diff shrinks when the verifying session did not build the change:
+      it is then a non-author code review, and the standard code review covers much of the same ground soon after.
+    - Read the result of the measure routed to `workflow-eval-harness` (whether the independent read's gaps followed
+      a builder's walk or a fresh session's) before deciding what the second read is worth.
+- _Captured during:_ `local-review-default`'s verification, 2026-12-21.
