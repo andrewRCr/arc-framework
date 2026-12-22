@@ -1,0 +1,240 @@
+# A3 review, pass 1
+
+**Revise before recording.** A case that has already entered a queue can still affect the next setup, and the
+proposed check can pass without exercising that overlap.
+
+The review covers the A3 diffs and their dependent obligations in the amended spec and tasks under `review-inputs/`,
+against inbound `9c741a69` and the surviving parts of `1ee102bb`. Source is pinned to `30af9daa08` unless marked.
+Test paths start at `packages/arc-framework/__tests__/`, source paths at `packages/arc-framework/`. The Vitest files
+cited below are the locally installed versions matching `package-lock.json` at that commit. Probes ran in memory
+with simulated process state or read existing reports. No test suite or hosted dispatch ran.
+
+## Findings
+
+### Queuing writes still lets a later case read the cut case's live environment
+
+**Severity** — critical
+
+**Locus** — Goal 6, § 15 lines 618–635 and 639–645, 5.R.a–b, criterion 10.
+
+**Evidence** — `helpers/process-path.ts:9–23` checks the signal once and holds PATH until the callback
+settles. `helpers/handler.ts:19–34,63–74,94–118` uses a separate queue, also with one entry check. Neither covers
+reads during the next setup. In `integration/review-status-errand-fallback.test.ts:75,106,139–145` setup launches Git
+without an explicit cwd and builds the next host path from live PATH **before** the changes the task queues.
+`helpers/fake-program.ts:14–25` retains that entire base path. The same read occurs at
+`integration/integration-landing-link-native.test.ts:82–92`. Its TEMP/TMPDIR stub (237–245) can reach the next
+`landed` call through `helpers/store/review-differential.ts:12–13` and `helpers/multi-clone.ts:147,219–228` if it
+remains active. `helpers/delivery-position-suite.ts:772–776,951–970` even resolves “real” Git from that live PATH
+before building a new fake Git.
+
+An in-memory probe ran the pinned helper bodies against a simulated process. A entered both queues with its signal
+and its signal was aborted while held. B captured A's cwd and built its path, queued with B's signal, and waited.
+Even after A restored both values, B saw `fake-B:fake-A:base` inside its own turn.
+
+There is a second exposure during template init. `helpers/in-repo-store-override.ts:12–32,59–62` writes and restores
+outside the handler queue. `src/commands/init.ts:212–223` selects the store during init
+(`src/lib/store/create.ts:20–31,63–67`). In the same probe, finishing
+A's in-repo scope while its detached handler was suspended cleared the handler's override. Its later restoration
+changed B's default back to `1`. Preventing only the final restore still leaves the first race. Sending Delivery's
+new setting through `runArc` at `helpers/delivery-position-suite.ts:293–323` takes this same snapshot path.
+
+**Rationale** — Complying with the named write and signal steps can still break the goal at the named sites. Require
+stable inputs for the entire use, including setup, readers, and restoration. Give shared init its keyed store without
+a competing process override, or exclude other readers and writers through actual settlement. Cover both templates.
+Keep the fake host available to every dependent call without nesting two turns of the same queue. In particular
+`mockPrivateOrigin` returns before its consumers run (`helpers/candidate-lineage-suite.ts:975–1002,1046–1055`).
+Its cases use the E2E path (`helpers/candidate-lineage-cases.ts:24–29,56–65`), so protect the consumers too.
+
+### Errand setup can still cache a template built under the wrong store
+
+**Severity** — major
+
+**Locus** — § 15 lines 623–638, 5.R.b–c.
+
+**Evidence** — `e2e/errand.e2e.test.ts:930–937,2085–2094` requests the same in-repo
+`initialized-and-committed` start in two different blocks. `helpers/initialized-repository.ts:57–65` keys and caches
+the promise by start and store, but passes only the start to `buildInitializedStart`. Lines 35–40 await repo creation
+before spawning init. `e2e/helpers.ts:28–34,253–279` then inherits the current environment. The override is removed in
+`helpers/in-repo-store-override.ts:59–62` at teardown. `helpers/prepared-repository.ts:79–94` checks the shape label
+and copies the resulting tree. It does not check the actual backend.
+
+In a second in-memory probe I held repo creation until the first case's `afterEach` ran. Both requests used
+`errand-e2e-initialized-and-committed-in-repo-v1`. The next case had `ARC_IN_REPO_STORE=1`, but the cached build's
+child environment had no override. This exercised the pinned key, hooks, cache and `builtCliEnvironment` with
+stand-ins for Git, init and copying. It checked the input to init without creating a repository.
+
+**Rationale** — If the first setup times out before spawn, init can run after the override has gone. A later consumer
+can copy a ref store under the in-repo key even with perfectly local hook variables. Carry the captured selection
+into the child environment for both values. Extend `e2e/initialized-repository.e2e.test.ts:9–20` to exercise a switch
+during construction and reuse after it.
+
+### An allocation that completes after teardown can still reach another case's cleanup
+
+**Severity** — major
+
+**Locus** — § 15 lines 625–638 and 5.R.a–c.
+
+**Evidence** — Vitest 4.1.12 `@vitest/runner/dist/chunk-artifact.js` binds the imported `onTestFinished` to
+`getCurrentTest()` at registration (574–580, 799–802, 910–918). The context method closes over the original test
+(2398–2401), but `runTest` executes and clears its list once (2973–2991). A cut before allocation resolves can
+outlive both steps. `integration/integration-landing-link-native.test.ts:38–39,80–81` registers the global
+hook after awaits. `integration/start-dispatch.test.ts:131–140` registers the context hook after repo creation.
+
+Three other named sites hand off late allocations through file-wide arrays. See
+`integration/review-status-errand-fallback.test.ts:31–42,61`, `helpers/candidate-lineage-suite.ts:396,432–434,460–461`
+and `helpers/delivery-position-suite.ts:250,430–432,466–467,723`. A can push after its teardown splices the list.
+B then drains A's entries, including any removal error (`helpers/temp-repo.ts:192–199`).
+
+**Rationale** — Localizing the result variable alone leaves teardown ownership unresolved. Bind cleanup to the
+originating context before suspension and define who releases a late result when teardown has already run. Include
+per-case copies and extra roots, leaving shared templates with their suite. This concerns one case inheriting
+another's cleanup, distinct from fixing a removal failure in its own case.
+
+### The dispatch can pass without exercising the isolation rule
+
+**Severity** — major
+
+**Locus** — Goal 6, § 15 lines 642–647, Testing line 702, criterion 10, tasks 526–540 and 703–705.
+
+**Evidence** — A run achieving Goal 1 with no cuts produces zero candidates regardless of the implementation.
+Even with cuts, A can finish a shared build after B passes and change what C reads. The two Errand consumers above
+have intervening cases. A wrong-state pass, a later failure beyond B and another timeout are all invisible to the
+count. `unit/helpers/process-path.test.ts:5–46` and `unit/helpers/handler.test.ts:29–105` exercise queue
+ordering and rejection of waiters. They do not exercise the next setup's reads outside those turns.
+
+**Rationale** — Keep the immediate-successor count as an observation and state what it excludes. Require controlled
+overlap evidence for 5.R even when there are no cuts. Hold A across cleanup, let B read distinct sentinel state,
+then resume A and check B again. Exercise a waiting call, a running call, both store choices and later cache reuse,
+and a late fixture completion. The existing helper tests already demonstrate how to control ordering with promises.
+Run the importing test files in both tiers. For example, `e2e/candidate-lineage.e2e.test.ts:5` exercises the mock
+and `integration/candidate-lineage.test.ts:5` exercises in-process init.
+
+### A cut-caused failure does not identify a missing queue signal
+
+**Severity** — major
+
+**Locus** — Amended Non-Goals lines 81–89, § 7 outcomes, §§ 10 and 15, criterion 10 and 5.6.
+
+**Evidence** — Lines 639–645 mandate a default signal for any attributed failure. The probe shows a leak
+with both signals already present. The Errand cache path uses neither queue. Conversely, the shared Candidate
+build deliberately runs under `caseSignal.run(undefined, ...)` (`helpers/candidate-lineage-suite.ts:408–420`).
+Resolving a default via Vitest's current test after an await can select B or cancel a shared build. The new
+Non-Goal exception takes later failures generally, while § 7 line 385 still routes every lifted assertion away.
+
+**Rationale** — Require the revision to remove the demonstrated cause and rerun its failing scenario. Gate a
+queue-wide default on evidence of a stale waiter, preserving the originating signal across awaits and an explicit
+shared-build exemption. State how confirmed contamination outside the count returns here, including during the
+lifted run, and how unresolved attribution is handled. Keep § 6's sample and § 10's suspect rules explicit.
+An unrelated default could meet criterion 10's default clause while the failure persists. State the running-body
+limit in both outcomes since an entry check cannot terminate a running callback.
+
+### 5.6 points at a commit that cannot include 5.R
+
+**Severity** — major
+
+**Locus** — Spec § 12 step 3, § 15 and criterion 10. Tasks 409–411, 488–494 and 505–541.
+
+**Evidence** — 5.5.a locates tests before derivation. 5.5.b sets the limits. 5.R then changes the tests and requires
+the phase dispatch to carry them. The phase exit and 5.6 still call for the derivation's head, explicitly “at 5.5's
+head.” The amendment names 5.6 as its verifier. `.arc/system/rules/DEV-RULES.ARC.md` § Atomicity requires separate
+commits for separate tracked tasks.
+
+**Rationale** — A run at 5.5 measures the old sites. Dispatching the updated branch instead contradicts the written
+target. Bind 5.6 and the phase exit to the pushed head containing both 5.5 and 5.R, distinguish 5.5.a's location
+run, and retain the first validation run and its count before any timeout remedy or rerun.
+
+### The count needs a defined evidence source and an inconclusive outcome
+
+**Severity** — major
+
+**Locus** — §§ 6, 13 and 15, 5.6, both success criteria for A3.
+
+**Evidence** — `src/lib/portability-record.ts:34–42,158–178` records a tree walk with IDs, states and errors.
+`src/lib/portability-check/rule.ts:114–118,145–158` treats the first error as decisive and groups Vitest case,
+hook and helper limits. Only the first two involve Vitest abandoning a callback. A helper deadline can simply
+reject a command (`helpers/exec-file-with-time-limit.ts:11–33`). The grouped samples in 4.3.b lose
+occurrence order (`src/lib/time-limit-derivation/samples.ts:67–85,98–105` on the review branch at `6854b5f23a`).
+The normal shards exclude the timing files (`/.github/actions/full-portability-shard/action.yml:56–61`).
+The timing job at `/.github/workflows/full-portability.yml:171–183` uploads JSON without a record. Under § 6
+lines 344–348 the derivation cannot classify failures from that report. One timing file has successive commands
+using the same resettable copy
+(`integration/store-ref-projection-timing.test.ts:491–509`).
+
+**Rationale** — Define which cuts qualify, including per-case setup timeouts, and count actual executed occurrences
+per file and attempt before grouping, preserving duplicate titles and skipping unrun rows. Define timing-job
+coverage or a stated exclusion. Record cuts, eligible successors, failed successors and attribution by run and
+head. Missing evidence or uncertain attribution must remain distinguishable from no effects observed. A manual
+read of raw records in the current serial order suffices for ordinary shards. The existing coverage check in
+`src/lib/portability-check/records.ts:28–43,54–68` identifies missing or mismatched evidence.
+
+### The amendment log names a review-fix path incompatible with 5.R
+
+**Severity** — major
+
+**Locus** — Spec lines 802–803, A3 trigger, work and revalidation.
+
+**Evidence** — `inbound-9c741a69.md` records a deferral from another change's review. A3 uses `9c741a69 review`
+with `5.R` and `pending → 5.6`. `.arc/system/workflows/arc/supplemental/amend-design.md:219–225,296–298,364–388`
+gives a review-site amendment no corrective parent. It uses `review-fix` and that increment's verification.
+The door path allows a corrective parent and pending verifier.
+
+**Rationale** — Use the actual receiving entry site for this unit, such as `door` for an inbound amendment brought
+through the ad hoc door. Keep the originating review ID as provenance. Otherwise the row directs incompatible
+save and closure procedures.
+
+### The fallback timing and Vitest attribution need correction
+
+**Severity** — minor
+
+**Locus** — § 15 lines 613–616, 628–631 and 5.R.a, with the same context dependency in 5.R.c.
+
+**Evidence** — `integration/review-status-errand-fallback.test.ts:139–145,190–193` awaits `fallbackErrand` before
+saving and setting PATH and cwd. It uses `it.each`, as do `integration/integration-landing-link-native.test.ts:229`,
+`integration/start-dispatch.test.ts:537–548`, `e2e/errand.e2e.test.ts:861–870` and
+`e2e/delivery-plan.e2e.test.ts:1411–1415`. Vitest's `taskFn.each` supplies just row data, while `taskFn.for`
+passes the context too (`@vitest/runner/dist/chunk-artifact.js:2009–2058`). The opening describes Vitest's
+timeout behavior without identifying the functions that implement it.
+
+**Rationale** — Correct “at its case's start” and identify a way to capture the originating signal and cleanup
+before the first await, for example `it.for` with the same row titles. Adding a context parameter to `it.each`
+would not supply it. Name `withTimeout` and `runTest` in the opening. Their behavior is traced below.
+
+### The profiling task still excludes every fixture change
+
+**Severity** — minor
+
+**Locus** — Amended Non-Goal 2, tasks 7.2 lines 653–654.
+
+**Evidence** — The reason for keeping profiling instrumentation off the branch still states that this change
+alters no fixture. A3 lines 89–90 explicitly authorize isolation changes to fixtures.
+
+**Rationale** — Preserve the profiling exclusion and qualify its rationale to cover speed or instrumentation
+changes. That keeps the task consistent with 5.R without changing what profiling delivers.
+
+## Withstood
+
+- Vitest 4.1.12 can proceed while an async body or setup continues. `withTimeout` rejects its wrapper, aborts the
+  context signal for a case or per-case hook and leaves the underlying promise alive. `runTest` proceeds to teardown
+  and `runSuite` to the next serial child. See `@vitest/runner/dist/chunk-artifact.js` lines 724, 1787, 2261–2347,
+  2948–2991 and 3142–3161.
+- Both queues check a supplied abort signal at entry and release the next waiter after failure. A syntax-tree count
+  of direct calls under `__tests__` found 174 without signals in 40 files, close to the estimate. Three calls pass
+  Candidate's scoped signal and three are unit probes. Candidate's shared build deliberately detaches. An
+  unconditional default would need a shared-work exemption.
+- Both named template hazards exist. Delivery reads the key before asynchronous creation and passes no override
+  (`helpers/delivery-position-suite.ts:378–395`). Candidate names its store, but its integration path restores the
+  snapshot (`helpers/candidate-lineage-suite.ts:188–218,404–420`, `helpers/handler.ts:94–118`).
+- The shared-variable fixes have direct targets. See `e2e/wu-reconcile.e2e.test.ts:46–85,515–545` including the
+  returned read closure and separate option case, `e2e/errand.e2e.test.ts:1786–1796,1963–1974`,
+  `integration/init.test.ts:61–95,733–751`, `e2e/delivery-plan.e2e.test.ts:49–61,264–276` and
+  `integration/start-dispatch.test.ts:205–209,413–429`. Case-local values and context are proportionate.
+- § 6 keeps passing successor samples. Its timeout rules and § 10 still allow a successor to be flagged as a
+  suspect. No sample filter, new class, performance change or change to § 9 follows from A3. The tactical ADR
+  disposition and the merge dependency in 4.2 plus the 5.R source reread fit that scope.
+- The Windows estimates are plausible as observations. In archived attempt-one reports for runs `49254464210`,
+  `49507402249`, `49762407521`, `50019012247` and `50264924094`, first-error `STACK_TRACE_ERROR` counts ranged from
+  154 to 261. For 221 passing successors with a non-successor comparison, the median ratio to the same file and
+  title's all-pass median was 1.11. This is a historical proxy and association. It cannot isolate processor cost or
+  replace the shard-record classifier.
+
+**Verdict** — A3 amendment footprint, pass 1, independent runner, no author session files loaded. Revise before recording.
