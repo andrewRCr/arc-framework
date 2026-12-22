@@ -10,7 +10,7 @@ it("discovers the launch request schema in the Run and respond group", () => {
   });
   expect(JSON.parse(output.join(""))).toMatchObject({
     rootId: "urn:arc:schema:review-launch-request",
-    schemas: { "review-launch-request": { properties: { sizing: {}, marks: {} } } },
+    schemas: { "review-launch-request": { properties: { sizedAt: {}, marks: {} } } },
   });
   expect(HELP_GROUPS.review?.find(([group]) => group === "Run and respond:")?.[1]).toContain("launch");
 });

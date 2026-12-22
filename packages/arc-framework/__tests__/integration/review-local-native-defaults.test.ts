@@ -1,5 +1,6 @@
 /** Native local review defaults publish portable results from their authenticated checkout owner. */
 import { chmod, mkdir, writeFile } from "node:fs/promises";
+import { launchSizing } from "../helpers/review-protocol.js";
 import { delimiter, join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
@@ -25,7 +26,7 @@ import { composeReviewDispositionRecord } from "../../src/lib/store/kinds/review
 import { validateApprovedDispositionRecordForResult } from "../../src/scripts/review-gate/core/review-result-disposition.js";
 import { reviewEvidenceFixture } from "../fixtures/review-evidence.js";
 import type { ReviewInvocationInput } from "../../src/scripts/review-gate/runtime/invocation.js";
-import { LocalPrepareEnvelopeSchema, LocalAttestEnvelopeSchema, LocalResumeEnvelopeSchema, ReduceEnvelopeSchema, RespondEnvelopeSchema, ReviewChunkingResolveEnvelopeSchema }
+import { LocalPrepareEnvelopeSchema, LocalAttestEnvelopeSchema, LocalResumeEnvelopeSchema, ReduceEnvelopeSchema, RespondEnvelopeSchema }
   from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { parseNativeReviewOperationReference } from "../../src/scripts/review-gate/core/review-operation-reference.js";
 import { bindReviewSourceReference, parseReviewSourceReference } from "../../src/scripts/review-gate/core/review-source-reference.js";
@@ -243,7 +244,7 @@ async function fixtureLocalLaunch({ h, git, base, primary, invoke }:
     "# Task List\n\n- **Design:** spec-example.md\n\n## Success Criteria\n\n- [x] The value changes.\n");
   const sizing = await invoke(handleReviewChunkingResolve, { schemaVersion: 1, forLaunch: true,
     target: { kind: "change-set", headSha: await git("rev-parse", "HEAD"), diffBaseSha: base, baseRef: "main" } });
-  return { schemaVersion: 1, sizing, purpose: "criteria-walk", ...(criteriaReaderUnavailable ? { criteriaReaderUnavailable } : {}),
+  return { schemaVersion: 1, ...launchSizing(sizing), purpose: "criteria-walk", ...(criteriaReaderUnavailable ? { criteriaReaderUnavailable } : {}),
     marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "source:example.ts", deviation: null }] };
 }
 
@@ -823,7 +824,7 @@ it("does not admit a redundant read after a complete result at the local admissi
   const earlier = ReviewOutcomeSchema.parse(localOutcome({ target, logicalPass: 5, reasons, rubricDigest, retrigger,
     lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: owner.uid, headSha: target.headSha } }));
   await outcomes.create(earlier);
-  const basis = ReviewChunkingResolveEnvelopeSchema.parse(launch.sizing).payload.launchBasis;
+  const basis = launch.sizedAt.basis;
   const requestId = reviewOutcomeLaunchRequestId(earlier);
   if (basis?.kind !== "singleton" || requestId === null) {
     throw new Error("Expected the complete prior launch binding");

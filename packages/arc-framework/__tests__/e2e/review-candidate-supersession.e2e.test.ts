@@ -13,7 +13,7 @@ import { localOutcome } from "../fixtures/review-outcome.js";
 import { verificationTaskList } from "../fixtures/verification-task.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
-import { localPrepareRequest } from "../helpers/review-protocol.js";
+import { launchSizing, localPrepareRequest } from "../helpers/review-protocol.js";
 import { attestRead, installReviewScenarioHost, olderCandidate, prepareRead, readResult, watchCandidate } from "../helpers/review-closure-e2e.js";
 import { readStoreRecord, seedProjectIdentity, seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
@@ -124,7 +124,7 @@ it.each([false, true])("lands a singleton from real local review (retained Candi
     target: { kind: "change-set", baseRef: "main", headSha: await f.runGit("rev-parse", "HEAD"),
       diffBaseSha: await f.runGit("rev-parse", "refs/remotes/origin/main") } }), 0);
   const prepared = await prepareRead(review, { ...localPrepareRequest(), routingFacts: routing,
-    launch: { schemaVersion: 1, sizing, purpose: "follow-up", criteriaReaderUnavailable: true,
+    launch: { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up", criteriaReaderUnavailable: true,
       marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/example.ts", deviation: null }] },
   }, "complete");
   await attestRead(review, prepared, "fresh-singleton");

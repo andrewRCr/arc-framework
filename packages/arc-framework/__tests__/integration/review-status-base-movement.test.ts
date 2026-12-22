@@ -7,6 +7,7 @@
  * dependency here that is not the repository itself.
  */
 
+import { launchSizing } from "../helpers/review-protocol.js";
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -480,7 +481,7 @@ async function hostedStatusLaunch({ root, headSha }: { root: string; headSha: st
       target: { kind: "change-set", baseRef: "main", diffBaseSha, headSha } }),
   }));
   expect(sized.exitCode, sized.stdout + sized.stderr).toBe(0);
-  return { launch: { schemaVersion: 1, sizing: JSON.parse(sized.stdout), purpose: "follow-up", criteriaReaderUnavailable: true,
+  return { launch: { schemaVersion: 1, ...launchSizing(JSON.parse(sized.stdout)), purpose: "follow-up", criteriaReaderUnavailable: true,
     marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/example.ts", deviation: null }] } };
 }
 

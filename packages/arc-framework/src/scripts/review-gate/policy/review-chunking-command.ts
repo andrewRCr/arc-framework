@@ -85,6 +85,8 @@ export async function resolveReviewChunkingCommand(
   };
   const targetPayload = { target, ...(reviewDifference === undefined ? {} : { reviewDifference }), ...(parsed.launchBasis === undefined ? {} : {
     launchBasis: parsed.launchBasis,
+    sizedAt: { basis: parsed.launchBasis, headSha: target.headSha, repositoryId: target.repositoryId,
+      ...(reviewDifference === undefined ? {} : { reviewDifference }) },
     ...(parsed.scopeSelection === undefined ? {} : { selectedScope: parsed.scopeSelection.mode }),
   }) };
   if (policy.disposition === "disabled") {

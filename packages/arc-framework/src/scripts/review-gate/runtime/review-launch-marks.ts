@@ -76,12 +76,12 @@ function markingRefusal(condition: string, text: string): ReviewOwnerSelectionEr
 }
 
 function requireMovedFirstWalk(launches: readonly SingletonLaunch[], basis: SingletonBasis, target: ReviewTarget,
-  previous: NonNullable<ReviewLaunchRequest["previousSizing"]>["payload"] | undefined): void {
-  if (previous === undefined || previous.target.headSha === target.headSha || previous.target.repositoryId !== target.repositoryId
-    || !isDeepStrictEqual(previous.launchBasis, basis) || launches.some(launch => launch.codeRead !== undefined
+  previous: ReviewLaunchRequest["previousSizing"]): void {
+  if (previous === undefined || previous.headSha === target.headSha || previous.repositoryId !== target.repositoryId
+    || !isDeepStrictEqual(previous.basis, basis) || launches.some(launch => launch.codeRead !== undefined
       || launch.criteriaRead !== undefined)) {
     throw markingRefusal("There is no unfinished re-marking or earlier sizing for the first walk at this head.",
-      "Resume the recorded read or skip, or supply the stale walk's previousSizing and current sizing before the first look.");
+      "Resume the recorded read or skip, or supply the stale walk's sizedAt as previousSizing and the current sizedAt before the first look.");
   }
 }
 
@@ -132,7 +132,7 @@ Promise<{ latest?: SingletonLaunch; replay?: StoredReviewFact<SingletonLaunch> }
     return { latest: latest.value, replay: latest };
   }
   const pendingLaunch = pending.at(-1);
-  if (pendingLaunch === undefined) requireMovedFirstWalk(launches, basis, target, request.previousSizing?.payload);
+  if (pendingLaunch === undefined) requireMovedFirstWalk(launches, basis, target, request.previousSizing);
   else await requireReviewForMarks(input, basis, target, pending, pendingLaunch);
   return { latest: latest?.value };
 }

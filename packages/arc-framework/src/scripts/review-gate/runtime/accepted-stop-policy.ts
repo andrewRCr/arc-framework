@@ -179,7 +179,7 @@ export async function usesLaunchedReviewAuthority(input: ReviewInvocationInput, 
 /** provide a fresh admission route when the named producer is only history */
 export function olderReviewProducer(): ReviewOwnerSelectionError {
   return new ReviewOwnerSelectionError("invalid-input", "This older review is not named by a launch.",
-    { text: "Start a fresh review. Run arc review changeset resolve with forLaunch set to true, then use that result "
-      + "as launch input to arc review local prepare or arc review hosted request. Inspect the sizing request schema",
+    { text: "Start a fresh review. Run arc review changeset resolve with forLaunch set to true, then pass its sizedAt binding "
+      + "in the launch input to arc review local prepare or arc review hosted request. Inspect the sizing request schema",
     argv: ["arc", "review", "changeset", "resolve", "--schema"] });
 }

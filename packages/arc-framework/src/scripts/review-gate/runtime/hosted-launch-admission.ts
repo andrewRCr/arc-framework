@@ -37,7 +37,7 @@ export async function requireHeldHostedLaunch(
   const held = await readHeldAdditionalPass({ store: context.store, owner: context.workItem, repositoryId });
   if (held === undefined) return;
   throw new ReviewOwnerSelectionError("invalid-input", "The held additional pass requires an exact hosted launch.",
-    { text: "Run arc review changeset resolve with forLaunch set to true and retry with the launch input, or replay the exact launch ID." });
+    { text: "Provide the launch input, using sizedAt from arc review changeset resolve if the author sized before marking, or replay the exact launch ID." });
 }
 
 /** select an exact hosted launch in the same owner generation as request admission */

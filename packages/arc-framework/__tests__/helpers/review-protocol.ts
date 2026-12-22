@@ -6,6 +6,7 @@ import { expect } from "vitest";
 import { gitExec } from "../../src/lib/io-context.js";
 import { createReviewOutcomePort } from "../../src/lib/store/kinds/review/outcome/access.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
+import { ReviewChunkingResolveEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import type { ReviewScopeMode } from "../../src/scripts/review-gate/core/review-primitives.js";
 import { resolveLocalReviewInvocation } from "../../src/scripts/review-gate/runtime/local-review-invocation.js";
 import { git, runArc, runArcWithStdin, type RunResult } from "../e2e/helpers.js";
@@ -232,4 +233,12 @@ export async function approvedRejection(
       approvedAt: "2026-07-23T21:00:00Z",
     },
   };
+}
+
+
+/** pass only the binding and explicit scope choice produced by launch sizing */
+export function launchSizing(result: unknown) {
+  const { sizedAt, selectedScope } = ReviewChunkingResolveEnvelopeSchema.parse(result).payload;
+  if (sizedAt === undefined) throw new Error("Expected the sizing result to carry sizedAt");
+  return { sizedAt, ...(selectedScope === undefined ? {} : { scope: selectedScope }) };
 }

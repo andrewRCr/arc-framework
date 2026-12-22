@@ -12,15 +12,14 @@ import { buildLocalCompleteReviewInput, LocalCompleteReviewInputSchema } from ".
 import { readLatestReviewStartingPoint } from "../../lib/store/kinds/review/launch/starting-point.js";
 import { BaseMergeInputSchema, MergedBaseResultSchema } from "../base/merge.js";
 import { readRepositoryIdentity } from "../review-gate/hosts/local/git-common-state.js";
-import { deriveLocalReviewTarget, resolveObservedReviewDiffBase } from "../review-gate/hosts/local/repository-target.js";
+import { resolveObservedReviewDiffBase } from "../review-gate/hosts/local/repository-target.js";
+import type { ReviewLaunchRequest } from "../review-gate/core/review-launch-command-schema.js";
 import type { HostedProviderId } from "../review-gate/hosted/request.js";
 import { HostedRequestInputSchema } from "../review-gate/runtime/hosted-request-input.js";
 import { observeHostedRequestBase } from "../review-gate/runtime/hosted-request-observation.js";
 import { resolveConfiguredLanePolicy } from "../review-gate/policy/lane-policy-config.js";
 import { selectLaterReviewSource } from "../review-gate/policy/review-source-eligibility.js";
-import { resolveReviewChunkingCommand } from "../review-gate/policy/review-chunking-command.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../review-gate/policy/standard-review.js";
-import { readReviewLaunchSizingBasis } from "../review-gate/runtime/review-launch-source.js";
 import { createReviewCompositionContext } from "../review-gate/runtime/composition-context.js";
 import { readAcceptedStopComparison } from "../review-gate/runtime/accepted-stop-policy.js";
 import { StandingAcceptedStopSchema } from "../review-gate/review-closure-schema.js";
@@ -142,22 +141,11 @@ async function planConflictPush(context: ReviewContext, target: IntegrationMerge
   return { kind: "push-for-hosted" as const, push: { requiresApproval: push.value !== "on-workflow", argv }, continuation };
 }
 
-async function hostedConflictLaunch(input: ReviewRoutingInput, context: ComparisonContext, provider: HostedProviderId) {
-  const bound = createReviewCompositionContext(context);
-  if (bound.family.mode !== "stored") return undefined;
-  const repositoryId = await readRepositoryIdentity(bound.publisher, bound);
-  if (repositoryId === null) throw new Error("Restore the review repository identity, then retry hosted review.");
-  const target = await deriveLocalReviewTarget({ ...context, repositoryId, baseRef: input.target.baseRef,
-    readObservedBaseTip: () => Promise.resolve(context.baseTipSha) });
-  const launchBasis = await readReviewLaunchSizingBasis({ ...context, ...bound }, target);
-  const sizing = await resolveReviewChunkingCommand({ schemaVersion: 1, target, launchBasis,
-    scopeSelection: { mode: "whole-target", target } }, {
-    exec: context.reads?.rawExec() ?? createRawGitExec(context.cwd),
-    readSettings: () => readConfigSettings(context.cwd),
-    readDeliveryBinding: () => Promise.resolve({ status: "authoritative-unbound" }),
-  });
-  return { schemaVersion: 1 as const, sizing, purpose: "follow-up" as const, marks: [],
-    codeSource: provider, ...(input.localCodeReaderUnavailable === true ? { localCodeReaderUnavailable: true as const } : {}) };
+function hostedConflictLaunch(input: ReviewRoutingInput, context: ComparisonContext,
+  provider: HostedProviderId): ReviewLaunchRequest | undefined {
+  if (createReviewCompositionContext(context).family.mode !== "stored") return undefined;
+  return { schemaVersion: 1, purpose: "follow-up", scope: "whole-target", marks: [],
+    codeSource: provider, ...(input.localCodeReaderUnavailable === true ? { localCodeReaderUnavailable: true } : {}) };
 }
 
 async function routeHostedConflictReview(input: ReviewRoutingInput, context: ComparisonContext, provider: HostedProviderId | undefined,
@@ -179,7 +167,7 @@ async function routeHostedConflictReview(input: ReviewRoutingInput, context: Com
     return { kind: "accepted-stop", reason: "hosted-errand-unavailable",
       detail: error instanceof Error ? error.message : String(error) };
   }
-  const launch = await hostedConflictLaunch(input, context, provider);
+  const launch = hostedConflictLaunch(input, context, provider);
   const request = HostedRequestInputSchema.parse({
     schemaVersion: 1, target: { repository, pullRequest, headSha }, provider, coverage: "complete",
     vehicle: { kind: "errand", standardReview: { obligation: "required", reasons: ["unknown-change-set"],

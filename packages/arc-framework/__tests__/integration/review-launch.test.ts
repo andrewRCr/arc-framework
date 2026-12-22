@@ -1,3 +1,4 @@
+import { launchSizing } from "../helpers/review-protocol.js";
 import { reviewDecisionKey } from "../../src/lib/store/kinds/review/decision/key.js";
 import { ReviewStopEnvelopeSchema } from "../../src/scripts/review-gate/core/review-stop-command-schema.js";
 import { expect, it, onTestFinished } from "vitest";
@@ -89,10 +90,11 @@ async function launchCheckout(options: { layered?: boolean; criteria?: string; a
     criteriaFixesOf?: number, options: { criteriaFixWitness?: unknown; criteriaReaderUnavailable?: true; previousSizing?: unknown;
       localCodeReaderUnavailable?: true; codeSource?: "codex-pr"; store?: Store } = {}) {
     const output: string[] = [];
-    const { store = h.reference.store, ...routing } = options;
+    const { store = h.reference.store, previousSizing, ...routing } = options;
     await handleReviewLaunch("-", {
       resolveRoot: () => cwd, readText: async () => JSON.stringify({
-        schemaVersion: 1, sizing, purpose, marks: suppliedMarks, postPublicationFixes, criteriaFixesOf, ...routing,
+        schemaVersion: 1, ...launchSizing(sizing),
+        ...(previousSizing === undefined ? {} : { previousSizing: launchSizing(previousSizing).sizedAt }), purpose, marks: suppliedMarks, postPublicationFixes, criteriaFixesOf, ...routing,
       }),
       write: value => output.push(value), setExitCode: () => {},
     }, undefined, { ...h.native, store });
@@ -276,7 +278,7 @@ async function launchWithConcludedCodeRead(f: Awaited<ReturnType<typeof launchCh
   const requestId = reviewOutcomeLaunchRequestId(outcome);
   if (requestId === null) throw new Error("Expected a local code request");
   const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(await recordReviewLaunch({
-    schemaVersion: 1, sizing, purpose: "criteria-walk", marks: supplied,
+    schemaVersion: 1, ...launchSizing(sizing), purpose: "criteria-walk", marks: supplied,
   }, f.h.native, { target, codeRead: { kind: "local", orderedRead: null, requestId,
     logicalPass: outcome.logicalPass, retryGeneration: 0, baseTipSha: target.diffBaseSha } }));
   await createReviewOutcomePort(store, f.owner).create(outcome);
@@ -337,7 +339,7 @@ it("preserves the earlier marks while a local difference read is admitted at the
   const outcome = ReviewOutcomeSchema.parse(localOutcome({ target, logicalPass: 2 }));
   const requestId = reviewOutcomeLaunchRequestId(outcome);
   if (requestId === null) throw new Error("Expected a local code request");
-  const result = await recordReviewLaunch({ schemaVersion: 1, sizing, purpose: "follow-up", marks: [] }, f.h.native, {
+  const result = await recordReviewLaunch({ schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up", marks: [] }, f.h.native, {
     target, codeRead: { kind: "local", requestId, logicalPass: 2, retryGeneration: 0, baseTipSha: target.diffBaseSha,
       orderedRead: { startingPoint: { diffBaseSha: target.diffBaseSha, headSha: reviewDifference.commits[0] },
         input: { wholeChange: [target.diffBaseSha, target.headSha], difference: reviewDifference } } },
@@ -815,7 +817,7 @@ it("refuses a prepared amendment when another launch has already witnessed its m
   await editArtifact(f, f.taskList, f.taskList.content + "- [x] The review report is retained.\n");
   const fresh = { ...marks[0]!, locus: "Success Criteria > 2" };
   const sizing = ReviewChunkingResolveEnvelopeSchema.parse(await f.size());
-  const delayed = await prepareReviewLaunch({ schemaVersion: 1, sizing, purpose: "follow-up", marks: [fresh] }, f.h.native);
+  const delayed = await prepareReviewLaunch({ schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up", marks: [fresh] }, f.h.native);
   const completed = ReviewLaunchEnvelopeSchema.parse(await f.launch(sizing, "follow-up", [fresh]));
   await expect(delayed()).rejects.toThrow("The preceding criteria launch changed");
   expect((await listReviewLaunches(f.h.reference.store, f.owner)).map(entry => entry.value.id))
@@ -1047,7 +1049,7 @@ it("keeps the completed code pass and reports the design versions supplied to it
   const requestId = reviewOutcomeLaunchRequestId(outcome);
   if (requestId === null) throw new Error("Expected a local code request");
   const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(await recordReviewLaunch({
-    schemaVersion: 1, sizing, purpose: "criteria-walk", marks,
+    schemaVersion: 1, ...launchSizing(sizing), purpose: "criteria-walk", marks,
   }, f.h.native, { target: sizing.payload.target, codeRead: { kind: "local", orderedRead: null, requestId,
     logicalPass: outcome.logicalPass, retryGeneration: 0, baseTipSha: sizing.payload.target.diffBaseSha } }));
   const outcomes = createReviewOutcomePort(f.h.reference.store, f.owner);
@@ -1087,7 +1089,7 @@ it.each([false, true])("reports a hosted code pass's committed review copy from 
   const requestId = reviewOutcomeLaunchRequestId(outcome);
   if (requestId === null) throw new Error("Expected a hosted code request");
   const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(await recordReviewLaunch({
-    schemaVersion: 1, sizing, purpose: "criteria-walk", marks,
+    schemaVersion: 1, ...launchSizing(sizing), purpose: "criteria-walk", marks,
   }, f.h.native, { target, codeRead: { kind: "hosted", requestId, logicalPass: outcome.logicalPass, retryGeneration: 0,
     admission: { headSha: target.headSha, admittedBase: target.baseRef, earlierStartingPoint: null,
       observation: { baseTipSha: target.diffBaseSha, mergeBaseSha: target.diffBaseSha, pullRequestBase: target.baseRef } } } }));
@@ -1493,7 +1495,7 @@ it.each(["[]", "[delegated-agent]"])("reports an Errand with no admitted read wi
   const sizing = await invoke(handleReviewChunkingResolve, { schemaVersion: 1, forLaunch: true,
     target: { kind: "change-set", baseRef: "main", diffBaseSha: base, headSha } });
   expect(sizing).toMatchObject({ payload: { launchBasis: { kind: "errand", owner } } });
-  const launched = await invoke(handleReviewLaunch, { schemaVersion: 1, sizing, purpose: "follow-up", marks: [] });
+  const launched = await invoke(handleReviewLaunch, { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up", marks: [] });
   expect(launched, JSON.stringify(launched))
     .toMatchObject({ state: "no-reads", diagnostics: [expect.objectContaining({ code: "no-review-reads" })] });
   expect(await listReviewLaunches(h.reference.store, owner)).toEqual([]);
@@ -1505,7 +1507,7 @@ it("publishes a prepared hosted look only after authority passes and before pend
   await mkdir(directory, { recursive: true });
   await writeFile(join(directory, "arc-config.yml"), "review.standard_sources: [codex-pr]\n");
   const sizing = ReviewChunkingResolveEnvelopeSchema.parse(await f.size());
-  const request = ReviewLaunchRequestSchema.parse({ schemaVersion: 1, sizing, purpose: "criteria-walk", marks });
+  const request = ReviewLaunchRequestSchema.parse({ schemaVersion: 1, ...launchSizing(sizing), purpose: "criteria-walk", marks });
   const reviewTarget = sizing.payload.target;
   const { admission: terms } = createHostedHandleFixture({ repositoryId: project, reviewTarget, provider: "codex-pr",
     target: { repository: "owner/repository", pullRequest: 42, headSha: reviewTarget.headSha } });

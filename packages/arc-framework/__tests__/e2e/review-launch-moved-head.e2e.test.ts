@@ -36,7 +36,7 @@ it("admits a complete hosted read on the moved head with the earlier marks and r
   expect(await invoke(f.cwd, ["review", "launch", "-"], launch)).toMatchObject({
     payload: { criteriaMarks: "re-mark-after-read", launch: { id: read?.id } },
   });
-  await witnessAfterAnotherMove(f, launch.sizing, original.marks);
+  await witnessAfterAnotherMove(f, launch.sizedAt, original.marks);
 }, testTimeout);
 
 it("keeps marks on an ordered local launch prepared directly after a moved head", async () => {
@@ -92,7 +92,7 @@ it("carries marks separately from the gate that checks the new head's tree", asy
     checks: [expect.objectContaining({ id: "verify", outcome: "passed" })] } });
 }, testTimeout);
 
-async function witnessAfterAnotherMove(f: Awaited<ReturnType<typeof hostedCheckout>>, readSizing: unknown,
+async function witnessAfterAnotherMove(f: Awaited<ReturnType<typeof hostedCheckout>>, readSizing: Awaited<ReturnType<Awaited<ReturnType<typeof hostedCheckout>>["launchInput"]>>["sizedAt"],
   previous: { locus: string; state: string; evidence: string; deviation: null }[]) {
   const gateReceipt = join(f.cwd, "gate-ran");
   await writeFile(join(f.cwd, ".arc", "system", "arc-checks.yml"), JSON.stringify({
@@ -104,13 +104,13 @@ async function witnessAfterAnotherMove(f: Awaited<ReturnType<typeof hostedChecko
   const argv = ["review", "launch", "-"];
   const before = await f.launches();
   await f.git("commit", "--allow-empty", "-m", "Move again before witnessing the marks");
-  const stale = await runArcWithStdin(argv, f.cwd, JSON.stringify({ ...submission, sizing: readSizing }));
+  const stale = await runArcWithStdin(argv, f.cwd, JSON.stringify({ ...submission, sizedAt: readSizing }));
   expect(stale.exitCode).toBe(1);
   expect(stale.stdout).toMatch(/head or branch moved since sizing/iu);
   expect(await f.launches()).toEqual(before);
   const headSha = await f.git("rev-parse", "HEAD");
-  const { sizing } = await f.launchInput(headSha);
-  const witness = RecordedReviewLaunchEnvelopeSchema.parse(await invoke(f.cwd, argv, { ...submission, sizing }));
+  const { sizedAt } = await f.launchInput(headSha);
+  const witness = RecordedReviewLaunchEnvelopeSchema.parse(await invoke(f.cwd, argv, { ...submission, sizedAt }));
   expect(witness).toMatchObject({ nextAction: "none", payload: { criteriaMarks: "re-marked", launch: {
     binding: { singleton: { headSha } }, criteria: marks,
   } } });

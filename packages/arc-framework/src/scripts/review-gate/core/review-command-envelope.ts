@@ -6,7 +6,7 @@ import { z } from "zod";
 import { LaterReviewSourceSchema } from "../policy/review-source-eligibility.js";
 import { OrderedReviewInputSchema, ReviewDifferenceInputSchema } from "../../../lib/git/review-read-input.js";
 import { NextPassFactsSchema } from "../policy/next-pass-facts-schema.js";
-import { ReviewLaunchBasisSchema } from "./review-launch-basis.js";
+import { ReviewLaunchBasisSchema, ReviewLaunchSizingBindingSchema } from "./review-launch-basis.js";
 import { LocalAttestStopEnvelopeSchemas } from "./local-attest-stop-envelope.js";
 import { NativeReviewOperationRefSchema } from "./review-operation-reference.js";
 import { ReviewCommandModeSchema, ReviewCommandHeaderShape as HeaderShape,
@@ -90,6 +90,7 @@ const CurrentOperationPayloadShape = {
 const ReviewChunkingBasePayload = {
   target: ReviewTargetSchema,
   launchBasis: ReviewLaunchBasisSchema.optional(),
+  sizedAt: ReviewLaunchSizingBindingSchema.optional(),
   selectedScope: z.enum(["whole-target", "chunked"]).optional(),
   reviewDifference: ReviewDifferenceInputSchema.optional(),
 };

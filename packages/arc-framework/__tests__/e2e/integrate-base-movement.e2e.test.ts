@@ -6,6 +6,7 @@
  * a host that answers, which is what this fixture builds.
  */
 
+import { launchSizing } from "../helpers/review-protocol.js";
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -518,7 +519,7 @@ it.runIf(onStore())("rechecks an unfinished criteria look at checkpoint and agai
   const [headSha, diffBaseSha] = await Promise.all([git(repository, ["rev-parse", "HEAD"]), git(repository, ["rev-parse", "main"])]);
   const sizing: unknown = await invoke(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
     target: { kind: "change-set", baseRef: "main", diffBaseSha, headSha } });
-  const launchId = (await invoke(["launch"], { schemaVersion: 1, sizing, purpose: "criteria-walk",
+  const launchId = (await invoke(["launch"], { schemaVersion: 1, ...launchSizing(sizing), purpose: "criteria-walk",
     marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/example.ts", deviation: null }] })).payload.launch.id as string;
   const expected = { reason: "review-closure-open", payload: {
     closure: { blockers: [{ kind: "criteria-read-unfinished", launchId }] },

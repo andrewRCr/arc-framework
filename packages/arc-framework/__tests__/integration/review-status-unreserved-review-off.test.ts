@@ -1,3 +1,4 @@
+import { launchSizing } from "../helpers/review-protocol.js";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
@@ -129,7 +130,7 @@ async function retainLocalAttempt({ cwd, configure, exec, baseSha, headSha }: Aw
     target: { kind: "change-set", baseRef: "main", diffBaseSha: baseSha, headSha } });
   const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, {
     schemaVersion: 1, evaluatorIdentity: "independent-reviewer", routingFacts,
-    launch: { schemaVersion: 1, sizing, purpose: "criteria-walk", criteriaReaderUnavailable: true,
+    launch: { schemaVersion: 1, ...launchSizing(sizing), purpose: "criteria-walk", criteriaReaderUnavailable: true,
       marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/example.ts", deviation: null }] },
   }));
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));

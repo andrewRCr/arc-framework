@@ -23,7 +23,7 @@ import { withReviewReport } from "../fixtures/review-report-input.js";
 import { verificationTaskList } from "../fixtures/verification-task.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { makeGitExec } from "../helpers/integration.js";
-import { localPrepareRequest } from "../helpers/review-protocol.js";
+import { launchSizing, localPrepareRequest } from "../helpers/review-protocol.js";
 import { additionalRead, approveScenarioFinding, approveScenarioFindings, approveScenarioFix, attestRead, installReviewScenarioHost, moveReviewBase,
   prepareRead, readResult, revertAdoptedReview, stopReason, stopWithFix, watchCandidate, type OrderedInput } from "../helpers/review-closure-e2e.js";
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
@@ -169,7 +169,7 @@ async function followUpLaunch(f: Fixture) {
     schemaVersion: 1, forLaunch: true, target: { kind: "change-set", baseRef: "main",
       diffBaseSha: await f.git("merge-base", "HEAD", "origin/main"), headSha: await f.git("rev-parse", "HEAD") },
   }), 0);
-  return { schemaVersion: 1, sizing, purpose: "follow-up", criteriaReaderUnavailable: true,
+  return { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up", criteriaReaderUnavailable: true,
     marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: retainedPath, deviation: null }] };
 }
 

@@ -12,7 +12,7 @@ export const HostedRequestInputSchema = HostedRequestActionSchema.safeExtend({
     context.addIssue({ code: "custom", path: ["launch"], message: "A delivery-member review uses its own admission." });
   }
   if (request.launch !== undefined && request.launchId !== undefined) {
-    context.addIssue({ code: "custom", path: ["launchId"], message: "Supply the sizing for a fresh launch or the ID of the exact launch to resume." });
+    context.addIssue({ code: "custom", path: ["launchId"], message: "Supply the input for a fresh launch or the ID of the exact launch to resume." });
   }
 });
 

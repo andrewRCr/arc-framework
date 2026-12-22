@@ -20,7 +20,7 @@ import { verificationTaskList } from "../fixtures/verification-task.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { setupWorktreeSiblings } from "../helpers/multi-clone.js";
 import { attestRead, installReviewScenarioHost, prepareRead, readResult } from "../helpers/review-closure-e2e.js";
-import { localPrepareRequest } from "../helpers/review-protocol.js";
+import { launchSizing, localPrepareRequest } from "../helpers/review-protocol.js";
 import { reviewTrace } from "../helpers/review-trace.js";
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
@@ -87,7 +87,7 @@ async function concludeLocal(f: Checkout, marks: unknown[]) {
   const review = (args: string[], input: unknown) => f.cli(["review", ...args, "-"], input);
   const request = localPrepareRequest();
   const pending = await prepareRead(review, { ...request, routingFacts: { ...request.routingFacts, reviewRisk: "sensitive" },
-    launch: { schemaVersion: 1, sizing, purpose: "follow-up", criteriaReaderUnavailable: true, marks } }, "complete");
+    launch: { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up", criteriaReaderUnavailable: true, marks } }, "complete");
   await attestRead(review, pending, `clean-${f.slug}`);
 }
 

@@ -6,6 +6,7 @@
  * skill consumption. This covers the real path resolution that unit tests stub.
  */
 import { withReviewReport } from "../fixtures/review-report-input.js";
+import { launchSizing } from "../helpers/review-protocol.js";
 
 import { execFile } from "node:child_process";
 import { access, chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
@@ -460,7 +461,7 @@ describe("arc review respond for an Errand", () => {
     const sizing = await invokeReview(repository, ["review", "changeset", "resolve", "-"], {
       schemaVersion: 1, forLaunch: true, target: { kind: "change-set", baseRef: "main", diffBaseSha, headSha },
     });
-    return { schemaVersion: 1, sizing, purpose: "follow-up", marks: [] };
+    return { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up", marks: [] };
   }
 
   async function openReviewErrand() {

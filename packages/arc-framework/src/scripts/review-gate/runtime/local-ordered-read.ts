@@ -77,9 +77,9 @@ export async function readLocalComparisonOrder(
 
 /** size a committed checkout's live review difference using its selected owner's facts */
 export async function readCommittedReviewDifference(input: ReviewInvocationInput & ReviewInvocationContext,
-  target: ReviewTarget): Promise<ReviewDifferenceInput | undefined> {
+  target: ReviewTarget, observedBaseTip?: string): Promise<ReviewDifferenceInput | undefined> {
   if (target.kind !== "change-set" || !input.store.capabilities.stateOffBranch) return undefined;
-  if ((await readReviewLaunchHead(input)).headSha !== target.headSha) return undefined;
+  if (observedBaseTip === undefined && (await readReviewLaunchHead(input)).headSha !== target.headSha) return undefined;
   const live = await readLocalReviewLiveContext(input);
   const owner = corroborateLocalReviewOwner(input.workItem, live);
   if (owner === undefined) return undefined;
@@ -87,7 +87,7 @@ export async function readCommittedReviewDifference(input: ReviewInvocationInput
   if (family.mode !== "stored") return undefined;
   const order = await readLocalComparisonOrder({ ...input, store, owner, sizing: true,
     treatmentContext: localComparisonTreatment(owner, live.meta !== null),
-    readBaseTip: () => readLocalReviewBaseTip({ ...input, baseRef: target.baseRef }) }, target, family.ports.outcomes);
+    readBaseTip: async () => observedBaseTip ?? readLocalReviewBaseTip({ ...input, baseRef: target.baseRef }) }, target, family.ports.outcomes);
   return order === undefined ? undefined : buildReviewDifferenceInput(order.comparison);
 }
 
@@ -106,12 +106,12 @@ export function bindOrderedLocalRead(
 
 /** refuse a chunk selection made for different comparison trees or paths */
 export function confirmLocalComparisonSelection(request: LocalPrepareRequest, order: LocalComparisonOrder | undefined): void {
-  const sizing = request.launch?.sizing.payload;
-  if (sizing?.selectedScope === undefined && sizing?.reviewDifference === undefined) return;
+  const launch = request.launch;
+  if (launch?.sizedAt === undefined || (launch.scope === undefined && launch.sizedAt.reviewDifference === undefined)) return;
   const current = order === undefined ? undefined : buildReviewDifferenceInput(order.comparison);
-  if (!isDeepStrictEqual(sizing.reviewDifference, current)) {
+  if (!isDeepStrictEqual(launch.sizedAt.reviewDifference, current)) {
     throw new LocalPrepareCommandError("The selected scope no longer matches the current review difference. "
-      + "Run arc review changeset resolve again and retry local prepare with the new sizing.");
+      + "Run arc review changeset resolve again and retry local prepare with the new sizedAt binding.");
   }
 }
 

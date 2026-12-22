@@ -1,5 +1,6 @@
 /** Local preparation reports exact change-request observations from Git and GitHub processes */
 import { mkdir, writeFile } from "node:fs/promises";
+import { launchSizing } from "../helpers/review-protocol.js";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, it, onTestFinished } from "vitest";
@@ -116,7 +117,7 @@ async function fixture({ failAncestry = false } = {}) {
     const sizing = await invoke(handleReviewChunkingResolve, { schemaVersion: 1, forLaunch: true,
       target: { kind: "change-set", headSha: head, diffBaseSha: base, baseRef: "main" } });
     expect(sizing.exitCode).toBe(0);
-    return { schemaVersion: 1, sizing: sizing.value, purpose: "criteria-walk", criteriaReaderUnavailable: true,
+    return { schemaVersion: 1, ...launchSizing(sizing.value), purpose: "criteria-walk", criteriaReaderUnavailable: true,
       marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "source:example.ts", deviation: null }] };
   };
   const unbindHost = () => git("remote", "set-url", "origin", pathToFileURL(harness.origin).href);

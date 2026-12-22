@@ -8,7 +8,7 @@ import type { GitExec } from "../lib/git/exec.js";
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
 import { recordReviewLaunch } from "../scripts/review-gate/runtime/review-launch-command.js";
 
-/** consume a committed sizing result and record the review inputs it binds */
+/** size the checkout and record the review inputs it binds */
 export async function handleReviewLaunch(source: string, overrides: Partial<ReviewHandlerBoundary> = {},
   context?: InteractionContext, invocation: ReviewInvocationOptions & { exec?: GitExec } = {}): Promise<void> {
   const exec = invocation.exec ?? createGitExec(context?.subprocess);

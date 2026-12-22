@@ -1,8 +1,9 @@
 /** One operational backend and project-identity reader shared by nested review compositions. */
 import { requireNativeReviewDecisionReferences, type ReviewGrantReferences } from "../policy/review-grant-references.js";
-import type { GitExec } from "../../../lib/git/exec.js";
+import type { GitExec, RawGitExec } from "../../../lib/git/exec.js";
 import type { Store } from "../../../lib/store/contract.js";
 import type { OwnerIdentity } from "../../../lib/store/identity.js";
+import { createRawGitExec } from "../../../lib/io-context.js";
 import { createStore } from "../../../lib/store/create.js";
 import { createDefaultStorePorts } from "../../../lib/store/default-store-ports.js";
 import { retryEndedItemHistory } from "../../../lib/store/history-retry.js";
@@ -41,6 +42,13 @@ export function resolveReviewInvocation(input: ReviewInvocationInput, references
   requireNativeReviewDecisionReferences(store.capabilities.stateOffBranch, references);
   return { store, exec: reads?.exec ?? input.exec, reads, projectId: input.projectId ?? createProjectIdentityReader(store),
     ...(input.workItem === undefined ? {} : { workItem: input.workItem }) };
+}
+
+/** bind raw Git for launch sizing without replacing another review operation's executor */
+export function resolveReviewLaunchInvocation(input: ReviewInvocationInput):
+ReviewInvocationInput & ReviewInvocationContext & { sizingGit: RawGitExec } {
+  const bound = resolveReviewInvocation(input);
+  return { ...input, ...bound, sizingGit: bound.reads?.rawExec() ?? createRawGitExec(input.cwd) };
 }
 
 /** Retain one bound invocation for each checkout resolved by a handler's deferred callbacks. */

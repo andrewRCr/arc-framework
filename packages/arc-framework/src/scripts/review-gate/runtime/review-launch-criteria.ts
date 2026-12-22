@@ -3,6 +3,7 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmFromMarkdown } from "mdast-util-gfm";
 import { gfm } from "micromark-extension-gfm";
 import { digestBytes } from "../../../lib/kernel/index.js";
+import type { ReviewLaunchRequest } from "../core/review-launch-command-schema.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import type { ReviewLaunchCriterion, ReviewLaunchCriterionIdentity, ReviewLaunchMark } from "../../../lib/store/kinds/review/launch/criteria.js";
 
@@ -117,5 +118,35 @@ export function bindReviewLaunchCriteria(content: string, marks: readonly Review
     const mark = byLocus.get(criterion.locus);
     if (mark === undefined) throw invalidCriteria(`Criterion ${criterion.locus} has no mark.`);
     return { ...mark, ...criterion };
+  });
+}
+
+/** stop admission while an author mark still identifies an unmet criterion */
+export function requireMetCriteriaMarks(marks: readonly ReviewLaunchMark[]): void {
+  const unmet = marks.find(mark => mark.state === "[ ]");
+  if (unmet === undefined) return;
+  throw new ReviewOwnerSelectionError("invalid-input", `Criterion ${unmet.locus} is unmet (${unmet.evidence}).`,
+    { text: "Fix the gap, size the current head, re-mark the criterion with evidence, then retry the launch." });
+}
+
+
+/** confirm explicit text identities and keep only the author's judgment for the existing mark binder */
+export function confirmReviewLaunchMarks(content: string, request: ReviewLaunchRequest): ReviewLaunchMark[] {
+  const { sizedAt, marks } = request;
+  requireMetCriteriaMarks(marks);
+  if (marks.length === 0 || (sizedAt !== undefined && marks.every(mark => mark.digest === undefined))) return marks;
+  const digests = new Map(identifyCriteria(content).map(criterion => [criterion.locus, criterion.digest]));
+  return marks.map(({ digest, ...mark }) => {
+    const current = digests.get(mark.locus);
+    if (digest === undefined && sizedAt === undefined) {
+      throw new ReviewOwnerSelectionError("invalid-input", `Criterion ${mark.locus} has a mark without a criterion digest or a sizedAt binding.`,
+        { text: "Re-mark the current criterion and supply its text digest, or size the current task list before re-marking and supply sizedAt." });
+    }
+    if (digest !== undefined && digest !== current) {
+      throw new ReviewOwnerSelectionError("invalid-input",
+        `Criterion ${mark.locus} changed since it was marked. Marked digest ${digest}, observed ${current ?? "no criterion at that locus"}.`,
+        { text: "Re-mark the current criterion with its digest and evidence, then retry the launch." });
+    }
+    return mark;
   });
 }

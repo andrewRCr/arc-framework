@@ -1,7 +1,7 @@
 /** exercise fixed-head criteria rereads across separate packaged CLI invocations */
 import { expect, it, onTestFinished } from "vitest";
 import { cleanupTempDir, createTempRepo, git, runArc } from "./helpers.js";
-import { invoke } from "../helpers/review-protocol.js";
+import { launchSizing, invoke } from "../helpers/review-protocol.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { seedStore } from "../helpers/store/seed-store.js";
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
@@ -41,7 +41,7 @@ it("recovers the exact bounded criteria scope from stored launch versions in a f
   const launch = async (marks: object[]) => {
     const sizing = await invoke(root, ["review", "changeset", "resolve", "-"], { schemaVersion: 1, forLaunch: true, target });
     return RecordedReviewLaunchEnvelopeSchema.parse(await invoke(root, ["review", "launch", "-"],
-      { schemaVersion: 1, sizing, purpose: "criteria-walk", marks })).payload;
+      { schemaVersion: 1, ...launchSizing(sizing), purpose: "criteria-walk", marks })).payload;
   };
   const { artifacts, codeHead, ...header } = adversarialPassFixture("criteria");
   void artifacts; void codeHead;

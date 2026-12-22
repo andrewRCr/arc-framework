@@ -1,18 +1,22 @@
 /** JSON command envelopes for binding an exact review launch */
 import { z } from "zod";
-import { ReviewChunkingResolveEnvelopeSchema } from "./review-command-envelope.js";
+import { ReviewLaunchSizingBindingSchema } from "./review-launch-basis.js";
 import { reviewCommandEnvelopeVariant } from "./review-command-envelope-base.js";
 import { RecordReferenceSchema, RecordVersionSchema } from "../../../lib/store/identity.js";
 import { CriteriaFixSelectionSchema, CriteriaPassNumberSchema, ReviewLaunchCriteriaMarkingSchema, ReviewLaunchPostPublicationFixesSchema, ReviewLaunchSchema } from "../../../lib/store/kinds/review/launch/schema.js";
+import { ReviewCanonicalDigestSchema } from "./gate-contract-v2-schema.js";
 import { StandardReviewSourceIdSchema } from "../policy/review-source-id.js";
 import { ReviewLaunchCriterionIdentitySchema, ReviewLaunchMarkSchema } from "../../../lib/store/kinds/review/launch/criteria.js";
 
 export const ReviewLaunchRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
-  sizing: ReviewChunkingResolveEnvelopeSchema,
+  sizedAt: ReviewLaunchSizingBindingSchema.optional().describe("The sizedAt binding from the sizing run before the criteria walk."),
+  scope: z.enum(["whole-target", "chunked"]).optional(),
   purpose: z.enum(["criteria-walk", "follow-up", "marks-only"]),
-  marks: z.array(ReviewLaunchMarkSchema),
-  previousSizing: ReviewChunkingResolveEnvelopeSchema.optional(),
+  marks: z.array(ReviewLaunchMarkSchema.extend({
+    digest: ReviewCanonicalDigestSchema.optional().describe("The marked criterion text digest, required without a sizedAt binding."),
+  })),
+  previousSizing: ReviewLaunchSizingBindingSchema.optional(),
   postPublicationFixes: ReviewLaunchPostPublicationFixesSchema.optional(),
   criteriaFixesOf: CriteriaPassNumberSchema.optional(),
   criteriaFixWitness: CriteriaFixSelectionSchema.optional(),

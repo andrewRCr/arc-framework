@@ -1,5 +1,6 @@
 /** Built-CLI proof that later same-head review reopens publication readiness. */
 
+import { launchSizing } from "../helpers/review-protocol.js";
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
@@ -167,7 +168,7 @@ async function localLaunch(root: string, env: Record<string, string>) {
   const sizing = await invoke(root, ["review", "changeset", "resolve", "-"], {
     schemaVersion: 1, forLaunch: true, target: { kind: "change-set", baseRef: "main", diffBaseSha, headSha },
   }, env);
-  return { schemaVersion: 1, sizing, purpose: "follow-up", criteriaReaderUnavailable: true,
+  return { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up", criteriaReaderUnavailable: true,
     marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/example.ts", deviation: null }] };
 }
 
@@ -242,7 +243,7 @@ it("rechecks an unfinished criteria look before ready replay and publication", a
   const sizing = await invoke(root, ["review", "changeset", "resolve", "-"], {
     schemaVersion: 1, forLaunch: true, target: { kind: "change-set", baseRef: "main", diffBaseSha, headSha },
   }, env);
-  const launched = await invoke(root, ["review", "launch", "-"], { schemaVersion: 1, sizing, purpose: "criteria-walk",
+  const launched = await invoke(root, ["review", "launch", "-"], { schemaVersion: 1, ...launchSizing(sizing), purpose: "criteria-walk",
     marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/example.ts", deviation: null }] }, env);
   const launchId = (launched.payload.launch as { id: string }).id;
   const unfinished = { closure: { blockers: [{ kind: "criteria-read-unfinished", launchId }] } };
@@ -361,7 +362,7 @@ it("publishes with the launched pull-request read still owed", async () => {
   const sizing = await invoke(root, ["review", "changeset", "resolve", "-"], { schemaVersion: 1, forLaunch: true,
     target: { kind: "change-set", baseRef: "main", diffBaseSha, headSha },
   }, env);
-  const launched = await invoke(root, ["review", "launch", "-"], { schemaVersion: 1, sizing, purpose: "criteria-walk",
+  const launched = await invoke(root, ["review", "launch", "-"], { schemaVersion: 1, ...launchSizing(sizing), purpose: "criteria-walk",
     criteriaReaderUnavailable: true,
     marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/example.ts", deviation: null }] }, env);
   const launchId = (launched.payload.launch as { id: string }).id;

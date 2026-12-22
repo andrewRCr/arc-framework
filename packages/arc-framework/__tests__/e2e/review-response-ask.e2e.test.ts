@@ -15,7 +15,7 @@ import { hostedCheckout, identity as hostedIdentity, requestResult } from "../he
 import { makeGitExec } from "../helpers/integration.js";
 import { localReviewResult } from "../helpers/in-process-review.js";
 import { approveScenarioFindings, attestRead, installReviewScenarioHost, prepareRead, readResult } from "../helpers/review-closure-e2e.js";
-import { continuation, localPrepareRequest, type ReductionFindingsPayload } from "../helpers/review-protocol.js";
+import { launchSizing, continuation, localPrepareRequest, type ReductionFindingsPayload } from "../helpers/review-protocol.js";
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { cleanupTempDir, createTempRepo, git, runArcNoTty, runArcWithStdin } from "./helpers.js";
@@ -92,7 +92,7 @@ async function codeAndCriteria(f: Fixture, first: Read, codeFinding = finding) {
     target: { kind: "change-set", baseRef: "main", diffBaseSha: f.diffBaseSha, headSha: f.headSha } }), 0);
   const request = localPrepareRequest();
   const prepared = await prepareRead(f.review, { ...request, routingFacts: { ...request.routingFacts, reviewRisk: "sensitive" },
-    launch: { schemaVersion: 1, sizing, purpose: "follow-up",
+    launch: { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up",
       marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: reviewed, deviation: null }] } }, "complete");
   const launch = (await listReviewLaunches(f.store, f.owner)).at(-1)?.value;
   expect(launch).toMatchObject({ criteriaRead: { diffBaseSha: f.diffBaseSha }, codeRead: { kind: "local" } });
@@ -224,7 +224,7 @@ it.each(["criteria", "code"] as const)("recovers one joint reply when the %s rea
     const sizing = readResult(await f.review(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
       target: { kind: "change-set", baseRef: "main", diffBaseSha: f.diffBaseSha, headSha } }), 0);
     const criteriaFixWitness = { pass, findingIds: release.payload.criteriaFixFindingIds };
-    expect(readResult(await f.review(["launch"], { schemaVersion: 1, sizing, purpose: "follow-up",
+    expect(readResult(await f.review(["launch"], { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up",
       marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/report-check.ts", deviation: null }],
       criteriaFixesOf: pass, criteriaFixWitness }), 0)).toMatchObject({ state: "recorded", payload: { launch: {
       binding: { singleton: { headSha } }, criteriaFixWitness, criteriaRead: { fixesOf: pass },
@@ -275,7 +275,7 @@ it("shows the criteria a mixed stop waives and records the same criteria after r
 async function criteriaOnlyLook(f: Fixture, code: "clean" | "skipped") {
   const sizing = readResult(await f.review(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
     target: { kind: "change-set", baseRef: "main", diffBaseSha: f.diffBaseSha, headSha: f.headSha } }), 0);
-  const launch = { schemaVersion: 1, sizing, purpose: "follow-up",
+  const launch = { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up",
     marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: reviewed, deviation: null }] };
   let prepared: Awaited<ReturnType<typeof prepareRead>> | undefined;
   if (code === "clean") {
@@ -394,7 +394,7 @@ async function pendingRepairRead(f: Fixture) {
       prepareRequest = input;
       return f.review(args, input);
     }, { ...request, routingFacts: { ...request.routingFacts, reviewRisk: "sensitive" },
-      launch: { schemaVersion: 1, sizing, purpose: "follow-up", criteriaReaderUnavailable: true,
+      launch: { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up", criteriaReaderUnavailable: true,
         marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: reviewed, deviation: null }] } }, coverage);
     return { prepared, prepareRequest };
   };

@@ -29,7 +29,7 @@ import { setupWorktreeSiblings } from "./multi-clone.js";
 import { runCli, type RunCliResult } from "./run-cli.js";
 import { makeMetaFixture } from "./meta-fixture.js";
 import { seedStore } from "./store/seed-store.js";
-import { localPrepareRequest } from "./review-protocol.js";
+import { launchSizing, localPrepareRequest } from "./review-protocol.js";
 import { watchCandidate } from "./review-closure-e2e.js";
 
 export const slug = SlugSchema.parse("hosted-admission");
@@ -174,7 +174,7 @@ export async function hostedCheckout(history?: History, ceiling = maxPasses, veh
       const sized = await invoke(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
         target: { kind: "change-set", baseRef: "main", diffBaseSha: mergeBase, headSha: head } });
       expect(sized.exitCode, sized.stdout + sized.stderr).toBe(0);
-      return { schemaVersion: 1, sizing: JSON.parse(sized.stdout), purpose: "follow-up", marks: vehicle !== "singleton" ? []
+      return { schemaVersion: 1, ...launchSizing(JSON.parse(sized.stdout)), purpose: "follow-up", marks: vehicle !== "singleton" ? []
         : [{ locus: "Success Criteria > 1", state: "[x]", evidence: "source:change.ts", deviation: null }] };
     },
   };

@@ -22,7 +22,7 @@ import { makeGitExec } from "../helpers/integration.js";
 import { setupWorktreeSiblings } from "../helpers/multi-clone.js";
 import { additionalRead, approveScenarioFinding, approveScenarioFindings, approveScenarioFix, attestRead, installReviewScenarioHost, moveReviewBase, prepareRead,
   olderCandidate, readResult, revertAdoptedReview, stopReason, stopWithFix, watchCandidate } from "../helpers/review-closure-e2e.js";
-import { localPrepareRequest } from "../helpers/review-protocol.js";
+import { launchSizing, localPrepareRequest } from "../helpers/review-protocol.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import { runArc, runArcAnchored, runArcWithStdin } from "./helpers.js";
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
@@ -164,7 +164,7 @@ async function reviewErrandHead(f: Fixture) {
     schemaVersion: 1, forLaunch: true, target: { kind: "change-set", baseRef: "main", diffBaseSha: f.base, headSha: f.head },
   }), 0);
   const prepared = await prepareRead(f.review, { ...f.routing,
-    launch: { schemaVersion: 1, sizing, purpose: "follow-up", marks: [] },
+    launch: { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up", marks: [] },
   }, "complete");
   await attestRead(f.review, prepared, "errand-before-base-adoption");
   expect(await f.point()).toEqual({ kind: "read", startingPoint: { diffBaseSha: f.base, headSha: f.head } });
@@ -188,7 +188,7 @@ async function completeErrandHostedPass(f: Fixture, producerId: string) {
   await writeHostedBoundary(f.hostedBin, f.head, f.base);
   const env = { PATH: `${f.hostedBin}${delimiter}${f.host.env.PATH}` };
   const request = readResult(await f.cli(["review", "hosted", "request", "-"], { ...granted.routedObligation.action,
-    launch: { schemaVersion: 1, sizing, purpose: "follow-up", marks: [] },
+    launch: { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up", marks: [] },
   }, env), 0);
   expect(request).toMatchObject({ state: "requested", handle: { admission: { logicalPass: 2, reviewTarget: { headSha: f.head } } } });
   await writeHostedBoundary(f.hostedBin, f.head, f.base, "main", { cwd: f.cwd });
@@ -395,7 +395,7 @@ it.each([
     const sizing = readResult(await f.review(["changeset", "resolve"], {
       schemaVersion: 1, forLaunch: true, target: { kind: "change-set", baseRef: "main", diffBaseSha: f.base, headSha: f.head },
     }), 0);
-    const first = await prepareRead(f.review, { ...f.routing, launch: { schemaVersion: 1, sizing, purpose: "follow-up", marks: [] } }, "complete");
+    const first = await prepareRead(f.review, { ...f.routing, launch: { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up", marks: [] } }, "complete");
     const grade = incremental ? "major" : "minor";
     const finding = { findingId: "repair-first", severity: grade, locus: `${fixedPath}:1`, evidenceUrlOrId: "repair-first" } as const;
     await attestRead(f.review, first, "first-minor-repair", [finding]);
@@ -429,7 +429,7 @@ it.each([
 it.each(["after", "before"] as const)("reads and lands an Errand fix when its first read is %s growth removal", async when => {
   const f = await errand(false);
   const first = await prepareRead(f.review, { ...reviewRequest,
-    launch: { schemaVersion: 1, sizing: await sizeHead(f), purpose: "follow-up", marks: [] },
+    launch: { schemaVersion: 1, ...launchSizing(await sizeHead(f)), purpose: "follow-up", marks: [] },
   }, "complete");
   await attestRead(f.review, first, "errand-fix-finding", [
     { findingId: "fix-default", severity: "minor", locus: `${fixedPath}:1`, evidenceUrlOrId: "errand-fix-finding" },
@@ -507,7 +507,7 @@ it.each(["after", "before"] as const)("reads and lands an Errand fix when its fi
 it("performs the unchanged Errand approval after removing growth before the fix commit", async () => {
   const f = await errand(false);
   const first = await prepareRead(f.review, { ...reviewRequest,
-    launch: { schemaVersion: 1, sizing: await sizeHead(f), purpose: "follow-up", marks: [] },
+    launch: { schemaVersion: 1, ...launchSizing(await sizeHead(f)), purpose: "follow-up", marks: [] },
   }, "complete");
   await attestRead(f.review, first, "errand-original-fix", fixedPath);
   const { request, dispositions, response } = await approveScenarioFinding(f, first, fixedPath, identity, "fix");
@@ -529,7 +529,7 @@ it("performs the unchanged Errand approval after removing growth before the fix 
 it("performs the wider Errand successor without inheriting the original conditional pass", async () => {
   const f = await errand(false, undefined, undefined, false, 1);
   const first = await prepareRead(f.review, { ...reviewRequest,
-    launch: { schemaVersion: 1, sizing: await sizeHead(f), purpose: "follow-up", marks: [] },
+    launch: { schemaVersion: 1, ...launchSizing(await sizeHead(f)), purpose: "follow-up", marks: [] },
   }, "complete");
   const repairs = [{ findingId: "fix-default", path: fixedPath }, { findingId: "fix-fallback", path: reviewedPath }];
   const attested = await attestRead(f.review, first, "errand-wider-fix", repairs.map(({ findingId, path }) => ({
@@ -921,7 +921,7 @@ it("asks what to do with an unperformed approved fix before promoting the Errand
   const f = await errand(false);
   const sizing = await sizeHead(f);
   const prepared = await prepareRead(f.review, { ...reviewRequest,
-    launch: { schemaVersion: 1, sizing, purpose: "follow-up", marks: [] },
+    launch: { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up", marks: [] },
   }, "complete");
   await attestRead(f.review, prepared, "errand-before-promotion", reviewedPath);
   await approveScenarioFix(f, prepared, reviewedPath, identity);
@@ -956,7 +956,7 @@ it("asks what to do with an unperformed approved fix before promoting the Errand
   expect(beforeFirstLook, JSON.stringify(beforeFirstLook)).toMatchObject({ target: { headSha: f.head }, localReadRequired: true,
     routedObligation: { state: "review-required" } });
   const first = await prepareRead(f.review, { ...reviewRequest,
-    launch: { schemaVersion: 1, sizing: await sizeHead(f), purpose: "criteria-walk",
+    launch: { schemaVersion: 1, ...launchSizing(await sizeHead(f)), purpose: "criteria-walk",
       marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "retained.ts", deviation: null }] },
   }, "complete");
   const launches = await f.launches();
@@ -972,7 +972,7 @@ it("asks what to do with an unperformed approved fix before promoting the Errand
 it("records a late local result against the promoted Errand's original request", async () => {
   const f = await errand(false);
   const pending = await prepareRead(f.review, { ...reviewRequest,
-    launch: { schemaVersion: 1, sizing: await sizeHead(f), purpose: "follow-up", marks: [] },
+    launch: { schemaVersion: 1, ...launchSizing(await sizeHead(f)), purpose: "follow-up", marks: [] },
   }, "complete");
   await f.host.close();
   expect((await f.cli(["store", "remote", "origin", "off"])).exitCode).toBe(0);

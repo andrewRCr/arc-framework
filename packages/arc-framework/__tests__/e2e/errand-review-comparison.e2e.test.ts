@@ -23,7 +23,7 @@ import { seedStore } from "../helpers/store/seed-store.js";
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { hostedCheckout, requestResult, seedConcludedLocalRead, branch as firstPushBranch } from "../helpers/hosted-admission-e2e.js";
 import { pullRequestRun } from "../helpers/github-published-checks.js";
-import { continuation, localPrepareRequest } from "../helpers/review-protocol.js";
+import { launchSizing, continuation, localPrepareRequest } from "../helpers/review-protocol.js";
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { readLatestReviewStartingPoint } from "../../src/lib/store/kinds/review/launch/starting-point.js";
 
@@ -418,7 +418,7 @@ it.each(["one base move", "two base moves", "returned head"] as const)("uses the
   expect(sized.exitCode, sized.stdout + sized.stderr).toBe(0);
   const requested = await fixture.invoke(["review", "hosted", "request"],
     { schemaVersion: 1, target, provider: "codex-pr", coverage: "complete", vehicle: { kind: "errand", standardReview },
-      additionalPassAuthorization, launch: { schemaVersion: 1, sizing: JSON.parse(sized.stdout), purpose: "follow-up", marks: [] } });
+      additionalPassAuthorization, launch: { schemaVersion: 1, ...launchSizing(JSON.parse(sized.stdout)), purpose: "follow-up", marks: [] } });
   expect(requested.exitCode, requested.stdout + requested.stderr).toBe(0);
   expect(JSON.parse(requested.stdout)).toMatchObject({ state: "requested", handle: {
     admission: { logicalPass: prior.logicalPass + 1, reviewTarget: { headSha } },

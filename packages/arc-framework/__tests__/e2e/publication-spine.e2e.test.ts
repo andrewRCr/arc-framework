@@ -1,3 +1,4 @@
+import { launchSizing } from "../helpers/review-protocol.js";
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 /** Real-CLI coverage for publication readiness, ordering recovery, and submission. */
@@ -251,9 +252,8 @@ async function sizedLocalLaunch(root: string, store: boolean) {
   ]);
   const sizing = await invokeReview(root, ["review", "changeset", "resolve", "-"], {
     schemaVersion: 1, forLaunch: true, target: { kind: "change-set", baseRef: "main",
-      diffBaseSha: diffBaseSha.trim(), headSha: headSha.trim() },
-  });
-  return { launch: { schemaVersion: 1, sizing, purpose: "follow-up", criteriaReaderUnavailable: true,
+      diffBaseSha: diffBaseSha.trim(), headSha: headSha.trim() } });
+  return { launch: { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up", criteriaReaderUnavailable: true,
     marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/example.ts", deviation: null }] } };
 }
 
