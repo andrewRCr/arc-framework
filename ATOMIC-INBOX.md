@@ -3257,3 +3257,22 @@
   Whether the task list should mirror the spec's criteria at all stays with `planning-iteration-mechanics` (`fff5308c`).
 
 - _Captured during:_ `shared-inbox-model`'s pass over entries on unstarted design units, split from `fff5308c`.
+
+### `[ ]` **Send a compacted session to its design unit's checkout when it was launched in another**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `ef51efc2`
+
+- _Kind:_ Fix
+- _Area:_ Session start and status
+
+- _Observation:_ when the folder a session was launched in holds no work, `arc recover audit` returns `ready` and lists
+  the Errands open in other checkouts, but not the design units (`noWorkLines` in `lib/recover/page.ts` keeps only
+  transient rows). A session launched in the main checkout that works in a design unit's checkout, without
+  `EnterWorktree`, is told nothing about that unit. Read from the code, not reproduced.
+
+- _Approach:_ reproduce it first. Then, when the summary names a design unit, have the page send the session to that
+  unit's checkout to recover there. `review-orchestration-right-sizing` Task 6.4 also changes the recovery readers, in
+  `lib/recover/audit.ts`; recheck for overlap before opening.
+
+- _Captured during:_ `shared-inbox-model`'s pass over entries on unstarted design units; what #1574 left of `60704fdf`.
