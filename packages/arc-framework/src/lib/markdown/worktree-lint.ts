@@ -8,6 +8,7 @@ import { ArcError, type ManagedPath } from "../kernel/index.js";
 import { validateMarkdownPath } from "./authority.js";
 import { loadWorktreeMarkdownConfigurations } from "./configuration.js";
 import { selectMarkdownlintPaths } from "./lint-selection.js";
+import { explicitProjectedMarkdownPaths, type ReadProjectedMarkdownPaths } from "./projected-operands.js";
 import { enumerateTrackedMarkdownPaths, validateExplicitMarkdownPaths,
   type ValidateExplicitMarkdownPathsOptions } from "./selection.js";
 
@@ -50,6 +51,7 @@ export async function runWorktreeMarkdownlint(
 export interface RunExplicitMarkdownlintOptions extends RunWorktreeMarkdownlintOptions {
   readonly paths: readonly string[];
   readonly allowIgnored?: boolean;
+  readonly readProjectedSelection?: ReadProjectedMarkdownPaths;
   readonly rawGit: RawGitExec;
   readonly lstat: ValidateExplicitMarkdownPathsOptions["lstat"];
   readonly realpath: ValidateExplicitMarkdownPathsOptions["realpath"];
@@ -75,8 +77,10 @@ export async function runExplicitMarkdownlint(
       );
     }
   }
+  const allowed = options.allowIgnored ? new Set(candidates)
+    : await explicitProjectedMarkdownPaths(options.root, candidates, options.exec, options.readProjectedSelection);
   const paths = await validateExplicitMarkdownPaths({ ...options, paths: candidates, operation: "lint-read",
-    allowIgnoredPaths: options.allowIgnored ? new Set(candidates) : undefined });
+    allowIgnoredPaths: allowed.size > 0 ? allowed : undefined });
   await loadWorktreeMarkdownConfigurations({ ...options, markdownPaths: paths });
   const exitCode = await options.executeLinter(options.root, ["--no-globs", "--", ...paths.map(path => `:${path}`)]);
   return { exitCode, paths };
