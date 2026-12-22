@@ -1245,24 +1245,6 @@
 - _Captured during:_ `project-manager.ARC`, the Owner's question about a `store-cross-call-sharing` session start,
   2026-12-16.
 
-### `[ ]` **Size named-file portability dispatches from measured hosted durations**
-
-- _Hold:_ `true`
-- _Created:_ `2026-12-21`
-- _Id:_ `1e33da36`
-- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
-
-- _Observation:_ A `portability_files` dispatch's shard planner undercounts the selected files' hosted durations, so a
-  selection it places in one shard can reach the 60-minute job limit. In `ci-cross-platform-hardening`, Phase 4's
-  phase-close dispatch, run `50199936918`, planned one shard per platform at an estimate of about 10.5 minutes; both
-  reached the limit and were cancelled before uploading a report, so the selection was split by hand into five groups.
-  Task 4.4's proving run `50138555967` reached the limit the same way, and later proving dispatches were split
-  defensively. The phase-close rule in `DEV-RULES.PROJECT` § Platform feedback at phase close assumes the planner places
-  the selection safely.
-- _Approach:_ Feed the planner the hosted per-file durations the nightly records already hold, or split the selection
-  across more shards when its estimate is near the limit.
-- _Captured during:_ `ci-cross-platform-hardening` Phase 5 deferred-review batch (friction, captured unattended).
-
 ### `[ ]` **Read staged files in batches in the pre-commit hook, so a large commit is fast on Windows**
 
 - _Hold:_ `true`
