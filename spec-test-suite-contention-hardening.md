@@ -351,12 +351,14 @@ rules' tests.
 Its purpose is a real duration for each case that never passes at its current limit.
 
 - **When.** After the known-failures change (§ 13) merges into `main` and `main` into this branch, and after at least
-  one nightly on `main` carrying the shard record.
-- **What it lifts.** From the window's nights that carry the shard record: each case that ended at a time limit and
-  never passed in any report read, on the platform where it ended, selected by name; and each suite-level hook that
-  ended at its limit, selected by its file with the cases it blocks. It leaves out a case the known-failures list holds
-  with an entry its time-limit error matches (§ 13), and a case that was skipped, failed an assertion or already passes,
-  such as the burst cases and the timing suites at their 900 s limits.
+  one completed `full-portability.yml` run on `main` carries the shard record: a nightly, or, while no nightly carries
+  one, a run started by hand on `main` after that merge and read by its run ID (A2).
+- **What it lifts.** From the window's nights that carry the shard record, or from that run started by hand (A2): each
+  case that ended at a time limit and never passed in any report read, on the platform where it ended, selected by
+  name; and each suite-level hook that ended at its limit, selected by its file with the cases it blocks. It leaves out
+  a case the known-failures list holds with an entry its time-limit error matches (§ 13), and a case that was skipped,
+  failed an assertion or already passes, such as the burst cases and the timing suites at their 900 s limits. The run
+  started by hand only chooses cases: it is not a night (§ 6), and the first derivation does not read it (§ 8.3).
 - **The vehicle.** A throwaway branch, cut from this branch, carries one commit. The commit switches the lift on in the
   class function, ten times every limit routed through it, capped so each case fits one job with room for setup and
   upload; the cap applies to each final limit, after `nestedRunLimit`'s ×3 (§ 2). It replaces every test job in
@@ -744,3 +746,5 @@ the Linux leg's shard count.
 
 - **A1** — 2026-12-21 — design: four branch-head runs give the first Linux samples, whatever the nights-read setting.
   _Supersedes:_ § 5 ¶6. _Trigger:_ 4.1 door. _Work:_ none. _Revalidated:_ pending → 5.6.
+- **A2** — 2026-12-21 — design: with no recorded nightly yet, a run started on `main` picks the lifted run's cases.
+  _Supersedes:_ § 7 ¶2, ¶3. _Trigger:_ 4.4 door. _Work:_ none. _Revalidated:_ pending → 5.6.
