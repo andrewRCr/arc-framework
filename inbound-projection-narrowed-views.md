@@ -38,13 +38,12 @@ recovery ordering and each root's checks. Attribution and limitations are record
 `notes-projection-worktrees.md`; no scheduling change is authorized by this entry.
 
 ### `[ ]` **Correct the narrowed views' draft for the archive's settled design: the opened set, and the ADR amendment**
-- _Shapes:_ `its § Sequencing, on the index header fields the two projection members add, and its recency window's`
+
+- _Shapes:_ `` its § Sequencing, on the index header fields the two projection members add, and its recency window's reading of `projection-team-scale`'s opened set (§ The recency window, point 3). ``
 - _Created:_ `2026-11-16`
 - _Id:_ `185860b6`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-16).
-
-  reading of `projection-team-scale`'s opened set (§ The recency window, point 3).
 
 - _Observation:_ `draft-projection-narrowed-views.md` § Sequencing says `projection-team-scale` and this unit each add
   a field to the index header as a forward amendment to `spec-projection-worktrees.md` § 3.1, "the opened archive set
