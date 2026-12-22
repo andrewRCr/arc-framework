@@ -1269,3 +1269,21 @@
   treat an already finalized candidate as complete.
 
 - _Captured during:_ `cutover-documentation`'s integration (Owner, 12:16 pm CT 2026-12-03).
+
+### `[ ]` **Qualify the batch drain's worktree fallback by protection mode**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `79ef7d13`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ `strategy-work-organization.md` § Batch execution has the session use an ephemeral worktree when the
+  main worktree is occupied, but § The cut→occupy invariant says partial-protection Errand entry occupies only the
+  free primary and refuses when it is unavailable, so under partial protection the batch cannot start as described.
+  CodeRabbit raised it on #1433, outside that change's diff; both passages predate it.
+
+- _Approach:_ keep the refusal under partial protection and allow the ephemeral-worktree fallback only under full
+  protection.
+
+- _Captured during:_ `cutover-documentation`'s integration (Owner, 12:16 pm CT 2026-12-03).
