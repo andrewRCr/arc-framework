@@ -3,7 +3,8 @@
 - **Origin:** [internal] — split from `shared-inbox-model` on 2026-12-22, when that unit's design outgrew one plan. Its
   source captures are `1ff5b3d5`, `f8b3aee9` and `c8e97e8d`.
 - **Purpose:** Let one person run several sessions from one Errand queue, each taking the next Errand of its own list,
-  with every entry an Errand covers settled when it lands and every reason a queue is stuck shown.
+  with every entry an Errand covers settled when it lands, every reason a queue is stuck shown, and every start
+  visible to the rest of the team at once.
 
 ---
 
@@ -12,9 +13,9 @@
 - **Readiness:** maturing. The direction was settled in `shared-inbox-model`'s design; § Open Decisions holds what is
   left.
 - **Class:** `Heavy`. The design is mostly settled, but its surface is the Errand lifecycle, which needs mapping first.
-- **Depends on:** `shared-inbox-model`, for queue sets that refuse a stale list, starts that notice a competing start,
-  and the entry fields. `review-orchestration-right-sizing`, whose branch changes the Errand open, close and abandon
-  code.
+- **Depends on:** `shared-inbox-model`, for queue sets that refuse a stale list, starts that notice a competing start
+  in one clone, and the entry fields. `review-orchestration-right-sizing`, whose branch changes the Errand open, close
+  and abandon code.
 - **Next:** settle the open decisions, then the specification. It can be written while `shared-inbox-model` is built.
 
 ## Problem / Motivation
@@ -26,7 +27,8 @@
   one Errand stay in the inbox after it lands, still reading as open work, until someone removes them by hand.
 - **A stuck queue looks empty.** When no queued entry can start, `arc errand next` returns `empty` with "No
   execute-bound Errand is queued.", though its result already holds each blocked entry and the reason.
-- **Two clones can do the same work twice.** Each sees only its own store until they sync.
+- **Two clones can do the same work twice.** Each sees only its own store until they sync, and starting an Errand does
+  not sync. A teammate usually sees a start only after the next handoff.
 
 ## Direction
 
@@ -44,6 +46,31 @@
 - **A blocked queue says so.** When no queued entry can start, `arc errand next` names each blocked entry with its
   reason and repair. When a later one can start, it names those it passed over. The session agenda shows both.
 
+### Others see a start at once
+
+Moved here from `shared-inbox-model`, so that one unit settles how two people avoid starting the same entry.
+
+- **A start fetches first when online, and publishes right after.** It refuses an entry that someone else has already
+  taken or moved. `spec-storage-contract.md` D11 asks for the fetch, and D12 lists lifecycle transitions among the
+  points where state is pushed. The path a start took before the store did both (`transactTransientIdentities`); the
+  one it takes now writes only locally (`transitionStoreErrand`). A fetch that finds nothing takes about a second.
+  Offline, or when the publish fails, the start stands and says that others cannot see it yet.
+- **Under partial protection a start also marks its entry.** ARC's default mode keeps no Errand record, so without a
+  mark there is nothing to publish. `Started by` holds who, when and the Errand's name. Listings and the view name the
+  person, and the queue's offer, triage and review pass over the entry.
+- **The mark is written under the same check as any other change,** so a start and a move in one clone cannot both
+  win. The start records the version its own mark produces (`entryVersion`), so the close still finds the entry.
+- **Closing removes the entry and abandoning clears the mark.** A close that keeps an edited entry clears it too.
+- **A mark lapses.** After its period the entry counts as not started, so a dead session or a late sync hides nothing
+  for long. Before then someone else can start the entry by saying they are taking it over.
+- **What stays open between two clones:** two people who start one entry offline. Under partial protection their marks
+  clash at the next sync (`chooseEntries`), unless one Errand has closed by then, in which case the work may be done
+  twice and nothing says so.
+
+Until this lands, a team in the default mode can start one entry twice without a sign of it. This reverses ADR-042
+item 6 where a close removes the version its start observed and an abandon leaves the entry alone, so it needs a new
+ADR or a place in this unit's.
+
 ### Two clones can give one entry two homes
 
 The check for concurrent writes sees one clone and its worktrees, so two clones that start the same entry before
@@ -56,10 +83,9 @@ Errand keeps its description instead, as D11 has it.
 
 The same gap reaches moves. One clone can send an entry to a design unit or the project inbox while another starts it,
 and both succeed. The warning therefore covers any entry with two homes: two open Errands, an open Errand and a list,
-or two lists. Under partial protection an Errand has no record, so two starts show as a clash between their marks on
-the entry instead, which `shared-inbox-model` settles. The warning names both homes, and a person settles which one
-stays. `shared-inbox-model` states this as a limit of its own checks, which hold within one clone, and relies on this
-warning to close it.
+or two lists. Under partial protection an Errand has no record, so two starts show as a clash between their marks
+instead. The warning names both homes, and a person settles which one stays. `shared-inbox-model` states this as a
+limit of its own checks, which hold within one clone, and relies on this warning to close it.
 
 ## Open Decisions
 
@@ -72,11 +98,17 @@ warning to close it.
    are kept, what an abandon returns when one was edited or its inbox changed meanwhile, and what partial protection
    does, where entries stay in the inbox until the close.
 4. **Which start is the later one.** Two clones' clocks can disagree, so the rule needs a tie-break both sides reach.
+5. **How long a mark holds an entry.** Leaning: seven days, since an Errand under partial protection cannot be paused.
+   `stalled-work-handover` uses 14 days for Errands with a record, and one period for both would be simpler.
+6. **What a start undoes when its mark is refused** after its checkout marker is written, what promotion to a design
+   unit does with a marked entry, and how an Errand opened before this lands is treated, since it has a marker and no
+   mark.
 
 ## Scope Boundary
 
-**In scope:** list names in the queue, the next offer, several entries on one Errand, blocked-queue reporting, and the
-warning for any entry with two homes, whether two Errands, an Errand and a list, or two lists.
+**In scope:** list names in the queue, the next offer, several entries on one Errand, blocked-queue reporting, a start
+that fetches first and publishes at once, the mark a start leaves under partial protection, and the warning for any
+entry with two homes, whether two Errands, an Errand and a list, or two lists.
 
 **Won't do:**
 
