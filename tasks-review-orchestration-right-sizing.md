@@ -789,33 +789,14 @@ with the CLI carrying every step between asks.
   cause drawing findings in three consecutive looks stops.
 
     - `[ ]` **5.4.a The bar and the ceiling**
-        - Build `test-first` (one behavior at a time):
-            - the bar counts the code pass's critical and major findings only; a criteria read's findings make no
-              lane progress, so a clean code pass beside a major criteria gap, fixed and read clean, meets it
-            - a lane meeting the bar ends wherever the ceiling stands, with no ceiling ask
-            - under `full-final` routing a critical or major finding verified at source misses the bar below the ceiling
-              too, also where it was deferred or rejected and nothing is fixed: the ask offers another complete pass or
-              an accepted stop, where the lane completes today (`projectConcludedAttempt`)
-            - at the last allowed pass, minor findings get a disposition ask, with the ceiling choice only where a
-              required complete hosted read would pass the ceiling; tested at the ask, not only at closure
-            - at the last allowed pass with a critical or major finding, the ask offers another complete pass or an
-              accepted stop, and under `incremental` routing also closing on the fixes' local reads
-            - a hosted pass whose request would not be admitted is not offered
-            - where a fix's read would be a complete hosted pass past the ceiling, the findings ask carries the ceiling
-              choice whatever the findings' grade
-            - a refused hosted completion does not meet the bar, and consumes a pass with no coverage
-            - after a refused hosted completion the next read follows D1.6: with an earlier starting point and a local
-              source that can run, a local read of the difference, at the last allowed pass too; a refused held pass
-              runs once more as the one fresh read; otherwise a complete pass, run below the ceiling, and at it the
-              ceiling ask, not `select-coverage`, which `resolveReviewPolicy` returns before its ceiling decision today
-            - after one retarget that stays, the next admission stops with the repair named, and restoring an accepted
-              base lets it admit
-            - under `incremental` routing the lane closes once fix reads converge, and the ask shows the pass's
-              critical and major count with the session's recommendation
-            - under either routing a met bar lets the earlier complete pass stand for the moved head by rule, derived
-              from the concluded reads since (`deriveVerifiedTerminalSignal`, `projectHostedReservationDischarge`), a
-              clean read of a difference with no fix among them; a singleton's pre-publication and an Errand's act
-              then ask for no further pass or coverage
+        - The bar is the code pass's critical and major findings as verified at source, on the latest credited complete
+          pass and the reads concluded since, a clean ordered read of a difference included; criteria findings never
+          count. A met bar ends the lane at any ceiling position, and the earlier complete pass stands at the moved
+          head, so a singleton publishes and an Errand's acts release with no further pass or coverage ask. Under
+          `full-final` a verified major missed below the ceiling, fixed, deferred or rejected, offers another complete
+          pass or a stop. The offer is typed on the proposal and on resolve (`laneOffer`: counts, runnable complete
+          sources with any override, the stop, closing on local fix reads), with closure's `codeBar`. A refused hosted
+          completion goes to a fresh read or the ceiling choice, never `select-coverage`.
 
     - `[ ]` **5.4.b One counter and the recurrence stop**
         - Build `test-first` (one behavior at a time):
