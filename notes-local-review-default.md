@@ -22,6 +22,8 @@
     - [Code traced during design](#code-traced-during-design)
     - [The design walk (2026-12-08)](#the-design-walk-2026-12-08)
     - [Inbound entries settled during design](#inbound-entries-settled-during-design)
+- [Verification](#verification)
+    - [The verification walk (2026-12-21)](#the-verification-walk-2026-12-21)
 
 ## Design review
 
@@ -685,5 +687,50 @@ Three things the Errand half showed:
 | Entry      | Outcome | Location                                    | Reason                                      |
 | ---------- | ------- | ------------------------------------------- | ------------------------------------------- |
 | `2b684c4c` | hold    | `review-orchestration-right-sizing` inbound | Design, The cancel rule is not this unit's. |
+
+## Verification
+
+### The verification walk (2026-12-21)
+
+The recorded walk the third success criterion asks for. The CLI was packed from the build at `2afd699cfc` and installed
+from the tarball. The project was made by `arc init --yes --name example` with an origin naming `arc-framework/example`,
+and its config was left as installed: `branch.protection: partial`, `review.standard_sources: [delegated-agent]`. Only
+public commands were used, and a host stand-in answered every pull-request lookup with an empty list.
+
+| Step                | Command                                         | Result                                          |
+| ------------------- | ----------------------------------------------- | ----------------------------------------------- |
+| Plan and build      | `arc start`, `activate`, `save`, `task close`   | a design unit with its one change verified      |
+| Pull request lookup | `arc review change-request resolve`             | `none`                                          |
+| Attest              | `arc attest example`                            | `attested`                                      |
+| Pre-publication     | `arc review pre-publication`, self-review set   | `ready / local-prepare` on `delegated-agent`    |
+| Prepare pass 1      | `arc review local prepare -`                    | `ready / launch-review`                         |
+| Evaluator 1         | headless Codex, run `9e2357f1`                  | 3 major findings, all reproduced from source    |
+| Attest and reduce   | `arc review local attest -`, `arc review reduce`| `attested-current`, then `findings / respond`   |
+| Pre-publication     | `arc review pre-publication`                    | `candidate-fix-pending`                         |
+| Propose, approve    | `arc review respond -`                          | `awaiting-approval`, then `ready-to-fix`        |
+| Fix and respond     | a commit, then `arc review respond -`           | `candidate-advanced / continue-review`          |
+| Pull request lookup | `arc review change-request resolve`             | `none`                                          |
+| Pre-publication     | `arc review pre-publication` with `--lanes`     | `ready / local-prepare`, pass 2 of 2            |
+| Prepare fix check   | `arc review local prepare -`                    | `coverage-required`; incremental chosen, `ready`|
+| Evaluator 2         | headless Codex, run `d976751d`                  | the 3 fixes checked; 1 new finding              |
+| Respond             | `arc review respond -`, finding declined        | `settled`, head unchanged                       |
+| Pre-publication     | `arc review pre-publication`                    | `candidate-convergence-verification-pending`    |
+| Focused attest      | `arc attest example --scope focused`            | `attested`                                      |
+| Pre-publication     | `arc review pre-publication`                    | `candidate-publish-ready`, no reservation       |
+| Pull request lookup | `arc review change-request resolve`             | `none`                                          |
+
+- **Evaluators.** Each was its own headless Codex run started in the review root ARC prepared, given only the prepared
+  instructions, the commit range and a report shape. Both disclosed that they had not worked on the change, had read no
+  other review and had worked only in the review root; each loaded an instruction file or two. Neither is the author.
+- **No pull request at any step.** The three lookups returned `none`, every host call in the walk was a pull-request
+  list that came back empty, and the work branch was never pushed.
+- **Approvals are fixture data.** The project's own identity, `walker`, stands as approver of both disposition sets. No
+  person approved anything on the throwaway project.
+- **The declined finding.** Evaluator 2 found that totals within a few cents of JavaScript's safe-integer limit can lose
+  a cent. It reproduces, and was declined as contrived.
+- **An earlier try was discarded.** Its approval was refused because the request carried routing reasons from before the
+  frontline lane's removal, and the script went on to commit the fix unapproved. The walk above is a fresh project.
+- **Refused once, then followed.** After the fix, pre-publication refused without a `--lanes` judgment and printed the
+  command to run; that command worked.
 
 ---
