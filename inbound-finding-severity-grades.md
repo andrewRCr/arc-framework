@@ -3,13 +3,12 @@
 ## Inbound
 
 ### `[ ]` **Decide whether per-finding gating earns a place in the disposition record**
-- _Shapes:_ `Current model (a verified nit is always record-only) and Unknown grades (an unrecognized high grade turning`
+
+- _Shapes:_ `Current model (a verified nit is always record-only) and Unknown grades (an unrecognized high grade turning record-only could pass a gate it should stop).`
 - _Created:_ `2026-10-24`
 - _Id:_ `f49f3285`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-24).
-
-  record-only could pass a gate it should stop).
 
 - _Observation:_ Every disposition finding carries `gating: blocking | record-only`, resolved purely from the verified
   grade plus the `minorGating` policy (`core/severity-gating-policy.ts`); an unsupported finding is always record-only.
@@ -26,13 +25,12 @@
 - _Captured during:_ disposition-report design discussion ahead of the `disposition-report-trim` Errand, 2026-10-20.
 
 ### `[ ]` **Calibrate standard-review/v1's materiality by reachability, likelihood and recoverability**
-- _Shapes:_ `` § Current model and § Design lean. In tension with `review-activity-contracts` D3.1, which cuts the finding ``
+
+- _Shapes:_ `` § Current model and § Design lean. In tension with `review-activity-contracts` D3.1, which cuts the finding requirements from the hosted guidance blocks. ``
 - _Created:_ `2026-11-10`
 - _Id:_ `35ab1fa8`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-10).
-
-  requirements from the hosted guidance blocks.
 
 - _Observation:_ `integration.CIV`'s report: the rubric carries no calibration for likelihood, reachability or
   recoverability, so in `cohort-identity-verbs` every race in an arm dormant until the storage flip was rated major,
