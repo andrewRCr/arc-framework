@@ -226,3 +226,12 @@
 
 - _Captured during:_ the `rename-move-settlement` Errand, fix check 3's dispositions (Owner, 7:40 am CT 2026-12-16).
 
+### `[ ]` **Remove the title match for Errands opened before entries had IDs**
+
+- _Shapes:_ `Scope: the internal pre-flip machinery it removes.`
+- _Created:_ `2026-12-22`
+- _Id:_ `74520261`
+
+- _Observation:_ `removePartialOrigin` (`lib/inbox/partial-origin.ts`) still settles an origin that carries a source digest and a title instead of an ID and version, through `legacyOriginCandidates`. Only an Errand opened under partial protection before the storage cutover has one. The path runs on the ref store, so removing the in-repo arms alone leaves it, along with the digest passed by `settleStorePartialCapture` (`handlers/errand-entry-storage.ts`) and the title rule in `drain-inbox.md` § 2.
+- _Approach:_ Remove the three together once no such Errand can still be open. `shared-inbox-model` leaves them as they are.
+- _Captured during:_ `shared-inbox-model` draft-design, 2026-12-22, from review pass 1 (F24) and a question in the folded `inbox-publication-concurrency` draft.
