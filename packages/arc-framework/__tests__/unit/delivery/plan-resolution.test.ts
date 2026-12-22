@@ -170,6 +170,29 @@ describe("existing delivery plan resolution", () => {
     })).resolves.toEqual({ status: "no-match" });
   });
 
+  it("holds an unclear plan back only from a unit that one of its outcomes leads to", async () => {
+    const unclear = plan("unclear", "old-unit"), clear = plan("clear", "current-unit");
+    const transitions: ReachableReferenceTransition[] = [
+      { subject: "old-unit", outcome: { kind: "rename", targetSlug: "middle-unit" } },
+      { subject: "old-unit", outcome: { kind: "rename", targetSlug: "other-unit" } },
+      { subject: "middle-unit", outcome: { kind: "rename", targetSlug: "later-unit" } },
+      { subject: "other-unit", outcome: { kind: "rename", targetSlug: "old-unit" } },
+    ];
+
+    for (const plans of [[unclear, clear], [clear, unclear]]) {
+      await expect(resolve({ plans, transitions })).resolves.toEqual({ status: "match", plan: clear });
+      await expect(resolve({ plans, transitions, currentWorkUnitId: "later-unit" }))
+        .resolves.toEqual({ status: "indeterminate", reason: "ambiguous-subject" });
+    }
+    await expect(resolveForwardDeliverySubjects({
+      records: [unclear, clear],
+      currentWorkUnitId: "current-unit",
+      recordWorkUnitId: (record) => record.workUnitId,
+      authority: { status: "established", ref: "refs/heads/main" },
+      transitionSource: transitionSource(transitions),
+    })).resolves.toEqual({ status: "resolved", records: [clear] });
+  });
+
   it("preserves ambiguous, corrupt, and unreachable histories as indeterminate", async () => {
     await expect(resolve({
       plans: [plan("ambiguous", "old-unit")],

@@ -348,6 +348,19 @@ function groupOutcomes(
   return grouped;
 }
 
+/** whether any outcome recorded for an unclear name leads to a work unit, so a record under it could be that unit's */
+function canReach(
+  subject: string,
+  currentWorkUnitId: string,
+  outcomes: ReadonlyMap<string, readonly ReachableReferenceTransition["outcome"][]>,
+): boolean {
+  const names = new Set([subject]);
+  for (const name of names) {
+    for (const outcome of outcomes.get(name) ?? []) if (outcome.kind === "rename") names.add(outcome.targetSlug);
+  }
+  return names.has(currentWorkUnitId);
+}
+
 function resolvesTo(
   initialSubject: string,
   currentWorkUnitId: string,
@@ -362,7 +375,7 @@ function resolvesTo(
     if (candidates === undefined) {
       return subject === currentWorkUnitId ? "match" : "no-match";
     }
-    if (candidates.length !== 1) return "ambiguous";
+    if (candidates.length !== 1) return canReach(subject, currentWorkUnitId, outcomes) ? "ambiguous" : "no-match";
     const outcome = candidates[0];
     if (outcome === undefined || outcome.kind !== "rename") return "no-match";
     subject = outcome.targetSlug;
