@@ -1,0 +1,21 @@
+Goal: Adversarially review a proposed design amendment (A3) to a test-suite design unit's spec and task list, and answer: can it be recorded as written, or what must change first? This is pass 1 of at most 2.
+
+Read first (paths relative to the clone root):
+- review-inputs/spec.diff and review-inputs/tasks.diff: the amendment, as unified diffs against the saved records.
+- review-inputs/spec-test-suite-contention-hardening.md and review-inputs/tasks-test-suite-contention-hardening.md: the full amended spec and task list. Read the whole spec; it defines the scope boundary (Goals, Non-Goals), § 6 (samples), § 10 (suspected hangs), § 12 (build order), § 13 (the known-failures change's expected contracts), § Stated limits and § Success Criteria, all of which the amendment's footprint touches or depends on.
+- review-inputs/inbound-9c741a69.md: the finding set that prompted the amendment (eight findings deferred here by another change's review), and review-inputs/inbound-1ee102bb.md, the earlier entry it partly replaces.
+- The code the amendment names lives at commit 30af9daa08 (another branch, unmerged; reachable in this clone): read sites with `git show 30af9daa08:packages/arc-framework/__tests__/<path>`. Key files, not necessarily complete: helpers/process-path.ts, helpers/handler.ts, helpers/candidate-lineage-suite.ts, helpers/delivery-position-suite.ts, e2e/wu-reconcile.e2e.test.ts, e2e/errand.e2e.test.ts, e2e/delivery-plan.e2e.test.ts, integration/init.test.ts, integration/start-dispatch.test.ts, integration/integration-landing-link-native.test.ts, integration/review-status-errand-fallback.test.ts.
+- Orientation: .arc/reference/agent-briefs/AGENT-BRIEF.ARC.md and AGENT-BRIEF.PROJECT.md. Standing rules: AGENTS.md, .arc/system/rules/DEV-RULES.ARC.md and DEV-RULES.PROJECT.md.
+
+Scope: read anything; write only under review-probes/ and the report. Change no file under review, make no commits, run no arc commands that write.
+
+Checks: none required beyond reading source and git show; any probe you run stays read-only.
+
+Rubric (the amendment rubric of .arc/system/methods/planning-review.md § Independent offer, over the amendment's footprint only; untouched elements are outside the review):
+- Proportionality (.arc/system/methods/assess-design-proportionality.md): does every mechanism the amendment adds trace to the stated findings or goals, and is anything missing that correctness needs?
+- Design audit (.arc/system/methods/design-audit.md): does it serve its stated intent (cut cases no longer change what later cases read) and fit the rest of the design?
+- Spec review coherence and grounding (.arc/system/methods/spec-review.md, .arc/system/methods/source-grounding.md): do Goals, Non-Goals, § 15, § 12, the ADR table, Cross-cutting Testing, Success Criteria and the tasks agree; does each claim about code hold at 30af9daa08; does it read independently of planning history?
+- Task audit grounding floor (.arc/system/methods/task-audit.md) over the new task 5.R and the edited 5.6 and success criterion: can they be executed as written against that code, is completion checkable, are hidden dependencies stated?
+Severity: critical / major / minor as .arc/system/methods/adversarial-review.md § Severity model defines. Try to break it; if it holds, say so plainly and specifically, and invent nothing. Advisor: none. Do the work yourself; don't delegate.
+
+Report: write to /home/andrew/dev/agents/arc-framework/runs/test-suite-contention-hardening/a3-review-pass1-report.md early and keep it current. Use the report shape of .arc/system/methods/source-grounding.md § Return schema: findings (title, severity, locus, evidence with paths and observations, rationale), withstood (decision-relevant claims examined with no finding), and a one-line verdict naming the scope and the runner (independent).
