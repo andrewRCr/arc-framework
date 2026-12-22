@@ -1,0 +1,160 @@
+findings:
+  - title: "F1. A hand-resolved conflict can pass the proposed clean-merge proof"
+    severity: critical
+    locus: "draft-host-policy-evidence.md:155–178, 240–241 and notes-host-policy-evidence.md:7–13, 34–35, 47–49"
+    evidence: "I reproduced this with Git 2.55.0. From a common file containing `remove` and `keep`, the approved head deleted `remove`. The base replaced it with `changed` and introduced `data merge=union` in `.gitattributes`. The merge from the approved checkout conflicted. I resolved it by taking the base's file and committed. From that new checkout, the notes' `merge-tree --write-tree` command returned clean and the identical tree. Pinning the attribute source to the first parent reproduced the conflict. Both compositions in right-sizing's `lib/git/review-comparison.ts:169–187` also agreed. `scripts/base/merge-composition.ts:95–109` performs the original merge on the first parent's checkout."
+    rationale: "The proof depends on which attributes Git reads during replay. The notes assume changed attributes can only produce a mismatch. They can also turn a conflict into an apparent clean carry. Establish the attribute and driver environment for each hop, refuse unsupported evidence, and describe any remaining inability to establish historical conflict resolution with its loss, frequency and route to closing."
+    fails: "Design-audit efficacy, source-grounding mechanism validity, and proportionality `adequacy-regression`. Replaying under the original attribute view or retaining evidence from the typed merge is a credible alternative."
+    trigger: "unusual — the base changes merge attributes affecting a conflicting file. Reproduced in a disposable repository."
+
+  - title: "F2. An ancestor of the base need never have been an approved base tip"
+    severity: critical
+    locus: "draft-host-policy-evidence.md:161–163, 171–178, 204–205"
+    evidence: "In a Git probe, a sibling commit P disabled a configuration value, its successor restored it, and main merged the successor. A clean merge of P alone into the approved feature passed the proposed ancestry and tree checks. P was never a main tip. Right-sizing's `lib/git/review-comparison.ts:169–187` produced equal integration trees and `lib/git/base-overlap.ts:179–207` found disjoint changes. The feature contained the disabled configuration while main and the eventual integration tree contained the restored one. `scripts/base/merge.ts:204–280` currently refreshes and binds the actual expected base tip."
+    rationale: "The draft admits a different operation from the typed reconcile specified by inbound `0fdbe3aa`. Reachability includes intermediate work from merged branches. The notes' historical sample itself uses a narrower first-parent criterion. Define the evidence that qualifies each second parent as a target-branch revision, require exactly two parents per hop, and stop or obtain fresh approval when that provenance cannot be established."
+    fails: "Readiness `needs-design`, design-audit efficacy and proportionality `adequacy-regression`. Retaining the typed reconcile's observed coordinates is a credible alternative to inferring provenance from reachability."
+    trigger: "unusual — a person or another client merges an intermediate sibling revision that is reachable from the target. Reproduced in a disposable repository."
+
+  - title: "F3. The carried settlement plan cannot simply be replayed against the new head"
+    severity: critical
+    locus: "draft-host-policy-evidence.md:164–174"
+    evidence: "On right-sizing, `scripts/integration/lineage-review-composition.ts:99–145,254–274` derives a new `fixTarget` for singleton settlement actions, including no-fix dispositions. `merge.ts:709–740` executes the saved settlement before reading the live head. `merge-composition.ts:334–342` forwards the saved target to `runtime/respond-command.ts:2390–2394,2855–2861`, which refuses a different target ID before replay. `settlement-execution.ts:61–67` invalidates that refusal."
+    rationale: "A clean base merge changes nested review-target coordinates and identity even when the approved dispositions are unchanged. Replaying the original plan can fail before the carry is established. Comparing the recomposed plan literally can reject the same case. Specify which execution bindings can be rederived after proof, which approved content remains immutable, and when settlement runs relative to proving the carry."
+    fails: "Readiness `needs-design` and design-audit efficacy and system coherence. The stated successful carry lacks a working path for a nonempty singleton settlement."
+    trigger: "normal use — a design unit with approved review dispositions reconciles after the merge ask."
+
+  - title: "F4. Recovery cannot identify a carried head that has already landed"
+    severity: critical
+    locus: "draft-host-policy-evidence.md:155–174, 240–241"
+    evidence: "Right-sizing's `scripts/integration/merge.ts:709–714,1163–1169` and `errand-merge.ts:516–525` resume from the original target. `merge-composition.ts:373–396` requires `merged-at-head`. `scripts/review-gate/change-request.ts:255–259,318–319` distinguishes a different merged head and a mismatching visible ref. `scripts/integration/landing-link.ts:50–70` and `integrate-design-unit.md:665–684` require replay after an unconfirmed landing link."
+    rationale: "If head M carries approval from H, lands, and the process loses the response or cannot write the landing link, restarting with H does not identify the completed effect. A fresh open-PR observation may also be impossible. Define how the exact attempted and landed M is recovered and confirmed against the original scope, including after branch deletion. An unknown outcome must retain its stop without authorizing another mutation."
+    fails: "Readiness `needs-design`, design-audit failure handling and `DEV-RULES.PROJECT.md:185–189` recovery-complete refusals."
+    trigger: "unusual — a carried merge succeeds and confirmation, local persistence or subsequent closeout fails."
+
+  - title: "F5. The design records scope before it knows whether the approver narrowed it"
+    severity: major
+    locus: "draft-host-policy-evidence.md:110–117, 158–160, 193–196"
+    evidence: "Right-sizing's `scripts/integration/checkpoint.ts:1764–1777` creates the handle before rendering the approval request. `checkpoint-store.ts:37–57,110–135` binds the composition in that handle. `handlers/integration.ts:180–197` passes only the handle and work unit to merge. `run-errand.md:388–426` similarly composes the Errand request before the ask. `strategy-integration.md:92–95` distinguishes checkpoint evidence from authorization."
+    rationale: "The approver can answer a broad ask with an exact-head restriction. Recording the proposed default in the existing handle leaves a broader reusable request than the answer permits. Engineers could regenerate the handle, bind an explicit narrower continuation, or rely on conversational memory. Settle how the answer controls subsequent retries, including the distinct permission to ask despite a missing review."
+    fails: "Readiness `needs-design` and design-audit system coherence with `DEV-RULES.ARC.md:34–52,214–218`."
+    trigger: "normal use — the approver exercises the expressly offered exact-head restriction or gives conditional direction about a missing review."
+
+  - title: "F6. Default carry on strict branches reverses two explicit inbound constraints"
+    severity: critical
+    locus: "draft-host-policy-evidence.md:12–14, 196–202, 269–270"
+    evidence: "`inbound-host-policy-evidence.md:54–59` records the selected option retaining a fresh ask for host-required currency. Lines 82–86 independently retain host-required currency as a stop. Entry `83afd2f1` at lines 94–102 transfers only the refusal-classification case. The draft explicitly replaces the currency stop and reports no open decision."
+    rationale: "A strict branch can now spend one approval across three new heads, including after disjoint movement. That materially changes the supplied goal. The cost argument explains the proposed change, but the supplied upstream chain contains no corresponding revision of the constraint. Preserve the stop or identify the wider scope as a decision requiring resolution before treating the design as settled."
+    fails: "Design-audit goal coverage and readiness `needs-design`. The candidate changes the authority boundary established by the problem referents."
+    trigger: "normal use — the target requires currency and advances after approval. The notes report that this repository does not exercise that setting."
+
+  - title: "F7. The combined head's local verification has no defined witness or merge-gate treatment"
+    severity: critical
+    locus: "draft-host-policy-evidence.md:155–169, 180–182, 240–241"
+    evidence: "`lib/checks/gates.ts:14–19` maps `new-head` to the push deadline. `.arc/system/arc-checks.yml:380,395,436` declares additional local merge checks. Right-sizing's `scripts/integration/checkpoint.ts:1759–1777` invokes `observeHeadMergeGate` on the original head. `lib/checks/head-merge-gate.ts:39–66` checks the reported tree. `integrate-design-unit.md:586–604` and `run-errand.md:509–515` request new-head checks procedurally, then return through fresh readiness."
+    rationale: "Reusing the old request removes the ordinary fresh-checkpoint route. Git ancestry and successful publication establish neither the required new-head invocation nor a merge-gate result for the new tree. Specify the command that obtains or reuses tree-bound local evidence, the applicable deadlines on each carried head, and the outcome for missing or unavailable evidence after a restart."
+    fails: "Readiness `needs-design`, design-audit efficacy and proportionality `adequacy-regression`. Composing the existing tree-bound gate with the carried head preserves the existing verification boundary."
+    trigger: "normal use — a clean reconcile changes files covered by a merge-only gate, or a carried request resumes in another checkout."
+
+  - title: "F8. A reported hosted check does not establish that the combined head was tested"
+    severity: major
+    locus: "draft-host-policy-evidence.md:167–168, 180–182, 201–202, 240–241"
+    evidence: "Right-sizing's `scripts/review-gate/hosts/github/checks-await.ts:239–246` maps skipped and neutral checks to green. Lines 352–362 fall back to the PR's own runs when configured names are empty. `published-head-runs.ts:59–66` treats every such latest workflow as gating and reports non-success as failed. Right-sizing amendment A9 at `spec-review-orchestration-right-sizing.md:2263–2264` addresses the empty rollup with no required check."
+    rationale: "The draft alternates between a reported check, a check that ran, and a full hosted run. With one skipped check, or no required contexts and one failed optional workflow, those formulations produce different carry decisions. Define the minimum positive hosted witness separately from the ordinary host admission decision, including skipped, neutral, pending, failed and diagnostic-only results."
+    fails: "Readiness `needs-design` and design-audit mechanism validity. The stated guard can be satisfied without evidence that a test ran."
+    trigger: "normal use — path-filtered or conditionally skipped CI, or a repository with optional workflows and no required contexts."
+
+  - title: "F9. The one-query promise leaves multi-read observations without a consistency rule"
+    severity: critical
+    locus: "draft-host-policy-evidence.md:59–73, 215–218, 249–251 and notes-host-policy-evidence.md:66–72"
+    evidence: "The notes report one-point probes on small PRs. The draft itself requires pages of 100 and retains a separate Actions read. Right-sizing's `published-head-runs.ts:46–53,71–76` paginates runs and jobs. `hosted/gh-process.ts:420–449` paginates threads. `hosts/github/checks-await.ts:316–326` rereads the base ref around policy reads, while `scripts/review-gate/checks-await.ts:148–177` brackets required checks with head reads."
+    rationale: "A retarget or push between pages can combine rules, checks and reviews from different observations. The probes establish neither a transaction across those calls nor the asserted general cost. Define one logical observation with coordinate and completeness checks, discard and reread on detectable movement or partial results, and state the remaining unwitnessable window with its loss, frequency and route to closing."
+    fails: "Source-grounding, design-audit efficacy and proportionality `adequacy-regression`. A shared query plus the existing coordinate checks at multi-read boundaries is a credible alternative."
+    trigger: "normal use — Actions evidence requires another call. A coincident push or retarget is unusual, and large check or thread sets also require pagination."
+
+  - title: "F10. Legacy statuses can be read as satisfying an app-bound requirement"
+    severity: critical
+    locus: "draft-host-policy-evidence.md:120–125, 217–218, 261, 267"
+    evidence: "Inbound `1d2e3836` at `inbound-host-policy-evidence.md:10–22` requires fail-closed treatment of missing provenance. The draft both requires the named app and accepts a legacy status by name. `hosts/github/checks-await.ts:123–131,147–169,225–236` currently projects requirements to names. `scripts/review-gate/checks-await.ts:36–49,68–75` aggregates states independently of native merge admission."
+    rationale: "Given a required `(ci-ok, app 15368)`, a green legacy `ci-ok` and no matching app run, one implementation returns green while another waits. The native state cannot supply missing provider identity to a standalone waiter. Define matching for pinned and unpinned contexts, mixed rows, multiple same-name requirements and unknown provenance. The external API limitation also needs an ADR disposition beyond the obvious field comparison."
+    fails: "Readiness `needs-design` and ADR criterion, design-audit efficacy and source-grounding propagation. `strategy-adr-methodology.md:46–84` covers external constraints and non-obvious trade-offs."
+    trigger: "unusual — a legacy status shares a required app's context while that app's matching result is absent."
+
+  - title: "F11. Right-sizing does not finish the authoritative-attempt selection assigned to it"
+    severity: critical
+    locus: "draft-host-policy-evidence.md:49, 71–72, 124–125, 131–132, 267"
+    evidence: "Right-sizing's `hosts/github/published-head-runs.ts:33–52,80–99` identifies the latest workflow run and attempt but projects earlier runs and jobs as pending. `hosts/github/checks-await.ts:249–266,352–362` then coalesces pending plus green, or pending plus failed, as pending. Inbound `1d2e3836:10–22` describes the PR #561 collision and explicitly distinguishes this interim behavior from authoritative selection."
+    rationale: "A known superseded row can still mask the replacement's decisive result. The draft also retains disagreement-as-pending for providers other than Actions without deciding when host-supported ordering resolves that disagreement. Separate proved supersession from incomparable attempts and apply the same reduction to status, wait, merge and diagnostics."
+    fails: "Source-grounding and design-audit efficacy. Correcting the branch reading changes the scope assigned to this unit."
+    trigger: "seen — PR #561 supplied the overlapping-attempt shape. Whether GitHub retains the older row after the replacement completes was not independently verified."
+
+  - title: "F12. The successful retry has no source for the failed attempt it must name"
+    severity: major
+    locus: "draft-host-policy-evidence.md:127–132, 242"
+    evidence: "Right-sizing's `scripts/integration/merge.ts:754–819` and `errand-merge.ts:532–563` read current results on each invocation. `scripts/review-gate/checks-await.ts:29–43` has an optional Actions witness. `published-head-runs.ts:55–66` projects latest runs. `handlers/review.ts:1315–1326` requests failure logs only for a current failure or reported diagnostic failure."
+    rationale: "After a new invocation sees only green, the unchanged original request carries no record of the failure. An external provider may no longer expose the previous result. Decide whether the retry retains bound failure evidence or reads authoritative attempt history, and define the reporting limit when neither is available."
+    fails: "Readiness `needs-design` and design-audit failure handling. The promised result cannot be derived from the specified inputs in all supported cases."
+    trigger: "normal use — a failed attempt is replaced and the approved request is retried after the replacement succeeds."
+
+  - title: "F13. Native merge state has no precedence rule against the retained admission evidence"
+    severity: major
+    locus: "draft-host-policy-evidence.md:61–65, 85–117, 270"
+    evidence: "`hosts/github/merge-observation.ts:102–128,180–225` distinguishes exact parents, stale-base-only parents, unresolved parents, strict currency and unavailable policy. `scripts/integration/checkpoint.ts:170–205,248–256` gives those states different effects. `scripts/base/merge.ts:223–237` skips a reconcile when the head already contains the base. Inbound `fcf559e4` and `83afd2f1` retain synthetic test-merge metadata in scope."
+    rationale: "The draft keeps the parents and policy facts but does not settle a clean native state with wrong parents, `BEHIND` with proven containment, or a strict behind branch whose native state reports another blocker. Engineers can proceed, wait indefinitely or repeatedly request a no-op reconcile. Define precedence, reread contradictory coordinates, preserve the intended stale-base exception, and give unresolved required threads a continuation."
+    fails: "Readiness `needs-design` and design-audit goal coverage and system coherence."
+    trigger: "normal use — lazy test-merge recomputation after base movement. Contradictory observations persisting across rereads are unusual."
+
+  - title: "F14. A required check that starts only after draft unlock still has no reachable success path"
+    severity: major
+    locus: "draft-host-policy-evidence.md:16–17, 47, 99–112, 222–234"
+    evidence: "`strategy-integration.md:114–122` holds a draft lock until the interlock. Right-sizing's `checkpoint.ts:1731–1736` refuses non-green evidence, and `merge.ts:754–819,960–965` checks before lock release. Right-sizing D1.2 at `spec-review-orchestration-right-sizing.md:397–407` explicitly describes ready-only CI and assigns the distinction here. A9 at lines 2263–2264 covers no required status check."
+    rationale: "A configured required context that is created only on ready remains pending. The checkpoint cannot reach approval and the merge cannot trigger the event that would create the check. Distinguish the no-requirement amendment from the configured-but-deferred case and define a safe unlock or configuration-repair continuation."
+    fails: "Design-audit failure handling and forward compatibility, and `DEV-RULES.PROJECT.md:185–189` recovery-complete refusals."
+    trigger: "unusual — a project combines `merge.lock: draft` with a required workflow that runs only after the PR is ready."
+
+  - title: "F15. Unchanged-effect operational retries remain outside the proposed approval rules"
+    severity: major
+    locus: "draft-host-policy-evidence.md:127–133, 222–223, 270"
+    evidence: "Inbound `fcf559e4:80–86` and `83afd2f1:99–102` retain recoverable failures. Right-sizing's `merge.ts:849–867` invalidates unresolved method or drift observations, lines 993–1019 invalidate an unmoved-base refusal, and lines 1131–1155 route operation failure to re-checkpoint. `merge-composition.ts:491–520` distinguishes an unavailable confirmation from confirmed unmerged. `errand-merge.ts:599–608` has a separate resolution-failure path."
+    rationale: "The draft settles failed checks and unused methods but leaves these unchanged-effect failures to existing, different remedies. Specify which pre-mutation failures and confirmed-unmerged outcomes preserve the request after fresh validation, while keeping unknown outcomes and genuinely changed effects separate."
+    fails: "Readiness `needs-design` and design-audit goal coverage. The inbound case is marked folded without a decision covering its remaining paths."
+    trigger: "normal use — transient policy-read or provider failure with unchanged head, target and authorized operation."
+
+  - title: "F16. The three-round stop does not say how a standing approval can make progress"
+    severity: major
+    locus: "draft-host-policy-evidence.md:171–174, 201–202"
+    evidence: "Landing `399a47394b` (#1571) has three consecutive clean base merges `a44f3c0cb3`, `ae58684196` and `76345c2182` on its feature's first-parent chain. Right-sizing's `merge.ts:931–935,1198–1211` and `errand-merge.ts:457–492,693–695` produce the next reconcile remedy. Retrying the same request does not change the Git count."
+    rationale: "Stopping immediately at three differs from allowing the third tested head to land and stopping before a fourth reconcile. If another round is needed, the approval is said to stand but its allowance is exhausted. Define the boundary, the permitted same-head retry and the way a further round becomes possible. State the limit of what a rewritten history can tell ARC about consumed rounds."
+    fails: "Readiness `needs-design` and the project's recovery-complete refusal standard."
+    trigger: "seen — a three-merge chain exists in the supplied history. The number of approvals during that landing is unknown."
+
+  - title: "F17. Correction — the historical counts and the claimed upper bound need qualification"
+    severity: minor
+    locus: "notes-host-policy-evidence.md:11–41 and draft-host-policy-evidence.md:210–212"
+    evidence: "At `a072d7b51f`, using Central calendar midnight for the stated dates and the notes' replay method, I obtained 169 identical, four different and 106 conflicting merges, 279 total. December has 172 first-parent landings. I reproduced the 13 terminal base merges, with 11 identical and two conflicting. The three successive merges under `399a47394b` demonstrate that one landing can contain multiple opportunities."
+    rationale: "Record the precise cutoff and distinguish terminal clean-merge landings from repeated approvals potentially avoided. Eleven bounds only the selected terminal landing cases. Git alone does not establish how many asks occurred or how many a carry could save."
+    fails: "Source-grounding correction. The historical illustration changes, with no demonstrated change to the chosen mechanism."
+    trigger: "seen — reproduced on the supplied main history."
+
+  - title: "F18. Correction — the existing host readers and remaining history-gate consumers are incompletely described"
+    severity: minor
+    locus: "draft-host-policy-evidence.md:61–70, 139–147"
+    evidence: "`hosts/github/host-review.ts:12–18,86–100` already uses GraphQL. `hosts/github/failed-check-logs.ts:126–147` delegates repository and head reads but separately calls `gh pr checks` for failed jobs. Right-sizing's `scripts/integration/merge.ts:1075–1097` directly checks `integrationEvidenceComplete` after a host currentness refusal, alongside the checkpoint and Errand consumers."
+    rationale: "Correct the baseline and identify the direct readers in the handoff. Replacing required-check rows alone does not replace failed-job discovery, and removing the checkpoint gate alone leaves a post-refusal history check."
+    fails: "Source-grounding propagation correction. These observations refine the implementation inventory without changing the stated unit boundary."
+    trigger: "normal use — failed-check retrieval or a host currentness refusal reaches the additional reader."
+
+withstood:
+  - "The unused-method invalidation is real. `hosts/github/merge-method.ts:28–45` reads three repository flags, `merge-method.ts:106–108` fingerprints the entire allowed set, and both terminal commands compare that fingerprint. A selected-method binding addresses a demonstrated dependency."
+  - "The historical replay identified the same four edited merges named in the notes. Their diffs support the distinction between textual cleanliness and compatibility, including the hosted-only integration-test example."
+  - "The base-history gate can refuse an otherwise feasible reconcile. The separate change has a credible rationale in the existing exact-coordinate and Git-feasibility checks. Its post-refusal consumer is identified in F18."
+  - "Right-sizing actually reobserves ordinary base movement during refusal classification in both terminal paths. Its no-required-check amendment is distinguishable from the branch implementation inspected here."
+  - "The draft supplies observable success signals, names all six supplied inbound entries, and acknowledges the rewrite boundary with history-policy. I found no proposed history-growing work on the session-start or projection commands covered by the project's cost override."
+
+unchecked:
+  - "The live design-unit inbox count and the independent state of entries `26d7facd` and `92bb23b7` could not be established from this disposable clone. The supplied inbound snapshot establishes the received entries only."
+  - "I could not independently verify GitHub's live GraphQL schema, query pricing, non-administrator visibility, consistency guarantees, provider matching, merge-state semantics, ruleset coverage, Enterprise Server support or bypass enforcement. The notes' reported queries and PR observations were not treated as independent verification."
+  - "The historical hosted-run durations, CineXplorer statistics, contemporaneous approval conversations and actual number of repeated asks were unavailable from the permitted sources."
+  - "Dependencies were absent. I traced the TypeScript paths and ran small Git probes only. I did not execute the application, historical test suites or live host mutations."
+  - "The future `autonomy-levels` replacement and its coordination agreement could not be independently checked from the supplied neighboring artifacts."
+
+verdict: "Andrew, not ready to formalize. The complete draft and evidence at artifact scope leave material approval-proof, recovery and host-evidence decisions unresolved. Proportionality requires revision. Runner independent. Session files loaded none."
