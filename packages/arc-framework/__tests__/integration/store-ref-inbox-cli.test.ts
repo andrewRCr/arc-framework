@@ -2,6 +2,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
+import { localCalendarDate } from "../../src/lib/local-calendar-date.js";
 import type { Store } from "../../src/lib/store/contract.js";
 import type { StoreHandle } from "../../src/lib/store/create.js";
 import { createKindRegistry } from "../../src/lib/store/registry.js";
@@ -88,7 +89,7 @@ async function trace(path: string): Promise<TraceEvent[]> {
 }
 
 function ageDays(created: string): number {
-  return Math.floor((Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse(created)) / 86_400_000);
+  return Math.floor((Date.parse(localCalendarDate(new Date())) - Date.parse(created)) / 86_400_000);
 }
 
 it("answers a personal target clear, named with each capture's ID and version, or refused for a malformed target", async () => {
