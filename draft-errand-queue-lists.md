@@ -50,11 +50,12 @@
 
 Moved here from `shared-inbox-model`, so that one unit settles how two people avoid starting the same entry.
 
-- **A start fetches first when online, and publishes right after.** It refuses an entry that someone else has already
-  taken or moved. `spec-storage-contract.md` D11 asks for the fetch, and D12 lists lifecycle transitions among the
-  points where state is pushed. Today a start under full protection fetches only after it has picked its entry
-  (`readBasis`), one under partial protection does not fetch, and neither publishes. A fetch that finds nothing takes
-  about a second. Offline, or when the publish fails, the start stands and says that others cannot see it yet.
+- **A start publishes right after it lands.** It already fetches first, in both modes: `prepareHandlerErrandAdoption`
+  pulls state before it reads the entry, so it refuses one whose start or move has reached the remote. What is missing
+  is the publish, which `spec-storage-contract.md` D12 lists among the points where state is pushed. The queue's offer
+  is read before that pull (`resolveErrandNext`), so it can still name an entry the start then refuses. Offline, or
+  when the publish fails, the start stands and says that others cannot see it yet. That is a change: today a start
+  stops when the state remote cannot be reached (`consumePull`).
 - **Under partial protection a start also marks its entry.** A mark on a personal entry reaches only its owner's other
   clones, which is enough, since nobody else can start that entry. ARC's default mode keeps no Errand record, so
   without a mark there is nothing to publish. `Started by` holds who, when and the Errand's name. Listings and the
@@ -111,7 +112,7 @@ limit of its own checks, which hold within one clone, and relies on this warning
 
 The design holds two pieces of different value, and the first comes first:
 
-1. **Visible starts:** a start that fetches and publishes, the mark on its entry, and the warning for an entry with two
+1. **Visible starts:** a start that publishes, the mark on its entry, and the warning for an entry with two
    homes. This keeps two people from doing the same work, and ARC's default mode has that gap today.
 2. **Running several sessions:** list names, several entries on one Errand, and blocked-queue reporting.
 
@@ -121,7 +122,7 @@ lands, one person running several sessions keeps splitting the queue by hand, as
 ## Scope Boundary
 
 **In scope:** list names in the queue, the next offer, several entries on one Errand, blocked-queue reporting, a start
-that fetches first and publishes at once, the mark a start leaves under partial protection, and the warning for any
+that publishes at once, the mark a start leaves under partial protection, and the warning for any
 entry with two homes, whether two Errands, an Errand and a list, or two lists.
 
 **Won't do:**
