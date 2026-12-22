@@ -36,7 +36,8 @@ These counts show how often each case occurs, not how accurate the proof is: 110
 **Attributes:** without `--attr-source`, Git reads attributes from the current checkout. In a throwaway repository the
 base brought in `merge=union` for a file that conflicted. After a hand resolution the plain redo was clean with the
 identical tree, and the redo with the first parent's attributes reported the conflict. The option changed none of the
-counts above.
+counts above. A rule in `.git/info/attributes` still made that redo clean, and running it from a separate Git directory
+over the same objects reported the conflict again.
 
 **The second parent:** a commit from inside a merged branch is an ancestor of the base and passes an ancestor test,
 though it was never the base. In a throwaway repository such a merge gave a head with a setting switched off that `main`
@@ -125,15 +126,28 @@ the same. Traced in source, not run. That unit takes the case (its amendment A9,
 - A new checkpoint composes its settlement for the head it reads (`composeSingletonSettlement`), and the merge command
   then works from that handle.
 
-## Rows that do not count toward a required check
+## Which rows count toward a required check
 
+- GitHub's page on troubleshooting required status checks lists the triggers whose checks can meet one: `push`,
+  `pull_request`, `pull_request_review`, `pull_request_target`, `deployment` and `deployment_status`. A
+  `workflow_dispatch` run is not listed for the pull request. It also says that a check and a commit status of one name
+  must both pass.
+- The head of #1580 has one pull request run and one hand-started run. Its rollup lists 32 checks from the first, one
+  commit status, and none from the second.
+- Right-sizing's `createGhRequiredChecksPort`, run at `062a07db5e` with a fake host and one required check, returned
+  `pending` for a passing push run alone, and for passing push and pull request runs together. For the pull request's
+  run alone it returned `green`. A replaced run takes the same path; that was read, not run.
 - `gh pr checks` keeps one row per check name, workflow and event (`eliminateDuplicates` in cli/cli).
-- Right-sizing's `createGhRequiredChecksPort`, run at `062a07db5e` with a fake host, one required check, and passing
-  runs of one workflow on push and on pull request, returned `pending`. With the pull request's run alone it returned
-  `green`. A replaced run takes the same path; that was read, not run.
-- On 4 of 13 public repositories a pull request showed the same check names under both events. Whether those checks are
-  required there was not checked.
-- Here, hand-started CI runs did not appear among the required checks of three pull requests that had them.
+- On 4 of 13 public repositories a pull request showed the same check names under both push and pull request. Whether
+  those checks are required there was not checked.
+- **The test merge:** the same GitHub page says its results decide where it has any. None of five live pull requests had
+  any.
+
+## The app a classic rule requires
+
+- The GraphQL type `RefUpdateRule` gives `requiredStatusCheckContexts`, names only.
+- `GET /repos/pnpm/pnpm/branches/main`, read without administrator access, returned each required check with its
+  `app_id`; on cli/cli the same field was null, meaning any app. `classicRequiredContexts` reads the names only.
 
 ## A required review at the ask
 
