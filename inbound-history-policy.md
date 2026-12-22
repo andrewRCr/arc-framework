@@ -217,8 +217,16 @@
 - _Created:_ `2026-12-22`
 - _Id:_ `92bb23b7`
 
-- _Observation:_ `merge-approval-carry`, a planned unit split from `host-policy-evidence`, would let a merge approval carry to a new head that only a clean base merge produced. Its proof has two halves: the new head is a merge commit whose first parent is the approved head and whose second parent is on the fetched base, and redoing that merge gives the identical tree. Under `rewrite-with-lease` the catch-up with base rewrites the branch, so the new head is not a merge commit, the first half fails, and the person is asked again after every base move that needs one. If rewriting becomes the default, the carry stops helping where it is used most.
-- _Approach:_ settle with `merge-approval-carry`, in one rule for both forms, what replaces the first half for a rewritten head. The second half applies unchanged: merge the approved head with the base commit the branch now sits on, and compare that tree with the new head's. Decide whether the rewritten commits' own content or messages need a check too, since under `merge.strategy: merge` they land one by one.
+- _Observation:_ `merge-approval-carry`, a planned unit split from `host-policy-evidence`, would let a merge approval
+  carry to a new head that only a clean base merge produced. Its proof has two halves: the new head is a merge commit
+  whose first parent is the approved head and whose second parent is on the fetched base, and redoing that merge gives
+  the identical tree. Under `rewrite-with-lease` the catch-up with base rewrites the branch, so the new head is not a
+  merge commit, the first half fails, and the person is asked again after every base move that needs one. If rewriting
+  becomes the default, the carry stops helping where it is used most.
+- _Approach:_ settle with `merge-approval-carry`, in one rule for both forms, what replaces the first half for a
+  rewritten head. The second half applies unchanged: merge the approved head with the base commit the branch now sits
+  on, and compare that tree with the new head's. Decide whether the rewritten commits' own content or messages need a
+  check too, since under `merge.strategy: merge` they land one by one.
 - _Captured during:_ `host-policy-evidence` draft
 
 ### `[ ]` **Make squash merging a fully supported choice, with merge commits still the default**
