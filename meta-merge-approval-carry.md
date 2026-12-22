@@ -5,7 +5,7 @@
 | `Planning` | `andrew`  | [none]     | `Heavy`   | `P1`         |
 
 - **Cohort:** [none]
-- **Depends On:** `review-orchestration-right-sizing`
+- **Depends On:** `review-orchestration-right-sizing`, `host-policy-evidence`
 
 - **Origin:** [internal]
 - **Design:** `draft-merge-approval-carry.md`
