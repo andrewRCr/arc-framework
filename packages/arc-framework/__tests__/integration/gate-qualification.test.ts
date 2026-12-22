@@ -15,6 +15,8 @@ import { qualifyGatePair, summarizeGateSamples } from "../helpers/gate-qualifica
 import type { GateArm, GateSample, GateTrial } from "../helpers/gate-qualification/model.js";
 
 const localIt = it.runIf(process.platform === "linux");
+// these controllers shut down from a SIGTERM handler, and Windows delivers no SIGTERM
+const sigtermIt = it.skipIf(process.platform === "win32");
 
 async function fixture() {
   const checks = {
@@ -326,7 +328,7 @@ lines.on('line',line=>{const request=JSON.parse(line);if(request.method==='check
   }
 }, 60_000);
 
-localIt("rejects by default after the gate controller finishes shutting down", async () => {
+sigtermIt("rejects by default after the gate controller finishes shutting down", async () => {
   const f = await fixture();
   try {
     const request = f.trial("routed-unsharded", "deadline");
@@ -349,7 +351,7 @@ localIt("rejects by default after the gate controller finishes shutting down", a
   } finally { await removeGitBackedDirs([f.original, f.scratch]); }
 });
 
-localIt("settles at the limit when a descendant holds the stopped controller's output open", async () => {
+sigtermIt("settles at the limit when a descendant holds the stopped controller's output open", async () => {
   const f = await fixture();
   try {
     const request = f.trial("routed-unsharded", "held-deadline");
