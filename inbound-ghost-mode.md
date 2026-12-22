@@ -19,13 +19,12 @@
 - _Captured during:_ `storage-ref-backend` draft close, 2026-10-10.
 
 ### `[ ]` **Wire the state-remote designation's ghost cases, so a ghost install never designates the code remote**
-- _Shapes:_ `` its § Coordination, "`storage-ref-backend` — the state remote's per-clone designation and the local-only ``
+
+- _Shapes:_ `` its § Coordination, "`storage-ref-backend` — the state remote's per-clone designation and the local-only backend (C7)", and § Settled inputs, "The install profile". ``
 - _Created:_ `2026-10-11`
 - _Id:_ `eb26891d`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: ghost-mode`), housekeep drain (2026-10-11).
-
-  backend (C7)", and § Settled inputs, "The install profile".
 
 - _Observation:_ in `storage-ref-backend`'s designation rule, a tracked pointer to a backing repository makes the
   store's own remote the only candidate, so nothing sets `push` on the code remote or asks about it. Ghost mode's
@@ -39,13 +38,12 @@
 - _Captured during:_ `storage-ref-backend` draft close, 2026-10-10.
 
 ### `[ ]` **Take pull-request titles and bodies off ghost mode's inventory, and split the surface-language rewrite**
-- _Shapes:_ `§ Open, "The footprint inventory" (pull-request titles and bodies), and § Settled inputs, "Making it true"`
+
+- _Shapes:_ `` § Open, "The footprint inventory" (pull-request titles and bodies), and § Settled inputs, "Making it true" (the `DEV-RULES.ARC` rewrite). ``
 - _Created:_ `2026-10-15`
 - _Id:_ `d4dba9c1`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: ghost-mode`), housekeep drain (2026-10-15).
-
-  (the `DEV-RULES.ARC` rewrite).
 
 - _Observation:_ `pull-request-surface-policy` makes pull-request titles and bodies meet D19 by default, before ghost
   mode lands, so it is the inventory row's answer. It rewrites the pull-request half of `DEV-RULES.ARC` § Commit and PR
@@ -74,13 +72,12 @@
   Coordination (2026-10-14).
 
 ### `[ ]` **Correct the claim that the Release Notes Entry is the pull-request body's input**
-- _Shapes:_ `§ Settled inputs, "Making it true" ("the Release Notes Entry ... is the ready input for the pull-request`
+
+- _Shapes:_ `§ Settled inputs, "Making it true" ("the Release Notes Entry ... is the ready input for the pull-request body").`
 - _Created:_ `2026-10-15`
 - _Id:_ `8f4a51b4`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: ghost-mode`), housekeep drain (2026-10-15).
-
-  body").
 
 - _Observation:_ D19 (`spec-storage-contract.md`) and ghost mode's draft both call the Release Notes Entry the body's
   input, but `integrate-work-unit.md` opens the pull request at step 1 and composes that entry at step 5. Both are
