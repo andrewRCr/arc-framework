@@ -140,7 +140,7 @@ arc activate {name} --type {type} --action "{next action}"
 ```
 
 The verb flips `**State:** Planning → Active`, links the selected work branch, and saves `**Next Action:**` with
-any old origin branch scheduled for deletion and its observed tip. The same write discharges satisfied
+any old origin branch the rename leaves behind and its observed tip. The same write discharges satisfied
 `**Depends On:**` edges and removes a draft that `Design` no longer names. `{name}` defaults to the current
 checkout's design unit. The report also names any commits excluded from the design unit's task work.
 
@@ -170,17 +170,19 @@ constructed name, and stop if `git branch --show-current` names a branch other t
 > [!CAUTION]
 > `push-interlock` release — `workflowPush`: `-u origin {branch}`.
 
-Only after the push succeeds, run the recorded old branch's deletion as raw Git with
+Only after the push succeeds, give the Owner the recorded old branch's deletion to run, if they no longer need it:
 `git push --force-with-lease=refs/heads/<old-branch>:<old-tip> origin --delete <old-branch>`.
-If Git refuses because the lease is stale, report that the old remote tip changed and surface Git's refusal. Fetch the
-old branch into its remote-tracking ref with
-`git fetch origin +refs/heads/<old-branch>:refs/remotes/origin/<old-branch>` and read the new tip with
-`git rev-parse refs/remotes/origin/<old-branch>`. Continue only when
+Leave it to them unless they ask you to run it, and go on without waiting. Skip it when the old branch is already gone.
+
+If Git refuses that deletion because the lease is stale, the old branch has gained commits. Fetch it into its
+remote-tracking ref with `git fetch origin +refs/heads/<old-branch>:refs/remotes/origin/<old-branch>` and read the new
+tip with `git rev-parse refs/remotes/origin/<old-branch>`. Continue only when
 `git --no-replace-objects merge-base --is-ancestor <old-tip> <new-tip>` shows the new tip descends from the recorded
 one; otherwise the name now holds other work, so stop and leave the old branch in place. Merge that exact tip into the
 work branch with `git --no-replace-objects merge --ff --no-edit <new-tip>`. Repeat the routed push. When it succeeds,
-retry the deletion with the lease set to the merged tip. If the old branch is confirmed gone, deletion is complete. See
-[Work Organization Strategy § Branching][work-org-branching] for the work branch's lifecycle.
+give the Owner the command to retry the deletion with the lease set to the merged tip.
+
+See [Work Organization Strategy § Branching][work-org-branching] for the work branch's lifecycle.
 
 ### 5) Absorption-source cleanup · `arc-in-git` only
 
