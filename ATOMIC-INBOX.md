@@ -1013,3 +1013,20 @@
 - _Approach:_ decide which rule holds; then amend ADR-036 or tighten the method, so the two agree.
 
 - _Captured during:_ the closing read of `cutover-documentation` (Owner-approved capture, 2026-12-01).
+
+### `[ ]` **Re-point two workflow references to session-operations sections that do not exist**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `8d379a6a`
+
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
+
+- _Observation:_ `session-handoff` (package `session-handoff.template.md`, near line 443) cites
+  `strategy-session-operations.md` § Push Toggles, and `session-loop.md` (near line 75) cites its § Focused Sessions.
+  Neither heading exists in the strategy, at the landed head or since, so both references lead nowhere.
+
+- _Approach:_ point each at the section that now carries the reasoning (§ Handoff-Interior Toggle Pattern or
+  § Push-Timing Reasoning for the first; find or drop the second), in both copies.
+
+- _Captured during:_ the session-operations rewrite in `cutover-documentation`, whose scope leaves workflows alone.
