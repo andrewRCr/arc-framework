@@ -3281,9 +3281,8 @@
 
 - _Created:_ `2026-12-22`
 - _Id:_ `9a76189f`
-
-- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
-  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+- _Kind:_ Fix
+- _Area:_ Errands and inbox
 
 - _Observation:_ `arc route --to <unit>` treats `_Shapes:_` as a managed single-line field. An entry passed with a
   `_Shapes:_` bullet wrapped over two lines was stored with only its first line as the field, and the continuation was
