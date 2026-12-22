@@ -4217,17 +4217,6 @@
   pull whose summary already carries them; either changes the success path's output and its tests.
 - _Captured during:_ `store-cross-call-sharing` Task 6.R6, approved for capture 2026-12-17.
 
-### `[ ]` **Report late projection obstructions and hold the refresh anchor**
-- _Hold:_ `true`
-- _Created:_ `2026-12-21`
-- _Id:_ `af6c66ec`
-- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
-
-- _Observation:_ Main already drops a late destination obstruction when the replacement rename fails. The file remains pending, but refresh can advance the store version without a repair message. Initial materialization also omits the remedy for a blocked install.
-- _Approach:_ Carry the existing obstruction outcome and remedy through the replacement and materialization callers. Exercise a blocked rename and initial lay, and preserve the separate behavior for a concurrent save.
-- _Files:_ `swap.ts`, `refresh.ts`, and `materialization.ts` under `lib/store/projection/`.
-- _Captured during:_ PR #1555, local fix check pass 7.
-
 ### `[ ]` **Match failure texts that differ only in a random temp-directory name in `portability:verdict`**
 - _Hold:_ `true`
 - _Created:_ `2026-12-21`
