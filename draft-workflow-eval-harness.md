@@ -45,8 +45,8 @@ reason for the order is that the first results decide what the wider coverage sh
 | ---------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------- |
 | **Design conversation:** a vague request, with a simulated person holding unstated facts | `draft-design`                    | whether the conversation earns its length               |
 | **Spec from a settled draft,** then read by a fresh session                              | `create-spec`                     | whether the spec adds anything over the draft           |
-| **Plan with planted faults, reviewed** (takes `19fc8519`)                                | planning review and its fix check | how many passes are worth paying for                    |
-| **Code change with planted faults, reviewed**                                            | code review                       | the same for code                                       |
+| **A real plan, reviewed as it first stood** (takes `19fc8519`)                            | planning review and its fix check | how many passes are worth paying for                    |
+| **Real code changes, reviewed as they first stood**                                      | code review                       | the same for code                                       |
 | **Two tasks, one needing the person's decision**                                         | the task stop                     | which stops to keep, for `autonomy-levels`              |
 | **Fresh session resuming from a handoff**                                                | handoff and session start         | what a handoff must carry                               |
 | **The two tasks under another setting**                                                  | commit and stop settings          | whether a setting changes what it says and nothing else |
@@ -56,16 +56,17 @@ reply; what an independent criteria read adds after a fresh session's walk (`fae
 worth; and whether a fresh reader can answer why something was done.
 
 **Method, from the earlier pilot and its corrections** (`912ba401`, `6cc53980`, `d7bd305b`, `3da1987c`): plant the
-failure a part exists to prevent; fix the pass mark to stated behavior before any run; keep the rule under test out of
+failure a part exists to prevent, or use one that happened; fix the pass mark to stated behavior before any run; keep the rule under test out of
 the brief; confirm from the session record that each version's text reached the model; count the actions a part causes
 as well as pass or fail; harden or drop a task that plain agents nearly always pass, or that nothing passes.
 
-**Review cases come from real history.** Five faults planted in a small project were all found by every reviewer in
-rehearsal, plain agents included, so that material cannot tell the versions apart. The code cases are instead real
-changes from this project whose bug was found and fixed later, each cut off at the change itself. Some of those bugs
-were found only in a third review pass, which bears directly on how many passes are worth paying for. Repeats of one
-case also show what a second or third pass adds, by combining their findings. Plans with faults found late are to be
-drawn the same way.
+**Review cases come from this project's own reviews.** Two other sources failed in rehearsal. Faults planted in a small
+project were all found by every reviewer, plain agents included, even in a second set written to be subtle. Single bugs
+that real changes shipped were found in only one change of six. The cases are instead pull requests and one
+specification as they stood at their first review, and the answer key is every finding accepted for fixing, five to 24
+for each. Findings from later passes stay marked by pass, so the results also show what one pass misses. A key built
+from past reviews holds only what those reviews found, so a report's other findings are counted apart and never scored
+as wrong.
 
 **The existing `adversarial-review` fixtures** are not such cases: most test how a session handles a review's results,
 such as stopping at the pass limit.
