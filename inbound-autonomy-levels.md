@@ -23,7 +23,6 @@
 - _Captured during:_ `review-coverage-cadence` draft design, 2026-10-16, while scoping the shared review pass model to
   agentic review.
 
-
 ### `[ ]` **Bound fix-check rounds when a level lets the agent approve review fixes**
 - _Shapes:_ `Kinds of stop and recorded spend envelope: fix-check rounds when agent approves fixes`
 - _Created:_ `2026-10-19`
@@ -41,7 +40,6 @@
   rounds counted as spend — so a long fix loop still reaches the Owner.
 
 - _Captured during:_ `review-coverage-cadence` draft-design, 2026-10-16.
-
 
 ### `[ ]` **Let a person's decision be taken provisionally during an absence and confirmed on return**
 - _Shapes:_ `§ The grant and § Kinds of stop, with the question of findings left unfixed (dab8a580)`
@@ -71,7 +69,6 @@
 - _Captured during:_ `project-manager.ARC`, 2026-11-12, with draft-side inputs from the session that installed the
   skill.
 
-
 ### `[ ]` **Re-read the `implementation` and `merge-ready` rows now that review and in-scope fixes precede publication**
 - _Shapes:_ `The level names where the agent next stops for the Owner (the two rows), and Staging: After the review chain`
 - _Created:_ `2026-12-08`
@@ -95,7 +92,6 @@
   wrong predecessor.
 
 - _Captured during:_ `review-orchestration-right-sizing` draft-design, 2026-12-08 (the Owner, 11:33 am CT: "yes").
-
 
 ### `[ ]` **Hold the opt-in owner sign-off class in scope, beside `c15b2509`**
 - _Created:_ `2026-12-08`
@@ -125,7 +121,6 @@
 
 - _Captured during:_ `project-manager.ARC`, the scope claw-back read, 2026-12-08.
 
-
 ### `[ ]` **Decide whether fixes may be approved in advance (the advance word), moved from `review-orchestration-right-sizing`**
 - _Shapes:_ `The grant`
 - _Created:_ `2026-12-09`
@@ -151,7 +146,6 @@
 - _Captured during:_ `review-orchestration-right-sizing` `create-spec`, after its first spec review (the Owner,
   2026-12-09, 7:10 am CT, "ok, agreed - A, with the PM's refinements"; the route, 7:42 am CT).
 
-
 ### `[ ]` **Let a grant release the merge for a named class of Errands, under hard conditions**
 
 - _Shapes:_ `` `§ Kinds of stop ("No level releases the merge gate"), the Errand ladder, and DEV-RULES.ARC's exact-head ``
@@ -172,7 +166,6 @@
   `errand-autonomous-advance` holds the Errand instance of the ladder. Pick a first class narrow enough to land before
   the first public release.
 - _Captured during:_ the review of the release plan's scope, 2026-12-21.
-
 
 ### `[ ]` **Decide whether a grant covers findings left unfixed**
 - _Shapes:_ `§ The grant and § Errands`
