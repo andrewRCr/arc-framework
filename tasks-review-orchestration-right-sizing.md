@@ -754,7 +754,7 @@ with the CLI carrying every step between asks.
 - _Note:_ Holds a proposed answer to check against the code before building on it:
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
 
-    - `[ ]` **5.3.a The fix's read**
+    - `[x]` **5.3.a The fix's read**
         - A performed fix's local read is admitted at once under the review terms: it is given the comparison's two
           trees, and its brief names only the approved repairs it covers, minor ones with their own IDs, and asks for
           findings on what it was given. Each earlier read in the chain still has to be proved exactly, so a missing or
