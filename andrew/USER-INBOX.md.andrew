@@ -153,26 +153,6 @@
   expansion to cover it was retracted in favor of this capture. Moved from § Work Unit at the 2026-10-24 housekeep drain
   as Errand-shaped.
 
-### `[ ]` **Refuse or support routed checks in sparse-checkout worktrees**
-
-- _Hold:_ `true`
-- _Created:_ `2026-10-28`
-- _Id:_ `170dc96d`
-- _Hold rationale:_ low value now, and today's refusal is safe; release it when a sparse checkout needs routed
-  checks.
-
-- _Observation:_ The worktree source snapshot lists skip-worktree paths that a sparse checkout never materialized, so
-  every routed check in a sparse checkout refuses capture. Since `machine-check-runner`'s review fixes the refusal names
-  the cause ("a selected source entry is absent, as outside a sparse checkout…"), but retrying still cannot succeed.
-  The refusal is safe; nothing runs on incomplete source.
-
-- _Approach:_ Decide between refusing up front with a remedy that keeps the check local, and presenting skip-worktree
-  paths from the index. Reproduce first in a cone-mode sparse checkout.
-
-- _Files:_ `packages/arc-framework/src/lib/checks/runner/source-boundary.ts`.
-
-- _Captured during:_ `machine-check-runner` verification author check, 2026-10-27; deferred at disposition approval.
-
 ### `[ ]` **Move markdownlint-cli2 to a release that carries markdown-it 15.0.3**
 
 - _Hold:_ `true`
