@@ -692,29 +692,6 @@
 
 - _Captured during:_ `local-path-dotdot-child`, queue item 2, 2026-11-16.
 
-### `[ ]` **Rename `m4-mini`'s Lima runner from `arc-gates` to the pool's machine naming**
-- _Hold:_ `true`
-- _Created:_ `2026-12-02`
-- _Id:_ `f66a7c46`
-- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
-  the held pool (Owner, 2026-12-02).
-
-- _Observation:_ the pool's runners were renamed to machine names on 2026-10-27 (`m4-mini`, `m4-mini-runner`), but
-  `m4-mini`'s Lima instance kept its old name: the registry starts it with `limactl start --tty=false arc-gates`, its
-  SSH key is `~/.ssh/arc-gates`, arc-offload ships its template as `arc-gates.yaml`, and runs report the executor as
-  `lima-arc-gates` (the 2026-11-17 staged-index proof, run `650fd8fb4eb7437ca212385aecbc89c0`). Cosmetic, but it
-  breaks the convention every other runner follows.
-
-- _Approach:_ batch it with adding the new Linux box to the pool. The machine half (the Lima instance, its SSH key and
-  config, the registry's start command) is the Owner's; an arc-offload session renames the template and its
-  references, with no behavior change and both repositories' checks passing on `m4-mini` afterwards. Check first that
-  nothing keys on the executor name (run records, prepared state on the VM's disk).
-
-- _Moved:_ to arc-offload's own sessions (`project-manager.AO` and `primary.AO`, which own arc-offload and the
-  machines from 2026-11-19, Owner); handed over the same day. Not arc-framework work: the drain drops it here.
-
-- _Captured during:_ `project-manager.ARC`, at the arc-offload staged-index deploy (Owner), 2026-11-17.
-
 ### `[ ]` **Pass a `post_create` hook's quoted arguments through `cmd.exe` intact on Windows**
 
 - _Hold:_ `true`
