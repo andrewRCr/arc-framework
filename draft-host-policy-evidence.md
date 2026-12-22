@@ -43,10 +43,10 @@ Read at `main` `a072d7b51f` and at right-sizing's branch `34976d2f24`.
 | No required check and no run of its own                            | proceeds as `not-required`                                                                               | never clears: refused at the checkpoint, `awaiting-checks` at both merges | a way out, unless right-sizing adds one               |
 | Same-named checks from two providers                               | open: `rulesetRequiredContexts` drops `integration_id`                                                   | unchanged                                                                 | matching the required provider                        |
 | Attempts of one check                                              | a replaced failing run reads pending (`supersededRunIds`)                                                | binds each Actions check to its workflow's latest run and attempt         | providers other than Actions                          |
-| Reconcile ignores the native merge state                           | open, though `createGhChangeRequestMergeObservationPort` now reads strict currency and stale test merges | unchanged                                                                 | decide what the native state adds                     |
+| Reconcile ignores the native merge state                           | open, though `createGhChangeRequestMergeObservationPort` now reads strict currency and stale test merges | unchanged                                                                 | the native state as backstop                          |
 | A failing optional check ends the wait                             | open: `awaitRequiredChecks`                                                                              | gone for an ordinary pull request                                         | nothing, once that lands                              |
 | A failed required check voids the approval, even if a rerun passes | open: `checks-failed` in `mergeIntegration` and `mergeErrand`                                            | unchanged                                                                 | all of it                                             |
-| A reconcile is refused past 256 base landings                      | open: `DEFAULT_BASE_DRIFT_SCAN_LIMIT`                                                                    | unchanged                                                                 | decide the limit                                      |
+| A reconcile is refused past 256 base landings                      | open: `DEFAULT_BASE_DRIFT_SCAN_LIMIT`                                                                    | unchanged                                                                 | remove the gate                                       |
 | A base move while a refusal is classified voids the approval       | open                                                                                                     | done: both commands observe again                                         | nothing, once that lands                              |
 | A clean base merge voids the approval                              | open                                                                                                     | declared a non-goal for want of a proof                                   | all of it                                             |
 
@@ -96,7 +96,8 @@ would refuse the merge that approval is for.
 
 A required check that names an integration is met only by a check run from that app. A check from another provider with
 the same name does not count, and the result says so. A legacy commit status carries no app identity, so ARC takes it by
-name and leaves the final word to the native merge state.
+name and leaves the final word to the native merge state. Two results from the same provider that disagree stay pending,
+as `coalesceCheckRows` has it now.
 
 ### An approval binds what it depends on
 
@@ -122,8 +123,8 @@ the report says where its list is incomplete.
 An approval binds one exact head today. When `main` moves on overlapping files, ARC merges it in, which makes a new
 head, and the person approves again though nobody changed anything.
 
-**The merge command decides the carry, from a proof it reads in Git.** It accepts the earlier approval for a
-new head only when all of these hold:
+**The merge command decides the carry, from a proof it reads in Git.** It accepts the earlier approval for a new head
+only when all of these hold:
 
 - **The approval said so.** The ask stated that it holds through clean base merges, and what the merge command reads
   (the checkpoint handle, or the Errand's merge request) records that scope. An approval limited to one head, or given
@@ -153,7 +154,6 @@ one was in an integration test, which only hosted CI runs.
 **It amends an invariant.** `DEV-RULES.ARC` § Review-Increment Invariant withholds "prospective merge authority over a
 head that does not yet exist". The amendment is a forward change for approval, in both copies, along with
 `strategy-integration.md`, `run-errand.md` and `integrate-design-unit.md`, which each send a new head back for approval.
-It likely needs an ADR.
 
 - **It is the default.** The ask states the scope, and the approver can limit it to this head.
 - **It applies where the host requires a current base too.** This replaces that stop in the inbound entry `0fdbe3aa`.
@@ -209,15 +209,24 @@ Nothing here runs at session start, or in `arc status`, `agenda`, `locus`, `inbo
 refresh. The host reads grow with one pull request's checks, a page per hundred. Dropping the reconcile gate removes a
 dependency on a scan of base history and adds none.
 
+## ADR Dispositions
+
+| Decision                                                                   | Disposition                                                                   |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| What an approval binds, and its carry through a clean base merge           | a new ADR, number requested                                                   |
+| Which host facts decide a landing, with the native merge state as backstop | the same new ADR                                                              |
+| Removing the reconcile gate on base history                                | the same new ADR, as a consequence                                            |
+| The merge method follows the branch's rules                                | covered by ADR-003, which makes the method a setting checked against the host |
+
 ## Inbound Dispositions (proposed)
 
-| Entry      | Proposed outcome                                                 |
-| ---------- | ---------------------------------------------------------------- |
-| `1d2e3836` | taken in, narrowed to provider identity and non-Actions attempts |
-| `2a344c2b` | replaced by `0fdbe3aa`; its observation stands                   |
-| `0fdbe3aa` | taken in as approval carry                                       |
-| `fcf559e4` | taken in, less the base-move case and the optional-check case    |
-| `83afd2f1` | satisfied by the scope boundary                                  |
-| `2157bbb6` | satisfied by the build order                                     |
+| Entry      | Outcome                                                                    | Where it lands                                           |
+| ---------- | -------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `1d2e3836` | fold, less attempt ordering for Actions checks, which right-sizing does    | Which provider a required check must come from           |
+| `2a344c2b` | dismiss: `0fdbe3aa` replaces its approach and keeps its observation        | —                                                        |
+| `0fdbe3aa` | fold, with its stop for a host that requires a current base replaced       | Approval carry across a clean base merge                 |
+| `fcf559e4` | fold, less the base-move and optional-check cases, which right-sizing does | An approval binds what it depends on; the reconcile gate |
+| `83afd2f1` | fold                                                                       | Scope Boundary                                           |
+| `2157bbb6` | fold                                                                       | Scope Boundary, build order                              |
 
 ---
