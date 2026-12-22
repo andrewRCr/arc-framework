@@ -425,6 +425,24 @@ durations: `errand-promote-store-cli.test.ts` took 383 and 378 s on Windows in t
 `49254464210`, the three runs where it ran beside `local-vitest-related.test.ts`, and 117 to 184 s in the other five
 nightlies.
 
+`50921587025`, 2026-12-21 at 5:07 pm CT, the last of four (A1): all six Linux shard reports, the burst files alone in
+shards 1 to 3 (3, 6 and 8 minutes), the other three shards 48, 53 and 30 minutes, 3,078 Linux files, and `meta` and
+`location` on the same row counts as before. It restored `main`'s duration cache (`50899731573`'s); 307, 540 and 1,014
+files sit in the same Windows, macOS and Linux shards as in `50551771228`.
+
+Linux failed one case at its 30 s limit: `integrate-base-movement.e2e.test.ts`, "a shipped singleton whose publication
+an overlapping base merge left stale keeps the Candidate over unrelated staged work, then resumes publication from
+readiness after a deliberate re-root", which passed in 19.5, 14.4 and 21.7 s in the three earlier runs.
+
+Windows and macOS failed 1,296 cases, 1,208 of which `main`'s nightly `50769072205` also fails; no shared case records
+a different limit. Of the other 88, 57 are timeouts (55 Windows, 2 macOS). 23 are the Windows worktree failures `main`
+fixed in #1557 and 3 the `close-head-lock.test.ts` cases it fixed in `69a3136e78`. Five
+`publication-spine.e2e.test.ts` cases fail with `ProjectIdentityError`, as most of that file did on `49762407521`. The
+rest, Windows `EPERM` and `EBUSY` cleanup errors in `check-runner-request-control.test.ts` and
+`markdown-indexed-configuration.test.ts` and macOS `store-session-personal-reconcile.e2e.test.ts`, each failed on four
+of the seven nightlies read. No case fails in three or more of the four branch runs and on none of the seven
+nightlies. The 13 `local-vitest-related.test.ts` cases failed on Windows with the recorded texts.
+
 Owner, 2026-12-18 at 7:43 pm CT: the branch's saved Linux duration caches go, so each remaining run splits by `main`'s
 newest set, and the two runs so far still count. Both caches (`50142161681`'s and `50128159372`'s) were deleted that
 evening. Before each remaining evening run, delete any `arc-test-durations-Linux-` cache on the branch's ref: `gh
