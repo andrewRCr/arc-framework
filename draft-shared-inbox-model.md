@@ -178,8 +178,8 @@ A single-pass search on 2026-12-22, not independently verified. It informs the d
   matters; a private file is one way to hold what is undecided.
 - [VS Code][vscode-triage] separates candidates from the accepted backlog and expires candidates without support; its
   thresholds assume a voting public.
-- [Shape Up][shape-up] lets unchosen work lapse; [GTD][gtd-review] reviews it periodically. They disagree about keeping a
-  long tail at all.
+- [Shape Up][shape-up] lets unchosen work lapse; [GTD][gtd-review] reviews it periodically. They disagree about keeping
+  a long tail at all.
 - In a [study of four Eclipse systems][eclipse-bugs], 10–17% of the bugs eventually fixed took over six months. Age alone
   does not show that an entry is worthless, which is why review prompts rather than closes.
 - [Zulip][zulip-claims] treats a claim as inactive after two weeks without a pull request update.
