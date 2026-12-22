@@ -75,7 +75,8 @@ export function caseKey({ os, file, fullName }: ReportCase): string {
   return JSON.stringify([os, file, fullName]);
 }
 
-function filePath(name: string): { file: string; root: string } {
+/** normalize a Vitest report path to the repository-relative package path and runner root */
+export function filePath(name: string): { file: string; root: string } {
   const path = name.replaceAll("\\", "/");
   const index = path.startsWith(packagePrefix) ? 0 : path.lastIndexOf(`/${packagePrefix}`) + 1;
   if (!path.startsWith(packagePrefix, index)) throw new Error(`Report path is outside ${packagePrefix} (${name}).`);

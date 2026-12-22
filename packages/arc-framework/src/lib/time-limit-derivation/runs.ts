@@ -1,0 +1,71 @@
+/** read full-portability runs and select their first-attempt reports */
+
+import { derivationArtifact, type DerivationArtifact, type DerivationPlatform } from "./artifacts.js";
+import { githubDerivationPort, type DerivationPort } from "./github.js";
+
+const workflowPath = ".github/workflows/full-portability.yml";
+
+/** the run and attempt read for the derivation record */
+export interface DerivationRun {
+  readonly id: string;
+  readonly kind: "night" | "named";
+  readonly attempt: 1;
+}
+
+/** the run record, selected archives and report JSON keyed by archive name */
+export interface RunReports extends DerivationRun {
+  readonly platforms: readonly DerivationPlatform[];
+  readonly artifacts: readonly DerivationArtifact[];
+  readonly reports: ReadonlyMap<string, string>;
+}
+
+/** the number of scheduled runs and any run IDs explicitly requested */
+export interface RunWindow {
+  readonly nights: number;
+  readonly namedRunIds?: readonly string[];
+}
+
+function selectNights(count: number, port: DerivationPort): DerivationRun[] {
+  if (!Number.isSafeInteger(count) || count < 0) throw new Error("Pass a non-negative integer for the number of nights.");
+  if (count === 0) return [];
+  return port.nightlies().filter(run =>
+    run.path === workflowPath && run.head_branch === "main" && run.event === "schedule" && run.status === "completed",
+  ).slice(0, count).map(({ id }) => ({ id, kind: "night", attempt: 1 }));
+}
+
+function requireNamedRun(id: string, port: DerivationPort): void {
+  const run = port.run(id);
+  if (run.path !== workflowPath) throw new Error(`Run ${id} is not a full-portability.yml run. Pass the run ID of a full-portability.yml run.`);
+  if (run.status !== "completed") throw new Error(`Run ${id} is ${run.status}. Wait for it to complete and retry.`);
+}
+
+function selectRuns(window: RunWindow, port: DerivationPort): DerivationRun[] {
+  const runs = selectNights(window.nights, port);
+  const seen = new Set(runs.map(({ id }) => id));
+  for (const id of window.namedRunIds ?? []) {
+    if (seen.has(id)) continue;
+    requireNamedRun(id, port);
+    runs.push({ id, kind: "named", attempt: 1 });
+    seen.add(id);
+  }
+  return runs;
+}
+
+function readReports(run: DerivationRun, port: DerivationPort): RunReports {
+  const artifacts = port.artifacts(run.id).flatMap(({ name, expired }) => {
+    const artifact = derivationArtifact(name);
+    if (artifact?.attempt !== run.attempt) return [];
+    if (expired) {
+      throw new Error(`Run ${run.id} has an expired report (${name}). Reports are kept for 90 days. Read newer runs or drop run ${run.id}.`);
+    }
+    return [artifact];
+  });
+  const reports = artifacts.length === 0 ? new Map<string, string>() : port.download(run.id, artifacts);
+  const platforms = [...new Set(artifacts.map(artifact => artifact.platform))];
+  return { ...run, platforms, artifacts, reports };
+}
+
+/** read attempt 1 reports from the completed scheduled window and any named runs */
+export function readRunReports(window: RunWindow, port: DerivationPort = githubDerivationPort): RunReports[] {
+  return selectRuns(window, port).map(run => readReports(run, port));
+}
