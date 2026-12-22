@@ -46,8 +46,7 @@ On 2026-12-22 all 199 held entries were checked against the code, to propose lab
   storage cutover three weeks earlier. A wait is only useful when it names something that can be checked.
 - **Questions sit among tasks.** About 17 were written as decisions. Roughly half had one defensible answer, so an agent
   can propose it; the rest need a person.
-- **Duplicates build up unseen.** Six pairs described one problem twice, two of them captured by different sessions
-  within days.
+- **Duplicates build up unseen.** Five pairs described one problem twice.
 - **Some entries are not tasks.** One is a running log that a standing rule cites, and four need a written design.
 - **Entries are cited by place.** Rules and other entries name an entry by the inbox it sits in, so moving one can break
   the reference; citing the entry's ID survives a move.
@@ -95,9 +94,9 @@ The store cutover and later units delivered much of the July design and removed 
   once decided. An entry its person cannot decide yet stays undecided and comes up at the next triage; it needs no flag.
 - **"Hold" is retired.** What it covered splits into the project inbox (not now), a named wait (waiting on an event or a
   decision), and the queue (soon).
-- **A wait names what it waits for,** in a form ARC can check where one exists: a work item, an entry, or a date. When it
-  ends, the entry becomes ready and says so. An entry with no nameable wait is ready. Periodic review covers the rest; no entry
-  needs an invented date.
+- **A wait names what it waits for,** in a form ARC can check where one exists: a work item, an entry, or a date. When
+  it ends, the entry becomes ready and says so. An entry with no nameable wait is ready. Periodic review covers the
+  rest; no entry needs an invented date.
 - **Starting is the only claim**, as `spec-storage-contract.md` D11 settles. The queue stays personal and
   claims nothing.
 
