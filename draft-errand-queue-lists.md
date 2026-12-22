@@ -49,7 +49,10 @@
 The check for concurrent writes sees one clone and its worktrees, so two clones that start the same entry before
 either syncs both succeed. Nothing is lost, but the work is duplicated. Status therefore reports two open Errands
 started from one entry, as it reports name clashes today (`renderLifecycleClashWarnings`), and the later start yields
-unless the two people agree otherwise, as `spec-storage-contract.md` D11 intended.
+unless the two people agree otherwise, as `spec-storage-contract.md` D11 intended. It yields by abandoning, and that
+abandon must not return the entry while the first Errand still holds it. Today `prepareReturnEntry` reads only the
+latest receipt, so it finds its own Errand, misses the other, and puts the entry back in the pool. The abandoned
+Errand keeps its description instead, as D11 has it.
 
 The same gap reaches moves. One clone can send an entry to a design unit or the project inbox while another starts it,
 and both succeed. The warning therefore covers any entry with two homes: two open Errands, an open Errand and a list,
