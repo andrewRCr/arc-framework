@@ -1,0 +1,155 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Do the work yourself; don't delegate. Advisor: none.
+
+Rubric:
+Gate question: do the changes made since the last review resolve its findings without introducing new defects?
+Attack only what the changes changed, on four axes:
+1. closure: does each fix resolve its finding?
+2. behavioral grounding: `.arc/system/methods/source-grounding.md` at `fold` scope, backed by probes.
+3. propagation and completeness: that method's sweep.
+4. new failure: did a fix introduce a defect?
+Severity follows `.arc/system/methods/adversarial-review.md` § Severity model and source-grounding's own severity section.
+
+This project also grades design reviews by these rules:
+- A wrong or incomplete claim about today's code is a material finding only where a decision would change if it were
+  corrected. Otherwise report it as `minor`, marked as a correction.
+- Where the design states a race or window that ARC cannot observe as a limit, with its loss, its frequency and its route
+  to closing, grade it as a stated limit: check that those three are true.
+- New designs prefer a strong default with an explicit override over a hard invariant.
+- Anything the draft routes to another design unit should be held in scope by that unit's draft or inbound list.
+
+Artifacts (paths — read them directly before forming any finding):
+- Draft, reviewed version: `review-inputs/draft-shared-inbox-model.before.md`
+- Draft, current version: `.arc/active/current/draft-shared-inbox-model.md`
+- Follow-on unit's draft, earlier version: `review-inputs/draft-errand-queue-lists.before.md`
+- Follow-on unit's draft, current version: `.arc/backlog/planned/errand-queue-lists/draft-errand-queue-lists.md`
+- Entries added to other units: `3427626d` in
+  `.arc/backlog/provisional/nudge-offer-evaluation/inbound-nudge-offer-evaluation.md` and `74520261` in
+  `.arc/backlog/planned/state-storage/storage-cutover/cutover-in-repo-removal/inbound-cutover-in-repo-removal.md`
+- The draft is the first planning artifact of its design unit, so nothing sits upstream of it. It cites
+  `.arc/completed/2026-q4/04_storage-contract/spec-storage-contract.md`,
+  `.arc/backlog/planned/state-storage/cohort-state-storage.md`, `.arc/backlog/INBOX.PROJECT.md`, and ADR-035, ADR-042,
+  ADR-047 and ADR-049 in `.arc/reference/adr/`.
+- Key files, not necessarily complete: `packages/arc-framework/src/lib/inbox/`,
+  `packages/arc-framework/src/lib/store/`, `packages/arc-framework/src/handlers/`,
+  `.arc/system/workflows/arc/supplemental/drain-inbox.md`, `.arc/system/methods/route-discovered-work.md`,
+  `.arc/reference/strategies/arc/strategy-adr-methodology.md`, and `.arc/system/rules/DEV-RULES.PROJECT.md`
+  § Engineering Standards, Cost at scale.
+
+All paths are relative to this directory, a disposable clone of the repository at a commit of its main branch. The
+artifacts that Git does not track were copied in. The clone holds no ARC store (`refs/arc/*`), so figures measured from
+the store cannot be measured again here; say so where one matters.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The findings as reported are in `review-inputs/pass-1-findings.md`. Their approved actions:
+- F1, fix: state the expected result of each race test; a start whose entry was returned unchanged goes ahead.
+- F2, fix: drop the lookup of receipts by entry; housekeeping deletes receipts older than 30 days unless an open Errand
+  holds the entry; state what is lost.
+- F3, fix: add a `Captured by` field, set when an entry first leaves a personal inbox or is added directly, and kept from
+  then on; an entry without it counts as anyone's.
+- F4, fix: replace "always reported" with a stated limit.
+- F5, fix: a carry names the version of the copy it replaces and refuses if that copy changed.
+- F6, fix: the queue listing shows any open conflict with both orders.
+- F7, fix: a review skips entries a running Errand holds; an entry that returns after a recorded removal is shown with
+  the reason; the rest is a stated limit.
+- F8, fix: every name in backticks counts and the rest is for people; an entry's ID is followed to its new home; a name
+  matching nothing open counts as over, which is only a prompt; the one-time edit covers waits.
+- F9, fix: no `Reviewed` date counts from capture; an automatic move sets `Checked`, never `Reviewed`; moves and returns
+  keep both dates.
+- F10, fix: anything more than 30 days overdue goes first, then the reader's own, then anyone's; an entry is due at
+  whichever comes first, the 30-day check or the 90-day question.
+- F11, fix: look up only the names the waits contain, only when an entry waits; never list all the work.
+- F12, fix: anything not listed as going ahead stops, in one ask; messages to a live session keep the routing method's
+  rule.
+- F13, fix: a `Decide` entry is never ready; the view lists it under "needs a decision".
+- F14, fix: the project inbox rules apply under `pm.mode: arc-in-git`; elsewhere the project's convention holds and the
+  queue takes personal entries only.
+- F15, fix: a lookup returns every match with its list, title and date, searches the project's records and the reader's
+  own, says when a history is not in the clone, and can cover a longer period than 30 days.
+- F16, fix: an old `Hold` flag means not decided yet; the first triage asks about those entries as one group.
+- F17, fix: state it as a limit, narrow the success signal to one machine, and widen the follow-on unit's warning to any
+  entry with two homes.
+- F18, fix: the new ADR replaces that clause and ADR-042 gets a pointer.
+- F19, fix: a person can waive the stop for a named unit during that triage.
+- F20, fix: say the Errand has started.
+- F21, reject: left as it was, apart from the sentence F2 rewrites.
+- F22, fix: a removal also checks the unit's own record as it writes.
+- F23, fix: the pause on Errands during a drain ends only once every live checkout has merged this.
+- F24, fix: triage keeps today's title match, this unit does not change it, and `cutover-in-repo-removal` gets an entry.
+- F25, fix: name the functions behind the history claims.
+
+The author's corrections while folding:
+- § What this costs as a project grows: a lookup by name also reads the archive today, so the text asks for one that
+  skips finished work.
+- § Each place says what has been decided: a move record lasts 30 days, so an ID is followed for that long.
+
+Other approved changes since the reviewed version:
+- § Scope Boundary: `external-pm-composition` decides whether adapters are wanted and leaves building them to later
+  units; no general view renderer is needed; the review by age depends on the session-start offer that
+  `nudge-offer-evaluation` may remove, and an entry on that unit's list says so.
+- § Boundary: `stalled-work-handover` is ordered after the end of February.
+- § Decisions and Their Records: the new ADR's number is 053.
+- § Planning Continuity: readiness and next steps.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+You may write only under `review-probes/`: put small, focused probes there if a behaviour claim is cheaper to run than to
+trace, and keep a running copy of your findings in `review-probes/findings.md` so a stopped run still leaves them. Run no
+whole test suites.
+
+Return exactly this report shape, as your final message, with an `id` (Q1, Q2, ...) added to each finding:
+
+findings:
+  - id:
+    title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner (source-grounding § Runner) and any session files
+                #   you loaded
+
+Findings: <n> critical, <n> major, <n> minor
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
