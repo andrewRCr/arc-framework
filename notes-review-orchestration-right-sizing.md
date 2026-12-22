@@ -2981,6 +2981,15 @@ unanswered look at the head stays open on an empty source list, old attempts on 
   and rulesets; GitHub's workflow, code-scanning, deployment and other merge rules are not read (host-policy-evidence's
   to design). So the note says ARC found no required status check, never that nothing is required, and the host's own
   rules still decide the merge itself.
+- **As built (2.R).** A new observation state, `unreported / complete`, reached only on the one reread and carrying the
+  note; a configured context that has not reported still reads `pending`, and a failed policy read stays `unavailable`.
+  The checkpoint admits it beside `green`, `arc review status` settles an Errand's ask with it, the waiter completes on
+  it, and both merges proceed at the approved head, stopping on a failed run (`checks-failed`) or a moved head. A
+  delivery member never meets it.
+- **Shipped text for Tasks 7.2 and 7.3.** `run-errand.md` Step 6 dispatches the waiter only on `green | not-required /
+  complete`, and its merge step proceeds only after "green or not-required"; `code-review.md` lists the waiter's
+  completing states. Each takes `unreported`, and the Errand's integration interlock shows the note from `arc review
+  status`'s `requiredChecksDetail`. Until then the shipped text has no dispatch for `unreported`.
 
 ## From the draft
 
