@@ -1,8 +1,8 @@
 # Metadata: local-review-default
 
-| **State** | **Owner** | **Branch**                  | **Class** | **Priority** |
-| --------- | --------- | --------------------------- | --------- | ------------ |
-| `Active`  | `andrew`  | `feat/local-review-default` | `Heavy`   | `P2`         |
+| **State**     | **Owner** | **Branch**                  | **Class** | **Priority** |
+| ------------- | --------- | --------------------------- | --------- | ------------ |
+| `Integrating` | `andrew`  | `feat/local-review-default` | `Heavy`   | `P2`         |
 
 - **Cohort:** `review-right-sizing`
 - **Depends On:** [none]
@@ -12,12 +12,12 @@
 - **Task List:** `tasks-local-review-default.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `prepare-work-unit`
+- **Current Workflow:** `integrate-work-unit`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Run or resume the typed pre-publication review procedure.
+- **Next Action:** Resume publication at the idempotent push, then resolve or open the change request.
 
 - **State at Handoff:** `281dc7bf476782f0e4c8bad4884506a393e3795b`
 - **Commit at Handoff:** `2afd699cfc11a4fe2d2cb66c983b4e2028b696f4`
