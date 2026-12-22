@@ -291,6 +291,8 @@
     - Do not have the agent suggest a raise because recent stops carried no decision.
     - Say what a stop at `task` offers someone following along: how the change works and why, and the chance to talk
       through the next task's approach before it is built.
+    - Keep ADR-001's intent and update what it assumed. It was written for one person working with one agent on one thing
+      at a time; running many sessions at once is now ordinary. Support both ways of working where each applies.
     - Reconcile the wider levels with ADR-001's P2 explicitly, and settle with `comprehension-preservation` that its
       after-the-fact tours add to following along and do not replace it.
 - _Captured during:_ `shared-inbox-model` draft design, while settling `a035ee87`.
