@@ -96,32 +96,6 @@
 
 - _Captured during:_ Errand `review-driver-convergence`, 2026-10-01.
 
-### `[ ]` **Stop `arc activate`'s ROADMAP render from reporting the activating work unit as degraded**
-
-- _Hold:_ `true`
-- _Created:_ `2026-10-14`
-- _Id:_ `fa3cffd7`
-- _Hold rationale:_ held at the 2026-10-14 list review, since ROADMAP's render stops at the storage flip. Re-checked
-  2026-10-24 after `seam-locus` shipped: the shadow warning is still raised (`in-flight-derivation.ts:1583`), so
-  dismiss this unrun when `cutover-flip` lands.
-
-- _Observation:_ `arc activate` renamed `plan/seam-lifecycle` to `feat/seam-lifecycle`, and its `reconcile-roadmap`
-  side effect (`buildStatusSideEffects`, `lib/work-unit/executor-context-status.ts`) then printed "Meta
-  `.arc/active/meta-seam-lifecycle.md` at `feat/seam-lifecycle` points to `plan/seam-lifecycle`; shadowed by location
-  match. Work unit `seam-lifecycle` has not shipped; treating the view as degraded." The in-flight derivation reads each
-  meta at its branch's tip (`readMetaCandidate`, `lib/git/in-flight-derivation.ts`), where `Branch` still names
-  `plan/` because the executor's rotation of the field is only staged, so it marks the meta `stale`, shadowed by the
-  location match, and `elevatedDerivationWarnings` (`lib/status/project-view.ts`) raises that for an unshipped work
-  unit. The rendered rows were correct, so the advisory is false, and it would fire on every activation that renames
-  the branch.
-
-- _Approach:_ carry the rotated `Branch` in the transition overlay the render already takes (`transitionOverlays`), or
-  skip the shadow warning for the transitioning work unit's own meta. Check the coupling first:
-  `in-flight-derivation.ts` is `seam-locus`'s row, and ROADMAP's render stops at the flip (`cohort-storage-seam.md`
-  § Soft coordination), so this may fold into either rather than run alone.
-
-- _Captured during:_ `seam-lifecycle` activation, 2026-10-13.
-
 ### `[ ]` **Watch: intermittent hosted and local test failures**
 
 - _Hold:_ `true`
