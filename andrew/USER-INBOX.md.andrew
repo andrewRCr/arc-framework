@@ -479,6 +479,13 @@
 - _Hold:_ `true`
 - _Created:_ `2026-12-15`
 - _Id:_ `a035ee87`
+- _Kind:_ Fix
+- _Area:_ Guidance and skills
+- _Decided:_ the commit closes the task, in every case. In a range opted in to per-task commits, each commit closes its
+  task as it lands. In an ordinary deferred range nothing is committed until the review, so its tasks close then. A closed
+  task means built, committed and passing its checks; approval covers the range. While a range is unreviewed, the unit's
+  notes carry a line such as "awaiting review: 5.2–5.4", written when the range starts and cleared on approval. Per-task
+  commits still need the explicit opt-in; changing that default is left to `autonomy-levels`.
 - _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
   `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
 
