@@ -214,7 +214,7 @@ _Exit criterion:_ The spec's success criteria 10 and 11 hold.
 
 ## **Phase 6:** Verification
 
-### `[ ]` **6.1 Complete verification** — load and follow `verify-design-unit.md`
+### `[x]` **6.1 Complete verification** — load and follow `verify-design-unit.md`
 
 - _Quality gates:_ Full CI passed at `0506742325` with no diagnostic input (run `50949506907`): lint, type checks,
   unit, integration, end-to-end, store and Linux portability. The forced local merge gate at that head passed 22 of 23
