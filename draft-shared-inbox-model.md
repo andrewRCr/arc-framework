@@ -1,246 +1,226 @@
-# Draft: Shared-Inbox Model — `INBOX.PROJECT` Semantics, Consumption, and Concurrency
+# Draft: Shared-Inbox Model — How Small Work Is Captured, Triaged, Chosen and Finished
 
-- **Origin:** [internal] — surfaced at the follow-up housekeep drain (2026-06-01) as a re-homing sweep for rotting
-  `ATOMIC-INBOX` entries; reframed at the 2026-07-02 grooming pass to decide the shared-inbox _model_ first — the
-  sweep is one deliverable inside it, in service of the model rather than the assumed status quo.
-- **Purpose:** Codify the two-inbox model — the semantics separating the personal and project inboxes, the
-  consumption wiring that keeps the project inbox from rotting, and the concurrency shape that holds identically
-  from solo to team and lifts onto the arc-backend substrate without reshaping.
-- **Renamed (2026-07-02):** `shared-inbox-housekeep` → `shared-inbox-model` — the name signals "own the model,"
-  not "maintain the assumed one." The `ATOMIC-INBOX` → `INBOX.PROJECT` _surface_ rename stays
-  naming-conventions' (coordinated, not blocked on).
+- **Origin:** [internal] — surfaced at the 2026-06-01 housekeep drain as a sweep for rotting project-inbox entries;
+  reframed on 2026-07-02 as the two-inbox model; re-opened and widened on 2026-12-22 (§ What This Replaces).
+- **Purpose:** Give small work one path from capture to done, in which every entry's place says what has been decided
+  about it, a person can choose what runs next from a short view, and nothing worth keeping sits unseen, for one person
+  or a team.
 
 ---
 
+## Planning Continuity
+
+- **Readiness:** rough. The direction below was agreed on 2026-12-22 as the route to explore; its decisions are leanings
+  until each is settled in § Open Decisions.
+- **Depth and Class:** `high`; `Heavy`. The model is composed from shipped parts (entry moves, the Errand queue, the
+  routing method), so it does not reach `Novel`.
+- **Boundary:** stays one design unit for now. Capture, triage, choosing and the queue are one model: each place's
+  meaning depends on the others. Re-read once the open decisions settle (§ Boundary).
+- **Next:** settle the labels (Open Decision 1), then how the existing pool moves (Open Decision 2).
+
 ## Problem / Motivation
 
-The core invariant — _no item with a known home may rest in a capture surface_ — is enforced at **write-time**
-(capture / drain) but never **maintained as the stub landscape evolves**. A new stub lands; an atomic that was
-legitimately homeless when captured now has a home — and nothing re-checks. The invariant silently decays.
+The July draft diagnosed a missing consumer: the project inbox rotted because nothing read it. Measured from the store's
+history between 2026-11-30 and 2026-12-22, one person's inbox shows something else.
 
-A telling asymmetry proves it:
+- **Intake runs ahead of a high execution rate.** About 430 entries arrived and about 370 left: 147 as started Errands,
+  125 removed (dismissed, folded or minted) and 85 routed elsewhere. About 24 arrive per working day.
+- **The personal inbox is the project's backlog.** It holds 214 entries in about 320 KB; 200 are held, most with the
+  rationale "a homeless atomic waiting for a queue". The project inbox is empty, under a promotion ban.
+- **Holding is where entries stop.** Of 310 entries held at any time in that window, 66 were started, 44 were removed or
+  routed, and 200 are still there. Half of the new entries that became Errands started within 2.8 days of capture.
+- **A person cannot choose from it.** No held entry carries a size, value, area or kind field, so there is nothing to
+  group or filter by, and reading the list means reading every entry.
 
-- **USER-INBOX is actively re-triaged** every `arc-housekeep` run against the current stubs (a capture can route
-  to a stub that didn't exist at capture time — observed live).
-- **ATOMIC-INBOX is only pull-consumed** at WU init/activation by domain-match. There is no push-based
-  "re-home against current stubs" sweep, so it rots — entries sit while homes become available.
+Three weeks, one person and one repository bound what these figures show. They do show that moving the pile to the
+project inbox would move the problem with it: a pool nobody can scan becomes the place things are swept under.
 
-**Diagnosis (2026-07-02): the rot is a missing-consumer bug, not evidence the surface is wrong.** `USER-INBOX`
-has three structural consumers (the housekeep drain, session-init's `inboxState` probe + soft-offer, errand
-adoption); `ATOMIC-INBOX` has zero probes, zero nudges, no sweep. Retiring the surface fails structurally: the
-personal inbox's closing semantics ("drain to empty / triaged") need a downstream for homeless items, and
-`_Hold:_` means "retained for imminent self-execution," not a terminal home. So: keep the surface, fix
-consumption, and sharpen the semantics so the two surfaces cannot blur.
+### What shipped since July
 
-## The Model — two inboxes split by scope and tenure
+The store cutover and later units delivered much of the July design and removed the reason for parts of it:
 
-The primary axis is **scope + tenure**, not "personal vs. shared" — multi-writer sharing is a _consequence_ of
-project scope, not the definition:
+- The project inbox is its own store record, and `prepareEntryMove` moves an entry between lists in one atomic batch.
+- `drain-inbox.md` § 4 already sends a deferred atomic to the project inbox by default.
+- `arc errand queue` orders references to entries in either inbox, and an Errand can start from either
+  (`QueueReferenceSchema`, `prepareErrandAdoption`).
+- `route-discovered-work` owns disposition, homing and re-triage.
+- `INBOX.USER` and `INBOX.PROJECT` are the shipped names.
 
-- **`INBOX.USER`** (`USER-INBOX` today) — private, **volatile, near-term**. A working buffer: live capture at
-  any moment, plus entries the owner is _actively committing to executing personally, soon_. Tenure is measured
-  in days-to-a-few-drains. Single-writer by construction (identity-scoped, notes-backed).
-- **`INBOX.PROJECT`** (`ATOMIC-INBOX` today) — project-scoped, **durable-until-claimed**. The project's holding
-  surface for homeless atomic concerns: anything worth keeping that no stub owns and no one is committing to
-  near-term. Tenure is "until a WU absorbs it, someone executes it, or a sweep re-homes it." Multi-writer in
-  team configurations; write-disciplined (§ Concurrency).
+### What the shipped model leaves broken
 
-A project of one still has a project: solo, `INBOX.PROJECT` is the cross-session shared brain (rotating agent
-sessions are the "team members"); in a team it is additionally cross-person. Same surface, same semantics.
+- **"Hold" has three meanings.** `strategy-session-operations.md` § INBOX.USER describes an entry kept until vetted or
+  soon to be executed by its owner; `queuedInboxState` treats the flag only as "leave out of the housekeep count"; in use
+  it means not now, waiting on an event, or waiting on a decision.
+- **Nothing selects from the pool.** `resolveQueueExecutionOffer` reads only the queue, and the queue is filled at a
+  drain or by hand. Once an entry is deferred, the drain mentions the project inbox's age but offers nothing from it.
+- **The drain computes by hand what the CLI could.** `drain-inbox.md` §§ 1, 2, 4 and 5 have the agent join the inbox, the
+  queue and running partial Errands by ID, then re-read and compare versions before each write.
+- **The project inbox lacks a removal command.** `removeInboxEntry` accepts `project`, but `arc user inbox-remove` reaches
+  only the personal inbox, so the routing method's binding edits the file.
+- **The vocabulary overlaps.** The workflow says retain, defer, queued and execute-now; the prompts from
+  `buildErrandNextResult` still say "execute-bound".
 
-WU-tier work never rests in either surface beyond capture: multi-step concerns always have a stub home (existing
-invariant), and the direct-stub express lane stays open — the holding ground is for **atomic homeless** items
-only, which resolves the previously-open holding-ground-vs-direct-stub tension.
+## Direction
 
-**Capture lands personal-first, always.** Every capture path — warm `arc-inbox`, and `frictionless-capture`'s
-cold fast-path when it lands — writes `INBOX.USER` only; the drain is the **sole promotion point** into
-`INBOX.PROJECT`. This preserves the project surface's write discipline (no ad-hoc multi-writer appends), keeps
-capture zero-coordination-cost, and costs at most one drain of promotion latency. An obviously-project-scoped
-capture still enters personal and promotes at the next drain.
+### Each place says what has been decided
 
-## Solo ≡ team (mechanical identity)
+| Place          | Meaning                              | Leaves by                                            |
+| -------------- | ------------------------------------ | ---------------------------------------------------- |
+| Personal inbox | Not decided yet                      | Triage: routed, sent to the project inbox, declined  |
+| Project inbox  | Worth doing; ready, or waiting on X  | Starting an Errand, joining a design unit, declining |
+| Errand queue   | Chosen to run next, by one person    | Starting the Errand                                  |
+| Errand         | Started; the only claim on the entry | Closing or abandoning                                |
 
-The operating discipline never branches on team size — solo is the **single-writer configuration of the same
-model**, the workflow-layer analogue of `strategy-storage-evolution` Principle 7 (team-mode is the multi-writer
-config of one substrate, never a separate axis). Concretely:
+- **Capture stays personal-first.** The old reason, conflicts in a tracked file, is gone. The reason to keep it is
+  ownership: each person triages what their own sessions file, so a team needs no rotation for raw intake. A session that
+  has already made the triage decision with its person may place the entry in the project inbox directly.
+- **Triage empties the personal inbox.** Because the queue can point at a project entry, nothing has to stay personal
+  once decided. An entry its person cannot decide yet stays undecided and comes up at the next triage; it needs no flag.
+- **"Hold" is retired.** What it covered splits into the project inbox (not now), a named wait (waiting on an event or a
+  decision), and the queue (soon).
+- **A wait names what it waits for.** An entry with no nameable wait is ready. Periodic review covers the rest; no entry
+  needs an invented date.
+- **Starting is the only claim**, as `spec-storage-contract.md` D11 settles. The queue stays personal and claims nothing.
 
-- The same fire-points nudge, drain, sweep, and absorb in both configurations; no team-only ceremony, no
-  solo-only shortcut. "I'm solo, so I operate only out of my personal inbox" must not be a stable equilibrium —
-  if it is, a team deployment inherits a surface nobody has the habit of reading.
-- The forcing function is the drain fork below: personal retention requires an explicit self-commitment, so
-  homeless not-self-committed items flow to `INBOX.PROJECT` mechanically, solo or not.
-- Design constraint: if any of this feels like added ceremony solo, that is a **model failure to fix in the
-  mechanics** — consumption rides _existing_ fire-points; there is nothing new to remember.
+### Choosing is its own step
 
-## The retention line (drain fork, sharpened)
+- **Labels, not essays.** Each project entry carries an area and a kind, set at triage. Size adds little when every
+  entry is a one-session task, and value reads better as one plain sentence in the entry than as a score.
+- **A view, not a file.** The CLI shows the pool by area and kind with counts and ages. The projected Markdown file stays
+  the editable source.
+- **A short list.** On request, an agent proposes five to ten candidates, each with its reason, including clusters one
+  Errand could clear. The person picks, and the picks join the queue.
 
-At the housekeep drain, every `§ Errand` item resolves to exactly one of four dispositions:
+### Nothing sits unseen
 
-1. **Route** — a concrete home exists (existing stub / new stub / current-WU fold), subject to the disposition
-   rubric below (routing is also a scheduling decision).
-2. **Execute now** — queued for the drain's exit transition (errand).
-3. **Retain** (`_Hold:_`) — an **explicit near-term self-commitment**: "I am doing this myself, soon." Never the
-   default; per-entry; **aging-enforced** — an entry surviving N consecutive drains (default 2) without
-   execution gets a promote-to-project nudge: the commitment claim has been falsified by revealed behavior.
-4. **Promote to `INBOX.PROJECT`** — homeless + not self-committed. The **default** for "worth keeping, will
-   think about later": later-thinking is precisely what the project surface exists for — where a sweep, another
-   session, or another person can pick it up.
+- **Review by age.** An entry nobody has picked or reviewed within a set period comes back for a keep-or-decline decision.
+  Age prompts the decision and never closes an entry by itself.
+- **Declining is normal.** A declined entry leaves with its reason; the store's history keeps it findable.
+- **Signals before trouble.** Session start reports the project inbox's count, entries due for review, and size as it
+  nears the 1 MiB cap (`PROJECTED_RECORD_MAX_BYTES`), which today refuses the write with no earlier warning.
 
-This flips today's implicit default (retain-in-personal) to **promote-by-default**, which keeps the personal
-surface volatile and makes the project surface the single place homeless concerns accumulate — solo or team.
+### Triage asks for decisions, not confirmations
 
-## Consumption wiring (the rot fix)
+Each move is now one small store write that a later move can reverse; the all-or-nothing confirmation dates from drains
+that ran on a branch. The leaning is that routine moves happen and are reported, while new design units, declines
+and unclear Errand-or-design-unit calls stop for the person. `drain-inbox.md` § 3 is a `workflow-interlock`, an
+always-stop, so changing it is an Owner decision this draft must record explicitly, in the terms `autonomy-levels` uses.
 
-Four consumers, all riding existing fire-points:
+### The CLI joins, the agent judges
 
-1. **Session-init staleness probe + nudge.** A `projectInboxState` probe (entry count + oldest-entry age),
-   surfaced as a once-per-calendar-day advisory when entries age past a threshold — the same shape as
-   `errandSweep` / `inboxState`. Never gates. (Corrects the "sweep-based and nudge-free" assumption recorded in
-   `draft-operational-state-docs.md`'s `_Awaiting:_` buffer entry — see Coordination.)
-2. **Housekeep shared-scope sweep leg** — the original deliverable, now one consumer among four. The between-WUs
-   drain gains the project scope: re-home entries against the _current_ stub landscape. Closing semantics differ
-   by scope: `INBOX.USER` closes at _empty / triaged_; `INBOX.PROJECT` closes at _swept against current stubs_ —
-   still-homeless entries legitimately stay.
-3. **WU-init / activation domain-match absorption** — unchanged; becomes the pull-based fallback rather than the
-   only consumer.
-4. **Discovery-at-WU-start sweep** (the fracturing fix). A new stub / WU checks capture surfaces + sibling stubs
-   for in-domain prior thinking and consolidates — right-place-_eventually_ over right-place-_immediately_.
-   Candidate scope; may land via `inbound-routing-method`'s `assess-wu-target` family (see Coordination).
+One read should return the triage plan's facts: undecided entries, queue membership, entries a running partial Errand
+holds, survivors, and each one's allowed next actions. This is `strategy-procedure-evolution.md` Principle 1. Terms are
+defined once (Principle 7), and each rule sits at the operation that fires it (`strategy-knowledge-evolution.md`
+Principles 1 and 3).
 
-**Sweep mechanics the project scope owns** (integrated from prior captures):
+## Open Decisions
 
-- **Aggregation discovery** — noticing N errand-class captures that _combined_ are either a WU (aggregate needs
-  design) or one extended errand. The classification rule is errand-lattice's (the spec-worthiness gate applied
-  to the aggregate); the _discovery_ is the sweep's.
-- **Deterministic completion-order reorder** — incomplete `[ ]` on top, blank-line gap, completed in
-  chronological completion order; currently hand-run in `process-task-loop` § Atomic Task Completion (steps
-  2–3), no CLI owner. A deterministic partition+sort the sweep owns.
-- **Mechanics-vs-judgment CLI split** — lift only genuinely-deterministic, currently-hand-run steps into
-  `arc housekeep` / `arc inbox` verbs (executing a decided routing, flushing promoted entries, the reorder); the
-  routing _decision_ stays judgment in the drain workflow. `arc housekeep` remains a weaker CLI-verb candidate
-  than the errand lattice for exactly this reason.
+1. **Labels.** The kind list; who defines a project's areas; whether both are stored or worked out when viewed. Leaning:
+   stored, since a CLI view cannot infer them. `ENTRY_CONFIGS` admits only `Created` as a managed field in the project
+   inbox today, but other descriptors survive a move, so labels can be written before the grammar manages them.
+2. **Moving the existing pool.** Whether the held entries move before or after labels are settled. Leaning: after, in
+   one pass that moves, labels and declines together, since reading 200 entries twice is the main cost.
+3. **How "project inbox in use" lands early.** One design unit has one pull request, so an early slice cannot ship from
+   inside this one. Leaning: it needs only the lifted ban, the pass in Open Decision 2, and one or two Errands (project
+   removal by command; a session-start line).
+4. **Review period and pool limit.** How long before an entry comes back; whether the pool has a cap that makes entries
+   compete. Leaning: a period, and no cap until intake and exits have been watched under the new model.
+5. **Triage stops.** Which outcomes stop for the person (§ Triage asks for decisions, not confirmations).
+6. **The next-Errand filter.** Letting a session ask for the next Errand of its sort (`1ff5b3d5`): design-nuanced or
+   mechanical is a different question from an entry's kind, and must not share its name.
+7. **Stalled Errands.** What shows an Errand's last activity, and whether a teammate may return or take over a stalled
+   one after notice. `spec-storage-contract.md` leaves this to this design.
+8. **What an entry's date means.** `entryForDestination` resets `Created` on a move, and the drain restamps it on a hold,
+   so it measures neither capture nor review. Review by age needs a date that means one thing.
+9. **`inbox-publication-concurrency`.** Depend on it, absorb it, or build beside it. Its races affect the personal inbox
+   today, so the project inbox adds no new kind of race for one person; a team would meet them more often.
+10. **Capture volume.** Whether to raise the bar for capture. No good published evidence was found on limiting
+    agent-filed work, so the first step is to report intake against exits.
 
-## Routing disposition (over-routing / under-execution)
+## Test: three people
 
-Routing a capture to a backlog WU is a **scheduling decision disguised as a filing decision**: the concern
-inherits that WU's activation horizon, which is opaque at routing time. Today's rubric optimizes domain fit and
-the WU-floor only, producing two observed failure modes: **over-routing** — a capture lands in the only backlog
-surface touching its domain (the bucket problem) and the eventual WU inherits an accreted mess — and
-**under-execution** — a good-fit but errand-shaped, high-value concern parks behind a WU that may not activate
-for months, when it could simply be executed.
+Every settled decision is walked through this before the draft is ready, since one person's use hides who decides:
 
-Two tests gate the route-to-WU disposition, ahead of homing:
+- Ana's agents file eight captures while she works; Ben's file ten; two describe the same defect.
+- Ana triages hers: one joins Ben's live design unit, one is declined, six go to the project inbox.
+- Ben and Chao each ask for a short list the same morning and both pick one entry.
+- Chao starts an Errand and goes on leave.
+- A month later, 40 entries have had no reader. Who is asked, and what are they shown?
+- The same project later adopts an external tracker for unassigned work.
 
-- **Coupling test** — does the concern _shape the target WU's design_ (a design input that must be decided with
-  the WU → route), or merely _share its domain_ (a neighbor → don't route on fit alone)?
-- **Horizon test** — is the target WU's (opaque) activation horizon acceptable for this concern's value?
-  High-value + errand-shaped + separable → the execute lane (personal errand if self-committed, else
-  `INBOX.PROJECT`), with at most a cross-reference to the WU.
+## What This Replaces
 
-Ownership: the codified rubric belongs to **`inbound-routing-method`** — completing a disposition → homing
-(`assess-wu-target`) → integration method family; routed to its buffer at this grooming (2026-07-02). The
-principle backstop is **`justified-deferral`** (anti-rider's dual). This WU owns the _surfaces_ the dispositions
-route onto and their semantics.
+The 2026-07-02 draft's decisions, and why each is kept or reopened:
 
-## Concurrency (consumes shipped `concurrent-work-doctrine`)
+| July decision                                         | Now           | Reason                                                             |
+| ----------------------------------------------------- | ------------- | ------------------------------------------------------------------ |
+| Project inbox is durable until claimed                | Kept          | Release plan (2026-12-21) requires it in use                       |
+| Promote by default                                    | Kept          | Shipped in `drain-inbox.md` § 4; the ban's storage cause is gone   |
+| Capture lands personal-first, always                  | Kept, changed | Now for triage ownership; a decided entry may skip it              |
+| Solo and team follow one discipline                   | Kept, tested  | § Test: three people                                               |
+| Hold as a near-term commitment, nudged after two      | Replaced      | In use it meant everything else; the flag is retired               |
+| `_Hold:_` renamed to `_Queued:_`                      | Dropped       | "Queued" names the Errand queue                                    |
+| Coupling and horizon rubric                           | Shipped       | `route-discovered-work`; horizon is advisory there                 |
+| Base-branch serialization, event-log lift             | Dropped       | Superseded by the store's entry merge                              |
+| Errand adoption from the project inbox                | Shipped       | `prepareErrandAdoption`                                            |
+| Completed-entry reorder                               | Dropped       | Finished entries leave the inbox                                   |
+| Discovery sweep when a unit starts                    | Reconsider    | `route-discovered-work` now covers a starting unit's own concern   |
+| Aggregation: several captures as one Errand or unit   | Kept          | Becomes the short list's clusters; needs `f8b3aee9`                |
 
-The hard dependency shipped (2026-q2). Its doctrine this WU consumes rather than re-derives: mutated shared
-state is **not in-git-solvable** — conventions interim, the backend owns the mechanism (R14); foreign entry
-writes ride the entry-level all-owner gate (R22); foreign-owned overlap → coordinate.
+**Promotion posture:** not re-enabled. The ban on routing into the project inbox stands until the Owner lifts it, on
+Open Decisions 2 and 3.
 
-- **Entry-granular, slug-keyed operations.** Every mutation is an entry-level append / remove / re-home keyed on
-  the OSD slug grammar, idempotent (no-op-when-absent, honoring `async-merge-lifecycle`'s contract). Never
-  file-granular rewrites.
-- **Two writer classes.** The drain _appends_ (promotions flowing in); the sweep _removes / re-homes_ — a
-  second, heavier writer class. Interim (in-repo tier): both run serialized as base-branch ceremonies — today's
-  write isolation, extended to the sweep. Concurrent drain + sweep across two developers is the known interim
-  hazard the serialization convention bounds, with git text-merge as the backstop.
-- **Foreign entries.** Re-homing another owner's promoted entry is sweep-sanctioned (the sweep _is_ the
-  coordination point); outside the sweep, foreign-entry writes surface the R22 gate.
-- **Backend lift.** Entry-granular ops map 1:1 onto the arc-backend event log (append-plus-tombstone), and
-  per-entry version-checked writes replace the serialization convention at the shared tier. Compose notes
-  recorded in `draft-storage-contract.md` (2026-07-02).
+## External Practice
 
-## Workflow shape (fork resolved)
+A single-pass search on 2026-12-22, not independently verified. It informs the direction and settles nothing alone.
 
-**Dual-mode `drain-inbox`** — one triage spine with a `scope: user | project` parameter; the mode governs the
-three divergences (closing condition; homeless handling — user scope promotes up to project, project scope has
-no downstream; the concurrency envelope). The DRY direction and a clean `composable-workflows` case; the
-two-paths alternative is rejected.
+- [Linear][linear-triage] captures into a shared triage state, then accepts, declines, merges or snoozes. The decision
+  matters; a private file is one way to hold what is undecided.
+- [VS Code][vscode-triage] separates candidates from the accepted backlog and expires candidates without support; its
+  thresholds assume a voting public.
+- [Shape Up][shape-up] lets unchosen work lapse; [GTD][gtd-review] reviews it periodically. They disagree about keeping a
+  long tail at all.
+- In a [study of four Eclipse systems][eclipse-bugs], 10–17% of the bugs eventually fixed took over six months. Age alone
+  does not show that an entry is worthless, which is why review prompts rather than closes.
+- [Zulip][zulip-claims] treats a claim as inactive after two weeks without a pull request update.
+- "On hold" is ambiguous across trackers. No evidence was found for an ideal pool size, short-list length or review
+  period.
 
-## Errand adoption from `INBOX.PROJECT` (conditional scope)
+## Scope Boundary
 
-With promote-by-default, `INBOX.PROJECT` entries are executable by anyone — adopting an errand directly from the
-project inbox becomes a real path. Today adoption is bound to the personal inbox in three coupled places, all
-internally consistent: the `--from-inbox <entry-title>` flag, the errand record's binary
-`origin: "description" | "inbox"` (where `"inbox"` _means_ user-inbox — `lib/errand/record.ts`, `version: 1`),
-and the close drop-leg's hardwired `runUserInboxRemove` (`handlers/errand.ts`). Build scope (integrated from the
-2026-06-24 capture): an inbox discriminator via a forward record-version migration (a new `origin` value or a
-source-surface field), route the close-drop on it, qualify the flag. Nothing forecloses this today (flag
-additively extensible, record versioned, drop-leg teachable); build when the model lands.
+**In scope:** capture placement, triage, the project inbox's meaning and upkeep, choosing, the Errand queue's semantics,
+the vocabulary across them, and stalled-Errand takeover.
 
-## Why it wasn't built originally (not necessarily a miss)
+**Won't do:**
 
-A deliberate scope boundary: the shared inbox was designed for pull-based consumption (WU-init absorption +
-execution-when-claimed); write-time invariant enforcement shipped while maintenance-over-time was the unbuilt
-follow-on, and the foreign-owner concurrency model was reasonably deferred until the doctrine existed to lean
-on (it now does). The visible consequence — entries rotting — is the trigger to build the model now.
+- Choose a model for an Errand; ARC may record a sort and filter on it.
+- Build a field index or a general view renderer: `query-cache` and `roadmap-tooling` own those.
+- Build external tracker adapters; keep the project inbox's role a seam that `external-pm-composition` can fill.
+- Provide checkouts for parallel Errand sessions: `errand-launchpads` consumes the queue semantics settled here.
+- Set the general rule for unprompted offers: `nudge-offer-evaluation` owns it, and the session-start signal follows it.
 
-## Deliverables (shape at spec time)
+## Boundary
 
-1. **Model codification** — `strategy-planning-module` § Inbox Family rewrite (scope + tenure semantics, the
-   drain fork, solo ≡ team); DEV-RULES.ARC § Discovered Work Routing touch-ups (promote-by-default, `_Hold:_`
-   as explicit self-commitment + aging).
-2. **Consumption wiring** — session-init probe + nudge; dual-mode `drain-inbox` with the project sweep leg;
-   the discovery-at-WU-start seam (placement per Coordination).
-3. **Sweep mechanics** — aggregation discovery, the deterministic reorder, the decided deterministic verb lifts.
-4. **Errand-adoption discriminator** (conditional, above).
-5. **Dogfood** — the first project-scope sweep clears the currently-rotting `ATOMIC-INBOX` entries rather than
-   hand-re-homing them ad hoc.
+Outcome: stays one design unit. Evidence: the places, the labels, choosing and the stops are one model, and settling any
+of them alone would leave the others contradicting it. The likely seams, if the design outgrows one plan, are the model
+with its vocabulary, the pool's labels and views, and queue and claim behavior.
 
-## Dependencies / Coordination
+## Inbound, First Read
 
-- **`concurrent-work-doctrine`** — shipped; the meta edge is satisfied (discharge lands at activation).
-- **`state-storage`** — waits on `storage-cutover`. The tracked project inbox stops being a multi-writer hotspot
-  once it is a store surface; the inbox model itself is independent of storage. Its storage-shaped mechanisms are
-  rows in `cohort-state-storage.md`'s storage-coupling register.
-- **`operational-state-docs`** — owns the record substrate: the slug-keyed grammar, `arc inbox add` +
-  `removeInboxEntry` as a paired I/O surface, `_Awaiting:_` codification. **Seam correction owed:** its buffer's
-  `_Awaiting:_` entry records the shared inbox as "sweep-based and nudge-free"; this model adds the staleness
-  nudge — OSD consumes the corrected assumption at its next iteration. The entry-granular record shape is
-  load-bearing for the backend lift (recorded in `draft-storage-contract.md`).
-- **`inbound-routing-method`** — receives the disposition rubric (coupling + horizon) as a buffer entry (routed
-  2026-07-02); coordinate the disposition → homing → integration family boundary, and the
-  discovery-at-WU-start placement.
-- **`justified-deferral`** (provisional) — the principle backstop; cross-referenced, not depended on.
-- **`naming-conventions`** — the `INBOX.USER` / `INBOX.PROJECT` surface renames plus this WU's own rename
-  cascade.
-- **`roadmap-tooling`** — optional visibility composition: pending project-inbox count / age as a derived
-  `STATUS.*` line (zero mutation, concurrency-free); decide at its render-standard pass.
-- **`goal-aware-direction`** — two seams (routed at its 2026-07-02 grooming). (1) **`_Hold:_` → `_Queued:_`
-  rename proposal:** its `VECTOR.USER` composed view derives membership from the retained set, making "retain"
-  a real destination — the personal queue. `_Queued:_` names what the entry _is_ (queued in my vector view)
-  rather than what it isn't, and the drain fork's four dispositions all become destinations (Route / Execute /
-  Queue / Promote); the aging nudge reads as a falsified commitment claim unchanged. This WU owns the call (the
-  retention-line semantics are its); OSD codifies the flag schema downstream. (2) **The horizon test gains its
-  missing input:** routing disposition's "is the target WU's activation horizon acceptable?" becomes cheaply
-  answerable once `VECTOR.PROJECT` exists — a WU realizing a Now/Next target has a near horizon; a WU tied to
-  no target or Later has an opaque-to-distant one.
-- **`frictionless-capture`** — composes cleanly and reinforces the model: its cold fast-path is another
-  `INBOX.USER`-only writer (capture-personal-first invariant above); higher capture volume raises the value of
-  the drain's promote-by-default fork and OSD's deterministic `arc inbox add`. Its capture-time judgment
-  (errand-vs-WU, `WU_Target` suggestion) stays a _provisional hint_ — the drain's disposition gate is
-  authoritative.
-- **`composable-workflows`** — the dual-mode spine is a forward-compat case (coordinate-with, not blocked-on).
-- **Storage compatibility** — the grooming self-check (2026-07-02) recorded entry-granular
-  ops, append-plus-tombstone, and per-entry sweep version checks. The model lifts without reshaping under
-  ADR-035 Decision items 1, 5, and 7.
-- **Boundary (standing, re-cut 2026-06-19):** the **personal** surface — its section relabels, the
-  spec-worthiness classification, and the coupled code — is `errand-lattice`'s (shipped). The deterministic
-  managed-write `arc inbox add` stays `operational-state-docs`'.
+Not dispositions; those come at the pass that makes this draft ready.
 
-## Scope Estimate
+- **Likely resolved or overtaken, to verify:** `cbc3794c`, `5f716d38`, `2132212c`, `fd0b2f6e`, `69bd952c`, `af4869c6`,
+  `8452d556`.
+- **Shape this design:** `dbb04a6f`, `7946d070`, `5c79d296`, `306cc5bd`, `1caad1a2`, `1ff5b3d5`, `c881fe56`, `06f30711`,
+  `7470b807`.
+- **May be Errands instead:** `08b732bb`, `706437a4`, `ed9be05e`, `9a76189f`, `6948e252`, `1fe44ee2`, `c8e97e8d`,
+  `f8b3aee9`. The last is needed for clearing a cluster with one Errand.
 
-Medium: strategy + rules codification, the dual-mode workflow, the session-init probe + nudge, sweep mechanics
-and deterministic verb lifts, plus the coordination seams. Grows if the errand-adoption discriminator and
-discovery-at-WU-start land in-scope rather than deferring; the CLI record work stays OSD's.
+---
+
+[linear-triage]: https://linear.app/docs/triage
+[vscode-triage]: https://github.com/microsoft/vscode/wiki/Automated-Issue-Triaging
+[shape-up]: https://basecamp.com/shapeup/2.1-chapter-07
+[gtd-review]: https://gettingthingsdone.com/wp-content/uploads/2014/10/Weekly_review.pdf
+[eclipse-bugs]: https://users.ece.utexas.edu/~perry/work/papers/1402-RS-wcre.pdf
+[zulip-claims]: https://github.com/zulip/zulip/blob/main/CONTRIBUTING.md
