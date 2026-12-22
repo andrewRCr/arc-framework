@@ -85,3 +85,19 @@
 - _Approach:_ Cut the render verb from D3.5. Consider filling the command's position and earlier counts from the stored
   looks once the reader exists, since a session types them today.
 - _Captured during:_ the Errand that added `arc review report`.
+
+### `[ ]` **Decide how long a finished unit's kept review prompts and reports stay, and how they leave the store**
+
+- _Shapes:_ `what a record cannot hold when it is written, and where a reader finds it.`
+- _Created:_ `2026-12-22`
+- _Id:_ `f251ab68`
+
+- _Observation:_ `adversarial-review.md` § Kept prompts and reports saves every look's exact prompt and report under the
+  unit's personal scratch folder and says to keep them after the loop ends. Nothing ever removes them. On 2026-12-22 one
+  person's store held 778 such files, 11 MB, across all 16 ended units' folders. Teardown leaves scratch alone because it
+  is personal state, and no verb removes a stored file (`500576ea`), so a file deleted by hand can come back. The kept
+  prompts also carry machine-local paths and are published with the personal store (`293f4526`).
+- _Approach:_ decide what the files are still needed for once a unit has ended, then how long they stay and what removes
+  them: at the unit's close, after a set time, or never with a stated reason. Prefer a default a person can override. If
+  they must stay, say how a pull and session start avoid paying for them as units accumulate.
+- _Captured during:_ the Errand that stops session start listing ended units' scratch folders.
