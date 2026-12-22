@@ -337,13 +337,13 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 4.3's audit, 2026-12-21
 
-    - `[ ]` **4.3.a Read nights, named runs and their reports**
+    - `[x]` **4.3.a Read nights, named runs and their reports**
         - `readRunReports` (`src/lib/time-limit-derivation/runs.ts`) reads the newest completed scheduled nights on
           `main` and any full-portability run named by ID, keeping attempt 1's report archives through a three-platform
           name check (`derivationArtifact`) and refusing an expired one; `githubDerivationPort` lists and downloads
           through `gh`, taking each report by its file name.
 
-    - `[ ]` **4.3.b Turn report rows into samples**
+    - `[x]` **4.3.b Turn report rows into samples**
         - `collectCaseSamples` (`samples.ts`) groups passing durations and failed rows by platform, package-relative
           file, through `reports.ts`'s now exported `filePath`, and full name, keeping each row's location and limit.
           On run `50551771228` and nightly `50769072205` its counts match the reports' rows exactly.
