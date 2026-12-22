@@ -66,6 +66,7 @@ import {
   projectSelectedOwnerDischarge,
   selectedOwnerCleanAttempt,
   retainedOwnerCleanAttempt,
+  retainedLocalTerminalAttempt,
   pendingHostedReservationReview,
   retainedSafeUnavailableAttempt,
   HostedReservationDischarge,
@@ -414,6 +415,11 @@ export async function projectHostedReservationDischarge(input: {
   if (delta !== null) return await retainedFindingsBeforeRequest() ?? { ...delta, completedPasses, requestAttempts: [],
     ...(input.invocation === undefined ? {} : { invocation: input.invocation }) };
   const orderedLogicalPass = Math.max(latestTerminal?.logicalPass ?? 0, retainedTerminalLogicalPass) || activeLogicalPass;
+  // a converged local review stands in for the sources ahead of it that never ran, as it does at its own head
+  const retainedLocal = input.invocation === undefined
+    ? retainedLocalTerminalAttempt(retainedAttempts, currentAttempts) : undefined;
+  const localReviewConverged = retainedLocal !== undefined
+    && (await input.resolveEarlierTerminalPolicy(retainedLocal)).state === "pass-complete";
   for (const sourceId of requestSources) {
     const orderedSourceAttempts = currentAttemptHistory.filter((attempt) => (
       attempt.sourceId === sourceId && attempt.logicalPass === orderedLogicalPass
@@ -443,6 +449,7 @@ export async function projectHostedReservationDischarge(input: {
         ? input.requireEarlierApplicabilityEvidence(sourceId)
         : input.requireEarlierApplicabilityEvidence === true;
       if (earlier.status === "not-found" && !evidenceRequired) {
+        if (localReviewConverged && sourceId !== retainedLocal.sourceId) continue;
         const retainedFindings = await retainedFindingsBeforeRequest();
         if (retainedFindings !== null) return retainedFindings;
         return {

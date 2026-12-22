@@ -53,9 +53,10 @@ const retained: EarlierApplicableAttempt = {
 
 async function discharge(attempts: readonly EarlierApplicableAttempt[], invocation?: {
   mode: "force"; sourceId: string;
-}, ordinaryGrant = false, bindCurrentOperationRef?: (operationId: string) => string) {
+}, ordinaryGrant = false, bindCurrentOperationRef?: (operationId: string) => string,
+sources?: readonly [string, ...string[]], materialFix = false) {
   return projectHostedReservationDischarge({
-    reservation,
+    reservation: sources === undefined ? reservation : { ...reservation, sources: [...sources] },
     ...(bindCurrentOperationRef === undefined ? {} : { bindCurrentOperationRef }),
     ...(ordinaryGrant ? { nativePassGrants: true as const } : {}),
     ...(invocation === undefined ? {} : { invocation }),
@@ -77,12 +78,13 @@ async function discharge(attempts: readonly EarlierApplicableAttempt[], invocati
       completedPasses: attempt.logicalPass,
       ...(ordinaryGrant ? { additionalPassAuthorization: { target: handle.target, lane: "standard" as const,
         precedingProducerId: attempt.attemptId, completedPasses: attempt.logicalPass, nextPass: attempt.logicalPass + 1 } } : {}),
-      attempts: [{ sourceId: attempt.sourceId, outcome: "clean", reviewOperationId: attempt.attemptId }],
+      attempts: [{ sourceId: attempt.sourceId, outcome: materialFix ? "findings" : "clean",
+        reviewOperationId: attempt.attemptId }],
       verifiedTerminalSignal: {
         reviewOperationId: attempt.attemptId,
-        confirmedFindingCount: 0,
-        maxConfirmedSeverity: null,
-        materialFix: false,
+        confirmedFindingCount: materialFix ? 1 : 0,
+        maxConfirmedSeverity: materialFix ? "major" : null,
+        materialFix,
         effectiveCoverage: attempt.effectiveCoverage, coverageAdequate: attempt.effectiveCoverage === "complete",
       },
     })),
@@ -152,5 +154,52 @@ describe("retained admitted source selection", () => {
       awaitAction: { handle: pendingHandle, operationRef: bind(pendingHandle.admission.admissionId) } });
     await expect(discharge([retained, { ...pending, outcome: "clean" }]))
       .resolves.toMatchObject({ discharged: true, nextSource: null });
+  });
+});
+
+describe("a settled local review under a hosted-first plan, after the head moves", () => {
+  const plan = ["codex-pr", "delegated-agent"] as const;
+  const local: EarlierApplicableAttempt = { ...retained, sourceId: "delegated-agent", hosted: undefined };
+  const hosted: EarlierApplicableAttempt = { ...retained, operationId: "lane-progress/hosted", attemptId: "hosted-attempt",
+    logicalPass: 1, hosted: undefined };
+  const read = (attempts: readonly EarlierApplicableAttempt[], options: {
+    invocation?: { mode: "force"; sourceId: string }; materialFix?: boolean } = {}) =>
+    discharge(attempts, options.invocation, false, undefined, plan, options.materialFix);
+
+  it.each(["clean", "settled-findings"] as const)("discharges from its %s result while it still applies", async outcome => {
+    await expect(read([{ ...local, outcome }])).resolves.toMatchObject({
+      discharged: true, nextSource: null, detail: expect.stringContaining("`delegated-agent`"),
+    });
+  });
+
+  it("asks whether it still applies instead of requesting the hosted source that never ran", async () => {
+    const result = await read([{ ...local, applicability: "stop", authorityState: "decision-required" }]);
+    expect(result).toMatchObject({ discharged: false, nextSource: null, applicabilityAuthority: "decision-required" });
+  });
+
+  it.each([
+    ["the plan has no local result", [], {}],
+    ["the applicability choice asked for a new review", [{ ...local, applicability: "request-review" }], {}],
+    ["its applicability could not be read", [{ ...local, applicability: "stop", authorityState: "blocked" }], {}],
+    ["its findings took a material fix", [{ ...local, outcome: "settled-findings" }], { materialFix: true }],
+    ["its coverage was incomplete", [{ ...local, effectiveCoverage: "incremental" }], {}],
+    ["the hosted source was chosen for this read", [local], { invocation: { mode: "force", sourceId: "codex-pr" } }],
+  ] as const)("requests the hosted source when %s", async (_case, attempts, options) => {
+    await expect(read(attempts, options)).resolves.toMatchObject({ discharged: false, nextSource: "codex-pr" });
+  });
+
+  it("keeps the hosted source's unsettled findings ahead of it", async () => {
+    await expect(read([local, { ...hosted, outcome: "findings" }]))
+      .resolves.toMatchObject({ discharged: false, nextSource: null, detail: expect.stringContaining("finding") });
+  });
+
+  it("keeps a hosted request still in flight ahead of it", async () => {
+    await expect(read([local, { ...hosted, outcome: "pending" }]))
+      .resolves.toMatchObject({ discharged: false, nextSource: null, detail: expect.stringContaining("pending request") });
+  });
+
+  it("keeps an earlier hosted review's open applicability question ahead of it", async () => {
+    await expect(read([local, { ...hosted, applicability: "stop", authorityState: "decision-required" }]))
+      .resolves.toMatchObject({ discharged: false, nextSource: null, applicabilityAuthority: "decision-required" });
   });
 });
