@@ -839,8 +839,8 @@ continuation, session start follows the split, and the asks read what they show 
   input, in one vocabulary for both vehicles, and the CLI carries a fix round from fixing to re-entry with the caller
   supplying judgments only.
 
-- _Note:_ At this phase's entry, re-check its findings from Task 2.1.b's re-audit against the code
-  (`notes-review-orchestration-right-sizing.md` § Task 2.1.b's re-audit and the sections after it).
+- _Note:_ Re-checked at this phase's entry: `notes-review-orchestration-right-sizing.md` § Phase 6's entry re-check.
+  Each builder gets the re-check's report.
 
     - `[ ]` **6.1.a One vocabulary for the head-bound vehicles**
         - Build `test-first` (one behavior at a time):
@@ -863,8 +863,12 @@ continuation, session start follows the split, and the asks read what they show 
         - Build `test-first` (one behavior at a time):
             - one operation reference carries a fix round through fixing, verifying, recording and re-entering
             - the response command prints the fix's commit message and returns the lane's earlier rejections
-            - a concluded hosted pass on an older head stays readable, its findings disposed against its own target,
-              and they go through response and re-entry with the current head's fix or next read computed
+            - a performed fix's two answers after publication (`postPublicationFixAnswers`, which `arc review respond`
+              returns and nothing writes today) are written once, across a restart, into the next launch at a head
+              holding the fix, re-marking alone included, or into the stop's record where no launch follows; a
+              marks-only launch takes them
+            - a concluded hosted pass on an older head, already readable and disposed against its own target, is kept
+              as a regression test through the new reference, with the current head's fix or next read computed
 
     - `[ ]` **6.1.d Waits, pauses and readings**
         - Build `test-first` (one behavior at a time):
@@ -872,7 +876,9 @@ continuation, session start follows the split, and the asks read what they show 
             - a hosted wait returns the check state, and a machine wait a handle with a deadline and progress
             - an Owner decision is a typed pause answered by reference, Task 5.2.b's ask reference, not by echoing
               the offer
-            - each review result gives a short reading first, with JSON behind a flag
+            - every result in 6.1.a's inventory gives a short reading first, with JSON behind a flag, the checkpoint
+              and the merges included, which refuse `--json` today; their help, schema queries and the tests that
+              parse their output change with them
         - An Errand's entry request is composed as now until `review-request-contracts` lands; the dispatch carries
           every request after it.
 
@@ -890,20 +896,26 @@ continuation, session start follows the split, and the asks read what they show 
 
     - `[ ]` **6.2.a The change request and the design**
         - Build `test-first` (one behavior at a time):
-            - one verb opens the change request from a title file and a body file, where results answer
-              `create-change-request` today
-            - both fresh reads are given the stored design, both halves of a layered design included
-            - `storage.track_design_docs` defaults to `none`, and `specs` stays an opt-in
-            - no unit with a private delivery plan meets the new default before the rebuild, since delivery is paused
-              until then
+            - one verb opens the change request from a title file and a body file, wherever a result calls for it:
+              `create-change-request`, the hosted wait's `open-change-request`, the singleton's reservation and the
+              Errand's push; the reserved sources reach the first hosted request on that pull request
+            - the verb applies the live merge lock, and after host lag or an unclear create or reopen reply finds the
+              exact pull request again before creating another
+            - both fresh local reads, criteria and code, are given the stored design, both halves of a layered design
+              included; a hosted read is given the pull request, with `reviewCopyInDiff`
+            - `storage.track_design_docs` defaults to `none`, tested with the key absent, `none` and `specs` through
+              the settings read, and `specs` stays an opt-in
             - the publication step reads each design part, commits the optional export and checks the exact tree it
               pushes
-            - the verb finds a change request by its head branch, not by the head's SHA alone
+            - the verb finds a change request by its head branch, not by the head's SHA alone; another branch's
+              merged pull request found by the SHA counts only when this branch's local and remote refs are gone
             - before it opens the change request, the verb runs closure and the comparison against the tip observed
               then, and refuses as publication does; an Errand pushes only once they pass, and its change request
               opens at the pushed exact head
             - a promoted Errand's unit opens its own change request at the closed one's SHA, which is neither reopened
               nor taken (Task 5.3.c)
+            - a promotion interrupted after its role write, whose closed pull request was then reopened and merged,
+              completes on its rerun, since a merged pull request is no longer a second live one
             - under `specs`, publication exports and commits the copy before the push, a layered design included
               (`exportWorkUnitSpec` in `src/lib/work-unit/design-export.ts`), and its removal after review needs no
               read and no new proof
@@ -939,6 +951,8 @@ continuation, session start follows the split, and the asks read what they show 
             - reopened with a task, the unit goes through execution and verification as now
             - a publication approval given before a reopen is unusable after it, even with a kept pull request at the
               same head
+            - a replayed reopen finishes a pull-request close or draft whose result was lost after the record write;
+              an unknown host state still refuses
 
     - `[ ]` **6.3.b Completion content on a deviation only**
         - Build `test-first` (one behavior at a time):
@@ -963,8 +977,9 @@ continuation, session start follows the split, and the asks read what they show 
             - its result states closure, the comparison's verdict and any held pass
             - its host reads are shared with status under one wait policy
             - the merge calls each vehicle's closeout, retried after the host already merged; under
-              `with-integration` the archive comes before the checkpoint, whose `lifecycle-incomplete` remedy runs it,
-              and `manual` is unchanged
+              `with-integration` the archive comes before the checkpoint, whose `lifecycle-incomplete` remedy runs it
+              only for an Integrating unit not yet archived, with malformed or missing records keeping their own
+              repair, and `manual` is unchanged
             - a fix after publication beyond an erratum is named at the merge ask
             - after the archive, a fix's answer that it changes a shipped outcome or adds a deferral goes to the merge
               ask's choice, an erratum or a new unit, and the completion requirement (`lifecycle-incomplete`) does not
@@ -982,7 +997,9 @@ continuation, session start follows the split, and the asks read what they show 
     - Build `test-first` (one behavior at a time):
         - one mapping from the boundary's and the task list's state to the workflow value, the installed file and its
           first step, which Tasks 7.1.c and 7.3.d use; a unit with a private delivery plan keeps verification,
-          attestation, preparation and terminal integration through `verify-design-unit`
+          attestation, preparation and terminal integration through `verify-design-unit`; it keys on state, never on a
+          rendered command, and sends a unit whose terminal verification stays open through the reads to the first
+          workflow (today an open leaf routes to the task loop and `checkMetaPrepareTasks` refuses preparation)
         - the singleton boundary's states and transitions, approval before the push and withdrawal after approval
           included, select each workflow on Task 4.1.c's version; the task guard, subject resolution and the status and
           recovery readers change together (`runStoreReopen`)
@@ -990,8 +1007,9 @@ continuation, session start follows the split, and the asks read what they show 
         - recovery reaches the first workflow without proving a Candidate (`candidatePrepublicationProjection` in
           `src/lib/recover/audit.ts`)
         - a session interrupted between the publication approval and the push resumes at the push, which runs closure
-          and the comparison against the tip observed then before it pushes, routes a difference to its read, and
-          routes a conflict to the reconcile before publication (Task 7.1.a), with publication asked again
+          and the comparison against the tip observed then before it pushes, routes a difference or a conflicted
+          reapplication to its read, and routes only `reconcile-first` to the reconcile before publication (Task
+          7.1.a), with publication asked again
         - a reopened unit with no task returns to the first workflow, whether or not it kept its pull request
         - a unit with a private delivery plan keeps today's route
 
@@ -1022,7 +1040,8 @@ continuation, session start follows the split, and the asks read what they show 
     - `[ ]` **6.6.a The six landing cases**
         - Build `test-first` (one behavior at a time):
             - a settled singleton: publication, then one approval of the exact head
-            - only completion content changes after the reads: carries by path treatment, nothing asked
+            - only completion content on a tracked path changes after the reads, so the two trees differ (the unit's
+              tracked export removal where it has no such path): carries by path treatment, with no extra review ask
             - a stored record written after the reads: the head does not move, nothing asked
             - base advances without touching the change: carries, nothing asked
             - something reviewable changes after the reads: a read of the difference
@@ -1032,13 +1051,14 @@ continuation, session start follows the split, and the asks read what they show 
         - Build `test-first` (one behavior at a time):
             - a singleton and a full Errand, each with a local source, hosted sources only, a local source that cannot
               run beside a hosted one, code review off, and no reader able to run
-            - each covers a fix's read by the read-source rule, a criteria fix's read with code review off, and an
-              outstanding additional pass; the criteria cases on an Errand are asserted absent
+            - each applicable history covers a fix's read by the read-source rule, a criteria fix's read with code
+              review off, and an outstanding additional pass; the criteria cases on an Errand are asserted absent
             - a criteria fix approved with code review on, then code review turned off, still gets its criteria read,
               and a layered design's criteria read records both parts, each through the assembled landing
             - a clean singleton with a tracked spec copy under `manual` interlocks counts release stops apart from
               review asks, its verification having changed no tracked file
-            - a hosted-only singleton on which neither read finds anything asks twice, publication and merge
+            - a hosted-only singleton on which neither read finds anything, its verification having changed no
+              tracked file, asks twice, publication and merge
             - a partial Errand pushes and closes with no review step and never reaches review dispatch
             - each scenario asserts the count and the kind of the asks, and runs through scripted CLI entry points,
               independent of Phase 7's text
