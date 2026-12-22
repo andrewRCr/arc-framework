@@ -122,15 +122,18 @@ the cuts.
 - **One real comparison** proves the method, on passages whose loss these scenarios can show. They are cut together
   first. Only if something fails are they split to find which one mattered.
 
-_Rule:_ keep a passage whose scenario fails without it. Pass it to `loadset-composition` as a candidate to cut if the
-scenario passes in every repeat without it. The answers can change with the model, so a result names its model and is
-run again when that changes.
+_Rule:_ keep a passage if its scenario fails even once without it while the full text passes. Pass it to
+`loadset-composition` as a candidate to cut only if the scenario passes in every repeat without it. If the full text
+fails too, the result says nothing about the passage. The answers can change with the model, so a result names its model
+and is run again when that changes.
 
 **What finding no difference is worth:** it supports a cut only for what the scenarios exercise, and each comparison
-states the smallest loss it could have caught. Where the full text always passes, three trials of each version catch
-only a rule that is almost never followed without its text. Five of each catch one followed about one time in six, and
-ten of each catch one followed half the time. So a rule that guards against an occasional miss cannot be cleared this
-way at a reasonable cost, and it stays unless a planted situation makes the miss common.
+states what could have slipped past it. A rule followed seven times in ten without its text passes five trials in a row
+17% of the time, and ten in a row 3% of the time. One followed nine times in ten still passes ten in a row 35% of the
+time. So ten trials are the size for a scenario that exercises the cut passages, and a rule that guards against an
+occasional miss cannot be cleared this way at a reasonable cost. It stays unless a planted situation makes the miss
+common. A single failure is a reason to keep a passage, not proof that it works: showing that takes a rule followed no
+more than about half the time without its text, at ten trials of each version.
 
 **Not in this unit:** a version that loads a passage only at the step that needs it. `loadset-composition` writes and
 tests it with this runner, because choosing each trigger is that unit's own decision rule. Until it does, nothing
