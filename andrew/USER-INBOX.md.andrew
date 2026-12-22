@@ -4571,6 +4571,20 @@
 - _Folded in:_ `ca6058c8`, the same defect seen earlier: an arc-offload run at 11:30 pm CT on 2026-12-17 returned 350
   against an expected 351. Its alternative fix is to pin the clock in the test.
 
+### `[ ]` **Settle the state-storage register rows that name two abandoned units**
+
+- _Created:_ `2026-12-21`
+- _Id:_ `ae6e02d6`
+
+- _Observation:_ `cohort-state-storage.md` still carries register rows that wait on `meta-mutation-staging` (the
+  ceremony-staging assumption, and its line in the unit table) and one on planning-commit squashing that names
+  `graduation-cleanup`. Both units are abandoned, and metadata now writes to the store. The cohort closes only when
+  every row is closed, so these would hold it open with no unit to close them.
+- _Approach:_ close or re-home each row, stating what made it moot: the store writes for `meta-mutation-staging`, and
+  planning state leaving branches for `graduation-cleanup`. Read the register for other rows naming a retired unit in
+  the same pass. Planning text only.
+- _Captured during:_ the inbox drain that abandoned both units.
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
