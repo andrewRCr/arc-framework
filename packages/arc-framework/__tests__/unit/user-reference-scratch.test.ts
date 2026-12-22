@@ -51,7 +51,7 @@ it("reports ended and missing work without deleting either folder on apply", asy
   const plan = await applyScratchReconcile(h.input);
   expect(plan.moves).toEqual([]);
   expect(plan.advisories).toEqual([
-    expect.objectContaining({ reason: "ended", path: join(h.root, "ended"), text: expect.stringContaining("once nothing in it is wanted") }),
+    expect.objectContaining({ reason: "ended", path: join(h.root, "ended"), text: expect.stringContaining("has ended. Its scratch folder is kept at") }),
     expect.objectContaining({ reason: "missing", path: join(h.root, "missing") }),
   ]);
   for (const slug of ["ended", "missing"]) expect(await readFile(join(h.root, slug, "idea"), "utf8")).toBe(slug);
@@ -80,7 +80,7 @@ it("reports an abandoned work unit's folder as ended after its primary was remov
   await mkdir(path, { recursive: true });
   await writeFile(join(path, "idea"), "Still wanted");
   expect((await applyScratchReconcile(h.input)).advisories)
-    .toEqual([expect.objectContaining({ path, reason: "ended", text: expect.stringContaining("once nothing in it is wanted") })]);
+    .toEqual([expect.objectContaining({ path, reason: "ended", text: expect.stringContaining("has ended. Its scratch folder is kept at") })]);
   expect(await readFile(join(path, "idea"), "utf8")).toBe("Still wanted");
 });
 
