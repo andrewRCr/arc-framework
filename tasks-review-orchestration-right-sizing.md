@@ -772,30 +772,15 @@ with the CLI carrying every step between asks.
           Older records and stack members keep the scope: a type narrowing only in the two delivery consumers.
 
     - `[ ]` **5.3.c A fix that grows**
-        - _Note:_ The bullets on the pull request, the awaiting Errand, the interrupted promotion's pull request and the
-          lookup's fallback are built: `arc errand promote` reads the Errand's own pull request before it writes
-          anything, stops on an open one with its close command and the retry, re-enters an awaiting Errand once its pull
-          request is closed and unmerged, and names the one it confirmed closed in its result. Whose looks count after a
-          promotion, the approved fixes not yet made and kept work are built too: the unit reads only its own review,
-          and promotion stops on unmade fixes until each is kept or withdrawn. What remains is the four choices with
-          growth after a fix is recorded.
-        - Build `test-first` (one behavior at a time):
-            - the stop offers approving the wider fix, rejecting the growth, deferring it to a design unit, or
-              promoting the Errand
-            - growth found after the fix is recorded is settled forward: the recorded approval stands, and rejected or
-              deferred growth comes out in a further commit that the next read covers
-            - promoting a full Errand ends its review: its looks become history, the promotion's ask lists any
-              approved fix not yet made, and the unit's review starts over under its own binding
-            - the store keeps the owner's UID through a promotion, so every reader of live review takes only looks,
-              stops, holds and grants bound to the unit itself (`readReviewClosure` reads its vehicle from the first
-              launch); tested through the store's promotion at an unmoved head, and resumed after its role write
-            - a full Errand awaiting its merge can be promoted (`promoteOrdinaryErrand` accepts only an open one
-              today): its pull request is closed, and the promoted unit's own is opened in Task 6.2.a
-            - the pull request closed is the Errand's own, found by its branch and confirmed closed and unmerged; an
-              interrupted promotion resumes at that pull request, and a merged or unclear one stops with its repair
-            - the promoted unit's local review never takes the Errand's pull request: a branch lookup that finds none
-              falls back to a search by commit today, which returns another branch's (`resolveChangeRequest`)
-            - kept work transfers and the old lane retires
+        - Each answer to a fix that grows past its approval has a route. Before the fix is recorded, the wider fix is
+          approved by supersession, which carries no grant of the earlier set, and rejected or deferred growth is taken
+          out before the commit. After it, the approval and its one performed response stand: the growth comes out in
+          a further commit, a fix's read whose comparison starts at the fix's producer counts at that later head, and a
+          read that already ran over the grown tree leaves the further commit to the next look. `arc errand promote`
+          now takes a full Errand whose pull request is open or merging: it reads that pull request first, stops on
+          an open one with its close command and the retry, and names the one it found closed. Promotion ends the
+          Errand's review: the unit reads only its own records, and fixes approved but not made are each kept as the
+          unit's work or withdrawn (`--keep-fixes`, `--withdraw-fixes`).
 
 ### `[ ]` **5.4 What ends a review lane — D2.7**
 
