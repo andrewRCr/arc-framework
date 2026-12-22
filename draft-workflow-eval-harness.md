@@ -142,8 +142,9 @@ what it lacks:
   batch stays stopped until a person restarts it. Tested with a refused call for the agent, the person and the judge.
 - **A token count from the sessions' own records,** since the tool leaves out most of the simulated person's use, with a
   cap that stops new trials.
-- **A cheaper judge:** one call with no tools, given only the text to grade. The tool's own judge took about a quarter
-  of the first trials' tokens.
+- **A cheaper judge:** one call with no tools, given only the text to grade. For each fault it credits it must quote the
+  report, and a script drops any quote the report doesn't contain. The tool's own judge took about a quarter of the
+  first trials' tokens.
 - **Validity checks** that void a trial with a crashed turn, a failed person or a slip, and stop the batch after three
   voids in a row.
 
@@ -156,6 +157,10 @@ repeat what these already do.
 **Isolation:** a trial sees a throwaway home, with no GitHub access, no other repository and none of the person's own
 instructions. Connectors tied to the account, such as mail and calendar, come with the sign-in rather than the home, so
 they are switched off by name and every trial's record is checked for them.
+
+**Load:** packages can't be downloaded inside a trial, and the whole batch runs under one memory cap. In rehearsal,
+reviewers of real changes installed ARC's dependencies to run its tests, and one started the whole integration suite and
+hung until its time limit.
 
 **The practice project is a finished installation:** project brief, rules and checks filled in and setup complete. A
 half-set-up ARC would measure an installation nobody runs. Each ARC trial starts as a person would, with session start,
