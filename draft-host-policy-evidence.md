@@ -84,40 +84,55 @@ person is asked to approve. Open: it is computed lazily, like `mergeable`, so `U
 An approval binds one exact head today. When `main` moves on overlapping files, ARC merges it in, which makes a new
 head, and the person approves again though nobody changed anything.
 
-**Leaning: a proof read from Git, with no stored record.** At the merge, ARC accepts the earlier approval for a new head
-only when all of these hold:
+**Leaning: the merge command decides the carry, from a proof it reads in Git.** It accepts the earlier approval for a
+new head only when all of these hold:
 
-- the new head is a merge commit whose first parent is the approved head and whose second parent is on the target base;
-- redoing that merge with ARC's own settings is clean and gives the identical tree;
-- the checks that apply to a new head pass on it, and the host's required checks too;
-- review still covers it, by right-sizing's comparison, or the read that comparison orders leaves nothing to decide.
+- **The approval said so.** The ask stated that it holds through clean base merges, and what the merge command reads
+  (the checkpoint handle, or the Errand's merge request) records that scope. An approval limited to one head, or given
+  before the scope existed, never carries. Git cannot witness what a person agreed to, so this part is recorded.
+- **Only a base merge happened.** The new head is a merge commit whose first parent is the approved head and whose
+  second parent is an ancestor of the base tip just fetched from the remote. Redoing the merge with ARC's own settings
+  is clean and gives the identical tree.
+- **Nothing else that was approved changed.** The plan composed again at the new head differs from the approved one only
+  in its head and base. For a design unit that is the settlement plan, the lifecycle version, and the merge method with
+  the rules that govern it; for an Errand, its claim, lane and method.
+- **The combined head was tested.** The local new-head checks passed on it, and at least one hosted check reported on it
+  and every required one passed. Where no hosted check ran, ARC asks again.
+- **Review still covers it,** by right-sizing's comparison, or the read that comparison orders leaves nothing to decide.
 
-A later clean base merge extends the same chain. Anything else asks again: a conflict, a hand edit inside the merge, any
-other commit, a proof that cannot run.
+A later clean base merge extends the same chain. Anything else asks again: a conflict, one ARC resolves by regenerating
+a file included; a hand edit inside the merge; any other commit; a proof that cannot run. The merge's result names every
+base commit it took in.
 
-This answers right-sizing's objection. The existing contribution proof (`proveGitDeliveryContribution`) compares a
-change with its reapplication, so it cannot show that only a base merge happened. This one checks the merge itself. On
-this repository's history it separated the two cases without error.
+The second parent is what makes this safe: everything the merge adds is already on the protected base. The identical
+tree then shows that nothing else came with it. This answers right-sizing's objection, since
+`proveGitDeliveryContribution` compares a change with its reapplication and cannot show that only a base merge happened.
 
-**What it costs:** the approver has not seen the combined result. The checks on the combined head are the guard. The
-history shows why they are needed: of four clean merges someone edited, three repaired tests that the merge had broken
-with no conflict.
+**What it costs:** the approver has not seen the combined result, so its tests are the guard. The local checks alone are
+not enough. Of three known breaks that merged with no conflict, two were in unit tests, which the push gate runs, and
+one was in an integration test, which only hosted CI runs.
 
 **It amends an invariant.** `DEV-RULES.ARC` § Review-Increment Invariant withholds "prospective merge authority over a
 head that does not yet exist". The amendment is a forward change for approval, in both copies, along with
 `strategy-integration.md`, `run-errand.md` and `integrate-design-unit.md`, which each send a new head back for approval.
+It likely needs an ADR.
 
 Two choices are open:
 
-1. **Default or opt-in.** Leaning default: the ask says the approval holds through clean base merges, and the approver
-   can limit it to this head.
-2. **A host that requires a current base.** The inbound entry has such a host ask again. Leaning to carry there too: the
-   proof is the same, and that host makes a new head at every base move, so it is where repeated asks cost most.
+1. **Default or opt-in.** Leaning default: the ask states the scope, and the approver can limit it to this head.
+2. **A host that requires a current base.** The inbound entry `0fdbe3aa` has such a host ask again. Leaning to replace
+   that stop and carry there too. The proof is the same, the host itself makes the required checks run on the combined
+   head, and that host makes a new head at every base move, so repeated asks cost most there. No data here shows how
+   often, since this repository does not use the setting.
+
+**Leaning on a bound:** each carried round costs a push and a full hosted run, and a busy base can outpace it. After
+three carried rounds for one approval, ARC stops and reports it, with the approval still standing.
 
 ## Unknowns and Assumptions
 
 - How many of the repeated approvals this saves. The history gives an upper bound only: 11 of 168 landings since
-  2026-12-01 ended on a clean base merge, and some of those merges came before any approval.
+  2026-12-01 ended on a clean base merge, and some of those merges came before any approval. Right-sizing counts
+  repeated merge approvals per landing once it lands, which replaces this bound before the build starts.
 - Whether local Git and the host compose the same tree under `rebase` or `squash`. Right-sizing states the same limit
   for its comparison.
 - What each command's host reads cost before and after, counted per command.
