@@ -56,8 +56,10 @@ Errand keeps its description instead, as D11 has it.
 
 The same gap reaches moves. One clone can send an entry to a design unit or the project inbox while another starts it,
 and both succeed. The warning therefore covers any entry with two homes: two open Errands, an open Errand and a list,
-or two lists. It names both homes, and a person settles which one stays. `shared-inbox-model` states this as a limit of
-its own checks, which hold within one clone, and relies on this warning to close it.
+or two lists. Under partial protection an Errand has no record, so two starts show as a clash between their marks on
+the entry instead, which `shared-inbox-model` settles. The warning names both homes, and a person settles which one
+stays. `shared-inbox-model` states this as a limit of its own checks, which hold within one clone, and relies on this
+warning to close it.
 
 ## Open Decisions
 
