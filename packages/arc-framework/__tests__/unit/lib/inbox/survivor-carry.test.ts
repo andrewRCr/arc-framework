@@ -24,15 +24,17 @@ async function racedSurvivor(owner = "test-user") {
   return { h, target, row: survivor.entries[0], input: { entryId: row.id, from: "personal", expectedVersion: survivor.entries[0].version, to: target.reference.owner.name } };
 }
 describe("survivor carry boundaries", () => {
-  it.each(["\n", "\r\n"].flatMap(newline => ["held-example", "source-heading"].map(mode => ({ newline, mode }))))(
-    "keeps genuine visible provenance across $mode comments with $newline endings", async ({ newline, mode }) => {
+  it.each(["\n", "\r\n"].flatMap(newline => ["held-example", "held-wrapped-origin", "source-heading"].map(mode => ({ newline, mode }))))(
+    "keeps genuine visible provenance across a $mode with $newline endings", async ({ newline, mode }) => {
       const { h, target, input } = await racedSurvivor();
-      const origin = "personal (test-user) \u00a7 Work Unit";
+      const stamped = "personal (test-user) \u00a7 Work Unit";
+      const origin = mode === "held-wrapped-origin" ? `${stamped}, housekeep drain` : stamped;
       const ref = recordReferences["work-item/inbound"](target.reference.owner);
       const held = success(await h.context.store.read({ reference: ref }));
       const example = "<!--\n- _Routed from:_ imaginary origin\n-->";
       success(await h.context.store.write({ action: "put", reference: ref, expected: held.version,
-        content: held.content.replace("### **Concern**", mode === "held-example" ? `### **Concern** ${example}` : "### **Concern**").replaceAll("\n", newline),
+        content: held.content.replace("### **Concern**", mode === "held-example" ? `### **Concern** ${example}` : "### **Concern**")
+          .replace(stamped, mode === "held-wrapped-origin" ? `${stamped},\n  housekeep drain` : stamped).replaceAll("\n", newline),
         provenance: { verb: "edit", lifecycleAction: "edit" } }));
       const sourceRef = h.fixture.reference("personal/inbox"), saved = success(await h.context.store.read({ reference: sourceRef }));
       const headingComment = "<!--\n- _Id:_ `deadbeef`\n-->";

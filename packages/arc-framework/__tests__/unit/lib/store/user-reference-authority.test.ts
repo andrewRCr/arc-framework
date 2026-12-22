@@ -110,14 +110,16 @@ it("treats two retired generations with the same former and final names as one f
     { subject: "former", outcome: { kind: "rename", targetSlug: "current" } },
   ]);
 });
-it("refuses ambiguous terminal aliases until lookup establishes an explicit current generation", async () => {
+it("reports a former name two ended units held as unclear until a current unit takes it", async () => {
   const h = await renamed(); await retire(h, "abandon");
   const reused = await h.seedMeta("former"), reference = RecordReferenceSchema.parse({ ...reused.reference, owner: { ...reused.reference.owner, name: "second" } });
   lifecycleSuccess(await h.store.write({ action: "put", reference, expected: reused.version, content: reused.content.replaceAll("former", "second"),
     placement: { kind: "active" }, provenance: { verb: "rename", lifecycleAction: "rename" } }));
   await retire(h, "abandon", "second");
-  expect(projectUserReferenceSessionResult(await analyze(h.store), terminalSurfaces)).toMatchObject({ status: "unavailable", plan: null,
-    recommendedPromptText: expect.stringMatching(/ambiguous.*terminal|terminal.*ambiguous/iu) });
+  expect(projectUserReferenceSessionResult(await analyze(h.store), terminalSurfaces)).toMatchObject({ status: "advisory", plan: { edits: [], advisories: [
+    expect.objectContaining({ path: "INBOX.USER.md", subject: "former", kind: "conflict", disposition: "inspect-history" }),
+    expect.objectContaining({ path: "WORKING-MEMORY.md", subject: "former", kind: "conflict", disposition: "inspect-history" }),
+  ] } });
   const live = await h.seedMeta("former");
   expect(lifecycleSuccess(await h.store.lookup({ kind: "slug", slug: live.reference.owner.name })).reference).toEqual(live.reference);
   expect(projectUserReferenceSessionResult(await analyze(h.store), terminalSurfaces)).toMatchObject({ status: "clean", plan: { advisories: [] } });

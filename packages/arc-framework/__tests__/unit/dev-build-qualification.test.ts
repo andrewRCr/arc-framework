@@ -37,7 +37,7 @@ async function guardDiagnostics(cli: string) {
   let exitCode: number | undefined;
   const admission = await runDevBuildGuard({ commandPath: "arc base merge" }, {
     token: undefined, readHolder: () => "absent", now: () => Date.now(),
-    freshness: createDevCheckDeps(cli), rerunning: true,
+    freshness: createDevCheckDeps(cli), rerunning: true, replaced: () => false,
     rebuild: () => { throw new Error("a re-run must not rebuild"); },
     writeStderr: (message) => { messages.push(message); },
     exit: (code) => { exitCode = code; },

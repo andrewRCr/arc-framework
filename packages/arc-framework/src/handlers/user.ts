@@ -138,6 +138,8 @@ function emitUserReferenceResult(
     `${result.status}: ${result.plan?.edits.length ?? 0} managed edit(s), `
     + `${(result.plan?.advisories.length ?? 0) + (result.plan?.scratch?.advisories.length ?? 0)} advisory finding(s).`,
   );
+  const scratch = result.plan?.scratch?.advisories ?? [];
+  if (scratch.length > 0) p.log.info(["Scratch folders:", ...scratch.map(advisory => `- ${advisory.text}`)].join("\n"));
 }
 
 // --- Add ---

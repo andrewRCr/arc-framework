@@ -283,6 +283,31 @@ export function retainedOwnerCleanAttempt(
   return selected !== undefined && isCompleteCleanCoverage(selected) ? selected : undefined;
 }
 
+function isTerminal({ outcome }: { readonly outcome: string }): boolean {
+  return outcome === "clean" || outcome === "settled-findings";
+}
+
+/**
+ * find the settled local review a later head may still rely on, whichever source the plan names first
+ *
+ * @param attempts - all retained sources' attempts, each with its applicability to the current head
+ * @param currentAttempts - current-target evidence, whose own terminal at that pass or later comes first
+ * @returns the latest terminal attempt when it ran locally and either still applies or awaits that decision
+ */
+export function retainedLocalTerminalAttempt(
+  attempts: readonly EarlierApplicableAttempt[],
+  currentAttempts: readonly ProjectedLaneAttempt[],
+): EarlierApplicableAttempt | undefined {
+  const terminals = attempts.filter(isTerminal);
+  const latestPass = Math.max(0, ...terminals.map(({ logicalPass }) => logicalPass));
+  const latest = terminals.filter(({ logicalPass }) => logicalPass === latestPass);
+  const [local] = latest;
+  if (local === undefined || latest.length > 1 || local.sourceId !== "delegated-agent"
+    || currentAttempts.some((attempt) => isTerminal(attempt) && attempt.logicalPass >= latestPass)) return undefined;
+  return local.applicability === "retain-prior-attempt"
+    || (local.applicability === "stop" && local.authorityState === "decision-required") ? local : undefined;
+}
+
 /**
  * Preserve a pending request across source selection and head movement.
  *

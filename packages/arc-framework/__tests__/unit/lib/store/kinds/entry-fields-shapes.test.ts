@@ -55,3 +55,48 @@ it.each(["\n", "\r\n"].flatMap(newline => descriptors.slice(0, 3).map(value => (
       current = destination;
     }
   });
+
+const wrapped = [
+  { form: "prose", field: ["- _Shapes:_ the binding key for", "  its Claude Code", "\tfold-in"], value: "the binding key for its Claude Code fold-in" },
+  { form: "a backticked value", field: ["- _Shapes:_ `the binding key for its", "  fold-in`"], value: "the binding key for its fold-in" },
+  { form: "a value on the next line", field: ["- _Shapes:_", "  `first` then `second`"], value: "`first` then `second`" },
+];
+it.each(["\n", "\r\n"].flatMap(newline => wrapped.map(entry => ({ newline, ...entry }))))(
+  "keeps or removes the whole descriptor when it wraps as $form with $newline endings", ({ newline, field, value }) => {
+    const raw = ["### **Concern**", "", "- _Id:_ `12345678`", ...field, "- _Observation:_ prose that", "  wraps too"].join(newline);
+    const unwrapped = ["### **Concern**", "", "- _Id:_ `12345678`", "", "- _Observation:_ prose that", "  wraps too"].join(newline);
+    expect(readEntryField(raw, "Shapes")).toBe(value);
+    expect(writeEntryFields(raw, {})).toBe(writeEntryFields(unwrapped, { Shapes: value }));
+    expect(writeEntryFields(raw, { Shapes: undefined })).toBe(unwrapped);
+  });
+it.each([
+  { block: "a nested list", lines: ["  - nested item"] },
+  { block: "a numbered list", lines: ["  1. nested item"] },
+  { block: "a code block", lines: ["  ```", "  code", "  ```"] },
+  { block: "a quote", lines: ["  > quoted"] },
+  { block: "text after a blank line", lines: ["", "  apart"] },
+  { block: "unindented text", lines: ["Prose"] },
+])("ends the descriptor before $block and keeps it", ({ lines }) => {
+  const raw = ["### **Concern**", "- _Id:_ `12345678`", "- _Shapes:_ the binding key", ...lines].join("\n");
+  expect(readEntryField(raw, "Shapes")).toBe("the binding key");
+  expect(writeEntryFields(raw, {})).toContain(lines.join("\n").trimStart());
+});
+it.each(["\n", "\r\n"])("carries a wrapped descriptor whole through successive routes with %j endings", async (newline) => {
+  const h = createInboxHarness();
+  const value = "the binding key for its Claude Code fold-in";
+  await h.inbox("personal", `${entry()}\n\n- _Shapes:_ the binding key for its\n  Claude Code fold-in`.replaceAll("\n", newline));
+  const target = await h.workUnit();
+  let current = "personal";
+  for (const destination of [target.reference.owner.name, "personal"]) {
+    const listed = await listInbox({ list: current }, h.context);
+    if (listed.state === "refused" || listed.entries[0] === undefined) throw new Error("Missing routed entry");
+    const row = listed.entries[0];
+    expect(await routeEntry({ entryId: row.id, from: current, expectedVersion: row.version,
+      to: destination, ...(destination === "personal" ? { section: "Work Unit" } : {}) }, h.context)).toMatchObject({ state: "routed" });
+    const landed = await listInbox({ list: destination }, h.context);
+    if (landed.state === "refused") throw new Error("The routed entry could not be listed");
+    expect(landed.entries[0]?.fields.Shapes).toBe(value);
+    expect(landed.entries[0]?.raw.split("fold-in"), "the wrapped text appears once, in its field").toHaveLength(2);
+    current = destination;
+  }
+});

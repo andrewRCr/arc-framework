@@ -11,29 +11,28 @@ import { createDecomposeHarness } from "../helpers/store/decompose-harness.js";
 import { missingLookup, missingRecord, refused } from "../helpers/store/refusals.js";
 import { importRetiredAlias } from "../helpers/store/terminal-alias-harness.js";
 
-const consumers = [
-  {
-    name: "scratch",
-    async read(store: Store, slug: string) {
-      const cwd = await mkdtemp(join(tmpdir(), "arc-scratch-former-name-"));
-      onTestFinished(() => rm(cwd, { recursive: true, force: true }));
-      await mkdir(join(cwd, ".arc", "user", "test-user", "scratch", "work-unit", slug), { recursive: true });
-      const plan = await planScratchReconcile({ cwd, identity: "test-user", store });
-      return plan.advisories.map(({ reason }) => reason);
-    },
-    ended: ["ended"],
+const scratch = {
+  name: "scratch",
+  async read(store: Store, slug: string) {
+    const cwd = await mkdtemp(join(tmpdir(), "arc-scratch-former-name-"));
+    onTestFinished(() => rm(cwd, { recursive: true, force: true }));
+    await mkdir(join(cwd, ".arc", "user", "test-user", "scratch", "work-unit", slug), { recursive: true });
+    const plan = await planScratchReconcile({ cwd, identity: "test-user", store });
+    return plan.advisories.map(({ reason }) => reason);
   },
-  {
-    name: "paused work",
-    async read(store: Store, slug: string) {
-      const pause = MetaPauseSchema.parse({ pausedBy: "test-user", since: "2026-12-01T00:00:00Z",
-        reason: "Waiting for a prerequisite", waitsOn: { kind: "work-unit", slug }, resumeNotes: "Check the prerequisite", open: false });
-      return (await markPausedWorkItem({ slug: "paused-unit", pause },
-        { store, now: new Date(pause.since), reviewAfterDays: 14 })).marks;
-    },
-    ended: ["review-due"],
+  ended: ["ended"],
+};
+const pausedWork = {
+  name: "paused work",
+  async read(store: Store, slug: string) {
+    const pause = MetaPauseSchema.parse({ pausedBy: "test-user", since: "2026-12-01T00:00:00Z",
+      reason: "Waiting for a prerequisite", waitsOn: { kind: "work-unit", slug }, resumeNotes: "Check the prerequisite", open: false });
+    return (await markPausedWorkItem({ slug: "paused-unit", pause },
+      { store, now: new Date(pause.since), reviewAfterDays: 14 })).marks;
   },
-];
+  ended: ["review-due"],
+};
+const consumers = [scratch, pausedWork];
 
 async function fixture(formerNames = ["former-name"]) {
   const h = createDecomposeHarness();
@@ -84,12 +83,22 @@ it.each(consumers)("$name refuses a conflicted transition anywhere in the listin
   expect(await read(store, "former-name")).toEqual(ended);
 });
 
-it.each(consumers)("$name refuses only the requested ambiguous former name", async ({ read, ended }) => {
+async function sharedFormerName() {
   const { h, store } = await fixture(["former-name", "other-former"]);
   await importRetiredAlias(h.store, "former-name", "second-terminal");
   await h.seedRetiredWorkUnit(await h.seedRenamedWorkUnit("other-former", "third-terminal"));
+  return store;
+}
 
+it("paused work refuses only the requested ambiguous former name", async () => {
+  const store = await sharedFormerName(), { read, ended } = pausedWork;
   const refusal = /ambiguous terminal lineage.*former-name.*first-terminal.*second-terminal.*name the intended.*retry/iu;
   await expect(read(store, "former-name")).rejects.toThrow(refusal);
+  expect(await read(store, "other-former")).toEqual(ended);
+});
+
+it("scratch reports a former name two ended units held as ended", async () => {
+  const store = await sharedFormerName(), { read, ended } = scratch;
+  expect(await read(store, "former-name")).toEqual(ended);
   expect(await read(store, "other-former")).toEqual(ended);
 });

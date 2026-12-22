@@ -60,6 +60,7 @@ describe("one-shot TypeScript package scripts", () => {
       "format:tables": "node --import tsx packages/arc-framework/src/scripts/format-tables.ts",
       "format:prose": "node --import tsx packages/arc-framework/src/scripts/format-prose.ts",
       "render:framework": "node --import tsx packages/arc-framework/src/scripts/render-framework.ts",
+      "manifest:hashes": "node --import tsx packages/arc-framework/src/scripts/refresh-manifest-hashes.ts",
       "audit:tables": "node --import tsx packages/arc-framework/src/scripts/audit-tables.ts",
       "audit:emphasis": "node --import tsx packages/arc-framework/src/scripts/audit-emphasis.ts",
       "inventory:command-inputs": "node --import tsx packages/arc-framework/src/scripts/render-command-input-inventory.ts",

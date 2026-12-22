@@ -6,6 +6,7 @@ import {
   type CandidateManagedRecordV1,
 } from "../../../lib/work-unit/candidate-attestation.js";
 import { sameDeliveryReviewMemberVehicle } from "../../../lib/delivery/review-vehicle.js";
+import { resolveWorkUnitSpecExportPath } from "../../../lib/layout/index.js";
 import type { ReviewOperationStateSnapshot } from "../core/ports.js";
 import {
   EarlierReviewAttemptQuerySchema,
@@ -13,7 +14,7 @@ import {
   type EarlierReviewAttemptCandidate,
   type EarlierReviewAttemptQuery,
 } from "./earlier-review-attempts.js";
-import { projectGitReviewContributionApplicability } from
+import { headLacksReviewCopy, projectGitReviewContributionApplicability } from
   "./git-review-contribution-applicability.js";
 import {
   gitCandidateRecordAtHead,
@@ -200,6 +201,7 @@ export async function projectEarlierReviewApplicability(
   const selections = candidateReviewApplicabilitySelections(input.candidate);
   const ownRecord = input.stateOffBranch === true ? undefined
     : gitCandidateRecordAtHead(input.exec, input.candidate.attestation.workUnit);
+  const reviewCopyPath = resolveWorkUnitSpecExportPath(input.candidate.attestation.workUnit);
   const attempts = await Promise.all(queried.candidates.map(async (candidate) => {
     const dispositionRecord = candidate.outcome === "settled-findings"
       && input.readDispositionRecord !== undefined
@@ -243,6 +245,7 @@ export async function projectEarlierReviewApplicability(
       ? await projectGitReviewContributionApplicability({
           selector,
           exec: input.exec,
+          reviewCopyPath,
           observeEndpoints: () => input.observeEndpoints(selector),
         })
       : await input.projectApplicability(selector);
@@ -250,6 +253,7 @@ export async function projectEarlierReviewApplicability(
       ? projectGitReviewContributionApplicability({
           selector: value,
           exec: input.exec,
+          reviewCopyPath,
           observeEndpoints: async () => {
             const observed = await input.observeEndpoints(selector);
             // The A→B decision is historical. Check live C for movement before and
@@ -269,6 +273,7 @@ export async function projectEarlierReviewApplicability(
           selections,
           projectSelector,
           ownRecord,
+          reviewCopy: { path: reviewCopyPath, removed: () => headLacksReviewCopy(input.exec, query.currentHead, reviewCopyPath) },
         });
     const authority = projection === undefined
       ? null

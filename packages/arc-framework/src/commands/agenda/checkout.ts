@@ -18,7 +18,14 @@ export function compileCheckoutOrientation(input: AgendaCompileInput, sync: Agen
   if (superseded !== null) steps.push(superseded);
   const dirty = input.envelope.dirty;
   if (dirty.ok && dirty.value.state === "dirty") steps.push(render("dirty", `**Uncommitted changes:** ${dirty.value.fileCount} file(s) dirty in working tree.`));
-  return steps.map(step => ({ id: step.surface, steps: [step] }));
+  return steps.map(step => ({ id: step.surface, steps: [step], informational: step.surface === "base-drift" && baseOverlap(input) === "unknown" }));
+}
+
+/** whether the base's movement reached this branch's own files, whatever is known about how its commits landed */
+function baseOverlap(input: AgendaCompileInput): "none" | "shared" | "unknown" {
+  const slot = input.envelope.baseDistance;
+  if (!slot.ok || slot.value.overlap?.status !== "available") return "unknown";
+  return slot.value.overlap.substantivePaths.length === 0 ? "none" : "shared";
 }
 
 function worktreeSurfaces(input: AgendaCompileInput, sync: AgendaSyncState): Render[] {
@@ -58,7 +65,10 @@ function worktreeStateSurface(value: SessionInitWorktreeValue, unsynced: boolean
 function baseSurfaces(input: AgendaCompileInput, sync: AgendaSyncState): Render[] {
   const steps: Render[] = [];
   const distance = input.envelope.baseDistance;
-  if (distance.ok && distance.value.recommendedAction === "surface") steps.push(render("base-drift", distance.value.recommendedPromptText));
+  // a base that moved without touching this branch's files leaves nothing to act on
+  if (distance.ok && distance.value.recommendedAction === "surface" && baseOverlap(input) !== "none") {
+    steps.push(render("base-drift", distance.value.recommendedPromptText));
+  }
   const slot = input.envelope.baseBranchSync;
   if (!slot.ok) return steps;
   const value = slot.value;

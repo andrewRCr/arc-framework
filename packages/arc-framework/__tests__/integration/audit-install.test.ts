@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -14,6 +15,7 @@ const packagePath = "packages/arc-framework";
 const checker = `${packagePath}/src/scripts/audit-install.ts`;
 const recipe = `${packagePath}/init-recipe.json`;
 const guide = `${packagePath}/arc/guide.md`;
+const manifest = ".arc/system/.internal/manifest.json";
 const goodGuide = "# Guide\n";
 const brokenGuide = "[Missing](missing.md)\n";
 const baselineClaims = [{ target: "guide.md", class: "Framework" }];
@@ -27,6 +29,15 @@ async function write(path: string, content: string | Uint8Array): Promise<void> 
   const target = join(root, path);
   await mkdir(dirname(target), { recursive: true });
   await writeFile(target, content);
+}
+
+function manifestWith(files: Record<string, { classification: string; pristine_hash?: string }>): string {
+  return JSON.stringify({ schema_version: 1, framework_version: "test", installed_at: "2026-07-20",
+    install_config: { project_name: "Demo", pm_mode: "arc-in-git", tools: [] }, files });
+}
+
+function sha256(content: string): string {
+  return createHash("sha256").update(content).digest("hex");
 }
 
 async function runGit(args: string[], indexFile?: string): Promise<void> {
@@ -46,6 +57,7 @@ beforeEach(async () => {
   await Promise.all(sourcePaths.map(async (path) => write(path, await readFile(join(repositoryRoot, path)))));
   await write(recipe, JSON.stringify({ prompts: [], claims: baselineClaims }));
   await write(guide, goodGuide);
+  await write(manifest, manifestWith({}));
   await runGit(["add", "--all"]);
   vi.stubEnv("GIT_INDEX_FILE", undefined);
   vi.stubEnv("FORCE_COLOR", undefined);
@@ -144,4 +156,44 @@ it.each([
   expect(await main(root), `exit status for ${scenario}`).toBe(status);
   expect(stdout, `one-line summary for ${scenario}`)
     .toBe(`audit-install: ${files} indexed file(s) checked, ${diagnostics} diagnostic(s)\n`);
+});
+
+it("refuses a staged source whose recorded hash was left behind, and passes once the hash is staged", async () => {
+  await write(manifest, manifestWith({ "guide.md": { classification: "Framework", pristine_hash: sha256(goodGuide) } }));
+  await runGit(["add", "--", manifest]);
+  expect(await main(root), stderr).toBe(0);
+
+  const edited = "# Guide\n\nEdited.\n";
+  await write(guide, edited);
+  await runGit(["add", "--", guide]);
+  await write(manifest, manifestWith({ "guide.md": { classification: "Framework", pristine_hash: sha256(edited) } }));
+
+  expect(await main(root), "read the staged manifest, not the worktree's").toBe(1);
+  expect(stderr).toContain(`${manifest}: `);
+  expect(stderr).toContain("guide.md");
+  expect(stderr).toContain("npm run -s manifest:hashes");
+
+  await runGit(["add", "--", manifest]);
+  stderr = "";
+  expect(await main(root), stderr).toBe(0);
+});
+
+it("checks a customizable file's hash only while the staged copy is unedited", async () => {
+  await write(recipe, JSON.stringify({ prompts: [], claims: [{ target: "guide.md", class: "Configurable" }] }));
+  await write(manifest, manifestWith({ "guide.md": { classification: "Configurable", pristine_hash: sha256("older\n") } }));
+  await write(".arc/guide.md", `${goodGuide}Project text.\n`);
+  await runGit(["add", "--", recipe, manifest, ".arc/guide.md"]);
+  expect(await main(root), stderr).toBe(0);
+
+  await write(".arc/guide.md", goodGuide);
+  await runGit(["add", "--", ".arc/guide.md"]);
+  expect(await main(root)).toBe(1);
+  expect(stderr).toContain("guide.md");
+});
+
+it("refuses an index without the manifest and names it", async () => {
+  await runGit(["rm", "--cached", "-q", "--", manifest]);
+
+  expect(await main(root)).toBe(1);
+  expect(stderr).toContain(`Missing indexed install input: ${manifest}`);
 });

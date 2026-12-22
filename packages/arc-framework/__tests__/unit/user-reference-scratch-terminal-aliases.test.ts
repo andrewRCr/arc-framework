@@ -49,9 +49,9 @@ it.each(["abandon", "decompose"] as const)("reports a former name as ended after
   expect(await readFile(join(h.path, "idea"), "utf8")).toBe("Still wanted");
 });
 
-it("withholds an ambiguous terminal alias and keeps personal files", async () => {
-  const h = await fixture(); await h.retire("another-current");
-  await expect(applyScratchReconcile(h.input)).rejects.toThrow(/(?:ambiguous|more than one).*(?:retry|repeat)/iu);
+it.each(["another-current", "current"])("reports a former name as ended after two units held it, the second ending as %s", async second => {
+  const h = await fixture(); await h.retire(second);
+  expect(await applyScratchReconcile(h.input)).toMatchObject({ moves: [], advisories: [{ path: h.path, reason: "ended" }] });
   expect(await readFile(join(h.path, "idea"), "utf8")).toBe("Still wanted");
 });
 

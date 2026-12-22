@@ -108,6 +108,8 @@ export async function projectMechanicalReviewApplicabilityCarry(input: {
   ) => Promise<ReviewContributionApplicabilityResult>;
   /** The work unit's own Candidate record, whose selection commits extend the selected endpoint. */
   readonly ownRecord?: CandidateRecordAtHead;
+  /** the design unit's own spec review copy, whose removal may extend the selected endpoint */
+  readonly reviewCopy?: { readonly path: string; readonly removed: () => Promise<boolean> };
 }): Promise<MechanicallyCarriedReviewApplicabilitySelection[]> {
   const current = input.projection.selector;
   const projected = await Promise.all(input.selections.map(async (selection) => {
@@ -130,7 +132,12 @@ export async function projectMechanicalReviewApplicabilityCarry(input: {
     });
     if (selectedProjection.state !== "decision-required") return null;
     if (mechanicalProjection.state === "applicable") {
-      return { selection, selectedProjection, mechanicalProjection };
+      const copy = input.reviewCopy;
+      // a copy that still exists stays in the residual, so an accepted change never covers an edit to it
+      const copyRemoved = copy !== undefined
+        && selectedProjection.paths.includes(copy.path) !== input.projection.paths.includes(copy.path)
+        && await copy.removed();
+      return { selection, selectedProjection, mechanicalProjection, ...(copyRemoved ? { reviewCopyPath: copy.path } : {}) };
     }
     return mechanicalProjection.state === "decision-required"
       && input.ownRecord !== undefined

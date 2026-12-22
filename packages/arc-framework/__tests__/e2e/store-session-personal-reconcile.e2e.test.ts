@@ -71,7 +71,7 @@ it("offers personal reconciliation in the primary agenda without a held unit", a
   expect(agenda.steps).toContainEqual(expect.objectContaining(applyStep));
 }, SESSION_COMMAND_TIMEOUT_MS);
 
-it("keeps the linked agenda on its own unit's reference findings", async () => {
+it("keeps the linked agenda quiet on its own unit's read-only reference findings", async () => {
   const { root } = await namedWork();
   await seedStaleInbox(root);
   const linked = join(root, ".arc-checkouts", "dependent");
@@ -93,9 +93,7 @@ it("keeps the linked agenda on its own unit's reference findings", async () => {
   expectExit(agendaArgs, output);
   const agenda = SessionInitAgendaSchema.parse(JSON.parse(output.stdout));
   expect(agenda.steps).not.toContainEqual(expect.objectContaining({ id: "user-references:apply" }));
-  expect(agenda.steps).toContainEqual(expect.objectContaining({
-    type: "render", surface: "current-wu-reconcile", text: expect.stringContaining("arc design-unit reconcile dependent --json"),
-  }));
+  expect(agenda.steps).not.toContainEqual(expect.objectContaining({ surface: "current-wu-reconcile" }));
 }, SESSION_COMMAND_TIMEOUT_MS);
 
 it("reports only personal surfaces in the primary while it holds a unit", async () => {

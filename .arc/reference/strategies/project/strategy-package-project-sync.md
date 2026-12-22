@@ -120,6 +120,21 @@ classification:
 - Manual `cp` then manual partial-edit that leaves the file non-identical but still missing
   some overrides. Same nuance gap as the previous bullet — discipline > tooling here.
 
+### Install audit (automated)
+
+`npm run -s lint:arc:install` runs at the commit gate over the checked index. Besides the package's install claims and
+links, it checks each `pristine_hash` in `manifest.json` against the content the package now installs. `arc health` and
+`arc update` read that hash as the file's unmodified default. A stale one makes an unmodified file look modified, or hides
+the baseline an update merges from.
+
+- **Repair:** run `npm run -s manifest:hashes` and stage the manifest. `render:framework`, `format:tables` and
+  `format:prose` record the hash of each Framework copy they write, so the repair is needed mainly after editing a copy
+  by hand or merging.
+- **Merges:** two branches that edit the same file conflict on its hash. Take either side, then run the repair.
+- **What it can't check:** a Configurable file this project has customized. Its hash names the package content the copy
+  last took in, which its text cannot show, so the audit and the repair both leave it alone. Update it by hand once the
+  copy carries the package's change.
+
 ### DEV-RULES.PROJECT guard (session-loaded)
 
 A short section in DEV-RULES.PROJECT reminds every session that methodology edits go through
@@ -155,7 +170,7 @@ and each file's classification. Manifest paths are relative to `.arc/`.
 
 [File Classification Strategy][file-class] explains how each classification determines update behavior.
 `framework-sync.test.ts` checks the manifest against the resolved claims and verifies installed Framework files
-against rendered package sources.
+against rendered package sources. The install audit checks the recorded hashes.
 
 ---
 
