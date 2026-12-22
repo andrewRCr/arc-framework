@@ -604,3 +604,19 @@
   § Cache behavior; Owner decision 2026-11-20.
 
 - _Hold rationale:_ after `cutover-flip` lands.
+
+### `[ ]` **Trial one build per OS shared across the Windows and macOS portability shards**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `4caf6832`
+
+- _Observation:_ the seven portability shards each repeat the build: 209–241 s of build work per shard on Windows and
+  393–465 s on macOS, and macOS's five-job limit left later shards waiting 7 to 15 minutes for a slot.
+
+- _Approach:_ build once per OS and hand the result to that OS's shards; measure transfer, prerequisite wait and total
+  elapsed time, and keep the timing jobs in their own environment. Keep the current gates, matrix and Vitest split.
+
+- _Captured during:_ the Codex runner's item 18 (CI shard setup), `~/dev/agents/arc-framework/runs/ci-shard-setup-bench/report.md`
+  § Proposal; Owner decision 2026-11-20.
+
+- _Hold rationale:_ after `cutover-flip` lands.
