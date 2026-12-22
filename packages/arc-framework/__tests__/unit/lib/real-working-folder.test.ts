@@ -5,15 +5,14 @@ import { enterRealWorkingFolder, type WorkingFolderPorts } from "../../../src/li
 const real = "C:\\Users\\runneradmin\\field-notes";
 
 function ports(entered: string, overrides: Partial<Omit<WorkingFolderPorts, "chdir">> = {}) {
-  return { platform: "win32" as const, cwd: () => entered, realpath: vi.fn(() => real), ...overrides,
-    chdir: vi.fn<WorkingFolderPorts["chdir"]>() };
+  return { platform: "win32" as const, cwd: () => entered, resolveLinks: (path: string) => path,
+    realpath: vi.fn(() => real), ...overrides, chdir: vi.fn<WorkingFolderPorts["chdir"]>() };
 }
 
 describe("enterRealWorkingFolder", () => {
   it.each([
     ["an 8.3 short name", "C:\\Users\\RUNNER~1\\FIELD-~1"],
     ["another letter case", "c:\\users\\runneradmin\\Field-Notes"],
-    ["a link on the same drive", "C:\\work\\field-notes"],
   ])("switches a folder entered by %s to its real path", (_spelling, entered) => {
     const folder = ports(entered);
     enterRealWorkingFolder(folder);
@@ -23,6 +22,12 @@ describe("enterRealWorkingFolder", () => {
 
   it("stays put when the folder is already spelled by its real path", () => {
     const folder = ports(real);
+    enterRealWorkingFolder(folder);
+    expect(folder.chdir).not.toHaveBeenCalled();
+  });
+
+  it("stays put when the folder was entered through a link, so a relative path still names the same file", () => {
+    const folder = ports("C:\\views\\field-notes", { resolveLinks: () => real });
     enterRealWorkingFolder(folder);
     expect(folder.chdir).not.toHaveBeenCalled();
   });
@@ -47,6 +52,7 @@ describe("enterRealWorkingFolder", () => {
     const fault = (): never => { throw Object.assign(new Error("unreadable"), { code: "ENOENT" }); };
     const entered = "C:\\Users\\RUNNER~1\\FIELD-~1";
     expect(() => { enterRealWorkingFolder(ports(entered, { cwd: fault })); }).not.toThrow();
+    expect(() => { enterRealWorkingFolder(ports(entered, { resolveLinks: fault })); }).not.toThrow();
     expect(() => { enterRealWorkingFolder(ports(entered, { realpath: fault })); }).not.toThrow();
     expect(() => { enterRealWorkingFolder({ ...ports(entered), chdir: fault }); }).not.toThrow();
   });

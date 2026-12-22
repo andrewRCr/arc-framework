@@ -14,7 +14,9 @@ import { win32 } from "node:path";
 export interface WorkingFolderPorts {
   readonly platform: NodeJS.Platform;
   cwd(): string;
-  /** the operating system's own real path, since Node's portable one keeps short names */
+  /** Node's portable real path, which resolves links but keeps short names and letter case */
+  resolveLinks(path: string): string;
+  /** the operating system's own real path, which resolves all three */
   realpath(path: string): string;
   chdir(path: string): void;
 }
@@ -22,6 +24,7 @@ export interface WorkingFolderPorts {
 const processPorts: WorkingFolderPorts = {
   platform: process.platform,
   cwd: () => process.cwd(),
+  resolveLinks: (path) => realpathSync(path),
   realpath: (path) => realpathSync.native(path),
   chdir: (path) => { process.chdir(path); },
 };
@@ -29,14 +32,17 @@ const processPorts: WorkingFolderPorts = {
 /**
  * switch a Windows process to its working folder's real path; other platforms already report it.
  *
- * the folder keeps its spelling when its real path is on another drive, as with a mapped or substituted one, because a
- * network path is not a folder every child process can start in. it also keeps it when the real path cannot be read or
- * entered: the command then meets the same fault itself and reports it.
+ * only a spelling is corrected, so every relative path a caller typed still names the same file. a folder entered
+ * through a link stays as entered, because `..` there names the link's parent. so does one whose real path is on
+ * another drive, as with a mapped or substituted one, because a network path is not a folder every child process can
+ * start in. a folder whose real path cannot be read or entered also stays: the command then meets the same fault and
+ * reports it.
  */
 export function enterRealWorkingFolder(ports: WorkingFolderPorts = processPorts): void {
   if (ports.platform !== "win32") return;
   try {
     const entered = ports.cwd();
+    if (ports.resolveLinks(entered) !== entered) return;
     const real = ports.realpath(entered);
     if (real !== entered && driveOf(real) === driveOf(entered)) ports.chdir(real);
   } catch {
