@@ -137,15 +137,18 @@ kind in the run stops as usual. On 2026-11-30 the Owner allowed three further re
 cutover's merge; that widening ended with it.
 
 **When every failing case in a hosted CI run is a time-limit failure or a timing-bound miss, rerun the failed jobs once
-without asking, and count a passing rerun as the verdict. If the same case fails twice, stop for the Owner:**
-_Remove when: `test-cost-budgets` lands timing bounds measured against a runner-speed baseline (its inbound entry
-`090d802c`, "Measure timing bounds against a runner-speed baseline"), or a project rule replaces this one._
+without asking, and count a passing rerun as the verdict, except for a speed-adjusted miss on Linux or Windows: bring
+that to the Owner even if the rerun passes. If the same case fails twice, stop for the Owner:**
+_Remove when: `test-cost-budgets` gives macOS a runner-speed baseline too (its inbound entries `c1895987` and
+`417e84c3`), or a project rule replaces this one._
 _Id:_ `b4c13c05`
 
-Owner rule, 2026-12-15. Hosted runners vary more between runs than a bound a third above one run's median allows. In
-`store-cross-call-sharing`'s Phase 6 dispatch (run `49581026776`), Linux missed all 18 command bounds on one attempt and
-passed on the rerun. Name the failed attempt beside the pass, keep every result, and leave the bounds unchanged. It
-widens `2789f9f4` to runs that mix both kinds; a failure of any other kind stops as usual.
+Hosted runners vary more between runs than a bound a third above one run's median allows. Since #1583,
+`store-ref-projection-timing.test.ts` divides its Linux and Windows medians by the runner's measured speed, so a miss
+there more likely means a real slowdown. Its failure names a runner factor, which is how to recognize one; a branch
+without #1583 prints none and keeps the plain rule, as macOS does. Still rerun once, and bring both results to the Owner
+with the raw and adjusted medians. In every case name the failed attempt beside the pass, keep every result, and leave
+the bounds unchanged. This widens `2789f9f4` to runs that mix both kinds; a failure of any other kind stops as usual.
 
 **The pre-flip personal files are kept in `~/dev/agents/arc-framework/runs/cutover-flip/window/`:**
 _Remove when: the Owner says they are no longer needed._
