@@ -1408,3 +1408,24 @@
   byte-identical.
 
 - _Captured during:_ `adopter-install-authority` Task 3.4 (2026-12-03), sweeping inventory pointers.
+
+### `[ ]` **Name the ceiling override's counts in the terms the coverage offer uses**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `b8285110`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ at a standard lane whose complete passes are spent, `arc review local prepare -` with
+  `coverageAdmission: complete` refuses for want of an override, and an override of
+  `policyJudgment.ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 }`, matching the offer's "Complete passes: 2 of
+  2", refuses with "Bind the ceiling judgment to the current completed logical count and its next pass". The override
+  must name the lane's logical attempt count (`exhaustedPassCount: 5, nextPass: 6`, fix checks included), which
+  neither the offer's text nor its choices state, so the session finds it only by trial.
+
+- _Approach:_ have the coverage offer (or the refusal) carry the exact override to submit, with its logical counts, or
+  accept the complete-pass counts the offer shows; the refusal's remedy names the values either way.
+
+- _Captured during:_ `candidate-advance-review` (rank 2), admitting complete pass 3 by the Owner's override,
+  2026-12-04.
