@@ -2069,3 +2069,28 @@
   write a carry rule.
 
 - _Captured during:_ `project-manager.ARC`, answering the Owner's question about sustained non-convergence, 2026-12-08.
+
+### `[ ]` **Probe the range a hosted provider says it reviewed**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `a0b86a2b`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ `review-orchestration-right-sizing` keeps a stated limit on crediting a hosted read (its draft, § Design,
+  After the head moves, The fourth limit): where the three observed conditions pass, ARC still cannot see which base the
+  provider read, so a base rewound and returned, a pull request retargeted and returned, or a provider that began
+  reading before its request can leave a read credited with a diff it was not shown. CodeRabbit's summary names a range
+  ("between X and Y"); `summaryCompletesHead` reads only its right end, and nothing in the tree says what its left end
+  is. Codex's receipt names no range. A stated range is the only witness found for that limit, and no unit builds it.
+
+- _Approach:_ Read what CodeRabbit's left end is on a full review and on an incremental one, from live pull requests.
+  If it is the head's merge base on a full review, say whether a receipt whose left end differs from the hosted read's
+  diff base could be refused as a starting point, and what Codex offers in its place. The result goes to the Owner as
+  the limit's route to closing; the probe decides nothing. A range closes the limit only if it is bound to the result
+  credited on every result path: CodeRabbit's is read on its summary-clean path only today, and its findings and
+  approval paths extract none (narrow check 3, finding 4).
+
+- _Captured during:_ `review-orchestration-right-sizing`'s `create-spec`, the second narrow check of the open
+  question's answer (the Owner, 2026-12-08, 8:29 pm CT).
