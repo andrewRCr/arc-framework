@@ -16,14 +16,12 @@
   re-homing them speculatively.
 
 ### `[ ]` **Re-scope `lib-layer-type-extraction` to the inversions that survive the storage cutover**
-- _Shapes:_ `` `draft-lib-layer-type-extraction.md` § Scope and § Sibling Work Units; the storage-coupling register in ``
+
+- _Shapes:_ `` `draft-lib-layer-type-extraction.md` § Scope and § Sibling Work Units; the storage-coupling register in `cohort-state-storage.md`, where row 159 already re-scopes this stub's siblings, `user-sync-module-split` and `sync-handler-decomposition`, to "split only what survives". ``
 - _Created:_ `2026-10-11`
 - _Id:_ `e251740a`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: lib-layer-type-extraction`), housekeep drain (2026-10-11).
-
-  `cohort-state-storage.md`, where row 159 already re-scopes this stub's siblings, `user-sync-module-split` and
-  `sync-handler-decomposition`, to "split only what survives".
 
 - _Observation:_ the stub's inventory is stale both ways. Of its six named sites, three no longer invert:
   `lib/active/status-reader.ts` is gone, and `lib/config/status-reader.ts`, `lib/config/resolved-settings.ts`, and
