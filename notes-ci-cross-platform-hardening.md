@@ -496,6 +496,38 @@ no prepared-copy removal failed; the one hook limit was `markdown-file-lint`'s `
 - **Exposure left:** about 230 cut tests a run start before another test, and about eight more files keep folders in
   variables their tests share. None of those failed in the four landing runs; the general stop stays with `1ee102bb`.
 
+The fifth landing run (`50939212158`, 2026-12-21, head `d4a52244f6`, attempt 1) was red on two Windows errors no entry
+held: 485 errors recorded, 237 covered, 246 in 225 time-limit cases. All 23 shards reported, the Windows and macOS
+timing jobs passed and no prepared-copy removal failed; the one hook limit was `markdown-file-lint`'s `beforeAll` again.
+`runWithPath` held: `review-status-base-movement`'s test passed straight after a cut test, where it had failed.
+
+- **`errand.e2e`'s "closes a pushed partial Errand…"** was refused at `errand open`, as `teardown.e2e` was in the
+  second run: the two tests before it were cut and went on through the file's shared `tmpDir`, which by then named its
+  repository. Holding a cut test until the next one starts gives the same errors, and with `46ae76cbd7` the next test
+  passes. That commit has each test copy what its hook made into variables of its own, in `errand.e2e` and, fixed by
+  reading, in the four other files that reassign a shared folder in `beforeEach`: `errand-open-base-freshness.e2e`,
+  `delivery-plan.e2e`, `wu-reconcile.e2e` and `init`, none of which has failed this way. `delivery-field-runs` assigns
+  its folder once, in `beforeAll`, and needs none.
+- **`store-ref-processes`' "(default) retains four writers' 25 writes across 1 surfaces"** finished with one write
+  refused `lock-held`, class `recoverable`, "The lock remained held for 10000ms.", on the personal ref's lock. It did
+  the same in the first landing run; in the others it reached its writers' 60-second limit, as all eight of its
+  four-writer cases did on the desktop's Windows. `824baf76d4` lists it `per-file`, as § 6 sends the two
+  `store-ref-push-listing` lock refusals; the per-file queue diagnoses it and captures a product cause if it finds one.
+  Its three sibling cases can turn from a time limit to the same refusal.
+- **The Linux timing job**, which `main`'s `f1eebfb23e` added, missed all 18 command bounds by 10 to 25% and the
+  ten-file fan-out's by 3%; the Windows and macOS jobs passed with the same measurement helper. A2's criterion names
+  only those two, and bounds measured against runner speed are `test-cost-budgets`' inbound `090d802c`.
+
+**Landing on this run.** Each red landing run has turned up one or two new tests disturbed by a cut test before them,
+so another whole-suite run mostly measures which tests were cut that night. The Owner chose at 9:08 pm CT, with
+project-manager.ARC's conditions, to count this run with its two reds settled. That departs from spec § 1 twice: a red
+run is counted, and the list's new entry takes a named-file run rather than the whole-suite run § 1 gives a change to
+the list. What is lost is a green whole-suite run before the merge. `main`'s first whole-suite run after the merge gives
+it back: the scheduled nightly, or a `full-portability.yml` run started by hand on `main` if the merge falls after
+3:17 am CT. This unit's session reads that run. A red from a test disturbed by a cut one, or a per-file red, takes an
+entry and goes to the per-file queue; a failure one of this unit's shared fixes caused, or was meant to clear, comes
+back to this unit first. `main` was merged at `771c042c23` before that head's CI run and named-file run.
+
 ## Amendments
 
 ### A1
