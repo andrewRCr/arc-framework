@@ -67,8 +67,13 @@ results, such as stopping at the pass limit. The two review scenarios are new.
 
 A second model plays the person. It holds facts the request leaves out, gives one only when a question or a proposal
 touches it, corrects a proposal that contradicts one, and never hints that something is missing. The same person, facts
-and model serve every version. Fairness is checked two ways: a scan of each conversation for a fact given unasked, and a
-repeat of the scenario with a scripted person when the results look odd.
+and model serve every version.
+
+It can be wrong, so each conversation is checked before its trial counts. In the first two trials the simulated person
+corrected one version's proposal and approved the same contradiction in the other, which would have scored against a
+version for the simulation's mistake. A check reads each conversation for two faults, a fact given unasked and a
+contradiction let pass. Either one voids the trial, and it runs again. If voids are common, the simulated person moves
+to a stronger model.
 
 ## Baselines
 
@@ -83,7 +88,8 @@ Evaluation has to fit one person's subscription, so spending is always chosen:
 - **Nothing runs on its own.** Before a release, a command lists the scenarios whose ARC files changed since their last
   result, with the expected cost, and the person runs some, all or none. An automatic run would need an API key billed
   by the token.
-- **Every batch has a cap** on tokens, on time for each trial and on retries, and stops at a usage limit.
+- **Every batch has a cap** on tokens, on time for each trial and on retries, and stops at a usage limit. Coder Eval
+  retries a rate limit instead (`ErrorCategory.AGENT_RATE_LIMIT`), so the wrapper that starts a batch has to stop it.
 - **Trials start late and stop early:** each begins from a prepared repository at the point being tested, and ends when
   its question is answered.
 - **Scripts score first,** a model judges only what a script cannot, and a cheaper model plays the person and the judge.
