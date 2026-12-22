@@ -284,3 +284,23 @@
 - _Approach:_ wrap the lifecycle verbs' default store in the retry once the flip has landed.
 
 - _Captured during:_ `cutover-flip`'s create-spec planning pass: recoverable, so it does not ride the flip.
+
+### `[ ]` **Say how a later adversarial pass's account states the applied fixes, so its grounding stays independent**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `318413b9`
+
+- _Hold rationale:_ waits for `cutover-flip` to land: its diff edits `adversarial-review.md` (2026-11-16 drain).
+
+- _Observation:_ from pass two on, `adversarial-review`'s `prior-findings` input must carry the prior findings and the
+  applied fixes, but nothing says how to word the fixes. `source-grounding`'s runner rule labels a caller input that
+  carries author conclusions or self-verification claims `separation-failure`. In projection-worktrees' A7 amendment
+  review, pass 2's account described each fix as "Fixed: …", a closure claim, and the reviewer labeled its grounding
+  slice `separation-failure`; the fix-check accounts, which listed approved actions and changes by locus, ran
+  `independent`.
+
+- _Approach:_ in `adversarial-review` § `prior-findings` (and the pass-two shape of its prompt template), state the
+  applied fixes as what changed and where, with no claim that they resolve the finding or were verified.
+
+- _Captured during:_ projection-worktrees Task 3.1, A7 amendment review pass 2 disposition, 2026-11-13 (approved
+  capture).
