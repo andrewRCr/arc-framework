@@ -1796,3 +1796,16 @@
 - _Files:_ `draft-design.md` (§ Capture the draft); `create-spec.md` and `generate-tasks.md` for the same wording.
 
 - _Captured during:_ `review-orchestration-right-sizing` draft-design, 2026-12-08 (Owner-approved capture, 8:14 am CT).
+
+### `[ ]` **Rename the review-gate module for the architecture that remains**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `e7486ae8`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Concern:_ `src/scripts/review-gate/` now contains review architecture after the required-status gate was retired;
+  its name collides with ARC's technical use of “gate” and deepens with every new module.
+- _Approach:_ settle directory-only versus vocabulary-wide rename scope, then sequence the mechanical move after
+  `review-protocol-alignment` so in-flight branches do not all conflict on imports and paths.
