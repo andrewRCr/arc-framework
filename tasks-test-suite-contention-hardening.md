@@ -359,7 +359,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Goal:_ A plan names every case and suite-level hook to lift, each on the platform where it ended at a limit, packed
   into jobs that each fit the planned share of the 150-minute job.
 
-- _Note:_ The run needs at least one nightly on `main` carrying the shard record.
+- _Note:_ The run needs at least one nightly on `main` carrying the shard record, or, while none does, a completed run
+  started by hand on `main` after the known-failures change merges, read by its run ID (A2, § 7).
 
     - On a throwaway branch cut from this branch, a planner that imports 4.3's reader and never reaches `main`.
     - Selection follows § 7 "What it lifts" platform by platform: a case that never passed on the platform where it
