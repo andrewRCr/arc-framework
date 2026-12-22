@@ -1390,3 +1390,21 @@
 
 - _Captured during:_ `cutover-tracked-state-removal` task 5.1.c, parsing every review record under the changed
   routing schemas.
+
+### `[ ]` **Point `validate-links.sh`'s template-fallback comment at the current rename helper**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `61b1cc44`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ the comment above the `<file>.md` → `<file>.template.md` fallback in
+  `arc/system/.internal/scripts/validate-links.sh` (both copies) cites `src/lib/classification.ts` `toOutputPath()`.
+  `d9c4938b58` (2026-07-20) replaced it with `resolveTemplateOutputPath` in `src/lib/layout/template-output.ts`, so the
+  comment sends a reader to a function that no longer exists.
+
+- _Approach:_ name the current helper, or describe the convention without a source pointer; keep the two copies
+  byte-identical.
+
+- _Captured during:_ `adopter-install-authority` Task 3.4 (2026-12-03), sweeping inventory pointers.
