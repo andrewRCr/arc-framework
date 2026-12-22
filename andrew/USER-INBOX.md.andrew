@@ -728,34 +728,6 @@
 - _Captured during:_ `cutover-decompose-removal` task generation, the task-list review's third pass (Owner-approved,
   2026-12-07).
 
-### `[ ]` **Let a verb re-export the spec review copy from the stored spec**
-- _Hold:_ `true`
-- _Created:_ `2026-12-15`
-- _Id:_ `d4111194`
-- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
-  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
-
-- _Observation:_ the spec review copy (`.arc/specs/{name}/spec-{name}.md`) exists only as what an attestation wrote
-  and staged in the attesting checkout's index. A session that resumes integration from another checkout has no
-  staged copy and no verb to produce one, so its first push carries the earlier copy. A reconcile that edits the stored
-  spec after the attestation (publication's dependency reconcile writes records without touching the index) leaves the
-  staged copy behind the stored spec. Integration's entry commits only a staged modification of a copy HEAD already
-  tracks, so a first-time export (staged as an addition) also reaches the first push uncommitted. Nothing checks the
-  staged bytes against the stored spec, and a path-limited commit records the worktree's bytes rather than the
-  index's; verification's export commit and integration's retry arm share that check. Found by review of the
-  `prepare-review-copy` Errand (its pass 1, F1 and F2; its fix check, F6 and F10). Integration now commits the copy
-  only as the first step of its first push, where no pre-publication step can normally be owed; a unit that changes
-  code and re-roots after publication but before that push can still owe one, and committing then triggers
-  `attestation-ordering-conflict` (its second fix check, F7).
-
-- _Approach:_ give integration's entry a way to re-derive the copy from the stored spec at the current Candidate (an
-  idempotent export verb, or the entry check exporting before it commits), validate the staged copy against it, and
-  commit the validated bytes, additions included, so the commit integration Step 1 makes always carries the stored
-  spec's current text. Have it read the current Candidate's publication boundary first and refuse while a
-  pre-publication step is owed.
-
-- _Captured during:_ the `prepare-review-copy` Errand's review, 2026-12-07.
-
 ### `[ ]` **Publish the local head before integration reopens a closed PR**
 - _Hold:_ `true`
 - _Created:_ `2026-12-15`
