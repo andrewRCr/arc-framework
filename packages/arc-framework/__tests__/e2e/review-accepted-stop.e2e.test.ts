@@ -10,13 +10,17 @@ import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/p
 import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import {
-  hostedCheckout, identity, interruptedExit, repositoryId, requestResult, seedConcludedLocalRead, testTimeout, timestamp,
+  hostedCheckout, identity, interruptedExit, repositoryId, requestResult, seedConcludedLocalRead, timestamp,
 } from "../helpers/hosted-admission-e2e.js";
 import { continuation } from "../helpers/review-protocol.js";
 import { readResult } from "../helpers/review-closure-e2e.js";
 import { localReviewResult, type PreparedLocalReview } from "../helpers/in-process-review.js";
 
 type Fixture = Awaited<ReturnType<typeof hostedCheckout>>;
+
+// hosted Windows runs these up to six times slower than Linux, whose slowest case takes 25 s
+const caseTimeout = 180_000;
+const scenarioTimeout = 360_000;
 
 const standardReview = { obligation: "required", reasons: ["sensitive-change-set"], count: 1, retrigger: "full-final",
   rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest };
@@ -83,7 +87,7 @@ it.each(["singleton", "errand"] as const)("refuses a split code-fix withdrawal o
       mode: "owner-accepted", covers: "The remaining review.", reason: "Proceed with only one fix.",
     } });
   expect(JSON.parse(acceptance.stdout), acceptance.stdout + acceptance.stderr).toMatchObject(refused);
-}, testTimeout * 3);
+}, scenarioTimeout);
 
 it.each([
   ["singleton", "before"],
@@ -121,7 +125,7 @@ it.each([
   const stop = await accept(fixture, { fixes: [{ kind: "code", dispositionSetId: successor.dispositionSet.dispositionSetId,
     findingIds: successorFixes }], withdrawals: [] });
   expect(stop.decision.choice.offer.fixes).toMatchObject([{ dispositionSetId: successor.dispositionSet.dispositionSetId }]);
-}, testTimeout * 3);
+}, scenarioTimeout);
 
 it.each(["before", "with", "withdrawn by"] as const)("handles an approved Errand fix set %s the stop", async terms => {
   const fixture = await hostedCheckout();
@@ -173,7 +177,7 @@ it.each(["before", "with", "withdrawn by"] as const)("handles an approved Errand
       closure: { blockers: [], skippedCodeFixReads: [{ dispositionSetId, headSha: fixedHead, reason: "owner-accepted" }] } });
     expect(await fixture.dispatches()).toBe("request");
   }
-}, testTimeout * 3);
+}, scenarioTimeout);
 
 const resolve = (fixture: Fixture, headSha = fixture.headSha, errandAct?: "push" | "merge",
   attempts: unknown[] = []) => fixture.resolve({
@@ -192,7 +196,7 @@ it("orders the owner's stop against a read by the read's end", async () => {
   await seedConcludedLocalRead(fixture, { endedAt });
   const reply = await resolve(fixture);
   expect(JSON.parse(reply.stdout), reply.stdout + reply.stderr).toMatchObject({ state: "ready", nextAction: "local-prepare" });
-}, testTimeout);
+}, caseTimeout);
 
 it("keeps the stop after an edit and its revert leave the same landing tree", async () => {
   const fixture = await hostedCheckout(undefined, 5, "errand", "delegated-agent");
@@ -212,7 +216,7 @@ it("keeps the stop after an edit and its revert leave the same landing tree", as
     state: "local-review-current", localReadRequired: false,
     routedObligation: { acceptedStop: { kind: "holds", risk: { outcome: "accepted-risk", reason: stop.decision.choice.reason } } },
   });
-}, testTimeout);
+}, caseTimeout);
 
 it("names the ended stop and the same difference on retry", async () => {
   const fixture = await hostedCheckout(undefined, 5, "errand", "delegated-agent");
@@ -230,7 +234,7 @@ it("names the ended stop and the same difference on retry", async () => {
   });
   const retry = JSON.parse((await resolve(fixture, headSha, "push")).stdout);
   expect(retry.closure.acceptedStop).toEqual(result.closure.acceptedStop);
-}, testTimeout);
+}, caseTimeout);
 
 it("holds again when the accepted content returns, until a newer read replaces the stop", async () => {
   const fixture = await hostedCheckout(undefined, 5, "errand", "delegated-agent");
@@ -254,7 +258,7 @@ it("holds again when the accepted content returns, until a newer read replaces t
     comparison: { kind: "difference", startingHeadSha: changedHead, currentHeadSha: returnedHead },
   } });
   expect(result.closure.acceptedStop).toBeUndefined();
-}, testTimeout);
+}, caseTimeout);
 
 it("ends the stop at an unmoved head when base adopts and removes its change", async () => {
   const fixture = await hostedCheckout(undefined, 5, "errand", "delegated-agent");
@@ -267,7 +271,7 @@ it("ends the stop at an unmoved head when base adopts and removes its change", a
     routedObligation: { state: "review-required", acceptedStop: { kind: "ended", decisionKey: stop.reference.key },
       comparison: { kind: "difference", startingHeadSha: fixture.headSha, currentHeadSha: fixture.headSha } },
   });
-}, testTimeout);
+}, caseTimeout);
 
 it("prepares a complete pass with the difference when the ended stop has no earlier read", async () => {
   const fixture = await hostedCheckout(undefined, 5, "errand", "delegated-agent");
@@ -284,7 +288,7 @@ it("prepares a complete pass with the difference when the ended stop has no earl
       difference: { commits: [fixture.headSha, headSha], trees: refused.closure.comparison.trees, conflictedPaths: [] },
     } } },
   });
-}, testTimeout);
+}, caseTimeout);
 
 it("retries an unavailable stop comparison and recovers from the same recorded stop", async () => {
   const fixture = await hostedCheckout("crisscross", 5, "errand", "delegated-agent");
@@ -306,7 +310,7 @@ it("retries an unavailable stop comparison and recovers from the same recorded s
   expect(JSON.parse(retry.stdout), retry.stdout + retry.stderr).toMatchObject({
     state: "owner-accepted", payload: { terminus: { decisionKey: stop.reference.key } },
   });
-}, testTimeout);
+}, caseTimeout);
 
 it("retires a hosted request before its later finding can enter review", async () => {
   const fixture = await hostedCheckout();
@@ -333,7 +337,7 @@ it("retires a hosted request before its later finding can enter review", async (
     state: "owner-accepted", payload: { terminus: { decisionKey: stop.reference.key } },
     closure: { blockers: [], retired: [{ launchId: launch?.id, headSha: fixture.headSha }] },
   });
-}, testTimeout);
+}, caseTimeout);
 
 it.each([
   { moved: false, fails: false },
@@ -379,7 +383,7 @@ it.each([
     completedPasses: 0, attempts: [] });
   const blockers = JSON.parse(result.stdout).closure?.blockers;
   expect(blockers.some((blocker: { kind: string }) => blocker.kind === "additional-pass-owed")).toBe(fails);
-}, testTimeout);
+}, caseTimeout);
 
 it.each(["singleton", "errand"] as const)("reports the accepted risk on the %s before and after base advances", async vehicle => {
   const fixture = await hostedCheckout(undefined, 5, vehicle);
@@ -391,7 +395,7 @@ it.each(["singleton", "errand"] as const)("reports the accepted risk on the %s b
   const tip = await fixture.advanceBase();
   await fixture.reportHead(fixture.headSha, tip);
   expect(await status()).toMatchObject({ routedObligation: { state: "settled", acceptedStop: accepted } });
-}, testTimeout);
+}, caseTimeout);
 
 async function pendingLocalLook(fixture: Fixture) {
   const prepared = await fixture.prepareLocal({ launch: await fixture.launchInput() });
@@ -413,7 +417,7 @@ it("refuses a local result returning after the exact pending look was retired", 
   expect(await fixture.outcomes.list()).toMatchObject({ status: "complete", records: [{
     value: { outcome: "stale-target", attemptId: look.operation.operationId },
   }] });
-}, testTimeout);
+}, caseTimeout);
 
 it("reads the stop after resuming an ended look with the source list emptied", async () => {
   const fixture = await hostedCheckout(undefined, 5, "errand", "delegated-agent");
@@ -431,7 +435,7 @@ it("reads the stop after resuming an ended look with the source list emptied", a
     state: "owner-accepted", payload: { terminus: { decisionKey: stop.reference.key } },
     closure: { blockers: [], retired: [{ headSha: fixture.headSha }] },
   });
-}, testTimeout);
+}, caseTimeout);
 
 it("releases a singleton's hosted reservation after retiring its pending request", async () => {
   const fixture = await hostedCheckout(undefined, 5, "singleton");
@@ -445,7 +449,7 @@ it("releases a singleton's hosted reservation after retiring its pending request
   expect(JSON.parse(stopped.stdout), stopped.stdout + stopped.stderr).toMatchObject({
     routedObligation: { state: "settled", detail: expect.stringContaining("accepted") },
   });
-}, testTimeout);
+}, caseTimeout);
 
 it.each(["reservation", "ambiguous"] as const)("keeps a stopped hosted %s from reopening on exact replay", async stage => {
   const fixture = await hostedCheckout();
@@ -462,7 +466,7 @@ it.each(["reservation", "ambiguous"] as const)("keeps a stopped hosted %s from r
   expect(JSON.parse((await resolve(fixture)).stdout)).toMatchObject({
     state: "owner-accepted", closure: { blockers: [], retired: [{ launchId: saved.id, headSha: fixture.headSha }] },
   });
-}, testTimeout);
+}, caseTimeout);
 
 it("reports accepted risk after a hosted terminal failure at the same head", async () => {
   const fixture = await hostedCheckout();
@@ -474,4 +478,4 @@ it("reports accepted risk after a hosted terminal failure at the same head", asy
   expect(JSON.parse(status.stdout), status.stdout + status.stderr).toMatchObject({
     routedObligation: { state: "settled", acceptedStop: { kind: "holds", decisionKey: stop.reference.key } },
   });
-}, testTimeout);
+}, caseTimeout);
