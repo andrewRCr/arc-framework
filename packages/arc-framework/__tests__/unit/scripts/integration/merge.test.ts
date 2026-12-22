@@ -17,6 +17,7 @@ import { BaseMergeInputSchema } from "../../../../src/scripts/base/merge.js";
 import { IntegrationCheckpointCompositionRecordSchema, persistIntegrationCheckpointComposition,
   readIntegrationCheckpointComposition } from "../../../../src/scripts/integration/checkpoint-store.js";
 import { createIntegrationMergeDependencies } from "../../../../src/scripts/integration/merge-composition.js";
+import type { CheckpointMovementPlan } from "../../../../src/scripts/integration/checkpoint.js";
 import { createStoreLifecycleStorage } from "../../../../src/lib/store/lifecycle-storage.js";
 import { OwnerIdentitySchema, recordReferences } from "../../../../src/lib/store/index.js";
 import { writeMetaPriority } from "../../../../src/lib/store/kinds/meta/writers.js";
@@ -638,10 +639,12 @@ describe("integration merge", () => {
     },
   );
 
-  it.each([
+  it.each<{ plan: CheckpointMovementPlan; nextAction: string; explanation?: string }>([
     { plan: { state: "reconcile", nextAction: "reconcile-base", rule: "base-currentness-required" }, nextAction: "reconcile-base" },
-    { plan: { state: "blocked", reason: "unsafe-reconcile", detail: "Git unavailable." }, nextAction: "checkpoint" },
-  ] as const)("answers a host that requires the current base with $nextAction when the final plan is $plan.state", async ({ plan, nextAction }) => {
+    { plan: { state: "blocked", reason: "unsafe-reconcile", detail: "Git unavailable." }, nextAction: "checkpoint", explanation: "Git unavailable." },
+    { plan: { state: "blocked", reason: "conflict", paths: ["a.ts"] }, nextAction: "checkpoint",
+      explanation: "the pull request changed, the base or the merge could not be read, the two share no history, or they conflict." },
+  ])("answers a host that requires the current base with $nextAction when the final plan is $plan", async ({ plan, nextAction, explanation }) => {
     const { value, state } = dependencies();
     value.readFinalPlan = async (target, admissionOverride) => {
       const direct = directFinalPlan(target);
@@ -672,8 +675,9 @@ describe("integration merge", () => {
 
     const result = await mergeIntegration(request, value);
     expect(result).toMatchObject({ state: "invalidated", nextAction, reason: "base-currentness-required" });
-    if (plan.state === "reconcile") expect(result).not.toHaveProperty("payload.terminalExplanation");
-    else expect(result).toHaveProperty("payload.terminalExplanation", expect.stringContaining("could not safely merge it in"));
+    if (explanation === undefined) expect(result).not.toHaveProperty("payload.terminalExplanation");
+    else expect(result).toHaveProperty("payload.terminalExplanation",
+      `The host requires the current base, but ARC could not safely merge it in: ${explanation}`);
     expect(state).toEqual({ held: true, merged: false });
   });
 

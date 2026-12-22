@@ -478,6 +478,17 @@ function boundedDetail(value: unknown, fallback: string): string {
   return (detail || fallback).slice(0, 4_096);
 }
 
+/** say why a base the host requires was not merged in, giving the recorded reason when there is one */
+function unmergedBaseExplanation(final: IntegrationFinalPlan): string {
+  if (final.status === "unavailable") {
+    return "The host requires the current base, but ARC could not confirm the current base and head: "
+      + boundedDetail(final.detail, "The final merge state could not be read.");
+  }
+  const reason = final.plan.state === "blocked" ? final.plan.detail : undefined;
+  return "The host requires the current base, but ARC could not safely merge it in: " + boundedDetail(reason,
+    "the pull request changed, the base or the merge could not be read, the two share no history, or they conflict.");
+}
+
 const INVALIDATION_DETAILS: Record<IntegrationMergeInvalidationReason, string> = {
   "checkpoint-missing": "The persisted checkpoint composition is unavailable.",
   "settlement-invalidated": "The checkpointed settlement no longer applies to the exact approved target.",
@@ -1019,11 +1030,7 @@ export async function mergeIntegration(
           ...(reconcileAuthorized
             ? {}
             : {
-                terminalExplanation: final.status === "unavailable"
-                  ? "The host requires the current base, but ARC could not confirm the current base and head: "
-                    + boundedDetail(final.detail, "The final merge state could not be read.")
-                  : "The host requires the current base, but ARC could not safely merge it in: the pull request "
-                    + "changed, the base or the merge could not be read, the two share no history, or they conflict.",
+                terminalExplanation: unmergedBaseExplanation(final),
               }),
         },
         dependencies,
