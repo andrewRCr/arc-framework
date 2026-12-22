@@ -3,8 +3,8 @@
 - **Origin:** [internal] — split from `shared-inbox-model` on 2026-12-22, when that unit's design outgrew one plan. Its
   source captures are `1ff5b3d5`, `f8b3aee9` and `c8e97e8d`.
 - **Purpose:** Let one person run several sessions from one Errand queue, each taking the next Errand of its own list,
-  with every entry an Errand covers settled when it lands, every reason a queue is stuck shown, and every start
-  visible to the rest of the team at once.
+  with every entry an Errand covers settled when it lands, every reason a queue is stuck shown, and every start from
+  the shared pool visible to the rest of the team at once.
 
 ---
 
@@ -27,8 +27,8 @@
   one Errand stay in the inbox after it lands, still reading as open work, until someone removes them by hand.
 - **A stuck queue looks empty.** When no queued entry can start, `arc errand next` returns `empty` with "No
   execute-bound Errand is queued.", though its result already holds each blocked entry and the reason.
-- **Two clones can do the same work twice.** Each sees only its own store until they sync, and starting an Errand does
-  not sync. A teammate usually sees a start only after the next handoff.
+- **Two clones can do the same work twice.** Each sees only its own store until they sync, and starting an Errand
+  publishes nothing. A teammate usually sees a start only after the next handoff.
 
 ## Direction
 
@@ -52,20 +52,23 @@ Moved here from `shared-inbox-model`, so that one unit settles how two people av
 
 - **A start fetches first when online, and publishes right after.** It refuses an entry that someone else has already
   taken or moved. `spec-storage-contract.md` D11 asks for the fetch, and D12 lists lifecycle transitions among the
-  points where state is pushed. The path a start took before the store did both (`transactTransientIdentities`); the
-  one it takes now writes only locally (`transitionStoreErrand`). A fetch that finds nothing takes about a second.
-  Offline, or when the publish fails, the start stands and says that others cannot see it yet.
-- **Under partial protection a start also marks its entry.** ARC's default mode keeps no Errand record, so without a
-  mark there is nothing to publish. `Started by` holds who, when and the Errand's name. Listings and the view name the
-  person, and the queue's offer, triage and review pass over the entry.
+  points where state is pushed. Today a start under full protection fetches only after it has picked its entry
+  (`readBasis`), one under partial protection does not fetch, and neither publishes. A fetch that finds nothing takes
+  about a second. Offline, or when the publish fails, the start stands and says that others cannot see it yet.
+- **Under partial protection a start also marks its entry.** A mark on a personal entry reaches only its owner's other
+  clones, which is enough, since nobody else can start that entry. ARC's default mode keeps no Errand record, so
+  without a mark there is nothing to publish. `Started by` holds who, when and the Errand's name. Listings and the
+  view name the person, and the queue's offer, triage and review pass over the entry.
 - **The mark is written under the same check as any other change,** so a start and a move in one clone cannot both
   win. The start records the version its own mark produces (`entryVersion`), so the close still finds the entry.
-- **Closing removes the entry and abandoning clears the mark.** A close that keeps an edited entry clears it too.
+- **Closing removes the entry and abandoning clears the mark.** A close that keeps an edited entry clears it too. Each
+  clears only the mark its own Errand left, so a late close never clears the mark of someone who took the entry over.
 - **A mark lapses.** After its period the entry counts as not started, so a dead session or a late sync hides nothing
   for long. Before then someone else can start the entry by saying they are taking it over.
-- **What stays open between two clones:** two people who start one entry offline. Under partial protection their marks
-  clash at the next sync (`chooseEntries`), unless one Errand has closed by then, in which case the work may be done
-  twice and nothing says so.
+- **What stays open between two clones:** two people who start one entry while either is offline, or who both fetch
+  before either publishes, a window of seconds. Under full protection both Errands are open and the warning below
+  names them. Under partial protection their marks clash at the next sync (`chooseEntries`) while both are open; once
+  either has closed, the work may be done twice and nothing says so.
 
 Until this lands, a team in the default mode can start one entry twice without a sign of it. This reverses ADR-042
 item 6 where a close removes the version its start observed and an abandon leaves the entry alone, so it needs a new
