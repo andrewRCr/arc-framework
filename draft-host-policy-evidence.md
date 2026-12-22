@@ -6,13 +6,13 @@
 
 ## Planning Continuity
 
-- **Readiness:** maturing. The direction is set for every problem; one choice is open, and one waits on right-sizing.
+- **Readiness:** maturing. The direction is set for every problem; two choices are put for approval, and one waits on right-sizing.
 - **Resolved:** the unit stays whole and builds after `review-orchestration-right-sizing` lands in the merge commands. A
   merge approval carries through clean base merges by default, on hosts that require a current base too, for at most
-  three rounds. One host read serves each observation. The reconcile gate on base history goes.
-- **Open:** whether an unexplained `BLOCKED` stops before the ask. The way out for a pull request whose checks will
-  never run waits on right-sizing's answer.
-- **Next:** settle the open choice, then the inbound dispositions, the ADR and the readiness check.
+  three rounds. One host read serves each observation.
+- **Open:** whether an unexplained `BLOCKED` stops before the ask, and whether the reconcile gate on base history goes.
+  The way out for a pull request whose checks will never run waits on right-sizing's answer.
+- **Next:** settle the two open choices, then the inbound dispositions, the ADR and the readiness check.
 - **Evidence:** `notes-host-policy-evidence.md` holds the probes and the source readings behind this draft.
 
 ## Problem / Motivation
@@ -111,9 +111,11 @@ name and leaves the final word to the native merge state.
 pushed base commit counts as unexplained unless it belongs to an archived design unit, so on a project that lands that
 way an overlapping base move, or a host that requires a current base, ends in `unsafe-reconcile`.
 
-That evidence only feeds the drift report's list of what landed (`composeBaseDriftRegister`). What makes a reconcile
-safe is checked elsewhere: exact coordinates, a clean redo of the merge, and a merge pinned to the expected base and
-head. So the gate goes, and the report says where its list is incomplete.
+That evidence only feeds the drift report's list of what landed (`composeBaseDriftRegister`). The gate dates from before
+ARC tested the merge itself: `observeGitMergeFeasibility` now does that, beside exact coordinates and a merge pinned to
+the expected base and head. **Proposed:** the gate goes, `strategy-integration.md` stops naming incomplete evidence as a
+stop, and the report says where its list is incomplete. This removes a stop an earlier spec chose, so it is put for
+approval.
 
 ### Approval carry across a clean base merge
 
