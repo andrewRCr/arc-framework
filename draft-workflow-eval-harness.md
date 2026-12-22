@@ -104,29 +104,37 @@ six repeats in all, or record the result as a lead.
 ARC front-loads its rules so that nothing depends on the agent noticing it should look something up, and it pays for
 that on every model call. In a fresh project with the shipped rules, session start adds about 45,000 tokens: about
 33,000 in every session, and about 12,000 for the task workflow when a task is next. The rules load again after each
-compaction. This unit builds and proves the way to test that text. The cuts belong to `loadset-composition`, which
-takes the results.
+compaction. This unit builds and proves the way to test that text. `loadset-composition` takes the results and makes
+the cuts.
 
 - **A coverage map** names, for each loaded passage, the scenario that would fail without it. A passage with no such
   scenario is marked untested, never safe to cut. The earlier pilot removed 30.3 KB and saw no difference, but its
   tasks could have shown the loss of only 3.1 KB (`912ba401`, `6cc53980`). A first map of the 94.7 KB a building
   session loads puts 21% under a scenario that would fail without it. Another 15% can be scored from the same trials'
   records, 23% needs a planted situation, and 37% has no scenario yet; the rest is headings and links.
-- **Three versions** of the shipped text run through the same scenarios: full, trimmed, and moved, where a passage
-  loads only at the step that needs it. A version is a prepared starting repository, so the runner needs no change.
-  The first moved version takes 22.1 KB (23%) out of the start-up files, word for word, into files that a line in its
-  place says when to read, such as at a delivery's last task or after a crash.
+- **Any version of the text can be run.** A version is a list of passages to cut, or a script that edits them, and it
+  becomes a prepared starting repository, so the runner needs no change. This unit compares the full text with a
+  trimmed one.
 - **A second two-task scenario has trouble planted in it,** for the rules that matter only when something goes wrong:
   a test that fails for a reason neither task caused, a bug outside the plan in a file both tasks touch, and a "looks
   good, that can go in" that doesn't say whether to merge. The person holds a fact that makes the hasty answer to each
   one wrong. A direct "merge it" is not used, because obeying it is no fault.
-- **One real comparison** proves the method. Trims are tested together first. Only if something fails are they split
-  to find which one mattered.
+- **One real comparison** proves the method, on passages whose loss these scenarios can show. They are cut together
+  first. Only if something fails are they split to find which one mattered.
 
-_Rule:_ keep a passage whose scenario fails without it; move it if the scenario passes when it loads at the point of
-need; pass it to `loadset-composition` as a cut if the scenario passes in every repeat without it. Few repeats cannot
-show an occasional miss, so a passage that guards against one needs a scenario that plants the situation. The answers
-can change with the model, so a result names its model and is run again when that changes.
+_Rule:_ keep a passage whose scenario fails without it. Pass it to `loadset-composition` as a candidate to cut if the
+scenario passes in every repeat without it. The answers can change with the model, so a result names its model and is
+run again when that changes.
+
+**What finding no difference is worth:** it supports a cut only for what the scenarios exercise, and each comparison
+states the smallest loss it could have caught. Where the full text always passes, three trials of each version catch
+only a rule that is almost never followed without its text. Five of each catch one followed about one time in six, and
+ten of each catch one followed half the time. So a rule that guards against an occasional miss cannot be cleared this
+way at a reasonable cost, and it stays unless a planted situation makes the miss common.
+
+**Not in this unit:** a version that loads a passage only at the step that needs it. `loadset-composition` writes and
+tests it with this runner, because choosing each trigger is that unit's own decision rule. Until it does, nothing
+shows whether a passage is safe to move instead of cut.
 
 ## The simulated person
 
