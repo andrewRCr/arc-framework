@@ -3,59 +3,6 @@
 Evidence behind `draft-host-policy-evidence.md`. Source readings are at `main` `a072d7b51f` and at
 `review-orchestration-right-sizing`'s branch `34976d2f24`.
 
-## Redoing a base merge to prove it was clean
-
-**Question:** can ARC tell a base merge Git made alone from one a person changed, using only Git objects?
-
-**Method:** every merge commit from 2026-10-01 (midnight Central) to `a072d7b51f` that is off `main`'s first-parent line
-and whose second parent is on it, redone with `git -c merge.directoryRenames=false --attr-source=<first parent>
-merge-tree --write-tree <first parent> <second parent>` and compared with the commit's own tree. That setting is the one
-`createBaseMergePort` merges with. Git 2.55.0.
-
-| Result                | Count |
-| --------------------- | ----- |
-| clean, identical tree | 169   |
-| clean, different tree | 4     |
-| conflict              | 106   |
-
-The four that differ all carry an added edit:
-
-| Commit       | What was edited in the merge                            |
-| ------------ | ------------------------------------------------------- |
-| `d94fab23ff` | a test new on `main` used an option the branch removes  |
-| `c787a4f150` | a test fixture updated to the branch's schema           |
-| `1e7b8096d5` | a fixture from `main` lacked fields the branch requires |
-| `0d16dbd592` | wording in a notes file                                 |
-
-The first three are breaks that merged with no conflict. Two are unit tests, which `test:unit` runs at the push gate and
-so in `arc check new-head`. The third, in `d94fab23ff`, is an integration test, and `test:integration` runs in hosted CI
-only. This is read from `arc-checks.yml`; the checks were not replayed on those commits.
-
-These counts show how often each case occurs, not how accurate the proof is: 110 of 279 base merges would ask again.
-
-**Attributes:** without `--attr-source`, Git reads attributes from the current checkout. In a throwaway repository the
-base brought in `merge=union` for a file that conflicted. After a hand resolution the plain redo was clean with the
-identical tree, and the redo with the first parent's attributes reported the conflict. The option changed none of the
-counts above. A rule in `.git/info/attributes` still made that redo clean, and running it from a separate Git directory
-over the same objects reported the conflict again.
-
-**The second parent:** a commit from inside a merged branch is an ancestor of the base and passes an ancestor test,
-though it was never the base. In a throwaway repository such a merge gave a head with a setting switched off that `main`
-had switched back on. The landed tree was still right.
-
-**At landing:** of 172 landings since 2026-12-01, 13 landed a head that was itself a base merge: 11 clean and identical,
-2 conflicts. The 11 end in 13 clean merges, since #1571 has three in a row. This is neither a ceiling nor an estimate of
-the approvals saved: one landing can hold several, and a merge made before the first ask saves none.
-
-**Cost of a carried round:** a passing hosted run on a pull request took 18 to 27 minutes across the last 12.
-
-**What an approval binds today,** at right-sizing's branch: `createHandle` stores the head, the target, the lifecycle
-version, the settlement plan and the merge method with its policy fingerprint. `ErrandMergeRequestSchema` holds the
-claim identity, the target, the lane and the method. Neither records how far the approval reaches.
-
-**Limits:** `readMergeTreeComposition` passes neither `merge.directoryRenames=false` nor `--attr-source`, so the proof
-has to. A custom merge driver that differs between machines can change the redone tree.
-
 ## What GitHub reports about a branch
 
 From GitHub's published REST description and GraphQL introspection.
@@ -124,18 +71,6 @@ On right-sizing's branch, `createGhRequiredChecksPort` with a published head set
 nothing required and no Actions run of the pull request's own, `observeRequiredChecks` returns `pending`,
 `checkpointIntegration` refuses anything but `green`, and both merge commands return `awaiting-checks`. A retry reads
 the same. Traced in source, not run. That unit takes the case (its amendment A9, Task 2.R).
-
-## Carrying the original request does not work
-
-- `mergeIntegration` runs the saved settlement before it reads the live head, and `resolveResponsePosition` refuses a
-  saved response whose target is no longer current. A design unit with approved review responses would stop there.
-  Traced at right-sizing's `062a07db5e`, not run.
-- `readMerged` accepts only the exact head in the request, so a carried head that landed would not be recognized under
-  the original handle.
-- `arc check new-head` runs the push checks (`checkRequestDeadline`). The checkpoint runs the merge gate, which includes
-  them (`observeHeadMergeGate`).
-- A new checkpoint composes its settlement for the head it reads (`composeSingletonSettlement`), and the merge command
-  then works from that handle.
 
 ## Which rows count toward a required check
 
