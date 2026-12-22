@@ -4585,6 +4585,23 @@
   the same pass. Planning text only.
 - _Captured during:_ the inbox drain that abandoned both units.
 
+### `[ ]` **Read JSON from anchored end-to-end runs without merged stderr**
+
+- _Created:_ `2026-12-21`
+- _Id:_ `31cc051b`
+
+- _Observation:_ `runArcAnchored` returns stderr merged into its output: a pseudo-terminal on Linux and macOS, an
+  explicit merge on Windows. Every test that parses that output as JSON breaks when the CLI writes any notice to
+  stderr, such as the projection timing notice (`projection: … fan-out median … exceeds …`), which fires once a
+  checkout's nine-sample median passes its platform bound. Hosted Windows, at about six times Linux's time, reaches
+  it routinely in a test that makes many calls in one repository. Seen on desktop WSL on 2026-12-21 in
+  `errand-review-closure.e2e.test.ts`, and reproduced every time by setting Linux's bounds to zero.
+- _Approach:_ give the anchored helpers a JSON reader that drops `projection:` notice lines (or keeps stderr apart
+  where the platform allows), and move the anchored `--json` callers (`errand.e2e`, `errand-partial-push-recovery`,
+  `errand-check-live-branches`, the store Errand fixture and others) onto it. One test in
+  `review-orchestration-right-sizing` already filters these lines locally.
+- _Captured during:_ `review-orchestration-right-sizing`, Task 5.4.a's full end-to-end run.
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
