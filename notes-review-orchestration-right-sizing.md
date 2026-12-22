@@ -2558,6 +2558,22 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
 - **Task 5.3 is built in four parts.** Promoting an Errand whose pull request is open or awaiting its merge (5.3.c's
   pull-request bullets) shares no file with Task 5.1 and builds beside it. The rest follow 5.1 in turn: 5.3.b, 5.3.a, then
   5.3.c's review side: whose looks count after a promotion, growth after a fix is recorded, and fixes not yet made.
+- **Task 5.5 as built (2026-12-22).** The mark is a `local-dispatch-cancelled` choice keyed by content and bound to
+  the exact launch (operation, repository and request, so the logical pass and retry generation), written under the
+  local review lock before the outcome, which keeps its shape. The cancel's result now separates the outcome
+  (`recorded`, `already-ended`) from the source release (`released`, `retained`, `retry-cancel` with a remedy), and a
+  replay of an ended cancel returns `cancelled / rerun-review` where it returned `terminal-operation`; three existing
+  tests asserted the old replay. A marked pending look routes resume, reduce, prepare, status and hosted admission back
+  to the cancel, and the sweep keeps an expired source while its mark awaits the outcome. Hosted admission now refuses a
+  fresh hosted launch beside an unmarked failed local look at its head and names the local retry, so an attested
+  failure blocks another source on both vehicles. A renewed approval after both cancels is asked for explicitly
+  (`conditionalNextPassAuthorization.renewCancelled: true` with `settledFixTarget`): the decision key comes from content,
+  so a resent approval without it replays the spent key. The build's two refusals named only "a fresh approval"; they
+  now name the request members. `main`'s build at `9d965e4ea4`, run over the combined tree: its project status, a
+  neighbor's attest and its local prepare, whose sweep releases a cancelled pin beside a pending look, all succeed; its
+  decoders refuse a hosted outcome carrying `completion` and a criteria pass record carrying its launch and design
+  parts, which only this unit's own review commands read, the window D1.16 states (A4); its named status of this unit
+  stops on the version-three boundary and names updating the CLI.
 - **Task 5.4.b as built (2026-12-22).** The counter shown is complete passes a launch names, against the ceiling;
   fix reads sit under their pass uncounted, a refused hosted completion that charged a pass shows its ordinal without
   counting as an adequate look, and older unlaunched looks on a singleton or an Errand supply neither a look nor a count.
