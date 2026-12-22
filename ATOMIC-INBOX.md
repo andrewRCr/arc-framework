@@ -680,3 +680,21 @@
 
 - _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
   the held pool (Owner, 2026-12-02).
+
+### `[ ]` **Share one source capture across the routed checks of one gate request**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `1e5b406d`
+
+- _Observation:_ A gate that routes several checks captures the same source once for each. Over 2,000 arc-offload
+  records (11-19, 6:45 pm to 11-21, 6:46 am), the two type checks and `test:arc-contracts` captured an identical
+  manifest within five seconds in 227 bursts: 564 duplicate captures, each freezing the source and packing and
+  indexing Git objects. arc-offload's pool-lever survey (2026-11-21) estimates 4 to 8 s of caller work saved per
+  three-check gate; the wall-clock saving depends on overlap and needs measuring.
+
+- _Approach:_ After the bounded copy above, capture once per gate request and hand the one capture to each routed
+  check, each keeping its own check identity and record. Measure the wall-clock saving first. Placed after the
+  flip's window (PM, 2026-11-21).
+
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
