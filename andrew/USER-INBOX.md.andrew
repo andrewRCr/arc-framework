@@ -728,30 +728,6 @@
 - _Captured during:_ `cutover-decompose-removal` task generation, the task-list review's third pass (Owner-approved,
   2026-12-07).
 
-### `[ ]` **Publish the local head before integration reopens a closed PR**
-- _Hold:_ `true`
-- _Created:_ `2026-12-15`
-- _Id:_ `476261ea`
-- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
-  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
-
-- _Observation:_ after `arc reopen` closes a work unit's PR (its default), the next integration entry resolves the
-  change request with `arc review change-request resolve`, which maps a `CLOSED` request to `closed-unmerged` with no
-  comparison of its head against the local head (`src/scripts/review-gate/change-request.ts`). Integration Step 1's
-  resume table then reopens the PR straight into review, so commits made after the reopen (task fixes, a refreshed
-  review copy) are not pushed first and review resumes against the PR's earlier head. A reopen with `--keep-pr`
-  instead stops as `ambiguous` with a push remedy. A spec review copy refreshed at an unchanged head is never committed
-  on either route: a retained PR at the local head resolves as `open`, integration commits the copy only before its
-  first push, so review sees the earlier copy, and the still-staged refresh later makes Step 7's `git rm` refuse
-  (reproduced). Found by the fix checks of the `prepare-review-copy` Errand's review (F9 in the first, F8 in the
-  second).
-
-- _Approach:_ compare the closed request's head with the local head, and give Step 1 a publish-and-confirm route before
-  reopening or reusing a request when they differ or a review-copy refresh is staged, keeping the reopen idempotent on
-  retry.
-
-- _Captured during:_ the `prepare-review-copy` Errand's review, 2026-12-07.
-
 ### `[ ]` **Give a corrupt migration copy report or journal a recovery route**
 - _Hold:_ `true`
 - _Created:_ `2026-12-15`
