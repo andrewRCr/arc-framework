@@ -19,8 +19,9 @@ without the agent judging what it may do or the Owner being surprised.
   below read as groomed in October until each open item is folded.
 - **Depth:** `high`, `Novel` — the model is invented, not composed; the prior-art search served as the research
   sub-phase.
-- **Boundary fit:** decided as a cut-map, authored at this draft's readiness. The whole model is settled here and in
-  one ADR first. The unit then splits into four parts in one cohort: the grant record, its verbs and the Errand level
+- **Boundary fit:** decided as a cut-map, authored at this draft's readiness. The whole model is settled here first,
+  with the disposition of the one ADR that records it; the ADR itself is written with the first part's build. The unit
+  then splits into four parts in one cohort: the grant record, its verbs and the Errand level
   (this unit, built first, taking in `errand-autonomous-advance` and `interlock-release-refinement`'s grant record and
   verbs); `task` through `implementation` for design units; `merge-ready` and above for design units; and relays, with
   `execution-delegation-doctrine`. Basis: a spec for the whole model forecasts past the project's size marks (the
@@ -43,13 +44,14 @@ without the agent judging what it may do or the Owner being surprised.
       carries the earlier. From `host-policy-evidence` the successor takes a merge approval's carry across a clean base
       merge, so § The grant's "review evidence and merge stay exact-head" gives way to deferring to the rules that own
       those bindings.
-    - **Errand tiers.** `routine` and `judgment` add no lever. The tier is a field of the grant, set only by the
+    - **Errand tiers.** `routine` and `judgment` add no lever. The tier is carried by the grant and set only by the
       person's word: at the approval of a queue as a list of named entries, which covers exactly those entries, or when
       an Errand opens. A `judgment` Errand has a plan to approve before it is built, and that approval is its grant; a
       `routine` one runs under its queue's grant. Both then run to the merge ask, and only a `routine` one could ever
       pass it. An Errand with no tier reads as `judgment`, and the running session may tighten a tier, never loosen
       it. No record holds a tier today: the two words are example list names in `errand-queue-lists`' draft, and a list
-      name any session can edit carries no authority.
+      name any session can edit carries no authority. This direction rests on open items below: approval at open, what
+      a grant binds to before an Errand opens, and how a queue's approval carries the raise confirmation.
 - **Open:**
     - Whether a grant covers a finding left unfixed (`796c4af3`, `232b0d07`, `dab8a580`). In the same sample, 12 of 19
       review rounds rejected or deferred a finding, 18 rejections to 1 deferral, and 5 of the 12 followed the session
@@ -60,6 +62,14 @@ without the agent judging what it may do or the Owner being surprised.
       the CLI checks for an approval before an Errand's commit: `checkInterlock` authorizes from the configured
       interlock alone.
     - Whether a grant may release the merge for a named class of Errands (`0af0ef83`).
+    - What a grant binds to before `arc errand open`. § The grant binds an Errand's grant to its exact claim, and a
+      queue's approval comes before any claim exists. The entry ID that `--from-inbox` carries is the candidate, to be
+      checked against an abandoned and a reopened Errand.
+    - Whether a queue's approval carries the raise confirmation once for its list. § The grant completes a raise to
+      `merge-ready` only on an explicit answer to the CLI's confirmation text, and a queue's approval is one answer for
+      many raises.
+    - Whether the tier is a stored field at all, or is already said by how the grant was given and whether it names a
+      merge release.
     - Review spend under a grant. `review.standard_max_passes` is one project-wide ceiling, and fix reads run outside
       it, bounded only by the recurrence stop. Proposed: the grant's spend envelope carries a tier's lower pass ceiling
       and its limit on fix reads, built with the grant and only ever tightening the project's ceiling;
