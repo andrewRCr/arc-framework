@@ -1249,3 +1249,23 @@
   edit in both copies and pin it in `routing-workflow-contract.test.ts`.
 
 - _Captured during:_ the `planning-inbound-checks` Errand's standard-review fix check (deferred finding).
+
+### `[ ]` **Keep a finalize pass started from integration cleanup from starting a second pass**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `5086141d`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ `integrate-work-unit.md` Step 11 ends by running the same-session finalize pass. For a merged
+  work-unit candidate, that pass follows the merged-PR tail and continues to teardown, which is Step 11 again, so its
+  finalize call starts a nested pass. The nested pass can finalize a candidate the outer pass has not reached yet; once
+  that candidate's branch is reaped, the outer pass's `git rev-parse` cannot resolve its head and reports
+  `failed / blocked` for a candidate that is already finalized. CodeRabbit raised it on #1433; the behavior predates
+  that change.
+
+- _Approach:_ say that a finalize pass started inside another does not start a second one, or have the outer pass
+  treat an already finalized candidate as complete.
+
+- _Captured during:_ `cutover-documentation`'s integration (Owner, 12:16 pm CT 2026-12-03).
