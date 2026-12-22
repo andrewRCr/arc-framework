@@ -245,6 +245,9 @@ not the drain. Report what routed where, which messages went to which sessions, 
 Errands are queued or in flight. Surface the project inbox's aging as an advisory while it holds entries — reminder
 nudges for personal captures and in-flight-errand staleness belong to session-init orientation, not the drain.
 
+Then read `arc user reconcile-references --json` and list each `plan.scratch.advisories` row whose `reason` is `ended`,
+as information. These are ended design units' scratch folders, which session start leaves out.
+
 ---
 
 [run-errand]: run-errand.md

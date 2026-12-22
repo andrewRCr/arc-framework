@@ -37,6 +37,11 @@ export async function planScratchReconcile(input: ScratchReconcileInput): Promis
   return plan;
 }
 
+/** leave out ended work's folders, which session entry has nothing to ask about and the reconcile command lists */
+export function withoutEndedScratch(plan: ScratchReconcilePlan): ScratchReconcilePlan {
+  return { ...plan, advisories: plan.advisories.filter(advisory => advisory.reason !== "ended") };
+}
+
 /** Re-plan immediately before moving; a destination that holds content refuses, and an empty one is replaced. */
 export async function applyScratchReconcile(input: ScratchReconcileInput): Promise<ScratchReconcilePlan> {
   const plan = await planScratchReconcile(input);
@@ -130,7 +135,7 @@ async function directoryExists(path: string): Promise<boolean> {
 
 function endedAdvisory(path: string, name: string): ScratchReconcilePlan["advisories"][number] {
   return { path, reason: "ended",
-    text: `Design unit '${name}' has ended. Remove scratch folder ${path} once nothing in it is wanted.` };
+    text: `Design unit '${name}' has ended. Its scratch folder is kept at ${path}.` };
 }
 async function hasTerminalLineage(store: Store, origin: string): Promise<boolean> {
   const lookup = await store.lookup({ kind: "lineage", origin });

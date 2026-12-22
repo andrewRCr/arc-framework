@@ -15,7 +15,7 @@ import { acquireStoreErrands } from "../../lib/errand/store-discovery.js";
 import { findMaterializableWorkUnits, type MaterializableWorkUnitDiscoveryResult } from "../../lib/session-init/materializable-work-units.js";
 import { createStoreUserReferencePrepareContext } from "../../lib/user-reference-reconcile-store.js";
 import { projectUserReferenceSessionResult } from "../../lib/user-reference-reconcile.js";
-import { planScratchReconcile } from "../../lib/user-reference-scratch.js";
+import { planScratchReconcile, withoutEndedScratch } from "../../lib/user-reference-scratch.js";
 import { runInboxState } from "../../lib/session-init/inbox-state.js";
 import { listInbox } from "../../lib/inbox/listing.js";
 import { listErrandQueue } from "../../lib/inbox/queue.js";
@@ -56,7 +56,7 @@ export function createStoreSessionProbes(context: StoreSessionContext) {
         reason: "state-unavailable", condition: prepared.refusal.condition, remedy: prepared.refusal.remedy, remoteEvidence: "not-applicable" },
         { userInbox: { path: "", content: "" } });
       return projectUserReferenceSessionResult(prepared.result.authority, { ...prepared.result.surfaces,
-        scratch: await planScratchReconcile({ cwd: context.cwd, identity: context.identity, store: context.store }) }, context.cwd);
+        scratch: withoutEndedScratch(await planScratchReconcile({ cwd: context.cwd, identity: context.identity, store: context.store })) }, context.cwd);
     },
     errandState: async (input: Omit<RunErrandStateOptions, "entries" | "records" | "recordsComplete">) => {
       const snapshot = input.includeDiscovery ? await getOracle() : null;
