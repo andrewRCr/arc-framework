@@ -16,13 +16,12 @@
   member boundaries, records, or cadence.
 
 ### `[ ]` **Satisfy a restart requirement by enumerating the move's states from source**
-- _Shapes:_ `its direction to treat a stated inventory as an exhaustive checklist whose identity matters, not a count to`
+
+- _Shapes:_ `its direction to treat a stated inventory as an exhaustive checklist whose identity matters, not a count to reach.`
 - _Created:_ `2026-10-24`
 - _Id:_ `bf59d1a0`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-24).
-
-  reach.
 
 - _Observation:_ `storage-ref-backend`'s "each move interrupted after each step" was built as one matrix per move, in
   one direction and setup, and read as satisfied. Deriving the recovery states from source found whole configurations
@@ -153,14 +152,12 @@
   that must admit. The audit found the gaps an eighth complete pass would have been left to find one at a time.
 
 ### `[ ]` **State the concurrency contract of every prepared multi-record write**
-- _Shapes:_ `§ Direction — the spec-authoring half, paired with "State what each step of a multi-step operation must`
+
+- _Shapes:_ `` § Direction — the spec-authoring half, paired with "State what each step of a multi-step operation must preserve, and test it by perturbing between steps". Partly overtaken: `cohort-identity-verbs` (#1309) and `projection-write-back` (#1305) state their fences. ``
 - _Created:_ `2026-11-10`
 - _Id:_ `8d535f42`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-10).
-
-  preserve, and test it by perturbing between steps". Partly overtaken: `cohort-identity-verbs` (#1309) and
-  `projection-write-back` (#1305) state their fences.
 
 - _Observation:_ `integration.CIV`'s process report (2026-11-07, sent at the Owner's request): after verification at
   `86b29cc076`, seven complete standard passes plus fix checks, twelve disposition rounds, nearly every round finding
