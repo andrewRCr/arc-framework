@@ -4519,6 +4519,16 @@
 - _Files:_ `packages/arc-framework/src/lib/store/ref/write-anchors.ts`, `packages/arc-framework/src/lib/store/ref/write-build.ts`
 - _Captured during:_ `workflow-eval-harness`, from a trial review of a past store change
 
+### `[ ]` **Set long paths before cleaning a local review checkout on Windows**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `ed4fa6e9`
+
+- _Observation:_ `releaseWithinLock` in the local review host's `source-sweep.ts` runs `git reset --hard` and `git clean -ffdx` before its `git worktree remove`, and on Windows `createExecaGitExec` sets `core.longpaths` only for `worktree add`, `remove` and `move`. A review checkout made before that setting existed, with paths past 260 characters, could fail in the first two commands and never reach the one that sets it. The reach is narrow: any `worktree add` since then has already set the key for the whole repository. Read from source on `main` at `01452e2c63`; not reproduced.
+- _Approach:_ dismiss it if no such old checkout can remain; otherwise call `ensureRepositoryLongPaths` before the reset.
+- _Files:_ `packages/arc-framework/src/scripts/review-gate/hosts/local/source-sweep.ts`, `packages/arc-framework/src/lib/git/long-paths.ts`
+- _Captured during:_ `workflow-eval-harness`, from a trial review of a past Git change
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
