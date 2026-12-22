@@ -3,13 +3,12 @@
 ## Inbound
 
 ### `[ ]` **Run hosted CI once when review rounds converge, with targeted local integration tests between rounds**
-- _Shapes:_ `§ Interim rule, which this unit canonizes or replaces; the durable selection half is in`
+
+- _Shapes:_ `` § Interim rule, which this unit canonizes or replaces; the durable selection half is in `test-suite-contention-hardening`'s buffer. ``
 - _Created:_ `2026-11-10`
 - _Id:_ `a233ba4f`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-10).
-
-  `test-suite-contention-hardening`'s buffer.
 
 - _Observation:_ `cohort-identity-verbs` dispatched a full hosted CI run per review round: 16 on
   `feat/cohort-identity-verbs` from 2026-11-05 to 11-07, the last twelve at a round's "record verified" commit. No
