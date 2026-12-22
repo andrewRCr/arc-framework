@@ -279,13 +279,12 @@
   separate capture.
 
 ### `[ ]` **Refuse malformed reserved inbox fields at write time, and keep one from failing another entry's settlement**
-- _Shapes:_ `` the entry "Pair OSD's `arc inbox add` managed-write with the shipped inbox-remove half": the ``
+
+- _Shapes:_ `` the entry "Pair OSD's `arc inbox add` managed-write with the shipped inbox-remove half": the managed-write verb and its pairing with the inbox-remove half. ``
 - _Created:_ `2026-10-28`
 - _Id:_ `7f4944fb`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-28).
-
-  managed-write verb and its pairing with the inbox-remove half.
 
 - _Observation:_ A session wrote `- _Disposition:_ Keep held until cutover. …` as prose on the live entry "Expose the
   supported recovery after Candidate response staging fails". On a live entry that key is the parsed execution mark
