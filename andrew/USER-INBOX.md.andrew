@@ -398,24 +398,6 @@
 - _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
   the held pool (Owner, 2026-12-02).
 
-### `[ ]` **Publish state when the code worktree's inspection fetch fails**
-
-- _Observation:_ on the store, a failed or timed-out fetch of the code branch ends `arc sync` before either state leg
-  (`handlers/sync-worktree-inspection.ts`): exit 1 with a retry remedy, the audit entry records both legs as skipped,
-  and the JSON result carries no state leg. With a state remote separate from the code remote, state could still
-  have published.
-
-- _Scope:_ after the window (Owner, 9:36 am CT 2026-11-26: capture, no change before the window).
-
-- _Captured during:_ `cutover-flip`'s preliminary verification walk (criterion on sync's state-first legs); placed by
-  `project-manager.ARC`.
-
-- _Hold:_ `true`
-- _Created:_ `2026-12-02`
-- _Id:_ `4c846bf6`
-- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
-  the held pool (Owner, 2026-12-02).
-
 ### `[ ]` **Keep the orphan sweep from offering a teardown by UID when the slug lookup refuses terminally**
 
 - _Observation:_ `teardownOperand` (`lib/work-unit/store-retirement-evidence.ts`) turns any refused slug lookup into the
