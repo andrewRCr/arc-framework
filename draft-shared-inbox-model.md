@@ -385,10 +385,12 @@ Errand's name.
 that all run this build. Outside that:
 
 - **Two clones act on one entry before either syncs.** Both succeed, and no work is lost. It takes two people, or one
-  person in two clones, and the same entry. Where both moved it or started it under full protection, the entry has two
-  homes. `errand-queue-lists` will warn of any such entry; until then a person finds the second copy only by coming
-  across it. Where both started it under partial protection, the two marks clash at the sync (`chooseEntries`), so both
-  people learn of it then, and neither can close until the clash is settled (`entryConflictRefusal`).
+  person in two clones, and the same entry. Two marks clash at the sync (`chooseEntries`), so both people learn of it
+  then, and neither can close until the clash is settled (`entryConflictRefusal`). A mark that meets a removal keeps
+  the entry, because an edit beats a removal. If the removal was a move or a start under full protection, the entry
+  has two homes; if it was another Errand's close, the work may be done twice and nothing says so. Any other pair also
+  leaves two homes. `errand-queue-lists` will warn of an entry with two homes; until then a person finds the second
+  copy only by coming across it.
 - **A checkout on an older build** sends no observation with its write (`routeEntry`), so its stale move is merged in,
   as today. It also neither writes nor heeds a mark. The pause on Errands during a drain therefore stays until every
   live checkout has merged this.
@@ -511,10 +513,11 @@ pushes follow an approval, so neither changes.
 ADR-042 item 3 and its operational section say an Errand takes the version its start read, and an entry edited
 meanwhile also stays in its inbox. Within one clone a start now refuses instead, so the new ADR replaces that clause
 there. A reversed decision takes a new ADR rather than an amendment (`strategy-adr-methodology.md`), as ADR-042 did
-for clauses of ADR-021. Between clones the clause still holds. ADR-042 item 6 has a close under partial protection
-remove the version its start observed, and an abandon leave the entry as it was; the new ADR replaces both, since the
-start now writes a mark and the abandon clears it. So does the queue's merge as an entry list, by ADR-035 item 7;
-within one clone a whole-queue set now refuses.
+for clauses of ADR-021. Between clones the clause still holds. So does the queue's merge as an entry list, by ADR-035
+item 7; within one clone a whole-queue set now refuses.
+
+ADR-042 item 6 has a close under partial protection remove the version its start observed, and an abandon leave the
+entry as it was. The new ADR replaces both, since a start now writes a mark and an abandon clears it.
 
 ## How We Will Know It Worked
 
