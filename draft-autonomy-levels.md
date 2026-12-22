@@ -21,10 +21,13 @@ without the agent judging what it may do or the Owner being surprised.
   sub-phase.
 - **Boundary fit:** decided as a cut-map, authored at this draft's readiness. The whole model is settled here and in
   one ADR first. The unit then splits into four parts in one cohort: the grant record, its verbs and the Errand level
-  (this unit, built first); `task` through `implementation` for design units; `merge-ready` and above for design
-  units; and relays, with `execution-delegation-doctrine`. Basis: a spec for the whole model forecasts past the
-  project's size marks (the nearest comparable spec runs about 2,250 lines and eight phases), the parts wait on
-  different predecessors, and the requirements ask for a staged landing calibrated by use.
+  (this unit, built first, taking in `errand-autonomous-advance` and `interlock-release-refinement`'s grant record and
+  verbs); `task` through `implementation` for design units; `merge-ready` and above for design units; and relays, with
+  `execution-delegation-doctrine`. Basis: a spec for the whole model forecasts past the project's size marks (the
+  nearest comparable spec runs about 2,250 lines and eight phases), the parts wait on different predecessors, and the
+  requirements ask for a staged landing calibrated by use. What waits: only the first part is planned before the first
+  public release, so until the second lands, design units keep today's deferred review, granted by hand and with no
+  record that survives a handoff.
 - **Settled and confirmed in grooming (October):** break-out detection; interlock composition and the ADR form; commits
   and pushes inside a span; planning pass stops; what a stop hands the Owner, audience-separated output included; the
   grant and its raise confirmation; the ceiling default and provenance's internal scope; the vocabulary. The readiness
@@ -49,11 +52,16 @@ without the agent judging what it may do or the Owner being surprised.
       the CLI checks for an approval before an Errand's commit: `checkInterlock` authorizes from the configured
       interlock alone.
     - Whether a grant may release the merge for a named class of Errands (`0af0ef83`).
-    - How an Errand's tier, `routine` or `judgment` as `shared-inbox-model` labels it, sets its stops. Proposed: the
-      tier adds no lever. A `judgment` Errand has a plan to approve before it is built, and that approval is its grant;
-      a `routine` one takes its grant from its queue's approval; only a `routine` one could ever pass the merge ask.
+    - How an Errand's tier, `routine` or `judgment`, sets its stops. No record holds a tier today: the two words are
+      example list names in `errand-queue-lists`' draft, and a list name any session can edit carries no authority.
+      Proposed: the tier is a field of the grant, set by the person's word, and adds no lever. A `judgment` Errand has
+      a plan to approve before it is built, and that approval is its grant. A `routine` one takes its grant from the
+      approval of its queue as a list of named entries, which covers exactly those entries; one added later has none.
+      Only a `routine` one could ever pass the merge ask.
     - Review spend under a grant. `review.standard_max_passes` is one project-wide ceiling, and fix reads run outside
-      it, bounded only by the recurrence stop.
+      it, bounded only by the recurrence stop. Proposed: the grant's spend envelope carries a tier's lower pass ceiling
+      and its limit on fix reads, built with the grant and only ever tightening the project's ceiling;
+      `review-orchestration-right-sizing` is asked only whether a grant can supply the ceiling its lane reads.
     - Whether housekeeping and grooming stay off the ladder, as planning passes do. Proposed: they do.
     - The stop vocabulary against `review-orchestration-right-sizing`'s four kinds: its "gate" is a red gate or an
       unmet criterion, and this draft's is the person's approval of an artifact.
