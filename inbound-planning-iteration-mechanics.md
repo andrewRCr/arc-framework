@@ -414,4 +414,5 @@
   question.
 
 - _Captured during:_ `storage-ref-backend` integration, 2026-10-29.
+- _Split:_ the check at verification is now an Errand in the project inbox, `5e42bc5b`; the design question stays here.
 
