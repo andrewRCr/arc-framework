@@ -2419,3 +2419,27 @@
   product writes its store through may meet execa's refusal of a line break to a `.cmd` (that unit's spec,
   `fake-program`).
 - _Captured during:_ `ci-cross-platform-hardening`'s spec review, pass 1 (F14).
+
+### `[ ]` **Reconcile an overlapping base before an Errand's merge ask, so one approval covers the head that lands**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `28555792`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ `run-errand` Step 5 composes the merge request from any `clean` or `reconcile` drift verdict,
+  whatever its overlap. When base changed a path the Errand also changed, `arc errand merge` then refuses with
+  `reconcile-base` ("overlapping base paths require an ordinary base reconcile"), even where Git merges cleanly. The
+  typed base merge makes a new head, which voids the accepted review stop and the exact-head merge approval, so the
+  Owner is asked twice and the session waits for CI at the new head. On #1507 (2026-12-11) drift read `reconcile` /
+  `overlapping` (`cli.ts` only) when the ask was composed; the second ask and its CI cost about 35 minutes for a
+  branch whose own diff was unchanged.
+
+- _Approach:_ when drift reads `reconcile` with substantive overlap, run the typed base merge and its gates before
+  composing the stop offer and the merge request, so the ask names the head that lands; or have the drift reading say
+  that the merge verb will refuse. Check coupling with `review-orchestration-right-sizing` at the drain: its draft
+  (§ The Owner-accepted stop; An accepted stop's base) ends a stop at a base merge its ask did not cover and reconciles
+  base first.
+
+- _Captured during:_ `projection-rebuild` (#1507) integration.
