@@ -2,7 +2,7 @@
 
 | **State**  | **Owner** | **Branch** | **Class** | **Priority** |
 | ---------- | --------- | ---------- | --------- | ------------ |
-| `Planning` | `andrew`  | [none]     | [TBD]     | `P2`         |
+| `Planning` | `andrew`  | [none]     | `Light`   | `P2`         |
 
 - **Cohort:** [none]
 - **Depends On:** [none]
@@ -11,13 +11,12 @@
 - **Design:** `draft-workflow-eval-harness.md`
 - **Task List:** [none]
 
-- **Current Workflow:** [none]
+- **Current Workflow:** `draft-design`
 - **Last Completed:** Planned stub created from the release-gates behavioral-evaluation capture.
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Research workflow-evaluation idioms, then scope the minimum pre-release scenario harness and its
-  relationship to static knowledge linting.
+- **Next Action:** [begin current workflow]
 
 - **PR URL:** [none]
 - **Completed:** [none]
