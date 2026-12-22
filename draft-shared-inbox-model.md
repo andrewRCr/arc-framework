@@ -123,16 +123,15 @@ The store cutover and later units delivered much of the July design and removed 
 - **The `[ ]` marker stays.** Nothing ticks it. It says "pending work item" at a glance, whichever window a person has
   come back to, and the view shows it too.
 - **A view, not a file.** The CLI shows the pool by area and kind with counts and ages, and each entry by its title and
-  sentence. The projected Markdown file
-  stays the editable source.
+  sentence. The projected Markdown file stays the editable source.
 - **A short list.** On request, an agent proposes five to ten candidates, each with its reason, including clusters one
   Errand could clear. The person picks, and the picks join the queue.
 
 ### Running what was chosen
 
 - **Named lists in the queue, settled.** A queue member may carry a list name the person chooses, such as `judgment` or
-  `routine`; without one the queue works as it does today. `arc errand next` takes a list name and offers the first member
-  of that list that can start, skipping one already started, as `selectQueueExecutionOffer` does, or still waiting on
+  `routine`; without one the queue works as it does today. `arc errand next` takes a list name and offers the first
+  member of that list that can start, skipping one already started, as `selectQueueExecutionOffer` does, or still waiting on
   something named. This serves both sorting by kind of work and running several sessions at once. A label on the entry
   would serve only the first, since two sessions can do the same kind of work. ARC records the name and never chooses a
   model. Today `QueueReferenceSchema` holds only an inbox and an ID, so each session's order lives in files outside ARC.
@@ -144,8 +143,8 @@ The store cutover and later units delivered much of the July design and removed 
 
 ### Two machines can start one entry
 
-The store's check for concurrent writes sees one machine, so two machines that start the same entry before either syncs both
-succeed. Nothing is lost, but the work is duplicated. Status therefore reports two open Errands started from one entry,
+The store's check for concurrent writes sees one machine, so two machines that start the same entry before either syncs
+both succeed. Nothing is lost, but the work is duplicated. Status therefore reports two open Errands started from one entry,
 as it reports name clashes today (`renderLifecycleClashWarnings`), and the later start yields unless the two people agree
 otherwise, as the storage contract intended.
 
