@@ -11,7 +11,8 @@
 
 ## Planning Continuity
 
-- **Readiness:** every decision is settled (§ Decisions and Their Records) and the inbound list is empty.
+- **Readiness:** ready at the author's check: every decision is settled (§ Decisions and Their Records) and the inbound
+  list is empty.
 - **Depth and Class:** `high`; `Heavy`. The model is composed from shipped parts (entry moves, the Errand queue, the
   routing method), so it does not reach `Novel`.
 - **Boundary:** one design unit, after a split (§ Boundary). Size estimate: 12 to 16 hours of the maintainer's time.
@@ -374,7 +375,7 @@ branches; the store's refs are outside it.
 | A wait is compared with open work                                                | Covered by the new ADR         |
 | Labels stored on the entry; kinds fixed by ARC; areas guide and never validate   | Covered by the new ADR         |
 | Review by age; no pool limit                                                     | Covered by the new ADR         |
-| `Checked` beside `Reviewed`; 90 days since a person decided                      | Covered by the new ADR         |
+| What each of the three dates means; 90 days since a person decided               | Covered by the new ADR         |
 | Triage stops on named outcomes instead of the whole plan                         | Covered by the new ADR         |
 | A removal takes a reason, findable by ID                                         | Covered by the new ADR         |
 | That reason lives in the store's history                                         | Covered by the new ADR         |
