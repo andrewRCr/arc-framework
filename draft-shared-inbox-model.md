@@ -281,8 +281,8 @@ them in the terms `autonomy-levels` uses.
   it writes, and the move stops if it is no longer `open`; `acceptsEntries` refuses only an ended or integrating unit.
 - **Stops for the person:** everything else. That covers a decline, a new design unit, a decision, an unclear home and
   any move to a design unit nobody has started. It also covers merging duplicates, splitting an entry, repairing a
-  damaged or conflicted queue and settling an entry that was edited after it moved, each of which `drain-inbox.md`
-  gets approval for today. One triage puts all its stops in one ask.
+  damaged queue and settling an entry that was edited after it moved, each of which `drain-inbox.md` gets approval for
+  today, and settling a queue conflict, which it does not mention. One triage puts all its stops in one ask.
 - **On request:** every move is shown before it happens.
 - **Messages keep their own rule.** `route-discovered-work` § Live target says when a session may message another
   without asking, and this does not change it.
@@ -418,13 +418,15 @@ content before it filters, so a narrower listing would not help. There were 956 
 listing that reads none took as long, and ADR-049's limit is 1 s. But sending each entry through the project inbox adds
 about two receipts per entry, roughly 12,000 a year at the measured rate.
 
-Each move therefore also deletes, in the same write, the receipts older than 30 days in every inbox group it writes to.
-`prepareEntryMove` already reads them all, and the verbs that write a receipt may also remove one
-(`checkRefWriterRules`). Two kinds stay whatever their age: one whose entry is still in the inbox it left, since
-`markSurvivors` needs it, and one whose entry an open Errand holds, since `openErrandHolding` and an abandon read it.
-Only a move adds a receipt, so the set never outgrows the moves of the 30 days before the latest one, plus those two
-kinds, which open work bounds. The first move after this lands clears about 950 at once. What is lost: an entry edited
-in a clone that had not synced for 30 days can come back unmarked and be triaged twice.
+Each move therefore also deletes, in the same write, the receipts older than 30 days in every inbox group it writes
+to. `prepareEntryMove` already reads them all, and the verbs that write a receipt may also remove one
+(`checkRefWriterRules`). An entry's latest receipt stays whatever its age in two cases: when it says the entry left an
+inbox that still holds it, since `markSurvivors` needs it, and when an open Errand holds the entry, since
+`openErrandHolding` and an abandon read it. It has to be the latest, or an entry that left and came back would be
+marked as already moved. Each group checks only its own inbox, because a move between two inboxes leaves a copy in
+both. Only a move adds a receipt, so the set never outgrows the moves of the 30 days before the latest one, plus those
+two cases, which open work bounds. The first move after this lands clears every older one at once. What is lost: an
+entry edited in a clone that had not synced for 30 days can come back unmarked and be triaged twice.
 
 **Waits need a lookup that skips finished work.** Both ways to ask today read the archive: `selectLiveListingTips`
 includes it in a listing, even one that asks for open work only, and `selectLookupTips` includes it in a lookup by name.
