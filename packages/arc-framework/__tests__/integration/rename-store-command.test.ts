@@ -17,6 +17,7 @@ import { storeRenameAdapters } from "../../src/commands/rename-store.js";
 import { createInRepoRenameRetirementContext } from "../../src/lib/work-unit/direct-retirement-driver.js";
 import { readWorktreeMarker, writeWorktreeOwnershipMarker, resolveWorktreeMarkerPath } from "../../src/lib/git/worktree-marker.js";
 import { resolveWorktreePathsByBranch } from "../../src/lib/git/worktree-roster.js";
+import { digestBytes } from "../../src/lib/kernel/index.js";
 
 const mockReadFile = vi.hoisted(() => vi.fn<typeof import("node:fs/promises").readFile>());
 vi.mock("node:fs/promises", async (importOriginal) => {
@@ -421,3 +422,158 @@ it("retains compensation before the adapter's final marker observation and prese
   await writeFile(path, original);
   expect(await runRenameCommand(f.command, { sourceSlug: "source", targetSlug: "target" })).toMatchObject({ status: "renamed" });
 });
+
+/** a rename recorded from inside its own checkout, whose folder move is still to come */
+async function deferredFixture() {
+  const f = await fixture(true);
+  roots.push(f.checkout, f.target);
+  const commandAt = (cwd: string, exec = makeGitExec(cwd)) => ({ ...f.command, cwd, io: { ...f.command.io, exec } });
+  const params = { sourceSlug: "source", targetSlug: "target" };
+  return { f, commandAt, params };
+}
+const registeredAt = async (exec: ReturnType<typeof makeGitExec>, branch: string) =>
+  (await resolveWorktreePathsByBranch(exec)).get(branch);
+const recoveredTextOf = (result: Awaited<ReturnType<typeof runRenameCommand>>): string =>
+  result.status === "rejected" ? `${result.reason}\n${result.remedy?.text ?? ""}` : "";
+
+it("refuses a replay whose checkout moved away after it was selected, keeping the branch its move records", async () => {
+  const { f, params, held } = await catchUpFixture();
+  const elsewhere = `${f.root}.elsewhere`;
+  roots.push(f.checkout, f.target, elsewhere);
+  const recorded = await readWorktreeMarker(f.checkout);
+  const history = lifecycleSuccess(await f.store.history({ reference: f.primary.reference }));
+  let moved = false;
+  const command = { ...f.command, io: { ...f.command.io, exec: (async (cmd, args, options) => {
+    if (!moved && args[0] === "remote") {
+      moved = true;
+      await f.exec("git", ["worktree", "move", "-f", "-f", f.checkout, elsewhere]);
+      await f.exec("git", ["worktree", "add", "-b", "other/unit", f.checkout]);
+    }
+    return f.exec(cmd, args, options);
+  }) as typeof f.exec } };
+
+  const result = await runRenameCommand(command, params);
+  expect(moved).toBe(true);
+  expect(result).toMatchObject({ status: "rejected", reason: expect.stringContaining("moved") });
+  expect(await held(elsewhere)).toBe("chore/source");
+  expect(await readWorktreeMarker(elsewhere)).toEqual(recorded);
+  expect(lifecycleSuccess(await f.store.history({ reference: f.primary.reference }))).toEqual(history);
+}, 30_000);
+
+it("names the worktree registered at a replay's destination, and the forced move only once that is free", async () => {
+  const { f, commandAt, params } = await catchUpFixture();
+  roots.push(f.checkout, f.target, `${f.target}.saved`, `${f.target}.kept`);
+  await f.exec("git", ["worktree", "add", "-b", "other/target", f.target]);
+  await f.exec("git", ["worktree", "lock", "--reason", "other unit", f.target]);
+  // a locked registration whose folder is missing is the one a doubly forced move would drop
+  await nativeFs.rename(f.target, `${f.target}.saved`);
+
+  const occupied = await runRenameCommand(commandAt(f.checkout), params);
+  expect(occupied).toMatchObject({ status: "rejected", reason: expect.stringContaining("other/target") });
+  expect(recoveredTextOf(occupied)).not.toContain("worktree move -f");
+  expect(recoveredTextOf(occupied)).toContain("arc rename 'source' 'target'");
+  expect(await registeredAt(f.exec, "other/target")).toBe(f.target);
+
+  await nativeFs.rename(`${f.target}.saved`, f.target);
+  await f.exec("git", ["worktree", "move", "-f", "-f", f.target, `${f.target}.kept`]);
+  expect(recoveredTextOf(await runRenameCommand(commandAt(f.checkout), params)))
+    .toContain(`git worktree move -f -f '${f.checkout}' '${f.target}'`);
+}, 30_000);
+
+it("records a self-rename's move without prescribing it onto another worktree's registration", async () => {
+  const { f, commandAt, params } = await deferredFixture();
+  await f.exec("git", ["worktree", "add", "-b", "other/target", f.target]);
+
+  const result = await runRenameCommand(commandAt(f.checkout), params);
+  expect(result).toMatchObject({ status: "renamed", worktree: { from: f.checkout, to: f.target } });
+  const notice = result.status === "renamed" && result.worktree && "followUpNotice" in result.worktree
+    ? result.worktree.followUpNotice : undefined;
+  expect(notice).toContain("other/target");
+  expect(notice).toContain("arc agenda session-init --json");
+  expect(notice).not.toContain("worktree move -f");
+  expect(await readWorktreeMarker(f.checkout)).toMatchObject({ kind: "present", marker: { renameMovePending: { to: f.target } } });
+}, 30_000);
+
+it("reads the holder's branch past a tag of the same name, in a fresh rename and in a replay", async () => {
+  const fresh = await fixture(true);
+  roots.push(fresh.checkout, fresh.target);
+  await fresh.exec("git", ["tag", "feat/source"]);
+  expect(await runRenameCommand(fresh.command, { sourceSlug: "source", targetSlug: "target" })).toMatchObject({ status: "renamed" });
+  expect(await registeredAt(fresh.exec, "feat/target")).toBe(fresh.target);
+
+  const { f, commandAt, params, held } = await catchUpFixture();
+  roots.push(f.checkout, f.target);
+  await f.exec("git", ["tag", "chore/source"]);
+  expect(await runRenameCommand(commandAt(f.checkout), params)).toMatchObject({ status: "rejected",
+    reason: expect.stringContaining("has not landed") });
+  await f.exec("git", ["worktree", "move", "-f", "-f", f.checkout, f.target]);
+  expect(await runRenameCommand(commandAt(f.target), params)).toMatchObject({ status: "renamed" });
+  expect(await held(f.target)).toBe("chore/target");
+  expect(lifecycleSuccess(await f.store.read({ reference: f.primary.reference })).links?.branches?.map(link => link.ref))
+    .toContain("chore/target");
+}, 30_000);
+
+it.each(["replay", "settlement"] as const)("keeps the pending move when a read fails after a %s's marker write", async (path) => {
+  const { f, commandAt, params } = await deferredFixture();
+  expect(await runRenameCommand(commandAt(f.checkout), params)).toMatchObject({ status: "renamed" });
+  await f.exec("git", ["worktree", "move", "-f", "-f", f.checkout, f.target]);
+  const markerPath = resolveWorktreeMarkerPath(f.target), recorded = await readFile(markerPath);
+  let failed = false;
+  const at = makeGitExec(f.target);
+  const command = commandAt(f.target, async (cmd, args, options) => {
+    if (!failed && args[0] === "worktree" && args[1] === "list" && !readFileSync(markerPath, "utf8").includes("renameMovePending")) {
+      failed = true;
+      if (path === "settlement") throw makeGitProcessError({ command: "git", args, exitCode: 128, stderr: "roster read failed" });
+      // the transaction's own check passes; the adapter's final reading of the marker is the one that fails
+      let reads = 0;
+      mockReadFile.mockImplementation(async (...read) => {
+        if (read[0] === markerPath && ++reads === 2) {
+          mockReadFile.mockImplementation(nativeFs.readFile);
+          throw Object.assign(new Error("marker read failed"), { code: "EIO" });
+        }
+        return nativeFs.readFile(...read);
+      });
+    }
+    return at(cmd, args, options);
+  });
+  const settleMove = digestBytes(recorded);
+
+  const result = await runRenameCommand(command, path === "settlement"
+    ? { ...params, sourceSlug: boundWorkUnitSubject(f.primary).uid, settleMove } : params);
+  expect(failed).toBe(true);
+  expect(result).toMatchObject({ status: "rejected", reason: expect.stringContaining("read failed") });
+  expect(await readFile(markerPath)).toEqual(recorded);
+}, 30_000);
+
+it.each([true, false])("reports a renamed branch still unpublished when its move settles, push failed=%s", async (failPush) => {
+  const { f, commandAt, params } = await deferredFixture(), remote = join(f.root, ".git", "remote.git");
+  await f.exec("git", ["init", "--bare", remote]); await f.exec("git", ["remote", "add", "origin", remote]);
+  await f.exec("git", ["push", "-u", "origin", "feat/source"]);
+  const at = makeGitExec(f.checkout);
+  expect(await runRenameCommand(commandAt(f.checkout, async (cmd, args, options) => {
+    if (failPush && args[0] === "push") throw makeGitProcessError({ command: "git", args, exitCode: 1, stderr: "temporary push failure" });
+    return at(cmd, args, options);
+  }), params)).toMatchObject({ status: failPush ? "partial" : "renamed" });
+  await f.exec("git", ["worktree", "move", "-f", "-f", f.checkout, f.target]);
+  const { uid } = boundWorkUnitSubject(f.primary);
+  const settle = { sourceSlug: uid, targetSlug: "target", settleMove: digestBytes(await readFile(resolveWorktreeMarkerPath(f.target))) };
+
+  const settled = await runRenameCommand(commandAt(f.target), settle);
+  expect(settled).toMatchObject({ status: "renamed", advisories: failPush
+    ? [expect.stringMatching(new RegExp(`feat/target.*feat/source.*arc rename '${uid}' 'target'`, "su"))] : [] });
+  expect(await readWorktreeMarker(f.target)).not.toHaveProperty("marker.renameMovePending");
+  expect(await runRenameCommand(commandAt(f.target), { ...params, sourceSlug: uid })).toMatchObject({ status: "renamed" });
+  expect((await f.exec("git", ["ls-remote", "--heads", "origin", "refs/heads/feat/target"])).stdout).toContain("feat/target");
+}, 30_000);
+
+it("settles a move offline, saying the renamed branch's publication could not be checked", async () => {
+  const { f, commandAt, params } = await deferredFixture();
+  expect(await runRenameCommand(commandAt(f.checkout), params)).toMatchObject({ status: "renamed" });
+  await f.exec("git", ["worktree", "move", "-f", "-f", f.checkout, f.target]);
+  await f.exec("git", ["remote", "add", "origin", join(f.root, ".git", "missing.git")]);
+
+  expect(await runRenameCommand(commandAt(f.target), { ...params, sourceSlug: boundWorkUnitSubject(f.primary).uid,
+    settleMove: digestBytes(await readFile(resolveWorktreeMarkerPath(f.target))) })).toMatchObject({ status: "renamed",
+    advisories: [expect.stringMatching(/Could not check whether origin has the renamed branch feat\/target/u)] });
+  expect(await readWorktreeMarker(f.target)).not.toHaveProperty("marker.renameMovePending");
+}, 30_000);
