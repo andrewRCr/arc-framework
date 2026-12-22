@@ -71,13 +71,12 @@
   rather than request-shape derivation. It also sits adjacent to the chain instead of behind three of its links.
 
 ### `[ ]` **Isolate review continuations from unrelated malformed operation records**
-- _Shapes:_ `"Keep unrelated review-operation schema skew from blocking exact-target status" — the same failure, seen`
+
+- _Shapes:_ `"Keep unrelated review-operation schema skew from blocking exact-target status" — the same failure, seen through a review continuation.`
 - _Created:_ `2026-11-10`
 - _Id:_ `a225ce0c`
 
 - _Routed from:_ `USER-INBOX § Errand`, housekeep drain (2026-11-10).
-
-  through a review continuation.
 
 - _Observation:_ `LocalReviewOperationStateStore.readOperationSnapshot` validates the entire shared Git-common
   operation namespace and returns an incomplete snapshot on the first malformed record.
