@@ -32,13 +32,12 @@
   the cross-check the audit should make itself.
 
 ### `[ ]` **Key the Claude Code compaction seed to its session through `CLAUDE_CODE_SESSION_ID`**
-- _Shapes:_ `"Bind compaction recovery to the live directed-worktree locus" — the binding key for its Claude Code`
+
+- _Shapes:_ `"Bind compaction recovery to the live directed-worktree locus" — the binding key for its Claude Code fold-in.`
 - _Created:_ `2026-10-11`
 - _Id:_ `1e04b42f`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: recovery-hardening`), housekeep drain (2026-10-11).
-
-  fold-in.
 
 - _Observation:_ Claude Code exports `CLAUDE_CODE_SESSION_ID` into every Bash tool command's environment, and its value
   is the session's transcript ID, which hooks receive as `session_id` (observed 2026-10-09). A directed command that
@@ -298,14 +297,12 @@
 - _Captured during:_ the `noop-json-flag-retirement` errand, PR #652, 2026-09-18.
 
 ### `[ ]` **Gate post-compaction recovery on the primary session only, in both harnesses**
-- _Shapes:_ `§ Design 1. Forcing function — a PreToolUse recovery gate (core); the buffer entry "Re-assert`
+
+- _Shapes:_ `§ Design 1. Forcing function — a PreToolUse recovery gate (core); the buffer entry "Re-assert post-compaction recovery on Claude Code until it is discharged"; and the open Codex question in § Unknowns and Assumptions, which this answers.`
 - _Created:_ `2026-10-09`
 - _Id:_ `4ddfe751`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-09).
-
-  post-compaction recovery on Claude Code until it is discharged"; and the open Codex question in § Unknowns
-  and Assumptions, which this answers.
 
 - _Observation:_ hooks run inside subagents in both supported harnesses, and the hook stdin carries the parent's
   `session_id` there. Only `agent_id` and `agent_type` mark a subagent; a primary session's payload has neither.
@@ -325,14 +322,12 @@
   0.160.1, Claude Code 2.1.294 installed).
 
 ### `[ ]` **Consider extracting the session-to-checkout binding from recovery hardening as its own concern**
-- _Shapes:_ `the inbound entries "Bind compaction recovery to the live directed-worktree locus" and "Key the Claude Code`
+
+- _Shapes:_ `` the inbound entries "Bind compaction recovery to the live directed-worktree locus" and "Key the Claude Code compaction seed to its session through `CLAUDE_CODE_SESSION_ID`" — the binding and its key — and the work unit's scope boundary. ``
 - _Created:_ `2026-10-15`
 - _Id:_ `0178024b`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: recovery-hardening`), housekeep drain (2026-10-15).
-
-  compaction seed to its session through `CLAUDE_CODE_SESSION_ID`" — the binding and its key — and the work unit's
-  scope boundary.
 
 - _Observation:_ The binding those entries design — a directed-entry verb records which checkout a harness session
   works in, keyed by session — now has three consumers, and only one is recovery. `session-retitle`'s label reporter
@@ -360,13 +355,12 @@
   (`herdr-arc-labels.mjs`, kept outside the repository), 2026-10-14.
 
 ### `[ ]` **Add the `EnterWorktree` case to the Claude Code compaction-seed binding**
-- _Shapes:_ `"Bind compaction recovery to the live directed-worktree locus", its Claude Code fold-in, and the entry "Key`
+
+- _Shapes:_ `` "Bind compaction recovery to the live directed-worktree locus", its Claude Code fold-in, and the entry "Key the Claude Code compaction seed to its session through `CLAUDE_CODE_SESSION_ID`". ``
 - _Created:_ `2026-10-24`
 - _Id:_ `3b4c5bc2`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-24).
-
-  the Claude Code compaction seed to its session through `CLAUDE_CODE_SESSION_ID`".
 
 - _Observation:_ a Claude Code session started in an installed project's primary ran `arc start <name> --new`, moved
   into the spawned worktree with `EnterWorktree` as `init-work-unit` directs, and compacted during planning. The
