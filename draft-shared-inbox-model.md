@@ -36,6 +36,22 @@ history between 2026-11-30 and 2026-12-22, one person's inbox shows something el
 Three weeks, one person and one repository bound what these figures show. They do show that moving the pile to the
 project inbox would move the problem with it: a pool nobody can scan becomes the place things are swept under.
 
+### What reading the pool showed
+
+On 2026-12-22 all 199 held entries were checked against the code, to propose labels and moves:
+
+- **The pool is not stale.** Reading the code confirmed 130 as live and 32 as partly live, and could not settle 36. The
+  one reported as resolved was not, on a second look. The pool needs choosing from more than it needs clearing.
+- **Waits end and nobody is told.** At least 30 entries were waiting on something that had already happened, mostly the
+  storage cutover three weeks earlier. A wait is only useful when it names something that can be checked.
+- **Questions sit among tasks.** About 17 were written as decisions. Roughly half had one defensible answer, so an agent
+  can propose it; the rest need a person.
+- **Duplicates build up unseen.** Six pairs described one problem twice, two of them captured by different sessions
+  within days.
+- **Some entries are not tasks.** One is a running log that a standing rule cites, and four need a written design.
+- **Entries are cited by place.** Rules and other entries name an entry by the inbox it sits in, so moving one can break
+  the reference; citing the entry's ID survives a move.
+
 ### What shipped since July
 
 The store cutover and later units delivered much of the July design and removed the reason for parts of it:
@@ -79,7 +95,8 @@ The store cutover and later units delivered much of the July design and removed 
   once decided. An entry its person cannot decide yet stays undecided and comes up at the next triage; it needs no flag.
 - **"Hold" is retired.** What it covered splits into the project inbox (not now), a named wait (waiting on an event or a
   decision), and the queue (soon).
-- **A wait names what it waits for.** An entry with no nameable wait is ready. Periodic review covers the rest; no entry
+- **A wait names what it waits for,** in a form ARC can check where one exists: a work item, an entry, or a date. When it
+  ends, the entry becomes ready and says so. An entry with no nameable wait is ready. Periodic review covers the rest; no entry
   needs an invented date.
 - **Starting is the only claim**, as `spec-storage-contract.md` D11 settles. The queue stays personal and
   claims nothing.
@@ -108,7 +125,8 @@ triage, so a personal capture needs neither.
 | Decide   | Needs a decision before anyone can build it          | Asked at triage, or waits on a named person  |
 
 **Area** is the project's own list. This repository starts with tests and CI, review, storage and sync, Errands and
-inbox, design-unit lifecycle, session start and status, checks and hooks, and guidance and skills.
+inbox, design-unit lifecycle, session start and status, checks and hooks, and guidance and skills. The pool pass proposes
+a ninth, setup and config: nine entries about installing, updating and configuration fitted none of the eight.
 
 **Changing the areas must never break an entry.** Proposed rules:
 
