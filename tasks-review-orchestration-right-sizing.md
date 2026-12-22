@@ -782,7 +782,7 @@ with the CLI carrying every step between asks.
           Errand's review: the unit reads only its own records, and fixes approved but not made are each kept as the
           unit's work or withdrawn (`--keep-fixes`, `--withdraw-fixes`).
 
-### `[ ]` **5.4 What ends a review lane — D2.7**
+### `[x]` **5.4 What ends a review lane — D2.7**
 
 - _Goal:_ A lane ends by itself when a complete pass has no critical or major code finding and its fixes' reads are
   clean; at the last allowed pass the ask offers only what can run and count; the Owner sees one counter; and one
@@ -798,7 +798,7 @@ with the CLI carrying every step between asks.
           sources with any override, the stop, closing on local fix reads), with closure's `codeBar`. A refused hosted
           completion goes to a fresh read or the ceiling choice, never `select-coverage`.
 
-    - `[ ]` **5.4.b One counter and the recurrence stop**
+    - `[x]` **5.4.b One counter and the recurrence stop**
         - One counter, complete passes a launch names against the ceiling: respond's position and forecast,
           `review lane read`'s facts (a charged look adds `completePassOrdinal`), resolve's `passBudget` and status's
           `completePasses` and `passCeiling`. Resolve and status drop the separate concluded-look count from their
