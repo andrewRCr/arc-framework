@@ -1072,3 +1072,89 @@ serializing suites, contention-aware scheduling and sized limits, settled as der
 failures, which `ci-cross-platform-hardening` owns. Its rule against loosened assertions stays, in the spec's § 14.
 
 ---
+
+## Amendment A3: a cut case's state kept out of later cases, 2026-12-22
+
+The known-failures change's second code-review pass found eight places where a case Vitest cuts at its time limit can
+change what a later case in its file reads, and deferred them here as inbound `9c741a69`, which replaces `1ee102bb`'s
+line making a general stop a separate Errand. The Owner agreed to the deferral in that change's session (4:16 pm CT)
+and to drafting A3 with an independent review (4:33 pm CT).
+
+- **Gate:** the design arm, at step 4: § Non-Goals ¶1 leaves "a failure that is not a time limit" to the known-failures
+  list, and ¶2 says this change "alters no product code, Git process use or fixture". A3 also adds Goal 6. The
+  purpose holds, since a cut is what a time limit does and this change owns every limit, so the Owner took it as an
+  amendment rather than a separate unit.
+- **Depth:** `medium`, a bounded set of decisions to compose: the three mechanisms, the sites they cover, their tests,
+  the count and the conditional default. `Class` stays `Heavy`.
+- **Superseded text,** § Non-Goals: ¶1 "Fixing a failure that is not a time limit, including a failed removal of a
+  temporary tree after a timeout. Those are fixed against the known-failures list (§ 13), not here." ¶2 "This change
+  alters no product code, Git process use or fixture". Both keep their text, each with an `Amended` line.
+- **Measured, nine nightlies `49092206196` to `50769072205`:** Windows cut 154 to 268 cases a night, macOS 4 to 8.
+  11 to 16 Windows cases a night start right after a cut case in their file and fail with an error other than a time
+  limit, and none on macOS; some of those fail on their own, which is why the count reads each against its cut case.
+- **Why the general default waits:** `runWithPath`, `runHandlerAt` and `runInProcessAt` drop a waiting turn only when
+  the caller passes its case's signal, which about 174 calls in 40 files do not. Defaulting to the running case's
+  signal would also cancel the shared template builds the queues run, which outlive the case that starts them, and a
+  failure caused by a cut case need not come from a waiting turn at all, so only a failure traced to one brings it to
+  the amendment gate.
+- **Where the count reads:** 5.R lands before 5.5, so 5.5.a's dispatch runs the fixes under the interim limits, which
+  still cut cases; the derived limits' dispatch cuts few by design. Both read Windows and macOS only.
+
+**Independent review, pass 1** (Codex, 4:47 pm CT; report `a3-review-pass1-report.md` in the unit's run files): one
+critical, seven major and two minor findings, each checked at source. The Owner approved the dispositions at 4:56 pm
+CT:
+
+1. Critical, reads outside a turn and the template's store override: fix, the rule covers dependent reads, a file-load
+   copy for reads outside a turn, and templates given their store.
+2. Major, `initializedRepository`'s template built under the wrong store: fix, added as a site.
+3. Major, cleanup registered after an await, and file-wide cleanup lists: fix, the third mechanism.
+4. Major, a count that can pass without a cut: fix, a controlled-overlap test per mechanism, and the count also reads
+   5.5.a's dispatch.
+5. Major, an attributed failure does not show a missing signal: fix, the default only on a traced waiting turn, other
+   mechanisms fixed at their site, unresolved recorded as unresolved, and the running body a stated limit.
+6. Major, 5.6 at 5.5's head without 5.R: fix, 5.R moves ahead of 5.5.
+7. Major, the count's source: fix, Vitest's cuts only, read from the shard records in run order, the timing job
+   excluded. Duplicate titles and skipped rows are left to the build.
+8. Major, the log row's trigger: fix, `4.2 door`.
+9. Minor, the fallback file's timing and Vitest's names: the wording fixed; `it.each` against `it.for` left to the
+   build, since the build meets it at the first context it needs; naming Vitest's internals cut.
+10. Minor, 7.2's note that this change alters no fixture: fix, it now says the change speeds up none.
+
+A grounding correction in that fold dropped the temporary-directory stub in `integration-landing-link-native.test.ts`
+as a site; fix check 1 showed it wrong, since that case awaits a temporary root before it stubs and registers its
+cleanup, and it was restored.
+
+**Fix check 1** (Codex, 5:06 pm CT; report `a3-fixcheck1-report.md`): seven major findings, each checked at source. The
+Owner approved the dispositions at 5:08 pm CT, with § 15 cut back to its rules and the files they apply to, since both
+looks found new places inside the named files and the known-failures change is still revising them; 5.R.a lists every
+place at the merged head:
+
+1. Fallback setup inherits the cut case's settings: fix, the first mechanism covers every program launch and what a
+   child inherits.
+2. The dropped temporary-directory stub: fix, restored.
+3. Late allocations without an owner: fix, the code that created a late resource removes it, and Errand's case bodies
+   are covered.
+4. No missing-evidence outcome: fix, a platform without complete shard records is recorded as not counted, only
+   nightlies carrying the record stand beside the count, and the claim that 5.5.a cuts as many cases as a nightly is
+   gone.
+5. The count lost its platform boundary: fix, Windows and macOS only.
+6. The lifted run's assertion failures had two routes: fix, § 7 sends one traced to a cut case here.
+7. A helper deadline does not stop its command: fix, a helper's limit is not counted because it fails its own case
+   without cutting it, and its program may still run.
+
+**Fix check 2** (Codex, 5:18 pm CT; report `a3-fixcheck2-report.md`): three major and two minor findings, each checked
+at source. Cleanup ownership and the count's evidence had then drawn a finding in three looks running, so each
+disposition cut text back rather than repairing it again. The Owner approved them at 5:19 pm CT and stopped the loop
+without a third round:
+
+1. A resource arriving while cleanup runs: fix by cutting the late-resource clause; with no shared cleanup list a later
+   case never reads it, and § Stated limits names the leftover.
+2. A shard that never ran passes record coverage: fix by one rule, a platform whose records do not show its cases ran
+   is not counted.
+3. The lifted run's exception covered assertion failures only: fix, § 7 takes any failure traced to a cut case,
+   whatever its outcome.
+4. A helper deadline can be an expected result: fix by cutting the explanation; a helper's limit is not a cut.
+5. Goal 6 and the stated limit overstated the count: fix, both say it sees the failure of the case that runs next.
+
+The post-settle reread then corrected three overstatements in place: the Testing line, the log row's summary, and §
+15's sites, which reviews of both changes found. Stop reason: `owner-accepted`.
