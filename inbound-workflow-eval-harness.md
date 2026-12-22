@@ -55,14 +55,11 @@
 - _Captured during:_ `grounded-planning-review` draft-design close, 2026-10-01 (draft at `725ddeaa9`).
 
 ### `[ ]` **Take the spec reader standard as a behavioral eval fixture**
-- _Shapes:_ `§ Proposed Direction — which behaviors become eval fixtures, beside the buffer entry "Take`
+- _Shapes:_ `` § Proposed Direction — which behaviors become eval fixtures, beside the buffer entry "Take `amend-design` as an early eval fixture". ``
 - _Created:_ `2026-10-09`
 - _Id:_ `743de999`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-09).
-
-  `amend-design` as an early eval fixture".
-
 - _Observation:_ The spec reader standard changes authoring/review judgment: a spec must be understandable without
   planning history while retaining every binding obligation and settled design decision. Static checks and
   adversarial design review do not establish whether executing agents follow that instruction. The evaluation
@@ -89,14 +86,11 @@
 - _Captured during:_ `spec-reader-standard` draft-design, procedure/knowledge strategy check, 2026-10-03.
 
 ### `[ ]` **Take the rules whose wording pins retire as candidate eval cases**
-- _Shapes:_ `§ Proposed Direction — the fixture inventory and its ranking, read with`
+- _Shapes:_ `` § Proposed Direction — the fixture inventory and its ranking, read with `prose-test-realignment`'s retired-pin inventory. ``
 - _Created:_ `2026-10-09`
 - _Id:_ `efa7dd9a`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-09).
-
-  `prose-test-realignment`'s retired-pin inventory.
-
 - _Observation:_ `prose-test-realignment` retires the tests that pin shipped guidance wording verbatim
   (`softWrappedProse(...)` and literal `toContain` phrase assertions across about 190 Markdown-reading test files).
   Those pins were the corpus's only guard on whether a reviewed rule survives an edit, and they never tested whether
@@ -108,14 +102,11 @@
 - _Captured during:_ `quality-gate-hooks` task generation, Pass 3 grounding audit, 2026-10-08.
 
 ### `[ ]` **Use the harness-design ablation study as a method source for the eval-harness research pass**
-- _Shapes:_ `§ Problem's ungrounded design space (fixtures, assertion versus judge scoring, drift tolerance) and`
+- _Shapes:_ `§ Problem's ungrounded design space (fixtures, assertion versus judge scoring, drift tolerance) and § Proposed Direction step 1's survey of evaluation idioms.`
 - _Created:_ `2026-10-11`
 - _Id:_ `3da1987c`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: workflow-eval-harness`), housekeep drain (2026-10-11).
-
-  § Proposed Direction step 1's survey of evaluation idioms.
-
 - _Observation:_ Fan et al., "An Empirical Study of Harness Design for Coding Agents" (arXiv 2609.20804, Sept
   2026) is a worked instance of most of what the research pass must settle. It holds a coding harness's loop fixed
   and ablates one component at a time (planning, action space, context management) across 176 matched settings on
@@ -141,14 +132,11 @@
   Owner.
 
 ### `[ ]` **Take the ADR-disposition readiness criterion and the ADR reader check as eval fixtures**
-- _Shapes:_ `§ Proposed Direction — which behaviors become eval fixtures, beside "Take the spec reader standard as a`
+- _Shapes:_ `§ Proposed Direction — which behaviors become eval fixtures, beside "Take the spec reader standard as a behavioral eval fixture".`
 - _Created:_ `2026-11-10`
 - _Id:_ `2fda84c6`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-10).
-
-  behavioral eval fixture".
-
 - _Observation:_ `adr-accept-timing` adds a fourth `assess-draft-readiness` criterion: every settled decision carries
   an ADR disposition: a new ADR the work unit delivers, an amendment to a named ADR, "covered by" a named ADR that
   records it (one the work unit delivers or amends, or a Proposed or Accepted one already on the base branch that
