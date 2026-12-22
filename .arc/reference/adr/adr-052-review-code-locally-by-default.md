@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted (2026-12-21)
 
 Delivered with the change that makes local review the shipped default (`local-review-default`).
 
