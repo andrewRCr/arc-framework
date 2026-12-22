@@ -347,6 +347,29 @@ localIt("rejects by default after the gate controller finishes shutting down", a
   } finally { await Promise.all([rm(f.original, { recursive: true, force: true }), rm(f.scratch, { recursive: true, force: true })]); }
 });
 
+localIt("settles at the limit when a descendant holds the stopped controller's output open", async () => {
+  const f = await fixture();
+  try {
+    const request = f.trial("routed-unsharded", "held-deadline");
+    request.timeoutMs = 2_000;
+    request.environment.FORCE_COLOR = null;
+    const script = join(f.scratch, "controller.cjs");
+    await writeFile(script, `
+      process.on("SIGTERM", () => {
+        require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 8000)"],
+          { stdio: ["ignore", "inherit", "inherit"] }).unref();
+        process.exit(23);
+      });
+      setInterval(() => {}, 1000);
+    `);
+    const started = performance.now();
+    await expect(runGateChild(request, [process.execPath, script])).rejects.toThrow(TestTimeLimitError);
+    expect(performance.now() - started).toBeLessThan(6_000);
+    expect(JSON.parse(await readFile(join(request.outputDirectory, "sample.json"), "utf8")))
+      .toMatchObject({ processExit: { timedOut: true, exitCode: 23 } });
+  } finally { await Promise.all([rm(f.original, { recursive: true, force: true }), rm(f.scratch, { recursive: true, force: true })]); }
+}, 15_000);
+
 it.each([false, true])("keeps the gate controller exit (output held open: %s)", async (held) => {
   const f = await fixture();
   try {

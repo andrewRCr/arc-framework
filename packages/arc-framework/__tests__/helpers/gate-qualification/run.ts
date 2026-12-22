@@ -29,11 +29,13 @@ export async function runGateChild(
     fileURLToPath(new URL("./child.ts", import.meta.url)), requestFile, reportFile];
   let child: ChildProcess | undefined;
   let exitedBeforeLimit = false;
+  const closeOutput = () => { child?.stdout?.destroy(); child?.stderr?.destroy(); };
   const timer = setTimeout(() => {
-    if (!child || (child.exitCode === null && child.signalCode === null)) return;
+    if (!child) return;
+    // descendants can hold the controller's output open after it exits, on either side of the limit
+    if (child.exitCode === null && child.signalCode === null) { child.once("exit", closeOutput); return; }
     exitedBeforeLimit = true;
-    child.stdout?.destroy();
-    child.stderr?.destroy();
+    closeOutput();
   }, trial.timeoutMs);
   let result;
   try {
