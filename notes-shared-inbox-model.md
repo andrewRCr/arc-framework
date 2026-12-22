@@ -90,6 +90,38 @@
 - **Stop reason:** re-entered. The loop ends here, and the passages return to shaping instead of a third fix check.
 - **Next look approved:** one full pass of a fresh loop, in place of pass 2.
 
+### Draft, loop 2, pass 1 of 2 (2026-12-22)
+
+- **Reviewed:** `790de2c480d3a3fba4249c6cc420ca53219187eff864698402f0876733a944bc`. Runner independent.
+- **Report:** `40552a3cf6e7213cebdbea5f2a2f9047b393d6ea320f2bdafd5b728aeee0a70b`; prompt
+  `b7fbbcf76a8023f172bad0576238d715d1f114ea79c6fd2666c014d13fa3e3d0`.
+- **Result:** 18 findings, verified as 8 major and 10 minor. 15 fixed, 3 rejected.
+
+| Finding | Grade | Action and tag                                                                                            |
+| ------- | ----- | --------------------------------------------------------------------------------------------------------- |
+| F2      | major | Fix, new design: triage and review write through commands, never by saving the file                       |
+| F5      | major | Fix, new design: the agent settles a clear choice between Errand and design unit; ADR-037 gets a pointer  |
+| F18     | major | Fix, new design: a start under partial protection marks its entry; replaces the write-then-check protocol |
+| F3      | major | Fix, local: only an Errand's owner takes an entry back out                                                |
+| F4      | major | Fix, local: a receipt goes at 30 days once its entry is closed; all of an open entry's receipts stay      |
+| F6      | major | Fix, local: a backticked name means waiting for its end; an earlier stage is plain text                   |
+| F9      | major | Fix, local: the offer's holder check skips finished work too                                              |
+| F14     | major | Fix, local, in `errand-queue-lists`: an abandon does not return an entry another open Errand holds        |
+| F1      | minor | Fix, local: after a fold, a refused removal has triage ask which home stays                               |
+| F10     | minor | Fix, local: an entry with no date is due at once                                                          |
+| F11     | minor | Fix, local: the 30-day loss runs in both directions; the rule goes in the new ADR                         |
+| F12     | minor | Fix, local: an older build's carry drops the new fields                                                   |
+| F15     | minor | Fix, local: a name that fits more than one thing is unknown                                               |
+| F16     | minor | Fix, local: entries stay usable after a change of `pm.mode`                                               |
+| F17     | minor | Fix, local: four descriptions of today's behavior                                                         |
+| F7, F8  | minor | Reject, left to the build: a start racing a queue change; a start whose queue place is in conflict        |
+| F13     | minor | Reject: entries on another unit's list are how work is handed over                                        |
+
+- **F18 changed before folding:** first proposed as a stated limit. Partial protection is ARC's shipped default and the
+  project inbox is now the shared pool, so the limit would have been a team's normal experience.
+- **Next look approved:** a fix check of these changes. If it finds only small corrections, the specification follows
+  without a second full pass, after an advisory design review outside this record.
+
 ## For the specification
 
 ### Triage's stops, agreed with `autonomy-levels`
@@ -120,8 +152,9 @@ The draft states each rule and its reason. The specification settles these cases
   work.
 - **Queue conflicts.** How a request names the conflict it settles. What starting or closing an Errand does to a queue
   with an open conflict, since each takes only its own entry off. How a conflict differs from a damaged queue.
-- **Partial protection.** What triage offers on a crossing, such as moving the entry back while the Errand still runs.
-  What a close does when its entry has gone. What a start undoes when it backs out.
+- **Partial protection.** What a start undoes when its mark is refused after its checkout marker is written. What an
+  abandon does when the entry was edited or its marks clash. How a person says they are taking over a marked entry, and
+  what the earlier session then finds. An Errand opened before this lands has a checkout marker and no mark.
 - **A start from an offer.** How `arc errand next` and the session agenda pass on the version they offered, and how
   that differs from a person naming an entry. What a retried start does when its entry was re-ranked or dropped from
   the queue in the meantime.
