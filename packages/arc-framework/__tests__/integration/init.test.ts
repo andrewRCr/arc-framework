@@ -728,11 +728,12 @@ describe("init integration — template path boundary", () => {
 
 describe("join integration", () => {
   let createdTempDir: string;
+  let joinRecipe: Recipe;
 
   beforeEach(async () => {
     // Fresh init first to create .arc/ structure
     createdTempDir = await createTempRepo("arc-join-test-");
-    const recipe = await loadRecipe();
+    joinRecipe = await loadRecipe();
     const io = makeIOContext(createdTempDir);
 
     await runInit({
@@ -740,7 +741,7 @@ describe("join integration", () => {
       io,
       templateDir,
       internalTemplateDir,
-      recipe,
+      recipe: joinRecipe,
       prompts: { ...prompts, pm_mode: "arc-in-git" },
       identityResult: "first-dev",
     });
@@ -751,7 +752,6 @@ describe("join integration", () => {
   });
 
   it("creates user directory without touching existing .arc/ files", async () => {
-    const recipe = createdRecipe;
     const tempDir = createdTempDir;
     const io = makeIOContext(tempDir);
 
@@ -763,7 +763,7 @@ describe("join integration", () => {
       cwd: tempDir,
       io,
       templateDir,
-      skillNames: claimedSkillNames(recipe, await listPackageFiles(templateDir)),
+      skillNames: claimedSkillNames(joinRecipe, await listPackageFiles(templateDir)),
       internalTemplateDir,
       prompts: { role: "maintainer", tools: ["cursor"] },
       identityResult: "second-dev",
