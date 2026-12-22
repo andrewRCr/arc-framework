@@ -12,9 +12,26 @@ export interface HandlerRunResult {
 /** Process inputs scoped to one in-process handler invocation. */
 export interface HandlerRunOptions {
   env?: Readonly<Record<string, string>>;
+  /** the calling case's signal: a call whose case was cut before its turn came runs nothing */
+  signal?: AbortSignal;
 }
 
 let lastCall: Promise<void> = Promise.resolve();
+
+/** run once every earlier call has ended, unless the calling case was cut while it waited */
+async function processTurn<T>(signal: AbortSignal | undefined, run: () => Promise<T>): Promise<T> {
+  const previous = lastCall;
+  let end = (): void => {};
+  lastCall = new Promise((resolve) => { end = resolve; });
+  await previous;
+  try {
+    // a cut case has lost its fixture, so its turn must not change the process state the next case runs in
+    signal?.throwIfAborted();
+    return await run();
+  } finally {
+    end();
+  }
+}
 
 /**
  * run one CLI handler at an isolated repository locus and capture its process-facing result
@@ -32,15 +49,29 @@ export async function runHandlerAt(
   handler: () => Promise<void>,
   options: HandlerRunOptions = {},
 ): Promise<HandlerRunResult> {
-  const previous = lastCall;
-  let end = (): void => {};
-  lastCall = new Promise((resolve) => { end = resolve; });
-  await previous;
-  try {
-    return await captureHandler(cwd, handler, options);
-  } finally {
-    end();
-  }
+  return processTurn(options.signal, () => captureHandler(cwd, handler, options));
+}
+
+/**
+ * run one in-process call from `cwd` in the same turn order as handler calls, restoring the working directory and
+ * exit code it may change
+ * @param cwd - directory the call resolves as its working directory
+ * @param run - the call
+ * @param signal - the calling case's signal
+ * @returns the call's result
+ */
+export function runInProcessAt<T>(cwd: string, run: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  return processTurn(signal, async () => {
+    const originalCwd = process.cwd();
+    const originalExitCode = process.exitCode;
+    try {
+      process.chdir(cwd);
+      return await run();
+    } finally {
+      process.exitCode = originalExitCode;
+      process.chdir(originalCwd);
+    }
+  });
 }
 
 async function captureHandler(
@@ -76,7 +107,6 @@ async function captureHandler(
     }
     return { stdout: stdout.join(""), stderr: stderr.join(""), exitCode };
   } finally {
-    process.chdir(originalCwd);
     process.exitCode = originalExitCode;
     for (const [key, value] of originalEnvironment) {
       if (value === undefined) Reflect.deleteProperty(process.env, key);
@@ -84,5 +114,7 @@ async function captureHandler(
     }
     stdoutSpy.mockRestore();
     stderrSpy.mockRestore();
+    // last, so a working directory that is gone cannot leave the rest unrestored
+    process.chdir(originalCwd);
   }
 }

@@ -422,21 +422,11 @@ describe("arc start dispatch — against real worktrees", () => {
     await execFileAsync("git", ["push", "-u", "origin", "main"], { cwd: h.repo });
     await execFileAsync("git", ["config", "arc.identity", IDENTITY], { cwd: h.repo });
 
-    const originalCwd = process.cwd();
-    const savedExitCode = process.exitCode;
-    process.exitCode = undefined;
-    let observedExitCode: typeof process.exitCode;
-    try {
-      process.chdir(h.repo);
-      await handleStart(slug, { yes: true },
-        makeInteractionContext({ noInput: true, yes: "compatibility" }));
-      observedExitCode = process.exitCode;
-    } finally {
-      process.chdir(originalCwd);
-      process.exitCode = savedExitCode;
-    }
+    // the handler queue keeps a cut case's working directory and exit code out of the next case
+    const { exitCode } = await runHandlerAt(h.repo, () =>
+      handleStart(slug, { yes: true }, makeInteractionContext({ noInput: true, yes: "compatibility" })));
 
-    expect(observedExitCode).toBe(1);
+    expect(exitCode).toBe(1);
     const { stdout: branch } = await execFileAsync("git", ["branch", "--list", `plan/${slug}`], { cwd: h.repo });
     expect(branch.trim()).toBe("");
   });

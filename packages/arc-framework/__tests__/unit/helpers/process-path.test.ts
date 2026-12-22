@@ -28,3 +28,19 @@ it("restores PATH and starts the next run after one that fails", async () => {
   expect(process.env.PATH).toBe(before);
   await expect(runWithPath("next", async () => process.env.PATH)).resolves.toBe("next");
 });
+
+it("leaves PATH alone for a run whose case was cut while it waited", async () => {
+  const before = process.env.PATH;
+  let finish = (): void => {};
+  const held = new Promise<void>((resolve) => { finish = resolve; });
+  const abandoned = runWithPath("abandoned", async () => { await held; });
+  const cut = new AbortController();
+  let ran = false;
+  const late = runWithPath("late", async () => { ran = true; }, cut.signal);
+  cut.abort(new Error("case cut"));
+  finish();
+  await abandoned;
+  await expect(late).rejects.toThrow("case cut");
+  expect(ran).toBe(false);
+  expect(process.env.PATH).toBe(before);
+});

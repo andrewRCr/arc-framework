@@ -117,7 +117,7 @@ import { createIntegrationMergeDependencies } from "../../src/scripts/integratio
 import { composeCanonicalSettlementPlan } from "../../src/scripts/integration/settlement-plan.js";
 import type { MergeMethodResolveResult } from "../../src/scripts/review-gate/merge-method.js";
 import { deliveryThreeMemberStackPlanForWorkUnitFixture } from "../fixtures/delivery-plan.js";
-import { runHandlerAt, type HandlerRunResult } from "../helpers/handler.js";
+import { runHandlerAt, runInProcessAt, type HandlerRunResult } from "../helpers/handler.js";
 import {
   cleanupTempDir,
   createTempRepo,
@@ -187,9 +187,9 @@ function optionValue(args: readonly string[], option: string): string | undefine
 }
 
 /** Drive CLI-produced option values through their public handler seam. */
-async function runArc(args: string[], cwd: string): Promise<HandlerRunResult> {
+async function runArc(args: string[], cwd: string, env?: Readonly<Record<string, string>>): Promise<HandlerRunResult> {
   stopIfCut();
-  if (suiteMode === "e2e") return runBuiltArc(args, cwd);
+  if (suiteMode === "e2e") return runBuiltArc(args, cwd, env === undefined ? undefined : { env });
   return runHandlerAt(cwd, async () => {
     const command = args.join(" ");
     if (command === "init --yes --name example") {
@@ -217,7 +217,7 @@ async function runArc(args: string[], cwd: string): Promise<HandlerRunResult> {
       return;
     }
     throw new Error(`Unsupported handler command: ${command}`);
-  });
+  }, { signal: caseSignal.getStore(), ...(env === undefined ? {} : { env }) });
 }
 
 /** Drive an explicit-stdin CLI request through the matching public handler seam. */
@@ -253,7 +253,7 @@ async function runArcWithStdin(
       return;
     }
     throw new Error(`Unsupported handler command: ${path}`);
-  }, { env: options.env });
+  }, { env: options.env, signal: caseSignal.getStore() });
 }
 
 interface Envelope {
@@ -412,7 +412,8 @@ function initializedTemplate(): Promise<PreparedRepositoryTemplate> {
   // every case shares the template, so the case that happens to build it must not end the build when it is cut
   const prepared = initializedTemplates.get(store) ?? caseSignal.run(undefined, () => prepareRepositoryTemplate(initializedShape, async () => {
     const root = await createTempRepo("arc-candidate-lineage-template-");
-    const initialized = await runArc(["init", "--yes", "--name", "example"], root);
+    // the build outlives a cut case, so it names its store rather than reading the next case's override
+    const initialized = await runArc(["init", "--yes", "--name", "example"], root, { [IN_REPO_STORE_OVERRIDE]: store ? "" : "1" });
     expect(initialized.exitCode, initialized.stderr || initialized.stdout).toBe(0);
     await git(root, ["add", ".arc", ".gitignore", ".ignore"]);
     await git(root, ["commit", "-m", "install ARC"]);
@@ -2270,13 +2271,7 @@ async function settledReviewLineage(): Promise<{ root: string; approvedHead: str
  */
 async function inRepository<T>(root: string, run: () => Promise<T>): Promise<T> {
   stopIfCut();
-  const previous = process.cwd();
-  process.chdir(root);
-  try {
-    return await run();
-  } finally {
-    process.chdir(previous);
-  }
+  return runInProcessAt(root, run, caseSignal.getStore());
 }
 
 async function composeLineageReview(

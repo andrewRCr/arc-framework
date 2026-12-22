@@ -3,7 +3,7 @@ import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { runHandlerAt } from "../../helpers/handler.js";
+import { runHandlerAt, runInProcessAt } from "../../helpers/handler.js";
 
 const roots: string[] = [];
 const startedIn = process.cwd();
@@ -50,6 +50,24 @@ describe("runHandlerAt", () => {
     expect(process.cwd()).toBe(startedIn);
   });
 
+  it("runs nothing for a call whose case was cut while it waited for its turn", async () => {
+    const [abandonedRoot, root] = [await folder(), await folder()];
+    const started = gate(), finish = gate();
+    const abandoned = runHandlerAt(abandonedRoot, async () => { started.open(); await finish.opened; });
+    await started.opened;
+    const cut = new AbortController();
+    let ran = false;
+    const late = runHandlerAt(root, async () => { ran = true; process.exitCode = 4; }, { signal: cut.signal });
+    cut.abort(new Error("case cut"));
+    finish.open();
+
+    await expect(late).rejects.toThrow("case cut");
+    await abandoned;
+    expect(ran).toBe(false);
+    expect(process.cwd()).toBe(startedIn);
+    expect(await runHandlerAt(root, async () => {})).toEqual({ stdout: "", stderr: "", exitCode: 0 });
+  });
+
   it("starts the next call after one whose handler throws", async () => {
     const root = await folder();
     const failed = runHandlerAt(root, async () => { throw new Error("handler failed"); });
@@ -57,5 +75,30 @@ describe("runHandlerAt", () => {
 
     await expect(failed).rejects.toThrow("handler failed");
     expect(await next).toEqual({ stdout: "", stderr: "next\n", exitCode: 0 });
+  });
+});
+
+describe("runInProcessAt", () => {
+  it("takes the handler queue's turn and restores the working directory and exit code", async () => {
+    const [handlerRoot, root] = [await folder(), await folder()];
+    const started = gate(), finish = gate();
+    const handler = runHandlerAt(handlerRoot, async () => { started.open(); await finish.opened; });
+    await started.opened;
+    const call = runInProcessAt(root, async () => { process.exitCode = 5; return process.cwd(); });
+    finish.open();
+
+    await handler;
+    expect(await call).toBe(root);
+    expect(process.cwd()).toBe(startedIn);
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it("runs nothing once its case's signal has aborted", async () => {
+    const root = await folder();
+    let ran = false;
+    await expect(runInProcessAt(root, async () => { ran = true; }, AbortSignal.abort(new Error("case cut"))))
+      .rejects.toThrow("case cut");
+    expect(ran).toBe(false);
+    expect(process.cwd()).toBe(startedIn);
   });
 });
