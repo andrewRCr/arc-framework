@@ -39,3 +39,26 @@
   this unit's to measure (that draft's `D25`).
 
 - _Captured during:_ `store-cross-call-sharing` draft-design.
+
+### `[ ]` **Check that ARC's commands stay flat as each thing a project holds grows, not only its finished work**
+
+- _Shapes:_ `Tripwire`
+- _Created:_ `2026-12-21`
+- _Id:_ `cfc70384`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ `store-cross-call-sharing`'s work-count check (`store-cli-counts.e2e.test.ts`, bounds in
+  `latency-bounds.ts`) fails a pull request when a command does more counted work at 2,000 units than its row allows. It
+  covers ten read commands, and the larger store grows only in finished units. Nothing checks the other ways cost grows:
+  live units, registered checkouts and inbox entries, which both fixtures hold fixed; or the commands that write
+  (`arc save`, `arc sync`, `arc route`, an Errand's open and close, a task close), whose only guard is the nightly's
+  ten-file fan-out time. The project manager watches the live-unit count by hand, for `query-cache`. The check proved
+  itself before it landed: #1556's one-time move of closed Errand files listed the whole archive again whenever finished
+  work changed, adding 2 Git starts and 1,500 record decodes to a caught-up `arc status` at 2,000 units, and it passed
+  its own pull request because the check was not on `main` yet.
+
+- _Approach:_ grow one dimension at a time between two small sizes and compare counts, since a difference between sizes
+  shows growth without a 2,000-unit store. Choose the write commands worth a row. Keep the time in mind: each row costs
+  about three minutes on a hosted runner, mostly copying the two fixtures.
+
+- _Captured during:_ `project-manager.ARC`, the Owner's question on guarding cost at scale (2026-12-21).
