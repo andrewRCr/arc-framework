@@ -1,5 +1,6 @@
 /** Native working-state persistence isolated from repository-backed operation records. */
 import { countLaunchedProducerPasses } from "../../../../lib/store/kinds/review/launch/access.js";
+import { reviewLineageIsLive, type LiveReviewVehicle } from "../../../../lib/store/kinds/review/live-vehicle.js";
 import { readConfirmedLocalResults } from "../../../../lib/store/kinds/review/launch/local-confirmation.js";
 import type { ReviewLaunch } from "../../../../lib/store/kinds/review/launch/schema.js";
 import { reviewFactListingError } from "../../../../lib/store/kinds/review/fact-access.js";
@@ -22,7 +23,7 @@ import { HostedRequestOwnerIndex } from "./hosted-request-owner-index.js";
 
 interface InFlightContext { withReviewAdmissionLock?: ReviewInFlightPort["withReviewAdmissionLock"];
   publisher: GitCommonStatePublisher; workItem: OwnerIdentity; outcomes: ReviewOutcomePort;
-  projectId: () => Promise<string>; readLaunches?: () => Promise<readonly ReviewLaunch[]>; evidence: ReviewEvidencePort; decisions: ReviewDecisionPort; responses: ReviewResponsePort }
+  projectId: () => Promise<string>; readVehicle?: () => Promise<LiveReviewVehicle | undefined>; readLaunches?: () => Promise<readonly ReviewLaunch[]>; evidence: ReviewEvidencePort; decisions: ReviewDecisionPort; responses: ReviewResponsePort }
 const location = { root: "review-gate", namespace: "in-flight" } as const;
 
 /** match records named for the exact owner UID */
@@ -98,16 +99,19 @@ export class NativeReviewInFlightStateStore implements ReviewInFlightPort {
   async readReviewPassClaims(launches?: readonly ReviewLaunch[]): Promise<readonly ReviewPassClaim[]> {
     const reservations = await new HostedRequestOwnerIndex(this.input.publisher)
       .listForOwner(await this.input.projectId(), this.input.workItem);
+    const current = await this.input.readVehicle?.();
+    const isLive = (lineage: ReviewPassClaim["lineage"]) =>
+      this.input.readVehicle === undefined || reviewLineageIsLive(current, lineage);
     const claims = hostedLaunchIntents(launches ?? await this.input.readLaunches?.() ?? []);
-    claims.push(...reservations.map(record => ({
+    claims.push(...reservations.filter(record => isLive(record.lineage)).map(record => ({
       lineage: record.lineage, logicalPass: record.logicalPass, retryGeneration: 0, hostedReservation: record.fingerprint,
     })));
     for (const entry of await this.input.publisher.snapshot(location)) {
       if (!entry.name.startsWith(this.prefix)) continue;
       if (entry.kind !== "file") throw malformedNativeInFlightRecord(entry.name, "expected a file");
       const { state } = await this.parse(entry.content, entry.name);
-      if (state.kind === "frontline-run") claims.push(state);
-      if (state.kind !== "lane-progress") continue;
+      if (state.kind === "frontline-run" && isLive(state.lineage)) claims.push(state);
+      if (state.kind !== "lane-progress" || !isLive(state.lineage)) continue;
       claims.push(...state.attempts.map(attempt => {
         const pass = { lineage: state.lineage, logicalPass: attempt.logicalPass, retryGeneration: attempt.retryGeneration };
         if (state.lane !== "standard") return pass;
@@ -120,7 +124,7 @@ export class NativeReviewInFlightStateStore implements ReviewInFlightPort {
     // a completion can replace pending state while this inventory is being read
     const outcomes = await this.outcomes();
     const ended = new Set(outcomes.map(outcome => outcome.hosted?.admission.admissionId ?? outcome.attemptId));
-    return [...claims.filter(claim => claim.pendingOperationId === undefined || !ended.has(claim.pendingOperationId)), ...outcomes];
+    return [...claims.filter(claim => claim.pendingOperationId === undefined || !ended.has(claim.pendingOperationId)), ...outcomes.filter(outcome => isLive(outcome.lineage))];
   }
 
   private async readLaunchedPassProgress(producerId?: string) {
@@ -167,13 +171,18 @@ export class NativeReviewInFlightStateStore implements ReviewInFlightPort {
   async readOperationSnapshot(): Promise<ReviewOperationStateSnapshot> {
     try {
       const records = new Map<string, { version: number; state: ReviewOperationState | null }>();
-      const { outcomes, evidence } = await this.responses();
+      const snapshot = await this.responses();
+      const current = await this.input.readVehicle?.();
+      const isLive = (lineage: ReviewPassClaim["lineage"]) =>
+        this.input.readVehicle === undefined || reviewLineageIsLive(current, lineage);
+      const outcomes = snapshot.outcomes.filter(outcome => isLive(outcome.lineage));
+      const evidence = snapshot.evidence;
       for (const entry of await this.input.publisher.snapshot(location)) {
         if (!entry.name.startsWith(this.prefix)) continue;
         if (entry.kind !== "file") return { status: "incomplete",
           reason: `unexpected-in-flight-entry: Native execution entry '${entry.name}' is not a file. Repair or move aside this entry, then retry.` };
         const record = await this.parse(entry.content, entry.name);
-        records.set(record.operationId, { version: record.version, state: composeReviewInFlightState(record.state) });
+        if (!("lineage" in record.state) || isLive(record.state.lineage)) records.set(record.operationId, { version: record.version, state: composeReviewInFlightState(record.state) });
       }
       for (const outcome of outcomes) {
         if (outcome.lane !== "standard") continue;

@@ -7,7 +7,8 @@ import type { Store } from "../../../contract.js";
 import { sameOwner, type OwnerIdentity } from "../../../identity.js";
 import type { StoredReviewFact } from "../../../../../scripts/review-gate/core/ports.js";
 import { reviewFactListingError } from "../fact-access.js";
-import { listReviewLaunches, reviewLaunchRequestIds } from "../launch/access.js";
+import { isLiveReviewVehicle, readLiveReviewVehicle } from "../live-vehicle.js";
+import { listLiveReviewLaunches, reviewLaunchRequestIds } from "../launch/access.js";
 import type { ReviewLaunch } from "../launch/schema.js";
 import { reviewOutcomeLaunchRequestId } from "../launch/request-id.js";
 import { createReviewResponsePort } from "../evidence-root-selection/responses.js";
@@ -40,9 +41,11 @@ function isAcceptedStop(record: StoredReviewFact<ReviewDecision>): record is Sto
 async function readStopDecisions(input: OwnerContext) {
   const listing = await createReviewDecisionPort(input.store, input.owner).list();
   if (listing.status !== "complete") throw reviewFactListingError(listing);
+  const stops = listing.records.filter(isAcceptedStop).filter(({ value: { choice: { offer } } }) =>
+    offer.repositoryId === input.repositoryId && sameOwner(offer.owner, input.owner));
+  const current = stops.length === 0 ? undefined : await readLiveReviewVehicle(input.store, input.owner);
   return {
-    stops: listing.records.filter(isAcceptedStop).filter(({ value }) =>
-      value.choice.offer.repositoryId === input.repositoryId && sameOwner(value.choice.offer.owner, input.owner)),
+    stops: stops.filter(({ value }) => isLiveReviewVehicle(current, value.choice.offer.vehicle)),
     withdrawn: new Set(listing.records.flatMap(({ value }) =>
       value.choice.kind === "withdrawal" ? [value.choice.decisionKey] : [])),
   };
@@ -55,7 +58,7 @@ export async function readStoppedHostedLaunches(input: OwnerContext, launches: r
   return new Set(launches.filter(launch => {
     const { codeRead } = launch;
     return launch.repositoryId === input.repositoryId && codeRead?.kind === "hosted" && stops.some(({ value }) =>
-      value.choice.offer.pair.headSha === codeRead.admission.headSha
+      isLiveReviewVehicle(value.choice.offer.vehicle, launch.binding.kind) && value.choice.offer.pair.headSha === codeRead.admission.headSha
       && Date.parse(launch.recordedAt) <= Date.parse(value.decidedAt ?? ""));
   }).map(launch => launch.id));
 }
@@ -133,8 +136,8 @@ function performedCodeFixHead({ performance, binding }: ReviewEvidence, vehicle:
 export async function readAcceptedStopPair(input: StopContext, choice: Choice,
   launches?: readonly ReviewLaunch[]): Promise<ReviewStartingPoint> {
   if (choice.offer.fixes.length === 0) return choice.pair;
-  const ownLaunches = (launches ?? (await listReviewLaunches(input.store, input.owner)).map(record => record.value))
-    .filter(launch => launch.repositoryId === input.repositoryId);
+  const ownLaunches = (launches ?? (await listLiveReviewLaunches(input.store, input.owner)).map(record => record.value))
+    .filter(launch => launch.repositoryId === input.repositoryId && isLiveReviewVehicle(choice.offer.vehicle, launch.binding.kind));
   const heads = [...new Set([...criteriaHeads(choice, ownLaunches), ...await codeFixHeads(input, choice, ownLaunches)])];
   const exec: GitExec = (command, args, controls) => input.exec(command, args, { ...controls, cwd: input.cwd });
   let head = choice.pair.headSha;

@@ -21,7 +21,7 @@ import { hasDeliveryReviewPlan } from "./accepted-stop-policy.js";
 import { readReviewLaunchHead } from "./review-launch-source.js";
 import { readApprovedCriteriaFixes } from "./review-launch-criteria-fixes.js";
 import { createReviewResponsePort } from "../../../lib/store/kinds/review/evidence-root-selection/responses.js";
-import { listReviewLaunches, readReviewLaunch } from "../../../lib/store/kinds/review/launch/access.js";
+import { listLiveReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
 import type { ReviewLaunch } from "../../../lib/store/kinds/review/launch/schema.js";
 import type { ReviewLaunchCriterionIdentity } from "../../../lib/store/kinds/review/launch/criteria.js";
 import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
@@ -101,7 +101,7 @@ async function recordedStop(input: StopCheckout, written: StoredReviewFact<Revie
   if (!decision.success) throw new Error("Restore the accepted stop at its exact decision key and retry.");
   const context = createReviewCompositionContext({ ...input, workItem: input.owner });
   if (context.family.mode === "stored") {
-    const launches = (await listReviewLaunches(input.store, input.owner)).map(record => record.value);
+    const launches = (await listLiveReviewLaunches(input.store, input.owner)).map(record => record.value);
     await retireStopPendingLooks({ ...input, ...context, ports: context.family.ports,
       readHead: async () => (await readReviewLaunchHead(input)).headSha },
     input.repositoryId, launches, decision.data.choice.offer.pair.headSha, decision.data.decidedAt);
@@ -113,7 +113,7 @@ async function recordedStop(input: StopCheckout, written: StoredReviewFact<Revie
 
 async function approvedCodeFixes(input: StopCheckout, offer: AcceptedStopOffer) {
   const { store, owner, repositoryId } = input;
-  const launches = (await listReviewLaunches(store, owner)).map(record => record.value)
+  const launches = (await listLiveReviewLaunches(store, owner)).map(record => record.value)
     .filter(launch => launch.repositoryId === repositoryId && launch.binding.kind === offer.vehicle);
   const requests = new Map(launches.flatMap(launch => launch.codeRead === undefined ? [] : [[launch.codeRead.requestId, launch] as const]));
   const { outcomes, evidence } = await createReviewResponsePort(store, owner).list();
@@ -171,8 +171,7 @@ async function approvedCriteriaFix(input: StopCheckout, offer: AcceptedStopOffer
   const { store, owner } = input;
   const approved = await readApprovedCriteriaFixes(store, owner, pass);
   if (approved === null) return undefined;
-  const launch = (await readReviewLaunch(store, owner, approved.pass.launchId))?.value;
-  return launch === undefined ? undefined : { findingIds: approved.findingIds, launch };
+  return { findingIds: approved.findingIds, launch: approved.launch };
 }
 
 function addUnconfirmedCriteria(criteria: Map<string, ReviewLaunchCriterionIdentity>, launch: ReviewLaunch) {

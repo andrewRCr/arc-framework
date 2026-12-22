@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 import { sameOwner, type OwnerIdentity } from "../../../lib/store/identity.js";
 import type { Store } from "../../../lib/store/contract.js";
 import type { CanonicalDigest } from "../../../lib/kernel/index.js";
-import { createReviewLaunch, listReviewLaunches, reviewLaunchRequestIds } from "../../../lib/store/kinds/review/launch/access.js";
+import { createReviewLaunch, listLiveReviewLaunches, reviewLaunchRequestIds } from "../../../lib/store/kinds/review/launch/access.js";
 import { reviewAttemptLaunchRequestId, reviewLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import type { ReviewLaunch, ReviewLaunchCodeRead } from "../../../lib/store/kinds/review/launch/schema.js";
 import type { OrderedLocalRead } from "../../../lib/git/review-read-input.js";
@@ -63,7 +63,7 @@ async function publishCodeOnlyLaunch(input: LaunchContext, target: ReviewTarget,
 /** open the launch writer and readers over the same invocation as the local operation */
 export function createLocalLaunchAdmissionPort(input: LaunchContext,
   readClaims: () => Promise<readonly ReviewPassClaim[]>): LocalLaunchAdmissionPort {
-  const readLaunches = async () => (await listReviewLaunches(input.store, input.workItem)).map(record => record.value);
+  const readLaunches = async () => (await listLiveReviewLaunches(input.store, input.workItem)).map(record => record.value);
   return {
     readClaims,
     read: async id => {

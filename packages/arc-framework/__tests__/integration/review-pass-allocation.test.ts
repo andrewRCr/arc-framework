@@ -1,7 +1,7 @@
 import { setTimeout as waitForCompetingAdmission } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
 import { createReviewLaunch, listReviewLaunches } from "../../src/lib/store/kinds/review/launch/access.js";
-import { reviewOutcomeLaunchRequestId, reviewLaunchRequestId } from "../../src/lib/store/kinds/review/launch/request-id.js";
+import { reviewOutcomeLaunchRequestId } from "../../src/lib/store/kinds/review/launch/request-id.js";
 import { recordLocalResultConfirmation } from "../../src/lib/store/kinds/review/launch/local-confirmation.js";
 import { canonicalDigest } from "../../src/lib/kernel/index.js";
 import { reviewDecisionKey } from "../../src/lib/store/kinds/review/decision/key.js";
@@ -10,6 +10,7 @@ import { admitConditionalLocal, completeConditionalLocal, createNativeConditiona
   from "../fixtures/native-conditional-local.js";
 import { expect, it, onTestFinished } from "vitest";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
+import { seedHostedReviewLaunch } from "../helpers/store/review-launch.js";
 import { bindNativeReviewPorts } from "../helpers/store/native-review-ports.js";
 import { localOutcome } from "../fixtures/review-outcome.js";
 import { createHostedHandleFixture } from "../fixtures/hosted-review.js";
@@ -140,12 +141,7 @@ it("reports the launched hosted failure on logical pass two while zero passes ha
     readPassClaims: () => ports.inFlight.readReviewPassClaims(), authorizeCapacity: async () => {}, now: "2026-12-16T18:00:00Z" });
   if (decision.state !== "admitted") throw new Error("Expected a fresh hosted admission");
   const { admission } = decision;
-  const requestId = reviewLaunchRequestId({ kind: "hosted", hostedAdmissionId: admission.admissionId,
-    logicalPass: admission.logicalPass, retryGeneration: 0 });
-  await createReviewLaunch(harness.reference.store, owner, { schemaVersion: 1, id: randomUUID(), repositoryId: project,
-    binding: { kind: "errand", headSha: target.headSha }, recordedAt: "2026-12-16T18:00:00Z",
-    codeRead: { kind: "hosted", requestId, admission: { headSha: target.headSha, admittedBase: target.baseRef, earlierStartingPoint: null,
-          observation: { baseTipSha: target.diffBaseSha, mergeBaseSha: target.diffBaseSha, pullRequestBase: target.baseRef } }, logicalPass: admission.logicalPass, retryGeneration: 0 } }, []);
+  await seedHostedReviewLaunch(harness.reference.store, owner, admission, "2026-12-16T18:00:00Z");
   await recordHostedRequestConclusion(ports.inFlight, { admission, now: "2026-12-16T18:00:01Z",
     result: { schemaVersion: 1, mode: "review-hosted-request", state: "terminal-failure", nextAction: "stop",
       provider: admission.sourceId, requestedCoverage: admission.requestedCoverage,

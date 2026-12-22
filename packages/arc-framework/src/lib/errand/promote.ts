@@ -6,7 +6,7 @@ import type { TransientIdentityRecord } from "./identity-record.js";
 import type { OrdinaryErrandRecord } from "./identity-transitions.js";
 import {
   createErrandPromotionResult,
-  type ErrandPromotionResult,
+  type ErrandPromotionResult, type PromotionFixSelection, type PromotionOutstandingFix,
 } from "./promotion-result.js";
 
 /** which wrapper floor the Errand crossed */
@@ -29,6 +29,7 @@ export interface PromotionFrameReceipt {
   originEntry: string | null;
   originEntrySourceDigest: CanonicalDigest | null;
   metaCommitted: boolean;
+  fixes?: PromotionFixSelection;
   closedChangeRequest?: { number: number; url: string } | null;
   /** operational owner binding; absent for tracked in-repo promotion */
   uid?: string;
@@ -43,7 +44,7 @@ export type PromotionFrameResult = PromotionFrameReceipt
       destructiveEffect: string;
       recommendedPromptText: string;
     }
-  | { kind: "refused"; reason: PromotionRefusalReason; message: string }
+  | { kind: "refused"; reason: PromotionRefusalReason; message: string; outstandingFixes?: PromotionOutstandingFix[] }
   | { kind: "error"; message: string };
 
 export type PromotionRefusalReason = ErrandRefusalReason;
@@ -194,7 +195,7 @@ async function runFrame(
       }),
     };
   }
-  if (frame.kind === "refused") return { result: refusal(frame.reason, frame.message) };
+  if (frame.kind === "refused") return { result: refusal(frame.reason, frame.message, frame.outstandingFixes) };
   if (frame.kind === "error") return { result: failure(code, frame.message) };
   return { frame };
 }
@@ -216,6 +217,8 @@ function success(
     allocation: frame.allocation,
     parentCheckoutPath: frame.parentCheckoutPath,
     closedChangeRequest: frame.closedChangeRequest ?? null,
+    keptFixes: frame.fixes?.keptFixes ?? [],
+    withdrawnFixes: frame.fixes?.withdrawnFixes ?? [],
     settlement: frame.metaCommitted
       ? {
           state: "settled",
@@ -243,7 +246,7 @@ function isOrdinary(record: TransientIdentityRecord): record is OrdinaryErrandRe
   return record.kind === "errand" && record.purpose === "errand";
 }
 
-function refusal(reason: PromotionRefusalReason, text: string): ErrandPromotionResult {
+function refusal(reason: PromotionRefusalReason, text: string, outstandingFixes?: PromotionOutstandingFix[]): ErrandPromotionResult {
   return createErrandPromotionResult({
     outcome: "refused",
     operation: "errand-promote",
@@ -251,6 +254,7 @@ function refusal(reason: PromotionRefusalReason, text: string): ErrandPromotionR
     checkoutPath: null,
     generation: null,
     reason,
+    ...(outstandingFixes === undefined ? {} : { outstandingFixes }),
     recommendedPromptText: text,
   });
 }

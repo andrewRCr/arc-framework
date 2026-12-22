@@ -1,5 +1,6 @@
 /** Select invocation-bound durable review ports while retaining repository adapters. */
-import { listReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
+import { listLiveReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
+import { readLiveReviewVehicle } from "../../../lib/store/kinds/review/live-vehicle.js";
 import type { GitCommonStatePublisher } from "../../../lib/git-common-state.js";
 import { createProjectIdentityReader } from "../../../lib/store/project-identity.js";
 import { NativeReviewInFlightStateStore } from "../hosts/local/in-flight-state-store.js";
@@ -9,7 +10,7 @@ import type { ApprovedDispositionRecordIndex, ApprovedDispositionRecordStore, Re
   ReviewOutcomePort, ReviewEvidencePort, ReviewDecisionPort, ReviewResponsePort } from "../core/ports.js";
 import { createReviewOutcomePort } from "../../../lib/store/kinds/review/outcome/access.js";
 import { createReviewEvidencePort } from "../../../lib/store/kinds/review/evidence/access.js";
-import { createReviewDecisionPort } from "../../../lib/store/kinds/review/decision/access.js";
+import { createLiveReviewDecisionPort } from "../../../lib/store/kinds/review/decision/access.js";
 import { requireReviewWorkItem } from "../../../lib/store/kinds/review/access-shared.js";
 import { createReviewResponsePort } from "../../../lib/store/kinds/review/evidence-root-selection/responses.js";
 
@@ -38,12 +39,13 @@ export function bindReviewFamilyPorts<T extends RepositoryReviewFamilyPorts>(inp
   const owner = requireReviewWorkItem(input.owner, "Binding stored review ports");
   const evidence = createReviewEvidencePort(input.store, owner);
   const outcomes = createReviewOutcomePort(input.store, owner);
-  const decisions = createReviewDecisionPort(input.store, owner);
+  const decisions = createLiveReviewDecisionPort(input.store, owner);
   const responses = createReviewResponsePort(input.store, owner);
   const store = input.store;
   const inFlight = new NativeReviewInFlightStateStore({
     withReviewAdmissionLock: input.withReviewAdmissionLock,
-    readLaunches: async () => (await listReviewLaunches(store, owner)).map(record => record.value), publisher: input.publisher, workItem: owner,
+    readVehicle: () => readLiveReviewVehicle(store, owner),
+    readLaunches: async () => (await listLiveReviewLaunches(store, owner)).map(record => record.value), publisher: input.publisher, workItem: owner,
     outcomes, evidence, decisions, responses, projectId: input.projectId ?? createProjectIdentityReader(input.store) });
   return { mode: "stored", ports: { inFlight, outcomes, evidence, decisions, responses, dispositions: evidence } };
 }

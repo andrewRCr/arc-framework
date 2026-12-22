@@ -10,7 +10,7 @@ import type { OwnerIdentity } from "../../../lib/store/identity.js";
 import type { Store } from "../../../lib/store/contract.js";
 import { createReviewOutcomePort } from "../../../lib/store/kinds/review/outcome/access.js";
 import { readLatestReviewStartingPointEvidence } from "../../../lib/store/kinds/review/launch/starting-point.js";
-import { listReviewLaunches, reviewLaunchRequestIds } from "../../../lib/store/kinds/review/launch/access.js";
+import { listLiveReviewLaunches, reviewLaunchRequestIds } from "../../../lib/store/kinds/review/launch/access.js";
 import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
 import { RepositoryDeliveryMemberLookup } from "../hosts/local/delivery-member-lookup.js";
@@ -105,7 +105,7 @@ export async function readStandingAcceptedStop(input: StopInput): Promise<Native
 /** recover the launched local failure which still owns review at this exact head */
 export async function readAttestedLocalFailure(input: { store: Store; owner: OwnerIdentity; repositoryId: string; headSha: string }) {
   const { store, owner, repositoryId, headSha } = input;
-  const launches = (await listReviewLaunches(store, owner)).map(record => record.value)
+  const launches = (await listLiveReviewLaunches(store, owner)).map(record => record.value)
     .filter(launch => launch.repositoryId === repositoryId);
   const requests = reviewLaunchRequestIds(launches);
   if (requests.size === 0) return undefined;

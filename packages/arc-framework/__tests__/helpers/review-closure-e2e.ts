@@ -46,19 +46,26 @@ const hasPr = fs.existsSync(${JSON.stringify(join(bin, "open"))});
 const head = hasPr ? git("rev-parse", "refs/heads/" + branch) : "";
 const testMerge = "a".repeat(40);
 const url = "https://github.com/" + repository + "/pull/${pull}";
-const pr = { number: ${pull}, url, state: merged ? "MERGED" : "OPEN", baseRefName: "main", headRefName: branch,
+const closed = fs.existsSync(${JSON.stringify(join(bin, "closed"))});
+const pr = { number: ${pull}, url, state: merged ? "MERGED" : closed ? "CLOSED" : "OPEN", baseRefName: "main", headRefName: branch,
   headRefOid: head };
 const print = value => console.log(JSON.stringify(value));
 const stackTip = ${JSON.stringify(stackTip ?? null)};
 if (command === "repo view") print({ nameWithOwner: repository, defaultBranchRef: { name: "main" } });
 else if (command === "pr ready") process.exitCode = 0;
-else if (command === "pr list") print(hasPr ? [pr] : []);
+else if (command === "pr list") {
+  const keys = args[args.indexOf("--json") + 1]?.split(",") ?? [];
+  const headFilter = args.includes("--head") ? args[args.indexOf("--head") + 1] : branch;
+  const stateFilter = args.includes("--state") ? args[args.indexOf("--state") + 1] : "open";
+  const matches = hasPr && branch === headFilter && (stateFilter === "all" || stateFilter === pr.state.toLowerCase());
+  print(matches ? [keys.includes("isCrossRepository") ? { ...pr, isCrossRepository: false } : pr] : []);
+}
 else if (command === "pr view") print(hasPr ? { ...pr, isCrossRepository: false } : {});
 else if (command === "pr checks") print([{ name: "CI", state: "SUCCESS", bucket: "pass", link: "" }]);
 else if (command === "api repos/" + repository) print({ allow_merge_commit: true, allow_squash_merge: false, allow_rebase_merge: false });
 else if (command === "api repos/" + repository + "/branches/main") print({});
 else if (command === "api repos/" + repository + "/commits/" + testMerge) print({ parents: [{ sha: base }, { sha: head }] });
-else if (command === "api repos/" + repository + "/pulls/${pull}") print({ number: ${pull}, state: merged ? "closed" : "open",
+else if (command === "api repos/" + repository + "/pulls/${pull}") print({ number: ${pull}, state: merged || closed ? "closed" : "open",
   merged: Boolean(merged), draft: false, head: { ref: branch, sha: head, repo: { full_name: repository } },
   base: { ref: "main", sha: base, repo: { full_name: repository } }, merge_commit_sha: merged || testMerge, mergeable: true });
 else if (stackTip && command === "api repos/" + repository + "/pulls/" + stackTip.pull) print({
@@ -91,6 +98,7 @@ else { console.error("Unexpected host invocation:", ...args); process.exitCode =
   }
   return {
     open: () => writeFile(join(bin, "open"), ""),
+    close: () => writeFile(join(bin, "closed"), ""),
     attempts: () => readFile(join(bin, "merge-attempts"), "utf8").then(value => value.trim().split("\n"), () => []),
     merges: () => readFile(join(bin, "merge-calls"), "utf8").then(value => value.trim().split("\n"), () => []),
     env: { PATH: `${bin}${delimiter}${process.env.PATH ?? ""}`, GIT_TERMINAL_PROMPT: "0", FORCE_COLOR: undefined },

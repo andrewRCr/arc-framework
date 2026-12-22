@@ -1,4 +1,11 @@
 /** store-backed frame steps composed by ordinary Errand promotion */
+import { readHistoricalMetaNextAction } from "../store/kinds/meta/history.js";
+import { withRepositoryReviewOperationLock } from "../../scripts/review-gate/hosts/local/git-common-state.js";
+import { laneContinuationOperationId } from "../../scripts/review-gate/lane-progress.js";
+import { promotionFixNextAction, readPromotionFixSelection, readPromotionOutstandingFixes, resolvePromotionFixSelection,
+  type PromotionFixFlags } from "./promote-review-fixes.js";
+import type { PromotionFixSelection } from "./promotion-result.js";
+import type { ReviewCheckoutReads } from "../../scripts/review-gate/runtime/command-reads.js";
 import { SlugSchema, type CanonicalDigest } from "../kernel/index.js";
 import { TransientIdentityRecordV3Schema, type TransientIdentityRecordV3 } from "./identity-record.js";
 import type { OrdinaryErrandRecord } from "./identity-transitions.js";
@@ -19,7 +26,8 @@ import { bindPromotionReentry, type PromotionReentryEvidence } from "./change-re
 import { checkPromotionPull, promotionRetry } from "./promote-change-request.js";
 import { settleCreationSlugEdges } from "../store/creation-slug-settlement.js";
 /** caller-owned checkout frame metadata stays outside these storage steps */
-export interface StorePromotionOptions {
+export interface StorePromotionOptions extends PromotionFixFlags {
+  reads?: ReviewCheckoutReads;
   store: Store; exec: GitExec; repository: string; slug: string; name: string; type?: string;
   floor: PromoteFloor; owner: string; identity: string; priority?: string; class?: string;
   base?: string; confirmForeignGeneration?: string; json?: boolean;
@@ -80,9 +88,38 @@ async function replace(input: StorePromotionOptions, source: OrdinaryErrandRecor
   }
   const prepared = await prepareReplacement(input, source, basis);
   if (prepared.kind !== "ready") return prepared;
+  return replaceUnderReviewLock(prepared, source);
+}
+
+type PreparedReplacement = Extract<Awaited<ReturnType<typeof prepareReplacement>>, { kind: "ready" }>;
+
+async function replaceUnderReviewLock(prepared: PreparedReplacement, source: OrdinaryErrandRecord): Promise<PromotionFrameResult> {
+  const { options, basis, tip } = prepared;
+  const { reads, cwd, repository } = options;
+  if (reads === undefined) return finishReplacement(prepared, source);
+  const uid = ownerHolderRequest(basis).uid;
+  const lock = laneContinuationOperationId({ lane: "standard", repositoryId: repository, headSha: tip,
+    lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: source.claimId, headSha: tip } });
+  return withRepositoryReviewOperationLock(reads.exec, cwd, lock, 10_000,
+    () => withRepositoryReviewOperationLock(reads.exec, cwd, `review-admission/${uid}`, 10_000,
+      () => finishReplacement({ ...prepared, options: { ...options, store: reads.live } }, source), reads), reads);
+}
+
+async function finishReplacement(prepared: PreparedReplacement, source: OrdinaryErrandRecord): Promise<PromotionFrameResult> {
+  const { options, tip, closedChangeRequest, basis } = prepared;
+  const fixes = await prepareFixSelection(options, basis, source);
+  if (fixes.kind === "refused") return fixes;
+  if (source.state !== "awaiting-merge") return writeReplacement(prepared, source, fixes.fixes);
+  const reentered = await reenterSource(options, source, basis, tip, closedChangeRequest);
+  if (reentered.kind !== "ready") return reentered;
+  return writeReplacement({ ...prepared, ...reentered }, source, fixes.fixes);
+}
+
+async function writeReplacement(prepared: PreparedReplacement, source: OrdinaryErrandRecord,
+  fixes: PromotionFixSelection): Promise<PromotionFrameResult> {
   const { options, tip, closedChangeRequest, branch, inherited, basis: readyBasis } = prepared;
   const reference = RecordReferenceSchema.parse({ ...readyBasis.reference, kind: "work-item/meta", owner: { ...readyBasis.reference.owner, name: options.name } });
-  const content = promotionMeta(options, source, branch);
+  const content = promotionMeta(options, source, branch, fixes);
   const placement = recordWritePlacement(readyBasis);
   const links = mergeLifecycleLinks(readyBasis.links, { branches: [{ repository: options.repository, ref: branch, linkedAs: "created", excluded: inherited.excluded }] });
   const settlement = await settleCreationSlugEdges(options.store, options.name, reference.owner);
@@ -98,7 +135,7 @@ async function replace(input: StorePromotionOptions, source: OrdinaryErrandRecor
   if (meta.status === "refused") return refused(meta.refusal.condition);
   const conflict = primaryConflict(meta.result);
   if (conflict !== undefined) return refused(conflict);
-  return receipt(options, meta.result, source, branch, "applied", metaPath, closedChangeRequest);
+  return receipt(options, meta.result, source, branch, "applied", metaPath, fixes, closedChangeRequest);
 }
 async function prepareReplacement(input: StorePromotionOptions, source: OrdinaryErrandRecord, basis: StoreRecord) {
   const uid = ownerHolderRequest(basis).uid;
@@ -120,10 +157,16 @@ async function prepareReplacement(input: StorePromotionOptions, source: Ordinary
   if (tip === undefined) return refused(
     `Local Errand branch '${source.branch}' is missing. Fetch its work, restore the local branch, then retry: ${retry(input)}`);
   const closedChangeRequest = pull?.closedChangeRequest ?? null;
-  if (source.state !== "awaiting-merge") return { kind: "ready" as const, options, basis, tip, closedChangeRequest, branch, inherited };
-  const reentered = await reenterSource(options, source, basis, tip, closedChangeRequest);
-  if (reentered.kind !== "ready") return reentered;
-  return { ...reentered, tip, closedChangeRequest, branch, inherited };
+  return { kind: "ready" as const, options, basis, tip, closedChangeRequest, branch, inherited };
+}
+
+async function prepareFixSelection(options: BoundStorePromotionOptions, basis: StoreRecord,
+  source: OrdinaryErrandRecord) {
+  const { store, repository: repositoryId } = options;
+  const outstanding = await readPromotionOutstandingFixes({ store, repositoryId, owner: basis.reference.owner }, source);
+  const selected = resolvePromotionFixSelection(outstanding, options, retry(options));
+  return selected.kind === "ready" ? selected : { ...refused(selected.message),
+    reason: "promotion-fix-selection-required" as const, outstandingFixes: outstanding };
 }
 
 async function checkReplacementPull(options: BoundStorePromotionOptions, source: OrdinaryErrandRecord, basis: StoreRecord, tip: string | undefined) {
@@ -176,10 +219,11 @@ function primaryConflict(record: StoreRecord): string | undefined {
   return record.conflicts.length === 0 ? undefined
     : `The promotion primary has unresolved conflicts: ${record.conflicts.map((reference) => JSON.stringify(reference)).join(", ")}. Resolve the named conflict records, then retry this promotion.`;
 }
-function promotionMeta(options: StorePromotionOptions, source: OrdinaryErrandRecord, branch: string): string {
+function promotionMeta(options: StorePromotionOptions, source: OrdinaryErrandRecord, branch: string, fixes: PromotionFixSelection): string {
   return renderMetaFile(options.name, { owner: options.owner, branch, state: options.floor === "derivation" ? "Planning" : "Active",
     currentWorkflow: options.floor === "derivation" ? "draft-design" : "process-task-loop",
-    nextAction: options.floor === "derivation" ? "Resolve the design before further implementation." : "Backfill a brief spec and task list, then continue implementation.",
+    nextAction: promotionFixNextAction(options.floor === "derivation" ? "Resolve the design before further implementation."
+      : "Backfill a brief spec and task list, then continue implementation.", fixes),
     promotionReceipt: `errand-v1/${source.slug}/${source.claimId}`,
     ...(options.priority === undefined ? {} : { priority: MetaPrioritySchema.parse(options.priority) }),
     ...(options.class === undefined ? {} : { workClass: MetaWorkClassSchema.parse(options.class) }) });
@@ -193,7 +237,7 @@ async function recover(options: StorePromotionOptions): Promise<PromotionFrameRe
   if (history.status === "refused") return refused(history.refusal.condition);
   const recovered = sourceFromHistory(history.result, fields.promotionReceipt, meta);
   if (recovered === undefined || meta.reference.owner.name !== options.name) return refused("The primary lacks this exact Errand promotion receipt and history.");
-  const { source, tip, recorded } = recovered;
+  const { source, tip, recorded, fixes } = recovered;
   const ownerFailure = sourceOwnerRefusal(options.identity, source);
   if (ownerFailure !== null) return { kind: "refused", reason: "identity-conflict", message: ownerFailure };
   const checkout = await options.checkout(source, "recoverPromoted", ownerHolderRequest(meta).uid);
@@ -212,7 +256,7 @@ async function recover(options: StorePromotionOptions): Promise<PromotionFrameRe
     `Promotion branch conflict: ${branch} is at ${current}, but the role write recorded ${tip}. Preserve the existing branch, repair the target to that recorded cut (or move the unrelated branch aside), then retry this exact promotion.`);
   if (current === undefined) await options.exec("git", ["branch", branch, tip], { cwd: bound.cwd });
   await options.exec("git", ["switch", branch], { cwd: bound.cwd });
-  return receipt(bound, meta, source, branch, "idempotent", metaPath, pull?.closedChangeRequest);
+  return receipt(bound, meta, source, branch, "idempotent", metaPath, fixes, pull?.closedChangeRequest);
 }
 function sourceOwnerRefusal(identity: string, source: TransientIdentityRecordV3): string | null {
   if (source.kind !== "errand" || source.purpose !== "errand") return null;
@@ -220,7 +264,7 @@ function sourceOwnerRefusal(identity: string, source: TransientIdentityRecordV3)
   return source.owner === identity ? null : `Errand ${source.slug} is owned by ${source.owner}. Run this promotion as its owner ${source.owner}.`;
 }
 function sourceFromHistory(entries: readonly HistoryEntry[],
-  promotionReceipt: string | null, meta: StoreRecord): { source: OrdinaryErrandRecord; tip: string | undefined; recorded?: PromotionPull } | undefined {
+  promotionReceipt: string | null, meta: StoreRecord): { source: OrdinaryErrandRecord; tip: string | undefined; recorded?: PromotionPull; fixes: PromotionFixSelection } | undefined {
   for (const [index, entry] of entries.entries()) {
     if (entry.reference.kind !== "work-item/record" || entry.content === null) continue;
     let decoded: unknown; try { decoded = JSON.parse(entry.content); } catch { continue; }
@@ -233,15 +277,16 @@ function sourceFromHistory(entries: readonly HistoryEntry[],
     const promotion = role?.reference.kind === "work-item/meta" && sameReference(role.reference, meta.reference)
       && provenance !== undefined && "verb" in provenance && provenance.verb === "errand-promote"
       && provenance.lifecycleAction === "promote" ? provenance : undefined;
-    return { source, tip: promotion?.codeHead, recorded: promotion?.promotionPull };
+    return { source, tip: promotion?.codeHead, recorded: promotion?.promotionPull,
+      fixes: readPromotionFixSelection(promotion === undefined || role === undefined ? null : readHistoricalMetaNextAction(role)) };
   }
   return undefined;
 }
 function receipt(options: BoundStorePromotionOptions, meta: StoreRecord, source: OrdinaryErrandRecord, branch: string,
-  kind: "applied" | "idempotent", metaPath: string, closed?: PromotionFrameReceipt["closedChangeRequest"]): PromotionFrameReceipt {
+  kind: "applied" | "idempotent", metaPath: string, fixes: PromotionFixSelection, closed?: PromotionFrameReceipt["closedChangeRequest"]): PromotionFrameReceipt {
   return { ...options.frame, kind, subject: { slug: source.slug, claimId: source.claimId },
     generation: `errand-v1/${source.slug}/${source.claimId}`, branch, metaPath,
-    closedChangeRequest: closed == null ? null : { number: closed.number, url: closed.url },
+    fixes, closedChangeRequest: closed == null ? null : { number: closed.number, url: closed.url },
     metaCommitted: true, uid: ownerHolderRequest(meta).uid, originEntry: source.originEntry,
     originEntrySourceDigest: source.origin === "inbox" ? source.originEntrySourceDigest as CanonicalDigest | null : null };
 }

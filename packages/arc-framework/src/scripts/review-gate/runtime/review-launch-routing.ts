@@ -1,5 +1,5 @@
 /** describe the skips and pull-request debt at a launch */
-import { listReviewLaunches, reviewLaunchRequestIds } from "../../../lib/store/kinds/review/launch/access.js";
+import { listLiveReviewLaunches, reviewLaunchRequestIds } from "../../../lib/store/kinds/review/launch/access.js";
 import { readConfirmedLocalResults } from "../../../lib/store/kinds/review/launch/local-confirmation.js";
 import { createReviewDecisionPort } from "../../../lib/store/kinds/review/decision/access.js";
 import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
@@ -70,7 +70,7 @@ function selectedLaunchSources(sources: readonly string[], source: string | unde
 export async function readOwedReviewSources(input: {
   store: Store; owner: OwnerIdentity; repositoryId: string; outcomes: ReviewOutcomePort;
 }): Promise<readonly string[] | undefined> {
-  const launches = (await listReviewLaunches(input.store, input.owner)).map(record => record.value)
+  const launches = (await listLiveReviewLaunches(input.store, input.owner)).map(record => record.value)
     .filter(value => value.repositoryId === input.repositoryId);
   const owed = launches.filter(launch => launch.owedCodeRead !== undefined).at(-1);
   if (owed?.owedCodeRead === undefined) return undefined;

@@ -6,7 +6,7 @@ import { unwrapReviewRecordResult } from "../../../lib/store/kinds/review/access
 import { ReviewAdversarialPassSchema } from "../../../lib/store/kinds/review/adversarial-pass/schema.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import { decodeReviewFactListing, reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
-import { listReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
+import { listLiveReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
 import type { ReviewLaunchArtifacts } from "../../../lib/store/kinds/review/launch/artifacts.js";
 import type { ReviewLaunchCriterion, ReviewLaunchCriterionIdentity, ReviewLaunchMark } from "../../../lib/store/kinds/review/launch/criteria.js";
 import type { ReviewLaunch } from "../../../lib/store/kinds/review/launch/schema.js";
@@ -108,7 +108,7 @@ async function readCriteriaChange(owner: OwnerIdentity, previous: SingletonLaunc
 }
 
 async function fixedHeadLaunches({ store, owner, repositoryId, headSha }: LaunchOwner, throughId?: string): Promise<SingletonLaunch[]> {
-  const launches = (await listReviewLaunches(store, owner)).map(entry => entry.value)
+  const launches = (await listLiveReviewLaunches(store, owner)).map(entry => entry.value)
     .filter((launch): launch is SingletonLaunch => launch.repositoryId === repositoryId && "artifacts" in launch
       && owner.type === "work-item" && launch.binding.singleton.uid === owner.uid
       && !(launch.codeRead?.kind === "local" && launch.codeRead.orderedRead !== null

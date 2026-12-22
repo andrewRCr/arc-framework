@@ -8,6 +8,7 @@ import { decodeReviewOutcome } from "../outcome/parser.js";
 import type { ReviewDecision } from "./schema.js";
 import { laneSubjectOwnerMatches } from "../../../../../scripts/review-gate/core/lane-admission.js";
 import { reviewOutcomeLaunchRequestId } from "../launch/request-id.js";
+import { isLiveReviewVehicle } from "../live-vehicle.js";
 import { sameOwner } from "../../../identity.js";
 import { decodeReviewLaunch } from "../launch/schema.js";
 import { heldPassRequests, hasNamedStop, launchedPassConclusion, type HeldPassChoice } from "./held-additional-pass.js";
@@ -58,6 +59,7 @@ async function checkHeldPass(input: WriteCheckInput, choice: HeldPassChoice): Pr
   if (history.status !== "known") return [history.rule];
   const related = history.entries.filter(({ key }) => key !== input.reference.key);
   const prior = related.flatMap(({ key, value }) => value.choice.kind === "held-additional-pass"
+    && isLiveReviewVehicle(choice.vehicle, value.choice.vehicle)
     && value.choice.repositoryId === choice.repositoryId && sameOwner(value.choice.owner, choice.owner)
     ? [{ key, choice: value.choice }] : []).sort((a, b) => b.choice.generation - a.choice.generation)[0];
   if (choice.generation !== (prior?.choice.generation ?? 0) + 1

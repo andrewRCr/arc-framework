@@ -6,6 +6,7 @@ import { readReviewRecord } from "../../../lib/store/kinds/review/access-shared.
 import { parseReviewAdversarialPass } from "../../../lib/store/kinds/review/adversarial-pass/parser.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import { readReviewLaunch } from "../../../lib/store/kinds/review/launch/access.js";
+import { isLiveReviewVehicle, readLiveReviewVehicle } from "../../../lib/store/kinds/review/live-vehicle.js";
 import type { CriteriaFixWitness } from "../../../lib/store/kinds/review/launch/schema.js";
 import type { ReviewLaunchCriterion } from "../../../lib/store/kinds/review/launch/criteria.js";
 import { readAcceptedStop, readStopsWithFixWithdrawals, withdrawnCriteriaFixes } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
@@ -21,8 +22,10 @@ export async function readApprovedCriteriaFixes(store: Store, owner: OwnerIdenti
   const record = await readReviewRecord(store, reference);
   const pass = record === null ? null : parseReviewAdversarialPass(record.content);
   if (pass === null || !("launchId" in pass)) return null;
+  const launch = await readReviewLaunch(store, owner, pass.launchId);
+  if (launch === null || !isLiveReviewVehicle(await readLiveReviewVehicle(store, owner), launch.value.binding.kind)) return null;
   const findingIds = pass.dispositions.filter(disposition => disposition.action === "fix").map(disposition => disposition.findingId);
-  return findingIds.length === 0 ? null : { pass, findingIds };
+  return findingIds.length === 0 ? null : { pass, findingIds, launch: launch.value };
 }
 
 /** resolve the bounded read's source independently of whether this launch witnesses its fixes */
@@ -60,10 +63,10 @@ export async function bindCriteriaFixWitness(request: ReviewLaunchRequest, basis
     throw new ReviewOwnerSelectionError("invalid-input", "The Owner withdrew a criteria fix named by this witness.",
       { text: "Launch with the approved fixes still owed, or record a new criteria pass and approval before witnessing the withdrawn work." });
   }
-  const source = (await readReviewLaunch(input.store, basis.owner, approved.pass.launchId))?.value;
-  const read = source !== undefined && "criteriaRead" in source ? source.criteriaRead : undefined;
+  const { launch: source } = approved;
+  const read = "criteriaRead" in source ? source.criteriaRead : undefined;
   const { codeHead } = approved.pass;
-  if (read === undefined || source?.repositoryId !== target.repositoryId || codeHead === target.headSha) {
+  if (read === undefined || source.repositoryId !== target.repositoryId || codeHead === target.headSha) {
     throw invalidCriteriaFix("The approved criteria pass must bind a recorded read at the head before the fixes.");
   }
   await deriveLocalReviewTargetFromCoordinates({ ...input, repositoryId: target.repositoryId,
@@ -80,7 +83,7 @@ export async function readAcceptedCriteriaFixMarks(store: Store, basis: ReviewLa
   const fixes = stop?.value.choice.offer.fixes.filter(fix => fix.kind === "criteria" && fix.pass === witness.pass);
   if (fixes === undefined || !witness.findingIds.every(id => fixes.some(fix => fix.findingIds.includes(id)))) return undefined;
   const approved = await readApprovedCriteriaFixes(store, owner, witness.pass);
-  const original = approved === null ? undefined : (await readReviewLaunch(store, owner, approved.pass.launchId))?.value;
+  const original = approved?.launch;
   if (original === undefined || !("criteria" in original) || !isDeepStrictEqual(original.artifacts, basis.artifacts)) {
     throw new ReviewOwnerSelectionError("invalid-input", "The criteria fix's earlier marks bind a different design or task list.",
       { text: "Resolve the changed criteria through the review launch, then witness the approved fix against current marks." });

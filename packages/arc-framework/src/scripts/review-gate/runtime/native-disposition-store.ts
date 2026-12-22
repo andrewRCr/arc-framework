@@ -1,6 +1,7 @@
 /** Command-compatible approved response access over native evidence publishers. */
 import type { ApprovedDispositionRecordStore, ApprovedDispositionRecordIndex } from "../core/ports.js";
 import { publishNativeReviewPerformance } from "./native-review-performance.js";
+import { isLiveReviewVehicle, type LiveReviewVehicle } from "../../../lib/store/kinds/review/live-vehicle.js";
 import type { ConfirmResponseHeadContinuation } from "../core/response-head-continuation.js";
 import { publishNativeReviewApproval } from "./native-review-approval.js";
 import { currentApprovedDispositionNode } from "../core/advisory-records.js";
@@ -8,7 +9,10 @@ import type { ApprovedDispositionRecord } from "../core/advisory-records.js";
 import { publishNativeReviewSuccessor, type NativeReviewSuccessorInput } from "./native-review-successor.js";
 
 /** One invocation's checked store, producer facts, and execution reader. */
-type NativeDispositionStoreInput = Omit<NativeReviewSuccessorInput, "record"> & { confirmResponseHeadContinuation?: ConfirmResponseHeadContinuation };
+type NativeDispositionStoreInput = Omit<NativeReviewSuccessorInput, "record"> & {
+  confirmResponseHeadContinuation?: ConfirmResponseHeadContinuation;
+  readVehicle?: () => Promise<LiveReviewVehicle | undefined>;
+};
 
 /** Persist complete response facts while composing existing command reads from portable evidence. */
 export class NativeApprovedDispositionRecordStore implements ApprovedDispositionRecordStore, ApprovedDispositionRecordIndex {
@@ -20,6 +24,10 @@ export class NativeApprovedDispositionRecordStore implements ApprovedDisposition
     return this.input.evidence.listDispositionRecords();
   }
   async appendDispositionRecord(record: ApprovedDispositionRecord): Promise<{ dispositionRecordRef: string }> {
+    const { readVehicle } = this.input;
+    if (record.errand !== null && readVehicle !== undefined && !isLiveReviewVehicle(await readVehicle(), "errand")) {
+      throw new Error("This Errand's review has ended. Size the promoted design unit and launch its own review before approving any fixes.");
+    }
     const node = currentApprovedDispositionNode(record);
     const fixResponse = node.singletonFixResponse ?? node.errandFixResponse ?? node.deliveryMemberFixResponse;
     const written = fixResponse !== null

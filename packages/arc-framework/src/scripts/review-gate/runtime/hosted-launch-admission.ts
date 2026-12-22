@@ -1,7 +1,7 @@
 /** bind an ordinary hosted admission to the launch's immutable request ID */
 import { canonicalize } from "../../../lib/kernel/index.js";
 import type { AdmittedHostedReviewRequest } from "../../../lib/git/hosted-review-starting-point.js";
-import { listReviewLaunches, reviewLaunchRequestIds } from "../../../lib/store/kinds/review/launch/access.js";
+import { listLiveReviewLaunches, reviewLaunchRequestIds } from "../../../lib/store/kinds/review/launch/access.js";
 import { readConfirmedLocalResults } from "../../../lib/store/kinds/review/launch/local-confirmation.js";
 import { createReviewDecisionPort } from "../../../lib/store/kinds/review/decision/access.js";
 import { readStoppedHostedLaunches } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
@@ -48,7 +48,7 @@ export async function readHostedLaunch(
   if (input.family.mode !== "stored") throw new HostedLaunchError("A hosted launch requires stored review state.");
   if (launch.launchId === undefined) return undefined;
   const owner = requireReviewWorkItem(input.workItem, "A hosted launch");
-  const launches = await listReviewLaunches(input.store, owner);
+  const launches = await listLiveReviewLaunches(input.store, owner);
   const found = launches.find(({ value }) => value.id === launch.launchId && value.repositoryId === repositoryId);
   if (found?.value.codeRead?.kind !== "hosted" || launches.some(({ value }) => value.supersedes === launch.launchId)) {
     throw new HostedLaunchError("Select the exact current hosted launch of this review owner, then retry.");
@@ -129,7 +129,7 @@ export function assertHostedLaunchPass(launch: HostedLaunchRead | undefined,
 /** read the owner's exact current launch request identities */
 export async function readHostedLaunchRequestIds(input: Pick<ReviewCompositionContext, "workItem" | "store">):
 Promise<ReadonlySet<string>> {
-  const launches = await listReviewLaunches(input.store, requireReviewWorkItem(input.workItem, "A hosted launch"));
+  const launches = await listLiveReviewLaunches(input.store, requireReviewWorkItem(input.workItem, "A hosted launch"));
   return reviewLaunchRequestIds(launches.map(({ value }) => value));
 }
 
@@ -147,7 +147,7 @@ Promise<((owner: LaneProgressState) => LaneProgressState) | undefined> {
   const { store, workItem } = input;
   if (store?.capabilities.stateOffBranch !== true || workItem === undefined) return undefined;
   const [launches, confirmed] = await Promise.all([
-    listReviewLaunches(store, workItem), readConfirmedLocalResults(createReviewDecisionPort(store, workItem)),
+    listLiveReviewLaunches(store, workItem), readConfirmedLocalResults(createReviewDecisionPort(store, workItem)),
   ]);
   const ids = reviewLaunchRequestIds(launches.filter(record => record.value.repositoryId === repositoryId).map(record => record.value));
   return owner => {

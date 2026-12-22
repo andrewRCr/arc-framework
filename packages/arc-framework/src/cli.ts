@@ -969,6 +969,8 @@ errand
   .option("--floor <floor>", "Which floor the errand crossed: derivation | scale (required)")
   .option("--priority <priority>", "Design unit priority for the minted meta")
   .option("--class <class>", "Design unit Class for the minted meta")
+  .option("--keep-fixes <ids>", "Keep the named approved fixes as work for the unit (JSON array)")
+  .option("--withdraw-fixes <ids>", "Withdraw the named approved fixes (JSON array)")
   .option("--confirm-foreign-generation <generation>", "Confirm the exact foreign Errand generation")
   .option("--json", "Emit the producer-validated mutation result")
   .action(withInteractionContext(

@@ -4,6 +4,7 @@ import { delimiter, join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
 import { listReviewLaunches } from "../../src/lib/store/kinds/review/launch/access.js";
+import { writeMetaDesign, writeMetaTaskList } from "../../src/lib/store/kinds/meta/bullet-writers.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { readLatestReviewStartingPoint } from "../../src/lib/store/kinds/review/launch/starting-point.js";
 import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
@@ -19,8 +20,8 @@ import { setupWorktreeSiblings } from "../helpers/multi-clone.js";
 import { additionalRead, approveScenarioFinding, approveScenarioFindings, approveScenarioFix, attestRead, installReviewScenarioHost, moveReviewBase, prepareRead,
   olderCandidate, readResult, revertAdoptedReview, stopReason, stopWithFix, watchCandidate } from "../helpers/review-closure-e2e.js";
 import { localPrepareRequest } from "../helpers/review-protocol.js";
-import { seedStore } from "../helpers/store/seed-store.js";
-import { runArc, runArcWithStdin } from "./helpers.js";
+import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
+import { runArc, runArcAnchored, runArcWithStdin } from "./helpers.js";
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 
 // hosted Windows runs these about six times slower than Linux, whose slowest case takes 16 s
@@ -91,7 +92,7 @@ async function errand(withPriorReview = true, candidateHistory?: "absent" | "ret
       : runArcWithStdin(args, cwd, `${JSON.stringify(stdin)}\n`, options));
     return guard ? guard.check(args, result) : result;
   };
-  return { cwd, git, branch, base, head, adopted, prior, host, cli, hostedBin: join(primary, ".git", "hosted-review"),
+  return { cwd, git, branch, base, head, adopted, prior, host, cli, owner, hostedBin: join(primary, ".git", "hosted-review"),
     review: (args: string[], input: unknown) => cli(["review", ...args, "-"], input),
     point: () => readLatestReviewStartingPoint({ cwd, exec, store, owner, repositoryId, outcomes: family.ports.outcomes }),
     outcome: (id: string) => family.ports.outcomes.read(id),
@@ -677,4 +678,88 @@ it("keeps the Errand's complete pass held after a fix and releases it once at th
   await checkAsks(f, fixedHead, { blockers: [] }, false);
   expect(await records(f)).toEqual(released);
   await finishMerge(f, approved);
+}, scenarioTimeout);
+
+async function sizeHead(f: Fixture) {
+  return readResult(await f.review(["changeset", "resolve"], {
+    schemaVersion: 1, forLaunch: true, target: { kind: "change-set", baseRef: "main", diffBaseSha: f.base, headSha: f.head },
+  }), 0);
+}
+
+async function promotedArtifacts(f: Fixture, name: string) {
+  const meta = await readStoreRecord(f.cwd, identity, recordReferences["work-item/meta"](f.owner));
+  const { reference: { owner } } = meta;
+  expect(meta.fields).toMatchObject({ nextAction: expect.stringContaining("fix-value") });
+  await seedStore(f.cwd, identity, [
+    { reference: meta.reference, expected: meta.version, placement: { kind: "active" }, links: meta.links,
+      content: writeMetaTaskList(writeMetaDesign(meta.content, [`spec-${name}.md`]), `tasks-${name}.md`) },
+    { reference: recordReferences["work-item/spec"](owner), content: "# Design\n\nKeep the separate contribution.\n" },
+    { reference: recordReferences["work-item/task-list"](owner), content: "# Task List\n\n## Success Criteria\n\n- [x] Keep the separate contribution.\n" },
+  ]);
+}
+
+it("asks what to do with an unperformed approved fix before promoting the Errand", async () => {
+  const f = await errand(false);
+  const sizing = await sizeHead(f);
+  const prepared = await prepareRead(f.review, { ...reviewRequest,
+    launch: { schemaVersion: 1, sizing, purpose: "follow-up", marks: [] },
+  }, "complete");
+  await attestRead(f.review, prepared, "errand-before-promotion", reviewedPath);
+  await approveScenarioFix(f, prepared, reviewedPath, identity);
+  await f.host.close();
+  expect((await f.cli(["store", "remote", "origin", "off"])).exitCode).toBe(0);
+  const args = ["errand", "promote", slug, "--name", "promoted-unit", "--floor", "scale", "--class", "Light", "--json"];
+  const promote = (...flags: string[]) => runArcAnchored([...args, ...flags], f.cwd,
+    { timeout: 50_000, env: f.host.env });
+
+  const refused = readResult(await promote(), 1);
+  expect(refused).toMatchObject({ outcome: "refused", outstandingFixes: [
+    { id: "fix-value", title: "Correct the default", location: `${reviewedPath}:1`, read: { kind: "code", producerId: prepared.operationId } },
+  ], recommendedPromptText: expect.stringMatching(/--keep-fixes <ids>.*--withdraw-fixes <ids>/su) });
+  const invalid = readResult(await promote("--keep-fixes", '["fix-value"]', "--withdraw-fixes", '["fix-value"]'), 1);
+  expect(invalid.outstandingFixes).toEqual(refused.outstandingFixes);
+  expect(await f.git("branch", "--show-current")).toBe(branch);
+  expect(await f.git("rev-parse", "HEAD")).toBe(f.head);
+  expect(readResult(await promote("--keep-fixes", '["fix-value"]', "--withdraw-fixes", "[]"), 0))
+    .toMatchObject({ outcome: "applied", keptFixes: ["fix-value"], withdrawnFixes: [] });
+  expect(await f.git("branch", "--show-current")).toBe("feat/promoted-unit");
+  expect(await f.git("rev-parse", "HEAD")).toBe(f.head);
+  expect(readResult(await promote(), 0)).toMatchObject({ outcome: "idempotent", keptFixes: ["fix-value"], withdrawnFixes: [] });
+
+  await promotedArtifacts(f, "promoted-unit");
+  await f.git("push", "origin", `${f.base}:refs/heads/feat/promoted-unit`);
+  const status = () => f.cli(["review", "status", "--target",
+    JSON.stringify({ repository, headRef: "feat/promoted-unit", headSha: f.head })]);
+  const beforeFirstLook = readResult(await status(), 0);
+  expect(beforeFirstLook, JSON.stringify(beforeFirstLook)).toMatchObject({ target: { headSha: f.head }, localReadRequired: true,
+    routedObligation: { state: "review-required" } });
+  const first = await prepareRead(f.review, { ...reviewRequest,
+    launch: { schemaVersion: 1, sizing: await sizeHead(f), purpose: "criteria-walk",
+      marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "retained.ts", deviation: null }] },
+  }, "complete");
+  const launches = await f.launches();
+  expect(launches.map(record => record.value)).toEqual(expect.arrayContaining([
+    expect.objectContaining({ binding: { kind: "errand", headSha: f.head } }),
+    expect.objectContaining({ binding: { kind: "singleton", singleton: { workUnit: "promoted-unit", uid: expect.any(String), headSha: f.head } },
+      codeRead: expect.objectContaining({ kind: "local", logicalPass: 1 }), criteriaRead: expect.any(Object) }),
+  ]));
+  await attestRead(f.review, first, "unit-first-review");
+  expect(readResult(await status(), 0)).toMatchObject({ routedObligation: { state: "settled" } });
+}, scenarioTimeout);
+
+it("records a late local result against the promoted Errand's original request", async () => {
+  const f = await errand(false);
+  const pending = await prepareRead(f.review, { ...reviewRequest,
+    launch: { schemaVersion: 1, sizing: await sizeHead(f), purpose: "follow-up", marks: [] },
+  }, "complete");
+  await f.host.close();
+  expect((await f.cli(["store", "remote", "origin", "off"])).exitCode).toBe(0);
+  const promote = await runArcAnchored(["errand", "promote", slug, "--name", "promoted-unit", "--floor", "scale", "--json"], f.cwd,
+    { timeout: 50_000, env: f.host.env });
+  expect(readResult(promote, 0)).toMatchObject({ outcome: "applied" });
+  await attestRead(f.review, pending, "late-errand-result");
+  expect(await f.outcome(pending.operationId)).toMatchObject({ value: {
+    target: { headSha: f.head }, lineage: { vehicleKind: "errand" }, outcome: "clean",
+  } });
+  expect(await f.point()).toEqual({ kind: "read", startingPoint: null });
 }, scenarioTimeout);

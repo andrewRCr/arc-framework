@@ -10,6 +10,7 @@ import { reviewOutcomeLaunchRequestId } from "./request-id.js";
 import type { ReviewOutcome } from "../outcome/schema.js";
 import { reviewOutcomeSpentCompletePass } from "../outcome/counts.js";
 import { ReviewLaunchSchema, type ReviewLaunch } from "./schema.js";
+import { isLiveReviewVehicle, readLiveReviewVehicle } from "../live-vehicle.js";
 
 function launchAccess(store: Store, owner: OwnerIdentity) {
   return createReviewFactAccess(store, id => recordReferences["review/launch"](owner, id),
@@ -32,6 +33,14 @@ export async function listReviewLaunches(store: Store, owner: OwnerIdentity): Pr
   }
   return [...listing.records].sort((left, right) => Date.parse(left.value.recordedAt) - Date.parse(right.value.recordedAt)
     || left.value.id.localeCompare(right.value.id));
+}
+
+/** list launches bound to the owner's current review vehicle */
+export async function listLiveReviewLaunches(store: Store, owner: OwnerIdentity): Promise<readonly StoredReviewFact<ReviewLaunch>[]> {
+  const history = await listReviewLaunches(store, owner);
+  if (history.length === 0) return history;
+  const current = await readLiveReviewVehicle(store, owner);
+  return history.filter(({ value }) => isLiveReviewVehicle(current, value.binding.kind));
 }
 
 /** publish a new launch atomically with the versions inspected for it */

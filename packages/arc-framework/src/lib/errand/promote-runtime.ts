@@ -1,4 +1,6 @@
 /** production local-frame transaction for ordinary Errand promotion */
+import type { PromotionFixFlags } from "./promote-review-fixes.js";
+import type { ReviewCheckoutReads } from "../../scripts/review-gate/runtime/command-reads.js";
 import type { Store } from "../store/contract.js";
 import type { StoreSyncPort } from "../store/operational-sync.js";
 import type { LocusPorts } from "../work-unit/locus-ports.js";
@@ -33,7 +35,7 @@ import type { DerivedCheckoutRow } from "../locus/derived-roster.js";
 import { ordinaryErrandTransform, type OrdinaryErrandRecord } from "./identity-transitions.js";
 import { transactTransientIdentities } from "./identity-transaction.js";
 import type { OpenOrdinaryErrandRuntimeOptions } from "./open-runtime.js";
-import type { ErrandPromotionResult } from "./promotion-result.js";
+import { createErrandPromotionResult, type ErrandPromotionResult } from "./promotion-result.js";
 import { authorizeErrandTerminal, type ErrandTerminalAuthority } from "./terminal-authority.js";
 import {
   promoteOrdinaryErrand,
@@ -43,7 +45,8 @@ import {
   type PromotionRefusalReason,
 } from "./promote.js";
 
-export interface PromoteOrdinaryErrandRuntimeOptions {
+export interface PromoteOrdinaryErrandRuntimeOptions extends PromotionFixFlags {
+  reads?: ReviewCheckoutReads;
   /** optional operational store injected by the lifecycle caller */
   store?: Store;
   /** optional synchronization bound to that same operational store */
@@ -90,6 +93,11 @@ export async function promoteOrdinaryErrandAtRuntime(
   options: PromoteOrdinaryErrandRuntimeOptions,
 ): Promise<ErrandPromotionResult> {
   if (options.store?.capabilities.stateOffBranch) return promoteStoreErrandAtRuntime(options, (frame) => settlePromotedOccupancy(options, frame));
+  if (options.keepFixes !== undefined || options.withdrawFixes !== undefined) {
+    return createErrandPromotionResult({ outcome: "refused", operation: "errand-promote", subject: null, checkoutPath: null,
+      generation: null, reason: "promotion-fix-selection-required", outstandingFixes: [],
+      recommendedPromptText: "The repository-backed Errand has no stored review fixes to transfer. Omit both fix flags and retry." });
+  }
   const io = { exec: options.exec, execInput: options.execInput, identity: options.identity };
   const remote = await configuredIdentityRemote(options.exec);
   return promoteOrdinaryErrand({

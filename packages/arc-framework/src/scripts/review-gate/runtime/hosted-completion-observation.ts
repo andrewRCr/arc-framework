@@ -2,6 +2,7 @@
 import { workUnitPathTreatmentContext } from "../../../lib/base-drift/current-adapters.js";
 import { completeHostedReview, completionNotObserved,
   type UnobservedHostedReviewCompletion } from "../../../lib/git/hosted-review-starting-point.js";
+import { isLiveReviewVehicle, readLiveReviewVehicle } from "../../../lib/store/kinds/review/live-vehicle.js";
 import { listReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
 import { reviewLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import type { HostedAwaitResult } from "../hosted/await.js";
@@ -30,6 +31,10 @@ export async function observeHostedCompletion(input: CompletionContext,
   if (result.state !== "clean" && result.state !== "findings") return result;
   const launch = await readHostedCompletionLaunch(input, result.handle);
   if (launch?.codeRead?.kind !== "hosted") return result;
+  if (input.workItem !== undefined) {
+    const current = await readLiveReviewVehicle(input.reads?.live ?? input.store, input.workItem);
+    if (current !== undefined && !isLiveReviewVehicle(current, launch.binding.kind)) return result;
+  }
   const request = launch.codeRead.admission;
   const { handle } = result;
   const { reviewTarget } = handle.admission;

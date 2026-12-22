@@ -1,7 +1,8 @@
 /** read closure from the exact owner's launched review history */
 import type { Store } from "../../../lib/store/contract.js";
 import type { OwnerIdentity } from "../../../lib/store/identity.js";
-import { listReviewLaunches, reviewLaunchRequestIds } from "../../../lib/store/kinds/review/launch/access.js";
+import { listLiveReviewLaunches, reviewLaunchRequestIds } from "../../../lib/store/kinds/review/launch/access.js";
+import { readLiveReviewVehicle } from "../../../lib/store/kinds/review/live-vehicle.js";
 import type { ReviewLaunch } from "../../../lib/store/kinds/review/launch/schema.js";
 import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import { readConfirmedLocalResults } from "../../../lib/store/kinds/review/launch/local-confirmation.js";
@@ -296,7 +297,7 @@ function responseBlockers(launch: ReviewLaunch, outcome: ReviewOutcome, approval
 
 /** determine which launched reads need a result before an act can proceed */
 export async function readReviewClosure(input: ClosureInput): Promise<ReviewClosure> {
-  const launches = (await listReviewLaunches(input.store, input.owner)).map(record => record.value)
+  const launches = (await listLiveReviewLaunches(input.store, input.owner)).map(record => record.value)
     .filter(launch => launch.repositoryId === input.repositoryId);
   if (launches.length === 0 && input.act === undefined && input.stopComparison === undefined) {
     const held = await readHeldAdditionalPass(input);
@@ -323,10 +324,9 @@ export async function readReviewClosure(input: ClosureInput): Promise<ReviewClos
     : await readRoutedClosure(input, launches, context.family.ports.outcomes, input.act);
   const additional = await readAdditionalPassClosure(input, code, headSha);
   const routed = { ...routes, ...additional, blockers: [...routes.blockers, ...additional.blockers] };
-  const fixes = await readPerformedFixClosure(input, code, routed, context.family.ports.outcomes, headSha,
-    launches[0]?.binding.kind === "singleton");
-  const comparison = await readComparisonClosure(input, routed, context.family.ports.outcomes, headSha,
-    launches[0]?.binding.kind === "singleton");
+  const singleton = await readLiveReviewVehicle(input.store, input.owner) === "singleton";
+  const fixes = await readPerformedFixClosure(input, code, routed, context.family.ports.outcomes, headSha, singleton);
+  const comparison = await readComparisonClosure(input, routed, context.family.ports.outcomes, headSha, singleton);
   if (await readHead() !== headSha) throw closureHeadMoved();
   return { ...routed, ...fixes, comparison: comparison.comparison, creditedLook: comparison.creditedLook, acceptedStop: input.stopComparison?.acceptedStop,
     blockers: [...pending.blockers, ...criteria, ...code.blockers, ...routed.blockers, ...fixes.blockers,

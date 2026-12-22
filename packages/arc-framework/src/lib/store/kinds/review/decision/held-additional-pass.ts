@@ -6,7 +6,8 @@ import { reviewFactListingError } from "../fact-access.js";
 import { createReviewDecisionPort } from "./access.js";
 import type { ReviewDecision } from "./schema.js";
 import { reviewDecisionKey } from "./key.js";
-import { listReviewLaunches, reviewLaunchRequestIds } from "../launch/access.js";
+import { isLiveReviewVehicle, readLiveReviewVehicle } from "../live-vehicle.js";
+import { listLiveReviewLaunches, reviewLaunchRequestIds } from "../launch/access.js";
 import type { ReviewLaunch } from "../launch/schema.js";
 import { reviewOutcomeLaunchRequestId } from "../launch/request-id.js";
 import { createReviewOutcomePort } from "../outcome/access.js";
@@ -32,13 +33,15 @@ export async function readHeldAdditionalPass(input: StoredChange,
 export async function readHeldPassState(input: StoredChange, decisions: ReviewDecisionPort) {
   const listing = await decisions.list();
   if (listing.status !== "complete") throw reviewFactListingError(listing);
-  const latest = listing.records.filter(isHeldPass).filter(({ value: { choice } }) =>
-    choice.repositoryId === input.repositoryId && sameOwner(choice.owner, input.owner))
+  const holds = listing.records.filter(isHeldPass).filter(({ value: { choice } }) =>
+    choice.repositoryId === input.repositoryId && sameOwner(choice.owner, input.owner));
+  const current = holds.length === 0 ? undefined : await readLiveReviewVehicle(input.store, input.owner);
+  const latest = holds.filter(({ value }) => isLiveReviewVehicle(current, value.choice.vehicle))
     .sort((a, b) => b.value.choice.generation - a.value.choice.generation)[0];
   if (latest === undefined) return {};
   const records = listing.records.map(({ value }) => value);
   if (hasNamedStop(latest.value.choice, latest.reference.key, records)) return { latest };
-  const launches = (await listReviewLaunches(input.store, input.owner)).map(record => record.value);
+  const launches = (await listLiveReviewLaunches(input.store, input.owner)).map(record => record.value);
   const requests = heldPassRequests(latest.value.choice, reviewDecisionKey(latest.value), launches);
   if (requests.size === 0) return { latest, outstanding: latest };
   const outcomes = await createReviewOutcomePort(input.store, input.owner).list();
@@ -57,7 +60,7 @@ export function hasNamedStop(choice: HeldPassChoice, key: unknown, decisions: re
 export function heldPassRequests(choice: HeldPassChoice, key: string | undefined, launches: readonly ReviewLaunch[]) {
   const active = reviewLaunchRequestIds(launches);
   return new Map(launches.flatMap(({ repositoryId, codeRead, binding }) => repositoryId !== choice.repositoryId
-    || binding.kind !== choice.vehicle || codeRead === undefined || !active.has(codeRead.requestId)
+    || !isLiveReviewVehicle(choice.vehicle, binding.kind) || codeRead === undefined || !active.has(codeRead.requestId)
     || (key !== undefined && codeRead.heldPass !== key) ? [] : [[codeRead.requestId, {
       kind: codeRead.kind, headSha: binding.kind === "singleton" ? binding.singleton.headSha : binding.headSha,
     }] as const]));

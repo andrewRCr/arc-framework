@@ -8,7 +8,7 @@ import type { Store } from "../../../contract.js";
 import type { OwnerIdentity } from "../../../identity.js";
 import { reviewFactListingError } from "../fact-access.js";
 import type { ReviewOutcome } from "../outcome/schema.js";
-import { listReviewLaunches, reviewLaunchRequestIds } from "./access.js";
+import { listLiveReviewLaunches, reviewLaunchRequestIds } from "./access.js";
 import { reviewOutcomeLaunchRequestId } from "./request-id.js";
 import { reviewOutcomeKey } from "../outcome/key.js";
 import { readConfirmedLocalResults } from "./local-confirmation.js";
@@ -49,7 +49,7 @@ export async function readLatestReviewStartingPointEvidence(input: StartingPoint
 }
 
 async function repositoryLaunches(input: StartingPointInput): Promise<ReviewLaunch[]> {
-  return (await listReviewLaunches(input.store, input.owner)).map(record => record.value)
+  return (await listLiveReviewLaunches(input.store, input.owner)).map(record => record.value)
     .filter(launch => launch.repositoryId === input.repositoryId);
 }
 

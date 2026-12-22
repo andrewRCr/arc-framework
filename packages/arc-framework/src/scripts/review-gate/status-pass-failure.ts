@@ -1,5 +1,5 @@
 /** Project terminal hosted failures from the unfiltered standard lane owner. */
-import { listReviewLaunches, reviewLaunchRequestIds } from "../../lib/store/kinds/review/launch/access.js";
+import { listLiveReviewLaunches, reviewLaunchRequestIds } from "../../lib/store/kinds/review/launch/access.js";
 import { reviewAttemptLaunchRequestId } from "../../lib/store/kinds/review/launch/request-id.js";
 import { readRepositoryCandidateSupersessionChain } from "../../lib/store/kinds/review/candidate/history.js";
 import type { CandidateManagedRecordV1 } from "../../lib/work-unit/candidate-attestation.js";
@@ -54,7 +54,7 @@ async function hostedFailureCoveredByStop(input: Parameters<typeof readReviewSta
 async function selectStatusPassFailure(input: Parameters<typeof readReviewStatusPassFailure>[0],
   owner: NonNullable<Awaited<ReturnType<typeof readLaneProgressOwner>>>) {
   if (input.lineage.kind !== "delivery-member" && input.store?.capabilities.stateOffBranch === true && input.workItem !== undefined) {
-    const launches = await listReviewLaunches(input.store, input.workItem);
+    const launches = await listLiveReviewLaunches(input.store, input.workItem);
     const ids = reviewLaunchRequestIds(launches.map(record => record.value));
     if (ids.size > 0 || await usesLaunchedReviewAuthority(input, input.lineage)) {
       const latest = owner.attempts.filter(attempt => attempt.headSha === input.headSha

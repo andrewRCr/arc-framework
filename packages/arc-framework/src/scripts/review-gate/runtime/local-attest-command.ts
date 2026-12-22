@@ -78,7 +78,9 @@ export interface LocalAttestDependencies {
     evaluatorIdentity: string,
     memberHeadObjectId?: string,
     deliveryAdmission?: DeliveryLocalReviewAdmission,
+    historical?: LocalReviewState,
   ): Promise<LocalReviewAuthority>;
+  isHistoricalErrand?(state: LocalReviewState): Promise<boolean>;
   resolveGuidanceDigest(authority: LocalReviewAuthority, state: LocalReviewState): Promise<string>;
   confirmTarget(target: ReviewTarget, confirmed?: ReviewTarget): Promise<LocalTargetConfirmation>;
   recordConfirmation?(operationId: string): Promise<void>;
@@ -426,8 +428,9 @@ async function attestLocalReviewFromWorkingState(
       },
     });
   }
+  const historical = await dependencies.isHistoricalErrand?.(state) === true;
   const beforeAppend = await dependencies.confirmTarget(state.target);
-  if (beforeAppend.state === "stale-target") {
+  if (beforeAppend.state === "stale-target" && !historical) {
     return LocalAttestEnvelopeSchema.parse({
       schemaVersion: 1,
       mode: "review-local-attest",
@@ -448,13 +451,12 @@ async function attestLocalReviewFromWorkingState(
   // authenticate an ordinary work unit's control head — itself delivery-bound once the
   // terminal member's pull request is open — as a member, and fail its own comparison.
   const memberHead = state.vehicle.kind === "delivery-member" ? state.target.headSha : undefined;
-  const authority = state.deliveryAdmission === undefined
-    ? await dependencies.resolveAuthority(state.request.evaluatorIdentity, memberHead)
-    : await dependencies.resolveAuthority(
-        state.request.evaluatorIdentity,
-        memberHead,
-        state.deliveryAdmission,
-      );
+  const evaluator = state.request.evaluatorIdentity;
+  const authority = historical
+    ? await dependencies.resolveAuthority(evaluator, undefined, undefined, state)
+    : state.deliveryAdmission === undefined
+      ? await dependencies.resolveAuthority(evaluator, memberHead)
+      : await dependencies.resolveAuthority(evaluator, memberHead, state.deliveryAdmission);
   if (canonicalize(authority.vehicle) !== canonicalize(state.vehicle)
     || authority.authorIdentity !== state.request.authorIdentity
     || authority.evaluatorIdentity !== state.request.evaluatorIdentity
@@ -472,7 +474,8 @@ async function attestLocalReviewFromWorkingState(
   if (stop !== null) return stop;
   const appended = await publishAttestReceipt(dependencies, state, receipt, ledger.ledgerVersion);
   await dependencies.releaseMaterialization(request.operationId);
-  const afterAppend = await dependencies.confirmTarget(state.target, beforeAppend.target);
+  const afterAppend = beforeAppend.state === "stale-target" ? beforeAppend
+    : await dependencies.confirmTarget(state.target, beforeAppend.target);
   if (afterAppend.state === "current") await dependencies.recordConfirmation?.(request.operationId);
   if (afterAppend.state === "stale-target") {
     return LocalAttestEnvelopeSchema.parse({

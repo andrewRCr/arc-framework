@@ -10,6 +10,10 @@ import { parseReviewOutcome } from "../outcome/parser.js";
 import { reviewOutcomeKey } from "../outcome/key.js";
 import { parseReviewEvidence } from "../evidence/parser.js";
 import { parseReviewDecision } from "../decision/parser.js";
+import { decodeReviewEvidenceRootSelection } from "../evidence-root-selection/parser.js";
+import { decodeReviewLaunch } from "../launch/schema.js";
+import { isLiveReviewVehicle, reviewLineageIsLive } from "../live-vehicle.js";
+import { reviewDecisionIsLive } from "../decision/access.js";
 import { reviewDecisionKey } from "../decision/key.js";
 
 /** Identity-bearing portion of a pending attempt; the entire supplied state is hashed. */
@@ -110,21 +114,56 @@ function readinessRecords(result: Awaited<ReturnType<StoreView["list"]>>): Store
 }
 
 function deriveSingletonReadiness(input: SingletonReadinessInput): ReviewReadinessBinding {
-  const facts = input.singletonFacts.map(({ reference, content }) => ({
-    kind: reference.kind, key: reference.key, digest: canonicalDigest(JSON.parse(content) as unknown),
-  }));
   const outcomes = input.singletonFacts.flatMap(({ reference, content }) => {
     if (reference.kind !== "review/outcome") return [];
     const outcome = parseReviewOutcome(content);
     if (outcome === null) throw new Error("review/outcome: invalid content");
     return [outcome];
   });
-  const endedAttempts = new Set(outcomes.map(outcome => outcome.attemptId));
-  const endedAdmissions = new Set(outcomes.flatMap(outcome => outcome.hosted === undefined ? [] : [outcome.hosted.admission.admissionId]));
+  const liveOutcomes = outcomes.filter(outcome => reviewLineageIsLive("singleton", outcome.lineage));
+  const historical = new Set(outcomes.filter(outcome => !reviewLineageIsLive("singleton", outcome.lineage)).map(reviewOutcomeKey));
+  const facts = input.singletonFacts.filter(record => singletonReadinessFact(record, historical))
+    .map(({ reference, content }) => ({
+      kind: reference.kind, key: reference.key, digest: canonicalDigest(JSON.parse(content) as unknown),
+    }));
+  const endedAttempts = new Set(liveOutcomes.map(outcome => outcome.attemptId));
+  const endedAdmissions = new Set(liveOutcomes.flatMap(outcome => outcome.hosted === undefined ? [] : [outcome.hosted.admission.admissionId]));
   const pending = input.inFlight.filter(attempt => !endedAttempts.has(attempt.attemptId)
     && (attempt.hosted === undefined || !endedAdmissions.has(attempt.hosted.admission.admissionId)));
   return { status: "complete", digest: canonicalDigest({
     domain: "arc.review.singleton-readiness/v1", owner: input.subjectOwner.vehicleIdentity,
     facts: sortByCanonicalBytes(facts), pending: sortByCanonicalBytes(pending.map(attempt => canonicalDigest(attempt))),
   }) };
+}
+
+
+function singletonReadinessFact({ reference, content }: SingletonReadinessInput["singletonFacts"][number],
+  historical: ReadonlySet<string>): boolean {
+  switch (singletonReadinessKinds.find(kind => kind === reference.kind)) {
+    case "review/launch": {
+      const parsed = decodeReviewLaunch(content);
+      if (!parsed.success) throw new Error("review/launch: invalid content");
+      return isLiveReviewVehicle("singleton", parsed.data.binding.kind);
+    }
+    case "review/outcome":
+      return !historical.has(reference.key as string);
+    case "review/evidence": {
+      const evidence = parseReviewEvidence(content);
+      if (evidence === null) throw new Error("review/evidence: invalid content");
+      return !isLiveReviewVehicle("errand", evidence.binding?.kind ?? "") && !historical.has(evidence.result.outcomeKey);
+    }
+    case "review/evidence-root-selection": {
+      const selection = decodeReviewEvidenceRootSelection(content);
+      if (!selection.success) throw new Error("review/evidence-root-selection: invalid content");
+      return !historical.has(selection.data.outcomeKey);
+    }
+    case "review/decision": {
+      const decision = parseReviewDecision(content);
+      if (decision === null) throw new Error("review/decision: invalid content");
+      return reviewDecisionIsLive("singleton", decision);
+    }
+    case "review/adversarial-pass":
+    case undefined:
+      return true;
+  }
 }

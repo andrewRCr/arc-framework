@@ -1685,6 +1685,8 @@ export interface ErrandPromoteOptions {
   confirmForeignGeneration?: string;
   /** Emit the producer-validated mutation result without human decoration. */
   json?: boolean;
+  keepFixes?: string;
+  withdrawFixes?: string;
 }
 
 /** Validated input for promoting an errand into a work unit. */
@@ -1697,6 +1699,8 @@ export const ErrandPromoteInputSchema = z.object({
   class: WorkClassSchema.optional(),
   confirmForeignGeneration: ErrandTerminalGenerationSchema.optional(),
   json: z.boolean().optional(),
+  keepFixes: z.string().optional(),
+  withdrawFixes: z.string().optional(),
 }).strict();
 
 /** Registry contributions owned by value-bearing errand commands. */
@@ -1785,6 +1789,8 @@ export const errandCommandInputRegistrations = [
       "option.class": "class",
       "option.confirm-foreign-generation": "confirmForeignGeneration",
       "option.json": "json",
+      "option.keep-fixes": "keepFixes",
+      "option.withdraw-fixes": "withdrawFixes",
     },
   },
 ] as const satisfies readonly CommandInputRegistration[];
@@ -1940,7 +1946,15 @@ export const errandCommandInputPolicyDeclarations = [
       },
       mutationBoundary: "errand promote subject-generation authority",
       subprocess: "none",
-    })],
+    }), ...(["keep-fixes", "withdraw-fixes"] as const).map((flag) => declareCliOptionSite(flag, {
+      acquisition: "optional",
+      schemaOwnership: "owned",
+      schemaField: flag === "keep-fixes" ? "keepFixes" : "withdrawFixes",
+      cancellation: "not-applicable",
+      automation: { noInput: "preserve-absent", flags: [`--${flag} <ids>`], acceptedSyntax: [`--${flag} <ids>`] },
+      mutationBoundary: "errand promote approved review fixes",
+      subprocess: "none",
+    }))],
   },
 ] satisfies readonly CommandInputDeclaration[];
 
@@ -2030,7 +2044,8 @@ async function runErrandPromoteHandler(
   }
 
   const io = createUserIOContext(context?.subprocess);
-  if (!io.execInput) {
+  const { execInput } = io;
+  if (!execInput) {
     emitErrandPromoteFailure(
       "locus.errand-promote.identity",
       "The stdin Git boundary is unavailable.",
@@ -2045,9 +2060,14 @@ async function runErrandPromoteHandler(
 
   let result: ErrandPromotionResult;
   try {
-    const store = openDefaultStore(cwd, io.exec);
-    result = await promoteOrdinaryErrandAtRuntime({
-      store,
+    const { ReviewCommandReads } = await import("../scripts/review-gate/runtime/command-reads.js");
+    const command = context?.reviewReads ?? new ReviewCommandReads(io.exec);
+    const reads = command.forCheckout(cwd);
+    const store = reads.store;
+    result = await command.run(() => promoteOrdinaryErrandAtRuntime({
+      store, reads,
+      keepFixes: input.keepFixes,
+      withdrawFixes: input.withdrawFixes,
       slug,
       name: wuName,
       type: type !== undefined && type !== "" ? type : "feat",
@@ -2058,8 +2078,8 @@ async function runErrandPromoteHandler(
       protection: "full",
       base: settings["branch.base"],
       identity,
-      exec: io.exec,
-      execInput: io.execInput,
+      exec: reads.exec,
+      execInput,
       reentry: {
         locationTemplate: settings["worktree.location_template"],
         postCreateScript: settings["worktree.post_create"],
@@ -2070,7 +2090,7 @@ async function runErrandPromoteHandler(
         store,
         identity,
         baseBranch: settings["branch.base"],
-        exec: io.exec,
+        exec: reads.exec,
       }),
       confirmForeignGeneration: input.confirmForeignGeneration,
       json: opts.json === true,
@@ -2094,7 +2114,7 @@ async function runErrandPromoteHandler(
             : { kind: "error", message };
         }
       },
-    });
+    }));
   } catch (error) {
     result = createErrandPromotionResult({
       outcome: "error",

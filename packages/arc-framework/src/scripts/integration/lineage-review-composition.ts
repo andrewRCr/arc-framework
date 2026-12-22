@@ -9,7 +9,7 @@ import { readConfigSettings } from "../../lib/config/status-reader.js";
 import { RepositoryGitCommonStatePublisher } from "../../lib/git-common-state.js";
 import { createRawGitExec } from "../../lib/io-context.js";
 import { FrontlineReviewWorkError, namesRetiredReviewWork } from "../../lib/store/kinds/review/stored-frontline.js";
-import { listReviewLaunches, reviewLaunchRequestIds } from "../../lib/store/kinds/review/launch/access.js";
+import { listLiveReviewLaunches, reviewLaunchRequestIds } from "../../lib/store/kinds/review/launch/access.js";
 import { reviewOutcomeLaunchRequestId } from "../../lib/store/kinds/review/launch/request-id.js";
 import { createReviewResponsePort } from "../../lib/store/kinds/review/evidence-root-selection/responses.js";
 import { composeReviewDispositionRecord } from "../../lib/store/kinds/review/evidence/composed-record.js";
@@ -256,7 +256,7 @@ Promise<LineageReviewComposition> {
   const { input, publisher, store, workItem } = createLineageReviewContext(options);
   if (workItem?.type !== "work-item" || workItem.uid === undefined) throw new Error("Select the exact design unit.");
   const [launches, responses] = await Promise.all([
-    listReviewLaunches(store, workItem), createReviewResponsePort(store, workItem).list(),
+    listLiveReviewLaunches(store, workItem), createReviewResponsePort(store, workItem).list(),
   ]);
   const requestIds = reviewLaunchRequestIds(launches.map(launch => launch.value));
   const approved = responses.outcomes.flatMap(({ value: outcome }) => {

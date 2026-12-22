@@ -81,7 +81,8 @@ import {
   readLocalReviewBaseTip,
 } from "../hosts/local/repository-target.js";
 import { withRepositoryReviewOperationLock } from "../hosts/local/git-common-state.js";
-import { listReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
+import { readLiveReviewVehicle } from "../../../lib/store/kinds/review/live-vehicle.js";
+import { listLiveReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
 import { createReviewDecisionPort } from "../../../lib/store/kinds/review/decision/access.js";
 import { readStopsWithFixWithdrawals, stopNamesCodeFixSet } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
 import { readConfirmedLocalResults } from "../../../lib/store/kinds/review/launch/local-confirmation.js";
@@ -532,8 +533,11 @@ function responseDispositionDependencies(input: ReviewInvocationInput & ReviewIn
   operationStore: ReturnType<typeof createLocalPrepareDependencies>["operationStore"]) {
   const { family } = context;
   const confirmResponseHeadContinuation = createCandidateResponseHeadContinuationReader({ ...input, dispositionStore: family.ports.dispositions, operationStore: operationStore });
+  const owner = input.workItem;
   const dispositionStore = family.mode === "stored" ? new NativeApprovedDispositionRecordStore({
-    store: input.store, inFlight: operationStore, outcomes: family.ports.outcomes, evidence: family.ports.evidence,
+    store: input.store,
+    readVehicle: owner === undefined ? undefined : () => readLiveReviewVehicle(input.reads?.live ?? input.store, owner),
+    inFlight: operationStore, outcomes: family.ports.outcomes, evidence: family.ports.evidence,
     responses: family.ports.responses,
     readProjectId: input.projectId, now: () => new Date().toISOString(), confirmResponseHeadContinuation,
   }) : family.ports.dispositions;
@@ -550,7 +554,7 @@ RespondCommandDependencies["readLaunchConclusion"] {
     if (authority.status !== "found") return "unlaunched";
     const outcome = authority.outcome.value;
     const requestId = reviewOutcomeLaunchRequestId(outcome);
-    if (requestId === null || !(await listReviewLaunches(input.store, owner)).some(({ value }) =>
+    if (requestId === null || !(await listLiveReviewLaunches(input.store, owner)).some(({ value }) =>
       value.repositoryId === result.repositoryId && value.codeRead?.requestId === requestId)) {
       if (await usesLaunchedReviewAuthority(input, result.admission.lineage)) throw olderReviewProducer();
       return "unlaunched";

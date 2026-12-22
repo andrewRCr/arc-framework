@@ -12,6 +12,15 @@ import {
 import { ErrandTerminalGenerationSchema } from "./terminal-result.js";
 import { ErrandErrorCodeSchema, ErrandRefusalReasonSchema } from "./result-common.js";
 
+const FixIdsSchema = z.array(z.string().min(1));
+export const PromotionFixSelectionSchema = z.strictObject({ keptFixes: FixIdsSchema, withdrawnFixes: FixIdsSchema });
+export type PromotionFixSelection = z.infer<typeof PromotionFixSelectionSchema>;
+export const PromotionOutstandingFixSchema = z.strictObject({
+  id: z.string().min(1), title: z.string().nullable(), location: z.string().min(1),
+  read: z.strictObject({ kind: z.literal("code"), producerId: z.string().min(1) }),
+});
+export type PromotionOutstandingFix = z.infer<typeof PromotionOutstandingFixSchema>;
+
 const operation = z.literal("errand-promote");
 const subject = z.strictObject({
   kind: z.literal("errand"),
@@ -49,7 +58,7 @@ const settlement = z.union([
 const refusalReason = ErrandRefusalReasonSchema;
 
 export const ErrandPromotionResultSchema = z.union([
-  z.strictObject({ outcome: z.enum(["applied", "idempotent"]), ...exact, settlement,
+  z.strictObject({ outcome: z.enum(["applied", "idempotent"]), ...exact, settlement, ...PromotionFixSelectionSchema.shape,
     closedChangeRequest: z.strictObject({ number: z.number().int().positive(), url: z.url() }).nullable(),
   }),
   z.strictObject({
@@ -67,6 +76,7 @@ export const ErrandPromotionResultSchema = z.union([
     checkoutPath: LocusAbsolutePathSchema.nullable(),
     generation: ErrandTerminalGenerationSchema.nullable(),
     reason: refusalReason,
+    outstandingFixes: z.array(PromotionOutstandingFixSchema).optional(),
   }),
   z.strictObject({
     outcome: z.literal("error"),

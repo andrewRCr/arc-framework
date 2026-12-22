@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { workUnitPathTreatmentContext } from "../../../lib/base-drift/current-adapters.js";
 import type { Store } from "../../../lib/store/contract.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
-import { listReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
+import { listLiveReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
 import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import { createReviewOutcomePort } from "../../../lib/store/kinds/review/outcome/access.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
@@ -29,7 +29,7 @@ function witnessedMarks(launch: SingletonLaunch): boolean {
 }
 
 async function markLaunches(store: Store, basis: SingletonBasis, repositoryId: string): Promise<StoredReviewFact<SingletonLaunch>[]> {
-  const launches = await listReviewLaunches(store, basis.owner);
+  const launches = await listLiveReviewLaunches(store, basis.owner);
   return launches.flatMap(record => {
     const { value } = record;
     return value.repositoryId === repositoryId && "criteria" in value && value.criteria.length > 0

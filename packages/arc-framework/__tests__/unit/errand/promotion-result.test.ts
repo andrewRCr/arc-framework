@@ -24,6 +24,8 @@ describe("ErrandPromotionResultSchema", () => {
       allocation: "primary",
       parentCheckoutPath: null,
       closedChangeRequest: null,
+      keptFixes: [],
+      withdrawnFixes: [],
       settlement: {
         state: "commit-required",
         identity: "retained",
