@@ -102,4 +102,15 @@ nothing required and no Actions run of the pull request's own, `observeRequiredC
 `checkpointIntegration` refuses anything but `green`, and both merge commands return `awaiting-checks`. A retry reads
 the same. Traced in source, not run. Reported to that unit's session.
 
+## A required review at the ask
+
+- `createGhHostReviewPort` reads GitHub's `reviewDecision`; `REVIEW_REQUIRED` becomes `approval-required`. Only review
+  status composes it (`status-composition.ts`). Neither the checkpoint nor either merge command reads it.
+- `integrate-design-unit.md` and `run-errand.md` surface it at the ask. Both require direction for `changes-requested`;
+  for `approval-required` they only name it.
+- On a host refusal at an unmoved base, `mergeIntegration` records `merge-blocked` through `invalidated` and returns
+  `host-refused / stop`. Read in source, not run.
+- GitHub's `PullRequest.viewerCanMergeAsAdmin` says whether the signed-in account can bypass branch protections. Whether
+  ARC's merge request uses that bypass was not tested.
+
 ---
