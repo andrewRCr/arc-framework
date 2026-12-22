@@ -75,3 +75,16 @@
 - _Captured during:_ Errand `main-underwrap-sweep`, 2026-10-13; split from its Errand capture ("Keep branch residue
   out of the pre-commit in-flight advisory, reporting only staged overlaps") on 2026-10-14.
 
+### `[ ]` **Own the disposal of throwaway spike code, now that `graduation-cleanup` is gone**
+
+- _Shapes:_ `the spike-code dispositions and the durable-record paragraph.`
+- _Created:_ `2026-12-21`
+- _Id:_ `8a5b7663`
+
+- _Observation:_ the draft's dispositions table and its ADR paragraph both send throwaway spike code to the
+  `graduation-cleanup` ceremony to be dropped. That unit is abandoned: planning state no longer lives on branches, so
+  its planning-commit cleanup has nothing left to do. Spike code is still code on a branch, and nothing now drops it
+  before a merge, although throwaway is this design's default disposition.
+- _Approach:_ name the step that drops spike code inside this unit, and what checks that it ran before the
+  implementation merges. A squash or a planning-commit rewrite is not needed for it.
+- _Captured during:_ the inbox drain that abandoned `graduation-cleanup`.
