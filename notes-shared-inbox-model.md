@@ -36,4 +36,23 @@
 - **Entries added to other units:** `3427626d` (`nudge-offer-evaluation`) and `74520261` (`cutover-in-repo-removal`).
 - **Next look approved:** a fix check of these changes, then pass 2.
 
+## For the specification
+
+### Triage's stops, agreed with `autonomy-levels`
+
+State each stop by its condition and reason, and give its kind only as a label, since the two units' terms are still
+being reconciled. The kinds are those in `spec-review-orchestration-right-sizing.md` § Ground rules.
+
+| Stop                                                                       | Label                        |
+| -------------------------------------------------------------------------- | ---------------------------- |
+| A decision, an unclear home, a new design unit, splitting an entry         | Design                       |
+| Declining, merging duplicates, sending an entry to an unstarted unit       | The person's own word        |
+| Replacing a damaged queue                                                  | Break-out                    |
+| Settling an entry edited after it moved, where that could drop routed work | Break-out                    |
+| A move that goes ahead                                                     | None: it carries no decision |
+
+- None of these is a gate, and no autonomy level releases any of them.
+- No level reaches housekeeping, and none is planned. It stops only when it leaves something to decide, at every level.
+  The records need no room for one: a sweep's transient identity is enough for a later grant to bind to.
+
 ---
