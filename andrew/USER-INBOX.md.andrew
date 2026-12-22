@@ -776,28 +776,6 @@
 
 - _Captured during:_ `cutover-flip`, Task 3.R.a's diagnosis of the switch's suspected defects.
 
-### `[ ]` **Make a test's update mode take effect on a remote arc-offload runner, or say it cannot**
-- _Hold:_ `true`
-- _Created:_ `2026-12-02`
-- _Id:_ `008d816c`
-- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
-  the held pool (Owner, 2026-12-02).
-
-- _Observation:_ `UPDATE_SESSION_ENVELOPE_GOLDENS=1 arc-offload npm run -s test:file -- <e2e file>` placed on
-  `linux-box` (run `6b891e9ececb46ea8442b0d51dc90d76`) ran as a comparison: 6 cases failed against the old goldens and
-  no golden changed in the checkout. The same command on `desktop-wsl` wrote the goldens. Whether the variable is not
-  forwarded or a remote run's checkout writes are discarded, the run gives no sign that its update mode did nothing.
-
-- _Approach:_ forward the caller's update variable and bring changed tracked files back, or refuse or warn when a run
-  that writes into the checkout lands remotely; meanwhile the host's `checks.md` could say to pin such runs with
-  `--runner desktop-wsl`. The repair belongs to arc-offload (`project-manager.AO`).
-
-- _Moved:_ to arc-offload's sessions (`project-manager.AO`, which owns arc-offload, the machines and the host's
-  tooling from 2026-11-19, Owner), sent 2026-11-19 by `project-manager.ARC`. Not arc-framework work: the drain drops it
-  here.
-
-- _Captured during:_ `cutover-flip`, Task 3.4.a.2's golden capture.
-
 ### `[ ]` **Classify a branch a completed work unit links as that work unit's, not as `no-record-or-meta` residue**
 - _Hold:_ `true`
 - _Created:_ `2026-12-02`
