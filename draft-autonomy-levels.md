@@ -60,6 +60,9 @@ without the agent judging what it may do or the Owner being surprised.
       break-out parks the work that depends on it and the rest continues. A recovery stop holds under every grant, and
       the grant and the open span's log join the recovery load set. A temporary level ends at a task range or at the
       person's word.
+    - **Third inbound set.** A team's human review and the owner's sign-off are one opt-in record, a confirmation a
+      person gives at an exact head (§ A person's confirmation before merge). It rides the merge ask, carries across
+      a clean base merge, and is released by no level and supplied by no grant.
 - **Open:**
     - Whether a grant covers a finding left unfixed (`796c4af3`, `232b0d07`, `dab8a580`). In the same sample, 12 of 19
       review rounds rejected or deferred a finding, 18 rejections to 1 deferral, and 5 of the 12 followed the session
@@ -92,8 +95,10 @@ without the agent judging what it may do or the Owner being surprised.
       At the ceiling its ask offers another complete pass or an accepted stop, which is the person's choice, so a
       lower ceiling under a grant reaches that choice sooner and needs an input the spec does not give.
     - Eight inbound entries. `232b0d07`, `796c4af3`, `0af0ef83`, `7a040e87`, `dab8a580` and `7eeb8405` go with the
-      grant questions. `c15b2509` and `c2ed5f9f` are the set in hand: one confirmation a person gives before merge,
-      with the half a host encodes held by `host-policy-evidence` (its § What the native merge state decides).
+      grant questions. `c15b2509` and `c2ed5f9f` are folded and stay listed until their placement settles.
+    - Where the confirmation before merge is built: inside part 1, or as its own part. It is not to wait for the
+      later parts. Sized at 2 to 4 of the person's hours inside part 1, which takes that part to 14 to 20, or 3 to 6
+      as its own part.
 - **Next:** settle the open items in small sets, the three grant questions after the first `workflow-eval-harness`
   batch is read; fold each into the sections below; then the cut-map and the cohort re-cut, and create-spec for this
   unit.
@@ -219,9 +224,11 @@ applied here to every stop:
   criteria, or scope. **A level changes what happens after a break-out candidate is detected, never whether it is
   detected.**
 
-Two things are of no kind a level releases:
+Three things are of no kind a level releases:
 
 - **The merge approval** — the person's approval of the merge-ready change request.
+- **A confirmation a person owes before merge** (§ A person's confirmation before merge). It is given in the merge
+  ask and adds no stop.
 - **Relays** — the next stage needs a different executor (§ Executors). They ask nothing.
 
 **A person may name exceptions inside a level:** tasks, or areas of the change, where the run stops, set when it
@@ -400,6 +407,33 @@ One report shape, sized to the span; the CLI assembles the mechanical parts and 
   ARC imposed that carried no decision: those are candidates to remove, and they seed evals. A stop the person chose
   is never a candidate.
 
+### A person's confirmation before merge
+
+Approval at a stop is acceptance, and under a wide level the person did not watch the change take shape. Where a
+project or a person wants more than acceptance before a merge, one opt-in record carries it.
+
+- **One record, two statements.** A person confirms at an exact head either that they read the revision, with feedback
+  or with none, or that the team's review policy is met. ARC records the confirmation. It models no reviewers,
+  approvals or counts, and never judges a policy.
+- **Who owes one.** Nothing is built in. A project setting names the changes that owe one, all of them or those
+  touching named paths (the pattern form a named exception uses), with the policy's text where it states one; or the
+  person says so for one work item. The agent may recommend one in its ask. It never records or waives one: a waiver
+  is the person's word, and it is recorded.
+- **It rides the merge ask.** The ask names each confirmation owed and takes two answers, recorded separately: the
+  confirmation, then the merge. No stop is added, and nothing merges without the confirmation or its waiver. Feedback
+  the person wants acted on is direction: the run continues, and the new head owes a new read.
+- **Witness.** Where the host records a review, ARC reads it there: `host-policy-evidence` holds the merge ask while a
+  review the host requires is missing, and names it. Otherwise the witness is the person's word in their own session,
+  written by a verb on that word as the grant is. It is never a message from another session and never inferred from
+  a merge approval.
+- **Binding.** The confirmation binds the exact head. It carries across a clean base merge by the rule
+  `host-policy-evidence` settles for a merge approval, since the change the person read is unchanged; anything else
+  asks again. The cost is the same one: the person has not seen the combined result, and its tests are the guard.
+- **Levels and grants.** No level releases a confirmation and no grant supplies one, and nothing releases a merge ask
+  where one is owed.
+- **Cost.** A confirmation is one record for one head of one work item, read at the merge ask and the merge. It adds
+  nothing to session start or status.
+
 ### The grant
 
 The level lives in a grant: a record kind of its own rather than a meta field, because it carries more than the
@@ -549,6 +583,8 @@ Provisional until it reads right where surfaced.
   Owner-accepted review terminus, or a pass beyond the recorded envelope.
 - No level changes on its own: no automatic promotion, and a break-out pauses without demoting.
 - No configurable protected-path list; break-out detection uses derived signals until dogfooding shows a miss.
+- A confirmation a person owes before merge is released by no level and supplied by no grant. It records what a
+  person said, never who reviewed or whether a policy is sound.
 - Planning pass stops stay off the ladder, and so do housekeeping and grooming stops.
 - No mechanical proof that the Owner typed a raise; the raise record says what is known.
 - Nothing on change-request bodies or other host surfaces by default; a project's required disclosure governs, through
@@ -583,6 +619,10 @@ The model is settled in this draft and then delivered in four parts, each its ow
 - **Part 3 — `merge-ready` and above for design units:** publication under a level, `design-delegated` and
   `hands-off`.
 - **Part 4 — relays,** with `execution-delegation-doctrine`: relay automation and assignment configuration.
+- **A person's confirmation before merge,** on both merge paths. Its placement is to settle: inside part 1, or its own
+  part. Either way it does not wait for the later parts, and it lands before anything can release a merge ask. Left
+  to the spec that builds it: the record's fields, how a project's setting names the changes, what the merge ask
+  shows, and whether a waived recommended pass in `review-orchestration-right-sizing` shares the record's shape.
 - **What waits.** Only part 1 is planned before the first public release. Until part 2 lands, design units keep
   today's deferred review, granted by hand and with no record that survives a handoff. In the same sample that hand
   grant already covered most task approvals: 8 of 104 design-unit replies were a task or phase approval.
@@ -656,6 +696,8 @@ register row).
 | `852bd4fb`              | fold, and a hold on a sibling | § The grant; the seam answer held on `rule-overrides` (`38ef89c2`)                                                                                                                                                                                                                                                                              | 1                                 |
 | `7eeb8405`              | fold, in part                 | § Detecting a break-out (park, don't halt), § Commits and pushes inside a span (temporary levels), § The grant (recovery, the load set). Its never-list is covered by § Kinds of stop's break-outs and § Scope Boundary, and its log and return summary by the autonomy log and the span-end report. Its provisional design calls stay an entry | 2; recovery and the load set in 1 |
 | `7eeb8405`, measurement | dismiss                       | Resolved by `DEV-RULES.ARC` § Quality gate failure: a failed timing or performance bound gets one free look, keeps every raw result and leaves the bound unchanged                                                                                                                                                                              | none                              |
+| `c15b2509`              | fold                          | § A person's confirmation before merge; the half a host encodes is `host-policy-evidence`'s. The entry stays listed until its placement settles                                                                                                                                                                                                 | to settle                         |
+| `c2ed5f9f`              | fold                          | § A person's confirmation before merge; the half a host encodes is `host-policy-evidence`'s. The entry stays listed until its placement settles                                                                                                                                                                                                 | to settle                         |
 | `dab8a580`              | fold, in part                 | § Staging takes the build order; its question about findings left unfixed stays an entry                                                                                                                                                                                                                                                        | 1                                 |
 
 ## Provenance
