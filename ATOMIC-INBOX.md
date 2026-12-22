@@ -821,3 +821,20 @@
   list misses, as D10's was.
 
 - _Captured during:_ `cutover-documentation`'s spec review, fix check round 3.
+
+### `[ ]` **Give the handover confirmation a stored-Owner read that an unrelated conflict cannot refuse**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `83ff2a89`
+
+- _Observation:_ `arc status <slug> --json --skip-projection` reads the submission boundary before it emits `owner`,
+  so a retained review-boundary conflict keeps a published handover reported as pending until that conflict is
+  resolved.
+
+- _Scope:_ after `cutover-flip` lands. Evidence: the fix-check report for `902956f915`.
+
+- _Captured during:_ `cutover-flip`'s Thursday correction round (Owner, 8:54 am CT 2026-11-26, capture rather than
+  fix); placed by `project-manager.ARC`.
+
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
