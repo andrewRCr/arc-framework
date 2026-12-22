@@ -1,0 +1,190 @@
+findings:
+  - id: R1
+    title: The fold refusal and rollout still promise protection the partial-start limit excludes
+    severity: major
+    locus: `draft-shared-inbox-model.md:380–383`, `:394–410`, `:426` and `:648–650`
+    evidence: >-
+      `drain-inbox.md:138–142` reads the checkout roster before writing.
+      `lib/inbox/errand-adoption.ts:38–52` leaves the inbox version unchanged on
+      partial start, and `lib/errand/open.ts:274–285` binds the entry to a
+      checkout marker. A partial start between the roster read and the
+      guarded move leaves the observed inbox version valid.
+    rationale: >-
+      The move can succeed in the stated window and the fold can copy the
+      text. Criterion 4 carries that exception. The fold test still expects
+      refusal in every case, and the build order says safe writes end the
+      pause. The test and rollout need the same boundary as the criterion.
+    fails: Closure of prior R1 and propagation of A1 through A8.
+
+  - id: R2
+    title: A refused entry move can leave a newly minted unit behind
+    severity: major
+    locus: `draft-shared-inbox-model.md:380–383`, new-unit branch
+    evidence: >-
+      `lib/work-unit/verbs/stub.ts:129–148` creates a backlog primary at
+      the selected commitment before a separate route. The binding in
+      `route-discovered-work.md:236–240` ties the mint to the capture.
+      The revised draft requires the subsequent move to refuse if a
+      competing move or full-protection start has consumed the entry.
+    rationale: >-
+      The refusal can leave an independently listed design unit for a concern
+      that already went elsewhere, even before any prose is copied. The draft
+      needs to settle the fate of that unit and how a retry recognizes a
+      mint that already happened.
+    fails: Closure of prior R1 for mints and new failure after a refused move.
+
+  - id: R3
+    title: A withdrawn queue offer can still leave a partial Errand open
+    severity: major
+    locus: `draft-shared-inbox-model.md:366–375` and `:394–399`
+    evidence: >-
+      `compileQueueHead` forwards the proposed origin
+      (`commands/agenda/signal-errand.ts:62–67`). The handler provisions
+      the Errand before `completePartialQueueDrop` runs
+      (`handlers/errand.ts:606–646`). A refused batch returns an error
+      with the Errand still open (`handlers/errand-entry-storage.ts:37–48`).
+      The follow-on holds cleanup after a refused mark, which ships later.
+    rationale: >-
+      A withdrawal can land between the offer recheck and the post-provision
+      queue write. Adding an observation to that write catches the withdrawal
+      after the checkout has been claimed. This unit needs to define when
+      a partial offer-start takes effect and what happens to its marker if
+      the offer vanishes at that boundary.
+    fails: Closure of prior R9 and propagation to the partial start path.
+
+  - id: R4
+    title: Late settlement can clear the mark of a replacement Errand
+    severity: major
+    locus: `draft-errand-queue-lists.md:59–66`
+    evidence: >-
+      The new rules let a second Errand replace a mark through takeover or
+      lapse and clear the mark on abandon or a retained close.
+      `lib/errand/partial-settle-runtime.ts:117–127` passes the old marker's
+      origin and version to inbox settlement. `lib/inbox/removal.ts:29–35`
+      classifies both a replacement mark and a human edit as a changed
+      version to retain.
+    rationale: >-
+      Ana's late close can retain Ben's row and erase his live claim if it
+      clears the mark it finds. Requiring the whole row version to match
+      would leave Ana's mark on a human edit. Settlement needs authority over
+      the exact start it is finishing, distinct from the entry version that
+      controls removal.
+    fails: Closure of prior R2 and new failure under lapse or explicit takeover.
+
+  - id: R5
+    title: Online starts can leave the same silent duplicate as offline starts
+    severity: major
+    locus: `draft-errand-queue-lists.md:54–69` and `:85–89`, `draft-shared-inbox-model.md:404–410` and `:565`
+    evidence: >-
+      Fetch and publish are separate. Storage-contract D11 includes starts
+      that both checked before writing. `review-probes/fold-races.mjs`
+      exercised `chooseEntries` in `lib/store/concurrency/entry-merge.ts:31–45`.
+      Two live marks conflict, one close and a competing mark merge without
+      a conflict, and two closes leave neither a row nor a conflict.
+      ADR-042 item 6 allows a partial close without a completion record.
+    rationale: >-
+      Two online clones can fetch the same unclaimed row before either
+      publishes. A failed publication extends that window. Once one or both
+      marks are gone before reconciliation, the warning can disappear too.
+      The team case still promises a warning for the residual gap. The
+      limit needs to cover online overlap and distinguish the outcomes ARC
+      can detect.
+    fails: Propagation of prior R3 and A1, and the stated-limit test.
+
+  - id: R6
+    title: Publishing a personal-inbox mark cannot make that start visible to teammates
+    severity: major
+    locus: `draft-errand-queue-lists.md:6–8` and `:54–61`
+    evidence: >-
+      The follow-on promises team visibility for every start and gives a
+      partial start only a mark on its entry. The main draft permits
+      personal-entry starts and uses personal queue entries in external
+      mode. Storage-contract D10 and `lib/store/ref/fetch.ts:33–39` fetch
+      only the caller's personal refs. `lib/store/ref/read.ts:160–169`
+      excludes or refuses another identity's personal record.
+    rationale: >-
+      A published personal mark reaches the person's other clones. A
+      teammate's ARC has no record to read. The follow-on needs to settle
+      which starts are visible to the team and what may cross the personal
+      boundary if that includes personal starts.
+    fails: Behavioral grounding and completeness of the A1 handoff.
+
+  - id: R7
+    title: The external-mode transition still conflicts with a receipt-based return
+    severity: major
+    locus: `draft-shared-inbox-model.md:138–147`
+    evidence: >-
+      `prepareReturnEntry` in `lib/inbox/errand-return.ts:45–61` picks the
+      original inbox from the receipt without reading `pm.mode`, as ADR-042
+      requires. `review-probes/fold-decisions.mjs` selected `project` in an
+      external-mode context. The changed draft says nothing new joins the
+      project inbox or queue after the switch.
+    rationale: >-
+      A full-protection Errand can hold the entry at the switch, outside
+      both named lists. Abandon then adds it back to the project inbox.
+      The transition needs to name that exception so it preserves the
+      approved return while excluding new project captures.
+    fails: Propagation of A2 with the approved disposition of prior R7.
+
+  - id: R8
+    title: Early size reviews can repeatedly select the same kept entries
+    severity: major
+    locus: `draft-shared-inbox-model.md:225–242` and `:278–282`
+    evidence: >-
+      The pressure rule selects the oldest entries that are not due.
+      Keeping an entry refreshes `Reviewed` and preserves `Created`.
+      `review-probes/fold-decisions.mjs` modeled an inbox above half
+      `PROJECTED_RECORD_MAX_BYTES`. Ordering by capture date repeated
+      the kept batch. Ordering by the effective review date rotated it.
+    rationale: >-
+      Keeping a batch leaves the list above the trigger and makes the same
+      entries eligible again immediately. The next housekeeping can spend
+      its extra review on the same batch while the remaining entries wait.
+      The pressure rule needs to say what changes an entry's priority or
+      eligibility when a person keeps it.
+    fails: New failure and completeness of A3 under A4–A6.
+
+  - id: R9
+    title: The default decline can treat a teammate's chosen entry as unchosen
+    severity: major
+    locus: `draft-shared-inbox-model.md:161–162`, `:208–215` and `:225–230`
+    evidence: >-
+      The draft defines choosing as adding a reference to one person's
+      queue and makes the decline recommendation depend on nobody choosing
+      the entry. `readQueueState` reads the current identity's queue
+      (`lib/inbox/queue-storage.ts:24–29`), and `setErrandQueue` writes only
+      that queue (`lib/inbox/queue.ts:42–51`). Cross-identity reads are
+      restricted by `lib/store/ref/read.ts:160–169`.
+    rationale: >-
+      Ben can choose an old project entry and Ana can be asked to decline
+      it the next day without seeing his choice. The draft needs to decide
+      whether a pick updates shared review evidence or whether the
+      recommendation uses only choices the reviewing agent can see. The
+      person's answer still controls removal.
+    fails: Completeness and propagation of A5 to team housekeeping.
+
+  - id: R10
+    title: Correction — a full-protection start already pulls state after entry planning
+    severity: minor
+    locus: `draft-shared-inbox-model.md:397–399` and `draft-errand-queue-lists.md:54–58`
+    evidence: >-
+      `handlers/errand.ts:583–608` plans entry adoption before invoking the
+      runtime. `transitionStoreErrand` calls `readBasis`, which pulls state
+      (`lib/errand/store-runtime.ts:67–70` and `:93–100`). A partial start
+      records checkout authority instead (`lib/errand/open.ts:274–285`).
+    rationale: >-
+      The full-protection change moves the pull ahead of entry selection
+      and adds publication. The partial-protection change supplies shared
+      evidence that today's checkout marker cannot convey at sync.
+    fails: Behavioral grounding, correction only.
+
+withstood:
+  - Eight hex digits select an entry even on a miss. A missing entry stays unknown. The live-name lookup and presentation of an unreadable personal location can be specified under that rule.
+  - The archive-free requirement reaches both the holder and survivor checks in the queue offer. The specification can select a live-only lookup that preserves those eligibility checks.
+  - The main unit keeps checkout-roster checks. The follow-on explicitly owns the upgrade case of an already-open Errand with a marker and no entry mark.
+  - The receipt-scope correction matches the two groups `readRoutingReceipts` reads. The unstarted-unit rule gives the person an explicit override and surfaces the size and age of the waiting pile.
+  - Receipt-pruning retries, conflict selection and dependent queue refusal, the scope-window read, list-qualified removal search, and field declarations fit the draft's existing decisions.
+
+verdict: Andrew, the fold leaves material gaps in settlement, rollout and upkeep. Scope fold, runner independent, session files loaded none. This clone has no ARC store refs, so historical counts and timings could not be remeasured.
+
+Findings: 0 critical, 9 major, 1 minor
