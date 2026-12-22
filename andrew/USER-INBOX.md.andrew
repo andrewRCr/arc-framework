@@ -383,34 +383,6 @@
 - _Captured during:_ `project-manager.ARC`, reading the dependency exposure refresh's analysis, 2026-11-06, captured
   at the Owner's request.
 
-### `[ ]` **Allow the required lane-history read after staging a hosted-review reservation**
-
-- _Hold:_ `true`
-- _Created:_ `2026-11-06`
-- _Id:_ `21532972`
-- _Hold rationale:_ decided at the 2026-11-10 housekeep: not fixed, since the flip retires the keep-staged step.
-  Remove it unrun when `cutover-flip` lands, unless it blocks a prepublication first.
-
-- _Observation:_ On `test-typecheck-heap` at `e491bf66313cbf704ac2a9aabba2f25a2b322d6f`, prepublication reached
-  `candidate-publish-ready` and staged only its generated Candidate boundary reservation. The required
-  `arc review lane read -` then refused `dirty-worktree`. The workflow requires keeping those projections staged
-  through publication, but the singleton lane reader rejects every dirty path. An otherwise valid hosted-first
-  continuation therefore needed a specific Owner-approved workaround before its publication commit.
-
-- _Approach:_ Make the required history read work at this generated-record boundary while retaining exact Candidate
-  binding and rejection of unrelated or authored dirt. Cover the staged-reservation continuation and the dirty-source
-  refusal. This is not permission to skip lane history or relax review obligations.
-
-- _Evidence:_ `~/dev/agents/arc-framework/runs/inbox/session-2026-11-06/evidence/landing-bridge-lane-read-stop.json`.
-  The publication commit restored a clean checkout and the fresh lane read succeeded; the original refusal remains
-  unavailable evidence. Hosted CodeRabbit and required CI subsequently passed; implementation PR #1291 merged.
-
-- _Files:_ `scripts/review-gate/runtime/lane-read-composition.ts:79`,
-  `scripts/review-gate/hosts/local/repository-target.ts:110` under the CLI source; `code-review.md` successor decision
-  and `prepare-work-unit.md`'s staged-projection continuation. Reconfirmed against main on 2026-11-06.
-
-- _Captured during:_ `test-typecheck-heap` landing-bridge closeout, 2026-11-06.
-
 ### `[ ]` **Stop convergence verification re-running a forced merge gate after a records-only change**
 
 - _Hold:_ `true`
