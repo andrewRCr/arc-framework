@@ -8,16 +8,17 @@ import { SlugSchema } from "./kernel/index.js";
 import { materializeArcPath, resolveArcPath } from "./layout/index.js";
 import { LineageRecordSchema, parseLineageRecord, type LineageRecord } from "./store/kinds/lineage/index.js";
 import type { Store } from "./store/contract.js";
+import type { LookupResult } from "./store/lookup.js";
 import type { StoreRecord } from "./store/read.js";
-import { sameReference } from "./store/identity.js";
-import { buildTerminalAliasMap } from "./store/terminal-alias-map.js";
+import type { StoreResult } from "./store/refusal.js";
+import { sameReference, type RecordReference } from "./store/identity.js";
 
 /** Input rooted in the checkout this session enters. */
 export interface ScratchReconcileInput { cwd: string; identity: string; store: Store }
 /** Read-only scratch changes and findings suitable for the user-reference slot. */
 export const ScratchReconcilePlanSchema = z.strictObject({
   moves: z.array(z.strictObject({ from: z.string(), to: z.string() })),
-  advisories: z.array(z.strictObject({ path: z.string(), reason: z.enum(["ended", "missing", "occupied"]),
+  advisories: z.array(z.strictObject({ path: z.string(), reason: z.enum(["ended", "missing", "occupied", "ambiguous"]),
     text: z.string(), destination: z.string().optional() })),
 });
 /** A plan never contains deletion or merging of personal content. */
@@ -66,11 +67,20 @@ async function restoreEmptyDestination(from: string, to: string, mode: number, m
     throw new AggregateError([moveError, restoreError], `Moving scratch folder ${from} to ${to} failed, and putting back the empty folder it replaced also failed (${detail}). Create ${to} again if it is missing, then retry.`, { cause: restoreError });
   }
 }
+/** whether nothing holds a name, or only work of another kind does */
+function holdsNoDesignUnit(lookup: StoreResult<LookupResult>): boolean {
+  return lookup.status === "refused" ? lookup.refusal.code === "not-found" : lookup.result.reference.kind !== "work-item/meta";
+}
 async function planFolder(store: Store, root: string, name: string, plan: ScratchReconcilePlan): Promise<void> {
   const path = join(root, name);
   const slug = SlugSchema.safeParse(name);
   const lookup = slug.success ? await store.lookup({ kind: "slug", slug: slug.data }) : null;
-  if (lookup === null || (lookup.status === "refused" && lookup.refusal.code === "not-found")) {
+  if (lookup?.status === "refused" && lookup.refusal.code === "ambiguous-match") {
+    plan.advisories.push({ path, reason: "ambiguous",
+      text: `More than one piece of work holds the name of scratch folder ${path}, so it stays where it is. ${lookup.refusal.remedy.text}` });
+    return;
+  }
+  if (lookup === null || holdsNoDesignUnit(lookup)) {
     if (slug.success && await hasTerminalLineage(store, slug.data)) plan.advisories.push(endedAdvisory(path, name));
     else plan.advisories.push({ path, reason: "missing",
       text: `No design unit resolves from scratch folder ${path}. Inspect this folder; its contents remain yours.` });
@@ -80,7 +90,7 @@ async function planFolder(store: Store, root: string, name: string, plan: Scratc
   const read = await store.read({ reference: lookup.result.reference });
   if (read.status === "refused") throw new Error(`${read.refusal.condition} ${read.refusal.remedy.text}`);
   const record = read.result;
-  if (record.reference.kind !== "work-item/meta" || record.conflicts.length > 0) throw new Error(
+  if (record.conflicts.length > 0) throw new Error(
     `Scratch folder ${path} resolves to an unresolved design-unit record. `
     + `Repair the record, then retry.${describeRecordConflicts(record.conflicts)}`,
   );
@@ -114,37 +124,35 @@ function endedAdvisory(path: string, name: string): ScratchReconcilePlan["adviso
 }
 async function hasTerminalLineage(store: Store, origin: string): Promise<boolean> {
   const lookup = await store.lookup({ kind: "lineage", origin });
-  if (lookup.status === "refused") {
-    if (lookup.refusal.code === "not-found") {
-      const record = await terminalAliasRecord(store, origin);
-      return record !== null && checkedLineage(record, origin).kind !== "rename";
-    }
-    throw new Error(`${lookup.refusal.condition} ${lookup.refusal.remedy.text}`);
+  let holders: readonly RecordReference[];
+  if (lookup.status === "ok") holders = [lookup.result.reference];
+  else if (lookup.refusal.code === "ambiguous-match") holders = lookup.refusal.candidates;
+  else if (lookup.refusal.code === "not-found") return hasEndedAlias(store, origin);
+  else throw new Error(`${lookup.refusal.condition} ${lookup.refusal.remedy.text}`);
+  let ended = false;
+  for (const reference of holders) {
+    const read = await store.read({ reference });
+    if (read.status === "refused") throw new Error(`${read.refusal.condition} ${read.refusal.remedy.text}`);
+    if (checkedLineage(read.result, origin).kind !== "rename") ended = true;
   }
-  const read = await store.read({ reference: lookup.result.reference });
-  if (read.status === "refused") throw new Error(`${read.refusal.condition} ${read.refusal.remedy.text}`);
-  const lineage = checkedLineage(read.result, origin);
-  return lineage.kind === "abandon" || lineage.kind === "decompose";
+  return ended;
 }
 
-async function terminalAliasRecord(store: Store, origin: string): Promise<StoreRecord | null> {
-  const records = await terminalAliasRecords(store, origin);
-  const targets = buildTerminalAliasMap(records).get(origin) ?? [], target = targets[0];
-  if (targets.length > 1) throw new Error(
-    `Ambiguous terminal lineage for scratch folder '${origin}': ${targets.join(", ")}. `
-    + "Name the intended design unit, then retry.",
-  );
-  if (target === undefined) return null;
-  const candidates = records.filter(record => record.reference.owner.name === target), candidate = candidates[0];
-  if (candidates.length !== 1 || candidate === undefined) throw new Error(`Ambiguous terminal generation for scratch folder '${origin}'. Repair its lineage history, then retry.`);
-  const lookup = await store.lookup({ kind: "lineage", origin: target });
-  if (lookup.status === "refused") throw new Error(`${lookup.refusal.condition} ${lookup.refusal.remedy.text}`);
-  const read = await store.read({ reference: lookup.result.reference });
-  if (read.status === "refused") throw new Error(`${read.refusal.condition} ${read.refusal.remedy.text}`);
-  if (!sameReference(lookup.result.reference, candidate.reference) || !sameReference(read.result.reference, candidate.reference)) {
-    throw new Error(`Terminal lineage for scratch folder '${origin}' changed. Read its lineage again and retry.`);
+/** whether ended work once held this name; several holders need no choice between them, since each one ended */
+async function hasEndedAlias(store: Store, origin: string): Promise<boolean> {
+  const holders = (await terminalAliasRecords(store, origin)).filter(record => record.aliases?.some(alias => alias === origin));
+  for (const { reference } of holders) {
+    const { owner } = reference;
+    const lookup = await store.lookup({ kind: "lineage", origin: (owner.type === "work-item" ? owner.uid : undefined) ?? owner.name });
+    if (lookup.status === "refused") throw new Error(`${lookup.refusal.condition} ${lookup.refusal.remedy.text}`);
+    const read = await store.read({ reference: lookup.result.reference });
+    if (read.status === "refused") throw new Error(`${read.refusal.condition} ${read.refusal.remedy.text}`);
+    if (!sameReference(lookup.result.reference, reference) || !sameReference(read.result.reference, reference)) {
+      throw new Error(`Terminal lineage for scratch folder '${origin}' changed. Read its lineage again and retry.`);
+    }
+    checkedLineage(read.result, origin);
   }
-  return read.result;
+  return holders.length > 0;
 }
 
 async function terminalAliasRecords(store: Store, origin: string): Promise<readonly StoreRecord[]> {
