@@ -270,3 +270,27 @@
       falls inside the span, a plain start-to-end diff also shows the base's changes, so say so and offer the tasks'
       commits instead.
 - _Captured during:_ `shared-inbox-model` draft design, while settling `a035ee87`.
+
+### `[ ]` **Treat stopping to follow the work as it is built as a purpose of its own, never as noise**
+
+- _Shapes:_ `§ Success Signal, § Kinds of stop (progress stops), and the autonomy log as a noise meter`
+- _Created:_ `2026-12-22`
+- _Id:_ `43bd8e3a`
+
+- _Observation:_ the draft counts a stop as useful when it carries a decision. Its success signal tracks the share of
+  stops that carried none, its log is "the noise meter" whose repeated no-decision stops "are candidates to remove", and
+  the agent may recommend a raise. A person also stops to understand the design and the code while they take shape, and
+  most of those stops carry no decision. A summary or guided tour afterwards is a different thing: it explains a
+  finished result, when following along lets the person shape the work and learn why it came out as it did. ADR-001's P2
+  puts review "during work, not after it", its positioning says throughput alone is not the gold standard, and it warns
+  that ARC's most distinctive value is lost if delegation becomes the default path. The draft does not cite it.
+- _Approach:_ make `task` a full way of working, not the bottom rung for work that is not yet trusted.
+    - Keep `task` the default, and word the levels as how closely the person works with the agent, not how far the agent
+      is trusted.
+    - A stop the person chose is never a candidate for removal. Use the log to find stops ARC imposes that serve nobody.
+    - Do not have the agent suggest a raise because recent stops carried no decision.
+    - Say what a stop at `task` offers someone following along: how the change works and why, and the chance to talk
+      through the next task's approach before it is built.
+    - Reconcile the wider levels with ADR-001's P2 explicitly, and settle with `comprehension-preservation` that its
+      after-the-fact tours add to following along and do not replace it.
+- _Captured during:_ `shared-inbox-model` draft design, while settling `a035ee87`.
