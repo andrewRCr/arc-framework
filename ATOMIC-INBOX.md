@@ -3547,6 +3547,7 @@
 - _Id:_ `1d2bfa91`
 - _Kind:_ Fix
 - _Area:_ Design-unit lifecycle
+- _Waits on:_ `review-orchestration-right-sizing`, whose branch changes `handleStoreAbandon`
 
 - _Observation:_ `arc abandon <slug>` removes a design unit's records, its inbound list among them, but the impact plan
   `handleStoreAbandon` prints names only the primary, the checkout and the refs, plus any integrating unit that depends
