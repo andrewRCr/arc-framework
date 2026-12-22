@@ -2862,3 +2862,19 @@
   gains a field.
 
 - _Captured during:_ Errand `windows-path-limit`, review pass 1 (Owner, 7:44 am CT 2026-12-17).
+
+### `[ ]` **Let `arc check segment` take a pinned starting point**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `75e1654b`
+
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
+
+- _Observation:_ `arc check segment` runs commit and push checks over the unpublished segment only, with no range or
+  `--from` option (`arc check run` has `--range [base]`). A segment spanning several phases that is pushed at each
+  phase close, as the platform-feedback rule asks, leaves the segment verifier checking only the commits since the last
+  push, so a segment's closing check cannot cover the whole segment without a separate `arc check run --range`.
+- _Approach:_ Accept a pinned base on `arc check segment` (for example `--from <commit>`), and report the range it
+  used.
+- _Captured during:_ `review-orchestration-right-sizing` Task 2.1.b, the fix check of Task 3.6's segment range (the
+  Owner approved the capture, 2026-12-17, 11:14 am CT).
