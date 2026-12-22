@@ -4527,6 +4527,26 @@
   (`reportBlockedPaths`).
 - _Captured during:_ the `projection-write-boundary` Errand (#1579).
 
+### `[ ]` **Settle Errand status when review is off and a source is named**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `2df40b5e`
+
+- _Observation:_ With `review.standard_sources: []`, `arc review status --source <id>` on a `full`-protection Errand
+  answers `blocked` with "explicit selection must name a configured standard-review source" when the head's last
+  review came from a different source. `arc review resolve` returns `no-op` for the same Errand, and status without
+  `--source` reads `settled`. `run-errand` tells callers to keep passing a source they forced, so the Errand can look
+  stuck. It takes two rare steps together, forcing a source other than the last reviewer and turning review off before
+  the merge, and leaving `--source` off clears it. Reproduced at `add95a9f3e` and, unchanged, at `03ae737e69`.
+- _Approach:_ In `resolveErrandLaneAtHead` (`packages/arc-framework/src/scripts/review-gate/status-errand.ts:391`),
+  leave out the forced invocation when `configured.sources` is empty, as the pass grants already are a few lines below.
+  Tried in a throwaway copy: status then settles at a pass limit of 1 and of 4, and answers with review on do not
+  change. Test it beside "settles a clean fix check at the ceiling when review turns off" in
+  `review-status-errand-correction.test.ts`. `nextErrandPassObligation` passes the empty list straight through and does
+  not have the defect.
+- _Captured during:_ `local-review-default`'s second code review pass (#1577), deferred by the Owner, 2026-12-22,
+  7:50 am CT
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
