@@ -244,3 +244,26 @@
   comments. Decide what proves a landing under each method, once for squash and for a rewritten branch. Test the whole
   path, from pull request to cleanup, on a repository that allows only squash.
 - _Captured during:_ project planning, on re-reading the merge method after state left the branch.
+
+### `[ ]` **What else a squash-only project meets, from an audit of the whole path**
+
+- _Shapes:_ `the squash support entry (16414271): this is its list of remaining gaps`
+- _Created:_ `2026-12-22`
+- _Id:_ `e7831c69`
+
+- _Decision:_ two gaps leave this unit and become Errands of their own: the base-merge refusal (`26d7facd`) and the
+  landing check behind teardown and cleanup (the project inbox entry "Decide correctly whether a branch has landed").
+  What stays here for squash:
+    - **History.** Both merge commands leave the squash commit's body to the host. Without a `Context:` footer in it,
+      `arc log standalone` misses the Errand. Settle who writes the footer: ARC, by sending the commit message, or the
+      host's own setting. ADR-003 also wants task references in a squashed pull request, which the shipped
+      pull-request method leaves out.
+    - **Task links.** A task close records the branch's commits. A fresh clone lacks them once the branch is deleted.
+      Settle whether a finished unit shows those, the pull request or the landing commit.
+    - **Paused work whose branch was squashed anyway.** A second machine is told to push the branch from an old clone,
+      and a paused Errand can neither resume nor close. Settle what evidence lets ARC finish it.
+    - **One text line.** The quick reference's example is `gh pr merge {pr-number} --merge`.
+- _What held up:_ opening, merging and archiving a design unit or an Errand on a squash-only host; closing an Errand
+  after its branch is gone; bringing base into a second branch; `arc sync` on another machine. Read or run with local
+  repositories and supplied host answers, never against live GitHub.
+- _Captured during:_ project planning, from an audit of ARC on a repository that allows only squash merges.
