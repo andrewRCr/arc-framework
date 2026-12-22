@@ -42,6 +42,15 @@
     - `integration/store-ref-archive-acquisition.test.ts:75+` › separate layout, all 4 cases | 30 s timeouts, each
       then EBUSY on `arc-prepared-copy-*` | 42834351192 (129893027911) | 11-10
 
+- _Unit test at its default timeout:_ folded in from `f11770bb`.
+    - `unit/lib/checks/runner/local-example-inputs.test.ts` › keeps a probe's leading byte order mark in known runtime
+      qualification | m4 mini's runner | 5,064 ms against vitest's 5,000 ms default; passed on a rerun at the same commit
+      and on the commit before | the `test:unit` check of a forced merge gate at `587ddf1bd7`, on a branch that changes
+      neither the test nor `lib/checks`, so the slow run comes from `main`'s code; cause not established | 11-24
+    - To settle it, measure the test on each runner: if importing `local-runtime.mjs` dominates, give the test an
+      explicit timeout or a lighter import. The failed and passing logs are in the inbox evidence folder
+      `local-example-inputs-timeout-2026-11-24`.
+
 - _Leftover or misidentified processes (Windows):_ #1304 (`f89c9ce127`) fixed PID reuse at the two cancellation test
   files' cleanup kill sites only; fourteen other files under `__tests__` still call `process.kill(` or `taskkill`.
     - `integration/git-executor-cancellation-stdin.test.ts` › execa raw / execa stdin | final census finds an owned
