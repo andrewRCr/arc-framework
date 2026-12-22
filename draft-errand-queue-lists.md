@@ -104,6 +104,17 @@ limit of its own checks, which hold within one clone, and relies on this warning
    unit does with a marked entry, and how an Errand opened before this lands is treated, since it has a marker and no
    mark.
 
+## Order and Where to Cut
+
+The design holds two pieces of different value, and the first comes first:
+
+1. **Visible starts:** a start that fetches and publishes, the mark on its entry, and the warning for an entry with two
+   homes. This keeps two people from doing the same work, and ARC's default mode has that gap today.
+2. **Running several sessions:** list names, several entries on one Errand, and blocked-queue reporting.
+
+If the specification forecasts more than one plan holds, cut between them and land the first alone. Until the second
+lands, one person running several sessions keeps splitting the queue by hand, as now.
+
 ## Scope Boundary
 
 **In scope:** list names in the queue, the next offer, several entries on one Errand, blocked-queue reporting, a start
