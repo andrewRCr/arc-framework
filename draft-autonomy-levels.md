@@ -624,7 +624,10 @@ The model is settled in this draft and then delivered in four parts, each its ow
 - **A person's confirmation before merge is in part 1,** since part 1 is what takes away the person's look at a
   granted Errand's change before the merge ask, and nothing may release a merge ask before it exists. If part 1's
   forecast passes the size marks at the cut, this is the piece that becomes its own part, still before the first
-  public release. Left to the spec: the record's fields, how a project's setting names the changes and sits beside
+  public release. It is built as part 1's last phase, after `host-policy-evidence` lands, since it takes its carry
+  rule from that unit and both change `merge.ts`; the grant and the Errand level need neither and build meanwhile. If
+  that unit is late, the phase lands without the carry, and a clean base merge asks for a new read until it is in.
+  Left to the spec: the record's fields, how a project's setting names the changes and sits beside
   `review-orchestration-right-sizing`'s review routing, what the merge ask shows, how the draft lock's release orders
   with it (ADR-031), and whether a waived recommended pass in that unit shares the record's shape.
 - **What waits.** Only part 1 is planned before the first public release. Until part 2 lands, design units keep
