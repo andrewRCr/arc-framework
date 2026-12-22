@@ -105,7 +105,15 @@ without the agent judging what it may do or the Owner being surprised.
       becomes. It is asked by itself, with evidence: which harnesses still prompt on each call, what reads the wrappers'
       audit log, and what each option removes. Leaning: drop them, as an artifact of harnesses that prompted on every
       call, and keep only what the boundary and the task close still need. Whatever is chosen is built as its own change
-      and decided before the prerelease, since a new install is walked through wrapper setup.
+      and decided before the prerelease, since a new install is walked through wrapper setup. Facts so far: the wrappers
+      do five separable things. They skip a harness's per-call prompt, through a setup workflow, an opt-in and a
+      per-machine marker. They check that the configured interlock covers the commit or push (`checkInterlock`), which
+      reads configuration and not whether a person approved. They refuse `--no-verify`, an empty commit, and a forced or
+      deleting push. They write an audit log that no production code reads. And they close tasks once a commit lands,
+      which `arc task close` also does alone. A plain `git commit` and `git push` still run the hooks: base-branch
+      protection and the declared commit checks in `pre-commit`, the message check, and the declared push checks, with
+      only a warning on a forced push. By literal mention the wrappers and their class tags are in 20 shipped Markdown
+      files and 30 source files, and delivery's review-fix code calls the commit and push handlers directly.
     - Six inbound entries. `232b0d07`, `796c4af3`, `0af0ef83`, `7a040e87`, `dab8a580` and `7eeb8405` go with the
       grant questions.
 - **Next:** settle the six open entries and the release-wrappers question after the first `workflow-eval-harness`
