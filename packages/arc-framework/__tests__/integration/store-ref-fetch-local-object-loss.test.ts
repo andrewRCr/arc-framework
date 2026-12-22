@@ -7,6 +7,7 @@ import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { plantRef, removeLooseObject } from "../helpers/store/ref-plant.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { provenance } from "../helpers/store/remote-move.js";
+import { toForwardSlash } from "../../src/lib/fs.js";
 
 it.each(["default", "separate"] as const)("confirms a lost commit when the remote rewinds and builds on it in %s", async layout => {
   const h = await refSyncFixture(layout), ref = "refs/arc/user/andrew/personal";
@@ -61,9 +62,11 @@ it.each((["default", "separate"] as const).flatMap(layout => (["state", "code", 
   await removeLooseObject(h.b.root, tip, h.b.gitDir);
   const result = success(await h.b.store.pull());
   expect(result).toMatchObject({ pulls: [{ remote: h.remoteName, status: "failed", failure: {
-    code: "refused", class: "terminal", condition: expect.stringContaining(key),
-    remedy: { text: expect.stringMatching(/restore/iu) },
+    code: "refused", class: "terminal", remedy: { text: expect.stringMatching(/restore/iu) },
   } }] });
+  // the condition names a linked worktree as Git lists it, with `/` on Windows
+  const [pull] = result.pulls;
+  expect(pull?.status === "failed" ? toForwardSlash(pull.failure.condition) : undefined).toContain(toForwardSlash(key));
   expect(PullResultSchema.safeParse(result).success).toBe(true);
   const restored = await h.b.ports.rawExec([...scope, "hash-object", "-t", "commit", "-w", "--stdin"], { input: bytes });
   expect(Buffer.from(restored.stdout).toString().trim()).toBe(tip);
