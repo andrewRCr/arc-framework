@@ -1,7 +1,8 @@
 # Draft: Shared-Inbox Model — How Small Work Is Captured, Triaged, Chosen and Finished
 
 - **Origin:** [internal] — surfaced at the 2026-06-01 housekeep drain as a sweep for rotting project-inbox entries;
-  reframed on 2026-07-02 as the two-inbox model; re-opened and widened on 2026-12-22 (§ What This Replaces).
+  reframed on 2026-07-02 as the two-inbox model; re-opened and widened on 2026-12-22 (§ What This Replaces), when it
+  also took in `inbox-publication-concurrency`.
 - **Purpose:** Give small work one path from capture to done, in which every entry's place says what has been decided
   about it, a person can choose what runs next from a short view, and nothing worth keeping sits unseen, for one person
   or a team.
@@ -16,8 +17,9 @@
   routing method), so it does not reach `Novel`.
 - **Boundary:** stays one design unit for now. Capture, triage, choosing and the queue are one model: each place's
   meaning depends on the others. Re-read once the open decisions settle (§ Boundary).
-- **Resolved:** the labels, their values and where they are stored (2026-12-22, § Labels).
-- **Next:** how the existing pool moves (Open Decision 2), then what an entry's date means (Open Decision 8).
+- **Resolved:** the labels, their values and where they are stored (§ Labels); the pool's move, done on 2026-12-22;
+  taking in `inbox-publication-concurrency` (§ Several sessions can write at once).
+- **Next:** the concurrency questions left in Open Decision 9, then what an entry's date means (Open Decision 8).
 
 ## Problem / Motivation
 
@@ -78,6 +80,11 @@ The store cutover and later units delivered much of the July design and removed 
   the queue and running partial Errands by ID, then re-read and compare versions before each write.
 - **The project inbox lacks a removal command.** `removeInboxEntry` accepts `project`, but `arc user inbox-remove`
   reaches only the personal inbox, so the routing method's binding edits the file.
+- **Moving entries is slow and lossy.** `arc route` takes one entry at a time, so moving 136 took six minutes. A move
+  resets `Created`, drops `Shapes`, and cannot set labels. `entryForDestination` removes only the first line of a wrapped
+  `Routed from`, leaving the rest as stray text. Each move also reads every routing receipt ever written
+  (`readRoutingReceipts`), so its cost grows with history.
+- **Two sessions can undo each other's decisions.** § Several sessions can write at once has the evidence.
 - **The vocabulary overlaps.** The workflow says retain, defer, queued and execute-now; the prompts from
   `buildErrandNextResult` still say "execute-bound".
 
@@ -129,8 +136,8 @@ triage, so a personal capture needs neither.
 | Decide   | Needs a decision before anyone can build it          | Asked at triage, or waits on a named person  |
 
 **Area** is the project's own list. This repository starts with tests and CI, review, storage and sync, Errands and
-inbox, design-unit lifecycle, session start and status, checks and hooks, and guidance and skills. The pool pass proposes
-a ninth, setup and config: nine entries about installing, updating and configuration fitted none of the eight.
+inbox, design-unit lifecycle, session start and status, checks and hooks, guidance and skills, and setup and config. The
+ninth came from the pool pass: nine entries about installing, updating and configuration fitted none of the other eight.
 
 **Changing the areas must never break an entry.** Proposed rules:
 
@@ -162,6 +169,45 @@ that ran on a branch. The leaning is that routine moves happen and are reported,
 and unclear Errand-or-design-unit calls stop for the person. `drain-inbox.md` § 3 is a `workflow-interlock`, an
 always-stop, so changing it is an Owner decision this draft must record explicitly, in the terms `autonomy-levels` uses.
 
+### Several sessions can write at once
+
+Drains, captures and Errand starts overlap whenever one person runs several sessions, and always on a team. Today the
+only protection is a habit outside ARC: no Errand opens or closes while a drain runs.
+
+**The problem.** `setErrandQueue`, `removeInboxEntry` and `prepareEntryMove` each check that a list is current, then
+write a moment later. If another session wrote in between, the store does not refuse. It merges the older write
+(`mergeCapturedStaleWrite`), which suits two independent edits and not a decision made from an old list. A throwaway test
+against the store's in-memory model showed both sides:
+
+| Another session, between the check and the write | Today                                       | With the list observed |
+| ------------------------------------------------ | ------------------------------------------- | ---------------------- |
+| Reorders the queue and adds a member             | Succeeds, dropping a member the other kept  | Refused, queue intact  |
+| Moves the same entry somewhere else              | Succeeds; the entry now has two homes       | Refused, one home      |
+| Captures something unrelated                     | Succeeds, correctly                         | Refused, needlessly    |
+
+**The store already has the check.** A batch can carry `observations`, a record's version and its conflicts, and
+`checkRecordObservations` compares them inside the write and refuses the whole batch on a mismatch. A batch may observe a
+record it also writes, as `arc rename` does. The inbox verbs never use it, so this needs no new store mechanism.
+
+**Proposed rules:**
+
+- **Replacing the whole queue refuses** if the queue changed since the caller's listing, and the caller rebuilds from a
+  fresh one. This changes a storage-contract decision: a whole-queue set merges with other writers there, and a test
+  asserts that two independent reorders both apply.
+- **Moving, removing or starting one entry tries again** when the list changed but the entry did not, up to three
+  attempts, as `mutatePersonalRecord` does. It refuses, saying where the entry went, once the entry has changed, moved or
+  been started. The third row above is why: about 24 captures arrive a day, and none should stop a drain.
+- **A conflict is settled only by someone who saw it.** The queue listing's version covers its conflict records too, so a
+  conflict recorded after the listing is not settled unseen.
+- **A removal racing an edit keeps today's rule:** the edit survives and the entry stays, as the storage contract chose.
+
+**Stated limit:** the check sees this machine's store. Two machines that start the same entry before either syncs both
+succeed, and the work is duplicated; nothing is lost. The storage contract's answer is that status lists the clash and
+the later start yields. No code that lists it was found, so this design either adds that or says who notices.
+
+**Moves come in sets.** `arc route` should take several entries with their labels in one request and write them as one
+batch, so that a drain is one write with one check.
+
 ### The CLI joins, the agent judges
 
 One read should return the triage plan's facts: undecided entries, queue membership, entries a running partial Errand
@@ -174,13 +220,12 @@ Principles 1 and 3).
 1. **Labels.** Settled in § Labels, its rules for changing the areas still to confirm. `ENTRY_CONFIGS` admits only
    `Created` as a managed field in the project inbox today, but other descriptors survive a move, so labels can be
    written before the grammar manages them.
-2. **Moving the existing pool.** When the held entries move, and who sees what. Leaning: one pass that moves, labels and
-   declines together, since reading 200 entries twice is the main cost; the labels being settled, it can run before the
-   rest of this design is. It needs the ban lifted, and no Errand opening or closing while it runs. Entries already queued
-   for a session move when their Errands close.
-3. **How "project inbox in use" lands early.** One design unit has one pull request, so an early slice cannot ship from
-   inside this one. Leaning: it needs only the lifted ban, the pass in Open Decision 2, and one or two Errands (project
-   removal by command; a session-start line).
+2. **Moving the existing pool.** Done on 2026-12-22: 136 entries moved with labels, five merged, five removed. 49 entries
+   already queued for a session stayed in the personal inbox and move once their Errands close. Still to settle: how
+   those are recognized without reading files outside ARC.
+3. **What "project inbox in use" still needs early.** The ban is lifted and the inbox holds the pool. One design unit has
+   one pull request, so anything needed before this one lands is an Errand. Candidates: removing a project entry by
+   command, a session-start line for the project inbox, and the wrapped-field defect in `arc route`.
 4. **Review period and pool limit.** How long before an entry comes back; whether the pool has a cap that makes entries
    compete. Leaning: a period, and no cap until intake and exits have been watched under the new model.
 5. **Triage stops.** Which outcomes stop for the person (§ Triage asks for decisions, not confirmations).
@@ -190,12 +235,13 @@ Principles 1 and 3).
 7. **Stalled Errands.** What shows an Errand's last activity, and whether a teammate may return or take over a stalled
    one after notice. `spec-storage-contract.md` leaves this to this design.
 8. **What an entry's date means.** `entryForDestination` resets `Created` on a move, and the drain restamps it on a
-   hold, so it measures neither capture nor review. Review by age needs a date that means one thing.
-9. **`inbox-publication-concurrency`.** Two sessions writing the inboxes or the queue at once can lose or half-apply a
-   write, so no Errand may open or close while a drain runs. Leaning: take it in, because it changes the same code
-   (`queue.ts`, `removal.ts`, `mover.ts`) and a project inbox used by several sessions depends on it. If the whole then
-   outgrows one unit, split by what a user gets: first a project inbox that several sessions can safely use, then review,
-   stalled Errands and choosing.
+   hold, so it measures neither capture nor review. Review by age needs a date that means one thing. The moved entries
+   keep their old date on a line of their own until this is settled.
+9. **Concurrent writes.** The unit is taken in; § Several sessions can write at once has the proposed rules. To settle:
+    - whether a whole-queue set refuses, reversing the storage contract's merge;
+    - partial protection, where a started entry stays in the inbox and the claim is a marker in a checkout, which the
+      store cannot observe. Leaning: write the marker, read the entry again, and back out if it has gone;
+    - who notices two machines starting the same entry.
 10. **Capture volume.** Whether to raise the bar for capture. No good published evidence was found on limiting
     agent-filed work, so the first step is to report intake against exits.
 
@@ -229,8 +275,8 @@ The 2026-07-02 draft's decisions, and why each is kept or reopened:
 | Discovery sweep when a unit starts                    | Reconsider    | `route-discovered-work` now covers a starting unit's own concern   |
 | Aggregation: several captures as one Errand or unit   | Kept          | Becomes the short list's clusters; needs `f8b3aee9`                |
 
-**Promotion posture:** not re-enabled. The ban on routing into the project inbox stands until the Owner lifts it, on
-Open Decisions 2 and 3.
+**Promotion posture:** re-enabled on 2026-12-22, ahead of this design landing. Until it lands, a working-memory rule
+says how to move and label an entry by hand.
 
 ## External Practice
 
@@ -251,7 +297,7 @@ A single-pass search on 2026-12-22, not independently verified. It informs the d
 ## Scope Boundary
 
 **In scope:** capture placement, triage, the project inbox's meaning and upkeep, choosing, the Errand queue's semantics,
-the vocabulary across them, and stalled-Errand takeover.
+the vocabulary across them, stalled-Errand takeover, and safe writes to all of these by several sessions at once.
 
 **Won't do:**
 
@@ -264,12 +310,22 @@ the vocabulary across them, and stalled-Errand takeover.
 ## Boundary
 
 Outcome: stays one design unit. Evidence: the places, the labels, choosing and the stops are one model, and settling any
-of them alone would leave the others contradicting it. The likely seams, if the design outgrows one plan, are the model
+of them alone would leave the others contradicting it. Safe concurrent writes joined on 2026-12-22 and do not change the
+outcome: they are a property of the same move, removal, start and queue verbs, built from a check the store already has.
+The likely seams, if the design outgrows one plan, are the model
 with its vocabulary, the pool's labels and views, and queue and claim behavior.
 
 ## Inbound, First Read
 
 Not dispositions; those come at the pass that makes this draft ready.
+
+- **Taken in from `inbox-publication-concurrency`:** `8cc62527`, `d6c1b71a` and `3437098d` are the proposed rules in
+  § Several sessions can write at once. `d84f8243`, running the queue's race tests under the real grammar, comes with
+  them. `61a66690` is the partial-protection question in Open Decision 9. Its draft (`060195f5`) named four more:
+    - a malformed queue's refusal gave no version to repair against: shipped as `foundVersion`;
+    - a split's edit survives a concurrent dismissal: kept, as the storage contract's rule;
+    - Errands opened before entry IDs are matched by title (`legacyOriginCandidates`), and removal by ID refuses where
+      state is kept in checkout files: check whether both end with `cutover-in-repo-removal`.
 
 - **Likely resolved or overtaken, to verify:** `cbc3794c`, `5f716d38`, `2132212c`, `fd0b2f6e`, `69bd952c`, `af4869c6`,
   `8452d556`.
