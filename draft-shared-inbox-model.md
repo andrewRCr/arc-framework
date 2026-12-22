@@ -11,15 +11,16 @@
 
 ## Planning Continuity
 
-- **Readiness:** every decision is settled (§ Decisions and Their Records) and the inbound list is empty. A first
-  review on 2026-12-22 ended by returning some passages to shaping. A fresh full review the same day found 18 more
-  points, and a check of their fixes found 10. All are answered here. An advisory design review then moved how others
-  see a start to `errand-queue-lists`, and changed the upkeep, the stop for unstarted units and the default mode.
-  `notes-shared-inbox-model.md` § For the specification lists the exact cases the rules leave to the specification.
+- **Readiness:** formalization-ready. Every decision is settled (§ Decisions and Their Records) and the inbound list
+  is empty. A first review on 2026-12-22 ended by returning some passages to shaping. A fresh full review the same day
+  found 18 more points, and a check of their fixes found 10. A last check of the changes since then found 10 more. All
+  are answered here. An advisory design review then moved how others see a start to `errand-queue-lists`, and changed
+  the upkeep, the stop for unstarted units and the default mode. `notes-shared-inbox-model.md` § For the specification
+  lists the exact cases the rules leave to the specification.
 - **Depth and Class:** `high`; `Heavy`. The model is composed from shipped parts (entry moves, the Errand queue, the
   routing method), so it does not reach `Novel`.
 - **Boundary:** one design unit, after a split (§ Boundary). Size estimate: 12 to 16 hours of the maintainer's time.
-- **Next:** a last check of the latest changes, then the specification.
+- **Next:** the specification.
 
 ## Problem / Motivation
 
@@ -142,8 +143,8 @@ The store cutover and later units delivered much of the July design and removed 
 - **An outside tracker takes over the project inbox's role,** work worth doing and not yet started. Decided work then
   goes where the project's convention says, as `drain-inbox.md` § 4 has it today, and the queue takes personal entries
   only. After a change to that mode, entries already in the project inbox or the queue stay usable until they are
-  started, moved or declined, and nothing new joins them. Every rule here names the role, so whatever
-  `external-pm-composition` decides can fill it.
+  started, moved or declined, and nothing new joins them, though an abandoned Errand still returns its entry there.
+  Every rule here names the role, so whatever `external-pm-composition` decides can fill it.
 
 ### Choosing is its own step
 
@@ -205,13 +206,16 @@ A project that sets no list still works: the view groups by kind, and by whateve
 ### Nothing sits unseen
 
 **Two dates.** `Created` is when an entry was captured, and nothing changes it. `Reviewed` is the last time a person
-decided about it, by moving it or choosing to keep it. A move or a return drops neither. Today `entryForDestination`
-resets `Created` on a move and the drain restamps it on a hold; both stop. `inbound.retriage_after_days` reads
-`Reviewed` too, so a design unit's inbound list gains that field.
+decided about it, by moving it, choosing to keep it or queuing it. A move or a return drops neither. Today
+`entryForDestination` resets `Created` on a move and the drain restamps it on a hold; both stop.
+`inbound.retriage_after_days` reads `Reviewed` too, so a design unit's inbound list gains that field.
 
 - An entry with no `Reviewed` date counts from `Created`, and one with neither, typed in by hand, is due at once. None
   of the entries in the project inbox has one today.
 - A move that triage makes without asking leaves `Reviewed` alone, since no person decided.
+- Queuing a project entry sets its `Reviewed`. A queue is personal, so without this a teammate's review could propose
+  declining an entry someone had just picked. The date shows that a person wants it, not who. A queue set writes it
+  only for entries that join.
 
 **Who captured it.** An entry carries `Captured by`, set when it first leaves a personal inbox, from that inbox's
 person, or when it is added directly, from the person adding it. Nothing changes it after that. `_Routed from:_`
@@ -277,8 +281,9 @@ removed it. Its parent still holds the full text.
 **Size brings reviews forward.** The pool has no set number of entries, but it is one record with a 1 MiB cap
 (`PROJECTED_RECORD_MAX_BYTES`). At today's size per entry that is 650 to 700 entries, which the measured growth
 reaches in about six months, and a team sooner. Past half the cap, about 350 entries, each housekeeping also takes a
-batch of the oldest that are not due yet, until the list is back under half. A write that leaves a list near the cap
-says so; today the first sign is a refused write.
+batch of the entries closest to their review date, until the list is back under half. Keeping one moves its date, so
+the next batch is a different one. A write that leaves a list near the cap says so; today the first sign is a refused
+write.
 
 Housekeeping reports how many entries arrived and left in the last 30 days, by comparing the list with the list as it
 stood then, which the store's history holds. An entry that came and went in between counts in neither, so the
@@ -376,10 +381,11 @@ a record it also writes, as `arc rename` does. The inbox verbs never use it, so 
   entry, under the same check. A saved file is merged, and the merge lets an edit beat a removal (`prepareContent`,
   `chooseEntries`), so a date saved just after a start would bring the entry back. A person's own edits to the file keep
   that merge.
-- **Folding an entry into a design unit moves it first.** The move to the unit's own list is one write, and the text is
-  worked in from there. If someone has started the entry, the move refuses before any text is copied. A new unit is
-  created first and then takes the entry the same way. Today a small note or a new unit is written first and the inbox
-  entry removed after (`drain-inbox.md` § 4), so an Errand can start in between.
+- **Folding an entry into a design unit moves it first.** The move to the unit's own list is one write, and the text
+  is worked in from there. If someone has started the entry, the move refuses before any text is copied. A new unit is
+  created first and then takes the entry the same way; if that move refuses, triage removes the new unit and says so.
+  Today a small note or a new unit is written first and the inbox entry removed after (`drain-inbox.md` § 4), so an
+  Errand can start in between.
 - **Replacing the whole queue refuses** if the queue changed since the caller's listing, and the caller rebuilds from a
   fresh one. This reverses a storage-contract decision, that a whole-queue set merges with other writers, and the test
   that two independent reorders both apply changes with it. A queue is one person's chosen order, so a merge of two
@@ -393,9 +399,10 @@ a record it also writes, as `arc rename` does. The inbox verbs never use it, so 
 **Partial protection.** Where Errands work directly on the base branch, which is ARC's default, a started entry stays
 in its inbox and the only claim is a marker in one checkout. This unit keeps today's protection: triage and review
 read this clone's running Errands just before each write and leave their entries alone (`drain-inbox.md` §§ 2 and 4).
-How other people see a start belongs to `errand-queue-lists`, in both modes. Today a start neither fetches nor
-publishes, so others see one only after the next sync, usually at a handoff. That unit has a start do both, and has a
-start under partial protection mark the entry itself.
+How other people see a start belongs to `errand-queue-lists`, in both modes. Today no start publishes, so others see
+one only after a later sync, usually at a handoff. Under full protection a start does fetch, but after it has picked
+its entry (`readBasis`). That unit has a start fetch first and publish at once, and has a start under partial
+protection mark the entry itself.
 
 **What these checks do not reach.** They hold between sessions that share one store, a clone and its worktrees, and
 that all run this build. Outside that:
@@ -413,16 +420,16 @@ that all run this build. Outside that:
 **Tests to carry over.** The queue's race tests run under the production `Queue` grammar, which the shared fixture
 does not use today. Each case has one right result:
 
-| Case                                                                 | Result                                           |
-| -------------------------------------------------------------------- | ------------------------------------------------ |
-| A competing repair lands after the set's check                       | The set refuses                                  |
-| A conflict is recorded after the listing                             | The set refuses                                  |
-| A set while a conflict is open, without naming it                    | The set refuses                                  |
-| A start planned before a competing start, whose Errand is still open | Refuses and names that Errand                    |
-| The same, with that Errand closed                                    | Refuses, since the entry has gone                |
-| The same, with the entry returned unchanged                          | Starts: the entry is free again and has one home |
-| A triage write on an entry that a partial Errand in this clone holds | Skipped, and reported as in flight               |
-| A fold of an entry that someone has started                          | Refuses before any text is copied                |
+| Case                                                                                    | Result                                           |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| A competing repair lands after the set's check                                          | The set refuses                                  |
+| A conflict is recorded after the listing                                                | The set refuses                                  |
+| A set while a conflict is open, without naming it                                       | The set refuses                                  |
+| A start planned before a competing start, whose Errand is still open                    | Refuses and names that Errand                    |
+| The same, with that Errand closed                                                       | Refuses, since the entry has gone                |
+| The same, with the entry returned unchanged                                             | Starts: the entry is free again and has one home |
+| A triage write on an entry that a partial Errand in this clone holds                    | Skipped, and reported as in flight               |
+| A fold of an entry that someone has started, outside the partial-protection limit above | Refuses before any text is copied                |
 
 **Moves come in sets.** `arc route` takes several entries with their labels in one request and writes them as one batch.
 An entry that changed since it was listed is left where it is and named in the result; the others move.
@@ -645,8 +652,8 @@ so that one mechanism serves Errands and design units. It is ordered after the e
 for it; one person working alone loses nothing.
 
 **Build order.** Safe writes come first, with moves in sets, the removal command and the triage read: they depend on
-nothing else here, and they end the habit of pausing Errands during a drain. The meanings, labels, view and stops come
-second, and the upkeep last.
+nothing else here, and once every live checkout has them they end the habit of pausing Errands during a drain, within
+the limit stated for partial protection. The meanings, labels, view and stops come second, and the upkeep last.
 
 ## Inbound Dispositions
 
