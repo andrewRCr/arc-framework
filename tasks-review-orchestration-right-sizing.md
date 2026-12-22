@@ -810,7 +810,7 @@ with the CLI carrying every step between asks.
           ends its streak, and the session counts what it recognizes there (`notes-review-orchestration-right-sizing.md`
           § Task 5.4.b as built).
 
-### `[ ]` **5.5 A local review cancelled before a result — D2.8**
+### `[x]` **5.5 A local review cancelled before a result — D2.8**
 
 - _Goal:_ A cancel marks its attempt with a decision written before the ended outcome, so the attempt blocks neither
   another source nor an accepted stop, its approval stays good for one replacement on unchanged terms, and any
@@ -827,7 +827,7 @@ with the CLI carrying every step between asks.
   (`stopRemedy`) beside the new-head remedy, with a held pass by its key (`notes-review-orchestration-right-sizing.md`
   § Task 5.5 as built).
 
-### `[ ]` **5.R A cancel's mark decides a look that ended with no receipt — D1.16, D2.8**
+### `[x]` **5.R A cancel's mark decides a look that ended with no receipt — D1.16, D2.8**
 
 - _Goal:_ A cancel's mark decides a look that ended with no receipt, whichever build wrote its outcome, and a look with
   a recorded receipt ends as attested (A1), so an older build's attester writing between Task 5.5's mark and outcome
