@@ -2576,9 +2576,15 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
       a respond source (`source.kind: "criteria"`) with the same ask, recorded through the existing recorder and
       released once. New tests show the ask coming back when a fix's local reader is lost and the replacement is a
       complete hosted pass or a stop, none for the one replacement on the same terms, and a stale reply after a
-      ceiling option changes. No command returned the review terms whole before a look, so a third round adds
-      `reviewTerms` to `arc review resolve -` (started 5:10 am CT). An unchanged `test-cost-native` case failed once in
-      that round's integration shard and passed on retry: captured as `915879d9`.
+      ceiling option changes. No command returned the review terms whole before a look, so a third round (5:10 to
+      5:47 am CT) added `reviewTerms` to `arc review resolve -`: the configured sources in order, the Class-derived
+      `standardReview` terms, which reads a look gets (an Errand's `criteria: false`), and a fresh read for each
+      approved fix; the ceiling stays in `passBudget`. `--schema` on resolve now also prints its result schema. An
+      unchanged `test-cost-native` case failed once in round 2's integration shard and passed on retry: captured as
+      `915879d9`.
+    - Both questions held at 5.5 are prepared in a lane on the recommended answer, applied only once the Owner
+      answers: the streak change (a fix's read that does not draw a cause leaves its streak; one new test, red without
+      it) and the renewal's removal (building).
     - The subtask snapshots do not pass the tiers alone (the closure and correction-path repairs came after them), so
       5.2 lands as one commit.
 - **Two questions for the Owner, held at 5.5's commit (2026-12-22, 2:10 am CT).** Both enter `amend-design`'s gate.
