@@ -113,10 +113,8 @@ being reconciled. The kinds are those in `spec-review-orchestration-right-sizing
 
 The draft states each rule and its reason. The specification settles these cases under it.
 
-- **Old receipts.** The exact test for "something open still depends on it". An entry that left and came back must not
-  be marked as moved by an older receipt. Each group of receipts can check only its own inbox. Two Errands started
-  from one entry each need the receipt their own return reads. What a move does when another session deleted the same
-  receipts.
+- **Old receipts.** How a move tells that an entry is still in an inbox or an open Errand without reading finished work.
+  What a move does when another session deleted the same receipts.
 - **Waits.** How a name is told apart as a design unit, a cohort, an Errand or an entry's ID, including one since
   renamed. What the reader sees when the named entry is in someone else's personal inbox. Which lookup skips finished
   work.
@@ -124,9 +122,11 @@ The draft states each rule and its reason. The specification settles these cases
   with an open conflict, since each takes only its own entry off. How a conflict differs from a damaged queue.
 - **Partial protection.** What triage offers on a crossing, such as moving the entry back while the Errand still runs.
   What a close does when its entry has gone. What a start undoes when it backs out.
-- **A start from an offer.** How `arc errand next` and the session agenda pass on the version they offered, and how that
-  differs from a person naming an entry.
-- **Triage.** Where the target's scope window is read from just before a move.
+- **A start from an offer.** How `arc errand next` and the session agenda pass on the version they offered, and how
+  that differs from a person naming an entry. What a retried start does when its entry was re-ranked or dropped from
+  the queue in the meantime.
+- **Triage.** Where the target's scope window is read from just before a move. Which commands set labels, waits and
+  dates and split an entry, alone or in a set.
 - **Past removals.** One search serves a whole triage or review batch. An ID is unique only within one list, so a match
   names its list.
 - **Fields.** The personal inbox and an Errand's description share `PERSONAL_FIELDS`; the project inbox and a design
