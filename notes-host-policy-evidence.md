@@ -82,6 +82,17 @@ From GitHub's published REST description and GraphQL introspection.
 **This repository's `main`:** one ruleset, no classic protection. It requires `ci-ok` from integration 15368, does not
 require a current base, allows only merge commits, and requires review threads to be resolved.
 
+**The merge state in practice,** 2026-12-22:
+
+- #1594, a draft whose required `ci-ok` had passed, read `CLEAN`. #1593, a draft whose `ci-ok` had not been created,
+  read `BLOCKED`.
+- Among 172 recently updated open pull requests on five public repositories, none read `UNKNOWN`, and drafts read
+  `BLOCKED` or `DIRTY` where a review, a check or a conflict was outstanding. Another reader sampling public drafts the
+  same day often found `UNKNOWN`.
+- `gh pr merge` treats `CLEAN`, `HAS_HOOKS` and `UNSTABLE` as mergeable now (`isImmediatelyMergeable`) and offers its
+  administrator override on `BLOCKED` and `BEHIND` (`allowsAdminOverride`). No pull request was found that shows what
+  the state reads for an account allowed to bypass a rule that is not met.
+
 ## The reconcile gate and base history
 
 `analyzeIntegrationEvidence` marks its coverage `partial` when a first-parent base commit is not a merge and the
@@ -159,5 +170,44 @@ the same. Traced in source, not run. That unit takes the case (its amendment A9,
   `host-refused / stop`. Read in source, not run.
 - GitHub's `PullRequest.viewerCanMergeAsAdmin` says whether the signed-in account can bypass branch protections. Whether
   ARC's merge request uses that bypass was not tested.
+
+## Review history
+
+### Loop 1
+
+- One full pass and two fix-check rounds, all independent, returned 18, 11 and 8 findings. Stored record:
+  `draft-readiness` number 1, stop reason `re-entered`, version
+  `sha256:be4dabe12aecd50d7ac0a8ca4e645b00446fbdafe4236a4c25e4af847488d193`. It holds every finding, its action and the
+  kept files.
+- **Why it stopped:** two causes drew material findings in three looks. ARC was judging required checks for itself,
+  which contradicts following the host. The approval carry held spec-level mechanism, and two lists of what an approval
+  covers had drifted apart.
+- **The reshape:** GitHub's merge state decides, the carry is its own unit, and the combined query is dropped. An
+  advisory review by another model, which counted as no pass, reached the first two on its own and proposed the third.
+- **For the next loop:** if a full review finds a material problem from one of those causes again, that part is cut or
+  split, not repaired.
+
+Where each finding went:
+
+| Finding                                 | Where it went                                                                |
+| --------------------------------------- | ---------------------------------------------------------------------------- |
+| Pass 1: F1, F2, F3, F4, F5, F7, F8, F16 | `merge-approval-carry`                                                       |
+| Pass 1: F6                              | rejected: the scope was already approved                                     |
+| Pass 1: F9                              | § GitHub's merge state decides: a read names its head, and one general limit |
+| Pass 1: F10, F11                        | cut: ARC no longer decides which result satisfies a check                    |
+| Pass 1: F12, F15                        | § An approval ends only when something it covers has changed                 |
+| Pass 1: F13                             | § GitHub's merge state decides: one verdict, and a table of states           |
+| Pass 1: F14                             | § GitHub's merge state decides: a check that waits for the draft lock        |
+| Pass 1: F17                             | the corrected counts, which go with `merge-approval-carry`                   |
+| Pass 1: F18                             | cut with the combined query                                                  |
+| Round 1: F1, F2, F3, F4                 | `merge-approval-carry`                                                       |
+| Round 1: F5                             | the general limit                                                            |
+| Round 1: F6, F7, F8                     | cut: ARC no longer decides which result satisfies a check                    |
+| Round 1: F9                             | cut: ARC does not lift the draft lock early                                  |
+| Round 1: F10, F11                       | rejected: contrived, and owned by the gate's Errand                          |
+| Round 2: F1, F3, F4                     | `merge-approval-carry`                                                       |
+| Round 2: F2, F5, F7                     | cut: ARC no longer decides which result satisfies a check                    |
+| Round 2: F6                             | the general limit                                                            |
+| Round 2: F8                             | cut: ARC does not lift the draft lock early                                  |
 
 ---
