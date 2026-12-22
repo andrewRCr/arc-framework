@@ -2818,6 +2818,15 @@ unanswered look at the head stays open on an empty source list, old attempts on 
 - **The verb never pushes.** Pushes stay under the push interlock; where the exact head is not on the remote, the verb
   runs closure and the comparison and names the push when they pass.
 
+#### At the next merge of `main` (planned, 2026-12-22)
+
+- **Drop `integrationEvidenceComplete` from `manualBaseReconcile`** (`errand-merge.ts`, Task 3.5's Errand arm), as
+  project inbox `26d7facd` drops it from `composeCheckpointMovementPlan`'s reconcile arms and `reconcileAuthorized` on
+  `main` (draft-design.HPE, 2:10 pm CT). The condition is false whenever base holds a squashed or directly pushed
+  commit, which partial-protection Errands make, so the hand-merge remedy is withheld on a conflict a person could
+  resolve. The field stays in the observation as a reported fact. Taken at the merge after that Errand lands, its tests
+  rechecked; if this unit lands first, `queue2.ARC` is told so the Errand takes this line too.
+
 #### A2 — the landing asks show no disclosure line (2026-12-18)
 
 - **The decision.** The Owner, to project-manager.ARC at 2:27 pm CT: "yes, agreed on both errands and the RORS change";
