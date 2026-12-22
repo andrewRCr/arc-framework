@@ -21,40 +21,48 @@ export function startRefWriter(root: string, input: RefProcessJob, timeoutMs = 6
   void ready.catch(() => {});
   child.stderr.on("data", (data: Buffer) => { errors += data.toString(); });
   const lines = createInterface({ input: child.stdout });
-  let parseFailure: unknown;
-  lines.on("line", (line) => {
-    if (parseFailure !== undefined) return;
-    if (line === "READY") { announce(); return; }
-    try { payload = RefProcessReportSchema.parse(JSON.parse(line)); } catch (error) { parseFailure = error; }
-  });
   const result = new Promise<RefProcessReport>((resolve, reject) => {
     function fail(error: Error): void { failReady(error); reject(error); }
     let exitCode: number | null | undefined;
     function settleExit(code: number | null): void {
       clearTimeout(timeout);
-      const error = new Error(`Writer exited ${code}: ${errors}${parseFailure === undefined ? "" : String(parseFailure)}`,
-        { cause: parseFailure });
+      const error = new Error(`Writer exited ${code}: ${errors}`);
       failReady(error);
-      if (code !== 0 || !payload || parseFailure !== undefined) reject(error); else resolve(payload);
+      if (code !== 0 || !payload) reject(error); else resolve(payload);
     }
-    const reportFailure = () => new Error(`Writer returned a malformed report: ${errors}${String(parseFailure)}`,
-      { cause: parseFailure });
-    const timeout = setTimeout(() => {
+    // stop waiting on the writer and let go of output a descendant could hold open
+    function release(): void {
+      clearTimeout(timeout);
       child.removeListener("close", settleExit);
-      if (exitCode !== undefined) settleExit(exitCode);
-      else {
-        fail(parseFailure === undefined ? new TestTimeLimitError(`Writer exceeded ${timeoutMs}ms: ${errors}`) : reportFailure());
-        child.kill();
-      }
       lines.close();
       child.stdout.destroy();
       child.stderr.destroy();
+    }
+    const timeout = setTimeout(() => {
+      if (exitCode !== undefined) settleExit(exitCode);
+      else {
+        fail(new TestTimeLimitError(`Writer exceeded ${timeoutMs}ms: ${errors}`));
+        child.kill();
+      }
+      release();
     }, timeoutMs);
+    let malformed = false;
+    // a malformed report settles the writer at once, so no later line, exit or limit can stand in for it
+    lines.on("line", (line) => {
+      if (malformed) return;
+      if (line === "READY") { announce(); return; }
+      try { payload = RefProcessReportSchema.parse(JSON.parse(line)); } catch (error) {
+        malformed = true;
+        fail(new Error(`Writer returned a malformed report: ${errors}${String(error)}`, { cause: error }));
+        child.kill();
+        release();
+      }
+    });
     child.on("error", (error) => {
       if (exitCode !== undefined) return;
       clearTimeout(timeout);
       child.removeListener("close", settleExit);
-      fail(parseFailure === undefined ? error : reportFailure());
+      fail(error);
     });
     child.once("exit", (code) => { exitCode = code; });
     child.once("close", settleExit);

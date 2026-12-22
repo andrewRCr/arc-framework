@@ -95,10 +95,11 @@ it.each([false, true])("hands back a failed projection writer exit (output held 
   expect(performance.now() - started).toBeLessThan(4_000);
 }, 10_000);
 
-it("keeps the first malformed ref writer report when the process reaches its limit", async () => {
+it("rejects both ref writer promises with its first malformed report long before its limit", async () => {
   launchProgram('console.log("{"); console.log("]"); console.log("READY"); setInterval(() => {}, 1000)');
-  const { ready, result } = refWriter(exitLimit);
-  const reasons = await Promise.allSettled([ready, result]);
+  const { ready, result } = refWriter(60_000);
+  const bounded = (settling: Promise<unknown>) => Promise.race([settling, delay(5_000, "still pending")]);
+  const reasons = await Promise.allSettled([ready, result].map(bounded));
   for (const reason of reasons) {
     expect(reason).toEqual({ status: "rejected", reason: expect.any(Error) });
     if (reason.status === "rejected") {
