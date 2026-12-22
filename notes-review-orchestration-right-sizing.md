@@ -2802,6 +2802,21 @@ unanswered look at the head stays open on an empty source list, old attempts on 
   no remote exists, which amends D1.4 for a repository that cannot publish a pull request anyway.
 - **Main's tests set up on a removed route.** #1577's review-off and empty-source tests that set up a Candidate on a
   singleton's or an Errand's path are ported to the head-bound route, each keeping what it asserts.
+- **The merge (`34976d2f24`).** Its tree passed every tier on this checkout (unit 1,763 files, end-to-end 103 and 102,
+  integration 369 and 367 with one skipped), lint and typecheck; `arc check new-head --from 397342b2dd` passed (9 passed,
+  9 reused). The increment's local end-to-end run timed out once in a hook of `store-cli-counts.e2e.test.ts` (360 s)
+  while the tiers loaded this machine; the file passed alone on the runner pool, 13 of 13 in 383 s, and in both
+  offloaded shards. Main moved on to `7113bd1c9c` meanwhile; those commits come with a later merge.
+
+#### Task 6.2.a's verb (decided for the build, 2026-12-22)
+
+- **A closed request reopened under a draft lock.** GitHub has no reopen-as-draft, so the verb reopens this branch's
+  closed, unmerged request, converts it to draft at once and reads it again; the moment between is disclosed as a
+  residual race (DEV-RULES.PROJECT § Engineering Standards, the external-seam test). A failed conversion stops with the
+  request's number, URL and state and names `gh pr ready --undo <number>`. Set aside: leaving it closed, which strands
+  the publication, and opening a second draft, which leaves the closed request and its review history behind.
+- **The verb never pushes.** Pushes stay under the push interlock; where the exact head is not on the remote, the verb
+  runs closure and the comparison and names the push when they pass.
 
 #### A2 — the landing asks show no disclosure line (2026-12-18)
 
