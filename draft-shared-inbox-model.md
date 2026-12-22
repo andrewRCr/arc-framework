@@ -50,14 +50,14 @@ The store cutover and later units delivered much of the July design and removed 
 ### What the shipped model leaves broken
 
 - **"Hold" has three meanings.** `strategy-session-operations.md` § INBOX.USER describes an entry kept until vetted or
-  soon to be executed by its owner; `queuedInboxState` treats the flag only as "leave out of the housekeep count"; in use
-  it means not now, waiting on an event, or waiting on a decision.
+  soon to be executed by its owner; `queuedInboxState` treats the flag only as "leave out of the housekeep count"; in
+  use it means not now, waiting on an event, or waiting on a decision.
 - **Nothing selects from the pool.** `resolveQueueExecutionOffer` reads only the queue, and the queue is filled at a
   drain or by hand. Once an entry is deferred, the drain mentions the project inbox's age but offers nothing from it.
-- **The drain computes by hand what the CLI could.** `drain-inbox.md` §§ 1, 2, 4 and 5 have the agent join the inbox, the
-  queue and running partial Errands by ID, then re-read and compare versions before each write.
-- **The project inbox lacks a removal command.** `removeInboxEntry` accepts `project`, but `arc user inbox-remove` reaches
-  only the personal inbox, so the routing method's binding edits the file.
+- **The drain computes by hand what the CLI could.** `drain-inbox.md` §§ 1, 2, 4 and 5 have the agent join the inbox,
+  the queue and running partial Errands by ID, then re-read and compare versions before each write.
+- **The project inbox lacks a removal command.** `removeInboxEntry` accepts `project`, but `arc user inbox-remove`
+  reaches only the personal inbox, so the routing method's binding edits the file.
 - **The vocabulary overlaps.** The workflow says retain, defer, queued and execute-now; the prompts from
   `buildErrandNextResult` still say "execute-bound".
 
@@ -73,22 +73,22 @@ The store cutover and later units delivered much of the July design and removed 
 | Errand         | Started; the only claim on the entry | Closing or abandoning                                |
 
 - **Capture stays personal-first.** The old reason, conflicts in a tracked file, is gone. The reason to keep it is
-  ownership: each person triages what their own sessions file, so a team needs no rotation for raw intake. A session that
-  has already made the triage decision with its person may place the entry in the project inbox directly.
+  ownership: each person triages what their own sessions file, so a team needs no rotation for raw intake. A session
+  that has already made the triage decision with its person may place the entry in the project inbox directly.
 - **Triage empties the personal inbox.** Because the queue can point at a project entry, nothing has to stay personal
   once decided. An entry its person cannot decide yet stays undecided and comes up at the next triage; it needs no flag.
 - **"Hold" is retired.** What it covered splits into the project inbox (not now), a named wait (waiting on an event or a
   decision), and the queue (soon).
 - **A wait names what it waits for.** An entry with no nameable wait is ready. Periodic review covers the rest; no entry
   needs an invented date.
-- **Starting is the only claim**, as `spec-storage-contract.md` D11 settles. The queue stays personal and claims nothing.
-
+- **Starting is the only claim**, as `spec-storage-contract.md` D11 settles. The queue stays personal and claims
+nothing. 
 ### Choosing is its own step
 
 - **Labels, not essays.** Each project entry carries an area and a kind, set at triage (§ Labels). Size adds little when
   every entry is a one-session task, and value reads better as one plain sentence in the entry than as a score.
-- **A view, not a file.** The CLI shows the pool by area and kind with counts and ages. The projected Markdown file stays
-  the editable source.
+- **A view, not a file.** The CLI shows the pool by area and kind with counts and ages. The projected Markdown file
+  stays the editable source.
 - **A short list.** On request, an agent proposes five to ten candidates, each with its reason, including clusters one
   Errand could clear. The person picks, and the picks join the queue.
 
@@ -112,22 +112,22 @@ inbox, design-unit lifecycle, session start and status, checks and hooks, and gu
 **Changing the areas must never break an entry.** Proposed rules:
 
 - The list is tracked project configuration, like `review.standard_sources`, so a change is reviewed as any other.
-- The list guides; it never validates. The entry grammar accepts any non-empty area, as `validEntryFieldValue` does for a
-  field with no rule of its own. A closed check there would set aside every entry in a removed area, and the store
+- The list guides; it never validates. The entry grammar accepts any non-empty area, as `validEntryFieldValue` does for
+  a field with no rule of its own. A closed check there would set aside every entry in a removed area, and the store
   refuses writes to a list holding such an entry (`6948e252`). It would also refuse entries wherever a checkout's branch
   still has the older list, since configuration follows the branch and the inbox does not.
 - **Add:** edit the list. **Remove:** its entries stay valid and show under "not on the list" until relabelled.
-  **Rename or merge:** edit the list, then replace the name in the projected project inbox and save; one file holds every
-  labelled entry not yet started. **Split:** the same, with a judgment per entry.
+  **Rename or merge:** edit the list, then replace the name in the projected project inbox and save; one file holds
+  every labelled entry not yet started. **Split:** the same, with a judgment per entry.
 - A write naming an unlisted area warns and names the list; it does not refuse.
 - An unknown kind reads the same way, so an older build tolerates a kind a newer one adds.
-- An Errand's description keeps both labels. `prepareErrandAdoption` moves the entry into it and an abandon moves it back,
-  and `entryForDestination` drops any managed field the destination does not admit, so both ends must admit them.
+- An Errand's description keeps both labels. `prepareErrandAdoption` moves the entry into it and an abandon moves it
+  back, and `entryForDestination` drops any managed field the destination does not admit, so both ends must admit them.
 
 ### Nothing sits unseen
 
-- **Review by age.** An entry nobody has picked or reviewed within a set period comes back for a keep-or-decline decision.
-  Age prompts the decision and never closes an entry by itself.
+- **Review by age.** An entry nobody has picked or reviewed within a set period comes back for a keep-or-decline
+  decision. Age prompts the decision and never closes an entry by itself.
 - **Declining is normal.** A declined entry leaves with its reason; the store's history keeps it findable.
 - **Signals before trouble.** Session start reports the project inbox's count, entries due for review, and size as it
   nears the 1 MiB cap (`PROJECTED_RECORD_MAX_BYTES`), which today refuses the write with no earlier warning.
@@ -164,8 +164,8 @@ Principles 1 and 3).
    mechanical is a different question from an entry's kind, and must not share its name.
 7. **Stalled Errands.** What shows an Errand's last activity, and whether a teammate may return or take over a stalled
    one after notice. `spec-storage-contract.md` leaves this to this design.
-8. **What an entry's date means.** `entryForDestination` resets `Created` on a move, and the drain restamps it on a hold,
-   so it measures neither capture nor review. Review by age needs a date that means one thing.
+8. **What an entry's date means.** `entryForDestination` resets `Created` on a move, and the drain restamps it on a
+   hold, so it measures neither capture nor review. Review by age needs a date that means one thing.
 9. **`inbox-publication-concurrency`.** Depend on it, absorb it, or build beside it. Its races affect the personal inbox
    today, so the project inbox adds no new kind of race for one person; a team would meet them more often.
 10. **Capture volume.** Whether to raise the bar for capture. No good published evidence was found on limiting
@@ -214,8 +214,8 @@ A single-pass search on 2026-12-22, not independently verified. It informs the d
   thresholds assume a voting public.
 - [Shape Up][shape-up] lets unchosen work lapse; [GTD][gtd-review] reviews it periodically. They disagree about keeping
   a long tail at all.
-- In a [study of four Eclipse systems][eclipse-bugs], 10–17% of the bugs eventually fixed took over six months. Age alone
-  does not show that an entry is worthless, which is why review prompts rather than closes.
+- In a [study of four Eclipse systems][eclipse-bugs], 10–17% of the bugs eventually fixed took over six months. Age
+  alone does not show that an entry is worthless, which is why review prompts rather than closes.
 - [Zulip][zulip-claims] treats a claim as inactive after two weeks without a pull request update.
 - "On hold" is ambiguous across trackers. No evidence was found for an ideal pool size, short-list length or review
   period.
