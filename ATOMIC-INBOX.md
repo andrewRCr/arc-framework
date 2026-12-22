@@ -213,3 +213,24 @@
   `~/dev/agents/arc-framework/runs/shared/runner-capacity-eval/NOTES.md`, 11-05 log.
 
 - _Captured during:_ unit-test optimization investigation for the runner-capacity evaluation, 2026-11-05.
+
+### `[ ]` **Run CI on stacked member pull requests in this repository when delivery resumes**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `cb29dc56`
+
+- _Hold rationale:_ delivery is paused until the cutover, so no stacked member pull request exists to check. Release
+  it when `delivery-rebuild-continuity` resumes. That design makes per-member checks the project's CI policy rather
+  than ARC's (`spec-delivery-rebuild-continuity.md` Non-Goals and § D6), so this is this repository's CI change.
+
+- _Observation:_ `.github/workflows/ci.yml` runs on `push` to `main`, on `pull_request` with `branches: [main]`, and by
+  `workflow_dispatch`, so a stacked member whose base is another member branch gets no automatic run; `ci-ok` is the
+  single required check. A stack can then settle review member by member with no proof that each exact member head
+  received its required jobs.
+
+- _Approach:_ run the required jobs for every exact member head, composed with the stack's landing order; keep `ci-ok`
+  as the fail-safe aggregate gate, and avoid replaying heavy jobs when the same exact head is already qualified. A
+  read-only exact-head readiness projection was extracted earlier as an Errand.
+
+- _Captured during:_ `delivery-native-stack-composition` dogfooding, 2026-09-07. Re-homed 2026-10-01 from the retired
+  `ci-defer-heavy-reconciliation` stub, and made this repository's Errand at the 2026-11-10 housekeep drain.
