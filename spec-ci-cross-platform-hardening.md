@@ -73,7 +73,8 @@ Each item routed out names who holds it, what is lost meanwhile and when it retu
   nightly. It returns when that unit delivers. Running the whole suite on both platforms for every pull request is set
   aside, not routed: about an hour of hosted shards per run.
 - **The timing suites' Linux leg** (`store-ref-timing`, `store-ref-projection-timing`). `store-cross-call-sharing` adds
-  it. Loss: no Linux timing signal until it lands. This unit does not change the timing jobs.
+  it. Loss: no Linux timing signal until it lands. This unit does not change the timing jobs. It landed on `main` in
+  `f1eebfb23e` while this unit was open, so the nightly's timing job also runs on Linux.
 - **A review path for app-authored dependency-update pull requests** (`dependency-update-review-path`, provisional,
   P3) and **a module-graph cycle gate** (Errand capture `6d032d12`). Loss: Dependabot's monthly pull request for the
   pinned actions merges by hand outside ARC's records, and an import cycle can pass every gate, as today. Each returns
@@ -324,8 +325,9 @@ Cases flip between nights: six did on 12-10, so one pass alone never turns the r
   which `portability-verdict` and § 8's skip comparison keep reading.
 - **`full-portability.yml`:** a check job on `ubuntu-latest` needs the shard matrix, runs unless the run was cancelled,
   holds `actions: read` and `contents: read`, and runs the check on its own run, which reads the two scheduled nightlies
-  before it when the run is one (§ 4, A1). The two timing jobs keep their result and have no list. A run is green only
-  when the check job and both timing jobs are, whatever failed in them, a time limit included.
+  before it when the run is one (§ 4, A1). The timing job's three legs (Linux, Windows and macOS) keep their result and
+  have no list. A run is green only when the check job and all three legs are, whatever failed in them, a time limit
+  included.
 - **`ci.yml`:** the same check job follows `measure-full-portability` when `run_full_portability_pair` is set, so the
   landing run has a result. It stays out of `ci_ok`, as the measurement job is.
 - **Workflow contract tests** that pin these jobs (`duration-layout-workflow.test.ts`,
@@ -622,9 +624,11 @@ never clears this unit's work.
 ### 10. Platform skips (D4)
 
 A case takes a platform skip only where the filesystem cannot represent it: a newline in a filename, or directory names
-that differ only in case. Each skip names its reason in the test, and covers only the assertion the platform cannot run,
-splitting a case where needed. Filtering a case out by platform counts as a skip. Where the file on disk is incidental,
-the fixture builds the Git tree directly instead (`check-matching`, § 6).
+that differ only in case. A case whose helper or fixture needs something Windows lacks, a program such as `script`,
+`stty` or `/bin/sh` or a POSIX signal handler, also takes a skip there, naming it (A5). Each skip names its reason in
+the test, and covers only the assertion the platform cannot run, splitting a case where needed. Filtering a case out by
+platform counts as a skip. Where the file on disk is incidental, the fixture builds the Git tree directly instead
+(`check-matching`, § 6).
 
 Unreadability is not a skip: `unreadable-acl` denies reads on Windows, so ARC's unreadable-record handling runs there.
 A case takes a named skip only if the denial also fails on the hosted runner, which the landing run shows.
@@ -724,6 +728,13 @@ not reach a verdict. That sentence changes in this unit's pull request.
   failure.
 - **An error a test records after a time limit** does not turn the check red until the limit stops firing, which the
   contention unit's limits bring. The summary shows it, and Goal 1's verification reads it.
+- **A case cut at its time limit** keeps running, since Vitest does not stop it, and what it changes afterwards (process
+  state, a variable its file's cases share, a fixture or its cleanup) can reach a later case, which most often fails red
+  as its own failure and can also run against the wrong state. No helper skips a later case for it. The two shared
+  queues that run in-process commands drop a waiting call whose case has ended when the caller passes that case's
+  signal, which the Candidate suite does. Loss: a red failure on the wrong case, which the night's reader traces to the
+  time limit before it in the same file, or one night's run of a later case against the wrong state. Frequency:
+  unknown. Route: `test-suite-contention-hardening`, which owns every time limit (§ 9), takes isolating a cut case (A4).
 - **A listed test that another branch renames** shows the next night as a gone entry and, if it still fails, as one red
   failure under its new name. How often is unknown, at most once per rename. Route: that night's reader moves the
   entry.
@@ -789,6 +800,9 @@ This unit lands when:
     that removes one reaches its time limit; and every later commit has the cover § 1 gives it (A2).
 12. The writer's integration test shows a run that sets a failing exit status, with no failed test or other run error
     recorded, gaining one run error naming that status, and that error turns the check red (A3).
+13. The read-denial helper's test shows that a denial whose access is restored after its case ended skips no other case
+    (A4).
+14. Each platform skip the change adds names its reason in the test, and the reason is one § 10 allows (A5).
 
 Goal 1 is the queue's: its verification Errand confirms it (§ 8).
 
@@ -809,3 +823,9 @@ None blocks the build. Two diagnoses are the build's, each with its outcome fixe
   _Supersedes:_ § 1 ¶3, Criterion 1. _Trigger:_ 6.1 door. _Work:_ none. _Revalidated:_ 6.1.
 - **A3** — 2026-12-22 — spec-depth: a failing exit status with no failure recorded becomes a run error naming it.
   _Supersedes:_ none. _Trigger:_ pass-1-F704 review. _Work:_ review-fix. _Revalidated:_ review-fix.
+- **A4** — 2026-12-22 — spec-depth: a case cut at its time limit is not isolated from later cases, and
+  `test-suite-contention-hardening` takes isolating it. _Supersedes:_ none. _Trigger:_ pass-2 review (F401 and
+  siblings). _Work:_ review-fix. _Revalidated:_ review-fix.
+- **A5** — 2026-12-22 — design: a platform skip also covers a case whose helper or fixture needs something Windows
+  lacks. _Supersedes:_ § 10 ¶1's sole reason. _Trigger:_ pass-2-F706 review. _Work:_ review-fix. _Revalidated:_
+  review-fix.
