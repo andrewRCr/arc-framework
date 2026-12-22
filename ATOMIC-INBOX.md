@@ -1171,3 +1171,24 @@
   pending until the branch leg's block is resolved.
 
 - _Captured during:_ cutover-documentation's integration movement check (finding M1), 2026-12-02.
+
+### `[ ]` **Give the whole-project `lint:ts` run enough heap to prune suppressions**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `95a8bf0a`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ pruning the size-gate baseline needs a whole-project `lint:ts` run (`DEV-RULES.PROJECT` § Size and
+  complexity baseline), and on this host `npm run -s lint:ts -- --prune-suppressions` aborted with SIGABRT at a 2372
+  MiB peak, Node's default heap. It completed with `NODE_OPTIONS=--max-old-space-size=5120`. A developer following the
+  documented step meets an out-of-memory crash, not the unused-suppression report the rule promises. The same prune
+  also rewrites `eslint-suppressions.json` without its trailing newline, which must then be restored by hand.
+
+- _Approach:_ set the heap limit in the `lint:ts` script, as the typecheck scripts bound their compilers' memory
+  (`src/scripts/typecheck/memory-bound.ts`), or say in the rule how to run it; and keep the file's trailing newline
+  after a prune.
+
+- _Captured during:_ `adopter-install-authority` Task 1.1 (2026-12-02), pruning `render.ts`'s complexity suppression;
+  the newline in Tasks 2.4 and 2.5 (2026-12-03).
