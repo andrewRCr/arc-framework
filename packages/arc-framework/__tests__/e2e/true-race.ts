@@ -108,8 +108,8 @@ export async function runRound(
       // a worker that already failed is the round's failure, not its slower peer's time limit, which it must not carry
       const failed = await failedBeforeBarrier(results, done);
       if (failed === undefined) throw unready;
-      throw new Error(`true-race worker ${String(failed.index)} exited ${String(failed.exitCode)} before the barrier `
-        + `while a peer never reached it (${unready.message}):\n${failed.stderr}`);
+      throw new Error(`true-race worker ${String(failed.index)} ${failed.outcome} before the barrier `
+        + `while a peer never reached it (${unready.message}):\n${failed.output}`);
     }
     await writeFile(join(barrierDir, "go"), "1", "utf-8");
     return await Promise.all(results);
@@ -126,17 +126,25 @@ export async function runRound(
   }
 }
 
-/** the first worker that exited nonzero before the barrier, read within a bounded wait for its output to close */
+/**
+ * the first worker that exited nonzero or could not start before the barrier, read within a bounded wait for its
+ * output to close
+ */
 async function failedBeforeBarrier(
   results: readonly Promise<WorkerResult>[], done: readonly boolean[],
-): Promise<(WorkerResult & { index: number }) | undefined> {
+): Promise<{ index: number; outcome: string; output: string } | undefined> {
   for (const [index, result] of results.entries()) {
     if (!done[index]) continue;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const settled = await Promise.race([result.catch(() => undefined),
+    // a worker that could not start wrote no output, so its launch error stands in for it
+    const failure = result.then(({ exitCode, stderr }) => exitCode === 0 ? undefined
+      : { outcome: `exited ${String(exitCode)}`, output: stderr },
+    (error: unknown) => ({ outcome: "could not start",
+      output: error instanceof Error ? error.message : String(error) }));
+    const settled = await Promise.race([failure,
       new Promise<undefined>(resolveWait => { timer = setTimeout(() => { resolveWait(undefined); }, 2_000); })]);
     clearTimeout(timer);
-    if (settled !== undefined && settled.exitCode !== 0) return { ...settled, index };
+    if (settled !== undefined) return { ...settled, index };
   }
   return undefined;
 }
