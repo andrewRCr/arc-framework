@@ -325,12 +325,13 @@ write-back just sent or drew a clash into, against what write-back read. A withh
 unchanged, before anything reads it: the guard never writes over or sends one. Only a file held because the evidence
 that placed it was not whole (`evidenceHeldProjectionMark`, whose reason carries the `evidence-held:` code) is written
 over, by the next rebuild that lays a record at its path, and then only where its bytes are unedited; an ordinarily
-withheld file stays until it is deleted. A file that matches is replaced, its stat re-recorded where only the hash
-matched. A changed one goes to the take-in: one with no edit is replaced, its stat recorded as its baseline; one taken
-in is re-checked against what the take-in read once the record's current version is restaged, or at once for a removal,
-which stages nothing, for at most three passes; and any other answer leaves it in place and pending, marked refused
-where its edit was. A refused read of the current version leaves it pending too, retryable. Each replacement names the
-blob id its swap moves aside.
+withheld file stays until it is deleted. A path with a link in one of its folders is held pending with the link's
+remedy, since what the link leads to is never read as an edit. A file that matches is replaced, its stat re-recorded
+where only the hash matched. A changed one goes to the take-in: one with no edit is replaced, its stat recorded as its
+baseline; one taken in is re-checked against what the take-in read once the record's current version is restaged, or at
+once for a removal, which stages nothing, for at most three passes; and any other answer leaves it in place and pending,
+marked refused where its edit was. A refused read of the current version leaves it pending too, retryable. Each
+replacement names the blob id its swap moves aside.
 
 `aside-copies.ts` holds the rules every reader of an aside copy applies. A copy's path has moved on once it holds
 anything but what the swap linked, or once a write-back of it has been sent since the swap, there or not, and
@@ -354,30 +355,36 @@ A path on another inode keeps its own mapping and leaves the copy available. Cur
 independently of the displaced file's rendering snapshot.
 
 `aside-moves.ts` makes a swap's two moves, the rename into the aside folder and the link onto the path, inside the
-bounded retry, since a reader holding the file without sharing delete access refuses them for a moment on Windows. A
-link refused because something is at the path reads as a save that recreated it. The swap, a copy's put-back, and the
-second check take the operations and retry sleep a test injects, and the swap, the second check, and the sweep take the
-read gate it injects for every copy they check.
+bounded retry, since a reader holding the file without sharing delete access refuses them for a moment on Windows. Each
+reads the links in the path's folders again just before it acts, and yields to one with its remedy; the swap still moves
+a link at the file's own path, as itself. Node cannot create, move, or link relative to an open folder, so a link put
+there between that reading and the call is followed: the reading narrows that window and cannot close it. A link refused
+because something is at the path reads as a save that recreated it. One refused because its folder disappeared recreates
+the folder and tries again, three times in all, then leaves the path pending with a remedy; a missing staged file or
+copy still fails. The swap, a copy's put-back, and the second check take the operations and retry sleep a test injects,
+and the swap, the second check, and the sweep take the read gate it injects for every copy they check.
 
 `swap.ts` publishes planned replacements before moving files. It publishes the settled entries afterward itself, or,
 where its caller takes that publication with its own final metadata, returns them for the caller to publish, still
-publishing at once where a copy went back to its path. The first write, with the
-reference after it, records each file's new base, the staged file's stat — which the path shares once it is linked —
-pending, the record of the aside copy its move makes, and, for a file other than Markdown, an in-progress record naming
-the version it replaces and that copy. Then each file is renamed aside and its staged file hard-linked onto the path,
-both inside the bounded retry (`aside-moves.ts`), and its copy checked once, an edit taken in and one refused or clashed
-put back as `aside-copies.ts` states, nothing deleted; an absent file is rebuilt by the link alone, which makes no copy.
-A link refused because a save recreated the path yields to it, the replaced version still recorded; a move still refused
-past the bound leaves the file in place, its entry restored; and a link failing otherwise links the copy back, unless it
-is a symbolic link, which leaves the path absent. The second write clears the pending mark of each file whose path still
-holds the staged file's identity, and a rebuild's in-progress record, but keeps a mark a file carried into a read-back's
-batch. A stop between the writes leaves a file pending that write-back reads no edit in. A file the guard staged nothing
-for is removed: moved aside and its copy checked like any other, nothing linked, its entry kept its record's, recorded
-absent and pending. The entry is dropped once the file is gone and no aside copy of its path remains, at the second
-write or the second check, so a copy that goes back to the path is still taken in against that record; where the
-projection now lays another record at the path, the entry stays, pending, as a deleted file's. The batch returns the
-copies it made that its index still records, and the paths it removed from, for the second check. Hooks after the
-re-check, the move, and the first check, and before a rebuild's link, place a save in each interval for tests.
+publishing at once where a copy went back to its path. The first write, with the reference after it, records each file's
+new base, the staged file's stat — which the path shares once it is linked — pending, the record of the aside copy its
+move makes, and, for a file other than Markdown, an in-progress record naming the version it replaces and that copy.
+Then each file is renamed aside and its staged file hard-linked onto the path, both inside the bounded retry
+(`aside-moves.ts`), and its copy checked once, an edit taken in and one refused or clashed put back as `aside-copies.ts`
+states, nothing deleted; an absent file is rebuilt by the link alone, which makes no copy. A link refused because a save
+recreated the path yields to it, the replaced version still recorded; a move still refused past the bound, or stopped by
+a link or a regular file in the path's folders, leaves the file in place, its entry restored; and a link failing
+otherwise links the copy back, unless it is a symbolic link, which leaves the path absent. The second write clears the
+pending mark of each file whose path still holds the staged file's identity, and a rebuild's in-progress record, but
+keeps a mark a file carried into a read-back's batch. A stop between the writes leaves a file pending that write-back
+reads no edit in. A file the guard staged nothing for is removed: moved aside and its copy checked like any other,
+nothing linked, its entry kept its record's, recorded absent and pending. The entry is dropped once the file is gone and
+no aside copy of its path remains, at the second write or the second check, so a copy that goes back to the path is
+still taken in against that record; where the projection now lays another record at the path, the entry stays, pending,
+as a deleted file's. The batch returns the copies it made that its index still records, and the paths it removed from,
+for the second check, and each path an obstruction stopped with its remedy, which a refresh, a full lay, and a read-back
+report. Hooks after the re-check, the move, and the first check, and before a rebuild's link, place a save in each
+interval for tests.
 
 `second-check.ts` checks each aside copy a command's batches made once more at the command's end, under the projection
 lock again, since a save through a handle opened before the move can write after the first check. Each copy the index
@@ -443,10 +450,10 @@ files over the usable index. Either way it lays only `laidProjectionPaths`, as a
 stages only proven bytes and hands a concurrent edit to the writable store before replacement; a rebuild that cannot yet
 tell whether a stored record lays a path holds the file there under the evidence-held mark until a rebuild with whole
 evidence settles it. Over a usable index it keeps a settled, unchanged file in place by `settled-in-place.ts`'s rule.
-Where a regular file occupies one of a path's folders, `lay-folder.ts` names that file and the path is not laid: it
-stays pending, reported with the route to move the file, and its caller keeps its state version until a later command
-lays it; `ownership-install.ts` holds an arrival the same way. Restoring deleted files reconciles only the selected
-paths (`materialization-selection.ts`) and refreshes the ignore proof without a sweep
+Where a regular file occupies one of a path's folders, or a link has taken a folder's place since the walk,
+`lay-folder.ts` names it and the path is not laid: it stays pending, reported with the repair, and its caller keeps its
+state version until a later command lays it; `ownership-install.ts` holds an arrival the same way. Restoring deleted
+files reconciles only the selected paths (`materialization-selection.ts`) and refreshes the ignore proof without a sweep
 (`materialization-observation.ts`). `scratch-folder.ts` creates a work-unit checkout's scratch folder through an
 authorized root, never through a link, and reports rather than fails when it cannot.
 
