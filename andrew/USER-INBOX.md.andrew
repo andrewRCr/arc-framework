@@ -1282,8 +1282,7 @@
 
 ### `[ ]` **Give `arc decompose` a shape that retires a unit wholly into existing ones**
 
-- _WU_Target:_ `decomposition-doctrine`
-- _Shapes:_ `§ Decomposition entry rules: whether a retirement into existing units is a cut`
+- _WU_Target:_ `TBD`
 - _Created:_ `2026-12-22`
 - _Id:_ `b3f0bf45`
 
@@ -1307,8 +1306,8 @@
   runs by hand: the fold, a table of sections with the unit's UID, an independent comparison of the retiring draft with
   the receiving one, then `arc abandon`.
 
-- _Scope:_ `decomposition-doctrine` is the candidate because its own plan meets the gap, but its recorded boundary-fit
-  verdict leaves decomposition machinery and mechanics out of it, it is paused, and the units that built that machinery
-  have all shipped. If the doctrine does not take this, it is a new unit.
+- _Scope:_ no open unit owns decomposition machinery, so this is likely a new unit. `decomposition-doctrine`'s recorded
+  boundary-fit verdict leaves decomposition machinery and mechanics out of it, and the units that built that machinery
+  have all shipped. The doctrine's own plan to retire `cohort-cut-coherence` is one of the cases above.
 
 - _Captured during:_ `autonomy-levels` draft-design, at the retirement of two cohort members into it.
