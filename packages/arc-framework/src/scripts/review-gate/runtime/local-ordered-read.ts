@@ -33,14 +33,14 @@ export interface LocalComparisonOrder {
 
 /** bind narrower coverage to the credited producer without a commit range or a performed fix */
 export function orderedLocalNextPass(order: LocalComparisonOrder, completePasses: number,
-  requiredFindings: readonly IncrementalReviewFindingInstruction[]): ReviewNextPassContext {
+  requiredFindings: readonly IncrementalReviewFindingInstruction[], boundedFindings = false): ReviewNextPassContext {
   const { predecessor, comparison } = order;
   if (predecessor === undefined) return { completePasses, convergence: "none", responseDue: false, incremental: null };
   const previousScope = predecessor.correctionScope;
   return { completePasses, convergence: "none", responseDue: false, incremental: { basis: "ordered-read", scope: {
     schemaVersion: 1, predecessorProducerId: predecessor.attemptId, predecessorHeadSha: predecessor.target.headSha,
     headSha: comparison.currentHeadSha, basisHeadSha: previousScope?.basisHeadSha ?? predecessor.target.headSha,
-    requiredFindings: [...(previousScope?.requiredFindings ?? []), ...requiredFindings],
+    requiredFindings: [...(boundedFindings ? [] : previousScope?.requiredFindings ?? []), ...requiredFindings],
   } } };
 }
 

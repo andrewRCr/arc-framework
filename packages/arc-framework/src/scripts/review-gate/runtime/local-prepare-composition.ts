@@ -233,7 +233,7 @@ async function validateLocalPolicyAdmission(
         nextAction: "local-prepare",
       }, { ...policyDependencies, chosenCoverage: coverage.coverageAdmission.requestedCoverage });
       return { state: "ready", pass: resolution.payload.pass, coverageAdmission: coverage.coverageAdmission,
-        incrementalBasis: nextPassContext.incremental?.basis };
+        incrementalBasis: nextPassContext.incremental?.basis, boundedFixRead: nextPassContext.laterRead === "fix" };
 }
 
 async function resolveLocalNextPass({ order, nextPassInput, context, policyTarget, readObservedBaseTip, attempts,
@@ -248,11 +248,16 @@ async function resolveLocalNextPass({ order, nextPassInput, context, policyTarge
 }) {
   if (order !== undefined) {
     const { predecessor } = order;
-    const requiredFindings = predecessor === undefined || predecessor.outcome === "clean" ? []
-      : (await readIncrementalPredecessorResponseEvidence(await context.resultReader.readResult(predecessor.attemptId),
-        context.dispositionStore, nextPassInput.readResponsePerformance)).requiredFindings;
-    const next = orderedLocalNextPass(order, nextPassInput.completePasses, requiredFindings);
-    return nextPassInput.headBoundLaterReads === true ? { ...next, laterRead: "difference" as const } : next;
+    const bounded = nextPassInput.headBoundLaterReads === true;
+    const response = predecessor === undefined || predecessor.outcome === "clean"
+      || (bounded && predecessor.target.headSha !== order.startingPoint.headSha) ? undefined
+      : await readIncrementalPredecessorResponseEvidence(await context.resultReader.readResult(predecessor.attemptId),
+        context.dispositionStore, nextPassInput.readResponsePerformance, bounded);
+    const next = orderedLocalNextPass(order, nextPassInput.completePasses,
+      bounded && response?.status !== "performed" ? [] : response?.requiredFindings ?? [], bounded);
+    if (!bounded) return next;
+    const laterRead = response?.hasFix && response.status === "performed" ? "fix" as const : "difference" as const;
+    return { ...next, laterRead };
   }
   const { currentTarget: target, currentLineage: lineage } = nextPassInput;
   const carried = attempts.length !== 0 || target === null ? null : await readCarriedErrandPredecessor({

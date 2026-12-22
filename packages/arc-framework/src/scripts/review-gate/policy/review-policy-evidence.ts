@@ -310,6 +310,7 @@ export async function readIncrementalPredecessorResponseEvidence(
   readResponsePerformance?: (
     predecessor: ReviewResult,
   ) => Promise<LaneResponsePerformance | null>,
+  repairsOnly = false,
 ): Promise<IncrementalPredecessorResponseEvidence> {
   if (predecessor.originalOutcome === "clean") {
     return { status: "performed", hasFix: false, requiredFindings: [] };
@@ -322,12 +323,12 @@ export async function readIncrementalPredecessorResponseEvidence(
   const node = currentApprovedDispositionNode(approved);
   const dispositions = node.approvedDisposition.dispositionSet.findings;
   const requiredFindings = dispositions
-    .filter(({ sourceVerification, verifiedSeverity }) => sourceVerification === "verified"
-      && isMaterialSeverity(verifiedSeverity))
+    .filter(({ sourceVerification, verifiedSeverity, disposition }) => sourceVerification === "verified"
+      && (repairsOnly ? disposition === "fix" : isMaterialSeverity(verifiedSeverity)))
     .map(({ findingId }) => {
       const finding = predecessor.findings.find((candidate) => candidate.findingId === findingId);
       if (finding === undefined) {
-        throw new Error("approved material finding has no immutable producer finding");
+        throw new Error("approved disposition has no immutable producer finding");
       }
       return { producerId: predecessor.producerId, findingId, locus: finding.locus };
     });
@@ -362,10 +363,14 @@ async function deriveVerifiedTerminalSignal(
       | "allowUnapprovedFindings"
   >,
 ): Promise<InternalVerifiedTerminalReviewSignal> {
+  const lineage = result.admission.lineage;
+  const boundedFindings = result.workItem !== undefined && lineage.kind === "head-bound"
+    && (lineage.vehicleKind === "singleton" || lineage.vehicleKind === "errand") ? true : undefined;
   const coverageAdequate = result.requirement.retrigger === "full-final"
     ? result.admission.effectiveCoverage === "complete"
     : (await resolveIncrementalCoverageBasis(result, {
     resultReader: dependencies.resultReader,
+    boundedFindings,
     confirmApplicability: dependencies.confirmIncrementalApplicability
       ?? ((predecessor, current) => Promise.resolve(
         predecessor.target.headSha === current.target.headSha ? "applicable" : "unavailable",
@@ -374,6 +379,7 @@ async function deriveVerifiedTerminalSignal(
       predecessor,
       dependencies.dispositionStore,
       dependencies.readResponsePerformance,
+      boundedFindings,
     ),
   })).status === "adequate";
   if (result.originalOutcome === "clean") {

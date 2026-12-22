@@ -70,9 +70,10 @@ function localReviewerInstructions(
   source: LocalReviewSource,
   incrementalBasis?: "fix-check" | "delta-check" | "ordered-read",
   fixedFindingPointers: readonly FixedFindingPointer[] = [],
+  boundedFixRead = false,
 ): string {
   return [
-    localReviewScopeInstructions(guidance, source, incrementalBasis, fixedFindingPointers),
+    localReviewScopeInstructions(guidance, source, incrementalBasis, fixedFindingPointers, boundedFixRead),
     renderLocalEvaluatorInstructions(source.materializationRef),
   ].join("\n\n");
 }
@@ -82,6 +83,7 @@ function localReviewScopeInstructions(
   source: LocalReviewSource,
   incrementalBasis: "fix-check" | "delta-check" | "ordered-read" | undefined,
   fixedFindingPointers: readonly FixedFindingPointer[],
+  boundedFixRead: boolean,
 ): string {
   const instructions = `${guidance.reviewerInstructions}\n\n`
     + "For each finding in your report, include a Fails: line naming the supplied rubric item it fails, in the rubric's "
@@ -94,6 +96,9 @@ function localReviewScopeInstructions(
         + "locations.",
       ...fixedFindingPointers.map(({ locus }) => `- ${locus}`),
     ].join("\n\n");
+  if (incrementalBasis === "ordered-read" || boundedFixRead) {
+    return instructions + "\n\n" + boundedReviewInstructions(scope, incrementalBasis === "ordered-read");
+  }
   const findings = scope.requiredFindings.length === 0
     ? "No earlier material finding requires re-examination."
     : "Re-examine the earlier material findings "
@@ -102,9 +107,7 @@ function localReviewScopeInstructions(
         .join(", ")
       + " at their original loci, including loci outside the changed lines. For propagation and completeness, check whether the defect each"
       + " describes recurs elsewhere in the complete change set, beyond this pass's range.";
-  const coverage = incrementalBasis === "ordered-read"
-    ? "Review the supplied tree difference and every conflicted path. "
-    : `Incremental correction pass. The requested change set for this pass is `
+  const coverage = `Incremental correction pass. The requested change set for this pass is `
     + `${scope.predecessorHeadSha}..${scope.headSha}: review that range completely, and apply the coverage and `
     + `clean rules to it. The changes from ${source.diffBaseSha} to ${scope.predecessorHeadSha} were covered by the `
     + `earlier passes in this review's recorded coverage chain; do not re-review them. `
@@ -117,6 +120,16 @@ function localReviewScopeInstructions(
     + "Behavioral grounding: verify the repaired behavior with source and executable evidence, rather than edit shape alone. "
     + "Propagation and completeness: perform a sibling sweep for the same defect across the complete change set "
     + "and check every affected path. New failure: inspect the repair for introduced regressions and failure paths.";
+}
+
+function boundedReviewInstructions(scope: NonNullable<LocalReviewSource["correctionScope"]>, ordered: boolean): string {
+  const input = ordered ? "the supplied comparison" : `the range ${scope.predecessorHeadSha}..${scope.headSha}`;
+  const instructions = `Report findings only for ${input}. Use the full source as context. `
+    + "If a repair did not hold, report a new finding and cite the original producer and finding ID.";
+  if (scope.requiredFindings.length === 0) return instructions;
+  return [instructions, "Approved repairs covered by this read:",
+    ...scope.requiredFindings.map(({ producerId, findingId, locus }) => `- ${producerId} / ${findingId} at ${locus}`),
+  ].join("\n\n");
 }
 
 /**
@@ -138,6 +151,7 @@ export async function publishLocalReviewPreparation(
     cleanupTtlMs: number;
     guidance: LocalReviewGuidance;
     incrementalBasis?: "fix-check" | "delta-check" | "ordered-read";
+    boundedFixRead?: boolean;
     fixedFindingPointers?: readonly FixedFindingPointer[];
   },
 ): Promise<LocalReviewPreparation> {
@@ -181,7 +195,7 @@ export async function publishLocalReviewPreparation(
     guidance: dependencies.guidance.projection,
     guidanceDigest: dependencies.guidance.guidanceDigest,
     reviewerInstructions: localReviewerInstructions(dependencies.guidance, source, dependencies.incrementalBasis,
-      dependencies.fixedFindingPointers),
+      dependencies.fixedFindingPointers, dependencies.boundedFixRead),
     target: admission.target,
     requirement: admission.requirement,
     request: admission.carrier.request,

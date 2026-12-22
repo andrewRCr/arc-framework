@@ -1,5 +1,5 @@
 /** exercise review closure at the full Errand's push ask, merge ask and merge */
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
@@ -16,7 +16,7 @@ import { branch, claimId, createCrisscross, identity, pullRequest, repository, r
   writeHostedBoundary } from "../helpers/hosted-admission-e2e.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { setupWorktreeSiblings } from "../helpers/multi-clone.js";
-import { additionalRead, approveScenarioFinding, approveScenarioFix, attestRead, installReviewScenarioHost, moveReviewBase, prepareRead,
+import { additionalRead, approveScenarioFinding, approveScenarioFindings, approveScenarioFix, attestRead, installReviewScenarioHost, moveReviewBase, prepareRead,
   olderCandidate, readResult, revertAdoptedReview, stopReason, stopWithFix, watchCandidate } from "../helpers/review-closure-e2e.js";
 import { localPrepareRequest } from "../helpers/review-protocol.js";
 import { seedStore } from "../helpers/store/seed-store.js";
@@ -119,11 +119,11 @@ async function approval(f: Fixture, headSha = f.head) {
 const merge = (f: Fixture, approved: Approved, refuse = false) => f.cli(mergeArgv, approved,
   refuse ? { ARC_TEST_HOST_REFUSAL: "1" } : undefined);
 
-async function checkAsks(f: Fixture, headSha: string, closure: object, blocked: boolean) {
+async function checkAsks(f: Fixture, headSha: string, closure: object, blocked: boolean, env?: NodeJS.ProcessEnv) {
   for (const errandAct of ["push", "merge"]) {
     const input = { schemaVersion: 1, errandAct, lane: "standard", frontlineActive: false, standardReview, completedPasses: 0,
       attempts: [], target: { repository, pullRequest, headSha } };
-    const result = readResult(await f.cli(resolveArgv, input), 0);
+    const result = readResult(await f.cli(resolveArgv, input, env), 0);
     expect.soft(result, JSON.stringify(result)).toMatchObject(blocked
       ? { state: "closure-open", nextAction: "finish-review", errandAct, closure,
         continuation: { argv: ["arc", ...resolveArgv], stdin: input } }
@@ -331,6 +331,141 @@ it.each([
 );
 
 const fixedPath = "retained.ts";
+
+async function performScenarioRepair(f: Fixture, request: object, reviewedHead: string, path: string, source: string) {
+  await writeFile(join(f.cwd, path), source);
+  await f.git("add", "--", path);
+  await f.git("commit", "-m", "Apply the approved repairs");
+  const fixedHead = await f.git("rev-parse", "HEAD");
+  const checkResult = readResult(await f.cli(["check", "new-head", "--from", reviewedHead, "--json"]), 0);
+  const performed = readResult(await f.review(["respond"], withReviewReport({ ...request, verifiedFix: { checkResult } })), 0);
+  expect(performed).toMatchObject({ state: "errand-advanced" });
+  return fixedHead;
+}
+
+async function minorRepairs() {
+  const f = await errand();
+  const first = await prepareRead(f.review, { ...reviewRequest,
+    policyJudgment: additionalRead(f.head, f.prior.attemptId).policyJudgment }, "complete");
+  const fixes = ["minor-default", "minor-return"];
+  await attestRead(f.review, first, "first-repair-findings", [
+    ...fixes.map(findingId => ({ findingId, severity: "minor" as const, locus: `${fixedPath}:1`, evidenceUrlOrId: "first-repair-findings" })),
+    { findingId: "rejected-change", severity: "major", locus: `${reviewedPath}:1`, evidenceUrlOrId: "first-repair-findings" },
+  ]);
+  const { request, response } = await approveScenarioFindings(f, first, identity, [
+    ...fixes.map(findingId => ({ findingId, verifiedSeverity: "minor" as const, verificationRefs: [fixedPath], disposition: "fix" as const })),
+    { findingId: "rejected-change", verifiedSeverity: "major", verificationRefs: [reviewedPath], disposition: "reject" },
+  ]);
+  expect(response).toMatchObject({ state: "ready-to-fix" });
+  const fixedHead = await performScenarioRepair(f, request, f.head, fixedPath, "export const retained = false;\n");
+  return { f, first, fixedHead, fixes };
+}
+
+it("gives a full-final fix read each approved minor repair and omits a rejected finding", async () => {
+  const { f, first, fixedHead, fixes } = await minorRepairs();
+  const admitted = await f.review(["local", "prepare"], reviewRequest);
+  expect.soft(readResult(admitted, 0)).toMatchObject({ state: "ready", nextAction: "launch-review" });
+  const bounded = await prepareRead(f.review, reviewRequest, "incremental", admitted);
+  expect(bounded.reviewerPayload).toMatchObject({
+    correctionScope: { requiredFindings: fixes.map(findingId => ({
+      findingId, producerId: first.operationId, locus: `${fixedPath}:1`,
+    })) },
+    readInput: { commits: [f.head, fixedHead], conflictedPaths: [] },
+  });
+  expect(await f.git("diff", "--name-only", ...bounded.reviewerPayload.readInput!.trees)).toBe(fixedPath);
+  expect(bounded.reviewerPayload.reviewerInstructions).toContain("Report findings only for the supplied comparison.");
+  expect(bounded.reviewerPayload.reviewerInstructions).not.toMatch(/sibling sweep|outside the changed lines|rejected-change/u);
+}, scenarioTimeout);
+
+async function hideDecision(f: Fixture, key: string) {
+  await mkdir(f.hostedBin);
+  const preload = join(f.hostedBin, "hide-review-decision.cjs");
+  const observed = join(f.hostedBin, "decision-hidden");
+  await writeFile(preload, `
+const { registerHooks } = require("node:module");
+const target = /async function (list(?:Ref|Snapshot)Records)\\(([^)]+)\\) \\{/gu;
+async function omitDecision(list, key, observed, context, input) {
+  const result = await list(context, input);
+  if (input.kind !== "review/decision" || result.result?.status !== "complete") return result;
+  const records = result.result.records.filter(record => record.reference.key !== key);
+  if (records.length !== result.result.records.length) {
+    process.getBuiltinModule("node:fs").writeFileSync(observed, "hidden");
+  }
+  return { ...result, result: { ...result.result, records } };
+}
+registerHooks({
+  load(url, context, next) {
+    const loaded = next(url, context);
+    if (!url.endsWith("/dist/cli.js")) return loaded;
+    const source = Buffer.from(loaded.source).toString("utf8");
+    if (Array.from(source.matchAll(target)).length !== 2) throw new Error("Cannot inject a missing decision at the ref backend");
+    return { ...loaded, source: source.replace(target, (_, name, parameters) =>
+      "async function " + name + "(...args) { return (" + omitDecision.toString() + ")("
+        + name + "Original, " + JSON.stringify(${JSON.stringify(key)}) + ", "
+        + JSON.stringify(${JSON.stringify(observed)}) + ", ...args); }\\n"
+        + "async function " + name + "Original(" + parameters + ") {") };
+  },
+});
+`);
+  return { observed, env: { NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require=${JSON.stringify(preload)}` } };
+}
+
+it("closes two disjoint repair reads against their complete pass only while the middle read stands", async () => {
+  const { f, first, fixedHead } = await minorRepairs();
+  const middle = await prepareRead(f.review, reviewRequest, "incremental");
+  await attestRead(f.review, middle, "second-repair-findings", [{
+    findingId: "still-wrong", severity: "minor", locus: `${fixedPath}:1`, evidenceUrlOrId: "second-repair-findings",
+  }]);
+  const citation = `${first.operationId}/minor-default`;
+  const { request, dispositions, response } = await approveScenarioFindings(f, middle, identity, [{
+    findingId: "still-wrong", verifiedSeverity: "minor", verificationRefs: [citation], disposition: "fix",
+  }]);
+  expect(response).toMatchObject({ state: "ready-to-fix" });
+  expect(dispositions.dispositionSet.findings).toMatchObject([{ findingId: "still-wrong", verificationRefs: [citation] }]);
+  const finalHead = await performScenarioRepair(f, request, fixedHead, reviewedPath, "export const value = false;\n");
+  await f.git("push", "origin", "HEAD");
+  const last = await prepareRead(f.review, reviewRequest, "incremental");
+  expect(last.reviewerPayload).toMatchObject({
+    correctionScope: { basisHeadSha: first.target.headSha, predecessorProducerId: middle.operationId,
+      requiredFindings: [{ producerId: middle.operationId, findingId: "still-wrong", locus: `${fixedPath}:1` }] },
+    readInput: { commits: [fixedHead, finalHead], conflictedPaths: [] },
+  });
+  expect(await f.git("diff", "--name-only", ...last.reviewerPayload.readInput!.trees)).toBe(reviewedPath);
+  await attestRead(f.review, last, "second-repair-checked");
+  await checkAsks(f, finalHead, { blockers: [], comparison: { kind: "carries" } }, false);
+
+  const decisions = await f.decisions();
+  if (decisions.status !== "complete") throw new Error("Expected complete review decisions");
+  const middleConfirmation = decisions.records.find(({ value }) => value.choice.kind === "local-result-confirmed"
+    && value.subject.headSha === fixedHead);
+  const key = middleConfirmation?.reference.key;
+  if (typeof key !== "string") throw new Error("Expected the middle read's exact confirmation key");
+  const hidden = await hideDecision(f, key);
+  await checkAsks(f, finalHead, { blockers: expect.arrayContaining([
+    expect.objectContaining({ kind: "code-read-owed" }),
+  ]), comparison: { kind: "difference" } }, true, hidden.env);
+  expect(await readFile(hidden.observed, "utf8")).toBe("hidden");
+  await checkAsks(f, finalHead, { blockers: [], comparison: { kind: "carries" } }, false);
+}, 600_000);
+
+it("carries an approved code repair once base already holds its edit", async () => {
+  const f = await errand();
+  const first = await prepareRead(f.review, { ...reviewRequest,
+    policyJudgment: additionalRead(f.head, f.prior.attemptId).policyJudgment }, "complete");
+  await attestRead(f.review, first, "base-carries-repair", fixedPath);
+  const { request } = await approveScenarioFinding(f, first, fixedPath, identity, "fix");
+  const fixedHead = await performScenarioRepair(f, request, f.head, "repair.ts", "export const defaultValue = false;\n");
+  await f.git("push", "origin", "HEAD");
+  await checkAsks(f, fixedHead, { blockers: expect.arrayContaining([
+    expect.objectContaining({ kind: "code-fix-read-owed" }),
+  ]) }, true);
+  await f.git("switch", "--detach", f.base);
+  await f.git("cherry-pick", fixedHead);
+  await f.git("push", "origin", "HEAD:main");
+  await f.git("switch", f.branch);
+  await checkAsks(f, fixedHead, { blockers: [], comparison: { kind: "carries" },
+    creditedLook: { producerId: first.operationId, headSha: f.head } }, false);
+}, scenarioTimeout);
 
 it("approves a full Errand fix without a verification scope", async () => {
   const f = await errand();

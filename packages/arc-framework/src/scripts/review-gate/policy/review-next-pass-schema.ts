@@ -65,5 +65,6 @@ export function withCeilingFixCheck<Request extends NextLookRequest & {
 export function nextLookCoverage(request: NextLookRequest): "complete" | "incremental" | null {
   if (!incrementalNextPass(request)) return "complete";
   return request.chosenCoverage === "incremental" || request.nextPassContext?.incremental?.basis === "delta-check"
+    || request.nextPassContext?.laterRead === "fix"
     ? "incremental" : null;
 }

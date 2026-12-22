@@ -105,6 +105,7 @@ function samePolicy(predecessor: ReviewResult, input: ReviewNextPassInput,
 function incrementalBasis(input: ReviewNextPassInput, ground: IncrementalPredecessorApplicability,
   facts: Pick<Awaited<ReturnType<typeof predecessorFacts>>, "convergence" | "fixCheckRequired">,
 ): "fix-check" | "delta-check" | null {
+  if (input.headBoundLaterReads === true && facts.fixCheckRequired) return "fix-check";
   if (ground !== "range-proven") {
     const repairsNeedCheck = facts.convergence === "unconverged" || (facts.convergence === "converged"
       && facts.fixCheckRequired && input.deltaAdmission?.sources.includes("delegated-agent") === true);
@@ -121,7 +122,7 @@ export async function deriveReviewNextPassContext(input: ReviewNextPassInput): P
   const { predecessor, currentTarget, completePasses } = input;
   if (predecessor === null) return { completePasses, convergence: "none", responseDue: false, incremental: null };
   const readResponseEvidence = (result: ReviewResult) => readIncrementalPredecessorResponseEvidence(
-    result, input.dispositionStore, input.readResponsePerformance,
+    result, input.dispositionStore, input.readResponsePerformance, input.headBoundLaterReads,
   );
   const facts = await predecessorFacts({ ...input, predecessor });
   const { convergence, responseDue } = facts;
@@ -137,6 +138,7 @@ export async function deriveReviewNextPassContext(input: ReviewNextPassInput): P
   const { confirmApplicability, confirmCurrentApplicability } = input;
   const currentLeg: { ground: IncrementalPredecessorApplicability } = { ground: "unavailable" };
   const scope = await resolveIncrementalCorrectionScope({ predecessor, currentHeadSha: currentTarget.headSha }, {
+    boundedFindings: input.headBoundLaterReads,
     resultReader: input.resultReader,
     readResponseEvidence,
     confirmApplicability: (earlier, current) => confirmReviewCorrectionLeg({

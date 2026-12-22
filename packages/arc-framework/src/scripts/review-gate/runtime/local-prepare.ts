@@ -180,7 +180,7 @@ export interface LocalPrepareDependencies {
     localCodeReaderUnavailable?: true;
   }): Promise<
     | { readonly state: "ready"; readonly pass: number; readonly coverageAdmission: LocalReviewCoverageAdmission;
-        readonly incrementalBasis?: "fix-check" | "delta-check" | "ordered-read" }
+        readonly incrementalBasis?: "fix-check" | "delta-check" | "ordered-read"; readonly boundedFixRead?: boolean }
     | {
         readonly state: "coverage-required";
         readonly action: LocalReviewCoverageSelectionAction;
@@ -413,6 +413,7 @@ async function replayReadyLocalAdmission(
 
 interface LocalAdmissionSettlementInput {
   incrementalBasis?: "fix-check" | "delta-check" | "ordered-read";
+  boundedFixRead?: boolean;
   request: LocalPrepareRequest;
   dependencies: LocalPrepareDependencies;
   repositoryId: string;
@@ -462,7 +463,7 @@ async function resolveSettlementPolicyAdmission(
   allocatedPass?: number,
   launchedCounts?: LaunchedReviewPassProgress,
   order?: LocalComparisonOrder,
-) {
+): ReturnType<LocalPrepareDependencies["validatePolicyAdmission"]> {
   const { request, dependencies, repositoryId, target, lineage, projection } = input;
   if (request.deliveryAdmission !== undefined) {
     return { state: "ready" as const, pass: request.deliveryAdmission.pass,
@@ -658,7 +659,7 @@ async function admitLocalPreparation(
             materialize: (candidate) => dependencies.materialize(candidate),
             now: () => dependencies.now(),
             cleanupTtlMs,
-            guidance: assurance.guidance, incrementalBasis: input.incrementalBasis,
+            guidance: assurance.guidance, incrementalBasis: input.incrementalBasis, boundedFixRead: input.boundedFixRead,
             fixedFindingPointers: await readLocalPreparationPointers(input),
           },
         );
@@ -763,7 +764,8 @@ async function settleLocalPreparation(input: LocalAdmissionSettlementInput) {
     if (policyAdmission.state === "coverage-required") return policyAdmission;
     const coverageAdmission = policyAdmission.coverageAdmission;
     const orderedRead = order === undefined ? undefined : bindOrderedLocalRead(target, order, coverageAdmission);
-    const selectedInput = { ...input, coverageAdmission, incrementalBasis: policyAdmission.incrementalBasis };
+    const selectedInput = { ...input, coverageAdmission, incrementalBasis: policyAdmission.incrementalBasis,
+      boundedFixRead: policyAdmission.boundedFixRead };
     const logicalPass = policyAdmission.pass;
     requireSharedLogicalPassCoverage(owner?.attempts ?? [], target.headSha, logicalPass, coverageAdmission);
     if (retryingLocalAttempt !== undefined

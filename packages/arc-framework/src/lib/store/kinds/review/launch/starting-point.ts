@@ -103,7 +103,7 @@ Promise<StartingPointResult> {
   }
   if (codeRead?.kind !== "local" || outcome.local?.receipt === undefined) return { kind: "read", startingPoint: null };
   if (codeRead.orderedRead !== null) {
-    return creditOrderedRead(git, outcome, codeRead.baseTipSha, codeRead.orderedRead);
+    return creditOrderedRead(git, outcome, codeRead.baseTipSha, codeRead.orderedRead, standing);
   }
   if (outcome.effectiveCoverage === "incremental") return creditExactCorrection(outcome, codeRead.baseTipSha, standing);
   if (outcome.effectiveCoverage !== "complete") return { kind: "read", startingPoint: null };
@@ -118,7 +118,7 @@ Promise<StartingPointResult> {
 }
 
 async function creditOrderedRead(git: LocalGit, outcome: ReviewOutcome, observedBaseTipSha: string,
-  ordered: OrderedLocalRead): Promise<StartingPointResult> {
+  ordered: OrderedLocalRead, standing: StartingPointResult): Promise<StartingPointResult> {
   const { startingPoint, input } = ordered;
   const { headSha } = outcome.target;
   const difference = orderedReviewDifference(input);
@@ -130,7 +130,8 @@ async function creditOrderedRead(git: LocalGit, outcome: ReviewOutcome, observed
   const read: LocalReadConclusion = "wholeChange" in input
     ? { kind: "code-complete", comparison, input }
     : { kind: "code-difference", comparison, input };
-  if (outcome.effectiveCoverage !== ("wholeChange" in input ? "complete" : "incremental")) {
+  if (outcome.effectiveCoverage !== ("wholeChange" in input ? "complete" : "incremental")
+    || (outcome.effectiveCoverage === "incremental" && !correctionFollows(outcome, standing))) {
     return { kind: "read", startingPoint: null };
   }
   await git.beforeMergeBase?.();
@@ -144,13 +145,21 @@ async function creditOrderedRead(git: LocalGit, outcome: ReviewOutcome, observed
 }
 
 function creditExactCorrection(outcome: ReviewOutcome, baseTipSha: string, standing: StartingPointResult): StartingPointResult {
-  const scope = outcome.correctionScope;
   const { diffBaseSha, headSha } = outcome.target;
   // with the same ancestor as the observed tip, the two landing trees are exactly the two range endpoints
-  if (standing.kind === "read" && standing.startingPoint !== null && scope !== undefined
-    && scope.predecessorProducerId === standing.outcome.attemptId && scope.predecessorHeadSha === standing.startingPoint.headSha
-    && scope.headSha === headSha && baseTipSha === diffBaseSha && baseTipSha === standing.startingPoint.diffBaseSha) {
+  if (standing.kind === "read" && standing.startingPoint !== null && correctionFollows(outcome, standing)
+    && baseTipSha === diffBaseSha && baseTipSha === standing.startingPoint.diffBaseSha) {
     return { kind: "read", startingPoint: { diffBaseSha, headSha }, outcome };
   }
   return { kind: "read", startingPoint: null };
+}
+
+function correctionFollows(outcome: ReviewOutcome, standing: StartingPointResult): boolean {
+  if (standing.kind !== "read" || standing.startingPoint === null) return false;
+  const scope = outcome.correctionScope;
+  const predecessor = standing.outcome;
+  const basis = predecessor.effectiveCoverage === "complete" ? predecessor.target.headSha : predecessor.correctionScope?.basisHeadSha;
+  return scope !== undefined && basis !== undefined && scope.basisHeadSha === basis
+    && scope.predecessorProducerId === predecessor.attemptId && scope.predecessorHeadSha === standing.startingPoint.headSha
+    && scope.headSha === outcome.target.headSha && predecessor.target.repositoryId === outcome.target.repositoryId;
 }

@@ -347,12 +347,12 @@ export async function confirmErrandFixResponseApplicability(
 
 function localCoverageInteractionText(incrementalOffered: boolean, convergence: ReviewNextPassContext["convergence"],
   facts: NextPassFacts, retrigger: StandardReviewObligationProjection["retrigger"],
-  ordered = false, launchedFix = false): string {
+  ordered = false): string {
   const convergedOffer = incrementalOffered && retrigger === "full-final" && convergence === "converged";
   const bounds = ordered
     ? "The comparison orders a read of the whole tree difference and every conflicted path. A complete pass also reads "
       + "the whole change and is subject to its ceiling. "
-    : convergedOffer && !launchedFix
+    : convergedOffer
     ? "A local fix check is offered for the converged look's minor fixes, which were approved at the `full` "
       + "verification scope. A local complete pass is also offered, subject to its ceiling; weigh the fix check "
       + "beside it. "
@@ -390,7 +390,7 @@ function withoutCorrectionSelection(coverageAdmission: LocalReviewCoverageAdmiss
   return { state: "ready", coverageSelected: false, coverageAdmission: { requestedCoverage: "complete" } };
 }
 
-function admitDeltaCoverage(scope: NonNullable<LocalReviewCoverageAdmission["correctionScope"]>,
+function admitIncrementalCoverage(scope: NonNullable<LocalReviewCoverageAdmission["correctionScope"]>,
   supplied: LocalReviewCoverageAdmission | undefined, coverageSelected: boolean): LocalReviewCoverageSelectionResolution {
   const incremental = { requestedCoverage: "incremental" as const, correctionScope: scope };
   const coverageAdmission = supplied ?? incremental;
@@ -421,8 +421,9 @@ export function resolveLocalReviewCoverageSelection(input: {
     return withoutCorrectionSelection(input.coverageAdmission);
   }
   const { nextPassContext } = input;
-  if (nextPassContext.incremental?.basis === "delta-check") {
-    return admitDeltaCoverage(nextPassContext.incremental.scope, input.coverageAdmission,
+  if (nextPassContext.incremental !== null
+    && (nextPassContext.incremental.basis === "delta-check" || nextPassContext.laterRead === "fix")) {
+    return admitIncrementalCoverage(nextPassContext.incremental.scope, input.coverageAdmission,
       input.policy.state === "coverage-required");
   }
   const completeOnly = convergedCompleteOnly(input);
@@ -445,7 +446,7 @@ export function resolveLocalReviewCoverageSelection(input: {
     schemaVersion: 1, kind: "local-review-coverage-selection", sourceId: input.sourceId,
     target: input.target, pass: input.policy.payload.pass, completedPasses, consumedPass: true, choices,
     interactionText: localCoverageInteractionText(correctionScope !== null, nextPassContext.convergence, input.facts,
-      input.standardReview.retrigger, nextPassContext.incremental?.basis === "ordered-read", nextPassContext.laterRead === "fix"),
+      input.standardReview.retrigger, nextPassContext.incremental?.basis === "ordered-read"),
   });
   if (input.coverageAdmission === undefined) return { state: "coverage-required", action };
   if (!choices.some(choice => canonicalize(choice) === canonicalize(input.coverageAdmission))) {

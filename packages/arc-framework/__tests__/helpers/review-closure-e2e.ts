@@ -184,16 +184,23 @@ export async function prepareRead(
   return prepared.payload;
 }
 
-/** Attest the reviewer payload at the exact admitted target. */
-export async function attestRead(review: Review, prepared: PreparedRead, runId: string, path?: string) {
+type ScenarioFinding = {
+  findingId: string;
+  severity: "major" | "minor";
+  locus: string;
+  evidenceUrlOrId: string;
+};
+
+/** attest the reviewer payload at the exact admitted target */
+export async function attestRead(review: Review, prepared: PreparedRead, runId: string, path?: string | readonly ScenarioFinding[]) {
   const { target, reviewerPayload } = prepared;
-  const findings = path === undefined ? [] : [{
+  const findings = typeof path !== "string" ? path ?? [] : [{
     findingId: "fix-value", severity: "major",
     locus: `${path}:1`, evidenceUrlOrId: "review:fix-value",
   }];
   const attested = readResult(await review(["local", "attest"], {
     schemaVersion: 1, ...continuation(prepared),
-    result: { status: "complete", result: path === undefined ? "clean" : "findings", findings, applicabilityId: null,
+    result: { status: "complete", result: findings.length === 0 ? "clean" : "findings", findings, applicabilityId: null,
       disclosure: evaluatorDisclosure(), reviewRunId: runId,
       targetId: target.targetId, headSha: target.headSha, headTree: target.headTree,
       rubricVersion: reviewerPayload.guidance.rubricVersion, rubricDigest: reviewerPayload.guidance.rubricDigest,
@@ -228,6 +235,15 @@ export async function approveScenarioFix(fixture: { cwd: string; review: Review;
 /** record the Owner's disposition of the scenario's verified local finding */
 export async function approveScenarioFinding(fixture: { cwd: string; review: Review }, prepared: PreparedRead,
   path: string, approvedBy: string, disposition: "fix" | "reject" | "defer") {
+  return approveScenarioFindings(fixture, prepared, approvedBy, [{
+    findingId: "fix-value", verifiedSeverity: "major", verificationRefs: [path], disposition,
+  }]);
+}
+
+/** approve scenario findings with their own disposition and evidence references */
+export async function approveScenarioFindings(fixture: { cwd: string; review: Review }, prepared: PreparedRead,
+  approvedBy: string, findings: readonly { findingId: string; verifiedSeverity: "major" | "minor";
+    verificationRefs: readonly string[]; disposition: "fix" | "reject" | "defer" }[]) {
   const { cwd, review } = fixture;
   const reduced = readResult(await review(["reduce"], { schemaVersion: 1, ...continuation(prepared) }), 0);
   expect(reduced, JSON.stringify(reduced)).toMatchObject({ state: "findings" });
@@ -235,10 +251,9 @@ export async function approveScenarioFinding(fixture: { cwd: string; review: Rev
   const proposed = RespondEnvelopeSchema.parse(readResult(await review(["respond"], withReviewReport({
     schemaVersion: 1, source, proposal: {
       severityGatingPolicy: { minorGating: "record-only" },
-      findings: [{ findingId: "fix-value", sourceVerification: "verified", verifiedSeverity: "major",
-        verificationRefs: [path], disposition, title: "Correct the default",
+      findings: findings.map(finding => ({ ...finding, sourceVerification: "verified", title: "Correct the default",
         issue: "The value should be false.", rationale: "The checked source confirms the wrong default.",
-        recommendation: "Set the default to false.", openQuestions: [] }],
+        recommendation: "Set the default to false.", openQuestions: [] })),
     },
   })), 0));
   if (proposed.state !== "awaiting-approval") throw new Error(JSON.stringify(proposed));

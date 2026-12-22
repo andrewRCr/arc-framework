@@ -750,6 +750,7 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
       evidence: { resultReader, dispositionStore: dispositions, readResponsePerformance,
         confirmIncrementalApplicability },
     });
+    const headBoundLaterReads = hasHeadBoundLaterReads(lineage, context.family.mode === "stored", false);
     const resolveIncrementalCorrectionScope = async (
       attempt: IncrementalCorrectionScopeCandidate,
       currentHeadSha: string,
@@ -768,10 +769,12 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
         currentHeadSha,
       }, {
         resultReader,
+        boundedFindings: headBoundLaterReads,
         readResponseEvidence: (candidate) => readIncrementalPredecessorResponseEvidence(
           candidate,
           dispositions,
           (result) => readLaneResponsePerformance(store, result),
+          headBoundLaterReads,
         ),
         confirmApplicability: confirmIncrementalApplicability,
         confirmCurrentApplicability: (predecessor, currentHeadSha) => confirmHostedCurrentCorrection({
@@ -784,7 +787,7 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
     const selectOwner = vehicle === undefined
       ? input.selectLaunchOwner ?? await readLaunchedPolicyOwner(input, currentRepositoryId) : undefined;
     const nextPassInputs = {
-      headBoundLaterReads: hasHeadBoundLaterReads(lineage, context.family.mode === "stored", false),
+      headBoundLaterReads,
       readLaunchedPassProgress: store.nativeFacts?.readLaunchedPassProgress,
       readPassCounts: async (currentLineage: LaneSubjectLineage) => selectOwner !== undefined
         ? await store.nativeFacts?.readLaunchedPassProgress?.() ?? { completePasses: 0, completedPasses: 0 }

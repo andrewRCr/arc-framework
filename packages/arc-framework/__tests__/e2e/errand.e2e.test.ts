@@ -669,39 +669,19 @@ describe("arc review respond for an Errand", () => {
       schemaVersion: 1, source, policyRequest, dispositions, verifiedFix: await checkErrandFix(repository, prepared.target.headSha),
     }, invocation)).resolves.toMatchObject({ state: "errand-advanced" });
 
-    const correctionRequest = { schemaVersion: 1, evaluatorIdentity: "reviewer-1", routingFacts: reviewRoutingFacts };
-    const offered = await invokeReview(
-      repository,
-      ["review", "local", "prepare", "-"],
-      correctionRequest,
-    );
-    expect(offered).toMatchObject({ state: "coverage-required", nextAction: "select-coverage" });
-    const selection = offered.payload.coverageSelectionAction as {
-      choices: readonly {
-        requestedCoverage: "incremental" | "complete";
-        correctionScope?: {
-          predecessorProducerId: string;
-          predecessorHeadSha: string;
-          headSha: string;
-        };
-      }[];
-    };
-    const incremental = selection.choices.find(({ requestedCoverage }) => requestedCoverage === "incremental");
-    if (incremental?.correctionScope === undefined) {
-      throw new Error("changed-head Errand recovery offered no incremental correction scope");
-    }
-    expect(incremental.correctionScope).toMatchObject({
-      predecessorProducerId: prepared.operationId,
-      predecessorHeadSha: prepared.target.headSha,
-      headSha: (await git(repository, ["rev-parse", "HEAD"])).trim(),
-    });
-
     const correctionPrepared = await invokeReview(
       repository,
       ["review", "local", "prepare", "-"],
-      { ...correctionRequest, coverageAdmission: incremental, launch: await errandReviewLaunch(repository) },
+      { schemaVersion: 1, evaluatorIdentity: "reviewer-1", routingFacts: reviewRoutingFacts,
+        launch: await errandReviewLaunch(repository) },
     );
-    expect(correctionPrepared).toMatchObject({ state: "ready", nextAction: "launch-review" });
+    expect(correctionPrepared).toMatchObject({ state: "ready", nextAction: "launch-review", payload: {
+      reviewerPayload: { correctionScope: {
+        predecessorProducerId: prepared.operationId,
+        predecessorHeadSha: prepared.target.headSha,
+        headSha: (await git(repository, ["rev-parse", "HEAD"])).trim(),
+      } },
+    } });
     const correctionPayload = correctionPrepared.payload as unknown as PreparedLocalReview;
     await expect(inProcessReview.attest(repository, localReviewResult(correctionPayload, "run-incremental-clean", []),
       invocation)).resolves.toMatchObject({ state: "attested-current", nextAction: "reduce" });

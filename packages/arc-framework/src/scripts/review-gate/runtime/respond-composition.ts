@@ -390,6 +390,7 @@ async function readRespondPolicyNextPassContext(context: {
     repositoryId: confirmedProducerTarget.repositoryId, headSha: confirmedProducerTarget.headSha,
     lineage, candidate: selected?.record });
   return deriveReviewNextPassContext({ predecessor, completePasses: context.launched?.completePasses ?? completePasses,
+    headBoundLaterReads: context.launched === undefined ? undefined : true,
     completedPasses: request.completedPasses, predecessorLogicalPass: context.launched?.terminal,
     currentTarget: confirmedProducerTarget,
     currentLineage: lineage,
@@ -492,10 +493,12 @@ async function readRespondProvisionalPassFacts(context: RespondPolicyContext,
     workUnitId: selected?.workUnit });
   const launched = result.admission.lineage.kind === "delivery-member" ? undefined
     : await prepare.operationStore.nativeFacts?.readLaunchedPassProgress?.(result.producerId);
+  const boundedFindings = launched === undefined ? undefined : true;
   const counts = launched ?? await readStandardPassCounts({ ...input, store: prepare.operationStore, reviewRecordStore: input.store, workItem: input.workItem,
     repositoryId: result.repositoryId, headSha: result.target.headSha, lineage: result.admission.lineage, candidate: selected?.record });
   const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = result.requirement;
   const nextPassContext = await deriveReviewNextPassContext({ ...counts, predecessor: result, predecessorLogicalPass: launched?.terminal,
+    headBoundLaterReads: boundedFindings,
     currentTarget: result.target, currentLineage: result.admission.lineage,
     standardReview: { obligation, reasons, rubricVersion, rubricDigest, retrigger, count }, resultReader, dispositionStore,
     readResponsePerformance, confirmApplicability });
@@ -504,8 +507,9 @@ async function readRespondProvisionalPassFacts(context: RespondPolicyContext,
   const workUnit = selected?.workUnit ?? (result.admission.lineage.kind === "delivery-member" ? result.admission.lineage.workUnitId : undefined);
   const boundary = workUnit === undefined ? null : (await readSubmissionBoundaryVersioned(input.cwd, workUnit, { store: input.store, exec: input.exec, owner: input.workItem })).boundary;
   const routeSources = boundary?.reservation?.sources ?? configuredSources;
-  const basis = await resolveIncrementalCoverageBasis(result, { resultReader, confirmApplicability,
-    readResponseEvidence: predecessor => readIncrementalPredecessorResponseEvidence(predecessor, dispositionStore, readResponsePerformance) });
+  const basis = await resolveIncrementalCoverageBasis(result, { resultReader, confirmApplicability, boundedFindings,
+    readResponseEvidence: predecessor => readIncrementalPredecessorResponseEvidence(
+      predecessor, dispositionStore, readResponsePerformance, boundedFindings) });
   return { facts, nextLogicalPass: launched?.next, lastCompleteLogicalPass: launched?.lastComplete,
     chainAdequate: basis.status === "adequate",
     delegatedAgentSelectable: (configuredSources.length === 0 || configuredSources.includes("delegated-agent"))
