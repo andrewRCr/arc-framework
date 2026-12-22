@@ -6,13 +6,13 @@
 
 ## Planning Continuity
 
-- **Readiness:** maturing. The direction is set for every problem; two choices are put for approval, and one waits on right-sizing.
+- **Readiness:** maturing. Every direction is settled but one, which waits on right-sizing.
 - **Resolved:** the unit stays whole and builds after `review-orchestration-right-sizing` lands in the merge commands. A
   merge approval carries through clean base merges by default, on hosts that require a current base too, for at most
-  three rounds. One host read serves each observation.
-- **Open:** whether an unexplained `BLOCKED` stops before the ask, and whether the reconcile gate on base history goes.
-  The way out for a pull request whose checks will never run waits on right-sizing's answer.
-- **Next:** settle the two open choices, then the inbound dispositions, the ADR and the readiness check.
+  three rounds. One host read serves each observation. The reconcile gate on base history goes. An unexplained `BLOCKED`
+  stops before the ask.
+- **Open:** the way out for a pull request whose checks will never run, which waits on right-sizing's answer.
+- **Next:** the inbound dispositions, the ADR and the readiness check.
 - **Evidence:** `notes-host-policy-evidence.md` holds the probes and the source readings behind this draft.
 
 ## Problem / Motivation
@@ -89,7 +89,8 @@ missing field as not required.
 
 `BLOCKED` is expected while a check or review ARC knows about is outstanding, and that cause is the one reported. When
 everything ARC reads is satisfied and the state is still `BLOCKED` after a second read, a rule ARC does not read is
-holding the merge. **Open:** whether ARC then stops before asking for approval (leaning), or asks and says so.
+holding the merge. ARC then stops before asking for approval and names the rules it could not evaluate, since the host
+would refuse the merge that approval is for.
 
 ### Which provider a required check must come from
 
@@ -113,9 +114,8 @@ way an overlapping base move, or a host that requires a current base, ends in `u
 
 That evidence only feeds the drift report's list of what landed (`composeBaseDriftRegister`). The gate dates from before
 ARC tested the merge itself: `observeGitMergeFeasibility` now does that, beside exact coordinates and a merge pinned to
-the expected base and head. **Proposed:** the gate goes, `strategy-integration.md` stops naming incomplete evidence as a
-stop, and the report says where its list is incomplete. This removes a stop an earlier spec chose, so it is put for
-approval.
+the expected base and head. So the gate goes, `strategy-integration.md` stops naming incomplete evidence as a stop, and
+the report says where its list is incomplete.
 
 ### Approval carry across a clean base merge
 
