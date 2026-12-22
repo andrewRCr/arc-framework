@@ -11,6 +11,7 @@ import { CALL_LIMIT, NESTED_CALL_LIMIT } from "../helpers/call-limit.js";
 import { downloadCiBuild, isolateCiInstallation, runCiPreflight } from "../helpers/ci-build-fixture.js";
 import { makeVitestRuntimeFixture } from "../helpers/vitest-runtime-fixture.js";
 import { runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 let producer: Awaited<ReturnType<typeof makeVitestRuntimeFixture>>;
 beforeAll(async () => {
@@ -156,7 +157,6 @@ it.skipIf(process.env.ARC_TEST_ALTERNATE_NODE === undefined)("repairs a real pro
     expect(await readFile(join(consumer.packageRoot, ".config-loads"), "utf8")).toBe(loads);
     expect(await readFile(join(consumer.packageRoot, "dist/dev-build-stamp.json"), "utf8")).not.toBe(original);
   } finally {
-    if (consumer !== undefined) await rm(consumer.root, { recursive: true, force: true });
-    await rm(other.root, { recursive: true, force: true });
+    await removeGitBackedDirs([...(consumer === undefined ? [] : [consumer.root]), other.root]);
   }
 }, 5 * NESTED_CALL_LIMIT);

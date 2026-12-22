@@ -7,6 +7,7 @@ import {
 } from "../helpers/native-writer-fixture.js";
 import { mergeDurationArtifacts } from "../helpers/duration-artifacts.js";
 import { NESTED_CALL_LIMIT } from "../helpers/call-limit.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 it.each([false, true])("holds shared-checkout writers through native closing (failure=%s)", async closingFailure => {
   const fixture = await makeNativeWriterFixture();
@@ -145,6 +146,6 @@ it("finishes a separate-copy writer during another copy's closing and merges nat
   } finally {
     await writeFile(gate, "release");
     await Promise.allSettled([first.result, ...(second === undefined ? [] : [second.result])]);
-    await Promise.all(fixtures.map(async (fixture) => await rm(fixture.root, { recursive: true, force: true })));
+    await removeGitBackedDirs(fixtures.map((fixture) => fixture.root));
   }
 }, 3 * NESTED_CALL_LIMIT);

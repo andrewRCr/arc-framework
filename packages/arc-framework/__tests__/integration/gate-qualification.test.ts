@@ -369,7 +369,7 @@ localIt("settles at the limit when a descendant holds the stopped controller's o
     expect(performance.now() - started).toBeLessThan(6_000);
     expect(JSON.parse(await readFile(join(request.outputDirectory, "sample.json"), "utf8")))
       .toMatchObject({ processExit: { timedOut: true, exitCode: 23 } });
-  } finally { await Promise.all([rm(f.original, { recursive: true, force: true }), rm(f.scratch, { recursive: true, force: true })]); }
+  } finally { await removeGitBackedDirs([f.original, f.scratch]); }
 }, 15_000);
 
 it.each([false, true])("keeps the gate controller exit (output held open: %s)", async (held) => {
