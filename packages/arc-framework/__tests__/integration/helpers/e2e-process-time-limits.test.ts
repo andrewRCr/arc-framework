@@ -73,6 +73,7 @@ it.each(launchers)("%s rejects with the named error and its original message", a
   await expect(result).rejects.toThrow(message);
 });
 
+// the stdout pipe launcher runs the CLI under `script` and `stty`, which Windows lacks
 it.skipIf(process.platform === "win32")("runArcWithStdoutPipe rejects with the named error", async () => {
   const result = runArcWithStdoutPipe(hanging, cwd, options);
   await expect(result).rejects.toThrow(TestTimeLimitError);
