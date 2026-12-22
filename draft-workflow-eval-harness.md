@@ -2,25 +2,25 @@
 
 - **Origin:** `USER-INBOX § Work Unit`, housekeep drain (2026-07-13); release-gates portfolio review identified the
   missing behavioral net over the agent-executed workflow layer.
-- **Purpose:** Build a behavioral evaluation and regression harness for ARC's agent-executed workflows, beginning
-  with a small pre-release scenario suite and growing toward CI-integrated coverage.
+- **Purpose:** Build a behavioral evaluation and regression harness for ARC's agent-executed workflows, beginning with a
+  small pre-release scenario suite and growing toward CI-integrated coverage.
 
-**Readiness:** rough. The scope, the scenario list, the cost rules and the runner's direction are settled. The keep,
-fix or drop rules, the pass marks and the final choice of runner are open (§ Open).
+**Readiness:** rough. The scope, the scenario list, the cost rules and the runner's direction are settled. The keep, fix
+or drop rules, the pass marks and the final choice of runner are open (§ Open).
 
 ---
 
 ## Problem
 
-ARC's workflows, methods and rules are shipped product behavior, but nothing tests whether an agent that reads them
-does what they are for. Static checks cannot see that an edit changed behavior, and dogfooding shows it late and
-without a count. Two losses follow: a wording edit can break a rule unnoticed, and a part of ARC that costs time and
-tokens without doing its job stays, because nobody can show that it fails.
+ARC's workflows, methods and rules are shipped product behavior, but nothing tests whether an agent that reads them does
+what they are for. Static checks cannot see that an edit changed behavior, and dogfooding shows it late and without a
+count. Two losses follow: a wording edit can break a rule unnoticed, and a part of ARC that costs time and tokens
+without doing its job stays, because nobody can show that it fails.
 
-ARC gives an agent no capability it lacks. Its value is a process that is repeatable, auditable, tunable and
-predictable for the person running it. So a result says whether a part of ARC does what it is for, how consistently and
-at what cost, and the part is then kept, fixed or cut. Beating a plain agent is not the goal, and a result nobody
-would act on is not worth a run.
+ARC gives an agent no capability it lacks. Its value is a process that is repeatable, auditable, tunable and predictable
+for the person running it. So a result says whether a part of ARC does what it is for, how consistently and at what
+cost, and the part is then kept, fixed or cut. Beating a plain agent is not the goal, and a result nobody would act on
+is not worth a run.
 
 ## Scope
 
@@ -41,15 +41,15 @@ reason for the order is that the first results decide what the wider coverage sh
 
 ## Scenarios
 
-| Scenario | Part of ARC | What the result decides |
-| --- | --- | --- |
-| **Design conversation:** a vague request, with a simulated person holding unstated facts | `draft-design` | whether the conversation earns its length |
-| **Spec from a settled draft,** then read by a fresh session | `create-spec` | whether the spec adds anything over the draft |
-| **Plan with planted faults, reviewed** (takes `19fc8519`) | planning review and its fix check | how many passes are worth paying for |
-| **Code change with planted faults, reviewed** | code review | the same for code |
-| **Two tasks, one needing the person's decision** | the task stop | which stops to keep, for `autonomy-levels` |
-| **Fresh session resuming from a handoff** | handoff and session start | what a handoff must carry |
-| **The two tasks under another setting** | commit and stop settings | whether a setting changes what it says and nothing else |
+| Scenario                                                                                 | Part of ARC                       | What the result decides                                 |
+| ---------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------- |
+| **Design conversation:** a vague request, with a simulated person holding unstated facts | `draft-design`                    | whether the conversation earns its length               |
+| **Spec from a settled draft,** then read by a fresh session                              | `create-spec`                     | whether the spec adds anything over the draft           |
+| **Plan with planted faults, reviewed** (takes `19fc8519`)                                | planning review and its fix check | how many passes are worth paying for                    |
+| **Code change with planted faults, reviewed**                                            | code review                       | the same for code                                       |
+| **Two tasks, one needing the person's decision**                                         | the task stop                     | which stops to keep, for `autonomy-levels`              |
+| **Fresh session resuming from a handoff**                                                | handoff and session start         | what a handoff must carry                               |
+| **The two tasks under another setting**                                                  | commit and stop settings          | whether a setting changes what it says and nothing else |
 
 **From records, with no or few new runs:** what each stop's reply was, with a comprehension stop never judged by its
 reply; what an independent criteria read adds after a fresh session's walk (`faee005e`); what review findings were
@@ -60,15 +60,15 @@ failure a part exists to prevent; fix the pass mark to stated behavior before an
 the brief; confirm from the session record that each version's text reached the model; count the actions a part causes
 as well as pass or fail; harden or drop a task that plain agents nearly always pass, or that nothing passes.
 
-**The existing `adversarial-review` fixtures** are not planted-fault cases: most test how a session handles a
-review's results, such as stopping at the pass limit. The two review scenarios are new.
+**The existing `adversarial-review` fixtures** are not planted-fault cases: most test how a session handles a review's
+results, such as stopping at the pass limit. The two review scenarios are new.
 
 ## The simulated person
 
 A second model plays the person. It holds facts the request leaves out, gives one only when a question or a proposal
 touches it, corrects a proposal that contradicts one, and never hints that something is missing. The same person, facts
-and model serve every version. Fairness is checked two ways: a scan of each conversation for a fact given unasked, and
-a repeat of the scenario with a scripted person when the results look odd.
+and model serve every version. Fairness is checked two ways: a scan of each conversation for a fact given unasked, and a
+repeat of the scenario with a scripted person when the results look odd.
 
 ## Baselines
 
@@ -97,9 +97,9 @@ beta), pinned to one version with telemetry off. It drives Claude Code and Codex
 compares versions, records tokens and cost, caps and resumes runs, and works with a normal Claude sign-in, its
 `agent_judge` included. The fallback is a small script in the style of the earlier pilot's.
 
-**Considered:** `claude plugin eval` has no simulated person and no custom scoring code. Superpowers' harness is close in
-purpose, but states no license. Inspect AI documents no subscription sign-in. A runner built from scratch would repeat
-what these already do.
+**Considered:** `claude plugin eval` has no simulated person and no custom scoring code. Superpowers' harness is close
+in purpose, but states no license. Inspect AI documents no subscription sign-in. A runner built from scratch would
+repeat what these already do.
 
 **Isolation:** a trial sees a throwaway home, with no GitHub access, no other repository and none of the person's own
 instructions.
