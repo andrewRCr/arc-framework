@@ -1455,3 +1455,26 @@
   `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-request.ts`.
 
 - _Captured during:_ `candidate-advance-review` (rank 2), complete pass 3, deferred by the Owner (2026-12-04).
+
+### `[ ]` **Keep attestation's Owner-terminus recovery off an interrupted Active publication claim**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `d9774391`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ `arc attest` (`handlers/lifecycle-delivery-review.ts`, about 430) tries
+  `recoverAttestedOwnerTerminusBoundary` (`scripts/review-gate/policy/integration-boundary-locus.ts`) before the
+  lifecycle-gated singleton recovery. It rewrites a `publication-pending` claim that carries an Owner terminus to the
+  current subject whatever the work unit's lifecycle. On the in-repository backend `publish` writes its claim before
+  moving the work unit to Integrating, so after an interrupted publish and a `covered` or `targeted-check` selection,
+  attestation can reauthorize the Active claim for the edited subject without a pre-publication call for it. The
+  applicability resolution's own rebind already leaves an Active claim alone.
+
+- _Approach:_ apply the same restriction in the Owner-terminus recovery when the subject changes, keeping exact-subject
+  retries and Integrating continuations; verify with an interrupted claim carrying a terminus, a selection, `arc attest`
+  and a publish retry that asks for pre-publication.
+
+- _Captured during:_ `candidate-advance-review` (rank 2), the fix check after pass 3, deferred by the Owner
+  (2026-12-04).
