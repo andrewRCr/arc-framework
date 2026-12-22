@@ -118,6 +118,8 @@ describe("portability case attribution", () => {
   it.each([
     "Error: Test timed out in 30000ms.",
     "Error: STACK_TRACE_ERROR\n    at suite (sample.test.ts:20:1)",
+    "TestTimeLimitError: Command failed: git status\n    at Timeout._onTimeout (helpers/exec-file-with-time-limit.ts:25:16)",
+    "AssertionError: promise rejected \"TestTimeLimitError: Command failed: git status\" instead of resolving",
   ])("asks for a rerun after a first-attempt timeout", failure => {
     const port = fakePort({
       branch: { [win]: report([testCase("failed", failure)]), "portability-files-report-macOS-1-2": report([testCase("passed")]) },
@@ -125,6 +127,11 @@ describe("portability case attribution", () => {
     expect(portabilityVerdict(branchId, port).rows).toMatchObject([
       { verdict: "unattributed", reason: "Rerun the failed job once before attributing this timeout." },
     ]);
+  });
+
+  it("keeps an assertion that only names the time-limit error an ordinary failure", () => {
+    const port = fakePort({ branch: { [win]: report([testCase("failed", "AssertionError: expected [Function] to throw TestTimeLimitError")]) } });
+    expect(portabilityVerdict(branchId, port).rows[0]).not.toMatchObject({ reason: expect.stringContaining("Rerun the failed job") });
   });
 
   it("uses the rerun of the same job before attributing a timeout", () => {
