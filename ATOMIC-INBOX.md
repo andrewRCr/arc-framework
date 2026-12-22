@@ -1996,3 +1996,23 @@
 - _Approach:_ match candidates by the boundary rule `slugOffsets` uses, with a test for an underscore-wrapped name.
 
 - _Captured during:_ `store-cross-call-sharing` draft-design.
+
+### `[ ]` **Leave the unit's notes out of a fix-check round's supplied artifacts**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `34a93ee9`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ Fold verification supplies a fix-check round with every changed planning artifact, and a work unit's
+  notes record the review loop's own approvals, verified figures and conclusions. A headless fix-check runner then
+  labels itself `separation-failure` under source-grounding's rule: twice in `git-read-reuse`'s spec loop
+  (2026-12-07), each needing an Owner decision to count the report. Leaving the notes out of the round's clone, and
+  saying so in the brief, gave `independent` runs in the three rounds after.
+
+- _Approach:_ Have `adversarial-review`'s fix-check context rule leave the notes out of a round's supplied artifacts
+  (or supply only their non-loop content), and have the brief name them as outside the round. The kept reviewed
+  versions can still copy the notes for the author's own diffing.
+
+- _Captured during:_ `git-read-reuse` create-spec, spec review loop 1 (Owner-approved capture, 2026-12-07).
