@@ -2727,7 +2727,7 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   confirmed it closed, so someone has to reopen and merge it before the interrupted promotion is run again. The rerun
   then stops, as Task 5.3.c says, with nothing lost, but no command finishes the promotion from there: the Errand is
   already a design unit, so `arc errand close` refuses it. Recommended: let that one rerun complete, since a merged pull
-  request is no longer a second live one; about three lines. Left as built until the Owner answers.
+  request is no longer a second live one; about three lines. Fixed in Task 6.2.a (the Owner, 2026-12-22, 11:12 am CT).
 - **What a promotion stores for its pull request.** The re-entry and role writes name the pull request they confirmed
   closed in their commit provenance (`Arc-Promotion-Pull`), which is what an interrupted promotion checks against when it
   resumes. An older build skips the line.
@@ -2741,6 +2741,48 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
 - **Who closes a promoted Errand's pull request.** The command never does: it stops before writing anything with the
   close command and its own retry, and the session closes it, as reopening and deactivating a unit already do. Set
   aside: a host write inside the promotion, which would add a half-done state to recover from.
+
+#### Phase 6's entry re-check (2026-12-22)
+
+The 24 Phase 6 findings the re-audit left to this phase's entry, re-checked at `397342b2dd` by a headless reviewer
+(gpt-6.3-astra, xhigh effort) on a disposable clone: 6 hold, 17 hold changed, and T1 no longer arises. The author
+verified the deciding claim of each fix at source. Approved by the Owner, 2026-12-22, 11:12 am CT ("yes, agreed as
+proposed"). Every fix makes a task produce what the spec already states (gate step 1): no amendment row, no spec edit,
+and no stored field beyond D1.16's table, since a launch and an accepted stop both hold `postPublicationFixes` today.
+
+- **Fixed, each reached by an ordinary landing:**
+    - a performed fix's two answers after publication, which `arc review respond` returns and nothing writes, reach the
+      next launch holding the fix, or the stop where no launch follows (Q2: 6.1.c);
+    - every result in the inventory reads first as text, the checkpoint and the merges included, which refuse `--json`
+      today (C2: 6.1.d);
+    - the publication verb answers each route to the pull request (the hosted wait's `open-change-request`, the
+      singleton's reservation and the Errand's push, as well as `create-change-request`) and carries the reserved
+      sources to the first hosted request (G4: 6.2.a);
+    - it applies the live merge lock, and finds the exact pull request again after host lag or an unclear create or
+      reopen reply (C1: 6.2.a);
+    - both fresh local reads get the design, and a hosted read gets the pull request with `reviewCopyInDiff` (S1: 6.2.a);
+    - the mapping sends a unit whose verification stays open through the reads to the first workflow, keyed on state and
+      not on a rendered command (O1: 6.4);
+    - the completion-content case uses a tracked path, so the two trees differ (T3: 6.6.a);
+    - "each applicable history covers", and the hosted-only clean singleton takes the condition that verification
+      changed no tracked file (T2 and the fifth proposed-answer row: 6.6.b).
+- **Smaller fixes, each unusual:** another branch's merged pull request found by SHA counts only when this branch's
+  refs are gone (G3: 6.2.a); only `reconcile-first` routes to the reconcile, and a conflicted reapplication goes to its
+  read (O4: 6.4); the `lifecycle-incomplete` remedy archives only an Integrating unit not yet archived, and malformed
+  records keep their own repair (U1: 6.3.c); a replayed reopen finishes a close or draft whose result was lost, and an
+  unknown host state still refuses (O2's second half: 6.3.a).
+- **Cut:** 6.2.a's private-plan bullet, a rollout premise no test can check, replaced by the absent key, `none` and
+  `specs` through the settings read (U3); 6.1.c's older-head disposal, already built, kept only as a regression test
+  through the new reference (I1's first part); T1, gone with A2.
+- **Read as written, no text change:** "since publication" in 6.3.b counts from the first publication. A withdrawal and
+  republication resets nothing, since a fix made under the earlier publication is still in the change (Q3, I3).
+- **Won't fix (the Owner, 2026-12-22).** A reply sent with the old draft it answered releases that earlier revision
+  (I1's rest): that is what the Owner approved in it, and catching it would need a stored ask record D1.16 does not list.
+- **The promotion case, fixed although contrived (the Owner, 2026-12-22),** under DEV-RULES.PROJECT § Recovery-complete
+  refusals: a promotion interrupted after its role write, whose closed pull request was then reopened and merged,
+  completes on its rerun (6.2.a). Gate step 1: D2.6's closed pull request and the unit's own still hold.
+- **Covered as written:** D1, O3, S2, I2, I4, I5, Q1 (6.3.c's last bullet with the errata convention), Minor 1–3, and
+  the other four proposed-answer rows. Each Phase 6 builder gets the re-check report.
 
 #### A2 — the landing asks show no disclosure line (2026-12-18)
 
