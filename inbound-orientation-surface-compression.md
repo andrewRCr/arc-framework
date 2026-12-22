@@ -29,13 +29,12 @@
   whether a workflow-region reason pass is needed to validate the observed distribution.
 
 ### `[ ]` **Take only the design tier of always-loaded compression; the cheap tier lands with the session-init agenda**
-- _Shapes:_ `` its scope — compression inside `AGENT-BRIEF.ARC`, `AGENT-BRIEF.PROJECT`, `STRATEGY-INDEX`, and ``
+
+- _Shapes:_ `` its scope — compression inside `AGENT-BRIEF.ARC`, `AGENT-BRIEF.PROJECT`, `STRATEGY-INDEX`, and `QUICK-REFERENCE` § Environment & Path Context. ``
 - _Created:_ `2026-10-31`
 - _Id:_ `8b8cf01e`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-31).
-
-  `QUICK-REFERENCE` § Environment & Path Context.
 
 - _Observation:_ `session-init-agenda` takes the low-design tier of a 2026-10-31 cut audit over the always-loaded set
   (Owner): verified-stale text (`AGENT-BRIEF.ARC`'s PRD → tasks pipeline line, the release-push "no target argument"
