@@ -14,7 +14,7 @@ without the agent judging what it may do or the Owner being surprised.
 
 ## Grooming Status
 
-- **Readiness:** maturing. The October model stands; nine inbound entries still to fold and three neighboring
+- **Readiness:** maturing. The October model stands; eight inbound entries still to fold and three neighboring
   designs (`review-orchestration-right-sizing`, `host-policy-evidence`, `shared-inbox-model`) reopen parts of it. A
   section below reads as groomed in October where no open item has been folded into it yet.
 - **Depth:** `high`, `Novel` — the model is invented, not composed; the prior-art search served as the research
@@ -56,12 +56,18 @@ without the agent judging what it may do or the Owner being surprised.
       `review-orchestration-right-sizing`'s four kinds, with the person's approval of the spec and of the merge named
       the design approval and the merge approval. Housekeeping and grooming stay off the ladder. The success signal's
       second bullet is reworded and the signal gains an Errand bullet, and ADR-001 takes a dated amendment.
+    - **Second inbound set.** An approved override shares the grant's record and is not a level. Above `task` a
+      break-out parks the work that depends on it and the rest continues. A recovery stop holds under every grant, and
+      the grant and the open span's log join the recovery load set. A temporary level ends at a task range or at the
+      person's word.
 - **Open:**
     - Whether a grant covers a finding left unfixed (`796c4af3`, `232b0d07`, `dab8a580`). In the same sample, 12 of 19
       review rounds rejected or deferred a finding, 18 rejections to 1 deferral, and 5 of the 12 followed the session
       lowering the reviewer's major to minor. Leaning: a rejection, deferral or regrade rides to the merge ask as a
       proposal and is decided there by the person, and a finding that repeats one the person already declined does
-      not ask again; 4 of the 12 rounds held such a repeat.
+      not ask again; 4 of the 12 rounds held such a repeat. A small design call taken provisionally during an absence
+      (`7eeb8405`) looks like the same mechanism: a decision that stays the person's, taken where it is cheap to undo
+      and confirmed at the next stop.
     - Whether an Errand's change is approved when it opens, and whether that can ship ahead as rule text. Nothing in
       the CLI checks for an approval before an Errand's commit: `checkInterlock` authorizes from the configured
       interlock alone.
@@ -78,8 +84,8 @@ without the agent judging what it may do or the Owner being surprised.
       it, bounded only by the recurrence stop. Proposed: the grant's spend envelope carries a tier's lower pass ceiling
       and its limit on fix reads, built with the grant and only ever tightening the project's ceiling;
       `review-orchestration-right-sizing` is asked only whether a grant can supply the ceiling its lane reads.
-    - Nine inbound entries. `232b0d07`, `796c4af3`, `0af0ef83`, `7a040e87` and `dab8a580` go with the grant
-      questions; `c15b2509`, `c2ed5f9f`, `7eeb8405` and `852bd4fb` are the next set.
+    - Eight inbound entries. `232b0d07`, `796c4af3`, `0af0ef83`, `7a040e87`, `dab8a580` and `7eeb8405` go with the
+      grant questions; `c15b2509` and `c2ed5f9f` are the next set, after a seam check with `host-policy-evidence`.
 - **Next:** settle the open items in small sets, the three grant questions after the first `workflow-eval-harness`
   batch is read; fold each into the sections below; then the cut-map and the cohort re-cut, and create-spec for this
   unit.
@@ -245,6 +251,10 @@ Detection is identical at every level: the CLI supplies signals, and the agent c
   me".
 - **The grant's authority coordinates are checked mechanically** (§ The grant); a change there suspends the grant
   instead of relying on the agent to notice.
+- **Park, don't halt.** Above `task`, a break-out stops the line of work that depends on it, and the ask is raised at
+  once; tasks in the span that do not depend on it continue, and the run halts when none is left. The agent classifies
+  the dependence and logs it. A break-out about the plan or the unit's scope, a suspended grant and a recovery stop
+  halt the whole run.
 - **Stalls are not break-outs.** A harness permission prompt or an unavailable tool halts the run without carrying a
   decision. Raising a level runs a pre-flight check of the non-blocking path — the ARC-owned part (release wrappers
   opted in, routing) verified, the harness part named for the Owner to confirm — and warns rather than refuses.
@@ -309,8 +319,10 @@ This absorbs `commit-increments`' vocabulary and its decoupling of commits from 
   next task; no signal, no evaluation. At `task` the choice rides the task stop's prompt; from `phase` up it is the
   agent's call, logged in the autonomy log — unpushed commits are reversible in one turn. Never bundle across a push
   or a span boundary.
-- **One-off ranges.** "Just do 4.1–4.3" is a temporary span: commits release at each task inside it (replacing
-  today's deferred review, which leaves the range uncommitted), and the standing level resumes after it.
+- **Temporary levels.** "Just do 4.1–4.3" is a temporary span: commits release at each task inside it (replacing
+  today's deferred review, which leaves the range uncommitted), and the standing level resumes after it. A temporary
+  level ends at a named task range or at the person's word, as for a stated absence; either end is a span-end stop
+  whose report leads with what needs deciding.
 
 ### Planning
 
@@ -386,6 +398,11 @@ The level lives in a grant: a record kind of its own rather than a meta field, b
 level. It is stored per subject (work unit; Errand claim), not per session, so it survives compaction, handoff, and
 relays.
 
+- **One record for the person's advance decisions.** The grant holds what a person has decided in advance for one
+  subject. This model defines its level and the fields beside it. An approved override of a rule is not a level and
+  takes no rung: the ladder orders stops by which contains which, and a waived stage is neither above nor below
+  `phase`. `rule-overrides` may add named waivers to the same record, verbs and status line ("autonomy: phase · review:
+  passed through") instead of a second mechanism, and it decides which rules can be waived and the floors.
 - **Fields:** the level; who set it and when; for an upper-tier raise, the confirmation it answered; the open span's
   start; any named exceptions; a generation counter; and the authority coordinates it was granted against. The kind
   registry (`defineKindRegistration`) makes a new kind additive; the meta and Errand views render it, and hand edits
@@ -427,6 +444,13 @@ relays.
   tighten, as a "stop" does. This is an invariant because no override is workable: the receiving session cannot
   witness who wrote a message, so any override would make another agent's text the witness of the person's word. The
   grant is how a person decides stops in advance.
+- **Recovery.** A recovery stop holds under every grant: when the audit cannot establish live state, only the session's
+  memory vouches for it, so no advance word covers it. After a compaction the session resumes only on a ready audit,
+  and then asks the boundary verb what the grant permits; it never resumes on a remembered instruction, which
+  `session-recover.md` already refuses after a stop. The grant and the open span's autonomy-log entries are in the
+  recovery and session-start load sets, bounded by the open span, and the audit may read them as durable anchors, so
+  fewer audits should stop. The loss: an unattended run that meets a recovery stop waits for the person, and the
+  autonomy log counts how often.
 - **Not manufactured from the grant:** an Owner-accepted review terminus (accepting residual risk after seeing the
   result stays its own decision), a pass beyond the recorded envelope, and merge authority.
 - **The CLI computes.** Boundary verbs return a typed `continue | stop | relay | break-out` with precomposed text;
@@ -542,7 +566,7 @@ The model is settled in this draft and then delivered in four parts, each its ow
   answered with a short yes. An Errand's level also exercises the whole grant path on two or three stops. Its release
   of review rounds needs a policy-authorized arm in the finding mutation guard, which the open grant questions settle.
 - **Part 2 — `task` through `implementation` for design units:** the task-loop changes, a task closing at its commit,
-  bundling, one-off ranges and named exceptions. `arc release commit --close` is where task and phase stops consult
+  bundling, temporary levels and named exceptions. `arc release commit --close` is where task and phase stops consult
   the level, so its authorization should stay source-neutral (`spec-seam-lifecycle.md` § 9.3 and § 9.5).
 - **Part 3 — `merge-ready` and above for design units:** publication under a level, `design-delegated` and
   `hands-off`.
@@ -617,6 +641,8 @@ register row).
 | `b9cdee9a` | fold                          | § Commits and pushes inside a span, § The grant                                                                          |
 | `53c860eb` | fold                          | § Kinds of stop, § What a stop hands the Owner, § The grant                                                              |
 | `43bd8e3a` | fold, and a hold on a sibling | § Success Signal, § Direction, § The grant, § What a stop hands the Owner; one line held on `comprehension-preservation` |
+| `852bd4fb` | fold, and a hold on a sibling | § The grant; the seam answer held on `rule-overrides`                                                                    |
+| `7eeb8405` | fold, in part                 | § Detecting a break-out, § The grant, § Commits and pushes inside a span; its provisional design calls stay an entry     |
 | `dab8a580` | fold, in part                 | § Staging takes the build order; its question about findings left unfixed stays an entry                                 |
 
 ## Provenance
