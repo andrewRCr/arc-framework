@@ -66,8 +66,8 @@ project were all found by every reviewer, plain agents included, even in a secon
 that real changes shipped were found in only one change of six. The cases are instead pull requests and one
 specification as they stood at their first review, and the answer key is every finding accepted for fixing, five to 24
 for each. Findings from later passes stay marked by pass, so the results also show what one pass misses. A key built
-from past reviews holds only what those reviews found, so a report's other findings are counted apart and never scored
-as wrong.
+from past reviews holds only what those reviews found, and they used ARC's own reviewer brief, so it leans toward ARC's
+version; a report's other findings are counted apart and never scored as wrong.
 
 **The existing `adversarial-review` fixtures** are not such cases: most test how a session handles a review's results,
 such as stopping at the pass limit.
