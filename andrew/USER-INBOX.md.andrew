@@ -798,27 +798,6 @@
 
 - _Captured during:_ `cutover-flip`, Task 3.4.a.2's golden capture.
 
-### `[ ]` **Let a memory-capped local test run start Vitest**
-- _Hold:_ `true`
-- _Created:_ `2026-12-02`
-- _Id:_ `44db84c0`
-- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
-  the held pool (Owner, 2026-12-02).
-
-- _Observation:_ `memcap_gated -m 6G npm run -s test:file -- <file>`, and again with `-m 10G`, failed before any test:
-  Rolldown panicked loading `vitest.config.ts` ("The global thread pool has not been initialized", `WouldBlock`). The
-  cap is `ulimit -v`, an address-space limit, and the bundler's worker threads reserve address space beyond what they
-  use. `-m 32G` was refused as not fitting the free memory, so no capped local Vitest run was possible.
-
-- _Approach:_ cap test runs by resident memory rather than address space, or size the default cap for Vitest's
-  startup and say so in `processes.md`. The host's `~/.memcap.sh` owns it, not this repository.
-
-- _Moved:_ to arc-offload's sessions (`project-manager.AO`, which owns arc-offload, the machines and the host's
-  tooling from 2026-11-19, Owner), sent 2026-11-19 by `project-manager.ARC`. Not arc-framework work: the drain drops it
-  here.
-
-- _Captured during:_ `cutover-flip`, Task 3.4.a.2, trying to capture goldens on this machine outside arc-offload.
-
 ### `[ ]` **Classify a branch a completed work unit links as that work unit's, not as `no-record-or-meta` residue**
 - _Hold:_ `true`
 - _Created:_ `2026-12-02`
