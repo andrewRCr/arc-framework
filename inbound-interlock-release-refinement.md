@@ -218,14 +218,12 @@
   invariant already supplies the gate; this concern is routing authority, not a missing approval rule.
 
 ### `[ ]` **Decide whether the release wrappers still earn their place once harnesses stop prompting per call**
-- _Shapes:_ `the Problem, and § In-Flight's wrapper-routing extension, whose premise this questions: whether`
+
+- _Shapes:_ `` the Problem, and § In-Flight's wrapper-routing extension, whose premise this questions: whether `arc release commit` / `arc release push`, their setup workflow, and class-tag routing remain, shrink to a thin guard, or are removed before the first public release. ``
 - _Created:_ `2026-10-24`
 - _Id:_ `b1e202b0`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-24).
-
-  `arc release commit` / `arc release push`, their setup workflow, and class-tag routing remain, shrink to a thin guard,
-  or are removed before the first public release.
 
 - _Observation:_ the wrappers carry two value layers (`strategy-interlock-release-wrappers.md` § Trust Model). The
   conditional one — skipping the harness's per-call prompt after ARC's approval gate — does nothing under Claude Code's
@@ -257,14 +255,12 @@
 - _Captured during:_ the CineXplorer install rehearsal's `/arc-setup`, 2026-10-23.
 
 ### `[ ]` **Add a planned-fix check failure that ended a whole deferred range to the one-answer-stops audit**
-- _Shapes:_ `"Carry a recommendation into approval gates, not only advisory forks", its one-answer-stops observation`
+
+- _Shapes:_ `` "Carry a recommendation into approval gates, not only advisory forks", its one-answer-stops observation (that entry's home is the `approval-flow-refinement` cohort's to settle). The in-scope fix rule landed in #1231; what remains is holding one item and continuing the deferred range. ``
 - _Created:_ `2026-11-10`
 - _Id:_ `9a54f1da`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-10).
-
-  (that entry's home is the `approval-flow-refinement` cohort's to settle). The in-scope fix rule landed in #1231; what
-  remains is holding one item and continuing the deferred range.
 
 - _Observation:_ a workflow-mandated one-answer ask that cost an overnight range. `storage-ref-hardening`'s Codex
   implementer stopped at Task 3.4 (2026-11-01) on a feedback failure whose fix Task 3.9.a already specifies, with
@@ -283,13 +279,12 @@
 - _Captured during:_ `project-manager.ARC`, `storage-ref-hardening`'s overnight stop, 2026-11-01.
 
 ### `[ ]` **Let one "yes" accept every recommendation an approval question names**
-- _Shapes:_ `"Carry a recommendation into approval gates, not only advisory forks" (part 1 duplicates it in substance;`
+
+- _Shapes:_ `` "Carry a recommendation into approval gates, not only advisory forks" (part 1 duplicates it in substance; that entry's home is the `approval-flow-refinement` cohort's to settle). ``
 - _Created:_ `2026-11-10`
 - _Id:_ `18b2d70b`
 
 - _Routed from:_ `USER-INBOX § Errand`, housekeep drain (2026-11-10).
-
-  that entry's home is the `approval-flow-refinement` cohort's to settle).
 
 - _Observation:_ ARC requires a recommendation on every advisory fork (`DEV-RULES.ARC` § Recommend on advisory forks)
   and review decision, but nothing asks for a closing question that one "yes" can answer. Codex asks for each decision
