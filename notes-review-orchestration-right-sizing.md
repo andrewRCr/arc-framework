@@ -2917,6 +2917,8 @@ and no stored field beyond D1.16's table, since a launch and an accepted stop bo
 - **The read.** Gate step 3: no statement requires the shipped verification text to attribute its checks accurately,
   and the text this unit writes is inside its Goals. D2.3 gains a paragraph and criterion 30 is appended. Depth `low`.
   Task 7.R carries the work, built with Tasks 7.1 to 7.3's text.
+- **The inbound entries.** `c42399ca` (`v1:7a4aeee36e63908b`) folds into A7 and `4cd02f36` (`v1:7158eeb46420ff67`) into
+  A8; both leave the inbound list.
 
 ## From the draft
 
