@@ -1,0 +1,139 @@
+findings:
+  - title: "Fallback setup can still inherit the cut case's PATH and working directory"
+    severity: major
+    locus: "Spec § 15, lines 620–627 and 636–642. Tasks 5.R.a, lines 489–496."
+    evidence: >-
+      At 30af9daa08, `packages/arc-framework/__tests__/integration/review-status-errand-fallback.test.ts:36–42,75,106,139–145`
+      runs fixture Git before installing its fake host. The `git` helper supplies a cwd but inherits PATH, and the bare
+      init supplies neither. `packages/arc-framework/__tests__/helpers/temp-repo.ts:253–263` takes another live environment
+      snapshot for the same fixture. `packages/arc-framework/__tests__/helpers/handler.ts:22–33,63–74` checks the signal at
+      entry and keeps the cwd until the callback settles. A probe held that turn across abort, gave B a file-load PATH
+      for its own fake host, and ran the pinned fixture calls against a recording exec. B's Git inherited A's fake PATH,
+      and its bare init inherited A's cwd.
+    rationale: >-
+      5.R.a calls for the file-load copy for PATH reads and queues the scoped changes and their consumers. It gives no
+      concrete obligation to bind the ambient inputs of the earlier fixture launches. A regression test of a copied PATH
+      and B's queued turn can pass while those launches still see A's settings. Carry the rule through the fixture's
+      inherited cwd and environment, and put those launches in the overlap check.
+    axes: [closure, propagation and completeness]
+
+  - title: "The dropped TEMP/TMPDIR stub can still land after its case ended"
+    severity: major
+    locus: "Notes A3, lines 48–49. Spec § 15 process-setting sites and task 5.R.a."
+    evidence: >-
+      At 30af9daa08, `packages/arc-framework/__tests__/integration/integration-landing-link-native.test.ts:237–243`
+      awaits `makeTempRoot` before it stubs the environment and registers either finish callback. Pass 1 cites Vitest
+      4.1.12 binding the imported `onTestFinished` to the current test at registration. In a probe running the pinned
+      callback with the allocation held past A's finish, resuming it during B set TMPDIR to A's root and attached both
+      callbacks to B. The actual next case calls `landed` at lines 248–249. Its `createReviewRepositoryHarness` calls
+      `setupMultiClone` in `packages/arc-framework/__tests__/helpers/store/review-differential.ts:12–13`, and
+      `packages/arc-framework/__tests__/helpers/multi-clone.ts:145–150,218–234` allocates its directories via `tmpdir()`.
+    rationale: >-
+      The correction reverses the order of the await and registration. A timed-out allocation can therefore redirect the
+      next case's temp directories and give that case A's cleanup. Keep the stub in the isolation work and cover a cut
+      during the first allocation.
+    axes: [behavioral grounding, propagation and completeness, new failure]
+
+  - title: "The cleanup rule leaves late allocations without a guaranteed owner"
+    severity: major
+    locus: "Spec § 15, lines 631–634 and 649–659. Tasks 5.R.c, lines 505–512."
+    evidence: >-
+      At 30af9daa08, `packages/arc-framework/__tests__/integration/start-dispatch.test.ts:131–140` gets its repo from an
+      awaited allocation. Pass 1 cites the Vitest context hook binding to the original case and `runTest` draining and
+      clearing its callbacks once. In a probe of that ordering, a callback registered before allocation ran against an empty
+      slot, A then received its repo, and no cleanup ran for it. In another probe using the pinned
+      `errandWithReviewedFinding` allocation and `afterEach` from
+      `packages/arc-framework/__tests__/e2e/errand.e2e.test.ts:431–461`, A's remote arrived after A's drain and B's drain
+      removed it. 5.R.c names Errand's hooks and three other files' cleanup lists. This Errand list is fed by a case body.
+    rationale: >-
+      Early registration establishes which case gets the hook. It does not guarantee disposal if the resource arrives after
+      the hook. The planned test can pass with a leaked repo because it only checks that B leaves A's cleanup alone.
+      Require the originating case to release late results, test that release, and carry the same ownership through
+      Errand's case-body allocations.
+    axes: [closure, propagation and completeness, new failure]
+
+  - title: "The count has an unresolved-cause outcome but no missing-evidence outcome"
+    severity: major
+    locus: "Spec § 15, lines 667–676 and Stated limits, lines 773–776. Tasks 5.5.a and 5.6. Notes A3, lines 25–26."
+    evidence: >-
+      Spec § 7, lines 362–370, explicitly permits proceeding before any scheduled main nightly carries the shard record.
+      Spec § 6, lines 346–350, rules out classifying such reports. Pinned
+      `.github/actions/full-portability-shard/action.yml:52–75` creates the record in the test step and uploads it alongside
+      the JSON report. A report or archive can thus be available without a usable record.
+      `packages/arc-framework/src/lib/portability-check/records.ts:28–43,54–79,90–107` checks for missing and invalid
+      coverage. Running its coverage logic on a synthetic two-shard run with one record returned a missing-shard diagnostic.
+      Supplying no records returned a no-records diagnostic. Both inputs can yield an empty list of observed cuts.
+    rationale: >-
+      An unresolved cause is available only for a successor failure the count already found. § 15 and its criteria also
+      need to distinguish zero observed events from a partial or unavailable count, including pre-record nightlies and a
+      missing shard on the first dispatch. Matching interim limit values does not establish the notes' claim that 5.5.a
+      will cut as many cases as a nightly. Limit the stated measurement to covered immediate successors and record its
+      coverage alongside the counts.
+    axes: [closure, behavioral grounding, propagation and completeness]
+
+  - title: "The folded count loses its Windows and macOS boundary"
+    severity: major
+    locus: "Spec § 15, lines 667–676. Task 5.6, lines 550–554. Spec § 5, lines 294–306."
+    evidence: >-
+      The kept spec at lines 642–645 and kept task 5.6 at lines 537–540 restrict the count to Windows and macOS.
+      Both folded passages drop that restriction while retaining a mandatory response to attributed failures.
+      At 6854b5f23a, `.github/workflows/full-portability.yml:45–67,95–105` runs Linux through the same shard action
+      with job-level `continue-on-error`. Task 4.2.a explicitly merges that leg with the incoming shard-record work.
+      At 30af9daa08, `.github/actions/full-portability-shard/action.yml:52–75` sets `ARC_PORTABILITY_RECORD` and uploads
+      the record for every platform that invokes the action. The incoming main workflow matrix at
+      `.github/workflows/full-portability.yml:45–61` contains Windows and macOS only.
+    rationale: >-
+      An unfiltered reading of the folded rule compares three-platform branch dispatches with a two-platform baseline
+      and can send a Linux-only failure through the amendment gate. Carry the intended platform boundary through the
+      count and its decision rule so the comparison and the gate use the same population.
+    axes: [propagation and completeness, new failure]
+
+  - title: "Confirmed lifted-run contamination still has two routing instructions"
+    severity: major
+    locus: "Spec Amended Non-Goal 1, lines 82–87, and § 7 Outcomes, lines 384–395. Task 4.5.b, lines 385–389."
+    evidence: >-
+      The amended Non-Goal expressly takes contamination found on the lifted run. § 7 still routes every assertion failure
+      to known-failures, and 4.5.b applies those outcomes directly. § 12 and the task order put 4.5 before 5.R, and § 15
+      counts two later dispatches. On the pinned source, the late stub in
+      `packages/arc-framework/__tests__/integration/integration-landing-link-native.test.ts:237–249` gives a concrete
+      route by which a cut can change the next fixture's inputs. The overlap probe reproduced the state transfer.
+    rationale: >-
+      When the lifted run exposes a confirmed contamination that manifests as an assertion failure, its execution task
+      still sends it to the old intake. Apply the A3 exception in § 7 and 4.5.b so confirmed cases reach this unit's
+      corrective work independently of the two-run count.
+    axes: [closure, propagation and completeness]
+
+  - title: "A helper deadline does not establish that its command stopped"
+    severity: major
+    locus: "Spec § 15 count, lines 668–670, and Stated limits, lines 753–756."
+    evidence: >-
+      At 30af9daa08, `execFileWithTimeLimit` in
+      `packages/arc-framework/__tests__/helpers/exec-file-with-time-limit.ts:21–33` rejects, calls `child.kill` and closes pipes
+      without awaiting exit. The comment explicitly accounts for descendants holding pipes.
+      `execaWithTimeLimit` in `packages/arc-framework/__tests__/helpers/execa-with-time-limit.ts:20–34` likewise races the deadline
+      against command completion. In a probe running the pinned `execFileWithTimeLimit` with a stand-in child, the
+      deadline rejected and requested termination while both exit and signal status remained unset.
+    rationale: >-
+      The count can exclude helper deadlines by defining a cut as a timeout enforced by Vitest. Its current explanation
+      instead promises that a helper deadline leaves nothing running, contradicting the observed ordering and the spec's
+      own child-process limit. Describe the classifier boundary without treating promise rejection as proof of process
+      termination.
+    axes: [behavioral grounding, propagation and completeness, new failure]
+
+withstood:
+  - >-
+    The Errand cache hazard is now a named site. Running the pinned `initializedRepository` and
+    `builtCliEnvironment` with allocation held across the override change reproduced a wrong-store build and cache
+    reuse in both directions. 5.R.b explicitly binds the keyed store at initialization and requires the overlap and reuse
+    check.
+  - >-
+    Moving 5.R before 5.5 puts the isolation edits into the locating dispatch and the initial 5.6 head. The `4.2 door`
+    log row allows a corrective parent with a pending verifier under `amend-design.md` lines 219–225 and 364–388.
+    7.2 still excludes profiling instrumentation while permitting fixture work for isolation.
+  - >-
+    The controlled checks add evidence independent of whether a dispatch happens to cut any cases. The running-body
+    limitation and the narrower queue-default trigger agree with the queues' entry-only signal checks. The clone has
+    no installed Vitest runner, so the Vitest 4.1.12 timeout and lifecycle semantics used in the probes come from
+    `review-inputs/pass1-report.md`'s runner citations.
+
+verdict: "A3 adversarial fix check, fold scope, independent runner, no session files loaded. Seven major findings."
