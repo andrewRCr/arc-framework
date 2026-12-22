@@ -2,26 +2,6 @@
 
 ## Inbound
 
-### `[ ]` **Stop before the merge prompt until a team's human review policy is met**
-- _Shapes:_ `Merge-ready handoff and Kinds of stop: user-attested human-review completion without modelling reviewer policy`
-- _Created:_ `2026-10-19`
-- _Id:_ `c15b2509`
-
-- _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-19).
-
-- _Observation:_ ARC governs agentic review only; human review is out of band and follows once agentic review has closed
-  (ADR-034). On a team, a teammate's human review would follow every agentic pass, and nothing tells the agent the
-  team's policy, so it may offer the merge before that review happens.
-
-- _Approach:_ a lightweight configured seam: the agent knows the team's human-review policy as the user states it, and
-  does not prompt for merge until the user confirms the policy is met. ARC records the confirmation, never the policy:
-  it models no reviewers, approvals, or counts. Candidate homes: `autonomy-levels` (its `merge-ready` hand-off) or an
-  integration-adjacent work unit. Related: `strategy-integration` (terminal merge authority) and ADR-031 (the draft lock
-  holds through the human-review window).
-
-- _Captured during:_ `review-coverage-cadence` draft design, 2026-10-16, while scoping the shared review pass model to
-  agentic review.
-
 ### `[ ]` **Bound fix-check rounds when a level lets the agent approve review fixes**
 - _Shapes:_ `Kinds of stop and recorded spend envelope: fix-check rounds when agent approves fixes`
 - _Created:_ `2026-10-19`
@@ -91,34 +71,6 @@
   wrong predecessor.
 
 - _Captured during:_ `review-orchestration-right-sizing` draft-design, 2026-12-08 (the Owner, 11:33 am CT: "yes").
-
-### `[ ]` **Hold the opt-in owner sign-off class in scope, beside `c15b2509`**
-- _Created:_ `2026-12-08`
-- _Shapes:_ `Merge-ready handoff and Kinds of stop: an opt-in owner-review obligation, met by the owner's revision-bound record of reading the change`
-- _Id:_ `c2ed5f9f`
-
-- _Decision:_ the Owner, 3:47 pm CT 2026-12-08 ("yes, agreed"), on `project-manager.ARC`'s read that today's design
-  passes cut too much: this class comes back in scope here. It had fallen between units. `local-review-default`'s draft
-  says it is "open in `review-orchestration-right-sizing`", and that draft lists it as a non-goal (`160d770a`, the
-  Owner, 2:34 pm CT, "nothing in this unit's stated problem asks for it").
-
-- _What it is:_ an opt-in change class whose review obligation a person meets: the owner's record that they read the
-  exact revision and either have feedback or have none (the Owner, 9:05 am CT 2026-12-03). It is separate from merge
-  approval and lapses when the head moves. On a team, ARC records the confirmation and the forge (rulesets, CODEOWNERS)
-  enforces who may give it. It is never presented as independent review or as two-person review. It is a strong default
-  with an explicit override, in line with the ARC flexibility line (Owner, 12-01).
-
-- _Why here:_ the placement research of 2026-12-03 (kept with `project-manager.ARC`'s notes) names this capture's seam,
-  `c15b2509`, as its home. Both stop the merge prompt on a person's confirmation, and ARC records the confirmation
-  without modelling reviewers.
-
-- _Open for the design:_ which classes are core and which come from project policy, and whether the agent's judgment
-  can raise one; what the record binds (the head, the diff against base, the evidence shown); what the agent presents at
-  the sign-off; and whether a waived `recommended` pass (`bda801cf`, in `review-orchestration-right-sizing`) shares the
-  record's shape. Agree the seam with `review-orchestration-right-sizing`, whose routing reasons and obligations the
-  class extends.
-
-- _Captured during:_ `project-manager.ARC`, the scope claw-back read, 2026-12-08.
 
 ### `[ ]` **Decide whether fixes may be approved in advance (the advance word), moved from `review-orchestration-right-sizing`**
 - _Shapes:_ `The grant`
