@@ -2534,3 +2534,21 @@
   the command's disclosure checks.
 - _Captured during:_ `review-evaluator-isolation`'s standard code review, pass 1: finding F1, deferred in disposition
   set `sha256:a1be21695e1dc89909ab63acecccd7d85f8171a004669b6976d1ce163728ecd7`.
+
+### `[ ]` **Let an Errand's owner add its inbound list from another checkout**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `1ae5f140`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ A new `inbound-<slug>.md` saved beside the owner's projected Errand description in another checkout
+  is refused with "No record owns": adoption sends only the description to the Errand lookup, and needs a design
+  unit's meta for any other file, while an Errand's primary is its record. An inbound list already in the store
+  saves and moves as it should. Behavior on `main`; found by the `in-flight-by-kind` review's pass 2.
+
+- _Approach:_ resolve a new inbound list against the work item's actual primary (meta or Errand record) in adoption;
+  test owner and non-owner attempts from another checkout.
+
+- _Captured during:_ the `in-flight-by-kind` Errand's review (pass 2).
