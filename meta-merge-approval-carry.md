@@ -4,7 +4,7 @@
 | ---------- | --------- | ---------- | --------- | ------------ |
 | `Planning` | `andrew`  | [none]     | `Heavy`   | `P3`         |
 
-- **Cohort:** [none]
+- **Cohort:** `approval-flow-refinement`
 - **Depends On:** `review-orchestration-right-sizing`, `host-policy-evidence`
 
 - **Origin:** [internal]
