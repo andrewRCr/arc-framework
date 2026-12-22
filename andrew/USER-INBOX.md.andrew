@@ -376,42 +376,6 @@
 - _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
   the held pool (Owner, 2026-12-02).
 
-### `[ ]` **Bind the archive re-lock's close to the file it checked**
-
-- _Hold:_ `true`
-- _Created:_ `2026-11-25`
-- _Id:_ `4077bf2f`
-- _Awaiting:_ `projection-team-scale` landed on `main`.
-- _Hold rationale:_ the code is on that unit's branch until it lands; the Owner deferred these findings from its review
-  on 2026-11-25 rather than take another fix round there.
-
-- _Observation:_ A third fix check of `projection-team-scale` at `123af1b4f8` left five findings in `arc save`'s
-  re-lock (`save-relock.ts`), all for an archived text file other than Markdown, of which `main`'s archive holds none.
-  (1) `closeOpening` copies the entry's earlier stat, so after write-back recorded a stat for a file that differed only
-  in line endings, a close over a different file leaves that stat trusted: if the earlier file returns with its inode
-  and timestamp, sync stays silent and worktree removal deletes a line-ending variant of the stored text, while a
-  linked release refuses (`closed-entry-keeps-the-previous-inodes-stat`; the reviewer graded it major, the unit's
-  session read it as minor by consequence). (2) `finishRelock`'s last look checks type, emptiness and write bits only,
-  so a rename-save landing after the byte read is closed over, and the next sync reports it
-  (`last-mode-check-closes-a-different-file`). (3) The remedy for bytes the store does not keep says "line endings"
-  when another byte differs. (4) A test title in `removal-archive.test.ts` says retirement is held until the line
-  endings are restored, though opening the file lifts the hold. (5) No test uses bytes that differ but decode to the
-  same text.
-
-- _Approach:_ Record the stat the re-check observed on the closed entry, and keep the opening when the last look sees a
-  different inode, size or modification time than that check did. Word the remedy by what was observed. Correct the
-  comment on `restsAsProjected` to say write-back answers no edit only where the projected bytes hold LF. Rename the
-  test and add one byte-distinct case. Small enough for one Errand with its own review.
-
-- _Files:_ `packages/arc-framework/src/lib/store/projection/save-relock.ts`,
-  `packages/arc-framework/__tests__/integration/store/projection/save-relock.test.ts`,
-  `packages/arc-framework/__tests__/integration/store/projection/removal-archive.test.ts`
-
-- _Evidence:_ kept outside the repository, in the inbox evidence folder `archive-relock-close-2026-11-25`: the
-  reviewer's report with each finding's scenario, and its brief.
-
-- _Captured during:_ `projection-team-scale`'s pre-publication review, after three fix checks of one narrow case.
-
 ### `[ ]` **Reproduce, then fix, a held file's resolution token outliving the drawing that showed the other side**
 
 - _Observation:_ a non-Markdown file held as a `bases-disagree` clash is drawn with both sides and given a resolution
