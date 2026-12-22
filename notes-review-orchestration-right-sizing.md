@@ -2962,6 +2962,20 @@ unanswered look at the head stays open on an empty source list, old attempts on 
 - **The inbound entries.** `c42399ca` (`v1:7a4aeee36e63908b`) folds into A7 and `4cd02f36` (`v1:7158eeb46420ff67`) into
   A8; both leave the inbound list.
 
+#### A9 — an empty rollup with no required status check reaches the ask (2026-12-22)
+
+- **The decision.** The Owner, 2026-12-22, 2:18 pm CT: "yes - if you don't disagree". Reported by draft-design.HPE
+  (1:37 pm CT, corrected at 1:42 pm CT), checked at source at `34976d2f24`.
+- **The read.** Gate step 2: D1.2 says the checkpoint reads once more "and then its ask says this head's checks have not
+  reported"; Task 2.6.b built a refusal that stays pending, so `checkpointIntegration` refuses anything but green and
+  `arc integrate merge` and `arc errand merge` return `awaiting-checks / retry` with no exit. Normal use for a project
+  with no CI, CI only on push, CI outside GitHub Actions, or a path filter that skips the change; arc-framework itself
+  requires `ci-ok`. Depth `low`, task arm: the row and 2.R, with 2.6 pointing forward.
+- **What the note may say.** `readGhRequiredStatusPolicy` reads required status checks only, from classic protection
+  and rulesets; GitHub's workflow, code-scanning, deployment and other merge rules are not read (host-policy-evidence's
+  to design). So the note says ARC found no required status check, never that nothing is required, and the host's own
+  rules still decide the merge itself.
+
 ## From the draft
 
 Supplemental context migrated from `draft-review-orchestration-right-sizing.md` at `create-spec`'s finalize
