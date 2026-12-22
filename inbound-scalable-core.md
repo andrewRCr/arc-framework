@@ -119,13 +119,12 @@
 - _Approach:_ Plan the rename's access and compatibility seam here.
 
 ### `[ ]` **Reconcile the scalable core’s extension assumptions and Proposed ADR-020**
-- _Shapes:_ `§ Validated seam inventory — Already-clean; Proposed ADR-020's preference for conditionally loaded`
+
+- _Shapes:_ `§ Validated seam inventory — Already-clean; Proposed ADR-020's preference for conditionally loaded fragments.`
 - _Created:_ `2026-10-15`
 - _Id:_ `82c639ff`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: scalable-core`), housekeep drain (2026-10-15).
-
-  fragments.
 
 - _Observation:_ The inventory says post-task-completion and post-work-unit-activate fire by active-set membership;
   retirement removes both and the active-set mechanism. Proposed ADR-020’s extension-based conditional-fragment route
