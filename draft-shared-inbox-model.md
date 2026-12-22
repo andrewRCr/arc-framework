@@ -227,10 +227,10 @@ after new captures are triaged:
   with a recommendation. For an entry nobody has chosen in that time it recommends declining, unless it can say what
   keeping the entry protects, such as a defect that still bites. Nothing leaves without the person's answer, and keeping
   one sets `Reviewed`.
-- **Why the default is to let go.** Entries arrive faster than they leave, and most work is picked early or not at all:
-  half of what ran started within 2.8 days of capture, and 200 of the 310 held entries never moved. If keeping needs no
-  reason and declining does, the pool only grows. What is lost is some real work that would have to be found again; its
-  text and the reason stay findable by ID.
+- **Why the default is to let go.** Entries arrive faster than they leave, and most work is picked early or not at
+  all: half of what ran started within 2.8 days of capture, and 200 of the 310 held entries were still there. If
+  keeping needs no reason and declining does, the pool only grows. What is lost is some real work that would have to
+  be found again; its text and the reason stay findable by ID.
 - **Between reviews** the agent checks an entry against the code when it goes on a short list and when its Errand
   starts. There is no periodic recheck: one of 199 entries had been finished, and the view already shows a wait that
   has ended. An entry that has become false stays listed until someone picks or reviews it.
@@ -334,7 +334,7 @@ So for each entry the agent answers two questions: what waiting costs, and what 
 costs nothing, the entry moves. If it costs something, or the agent cannot tell, it stops and shows both answers; a
 person can waive that for a named unit during the triage. An entry that cannot wait is split: the part that hurts now
 becomes an Errand, and only the design question goes to the unit. What is lost: an entry the agent misjudges waits
-unseen until its unit starts. Five of the 668 were of that kind.
+unseen until its unit starts. Only five of the 668 could not wait, so there is little to misjudge.
 
 **Duplicates are caught at triage.** Before an entry moves to the project inbox, triage compares it with the entries and
 open Errands in the same area. Two people who triage before either syncs can still each send one; the review and the
@@ -618,7 +618,7 @@ the vocabulary across them, and safe writes to all of these by several sessions 
 - Give the queue named lists, link several entries to one Errand, say why a queue is stuck, or show other people a
   start as it happens: `errand-queue-lists`.
 - Let anyone but its owner free a stalled Errand that has its own record: `stalled-work-handover`. Until it is built,
-  only the owner can. 
+  only the owner can.
 - Build a field index: `query-cache` owns that. This needs no general view renderer either.
 - Build external tracker adapters. `external-pm-composition` decides whether they are wanted and what they would do, and
   leaves building them to later design units. This one needs none.
