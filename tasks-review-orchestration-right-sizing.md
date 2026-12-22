@@ -788,7 +788,7 @@ with the CLI carrying every step between asks.
   clean; at the last allowed pass the ask offers only what can run and count; the Owner sees one counter; and one
   cause drawing findings in three consecutive looks stops.
 
-    - `[ ]` **5.4.a The bar and the ceiling**
+    - `[x]` **5.4.a The bar and the ceiling**
         - The bar is the code pass's critical and major findings as verified at source, on the latest credited complete
           pass and the reads concluded since, a clean ordered read of a difference included; criteria findings never
           count. A met bar ends the lane at any ceiling position, and the earlier complete pass stands at the moved
