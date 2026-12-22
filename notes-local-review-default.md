@@ -24,6 +24,7 @@
     - [Inbound entries settled during design](#inbound-entries-settled-during-design)
 - [Verification](#verification)
     - [The verification walk (2026-12-21)](#the-verification-walk-2026-12-21)
+    - [Criteria report (2026-12-21)](#criteria-report-2026-12-21)
     - [Independent criteria pass (2026-12-21)](#independent-criteria-pass-2026-12-21)
 
 ## Design review
@@ -734,6 +735,28 @@ public commands were used, and a host stand-in answered every pull-request looku
 - **Refused once, then followed.** After the fix, pre-publication refused without a `--lanes` judgment and printed the
   command to run; that command worked.
 
+### Criteria report (2026-12-21)
+
+- **Slice:** Success Criteria, flat, 13 entries; each digest is the first 12 characters of the criterion text's SHA-256.
+- **Span:** `37012f09ce..0506742325`, 62 files and 3,008 lines, below the review-scope threshold; the complete tree at
+  `0506742325`. No boundary-order deviation.
+
+| #  | Digest         | State | Evidence                                                                                                                                                                                                    |
+| -- | -------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1  | `b261372a9eaf` | `[x]` | `arc config status` with the key deleted, on an installed package; `config.test.ts`, `schema.test.ts`                                                                                                       |
+| 2  | `dec0f1ac48a4` | `[x]` | the walk's pre-publication step; `publication-spine.e2e.test.ts`, both stores                                                                                                                               |
+| 3  | `12b5a1a5f461` | `[x]` | § The verification walk; `publication-spine.e2e.test.ts` in CI                                                                                                                                              |
+| 4  | `5c1efeb86fe5` | `[x]` | `errand-standard-review-default.e2e.test.ts` in CI                                                                                                                                                          |
+| 5  | `45f5f62dfcfc` | `[x]` | `review-local-prepare-empty-sources.test.ts`, `review-status-errand-correction.test.ts`                                                                                                                     |
+| 6  | `3438aa0baf49` | `[x]` | `review-status-errand-review-off.test.ts`, `review-status-unreserved-review-off.test.ts`, `pre-publication-empty-sources.test.ts`, `review-under-way-empty-sources.test.ts`, and the case `3bf730421f` adds |
+| 7  | `583ed11b9557` | `[x]` | `review-resolve-empty-sources.test.ts`, `respond-review-off.test.ts`, `pre-publication-empty-sources.test.ts`                                                                                               |
+| 8  | `e5ff09a6b4da` | `[x]` | `prepublication-delivery-review-policy.test.ts`                                                                                                                                                             |
+| 9  | `5b9614e71065` | `[x]` | `review-local-prepare-change-request.test.ts`                                                                                                                                                               |
+| 10 | `bcb17d302fc4` | `[x]` | the closing note read in `arc init` output; the comments, setup passages and workflows read in both copies; `review-gate-workflows.test.ts`                                                                 |
+| 11 | `ac535b4d5b22` | `[x]` | ADR-052 read against D8                                                                                                                                                                                     |
+| 12 | `5593b9f1ac7e` | `[x]` | Task 6.1, _Quality gates_                                                                                                                                                                                   |
+| 13 | `6e3400fca90d` | `[x]` | every criterion above                                                                                                                                                                                       |
+
 ### Independent criteria pass (2026-12-21)
 
 One pass of the two the unit's `Class` allows (the Owner, 6:57 pm CT), over the thirteen criteria at `a4ecd974ee`:
@@ -760,6 +783,7 @@ Hosted run `50933529788` ran Phases 1 to 5's files at `2afd699cfc`: 218 failing 
 - **This unit's: one.** "keeps pre-publication closed through approval of a findings response until the response is
   performed" passed its 30-second limit on hosted Windows. On a slower Windows machine "readies the reverified
   Candidate without a reservation after cancelling the pending pass" did too. Both have 60 seconds since `0506742325`.
+  Hosted run `50954532248` passed both on Windows and macOS at that head, the first in 45 seconds on Windows.
 - **The rest fail on `main` too,** each in at least two of its nightly runs `50469876954`, `50606616566` and
   `50769072205`. The verdict script left them unattributed because error texts differ by random names, by this unit's
   clearer lookup refusal, or by a timeout on `main` where the case here reached its assertion.
