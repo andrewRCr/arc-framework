@@ -19,7 +19,7 @@
   meaning depends on the others. Re-read once the open decisions settle (§ Boundary).
 - **Resolved:** the labels, their values and where they are stored (§ Labels); the pool's move, done on 2026-12-22;
   taking in `inbox-publication-concurrency` (§ Several sessions can write at once).
-- **Next:** what an entry's date means (Open Decision 8), with the review period that depends on it (Open Decision 4).
+- **Next:** the review step (Open Decision 4) and which triage outcomes stop (Open Decision 5).
 
 ## Problem / Motivation
 
@@ -156,18 +156,54 @@ ninth came from the pool pass: nine entries about installing, updating and confi
 
 ### Nothing sits unseen
 
-- **Review by age.** An entry nobody has picked or reviewed within a set period comes back for a keep-or-decline
-  decision. Age prompts the decision and never closes an entry by itself.
+**Two dates, settled.** `Created` is when an entry was captured, and nothing changes it. `Reviewed` is the last time
+someone decided about it, by moving it or by choosing to keep it. Every check for an entry that has sat too long reads
+`Reviewed`, `inbound.retriage_after_days` included.
+
+**Review by age, proposed.** Nothing in ARC runs by itself, so the review is a second step of housekeeping
+(`drain-inbox.md`), after new captures are triaged:
+
+- The agent takes a limited batch of the project entries longest without a decision, about ten a run, and checks each
+  against the code.
+- After 30 days without a decision, an entry is due. The person sees only proposed declines, questions and unclear ones;
+  the agent marks the rest reviewed and reports how many.
+- After 90 days since capture, an entry goes to the person even if the agent would keep it, so agents cannot renew one
+  forever unseen.
+- On a team, whoever runs housekeeping takes the next batch, and `Reviewed` keeps two people from repeating one.
+
+Session start already offers housekeeping when the personal inbox has something to triage, and that offer is the
+trigger. Session start does not read the project inbox, because that would add work that grows with entries. The
+weakness is that a project whose people stop housekeeping reviews nothing; the pool's view therefore shows what is due
+as well.
+
 - **Declining is normal.** A declined entry leaves with its reason; the store's history keeps it findable.
-- **Signals before trouble.** Session start reports the project inbox's count, entries due for review, and size as it
-  nears the 1 MiB cap (`PROJECTED_RECORD_MAX_BYTES`), which today refuses the write with no earlier warning.
+- **Size warns at the write.** A write that leaves a list near the 1 MiB cap (`PROJECTED_RECORD_MAX_BYTES`) says so.
+  Today the first sign is a refused write.
 
 ### Triage asks for decisions, not confirmations
 
 Each move is now one small store write that a later move can reverse; the all-or-nothing confirmation dates from drains
-that ran on a branch. The leaning is that routine moves happen and are reported, while new design units, declines
-and unclear Errand-or-design-unit calls stop for the person. `drain-inbox.md` § 3 is a `workflow-interlock`, an
-always-stop, so changing it is an Owner decision this draft must record explicitly, in the terms `autonomy-levels` uses.
+that ran on a branch. `drain-inbox.md` § 3 is a `workflow-interlock`, an always-stop, so changing it is an Owner
+decision this draft must record explicitly, in the terms `autonomy-levels` uses. The proposal:
+
+- **Goes ahead, then reported:** a move to the project inbox, or to a design unit already being planned or built that
+  clearly owns the entry and whose scope is still open.
+- **Stops for the person:** a decline, a new design unit, a decision, an unclear home, and any move to a design unit
+  nobody has started.
+- **On request:** every move is shown before it happens.
+
+**Why an unstarted unit always stops.** An urgent entry can vanish into a unit with no urgency of its own, and this has
+happened. Measured on 2026-12-22, 104 unstarted units hold 668 routed entries, against 136 in the project inbox. 546 of
+them arrived over 30 days ago. Three gaps let it happen:
+
+- `projectHorizonAdvisory` warns about the unit's wait and never asks how long the entry can wait.
+- It says nothing for a planned unit at P1 or P2 unless that unit is paused or parked. About 420 of the 668 sit on
+  planned P1 and P2 units.
+- `runInboundBackPressure` looks only at the design unit in hand, and a drain offers re-triage only for a unit it routes
+  into, so nothing asks about the rest.
+
+The stop therefore shows, for each entry, what waiting costs and what the unit is waiting for. An entry that cannot wait
+is split: the part that hurts now becomes an Errand, and only the design question goes to the unit.
 
 ### Several sessions can write at once
 
@@ -229,18 +265,19 @@ Principles 1 and 3).
    those are recognized without reading files outside ARC.
 3. **What "project inbox in use" still needs early.** The ban is lifted and the inbox holds the pool. One design unit has
    one pull request, so anything needed before this one lands is an Errand. Candidates: removing a project entry by
-   command, a session-start line for the project inbox, and the wrapped-field defect in `arc route`.
-4. **Review period and pool limit.** How long before an entry comes back; whether the pool has a cap that makes entries
-   compete. Leaning: a period, and no cap until intake and exits have been watched under the new model.
-5. **Triage stops.** Which outcomes stop for the person (§ Triage asks for decisions, not confirmations).
+   command, and the wrapped-field defect in `arc route`.
+4. **Review period and pool limit.** The periods, batch size and trigger proposed in § Nothing sits unseen, and whether
+   the pool has a cap that makes entries compete. Leaning: no cap until intake and exits have been watched under the new
+   model. Also open: whether the review covers entries waiting on unstarted design units, which outnumber the pool five to
+   one.
+5. **Triage stops.** Whether the stops proposed in § Triage asks for decisions, not confirmations are the right ones.
 6. **The next-Errand filter.** Letting a session ask for the next Errand of its sort (`1ff5b3d5`): design-nuanced or
    mechanical is a different question from an entry's kind, and must not share its name. The same decision covers one
    person running several sessions at once, whose choices today live in files outside ARC.
 7. **Stalled Errands.** What shows an Errand's last activity, and whether a teammate may return or take over a stalled
    one after notice. `spec-storage-contract.md` leaves this to this design.
-8. **What an entry's date means.** `entryForDestination` resets `Created` on a move, and the drain restamps it on a
-   hold, so it measures neither capture nor review. Review by age needs a date that means one thing. The moved entries
-   keep their old date on a line of their own until this is settled.
+8. **What an entry's date means.** Settled in § Nothing sits unseen. `entryForDestination` resets `Created` on a move and
+   the drain restamps it on a hold; both stop. The moved entries keep their old date on a line of their own until then.
 9. **Concurrent writes.** Mostly settled in § Several sessions can write at once. Left: partial protection, where a
    started entry stays in the inbox and the claim is a marker in a checkout, which the store cannot observe. Leaning:
    write the marker, read the entry again, and back out if it has gone.
