@@ -1726,3 +1726,24 @@
   index and the committed subject differ, with a test that stages the pre-merge copy after an overlapping base merge.
 
 - _Captured during:_ the `shipped-publication-refresh` Errand's second complete review pass (deferred finding).
+
+### `[ ]` **Require evidence that a Shipped work unit was published before `arc publish` resumes it**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `4636ef33`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ `arc publish` resumes a Shipped unit's publication from a stored `candidate-publish-ready` boundary
+  (`lib/work-unit/verbs/publish-store.ts`, `inspectPublication`) without checking that the generation ever crossed
+  publication. A private unit archived straight from Active at readiness takes the same resume on a direct
+  `arc publish` and persists `publication-pending` without first publication's reconciliation. Both archive
+  transitions (from Active and from Integrating) write the same Shipped metadata, and no durable per-generation record
+  shows that a unit was published. Reproduced by a probe in the `shipped-publication-refresh` Errand's second complete
+  review pass.
+
+- _Approach:_ decide which durable fact proves prior publication (for example a record written at first publication)
+  and refuse the Shipped resume without it, with a refusal test for a unit archived from Active.
+
+- _Captured during:_ the `shipped-publication-refresh` Errand's second complete review pass (deferred finding).
