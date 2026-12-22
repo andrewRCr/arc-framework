@@ -224,9 +224,10 @@ _Exit criterion:_ The spec's success criteria 10 and 11 hold.
   (run `50942232525`) had both passed. The Windows and macOS run of Phases 1 to 5 (`50933529788`) was red: one case was
   this work's, a time limit raised in `0506742325` and passing on Windows in run `50954532248`; the rest also fail on `main`.
 
-- _Success criteria:_ 13 criteria: 13 met, none superseded. The criteria report, the recorded walk that criterion 3 asks
-  for and the independent pass are in `notes-local-review-default.md` § Verification. The independent pass (1 of at most
-  2) found one gap, in criterion 6, fixed in `3bf730421f` with its test; it stopped there on approval.
+- _Success criteria:_ 13 criteria: 13 met, one of them (quality gates) through a noted deviation. The criteria report,
+  the recorded walk that criterion 3 asks for and the independent pass are in `notes-local-review-default.md`
+  § Verification. The independent pass (1 of at most 2) found one gap, in criterion 6, fixed in `3bf730421f` with its
+  test; it stopped there on approval.
 
 ---
 
@@ -282,5 +283,7 @@ _Exit criterion:_ The spec's success criteria 10 and 11 hold.
 - `[x]` A new ADR under `.arc/reference/adr/` records the decisions D8 lists, checked by reading it.
 
 - `[x]` All quality gates pass (tests, linting, type checking)
+    - **Deviation:** the store suites pass in full CI at the verified head. The local merge gate's store check failed
+      there on two tests this work did not change; Task 6.1 records both results.
 
 - `[x]` Ready for integration
