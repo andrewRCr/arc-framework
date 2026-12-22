@@ -5110,6 +5110,21 @@
   it is, rebuild and run the command again as the guard does, otherwise report the refusal as now. Cover both outcomes.
 - _Captured during:_ the Errand that added `arc review report`.
 
+### `[ ]` **Count the inbox age test's days from the local date, as the product does**
+
+- _Created:_ `2026-12-21`
+- _Id:_ `c3c971fb`
+
+- _Observation:_ `store-ref-inbox-cli.test.ts`'s `ageDays` helper takes today's date from `new Date().toISOString()`
+  (UTC), while `inboundPendingFigures` (`src/lib/inbox/pending.ts`) counts from `localCalendarDate(now)`. West of UTC,
+  the two dates differ by a day through the evening (from 6 pm in US Central standard time), so "lists a work unit's
+  inbound entries with their pending count and oldest age" fails there with `expected [ 355, 355 ] to include 354`.
+  Hosted CI runs in UTC and never shows it. The local merge gate no longer runs the store suites, but the defect stays
+  for anyone running the file directly.
+- _Approach:_ compute `ageDays` from `localCalendarDate(new Date())`. Prove it by running the file under a time zone
+  whose date differs from UTC's at that moment. One test file; no product change.
+- _Captured during:_ `ci-cross-platform-hardening`'s verification.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
