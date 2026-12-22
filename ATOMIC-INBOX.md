@@ -2463,3 +2463,23 @@
   something the verdict can read.
 - _Captured during:_ `review-evaluator-isolation`, Phases 2 and 3's portability dispatch (captured during an
   unattended batch, to be reported).
+
+### `[ ]` **Have a bare `arc base merge` name where its two object IDs come from**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `024c8c08`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ `arc base merge` run without options, as handoff notes write it, stops on the argument parser's
+  "required option '--expected-base <oid>' not specified" with no remedy. The help text says only "approved by the
+  checkpoint", which gives no source outside integration. Outside integration, `arc base drift --json` supplies both
+  values as `baseOid` and `headOid`, but nothing in the refusal or the help says so. A refusal that names no remedy
+  misses `DEV-RULES.PROJECT` § Recovery-complete refusals.
+- _Approach:_ keep both options required, since they bind the merge to a base and head someone has read, and make
+  the refusal and the help name the source: `arc base drift --json`'s `baseOid` and `headOid`, or the integration
+  checkpoint's approved pair. Test the refusal and a merge with the named values.
+- _Files:_ `packages/arc-framework/src/cli.ts`, `packages/arc-framework/src/handlers/base.ts`
+- _Captured during:_ `review-evaluator-isolation`, updating the checkout for `naming-conventions`' landing,
+  2026-12-11.
