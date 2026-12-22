@@ -816,35 +816,15 @@ with the CLI carrying every step between asks.
   attestation after the mark is refused, while an attested `failed` run still blocks and a hosted terminal failure
   no longer blocks a stop.
 
-- _Note:_ Holds a proposed answer to check against the code before building on it:
-  `notes-review-orchestration-right-sizing.md` § Proposed answers.
-
-    - Build `test-first` (one behavior at a time):
-        - a new choice in `review/decision` marks the attempt before the ended outcome, which keeps its shape
-          (`terminal-failure`, `consumedPass: false`)
-        - the policy driver reads the mark from the unit's decisions on a singleton and an Errand, an Errand's supplied
-          attempts included (`bindReviewPolicyEvidence`); a stack member keeps today's cancel
-        - attestation refuses a marked attempt, naming the cancel to finish, and a failed attestation arriving between the
-          cancel's writes is refused
-        - a cancel interrupted between its writes finishes when run again; releasing the source and its retry are named
-          apart from writing the outcome
-        - mark, outcome and release are separately recoverable steps under the local review lock: a failure after the
-          outcome write finishes through the public cancel command without releasing another owner's source
-        - one replacement is enforced at admission, a cancelled dispatch is no complete pass, and a cancel releases no
-          held additional pass
-        - an attestation and a cancel racing in either order, and a replacement cancelled twice that cannot reuse the
-          original approval
-        - once the one replacement is cancelled too, a new approval admits a fresh pass: today the same person's second
-          yes to the same approved fix gets the first one's key (`reviewDecisionKey`), which is spent
-        - an older build's sweep reads a cancelled look's outcome as it reads a failed run's; Task 4.2.c's run of `main`'s
-          build is repeated over this phase's stored shapes, a hosted completion's observations and a criteria pass
-          record's launch
-        - the approval stays good for one replacement that keeps every term `conditional-retry-contract.ts` compares;
-          changing any is a new ask
-        - an attested `failed` run still blocks another source and a stop at that head
-        - after a hosted request ends as a terminal failure, status on a singleton and an Errand names the accepted stop
-          beside a new head, a held pass by its key where there is one, and the stop offered from there is accepted and
-          closes the lane after a resume; otherwise the failure blocks at that head as today (`resolveReviewPolicy`)
+- _Outcome:_ A cancel writes a `local-dispatch-cancelled` choice in `review/decision` for the exact launch before the
+  ended outcome, which keeps its shape; on a singleton and an Errand the policy driver, closure, the accepted stop and
+  status read it, and a stack member keeps today's cancel. Attest, prepare, resume and reduce refuse a marked look and
+  name the cancel to finish; cancel reports its outcome and the source release apart (`finish-cancel` when the release
+  is left). The approval admits one replacement on the terms `conditional-retry-contract.ts` compares; once that is
+  cancelled too, `arc review respond` with `conditionalNextPassAuthorization.renewCancelled: true` records a renewal
+  with its own key, and both refusals name it. After a hosted terminal failure, status offers the accepted stop
+  (`stopRemedy`) beside the new-head remedy, with a held pass by its key (`notes-review-orchestration-right-sizing.md`
+  § Task 5.5 as built).
 
 ### `[ ]` **5.R A cancel's mark decides a look that ended with no receipt — D1.16, D2.8**
 
@@ -852,17 +832,10 @@ with the CLI carrying every step between asks.
   a recorded receipt ends as attested (A1), so an older build's attester writing between Task 5.5's mark and outcome
   leaves the look cancelled rather than failed.
 
-- _Note:_ Tests only, built in Task 5.5's commit: Task 5.5's reading of the mark already decides these cases. Seed the
-  records; run no older build.
-
-    - Build `test-first` (one behavior at a time):
-        - an older build's failed attestation written between a cancel's mark and its outcome, as today's attester
-          writes it (`recordLaneAttempt`, reading no mark), reads as cancelled on a singleton and an Errand: it blocks
-          neither another source nor an accepted stop at that head, and running the cancel again finishes the look
-          without a second outcome
-        - an older build's complete attestation written between the two writes, with its receipt
-          (`readLocalReviewReceipts`), ends the look as attested, and running the cancel again leaves it unchanged
-        - a failure with no receipt and no mark beside it still blocks another source and a stop at that head
+- _Outcome:_ Built in Task 5.5's commit over seeded records. A mark-blind failed ending written between the mark and the
+  outcome reads as cancelled on a singleton and an Errand, switches source and takes the stop, and running the cancel
+  again leaves the stored ending as it was; an ending with a recorded receipt ends as attested, ahead of the mark; an
+  unmarked receiptless failure still blocks another source and a stop at that head.
 
 ## **Phase 6:** The landing carried by the CLI
 
