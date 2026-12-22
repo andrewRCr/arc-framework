@@ -3,13 +3,12 @@
 ## Inbound
 
 ### `[ ]` **Name a clash exit each Errand holder's owner can run when two people's Errands share a slug**
-- _Shapes:_ `§ Approach (provisional) — an operator recovery for same-slug Errand identities; its draft is framed on the`
+
+- _Shapes:_ `§ Approach (provisional) — an operator recovery for same-slug Errand identities; its draft is framed on the retired v3 identity ref.`
 - _Created:_ `2026-11-10`
 - _Id:_ `75cec87b`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-10).
-
-  retired v3 identity ref.
 
 - _Observation:_ for a live slug clash with an Errand holder, the clash repair names `arc errand close <uid>` for the
   first `work-item/record` candidate only (`lib/store/clash-repair.ts`, the slug arm of `lib/store/lookup.ts`). Errand
