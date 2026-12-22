@@ -270,6 +270,7 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
   merge gate's evidence for the head's tree, the pull request's own checks for the head, and the closed verification
   task — and refuse rather than cite an earlier run or treat an empty check rollup as none required.
     - _Amended in:_ 2.R (A9)
+    - _Amended in:_ 2.R2 (A10)
 
     - `[x]` **2.6.a The merge gate's evidence for the head's tree**
         - The checkpoint and publication run the merge gate at the head through its ordinary invocation, which reuses
@@ -308,6 +309,19 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
         - a configured required check that has not reported still holds the ask and the merge, as now
         - a run that reports and fails before the merge stops it, and a moved head needs a fresh ask
         - the note says what ARC read, so the host's other rules still decide the merge itself
+
+### `[ ]` **2.R2 A required check counts each row the host lists for it — D1.2 (A10)**
+
+- _Goal:_ Where the required-check rollup names a check, every row the host lists for it counts, whatever its trigger,
+  except a row a newer run or attempt of the same workflow and trigger replaced; the check is pending only when no
+  counting row is left, and green when every counting row passed (A10).
+
+    - Build `test-first` (one behavior at a time):
+        - a required check reported by a pull request run and a push run of the same workflow, both passed, reads green
+        - a required check that runs only on push, passed, reads green
+        - a row replaced by a newer run or attempt of the same workflow and trigger is left out, and a failed counting
+          row still fails the check
+        - the empty rollup's fallback still reads only the pull request's own run
 
 ## **Phase 3:** Closure, the accepted stop and the held pass
 
