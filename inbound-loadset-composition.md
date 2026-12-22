@@ -221,3 +221,32 @@
 - _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), at the Owner's direction. Entry `977bccc5` in
   this list carries the load measurements.
 
+### `[ ]` **Take the always-loaded cuts as a first slice before the public beta, decided by eval results**
+
+- _Shapes:_ `§ Proposed Shape (three layers)`
+- _Created:_ `2026-12-22`
+- _Id:_ `fa5e7f8a`
+
+- _Observation:_ this unit was placed after the public beta, paired with `composable-workflows`. `workflow-eval-harness`
+  will be able to compare full and trimmed versions of the shipped text, so the cuts no longer rest on judgment alone.
+  An early measurement, one or two trials, put session start in a fresh project at about 45,000 tokens: about 33,000 in
+  every session, and about 12,000 for the task workflow when a task is next.
+
+- _Approach:_ a first slice, directly after `workflow-eval-harness`'s first slice, cuts the shipped always-loaded text
+  or moves it to load on demand where the evals show no loss.
+    - **Evidence:** a passage no scenario covers counts as untested and stays. A comparison that finds no difference
+      supports a cut only for what its scenarios exercise.
+    - **The load-on-demand version is this unit's to write and test,** since choosing each trigger is this draft's
+      decision rule. `workflow-eval-harness` tests full against trimmed text and supplies the way to run any version.
+    - **Stays for later, with `composable-workflows`:** splitting the task workflow into a core and triggered parts
+      (§ The Loop Canon).
+    - **Order:** design can start once the first trimmed-text results are in. It lands after
+      `review-orchestration-right-sizing`, whose Task 7.4 edits `DEV-RULES.ARC`. `autonomy-levels` changes the same
+      file's stop rules, so settle which goes first at its draft.
+    - **Re-read first:** `session-init-agenda` shipped after most of this draft was written and took some of its trims
+      (`d824916a`).
+
+- _Correction to `977bccc5`:_ a later check of the same audit put the duplicates that can be cut from the always-loaded
+  set at about 1.3 KB, not 4.4 KB.
+
+- _Captured during:_ planning the evals' follow-on work.
