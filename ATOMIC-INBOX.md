@@ -997,3 +997,19 @@
   same-path backlog records. Reported by one closing-read pass; verify before fixing.
 
 - _Captured during:_ the closing read of `cutover-documentation` (Owner-approved capture, 2026-12-01).
+
+### `[ ]` **Reconcile source-grounding's independence rule with ADR-036**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `029e4e5a`
+
+- _Hold rationale:_ deferred at the 2026-12-02 drain, as an Errand siding with ADR-036's stricter rule, so it stays a
+  text correction (Owner, 2026-12-02).
+
+- _Observation:_ the `source-grounding` method lets a runner report `independent` after disclosing incidental exposure to
+  author-side session files, keeping `separation-failure` for supplied author reasoning. ADR-036 Decision item 10 and
+  `spec-grounded-planning-review.md` D1 make any exposure to the author's reasoning or session context ineligible.
+
+- _Approach:_ decide which rule holds; then amend ADR-036 or tighten the method, so the two agree.
+
+- _Captured during:_ the closing read of `cutover-documentation` (Owner-approved capture, 2026-12-01).
