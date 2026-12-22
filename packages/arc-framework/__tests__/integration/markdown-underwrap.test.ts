@@ -212,6 +212,25 @@ describe("changed indexed Markdown under-wrap check", () => {
     expect(messages.join("")).toContain("--worktree requires at least one Markdown path");
   });
 
+  it("checks a named editable projected record in the worktree without flags", async () => {
+    const path = ".arc/active/current/spec-example.md";
+    const other = ".arc/active/current/ignored.md";
+    const selection = { readProjectedSelection: async () => ({ status: "ok" as const, paths: [path] }) };
+    await write(".gitignore", ".arc/active/\n");
+    await write(path, good);
+    await write(other, bad);
+    expect(await main(root, [path], selection)).toBe(0);
+    expect(messages.join("")).toContain("Working-tree feedback only");
+    await write(path, bad);
+    messages = [];
+    expect(await main(root, [path], selection)).toBe(1);
+    expect(messages.join("")).toContain(`${path}:1 ARC001`);
+    messages = [];
+    expect(await main(root, [other], selection)).toBe(1);
+    expect(messages.join("")).toContain("Stage an included file");
+    expect(messages.join("")).not.toContain("ARC001");
+  });
+
   it("reads ignored worktree operands only on explicit request", async () => {
     const path = ".arc/active/current/notes-unit.md";
     await write(".gitignore", ".arc/active/\n");

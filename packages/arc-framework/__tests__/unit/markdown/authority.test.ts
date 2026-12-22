@@ -162,7 +162,7 @@ describe("Markdown authority", () => {
     }, { root: true })).toEqual({ valid: true, errors: [] });
     expect(validateMarkdownSelectionConfig({
       ...MARKDOWN_SELECTION,
-      globs: ["docs/**/*.md", ...MARKDOWN_SELECTION.globs],
+      globs: ["**/*.md"],
     }, { root: true }).valid).toBe(false);
     expect(validateMarkdownSelectionConfig({ ignores: [] }, { root: false }).valid).toBe(false);
   });
