@@ -2569,11 +2569,18 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   failure blocks another source on both vehicles. A renewed approval after both cancels is asked for explicitly
   (`conditionalNextPassAuthorization.renewCancelled: true` with `settledFixTarget`): the decision key comes from content,
   so a resent approval without it replays the spent key. The build's two refusals named only "a fresh approval"; they
-  now name the request members. `main`'s build at `9d965e4ea4`, run over the combined tree: its project status, a
-  neighbor's attest and its local prepare, whose sweep releases a cancelled pin beside a pending look, all succeed; its
-  decoders refuse a hosted outcome carrying `completion` and a criteria pass record carrying its launch and design
-  parts, which only this unit's own review commands read, the window D1.16 states (A4); its named status of this unit
-  stops on the version-three boundary and names updating the CLI.
+  now name the request members; the renewal adds `precondition.renewal` to an approved-fix decision, which D1.16's
+  table does not list (open with the Owner). `main`'s build at `9d965e4ea4`, run over the combined tree:
+    - beside cancelled looks, a seeded mark-blind ending and a renewed approval, a neighbor checkout's whole battery
+      (status, attest, local prepare with its sweep, save) exits as in the control, and its sweep releases a cancelled
+      pin beside a pending look; in the same checkout this unit's own review commands stop on the new decision
+      choices, as at Task 4.2.c;
+    - beside a hosted completion's observations and a criteria pass record's launch, every neighbor command exits as in
+      a control taken before them (that fixture's neighbor cannot prepare or save in either, for fixture reasons); the
+      older decoders refuse both records read directly, and this unit's named status stops on its version-three
+      boundary and names updating the CLI;
+    - the older sweep parses only in-flight records named for a pinned local operation, and a lane-progress record, the
+      only one holding a hosted sealed result, is named for the lane's owner digest, so no sweep reads `completion`.
 - **Task 5.4.b as built (2026-12-22).** The counter shown is complete passes a launch names, against the ceiling;
   fix reads sit under their pass uncounted, a refused hosted completion that charged a pass shows its ordinal without
   counting as an adequate look, and older unlaunched looks on a singleton or an Errand supply neither a look nor a count.
