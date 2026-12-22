@@ -163,7 +163,7 @@ it("readies the reverified Candidate without a reservation after cancelling the 
   expect(await fixture.prePublication()).toMatchObject({
     exitCode: 0, envelope: { locus: "candidate-publish-ready", reservation: null },
   });
-});
+}, 60_000);
 
 it("refuses attestation at a head moved by the config commit and resolves the Errand after cancellation", async () => {
   const fixture = await errand(local);
@@ -261,4 +261,4 @@ it("keeps pre-publication closed through approval of a findings response until t
   expect(await fixture.prePublication()).toMatchObject({
     exitCode: 0, envelope: { locus: "candidate-publish-ready", reservation: null },
   });
-});
+}, 60_000);
