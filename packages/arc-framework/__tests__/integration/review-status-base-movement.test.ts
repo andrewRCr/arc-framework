@@ -64,6 +64,7 @@ import {
 import { resolveRealProgram, writeFakeProgram } from "../helpers/fake-program.js";
 import { runHandlerAt } from "../helpers/handler.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
+import { runWithPath } from "../helpers/process-path.js";
 import {
   cleanupTempDir,
   DEFAULT_PROMPTS,
@@ -331,17 +332,6 @@ async function completeLifecycleArtifacts(root: string): Promise<void> {
 }
 
 /** Run one handler with the stub host reachable, as a session invoking it from this repository would. */
-async function withHost<T>(hostPath: string, run: () => Promise<T>): Promise<T> {
-  const previous = process.env.PATH;
-  process.env.PATH = hostPath;
-  try {
-    return await run();
-  } finally {
-    if (previous === undefined) delete process.env.PATH;
-    else process.env.PATH = previous;
-  }
-}
-
 function machineContext() {
   return resolveProcessInteractionContext({ noInput: false, machineReadable: true, yes: "absent" });
 }
@@ -357,7 +347,7 @@ async function statusThroughPort(
   fixture: { root: string; headSha: string; hostPath: string },
   wrap: (exec: GitExecLike) => GitExecLike = (exec) => exec,
 ) {
-  return await withHost(fixture.hostPath, async () => resolveReviewStatus(
+  return await runWithPath(fixture.hostPath, async () => resolveReviewStatus(
     { target: { repository: REPOSITORY, headRef: HEAD_REF, headSha: fixture.headSha } },
     createReviewStatusPort({ cwd: fixture.root, exec: wrap(makeGitExec(fixture.root)) }),
   ));
@@ -456,7 +446,7 @@ describe("review status of a retained publication boundary", () => {
     await writeSubmissionBoundary(fixture.root, boundary, stored.version, await access(fixture.root));
 
     const target = JSON.stringify({ repository: REPOSITORY, headRef: HEAD_REF, headSha: fixture.headSha });
-    const status = await withHost(fixture.hostPath, () => runHandlerAt(fixture.root, () =>
+    const status = await runWithPath(fixture.hostPath, () => runHandlerAt(fixture.root, () =>
       handleReviewStatus({ target }, machineContext())));
     expect(status.exitCode, status.stdout + status.stderr).toBe(0);
     expect(JSON.parse(status.stdout)).toMatchObject({
@@ -580,12 +570,12 @@ async function retainsHostedSource(
 
   if (sourceId !== undefined) {
     if (sourceId === "coderabbit-pr") {
-      const initial = await withHost(fixture.hostPath, async () => resolveReviewStatus({
+      const initial = await runWithPath(fixture.hostPath, async () => resolveReviewStatus({
         target: { repository: REPOSITORY, headRef: HEAD_REF, headSha: fixture.headSha },
         sourceId,
       }, createReviewStatusPort({ cwd: fixture.root, exec: makeGitExec(fixture.root) })));
       if (initial.nextAction !== "review-hosted-request") throw new Error("expected initial hosted request");
-      const unavailable = await withHost(fixture.hostPath, async () => runHandlerAt(fixture.root, async () => {
+      const unavailable = await runWithPath(fixture.hostPath, async () => runHandlerAt(fixture.root, async () => {
         await handleReviewHostedRequest("-", { readText: async () => JSON.stringify(initial.action) });
       }));
       expect(unavailable.exitCode, unavailable.stdout + unavailable.stderr).toBe(0);
@@ -594,7 +584,7 @@ async function retainsHostedSource(
       });
     }
     phase("selected hosted request");
-    const selected = await withHost(fixture.hostPath, async () => resolveReviewStatus({
+    const selected = await runWithPath(fixture.hostPath, async () => resolveReviewStatus({
       target: { repository: REPOSITORY, headRef: HEAD_REF, headSha: fixture.headSha },
       sourceId,
     }, createReviewStatusPort({ cwd: fixture.root, exec: makeGitExec(fixture.root) })));
@@ -608,7 +598,7 @@ async function retainsHostedSource(
       },
     });
     if (selected.nextAction !== "review-hosted-request") throw new Error("expected selected hosted request");
-    const refused = await withHost(fixture.hostPath, async () => runHandlerAt(fixture.root, async () => {
+    const refused = await runWithPath(fixture.hostPath, async () => runHandlerAt(fixture.root, async () => {
       await handleReviewHostedRequest("-", { readText: async () => JSON.stringify({
         ...selected.action, coverage: "incremental", correctionScope: {
           schemaVersion: 1, predecessorProducerId: "prior-review", predecessorHeadSha: "a".repeat(40),
@@ -619,7 +609,7 @@ async function retainsHostedSource(
     expect(refused.exitCode, refused.stdout + refused.stderr).toBe(1);
     expect(JSON.parse(refused.stdout)).toMatchObject({ error: { code: "invalid-input" },
       remedy: { text: expect.stringContaining("local fix check") } });
-    const requested = await withHost(fixture.hostPath, async () => runHandlerAt(fixture.root, async () => {
+    const requested = await runWithPath(fixture.hostPath, async () => runHandlerAt(fixture.root, async () => {
       await handleReviewHostedRequest("-", { readText: async () => JSON.stringify(selected.action) });
     }));
     expect(requested.exitCode, requested.stdout + requested.stderr).toBe(0);
@@ -639,7 +629,7 @@ async function retainsHostedSource(
     });
     if (request.nextAction !== "await") throw new Error("expected selected hosted handle");
     if (sourceId === "codex-pr") {
-      const competing = await withHost(fixture.hostPath, async () => runHandlerAt(fixture.root, async () => {
+      const competing = await runWithPath(fixture.hostPath, async () => runHandlerAt(fixture.root, async () => {
         await handleReviewHostedRequest("-", { readText: async () => JSON.stringify(status.action) });
       }));
       expect(JSON.parse(competing.stdout)).toMatchObject({ state: "ambiguous-delivery", nextAction: "stop" });
@@ -654,7 +644,7 @@ async function retainsHostedSource(
       updated_at: "2026-10-03T00:01:00Z",
     }]]));
     phase("first hosted await");
-    const awaited = await withHost(fixture.hostPath, async () => runHandlerAt(fixture.root, async () => {
+    const awaited = await runWithPath(fixture.hostPath, async () => runHandlerAt(fixture.root, async () => {
       await handleReviewHostedAwait("-", { readText: async () => JSON.stringify(request.action) });
     }));
     expect(awaited.exitCode, awaited.stdout + awaited.stderr).toBe(0);
@@ -670,7 +660,7 @@ async function retainsHostedSource(
       await appendToMeta(fixture.root, ["- Verified the published implementation before landing.", ""]);
       if (onStore()) {
         // The store writes the meta off the branch, so recording completion moves no head and reopens no review.
-        expect(await withHost(fixture.hostPath, async () => resolveReviewStatus({
+        expect(await runWithPath(fixture.hostPath, async () => resolveReviewStatus({
           target: { repository: REPOSITORY, headRef: HEAD_REF, headSha: fixture.headSha }, sourceId,
         }, createReviewStatusPort({ cwd: fixture.root, exec: makeGitExec(fixture.root) }))))
           .toMatchObject({ state: "settled", nextAction: "continue-reconcile" });
@@ -679,7 +669,7 @@ async function retainsHostedSource(
         await git(fixture.root, ["push", "origin", HEAD_REF]);
         fixture.headSha = await git(fixture.root, ["rev-parse", "HEAD"]);
         fixture.hostPath = await installHost(fixture.root);
-        const completionStatus = await withHost(fixture.hostPath, async () => resolveReviewStatus({
+        const completionStatus = await runWithPath(fixture.hostPath, async () => resolveReviewStatus({
           target: { repository: REPOSITORY, headRef: HEAD_REF, headSha: fixture.headSha }, sourceId,
         }, createReviewStatusPort({ cwd: fixture.root, exec: makeGitExec(fixture.root) })));
         expect(completionStatus, JSON.stringify(completionStatus)).toMatchObject({
@@ -701,7 +691,7 @@ async function retainsHostedSource(
         fixture.headSha = await git(fixture.root, ["rev-parse", "HEAD"]);
         fixture.hostPath = await installHost(fixture.root);
       }
-      const completedCheckpoint = await withHost(fixture.hostPath, async () => runHandlerAt(fixture.root, async () => {
+      const completedCheckpoint = await runWithPath(fixture.hostPath, async () => runHandlerAt(fixture.root, async () => {
         await handleIntegrationCheckpoint(WORK_UNIT, {}, machineContext());
       }));
       expect(completedCheckpoint.exitCode, completedCheckpoint.stdout + completedCheckpoint.stderr).toBe(0);
@@ -716,7 +706,7 @@ async function retainsHostedSource(
         fixture.headSha = await git(fixture.root, ["rev-parse", "HEAD"]);
         fixture.hostPath = await installHost(fixture.root);
         phase("first base applicability");
-        const baseCoverage = await withHost(fixture.hostPath, async () => resolveReviewStatus({
+        const baseCoverage = await runWithPath(fixture.hostPath, async () => resolveReviewStatus({
           target: { repository: REPOSITORY, headRef: HEAD_REF, headSha: fixture.headSha }, sourceId,
         }, createReviewStatusPort({ cwd: fixture.root, exec: makeGitExec(fixture.root) })));
         expect(baseCoverage, JSON.stringify(baseCoverage)).toMatchObject({
@@ -737,7 +727,7 @@ async function retainsHostedSource(
         await git(fixture.root, ["push", "origin", HEAD_REF]);
         fixture.headSha = await git(fixture.root, ["rev-parse", "HEAD"]);
         fixture.hostPath = await installHost(fixture.root);
-        const baseCheckpoint = await withHost(fixture.hostPath, async () => runHandlerAt(fixture.root, async () => {
+        const baseCheckpoint = await runWithPath(fixture.hostPath, async () => runHandlerAt(fixture.root, async () => {
           await handleIntegrationCheckpoint(WORK_UNIT, {}, machineContext());
         }));
         expect(baseCheckpoint.exitCode, baseCheckpoint.stdout + baseCheckpoint.stderr).toBe(0);
@@ -817,7 +807,7 @@ async function retainsHostedSource(
       await git(fixture.root, ["push", "origin", HEAD_REF]);
       fixture.headSha = await git(fixture.root, ["rev-parse", "HEAD"]);
       fixture.hostPath = await installHost(fixture.root);
-      const checkpoint = await withHost(fixture.hostPath, async () => runHandlerAt(fixture.root, async () => {
+      const checkpoint = await runWithPath(fixture.hostPath, async () => runHandlerAt(fixture.root, async () => {
         await handleIntegrationCheckpoint(WORK_UNIT, {}, machineContext());
       }));
       expect(checkpoint.exitCode, checkpoint.stdout + checkpoint.stderr).toBe(0);
@@ -825,7 +815,7 @@ async function retainsHostedSource(
         state: "blocked", nextAction: "stop", reason: "hosted-reservation-pending",
         payload: { requirement: { id: "hosted-review-reservation", state: "pending" } },
       });
-      const applicability = await withHost(fixture.hostPath, async () => resolveReviewStatus({
+      const applicability = await runWithPath(fixture.hostPath, async () => resolveReviewStatus({
         target: { repository: REPOSITORY, headRef: HEAD_REF, headSha: fixture.headSha },
         sourceId,
       }, createReviewStatusPort({ cwd: fixture.root, exec })));
@@ -856,7 +846,7 @@ async function retainsHostedSource(
       await git(fixture.root, ["push", "origin", HEAD_REF]);
       fixture.headSha = await git(fixture.root, ["rev-parse", "HEAD"]);
       fixture.hostPath = await installHost(fixture.root);
-      const continued = await withHost(fixture.hostPath, async () => resolveReviewStatus({
+      const continued = await runWithPath(fixture.hostPath, async () => resolveReviewStatus({
         target: { repository: REPOSITORY, headRef: HEAD_REF, headSha: fixture.headSha },
       }, createReviewStatusPort({ cwd: fixture.root, exec })));
       expect(continued).toMatchObject({
@@ -865,7 +855,7 @@ async function retainsHostedSource(
       });
       if (continued.nextAction !== "review-hosted-request") throw new Error("expected continued hosted request");
       phase("second hosted review");
-      const resumed = await withHost(fixture.hostPath, async () => runHandlerAt(fixture.root, async () => {
+      const resumed = await runWithPath(fixture.hostPath, async () => runHandlerAt(fixture.root, async () => {
         await handleReviewHostedRequest("-", { readText: async () => JSON.stringify(continued.action) });
       }));
       expect(resumed.exitCode, resumed.stdout + resumed.stderr).toBe(0);
@@ -880,7 +870,7 @@ async function retainsHostedSource(
         body: `Codex Review: didn't find any major issues\nReviewed commit: ${secondReviewedHead}`,
         created_at: "2026-10-03T00:03:00Z", updated_at: "2026-10-03T00:03:00Z",
       }]]));
-      const secondAwaited = await withHost(fixture.hostPath, async () => runHandlerAt(fixture.root, async () => {
+      const secondAwaited = await runWithPath(fixture.hostPath, async () => runHandlerAt(fixture.root, async () => {
         await handleReviewHostedAwait("-", { readText: async () => JSON.stringify(secondRequest.action) });
       }));
       expect(secondAwaited.exitCode, secondAwaited.stdout + secondAwaited.stderr).toBe(0);
@@ -895,7 +885,7 @@ async function retainsHostedSource(
         fixture.headSha = await git(fixture.root, ["rev-parse", "HEAD"]);
         fixture.hostPath = await installHost(fixture.root);
         phase("latest completion applicability");
-        const latestCoverage = await withHost(fixture.hostPath, async () => resolveReviewStatus({
+        const latestCoverage = await runWithPath(fixture.hostPath, async () => resolveReviewStatus({
           target: { repository: REPOSITORY, headRef: HEAD_REF, headSha: fixture.headSha }, sourceId,
         }, createReviewStatusPort({ cwd: fixture.root, exec })));
         expect(latestCoverage).toMatchObject({
@@ -918,7 +908,7 @@ async function retainsHostedSource(
         fixture.headSha = await git(fixture.root, ["rev-parse", "HEAD"]);
         fixture.hostPath = await installHost(fixture.root);
       }
-      const retained = await withHost(fixture.hostPath, async () => resolveReviewStatus({
+      const retained = await runWithPath(fixture.hostPath, async () => resolveReviewStatus({
         target: { repository: REPOSITORY, headRef: HEAD_REF, headSha: fixture.headSha }, sourceId,
       }, createReviewStatusPort({ cwd: fixture.root, exec })));
       expect(retained).toMatchObject({ state: "settled", nextAction: "continue-reconcile" });
@@ -932,7 +922,7 @@ async function retainsHostedSource(
         fixture.headSha = await git(fixture.root, ["rev-parse", "HEAD"]);
         fixture.hostPath = await installHost(fixture.root);
         phase("second base applicability");
-        const roadmapCoverage = await withHost(fixture.hostPath, async () => resolveReviewStatus({
+        const roadmapCoverage = await runWithPath(fixture.hostPath, async () => resolveReviewStatus({
           target: { repository: REPOSITORY, headRef: HEAD_REF, headSha: fixture.headSha }, sourceId,
         }, createReviewStatusPort({ cwd: fixture.root, exec })));
         expect(roadmapCoverage).toMatchObject({
@@ -954,7 +944,7 @@ async function retainsHostedSource(
         await git(fixture.root, ["push", "origin", HEAD_REF]);
         fixture.headSha = await git(fixture.root, ["rev-parse", "HEAD"]);
         fixture.hostPath = await installHost(fixture.root);
-        const roadmapRetained = await withHost(fixture.hostPath, async () => resolveReviewStatus({
+        const roadmapRetained = await runWithPath(fixture.hostPath, async () => resolveReviewStatus({
           target: { repository: REPOSITORY, headRef: HEAD_REF, headSha: fixture.headSha }, sourceId,
         }, createReviewStatusPort({ cwd: fixture.root, exec })));
         expect(roadmapRetained, JSON.stringify(roadmapRetained)).toMatchObject({
@@ -970,7 +960,7 @@ async function retainsHostedSource(
         await git(fixture.root, ["remote", "rename", "origin", "upstream"]);
         await git(fixture.root, ["remote", "add", "origin", HOST_URL]);
         await git(fixture.root, ["update-ref", "refs/remotes/origin/main", staleOriginBase]);
-        const customRemoteRetained = await withHost(fixture.hostPath, async () => resolveReviewStatus({
+        const customRemoteRetained = await runWithPath(fixture.hostPath, async () => resolveReviewStatus({
           target: { repository: REPOSITORY, headRef: HEAD_REF, headSha: fixture.headSha }, sourceId,
         }, createReviewStatusPort({ cwd: fixture.root, exec, remote: "upstream" })));
         expect(customRemoteRetained, JSON.stringify(customRemoteRetained)).toMatchObject({
@@ -1064,7 +1054,7 @@ describe("singleton hosted review after publication", () => {
       } });
     await writeSubmissionBoundary(cwd, IntegrationBoundaryLocusV2Schema.parse({ ...held.boundary, reservation }),
       held.version, await access(cwd));
-    const status = (sourceId?: Parameters<typeof resolveReviewStatus>[0]["sourceId"]) => withHost(fixture.hostPath, () => resolveReviewStatus({
+    const status = (sourceId?: Parameters<typeof resolveReviewStatus>[0]["sourceId"]) => runWithPath(fixture.hostPath, () => resolveReviewStatus({
       target: { ...target, headSha: fixture.headSha }, sourceId,
     }, createReviewStatusPort({ cwd, exec })));
     for (const sourceId of ["codex-pr", "delegated-agent", undefined] as const) {
@@ -1185,7 +1175,7 @@ describe("singleton hosted review after publication", () => {
     await git(fixture.root, ["push", "origin", HEAD_REF]);
     fixture.headSha = await git(fixture.root, ["rev-parse", "HEAD"]);
     fixture.hostPath = await installHost(fixture.root);
-    const checkpoint = await withHost(fixture.hostPath, async () => runHandlerAt(fixture.root, async () => {
+    const checkpoint = await runWithPath(fixture.hostPath, async () => runHandlerAt(fixture.root, async () => {
       await handleIntegrationCheckpoint(WORK_UNIT, {}, machineContext());
     }));
     expect(checkpoint.exitCode, checkpoint.stdout + checkpoint.stderr).toBe(0);

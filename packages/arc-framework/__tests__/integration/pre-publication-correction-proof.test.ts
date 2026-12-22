@@ -30,6 +30,7 @@ import { responsePolicyRequestFixture } from "../fixtures/review-response-policy
 import { resolveRealProgram, writeFakeProgram } from "../helpers/fake-program.js";
 import { inProcessReview, localReviewResult, type PreparedLocalReview } from "../helpers/in-process-review.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
+import { runWithPath } from "../helpers/process-path.js";
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
 import { CandidateReviewApplicabilitySelectionV1Schema, createCandidateAttestation, createCandidateReviewResponseEvidence,
   createCandidateVerificationResponseEvidence } from "../../src/lib/work-unit/candidate-attestation.js";
@@ -293,12 +294,7 @@ async function singletonHost(cwd: string, git: (...args: string[]) => Promise<st
     `api:graphql) printf '%s\n' '{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[],"pageInfo":{"hasNextPage":false,"endCursor":null}}}}}}' ;;`,
     '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n");
   const PATH = await writeFakeProgram(bin, "gh", { runtime: "shell", basePath, body });
-  const withHost = async <T>(action: () => Promise<T>): Promise<T> => {
-    const previous = process.env.PATH;
-    process.env.PATH = PATH;
-    try { return await action(); } finally { if (previous === undefined) delete process.env.PATH; else process.env.PATH = previous; }
-  };
-  return { bin, withHost };
+  return { bin, withHost: <T>(action: () => Promise<T>): Promise<T> => runWithPath(PATH, action) };
 }
 
 async function publishedSingletonFix(maxPasses = 4) {

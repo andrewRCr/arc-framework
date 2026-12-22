@@ -73,6 +73,7 @@ import { STANDARD_REVIEW_RUBRIC_IDENTITY } from
   "../../src/scripts/review-gate/policy/standard-review.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { runHandlerAt } from "../helpers/handler.js";
+import { runWithPath } from "../helpers/process-path.js";
 import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 
@@ -522,15 +523,16 @@ async function withErrandHost<T>(errand: { root: string; statusTarget: { headRef
     "api:repos/owner/repo/pulls/42/reviews*|api:repos/owner/repo/issues/42/comments\\?*) printf '%s\\n' '[[]]' ;;",
     `api:repos/owner/repo/issues/42/comments) printf '%s\\n' '${JSON.stringify(comment)}' ;;`,
     '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n");
-  const priorPath = process.env.PATH; const priorCwd = process.cwd();
-  process.env.PATH = await writeFakeProgram(bin, "gh", { runtime: "shell", basePath: priorPath ?? "", body });
-  process.chdir(root);
-  try {
-    return await run();
-  } finally {
-    process.chdir(priorCwd);
-    if (priorPath === undefined) delete process.env.PATH; else process.env.PATH = priorPath;
-  }
+  const path = await writeFakeProgram(bin, "gh", { runtime: "shell", basePath: process.env.PATH ?? "", body });
+  return await runWithPath(path, async () => {
+    const priorCwd = process.cwd();
+    process.chdir(root);
+    try {
+      return await run();
+    } finally {
+      process.chdir(priorCwd);
+    }
+  });
 }
 
 /** Settle the Errand's approved fix through the settle command against a host that accepts the reply. */

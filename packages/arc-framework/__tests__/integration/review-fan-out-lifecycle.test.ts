@@ -10,6 +10,7 @@ import { delimiter, join } from "node:path";
 import { CLI_PATH } from "../helpers/cli-spawn.js";
 import { writeFakeProgram } from "../helpers/fake-program.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
+import { runWithPath } from "../helpers/process-path.js";
 import { readStoreRecord, seedProjectIdentity, seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { quoteShellArgument } from "../../src/lib/release/commit-message-retry.js";
@@ -889,6 +890,19 @@ async function installHostedRequestTestHost(
   return { fakeBin, providerCalled, providerVerdict };
 }
 
+/** run a handler in the harness's checkout with its fake host first on PATH */
+async function runAgainstHost(harness: FanOutHarness, fakeBin: string, run: () => Promise<void>): Promise<void> {
+  await runWithPath([fakeBin, process.env.PATH ?? ""].join(delimiter), async () => {
+    const previousCwd = process.cwd();
+    process.chdir(harness.root);
+    try {
+      await run();
+    } finally {
+      process.chdir(previousCwd);
+    }
+  });
+}
+
 async function requestThroughProductionHandler(
   harness: FanOutHarness,
   fakeBin: string,
@@ -896,21 +910,11 @@ async function requestThroughProductionHandler(
 ) {
   const output: string[] = [];
   const exitCodes: number[] = [];
-  const previousCwd = process.cwd();
-  const previousPath = process.env.PATH;
-  process.chdir(harness.root);
-  process.env.PATH = [fakeBin, previousPath ?? ""].join(delimiter);
-  try {
-    await handleReviewHostedRequest("-", {
-      readText: async () => JSON.stringify(request),
-      write: (text) => output.push(text),
-      setExitCode: (code) => exitCodes.push(code),
-    });
-  } finally {
-    process.chdir(previousCwd);
-    if (previousPath === undefined) delete process.env.PATH;
-    else process.env.PATH = previousPath;
-  }
+  await runAgainstHost(harness, fakeBin, () => handleReviewHostedRequest("-", {
+    readText: async () => JSON.stringify(request),
+    write: (text) => output.push(text),
+    setExitCode: (code) => exitCodes.push(code),
+  }));
   return { output: JSON.parse(output.join("")) as unknown, exitCodes };
 }
 
@@ -942,21 +946,11 @@ async function awaitThroughProductionHandler(
 ) {
   const output: string[] = [];
   const exitCodes: number[] = [];
-  const previousCwd = process.cwd();
-  const previousPath = process.env.PATH;
-  process.chdir(harness.root);
-  process.env.PATH = [fakeBin, previousPath ?? ""].join(delimiter);
-  try {
-    await handleReviewHostedAwait("-", {
-      readText: async () => JSON.stringify(request),
-      write: (text) => output.push(text),
-      setExitCode: (code) => exitCodes.push(code),
-    });
-  } finally {
-    process.chdir(previousCwd);
-    if (previousPath === undefined) delete process.env.PATH;
-    else process.env.PATH = previousPath;
-  }
+  await runAgainstHost(harness, fakeBin, () => handleReviewHostedAwait("-", {
+    readText: async () => JSON.stringify(request),
+    write: (text) => output.push(text),
+    setExitCode: (code) => exitCodes.push(code),
+  }));
   return { output: JSON.parse(output.join("")) as unknown, exitCodes };
 }
 
@@ -967,21 +961,11 @@ async function settleThroughProductionHandler(
 ) {
   const output: string[] = [];
   const exitCodes: number[] = [];
-  const previousCwd = process.cwd();
-  const previousPath = process.env.PATH;
-  process.chdir(harness.root);
-  process.env.PATH = [fakeBin, previousPath ?? ""].join(delimiter);
-  try {
-    await handleReviewHostedSettle("-", {
-      readText: async () => JSON.stringify(request),
-      write: (text) => output.push(text),
-      setExitCode: (code) => exitCodes.push(code),
-    });
-  } finally {
-    process.chdir(previousCwd);
-    if (previousPath === undefined) delete process.env.PATH;
-    else process.env.PATH = previousPath;
-  }
+  await runAgainstHost(harness, fakeBin, () => handleReviewHostedSettle("-", {
+    readText: async () => JSON.stringify(request),
+    write: (text) => output.push(text),
+    setExitCode: (code) => exitCodes.push(code),
+  }));
   return { output: JSON.parse(output.join("")) as unknown, exitCodes };
 }
 
