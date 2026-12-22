@@ -370,8 +370,9 @@ remote base all name the same exact head. Any tracked change continues through t
 
    After an approved base reconcile (Step 6's `merged / run-quality-gates`), read the new head's
    `arc review status --target <targetRef>` before resolving review. A `settled` routed obligation completes the
-   standard lane at that head, carried from the earlier reviewed head; skip its `arc review resolve -`. Any other
-   state resolves the lane as usual.
+   standard lane at that head, for the reason its `detail` gives: review carried from an earlier reviewed head, review
+   converged at that head, or standard review off. Skip its `arc review resolve -`. Any other state resolves the lane
+   as usual.
 
    Request `arc check increment` after every review-driven change. A new target invalidates clearance and integration
    authority. An Errand merges on the reviewed lane.

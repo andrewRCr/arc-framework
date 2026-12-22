@@ -84,6 +84,12 @@ const PRE_PUBLICATION_REMEDIES: Record<
     "Supply an explicit per-lane scope judgment, then re-enter pre-publication",
     [...prePublicationResumeArgv(workUnit), "--lanes", "-"],
   ),
+  "delivery-member-local-review": (workUnit) => spineRemedy(
+    "Private delivery members cannot use local review before publication.",
+    "Set review.standard_sources to [] at any review scope, or list a hosted source ahead of delegated-agent "
+      + "and run whole-target review. Prepare the members again after changing the setting, then re-run",
+    prePublicationResumeArgv(workUnit),
+  ),
 };
 
 /**
