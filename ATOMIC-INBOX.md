@@ -2112,3 +2112,29 @@
 - _Captured during:_ the `route-entry-grammar` Errand (from entry `060380b8`, the second half of its approach),
   2026-12-08, Owner-approved. Entry `977bccc5` in `loadset-composition`'s inbound list carries the re-injection
   measurement.
+
+### `[ ]` **Session start omits the inbox probes where its schema requires them, when the checkout-identity probe fails**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `ea5e814b`
+
+- _Hold rationale:_ deferred at the 2026-12-15 drain (Owner, 7:49 am CT): a homeless atomic waiting for a queue;
+  `project-manager.ARC` ranks the held pool (Owner, 2026-12-02).
+
+- _Observation:_ At `9b622b2c03`, `runSessionInitStatus` (`commands/status/run.ts`) publishes the checkout identity as
+  `primary` when the `worktreeIdentity` probe fails. It gates `errandSweep` and `inboxState` on `primaryIdentity`,
+  which needs that probe to succeed, so both slots are left out. `commands/status/schema.ts` requires both whenever
+  the identity is known and the published checkout is primary (`requireExactPresence` with
+  `identityKnown && primaryCheckout`). So with a known identity and a failed probe the envelope appears to fail its
+  own schema. The landed test for that failure (`run.test.ts`, "runs the primary-only scans on the primary coerce of
+  an unresolved worktree identity") asserts the schema only when the identity is null. Read at source, not run.
+
+- _Approach:_ Reproduce first, with a known identity and a failing probe. Then either let the schema admit the
+  omission, which it cannot derive from the published identity today, or publish an identity the schema can tell
+  from a real primary.
+
+- _Files:_ `packages/arc-framework/src/commands/status/run.ts`, `packages/arc-framework/src/commands/status/schema.ts`,
+  `packages/arc-framework/__tests__/unit/status/run.test.ts`.
+
+- _Captured during:_ `store-cross-call-sharing` draft-design, design review pass 2, its finding on the personal
+  reference slot.
