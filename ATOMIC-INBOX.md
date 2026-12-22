@@ -2687,3 +2687,24 @@
   request, then a request at the next head.
 - _Captured during:_ `review-orchestration-right-sizing` `generate-tasks`, task-list review pass 2 (finding G8), which
   states the limit in D1.11 and lets an accepted stop reach past a hosted terminal failure.
+
+### `[ ]` **Keep a cancelled fetch's cause in the store pull's result**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `9bac052a`
+
+- _Hold rationale:_ retained at the 2026-12-21 drain: waits for a queue; `project-manager.ARC` ranks the held pool.
+
+- _Observation:_ `parseFetchPorcelain` (`src/lib/git/fetch.ts`) turns every incomplete `GitProcessError` into
+  `{ status: "unreachable", cause: input.timedOut ? "timeout" : "error" }`. A fetch cancelled by its caller's signal
+  has kind `canceled` and `timedOut` false, so the store's pull reports it as an unreachable remote with cause
+  `error`, and the error's kind and cause chain are dropped. That falls short of the recovery-complete refusal
+  standard (`DEV-RULES.PROJECT`: "report the observed condition"). It also hides the test's own limit: in
+  `store-ref-fetch.test.ts`, the exec port's 2 s default signal ends a slow fetch as a plain pull failure, so a
+  `TestTimeLimitError` can't reach the portability check's record. `ci-cross-platform-hardening` recorded that site as
+  handling its own limit, out of its scope as a production change (Owner, 4:19 pm CT 2026-12-15), so until this lands,
+  a hosted limit there is red and listable only by its message.
+- _Approach:_ Give `unreachable` a `canceled` cause and keep the rejection as its cause, so pull reports what stopped
+  the fetch; then let the test's signal carry `TestTimeLimitError` as its reason, if the cause reaches the result.
+- _Captured during:_ `ci-cross-platform-hardening` Task 1.3.c, the sweep for helper time-limit sites;
+  `project-manager.ARC` ranks it.
