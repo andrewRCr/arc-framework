@@ -43,3 +43,22 @@
   Neither fits before the design, since live units are adding record kinds in the present shape.
 - _Until then:_ `project-manager.ARC` replays the week's merges each Thursday and reports a rise.
 - _Captured during:_ `project-manager.ARC`, the Owner's question on how selection regressed, 2026-12-21.
+
+### `[ ]` **Select the source-inventory unit tests when a change adds what they inventory**
+
+- _Shapes:_ `Test selection by reach`
+- _Created:_ `2026-12-21`
+- _Id:_ `4aac5d71`
+- _Routed from:_ personal (andrew) § Errand
+
+- _Observation:_ `cli-loading-boundary.test.ts` and `canonical-caller-inventory.test.ts` read source files as text
+  (the CLI entry's lazy imports; the review gate's direct kernel `canonicalize` callers), so `test:changed` never
+  selects them for the change that adds an entry. In `review-orchestration-right-sizing` each failed on the branch
+  for several commits (from `e1ba1de334` and `cd53b26441`) with every increment check green, and only a full
+  `test:unit` run found them (fixed in `f466e15a05` and `5232b8b212`).
+- _Approach:_ select those tests when a changed file matches what they scan (`src/cli.ts`, `src/scripts/review-gate/**`),
+  or move the inventories into a check the selection already runs for source changes.
+- _Files:_ `packages/arc-framework/__tests__/unit/cli-loading-boundary.test.ts`,
+  `packages/arc-framework/__tests__/unit/scripts/review-gate/core/canonical-caller-inventory.test.ts`,
+  `.arc/system/arc-checks.yml`.
+- _Captured during:_ `review-orchestration-right-sizing`'s deferred-review batch (Phase 2's close, 2026-12-17).
