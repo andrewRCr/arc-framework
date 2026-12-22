@@ -63,6 +63,33 @@
   deletion's size is not stated; settling a queue conflict is a new stop, not one the drain has today.
 - **Next look approved:** a second fix check of these repairs, then pass 2.
 
+#### Fix check, round 2 (2026-12-22)
+
+- **Reviewed:** `4f9428553ced620680d108c8dd77656ca2bfa6494e067adbe3302649cc002dff` to
+  `712ae6d67db69e17d429d1593ee12505c68762f1d054993459c8fbfc6e20c266`. Runner independent.
+- **Report:** `0a8bdd43cd9d682160453ec912ecf028c6cf5006bb5a367328ca2ac8613aaf83`; prompt
+  `963844eed1f2c2ad66ddc31def37c98317e2c60e538cd32d2f5d6f084d342339`.
+- **Result:** 11 findings, verified as 4 major and 7 minor. All 11 fixed, by cutting the passages back to their rules.
+
+| Finding | Grade | Origin    | Action and tag                                                                                |
+| ------- | ----- | --------- | --------------------------------------------------------------------------------------------- |
+| R1      | major | Q7's fix  | Fix, local: the put-back is dropped; whichever side notices a crossing says so                |
+| R2      | minor | Q2's fix  | Fix, local: a receipt stays while anything open depends on it                                 |
+| R3      | major | Q5's fix  | Fix, local: each name on a wait is open, over or unknown; ready only when all are over        |
+| R4      | minor | Q6's fix  | Fix, local: until the warning exists, a second home is found only by coming across it         |
+| R5      | minor | Q4's fix  | Fix, local: the listing shows both versions of each clashing entry                            |
+| R6      | minor | Q8's fix  | Fix, local: a unit leaving its window in the same moment is a stated limit                    |
+| R7      | major | Q3's fix  | Fix, local: no standing notice; the reason shows when the entry comes up for triage or review |
+| R8      | major | Q4's fix  | Fix, new design: a set refuses while a conflict is open, unless its request names it          |
+| R9      | minor | Q9's fix  | Fix, local: a start from the queue's offer counts from the version it was offered             |
+| R10     | minor | Q11's fix | Fix, local: the offer appears in the primary checkout, when captures wait                     |
+| R11     | minor | F2, Q1    | Fix, local: the 30-day loss can come from a late sync on either side                          |
+
+- **Trend:** sustained non-convergence, 9 → 5 → 4 causes. Four causes (how far the checks reach, how writes are checked,
+  how waits are read, the entry fields) drew major findings in all three looks, mostly on text an earlier fix had added.
+- **Stop reason:** re-entered. The loop ends here, and the passages return to shaping instead of a third fix check.
+- **Next look approved:** one full pass of a fresh loop, in place of pass 2.
+
 ## For the specification
 
 ### Triage's stops, agreed with `autonomy-levels`
@@ -81,5 +108,27 @@ being reconciled. The kinds are those in `spec-review-orchestration-right-sizing
 - None of these is a gate, and no autonomy level releases any of them.
 - No level reaches housekeeping, and none is planned. It stops only when it leaves something to decide, at every level.
   The records need no room for one: a sweep's transient identity is enough for a later grant to bind to.
+
+### Cases the draft's rules leave open
+
+The draft states each rule and its reason. The specification settles these cases under it.
+
+- **Old receipts.** The exact test for "something open still depends on it". An entry that left and came back must not
+  be marked as moved by an older receipt. Each group of receipts can check only its own inbox. Two Errands started
+  from one entry each need the receipt their own return reads. What a move does when another session deleted the same
+  receipts.
+- **Waits.** How a name is told apart as a design unit, a cohort, an Errand or an entry's ID. What the reader sees when
+  the named entry is in someone else's personal inbox. Which lookup skips finished work.
+- **Queue conflicts.** How a request names the conflict it settles. What starting or closing an Errand does to a queue
+  with an open conflict, since each takes only its own entry off. How a conflict differs from a damaged queue.
+- **Partial protection.** What triage offers on a crossing, such as moving the entry back while the Errand still runs.
+  What a close does when its entry has gone. What a start undoes when it backs out.
+- **A start from an offer.** How `arc errand next` and the session agenda pass on the version they offered, and how that
+  differs from a person naming an entry.
+- **Triage.** Where the target's scope window is read from just before a move.
+- **Past removals.** One search serves a whole triage or review batch. An ID is unique only within one list, so a match
+  names its list.
+- **Fields.** The personal inbox and an Errand's description share `PERSONAL_FIELDS`; the project inbox and a design
+  unit's list each have their own.
 
 ---
