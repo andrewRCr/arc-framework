@@ -63,8 +63,9 @@ it("withholds a named work-unit offer on unknown branch location and restores it
   expect(blocked.warnings).toEqual(expect.arrayContaining([expect.stringMatching(/local.*refs.*repair.*retry/iu)]));
   const output = vi.spyOn(process.stdout, "write").mockReturnValue(true);
   await handleLifecycleStatus(await createTestStatusContext({ store: h.store, exec: h.exec }), "demo", { json: true }, { findHoldingCheckout: h.findHoldingCheckout });
-  expect(JSON.parse(String(output.mock.calls[0]?.[0]))).toMatchObject({ slug: "demo", state: "active", owner: "alice",
-    warnings: expect.arrayContaining([expect.stringMatching(/local.*refs.*repair.*retry/iu)]) });
+  const status = JSON.parse(String(output.mock.calls[0]?.[0]));
+  expect(status).toMatchObject({ slug: "demo", state: "active", owner: "alice" });
+  expect(status).not.toHaveProperty("warnings");
   h.repair();
   expect((await h.probes().materializableWorkUnits()).candidates.map(item => item.name)).toEqual(["demo", "planning"]);
 });
