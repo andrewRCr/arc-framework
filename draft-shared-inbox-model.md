@@ -205,7 +205,7 @@ removed it. Its parent still holds the full text, and a search by entry ID finds
 - **What it needs.** One more field in what a write may record (`CallerProvenanceSchema`) and one more kind of lookup
   (`LookupInputSchema`). The store's `history` read cannot serve, since it returns every version of a list in full. A
   search of the kind the lookup would run passed over all 25,711 stored commits in about 115 ms. The history stays: a
-  sync merges a list's history, and an ended design unit's is kept under `refs/arc/history/`.
+  sync's merge commit has both sides as parents, and an ended design unit's history is kept under `refs/arc/history/`.
 - **What it does not cover.** An entry deleted by hand in the file keeps its text in history but records no reason.
 - **Who hears of it.** Housekeeping lists the last 30 days' declines that someone else made of the reader's captures.
 
@@ -216,7 +216,7 @@ is, since no good published evidence was found on limiting agent-filed work.
 **Size warns at the write.** A write that leaves a list near the 1 MiB cap (`PROJECTED_RECORD_MAX_BYTES`) says so. Today
 the first sign is a refused write.
 
-**Two limits, accepted:**
+**Two limits:**
 
 - **Entries already routed to an unstarted design unit** are not reviewed by age; they come up when the unit starts. A
   read of all 668 on 2026-12-22 found five that could not wait, so the loss is real but under one in a hundred. The
