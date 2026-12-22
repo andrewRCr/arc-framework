@@ -23,6 +23,7 @@
 - _Captured during:_ `review-coverage-cadence` draft design, 2026-10-16, while scoping the shared review pass model to
   agentic review.
 
+
 ### `[ ]` **Bound fix-check rounds when a level lets the agent approve review fixes**
 - _Shapes:_ `Kinds of stop and recorded spend envelope: fix-check rounds when agent approves fixes`
 - _Created:_ `2026-10-19`
@@ -41,58 +42,35 @@
 
 - _Captured during:_ `review-coverage-cadence` draft-design, 2026-10-16.
 
-### `[ ]` **Let the Owner pre-decide a session's stops for a stated absence**
-- _Shapes:_ `§ The grant and § Kinds of stop; adjacent to its inbound "Bound fix-check rounds when a level lets the agent`
+
+### `[ ]` **Let a person's decision be taken provisionally during an absence and confirmed on return**
+- _Shapes:_ `§ The grant and § Kinds of stop, with the question of findings left unfixed (dab8a580)`
 - _Created:_ `2026-11-16`
 - _Id:_ `7eeb8405`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-16).
 
-  approve review fixes".
-
 - _Observation:_ deferred review lets a session work through an approved range, but every finding-driven fix, design
-  fork or failing measurement still stops it for the Owner, so an implementation session idles while the Owner is
-  away. `projection-worktrees`' Codex session stopped at 11:13 pm CT on 2026-11-11 for approval of a fix its own
-  advisory review had found, and waited 7 hours 41 minutes. Over 11-10 to 11-12 it waited eleven times: four
-  finding-driven fixes, three spec amendments, two measurement calls, two merge or recovery stops.
+  fork or failing measurement still stops it for the person, so an implementation session idles while they are away.
+  `projection-worktrees`' Codex session stopped at 11:13 pm CT on 2026-11-11 for approval of a fix its own advisory
+  review had found, and waited 7 hours 41 minutes. Over 11-10 to 11-12 it waited eleven times: four finding-driven
+  fixes, three spec amendments, two measurement calls, two merge or recovery stops.
 
-- _Approach:_ an interim global skill holds the protocol: `away` in the Owner's `dotfiles-ai`, installed 2026-11-12 for
-  Claude Code and Codex (`/away on|off|status`, `$away` in Codex; Owner-only, model invocation blocked). In-scope
-  finding fixes and advisor-concurred design choices undoable in about an hour are taken as conditional approvals,
-  each in its own commit and recorded as provisional amendments; cheap measurement evidence without verdicts;
-  recovery continuation when the session's own checks agree; park, don't halt; a hard never-list; an away log in
-  SESSION-NOTES; an `off` summary leading with every provisional decision, each then confirmed or reversed. The level
-  model should absorb it, and the skill retires when it does.
+- _Approach:_ the interim `away` skill (installed 2026-11-12 for Claude Code and Codex) takes in-scope finding fixes
+  and small design choices as conditional approvals while the person is away: the advisor concurs, undoing one takes
+  about an hour or less, each lands in its own commit as a provisional amendment, and the person confirms or reverses
+  each on return, with publication held throughout. The ordinal ladder holds design stops through `merge-ready`, so
+  it cannot express this cut. Decide it with the question of findings left unfixed (`dab8a580`), as one mechanism: a
+  decision that stays the person's, taken provisionally where it is cheap to undo and confirmed at the next stop. Say
+  whether advisor concurrence is its gate, what bounds the undo cost, and whether away-mode reversal rates are the
+  evidence for or against `design-delegated`. The skill retires when the model covers it.
 
-- _Draft-side inputs_ (from `dotfiles-ai-7e`, the session that installed the skill, 2026-11-12):
-    1. **Park, don't halt.** The draft pauses the span at a break-out; away mode pauses only the line of work that
-       depends on it and continues independent tasks.
-    2. **Provisional design calls.** Away mode releases design stops (advisor-concurred, about an hour to undo, the
-       Owner confirming on return) while holding publication. The ordinal ladder holds design stops through
-       merge-ready, so it cannot express this cut: an off-ladder modifier is needed, or away-mode reversal rates become
-       the evidence for or against design-delegated.
-    3. **Recovery-audit stops under a grant.** The grant survives compaction, but `session-recover.md` says an
-       instruction given before a stop does not authorize resuming. The draft needs a rule, such as continuing when
-       the session's own checks agree and logging the stop as an ARC defect.
-    4. **Advisor concurrence** as the gate for a provisional design call appears nowhere in the draft.
-    5. **Log storage.** The autonomy log's storage form is deferred to the spec, but it must sit in the recovery load
-       set. SESSION-NOTES leaves that set at the storage cutover (`stateOffBranch`), so the away log's home stops being
-       read by recovery then too.
-    6. **Absence-bounded grants.** The draft's one-off range is bounded by tasks; away mode is bounded by the absence
-       and ends at the Owner's `off`, a temporary grant shape the draft lacks.
+- _Folded already:_ park, don't halt; recovery under a grant; the grant and the open span's log in the recovery load
+  set; and a temporary level that ends at the person's word.
 
-- _Captured during:_ `project-manager.ARC`, at the Owner's request, 2026-11-12.
+- _Captured during:_ `project-manager.ARC`, 2026-11-12, with draft-side inputs from the session that installed the
+  skill.
 
-### `[ ]` **Relate the grant to `rule-overrides`' approved overrides**
-- _Shapes:_ `§ The grant`
-- _Created:_ `2026-12-03`
-- _Id:_ `852bd4fb`
-
-- _Observation:_ the 2026-12-02 drain minted `rule-overrides` (provisional, P2): let the person approve an explicit
-  override of an ARC default above stated floors, and keep a hard invariant only where an override is not
-  operationally feasible. This unit's grant is the nearest existing mechanism.
-
-- _Approach:_ settle with `rule-overrides` whether an approved override is a kind of grant or a mechanism of its own.
 
 ### `[ ]` **Re-read the `implementation` and `merge-ready` rows now that review and in-scope fixes precede publication**
 - _Shapes:_ `The level names where the agent next stops for the Owner (the two rows), and Staging: After the review chain`
@@ -117,6 +95,7 @@
   wrong predecessor.
 
 - _Captured during:_ `review-orchestration-right-sizing` draft-design, 2026-12-08 (the Owner, 11:33 am CT: "yes").
+
 
 ### `[ ]` **Hold the opt-in owner sign-off class in scope, beside `c15b2509`**
 - _Created:_ `2026-12-08`
@@ -146,6 +125,7 @@
 
 - _Captured during:_ `project-manager.ARC`, the scope claw-back read, 2026-12-08.
 
+
 ### `[ ]` **Decide whether fixes may be approved in advance (the advance word), moved from `review-orchestration-right-sizing`**
 - _Shapes:_ `The grant`
 - _Created:_ `2026-12-09`
@@ -171,6 +151,7 @@
 - _Captured during:_ `review-orchestration-right-sizing` `create-spec`, after its first spec review (the Owner,
   2026-12-09, 7:10 am CT, "ok, agreed - A, with the PM's refinements"; the route, 7:42 am CT).
 
+
 ### `[ ]` **Let a grant release the merge for a named class of Errands, under hard conditions**
 
 - _Shapes:_ `` `§ Kinds of stop ("No level releases the merge gate"), the Errand ladder, and DEV-RULES.ARC's exact-head ``
@@ -192,12 +173,21 @@
   the first public release.
 - _Captured during:_ the review of the release plan's scope, 2026-12-21.
 
-### `[ ]` **Decide whether a grant covers findings left unfixed**
 
+### `[ ]` **Decide whether a grant covers findings left unfixed**
 - _Shapes:_ `§ The grant and § Errands`
 - _Created:_ `2026-12-22`
 - _Id:_ `dab8a580`
 
-- _Observation:_ in a two-day sample of 19 Errand review rounds, 12 left a finding unfixed: 18 findings rejected and 1 deferred. In 5 of the 12 the session had first lowered the reviewer's major to minor, and 4 held a finding that repeated one already declined. `review-orchestration-right-sizing` keeps rejecting, deferring and regrading a finding as the person's own word at every level, so a grant that approves only fixes would have released 7 of the 19.
-- _Approach:_ either let those decisions ride to the merge ask as proposals the person decides there, or say plainly that most review rounds still stop. Measure the gain from the two approvals a clean Errand asks for once `review-orchestration-right-sizing` lands, not from today's count. This entry's build-order half is folded into the draft's § Staging.
+- _Observation:_ in a two-day sample of 19 Errand review rounds, 12 left a finding unfixed: 18 findings rejected and 1
+  deferred. In 5 of the 12 the session had first lowered the reviewer's major to minor, and 4 held a finding that
+  repeated one already declined. `review-orchestration-right-sizing` keeps rejecting, deferring and regrading a
+  finding as the person's own word at every level, so a grant that approves only fixes would have released 7 of the
+  19.
+
+- _Approach:_ either let those decisions ride to the merge ask as proposals the person decides there, or say plainly
+  that most review rounds still stop. Measure the gain from the two approvals a clean Errand asks for once
+  `review-orchestration-right-sizing` lands, not from today's count. This entry's build-order half is folded into the
+  draft's § Staging.
+
 - _Captured during:_ preparing this unit's planning brief.
