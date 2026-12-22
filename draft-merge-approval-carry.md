@@ -1,6 +1,7 @@
 # Draft: Merge Approval Carry
 
 - **Origin:** split from `host-policy-evidence` on 2026-12-22, with its inbound entry `0fdbe3aa`.
+- **Cohort:** `approval-flow-refinement`
 - **Purpose:** Keep a person's merge approval when the only thing that changed is that the base was merged in cleanly.
 
 ## Planning Continuity
@@ -8,8 +9,9 @@
 - **Readiness:** rough. The policy is settled. Whether it earns its cost, and how it fits a rewritten branch, are open.
 - **Resolved:** the policy and the two rules in § Direction.
 - **Open:** the three questions in § Open Questions.
-- **Next:** read right-sizing's counts of repeated approvals, then settle the first two questions together with
-  `history-policy`.
+- **Next:** wait. This moves up when right-sizing's count of repeated approvals reaches three or its first five landings
+  show a real cost, or when `history-policy` starts its design. The first two questions are then settled together, in
+  one rule.
 - **Evidence:** § Evidence, and the review history in `notes-host-policy-evidence.md`.
 
 ## Problem / Motivation
