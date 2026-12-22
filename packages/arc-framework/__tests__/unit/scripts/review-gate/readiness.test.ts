@@ -1313,7 +1313,7 @@ describe("delivery-member evaluation without work-unit lifecycle readiness", () 
     );
 
     expect(result.state).toBe("ready");
-    expect(reads.filter((path) => path !== ROOT)).toEqual([]);
+    expect(reads.map(fixturePath).filter((path) => path !== ROOT)).toEqual([]);
   });
 
   it.each([

@@ -8,6 +8,7 @@ import { createLifecycleHarness } from "../helpers/store/lifecycle-harness.js";
 import { reconcileWorkUnitWorktree, nodeReconcileWorkUnitWorktreeFs } from "../../src/lib/work-unit/mutators/reconcile-work-unit-worktree.js";
 import { createLinkedWorktree } from "../../src/lib/git/linked-worktree.js";
 import { clearMissingWorktreeRegistrations, PROJECTION_LOCK_REASON } from "../../src/lib/git/worktree-removal.js";
+import { toForwardSlash } from "../../src/lib/fs.js";
 
 let root: string | undefined;
 afterEach(async () => { if (root !== undefined) await cleanupTempDir(root); root = undefined; });
@@ -46,7 +47,9 @@ describe("stale lifecycle spawn registrations", () => {
         const cleared = await clearMissingWorktreeRegistrations({ ...request, exec: h.exec, primaryWorktreePath: h.root, folderExists: h.exists });
         if (cleared.kind === "refused") throw Error(cleared.reason);
       } }, { detached: true, locationTemplate: h.path, repo: "repo", placementName: "demo", base: "main" });
-    expect(result).toMatchObject({ kind: "error", reason: "stale-registration-refused", error: expect.objectContaining({ message: expect.stringContaining(`git worktree unlock '${h.path}'`) }) });
+    expect(result).toMatchObject({ kind: "error", reason: "stale-registration-refused" });
+    expect(result.kind === "error" ? toForwardSlash(result.error.message) : undefined)
+      .toContain(`git worktree unlock '${toForwardSlash(h.path)}'`);
     expect(await h.exists(h.path)).toBe(false);
     expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).toContain("locked operator");
     await mkdir(h.path); // prove a folder restored before a later repair is preserved
@@ -79,10 +82,13 @@ describe("stale branch registrations", () => {
       { mutation: "spawn", inPlace: true, branch: "feat/demo", wuName: "demo", spawningIdentity: "starter",
         holder: { kind: "creation", slug: "demo" } });
     if (lock === "operator") {
-      await expect(attempt).rejects.toThrow(`git worktree unlock '${h.path}'`);
+      await expect(attempt).rejects.toSatisfy((error: unknown) =>
+        error instanceof Error && toForwardSlash(error.message).includes(`git worktree unlock '${toForwardSlash(h.path)}'`));
       expect((await h.exec("git", ["symbolic-ref", "--short", "HEAD"])).stdout).toBe("main");
     } else {
-      expect(await attempt).toMatchObject({ mutation: "spawn", branch: "feat/demo", worktreePath: h.root });
+      const result = await attempt;
+      expect(result).toMatchObject({ mutation: "spawn", branch: "feat/demo" });
+      expect(result.mutation === "spawn" ? resolve(result.worktreePath) : undefined).toBe(resolve(h.root));
       expect((await h.exec("git", ["symbolic-ref", "--short", "HEAD"])).stdout).toBe("feat/demo");
     }
   }, SPAWN_TIMEOUT_MS);

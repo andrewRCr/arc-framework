@@ -5,6 +5,7 @@
  * uses husky, lefthook, or pre-commit for git hook management.
  */
 
+import { join, resolve } from "node:path";
 import { describe, it, expect, vi } from "vitest";
 import { fixturePath } from "../helpers/fixture-path.js";
 import { detectHookManager, hasEffectiveHook } from "../../src/lib/hook-manager.js";
@@ -39,7 +40,7 @@ function mockEffectiveHookIO(contents: Record<string, string>): EffectiveHookIO 
 }
 
 describe("detectHookManager", () => {
-  const cwd = "/fake/repo";
+  const cwd = resolve("/fake/repo");
 
   it("detects husky when .husky/ directory exists", async () => {
     const access = mockAccess(new Set(["/fake/repo/.husky"]));
@@ -47,7 +48,7 @@ describe("detectHookManager", () => {
 
     expect(result).toEqual<HookManagerResult>({
       manager: "husky",
-      configPath: "/fake/repo/.husky",
+      configPath: join(cwd, ".husky"),
     });
   });
 
@@ -57,7 +58,7 @@ describe("detectHookManager", () => {
 
     expect(result).toEqual<HookManagerResult>({
       manager: "lefthook",
-      configPath: "/fake/repo/lefthook.yml",
+      configPath: join(cwd, "lefthook.yml"),
     });
   });
 
@@ -67,7 +68,7 @@ describe("detectHookManager", () => {
 
     expect(result).toEqual<HookManagerResult>({
       manager: "lefthook",
-      configPath: "/fake/repo/lefthook.yaml",
+      configPath: join(cwd, "lefthook.yaml"),
     });
   });
 
@@ -77,7 +78,7 @@ describe("detectHookManager", () => {
 
     expect(result).toEqual<HookManagerResult>({
       manager: "pre-commit",
-      configPath: "/fake/repo/.pre-commit-config.yaml",
+      configPath: join(cwd, ".pre-commit-config.yaml"),
     });
   });
 
@@ -97,7 +98,7 @@ describe("detectHookManager", () => {
 
     expect(result).toEqual<HookManagerResult>({
       manager: "husky",
-      configPath: "/fake/repo/.husky",
+      configPath: join(cwd, ".husky"),
     });
   });
 
@@ -110,7 +111,7 @@ describe("detectHookManager", () => {
 
     expect(result).toEqual<HookManagerResult>({
       manager: "husky",
-      configPath: "/fake/repo/.husky",
+      configPath: join(cwd, ".husky"),
     });
   });
 
@@ -123,7 +124,7 @@ describe("detectHookManager", () => {
 
     expect(result).toEqual<HookManagerResult>({
       manager: "lefthook",
-      configPath: "/fake/repo/lefthook.yml",
+      configPath: join(cwd, "lefthook.yml"),
     });
   });
 
@@ -136,7 +137,7 @@ describe("detectHookManager", () => {
 
     expect(result).toEqual<HookManagerResult>({
       manager: "lefthook",
-      configPath: "/fake/repo/lefthook.yml",
+      configPath: join(cwd, "lefthook.yml"),
     });
   });
 

@@ -2,7 +2,7 @@
 
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
@@ -12,6 +12,7 @@ import { useInRepoStoreForEach, withInRepoStore } from "../helpers/in-repo-store
 import { NO_INPUT_MATRIX, type NoInputMatrixCase } from "../fixtures/command-input/no-input-matrix.js";
 import { cleanupTempDir, createTempRepo, git, runArc, runArcNoTty, runArcWithStdin } from "./helpers.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { resolvedWorktreePaths } from "../helpers/resolved-worktree-paths.js";
 
 const STUB_CLASS_CASE_TIMEOUT_MS = 30_000;
 const STORE_READ_TOKEN_REF = "refs/arc/tmp/version";
@@ -45,7 +46,7 @@ async function stateRefs(cwd: string, ignoredRef?: string): Promise<string> {
 
 describe("command-input no-input matrix", () => {
   const repositories: string[] = [];
-  const spawnedWorktrees: Array<{ repository: string; path: string }> = [];
+  const spawnedWorktrees: string[] = [];
 
   const initializedShape = { kind: "plain", key: "no-input-matrix-initialized" } as const;
   const inRepoShape = { kind: "plain", key: "no-input-matrix-initialized-in-repo" } as const;
@@ -60,10 +61,7 @@ describe("command-input no-input matrix", () => {
   });
 
   afterEach(async () => {
-    await Promise.all(spawnedWorktrees.splice(0).map(async ({ repository, path }) => {
-      await git(repository, ["worktree", "remove", "--force", path]).catch(() => cleanupTempDir(path));
-    }));
-    await removeGitBackedDirs(repositories.splice(0));
+    await removeGitBackedDirs([...spawnedWorktrees.splice(0), ...repositories.splice(0)]);
   });
 
   it("detects other ref writes when a refusal snapshot allows the store read token", async () => {
@@ -190,10 +188,7 @@ describe("command-input no-input matrix", () => {
       const ignoredRef = entry.setup === "store-pointer" ? STORE_READ_TOKEN_REF : undefined;
       const refsBefore = entry.preservesWorktree === true ? await stateRefs(cwd, ignoredRef) : undefined;
       const result = await run(cwd);
-      const listed = await git(cwd, ["worktree", "list", "--porcelain"]);
-      const spawned = listed.split("\n").filter((line) => line.startsWith("worktree "))
-        .map((line) => line.slice("worktree ".length)).filter((path) => path !== cwd);
-      for (const path of spawned) spawnedWorktrees.push({ repository: cwd, path });
+      const spawned = await trackSpawnedWorktrees(cwd);
       expect(result.exitCode, JSON.stringify(result)).toBe(entry.expected.exitCode);
       if (entry.expected.outputIncludes !== undefined) {
         expect(`${result.stdout}\n${result.stderr}`).toContain(entry.expected.outputIncludes);
@@ -280,14 +275,13 @@ describe("command-input no-input matrix", () => {
     return cwd;
   }
 
-  /** Register every worktree a command spawned beside `cwd` for removal after the test. */
-  async function trackSpawnedWorktrees(cwd: string): Promise<void> {
-    const listed = await git(cwd, ["worktree", "list", "--porcelain"]);
-    for (const line of listed.split("\n")) {
-      if (!line.startsWith("worktree ")) continue;
-      const path = line.slice("worktree ".length);
-      if (path !== cwd) spawnedWorktrees.push({ repository: cwd, path });
-    }
+  /** record and return every worktree a command spawned beside `cwd` */
+  async function trackSpawnedWorktrees(cwd: string): Promise<string[]> {
+    const primary = resolve(cwd);
+    const listed = await git(cwd, ["worktree", "list", "--porcelain", "-z"]);
+    const spawned = resolvedWorktreePaths(listed).filter((path) => path !== primary);
+    spawnedWorktrees.push(...spawned);
+    return spawned;
   }
 
   /** Expect each label exactly once, and no animated spinner frame. */

@@ -1,5 +1,6 @@
 /** Private task-local failed-check log storage behavior. */
 
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { fixturePath } from "../../../../../helpers/fixture-path.js";
 
@@ -41,7 +42,7 @@ describe("local failed check log store", () => {
       jobId: "92",
       headSha: HEAD,
       url: "https://github.com/owner/repo/actions/runs/91/job/92",
-      path: "/safe/tmp/arc-failed-check-logs-abc123/job-92.log",
+      path: join("/safe/tmp", "arc-failed-check-logs-abc123", "job-92.log"),
     }]);
   });
 

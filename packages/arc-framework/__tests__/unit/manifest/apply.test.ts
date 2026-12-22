@@ -142,7 +142,7 @@ describe("applyChangePlan", () => {
 
       expect(result.added).toEqual(["reference/README.md"]);
       expect(io.writeFile).toHaveBeenCalledWith(
-        "/project/.arc/reference/README.md", "# Hello World",
+        join("/project/.arc", "reference/README.md"), "# Hello World",
       );
       expect(result.newManifestFiles["reference/README.md"]).toBeDefined();
       expect(result.newManifestFiles["reference/README.md"]!.classification).toBe("Framework");
@@ -268,7 +268,7 @@ describe("applyChangePlan", () => {
       expect(result.updated).toBe(1);
       expect(result.conflicts).toHaveLength(0);
       expect(io.writeFile).toHaveBeenCalledWith(
-        "/project/.arc/reference/README.md", "new framework content",
+        join("/project/.arc", "reference/README.md"), "new framework content",
       );
       expect(result.newPristineStore["reference/README.md"]).toBe(
         "new framework content",
@@ -346,7 +346,7 @@ describe("applyChangePlan", () => {
 
       expect(result.updated).toBe(1);
       expect(io.writeFile).toHaveBeenCalledWith(
-        "/project/.arc/reference/README.md", "new content",
+        join("/project/.arc", "reference/README.md"), "new content",
       );
     });
 
@@ -384,7 +384,7 @@ describe("applyChangePlan", () => {
       expect(result.updated).toBe(1);
       expect(result.pristineRebuilt).toHaveLength(0);
       expect(io.writeFile).toHaveBeenCalledWith(
-        "/project/.arc/reference/README.md", "new framework content",
+        join("/project/.arc", "reference/README.md"), "new framework content",
       );
     });
 
@@ -602,7 +602,7 @@ describe("applyChangePlan", () => {
 
       expect(result.updated).toBe(1);
       expect(io.writeFile).toHaveBeenCalledWith(
-        "/project/.arc/system/arc-config.yml", "new content",
+        join("/project/.arc", "system/arc-config.yml"), "new content",
       );
     });
   });

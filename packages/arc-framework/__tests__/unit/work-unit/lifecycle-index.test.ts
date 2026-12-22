@@ -196,7 +196,7 @@ describe("buildLifecycleIndex — one source per slug", () => {
     const index = await buildLifecycleIndex({ cwd, fs });
 
     expect([...index.keys()]).toEqual(["good"]);
-    expect(reads).toEqual([A("active/meta-good.md")]);
+    expect(reads.map(fixturePath)).toEqual([A("active/meta-good.md")]);
   });
 });
 
