@@ -451,28 +451,6 @@
 - _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
   the held pool (Owner, 2026-12-02).
 
-### `[ ]` **Give `candidate-lineage-settlement.e2e.test.ts` headroom under its 60 s per-case limit on hosted Linux**
-
-- _Observation:_ two cases timed out in CI run 45852145391 (attempt 1) on a runner about 40% slow by two control
-  files. Across the flip branch's twelve runs before it, the file took 125 to 250 s for six cases, and 275 s in that
-  attempt. The flip changed neither the file nor, as far as shown, its speed.
-
-- _Interim:_ until this lands, rerun the failed job once when a run's only failures are 60 s timeouts in this file, in
-  cases the change did not touch; stop for the Owner if the same case fails twice (Owner, 10:33 am CT 2026-11-26).
-
-- _Captured during:_ `cutover-flip`'s Task 6.7 CI (Owner, 10:33 am CT 2026-11-26); placed by `project-manager.ARC`.
-
-- _Also (folded from `d3b95c83` at the 2026-12-02 drain):_ "executes the persisted plan idempotently against the durable
-  review records" timed out at its 30 s default on E2E shard 4 of CI run 46055408125 (2026-11-27, over the flip's
-  post-deletion tree); the file took 277 s there against 170, 247 and 210 s in three passing runs. Until this lands, the
-  next such run is its one rerun; the same case failing again returns to the Owner (Owner, 2026-11-27 1:47 pm CT).
-
-- _Hold:_ `true`
-- _Created:_ `2026-12-02`
-- _Id:_ `89628c1a`
-- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
-  the held pool (Owner, 2026-12-02).
-
 ### `[ ]` **Admit a renamed unit's checkpoint at merge after a store-only rename**
 
 - _Observation:_ the checkpoint is found by UID and its ownership passes, then `mergeIntegration` returns
