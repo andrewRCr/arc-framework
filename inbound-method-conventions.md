@@ -3,13 +3,12 @@
 ## Inbound
 
 ### `[ ]` **Retire the `related:` frontmatter field**
-- _Shapes:_ `§ Candidate Direction — "Choose one authoritative relatedness declaration and derive or remove duplicate`
+
+- _Shapes:_ `§ Candidate Direction — "Choose one authoritative relatedness declaration and derive or remove duplicate projections."`
 - _Created:_ `2026-10-15`
 - _Id:_ `03f3c4c1`
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: method-conventions`), housekeep drain (2026-10-15).
-
-  projections."
 
 - _Drain note:_ extension frontmatter no longer has a schema since `retire-extension-points`; 20 method files still
   carry `related:` (2026-10-15).
