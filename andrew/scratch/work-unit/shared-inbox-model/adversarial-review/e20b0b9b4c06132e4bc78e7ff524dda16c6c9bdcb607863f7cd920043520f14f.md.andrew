@@ -1,0 +1,181 @@
+findings:
+  - id: Q1
+    title: The 30-day receipt bound depends on a drain that receipt writers need not run
+    severity: critical
+    locus: draft-shared-inbox-model.md, lines 388–408
+    evidence: >-
+      `packages/arc-framework/src/lib/inbox/receipts.ts` writes receipts through `prepareEntryMove`, including for
+      direct project capture, Errand adoption and return. `commands/agenda/routes.ts` requires pending personal
+      captures to offer housekeeping. `lib/store/ref/read.ts` reads receipt blobs before filtering, and projection
+      inventory and divergent sync also process them.
+    rationale: >-
+      A drain keeps the fresh receipts it just added. With no later drain, those receipts outlive the 30-day horizon
+      even after every entry finishes. Direct project captures and Errand starts can also keep adding receipts with
+      an empty personal inbox and a fixed number of live entries. The design needs a bound that holds between drains.
+    fails: Closure of F2, behavioral grounding and Cost at scale.
+
+  - id: Q2
+    title: Expiry unmarks a survivor already visible in a fully synced inbox
+    severity: major
+    locus: draft-shared-inbox-model.md, lines 404–408 and 420–425
+    evidence: >-
+      `lib/inbox/survivors.ts` requires a receipt naming the destination. `review-probes/fold.mjs` passes the same
+      source row and accepting destination to `markSurvivors` with and without the receipt. Expiry alone removes
+      the survivor label.
+    rationale: >-
+      A source edit can survive a route to a design unit, sync immediately and remain unresolved on day 30. Deleting
+      the receipt then turns it into an ordinary triage candidate and removes the evidence needed to carry it home.
+      The stated loss covers a late-syncing clone and omits this case. Older builds use the same receipt to mark it.
+    fails: Closure of F2's stated loss, propagation and new failure.
+
+  - id: Q3
+    title: A review edit can resurrect the same entry after more than one decline
+    severity: major
+    locus: draft-shared-inbox-model.md, lines 238–244
+    evidence: >-
+      `lib/store/concurrency/entry-merge.ts` preserves an edit against deletion by comparing the three entry
+      versions. `review-probes/fold.mjs` runs two successive decline-versus-date-edit merges on the same ID.
+      The edited entry survives both merges without a conflict.
+    rationale: >-
+      After both clones sync the first return, the same operations can happen again. The stated housekeeping search
+      for recent declines of the operator's captures can also miss a return first seen after day 30 or reviewed
+      by a different person. Define which returns get a reason and state the recurrence the merge permits.
+    fails: Closure of F7 and behavioral grounding of the stated limit.
+
+  - id: Q4
+    title: The retained queue conflict cannot establish both submitted orders
+    severity: major
+    locus: draft-shared-inbox-model.md, lines 337–339
+    evidence: >-
+      `lib/store/concurrency/entry-merge.ts` preserves the conflicting member's text and section for each side.
+      `review-probes/fold.mjs` produces identical merged members and conflict data from two different pairs of
+      orders. `lib/inbox/queue.ts` submits every stored conflict as resolved, and `drain-inbox.md` § 5 supplies a
+      fresh listing version during a routine append.
+    rationale: >-
+      Settle whether listing shows the two alternatives for each clashing member or recovers both whole orders.
+      A fresh listing version also serves ordinary appends today, so deliberate conflict resolution needs a
+      defined path through set and repair.
+    fails: Closure of F6, behavioral grounding and propagation of the seen-conflict rule.
+
+  - id: Q5
+    title: A wait loses a dependency moved between two design-unit lists before day 30
+    severity: major
+    locus: draft-shared-inbox-model.md, lines 110–115 and 410–417
+    evidence: >-
+      `lib/inbox/mover.ts` delegates receipt writes to `routingReceiptMutations` in `lib/inbox/receipts.ts`, which
+      emits them only for an inbox ref. `review-probes/fold.mjs` confirms that an inbound-to-inbound move emits none.
+      `drain-inbox.md` § 4 permits that move during re-triage.
+    rationale: >-
+      A wait follows a receipt from the project inbox to unit A. Re-triage moves the dependency to unit B that
+      day. The lookup has no second hop and can show the wait as over while the entry remains open. Specify which
+      moves produce followable evidence and how the view handles a broken chain.
+    fails: Closure of F8 and propagation of the move-record correction.
+
+  - id: Q6
+    title: Duplicate destinations can escape age review and the follow-on's stated scope
+    severity: major
+    locus: draft-shared-inbox-model.md, lines 352–354, and draft-errand-queue-lists.md, lines 48–58 and 74–75
+    evidence: >-
+      `lib/store/ref/sync-records.ts` reconciles each ref independently. `lib/inbox/survivors.ts` starts from rows
+      still in the source. The shared draft excludes unstarted units' inbound entries from age review at
+      lines 257–259. The follow-on adds two-list detection in Direction, while Scope names only double starts.
+    rationale: >-
+      Two unsynced routes to different unstarted units leave no project row for age review. The interim recovery
+      misses both homes, and an implementation following the receiving unit's scope could ship only the
+      double-start check.
+    fails: Closure of F17, propagation and the stated-limit and handoff rules.
+
+  - id: Q7
+    title: The partial-start protocol leaves changed entries and detected crossings unsettled
+    severity: major
+    locus: draft-shared-inbox-model.md, lines 334–357 and 468–470
+    evidence: >-
+      `lib/errand/open.ts` records the version from the first read. `lib/inbox/partial-origin.ts` and
+      `lib/inbox/removal.ts` settle only that original list and version. Close retains an edited row and reports
+      an absent row after a move. The draft's second read backs out on absence, and its mover reports a marker
+      it crosses.
+    rationale: >-
+      An edit between the two reads leaves the ID present and can admit a stale start despite the general
+      changed-entry refusal. A move that lands after the second read can detect the marker and still leave the
+      running Errand's entry in its destination. If that destination is an unstarted unit, the next age review
+      cannot catch it. Specify the observed crossing's settlement and align the success signal with it.
+    fails: Closure of F4 and F17, propagation and the stated route to recovery.
+
+  - id: Q8
+    title: Automatic routing can publish after the target leaves its open scope window
+    severity: major
+    locus: draft-shared-inbox-model.md, lines 271–279 and 324–329
+    evidence: >-
+      `route-discovered-work.md` lines 88–106 distinguishes open and gated admission. `lib/status/slug-position.ts`
+      derives the window from checkout and lifecycle evidence. `lib/inbox/route.ts` resolves the target anew,
+      `lib/inbox/admission.ts` admits Active targets, and `bindPrimaryAuthority` in `lib/inbox/mover.ts` binds
+      the primary read by the route.
+    rationale: >-
+      Triage can classify a route as automatic while a unit is planning, then publish after the unit activates.
+      The new route can observe the current records and still apply a decision made under the previous window.
+      Bind automatic permission to the window evidence or require reconsideration when it changes.
+    fails: Closure of F12 and new failure at the automatic admission boundary.
+
+  - id: Q9
+    title: A queued entry can turn into Decide and remain eligible to start
+    severity: major
+    locus: draft-shared-inbox-model.md, lines 116–119 and 135–154, and draft-errand-queue-lists.md, lines 35–39
+    evidence: >-
+      `lib/inbox/offer.ts` returns ready for a present, unheld and non-surviving row without checking its kind.
+      `lib/inbox/errand-adoption.ts` accepts that row on direct start. The follow-on names holders and waits
+      in its next-offer rule and omits Decide.
+    rationale: >-
+      Editing a queued row to Decide leaves a valid queue reference. The proposed view moves it under decisions,
+      while the current queue and direct start can still take it. Specify the effect of Decide at both execution
+      entry points.
+    fails: Closure of F13 and propagation across queued and direct starts.
+
+  - id: Q10
+    title: The new dates and capture identity lack a personal-inbox return contract
+    severity: major
+    locus: draft-shared-inbox-model.md, lines 174–196 and 420–429
+    evidence: >-
+      `lib/inbox/errand-return.ts` uses the personal inbox for personal origins and as its fallback.
+      `lib/inbox/entry-text.ts` strips managed fields the destination's `ENTRY_CONFIGS` does not admit.
+      The draft names the project, inbound and description grammars for the new dates and identity.
+    rationale: >-
+      Starting directly from personal sets Captured by on first departure. An abandon can return that entry to
+      personal. Updating only the named grammars then strips the identity and both review dates once they become
+      managed fields. Include the personal return in the shape inventory or specify equivalent preservation.
+    fails: Propagation and completeness of F3 and F9.
+
+  - id: Q11
+    title: Correction — housekeeping also has a planning backstop and a direct entry point
+    severity: minor
+    locus: draft-shared-inbox-model.md, lines 549–551, and nudge-offer-evaluation inbound entry `3427626d`
+    evidence: >-
+      `init-design-unit.md` lines 87–96 separately recommends housekeeping during unit creation.
+      `commands/agenda/signal-checkout.ts` supports an explicit housekeeping signal. The receiver's draft
+      names both the Orient and handoff offers.
+    rationale: >-
+      Distinguish the offers under evaluation from the ways a person can start housekeeping. The receiving unit
+      already holds the decision to preserve an effective prompt for age review.
+    fails: Behavioral grounding correction.
+
+  - id: Q12
+    title: Independent clones on one machine bypass each other's observations
+    severity: major
+    locus: draft-shared-inbox-model.md, lines 350–360, 458–462 and 469–470, and draft-errand-queue-lists.md, lines 48–59
+    evidence: >-
+      ADR-047 lines 21–24 identifies the clone's refs and Git common directory as shared state.
+      `lib/store/record-observations.ts` checks the bound store's reads. `lib/errand/open.ts` installs the
+      partial marker through checkout provisioning.
+    rationale: >-
+      Two independent clones on one machine can both run the new build and act on the same project entry before
+      either publishes. The success signal and ADR scope include that arrangement. Define the guarantee in terms
+      of the shared store and the visibility of partial markers.
+    fails: Closure of F17 and F23 and behavioral grounding of the stated race boundary.
+
+withstood:
+  - The revised race table permits a start after an identical return. `refRecordVersion` derives the inbox version from its blob and format, so the rule no longer requires observations to distinguish identical restored bytes.
+  - The destructive carry now binds the compared destination copy, and inbound removal binds the primary whose placement and owner govern permission. `checkRecordObservations` supports checking both versions and conflict sets.
+  - The cutover inbound addition explicitly carries deletion of the legacy title binding after the old partial Errands are gone. `removePartialOrigin` confirms that removing the in-repo backend alone would leave this reader.
+
+verdict: Andrew, the folds resolve several prior findings and leave material failures. Scope `fold`, runner `independent`, no session files loaded. The clone has no ARC store refs to remeasure the figures or timings or verify the recorded Errand start. The February ordering was also unverified.
+
+Findings: 1 critical, 10 major, 1 minor
