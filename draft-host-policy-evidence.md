@@ -11,8 +11,8 @@
   merge approval carries through clean base merges by default, on hosts that require a current base too, for at most
   three rounds. One host read serves each observation. An unexplained `BLOCKED` stops before the ask. The reconcile gate
   on base history goes, ahead of this unit, as its own Errand.
-- **Open:** the way out for a pull request whose checks will never run, which waits on right-sizing's answer; and the
-  order in which three units edit the Review-Increment Invariant, which `autonomy-levels` has to agree.
+- **Open:** a pull request whose checks will never run. It is proposed as right-sizing's (its amendment row A9), pending
+  approval there; if it is declined, the case is this unit's to settle.
 - **Next:** the inbound dispositions and the readiness check.
 - **Evidence:** `notes-host-policy-evidence.md` holds the probes and the source readings behind this draft.
 
@@ -41,7 +41,7 @@ Read at `main` `a072d7b51f` and at right-sizing's branch `34976d2f24`.
 | The merge method ignores branch rules                              | open: `createGhMergeMethodPolicyPort` reads three repository flags                                       | unchanged                                                                 | all of it                                             |
 | A change to an unused method voids the approval                    | open: `resolveMergeMethod` fingerprints every allowed method                                             | unchanged                                                                 | all of it                                             |
 | Unreported required checks read as none required                   | fixed (`4c62517d83`): `mergeConfiguredChecks` adds each configured context as pending                    | adds the pull request's own Actions runs                                  | the rules that hold a merge on another kind of result |
-| No required check and no run of its own                            | proceeds as `not-required`                                                                               | never clears: refused at the checkpoint, `awaiting-checks` at both merges | a way out, unless right-sizing adds one               |
+| No required check and no run of its own                            | proceeds as `not-required`                                                                               | never clears: refused at the checkpoint, `awaiting-checks` at both merges | nothing, if right-sizing takes it as proposed         |
 | Same-named checks from two providers                               | open: `rulesetRequiredContexts` drops `integration_id`                                                   | unchanged                                                                 | matching the required provider                        |
 | Attempts of one check                                              | a replaced failing run reads pending (`supersededRunIds`)                                                | binds each Actions check to its workflow's latest run and attempt         | providers other than Actions                          |
 | Reconcile ignores the native merge state                           | open, though `createGhChangeRequestMergeObservationPort` now reads strict currency and stale test merges | unchanged                                                                 | the native state as backstop                          |
@@ -159,10 +159,12 @@ one was in an integration test, which only hosted CI runs.
 head that does not yet exist". The amendment is a forward change for approval, in both copies, along with
 `strategy-integration.md`, `run-errand.md` and `integrate-design-unit.md`, which each send a new head back for approval.
 
-Two other units edit that section. Right-sizing changes how a hand-resolved merge is read, and lands first.
-`autonomy-levels` plans to replace the section with a successor. Proposed: this unit amends the text as right-sizing
-leaves it, and the successor carries both changes over; if the successor lands first, this unit amends that text
-instead.
+Two other units edit that section, in an agreed order: right-sizing, which changes how a hand-resolved merge is read;
+then this unit; then `autonomy-levels`, which replaces the section with a successor and carries both changes over. None
+waits for another: whichever lands later carries the earlier change over.
+
+The amendment states one rule, so that a later change of scope needs no exception: merge authority is the approval a
+person gave, on the head or scope it named. ARC extends such an approval and never makes one.
 
 - **It is the default.** The ask states the scope, and the approver can limit it to this head.
 - **It applies where the host requires a current base too.** This replaces that stop in the inbound entry `0fdbe3aa`.
