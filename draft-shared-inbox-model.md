@@ -349,9 +349,10 @@ a record it also writes, as `arc rename` does. The inbox verbs never use it, so 
   record when an entry is removed from its list, since starting the unit changes who may remove.
 - **Moving, removing or starting one entry tries again** when the list changed but the entry did not, up to three
   attempts, as `mutatePersonalRecord` does. It refuses, saying where the entry went, once the entry has changed, moved
-  or been started since the caller saw it. A start from the queue's offer counts from the version it was offered, and
-  if the queue has changed it reads the offer again and goes ahead only if that is still the same entry. The third row
-  above is why it retries: about 24 captures arrive a day, and none should stop a drain.
+  or been started since the caller saw it. The third row above is why it retries: about 24 captures arrive a day, and
+  none should stop a drain.
+- **A start from the queue's offer** counts from the version it was offered. If the queue has changed, it reads the
+  offer again and goes ahead only if that is still the same entry.
 - **Triage and review write through commands, never by saving the file.** They set labels, waits and dates, and split an
   entry, under the same check. A saved file is merged, and the merge lets an edit beat a removal (`prepareContent`,
   `chooseEntries`), so a date saved just after a start would bring the entry back. A person's own edits to the file keep
