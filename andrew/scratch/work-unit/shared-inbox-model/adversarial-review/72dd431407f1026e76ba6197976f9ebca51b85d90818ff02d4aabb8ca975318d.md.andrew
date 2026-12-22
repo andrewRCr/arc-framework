@@ -1,0 +1,109 @@
+findings:
+  - id: R1
+    title: A fold can leave a second home after a partial Errand has already closed
+    severity: critical
+    locus: `draft-shared-inbox-model.md:358–360` and success criterion 4
+    evidence: >-
+      `drain-inbox.md:138–150` publishes the fold or mint before removing its source. The folded design makes a partial start mark that source and makes close delete it. `lib/inbox/errand-adoption.ts:42–47` skips the move that would write a routing receipt for a partial start. `lib/inbox/removal.ts:32` reports an absent row, which `route-discovered-work.md:214–217` treats as settled.
+    rationale: >-
+      Another session can start and close the Errand between publication and source removal. The later removal has no row, mark or receipt from which to name the Errand. The approved ask handles a detectable competing start. A completed crossing can silently leave both the published design and the executed work, violating the unconditional same-clone success criterion.
+    fails: Closure of F1 and propagation to the same-clone success criterion.
+
+  - id: R2
+    title: A retained edit can keep a finished partial Errand's mark indefinitely
+    severity: major
+    locus: `draft-shared-inbox-model.md:230`, `:354–357` and `:377–394`
+    evidence: >-
+      `removePartialOrigin` passes the recorded version to `removeInboxEntry`, which returns `retained` when the row changed. `settleStorePartialCapture` treats that as idempotent and `settlePartialErrandAtRuntime` proceeds to clear checkout occupancy. `review-probes/fold-entry-probe.mjs` ran `chooseEntries` with a close deletion and a human edit based on a row that already contained the mark. The marked edit survived without a conflict.
+    rationale: >-
+      Offers, triage and review all skip the surviving row. A close can leave a mark after its checkout has gone, and sync can restore a mark after a successful close. The draft needs a settlement rule that preserves the edited text, retires the exact claim and accounts for a mark revived by sync.
+    fails: New failure and propagation of the partial-claim lifecycle through close, sync and review.
+
+  - id: R3
+    title: Two partial Errands can both close before sync and leave no clash
+    severity: major
+    locus: `draft-shared-inbox-model.md:388–394` and `:548`, and `draft-errand-queue-lists.md:60–63`
+    evidence: >-
+      ADR-042 item 6 allows a partial close without a commit or a stored work-item record. `lib/store/concurrency/entry-merge.ts:36–45` compares the resulting rows. `review-probes/fold-entry-probe.mjs` produced one conflict for two distinct marks and zero entries or conflicts when both sides had already removed the row.
+    rationale: >-
+      The promised warning needs competing marks or multiple homes at sync. If both Errands close before either clone observes the other's mark, duplicate execution can leave neither signal. The stated limit needs to describe that interval and what recovery is possible after both marks are gone.
+    fails: New failure, behavioral grounding and the stated-limit test.
+
+  - id: R4
+    title: Skipping a waiting queue head can still send the survivor check through the archive
+    severity: major
+    locus: `draft-shared-inbox-model.md:430–431` and `:456–461`
+    evidence: >-
+      `commands/agenda/signal-errand.ts:62–67` reaches the queue offer. After `openErrandHolding`, `lib/inbox/offer.ts:62–70` calls `markSurvivors` for a present row. `lib/inbox/survivors.ts:20–27` resolves the receipt destination. For a work-item UID, that reaches `readWorkItemByUid`, `selectLiveListingTips` and `decodeArchivedListing`. `review-probes/fold-admission-probe.mjs` reached the destination with a live-only holder check.
+    rationale: >-
+      Skipping the first, waiting row can expose a second row that survived a move. The holder fix leaves an archive scan on this newly reachable session-init and close offer path. The archive-free boundary needs to cover survivor classification and preserve its eligibility result.
+    fails: Closure of F9, propagation through the offer path and DEV-RULES.PROJECT Cost at scale.
+
+  - id: R5
+    title: One open entry can keep an unbounded history of routing receipts
+    severity: major
+    locus: `draft-shared-inbox-model.md:429` and `:444–454`
+    evidence: >-
+      Full-protection starts and returns call `prepareEntryMove` from `lib/inbox/errand-adoption.ts:66–76` and `lib/inbox/errand-return.ts:78–80`. `lib/inbox/mover.ts:35–51` and `lib/inbox/receipts.ts:82–88` write a fresh receipt per move. `readRoutingReceipts` decodes every retained receipt, and `readProjectionInventory` requests the whole project-inbox family. The synthetic series in `review-probes/fold-projection-probe.mjs` had one live inbox row and 400 relevant receipts after 200 start-and-abandon cycles.
+    rationale: >-
+      The folded rule retains every receipt in that series while the entry stays open. `arc inbox` and projection refresh can therefore grow with historical moves even when live work and recent activity stay fixed. The retention decision needs a bound that still preserves the evidence used to choose the correct home and return destination.
+    fails: New failure, propagation of F4 to the cost table and DEV-RULES.PROJECT Cost at scale.
+
+  - id: R6
+    title: A missing wait token can mean either an ended unit or an unresolved entry
+    severity: major
+    locus: `draft-shared-inbox-model.md:113–125` and `cases-for-the-specification.md`, Waits
+    evidence: >-
+      `.arc/backlog/INBOX.PROJECT.md:2381` waits on `55108b6a`. `review-probes/fold-projection-probe.mjs` verified that the token matches `SLUG_PATTERN` and that no row with that ID appears in the supplied project projection. `lib/store/kinds/work-item/former-slug.ts:28–45` permits a new generation to acquire a completed current slug, while the proposed lookup excludes finished work.
+    rationale: >-
+      With no visible match, absence makes a unit wait over and an entry wait unknown. The multi-match rule supplies no identity in this case. A later generation can also acquire the same spelling. The draft needs to decide what the token denotes and whether a wait follows a name or a generation, since the answer controls queue eligibility.
+    fails: Closure of F15 and completeness of wait eligibility.
+
+  - id: R7
+    title: An Errand abandoned after a PM mode change can repopulate the old project pool
+    severity: major
+    locus: `draft-shared-inbox-model.md:135–140` and `:551`
+    evidence: >-
+      ADR-042 Operational behavior returns a full-protection Errand's capture to its original project inbox. `lib/inbox/errand-return.ts:45–61` chooses that destination from the receipt. The shipped destination selection exercised by `review-probes/fold-admission-probe.mjs` chose `project` with external mode supplied.
+    rationale: >-
+      Start a project entry, switch modes, then abandon the Errand. The row was outside the inbox and queue at the switch, yet the return contract puts it back. Preserving that return and redirecting it to the owner's personal inbox give unfinished work different homes. The transition rule needs to settle that re-entry.
+    fails: Closure and propagation of F16 through the Errand lifecycle.
+
+  - id: R8
+    title: Upgrading a checkout can leave a running partial Errand invisible to the new checks
+    severity: major
+    locus: `draft-shared-inbox-model.md:230`, `:380–397` and `:528–529`, and `cases-for-the-specification.md`, Partial protection
+    evidence: >-
+      `lib/errand/open.ts:278–289` records the origin version in the checkout marker. `drain-inbox.md` §§ 2 and 4 currently check live checkout bindings before writes. The specification excerpt says an Errand already open at rollout has no entry mark. The draft skips marked rows and ends the rollout restriction once every live checkout has merged.
+    rationale: >-
+      A checkout can merge the new build while its open Errand still has an unmarked origin. Housekeeping can then edit or move the row in the same clone, and the old origin version no longer supports exact capture cleanup at close. The draft needs a compatibility rule for when those entries can be touched and when the pause can end.
+    fails: Closure of F18 across rollout and propagation to the same-clone success criterion.
+
+  - id: R9
+    title: A retry can claim an entry after the queue withdraws the offer
+    severity: major
+    locus: `draft-shared-inbox-model.md:346–353` and `:374–379`, and `cases-for-the-specification.md`, A start from an offer
+    evidence: >-
+      `commands/agenda/signal-errand.ts:62–67` forwards a qualified key. `lib/inbox/errand-adoption.ts:38–52` reads the queue and drops the member if present. ADR-042 preserves a reference re-ranked after start reads it. The new mark is a guarded write, but a queue withdrawal leaves the offered inbox entry version unchanged.
+    rationale: >-
+      The excerpt carries F7 forward. After a queue observation fails, a retry could claim the unchanged entry even after the person withdrew it, or require a fresh offer. The inherited rule for retaining a re-ranked reference leaves withdrawal unresolved. That choice determines whether the new claim is authorized and needs to precede the specification's version plumbing.
+    fails: Propagation of the partial-claim write and completeness of the cases left to the specification.
+
+  - id: R10
+    title: Correction — receipt reads are scoped to the project and the current identity
+    severity: minor
+    locus: `draft-shared-inbox-model.md:85–87`
+    evidence: >-
+      `lib/inbox/receipts.ts:34–53` reads the project receipt group and the current identity's personal receipt group. The revised passage describes the read as covering every routing receipt ever written.
+    rationale: >-
+      Naming the two groups makes the claim agree with the retention passage. Growth in the shared group still supports bounding the read.
+    fails: Behavioral grounding, correction only.
+
+withstood:
+  - The command-backed triage rule covers labels, waits, dates and splits while preserving the person's projected-file merge. The automatic placement rule preserves the filed wrapper and names the ADR-037 supersession.
+  - The receiving queue draft explicitly carries the requirement to suppress a return while another open Errand holds the entry. The other two previously disputed handoffs have named inbound entries `3427626d` and `74520261`.
+  - The undated-entry fallback, survivor warning and five identified milestone rewrites are explicit. The conflict selector, dependent queue refusal under ADR-035 item 7, scope-window read, list-qualified removal search and field declarations can be specified under existing decisions.
+
+verdict: Andrew, the fold leaves material findings open and introduces partial-claim settlement defects. Scope fold, runner independent, session files loaded none. The clone has no ARC store refs, so the historical counts and timings could not be remeasured.
+
+Findings: 1 critical, 8 major, 1 minor
