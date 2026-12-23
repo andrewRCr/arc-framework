@@ -393,7 +393,8 @@ its commits, review, in-scope fixes and publication to the merge ask.
   mechanics are in `review-triage`, `disposition-report` and `review-response`. With it goes the guard's rule that the
   complete proposed set is approved before any fix (`DEV-RULES.ARC` § Review finding mutation guard). The guard's rule
   that declining or dismissing a finding is never the session's to decide stands unchanged: a riding finding is
-  proposed, and the person decides it. The next bullet says how a proposal is recorded.
+  proposed, and the person decides it. The next two bullets say how a grant reads review and how a riding finding is
+  recorded.
 - **What review owes is always review's own answer.** A granted run asks the review protocol what the lane owes next, a
   complete pass, a fix read or nothing, and runs it inside the grant's two limits: the pass ceiling as it stood and two
   rounds of fix reads (below). The grant restates none of review's rules, since the lane's routing decides them and not
