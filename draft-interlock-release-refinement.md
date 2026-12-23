@@ -1,10 +1,12 @@
 # Draft: Interlock & Release Routing Refinement
 
-**Purpose:** Authoritative home for ARC's interlock-and-wrapper-routing evolution — codifying
-"approval is approval; routing follows opt-in plus interlock mode" as the underlying simplification
-and stitching together the cross-cutting concerns that touch it. Aggregates work-in-flight,
-shipped evolution, and deferred/provisional items previously scattered across the active WU's
-atomic companion and the personal atomic inbox.
+**Purpose:** Strip the release wrappers to the commit boundary an autonomy level consults: `arc release commit` and
+`arc release push` always on, with a fixed grammar, and without the opt-in, the setup marker, the routing tags, the
+interlock check, the audit entries and the pass-through of Git flags.
+
+- **Direction:** the purpose was rewritten on 2026-12-23, when the release wrappers were kept and streamlined. The
+  sections below predate it and describe routing this unit no longer refines; its planning starts from its inbound
+  entry and reworks them.
 
 - **State:** Draft — captured 2026-05-16. Pre-PRD.
 - **Created:** 2026-05-16
