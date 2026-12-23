@@ -1,0 +1,159 @@
+# Pass 1: findings, and what was done about each
+
+Every finding was checked against source, and each action was approved before it was made. The grade is the verified one.
+
+## F1 — A second write path prepares before the early check
+
+- **Grade:** minor
+- **Where:** D1.1; task 1.1
+- **Finding:** When a ref appears or goes away between a write's lookup and its lock, the store prepares the write once more, by another path, before it starts over. That can still read a long history.
+- **Not changed:** Won't fix: it takes two other sessions landing inside one write. The loss is one slow read. The result is still right, because the next attempt compares first, and task 1.1 already says the check runs at the start of every attempt.
+
+## F2 — Some race tests cannot fail without the check
+
+- **Grade:** major
+- **Where:** Success Criterion 1; Testing; tasks 1.2.a and 3.7
+- **Finding:** The first success criterion says every race test fails once the check is taken out. That is only true for races that must refuse. When an unrelated capture lands and the move should go again, the store's old merge lands it too, so the test passes either way.
+- **Changed:** Reword the criterion, the Testing bullet and tasks 1.2.a and 3.7. A race that must refuse fails without the check. A race that goes again shows instead that the command read the lists again and did not merge. This changes a success criterion, so it needs your word.
+
+## F3 — A queue conflict need not be about one entry
+
+- **Grade:** minor
+- **Where:** D1.3; tasks 3.1.b and 3.1.c
+- **Finding:** The listing gives each conflict an entry and two ranks. If one clone's queue was damaged when two clones synced, the conflict is about the whole queue. If a conflict record cannot be decoded at all, the store refuses to read the queue.
+- **Changed:** Say that a whole-queue conflict names no entry, gives both texts and is settled by its ID like the others. Say that the listing passes on the store's refusal when a record cannot be decoded, and that a start settles every conflict about its own entry.
+
+## F4 — Existing workflow tests break before the phase that rewrites them
+
+- **Grade:** minor
+- **Where:** Tasks 2.1, 2.2, 2.5, 3.1, 5.3
+- **Finding:** `routing-workflow-contract.test.ts` runs commands as well as reading text. Its commands move queued entries and keep the IDs they bring, which Phases 2 and 3 stop allowing. The task list mentions this test only in Phase 5.
+- **Changed:** Add a note at 2.1: a case that runs a command changes with that command's task, and a case that reads shipped text changes in Phase 5. Add that a queued entry comes off the queue before a late edit of it is carried.
+
+## F5 — A fold's report cannot always name the second place
+
+- **Grade:** minor
+- **Where:** D1.10 fold row; D2.8
+- **Finding:** D1.10 and D2.8 say the report names both places. D1.2 says a move between two units' lists leaves no record of where the entry went. The two disagree.
+- **Changed:** Make D1.10 and D2.8 say what D1.2 says: the report names the second place, or says that it is not known.
+
+## F6 — Two duplicate removals can delete both copies
+
+- **Grade:** major
+- **Where:** D1.1 removal row; D1.7; D2.8; tasks 2.4.b and 2.5.a
+- **Finding:** Two sessions look at the same pair. One removes B because A covers it, the other removes A because B covers it. Each removal checks only its own entry, so both go through and the work is gone from every list.
+- **Changed:** A removal as `duplicate` names the entry that stays (`--kept`), and so does one as `folded` when the text went into another entry. It refuses unless that entry is still listed, and it checks that entry's list too. Two clones can still do this before they sync, so D1.5 states that as a limit.
+
+## F7 — Git cannot name the primary checkout when its Git directory is elsewhere
+
+- **Grade:** minor
+- **Where:** Task 1.5
+- **Finding:** Task 1.5 falls back to `git worktree list` for such a repository and tests that the marker is found there. Git lists the Git directory in place of the checkout, so that test cannot pass from a linked worktree.
+- **Changed:** Change the task: when Git's own files do not lead to the primary checkout, ask Git once. A bare repository has none, so nothing is in flight. Otherwise report that the marker could not be read and go on, as D1.5 already allows.
+
+## F8 — Damaged open work can make an open wait look over
+
+- **Grade:** minor
+- **Where:** D1.9; D2.4; tasks 1.6 and 4.1
+- **Finding:** The read of open work uses each item's small metadata file. If one is damaged, its name is unknown, so a wait on that name matches nothing and would read as over.
+- **Changed:** Say that while any open item cannot be read, a name that matches nothing is unknown, not over. Say in 1.6 that the damage meant is to the metadata file; a damaged body does not matter, since this read never opens it.
+
+## F9 — Checking the project inbox reads every retired unit's record
+
+- **Grade:** minor
+- **Where:** Task 1.1; task 5.6.a
+- **Finding:** To compare the project inbox's version, the store loads the whole project registry, which gains a small file for each abandoned or split-up unit. Goal 6 allows no work that grows this way.
+- **Changed:** In 1.1, read only the registry's identity for a project record, as that function's own fallback does. Test that the number of objects read stays the same with many more retired units, and count objects in 5.6.a.
+
+## F10 — A field with an unclosed comment hides every entry after it
+
+- **Grade:** major
+- **Where:** D1.6; tasks 2.1.c, 2.2.a, 2.4.a, 2.4.c
+- **Finding:** Text that opens an HTML comment and never closes it hides the rest of the list, even inside backticks. The spec guards only `--text` against this. A wait, an opening sentence or an added entry could do it, and the command would report success.
+- **Changed:** Use the check that `--text` has for every command that writes text: read the list back, and refuse with `invalid-text` unless every entry is there as intended. That covers added entries, fields, opening sentences and splits.
+
+## F11 — A start that goes again must keep its Errand's ID
+
+- **Grade:** minor
+- **Where:** Task 3.2.a
+- **Finding:** Each plan of a new Errand draws a new ID, and the branch is named from the first one. Planning again as written would give the entry's record a different ID from the branch.
+- **Changed:** Add to 3.2.a that every attempt keeps the ID the first plan drew.
+
+## F12 — Nothing brings up the two checks due after landing
+
+- **Grade:** minor
+- **Where:** Success Criteria, last two outcomes; task 6.4.c
+- **Finding:** The two outcomes that show only in use become project entries. Reviews go by an entry's age, so housekeeping would not raise them on their day, and the second has no date at all.
+- **Changed:** Give both a date, and put both in your queue. The queue's offer passes over them until the date and then brings each one up.
+
+## F13 — A refused start loses its reason code and version
+
+- **Grade:** major
+- **Where:** D1.2; D1.4; tasks 3.2 to 3.4 and 5.5
+- **Finding:** `arc errand open` and `arc errand link` turn an inbox refusal into one general error with its text. The new codes and the version found would not reach the caller, and `run-errand.md` is to act on them.
+- **Changed:** Add to 3.2 that a refused start or link gives its code, remedy and version found in the command's result, printed and as JSON. Test each through the command itself.
+
+## F14 — The short list queues project entries under an outside tracker
+
+- **Grade:** minor
+- **Where:** D2.1; task 4.6.a
+- **Finding:** D2.1 says project entries no longer join the queue once a project uses an outside tracker. The short-list workflow always queues the picks.
+- **Changed:** Add to 4.6.a that under `external` a pick is started by name and is not queued.
+
+## F15 — The full-cycle test never goes through a unit's list
+
+- **Grade:** minor
+- **Where:** Testing, full-cycle bullet; tasks 2.4.c and 5.7
+- **Finding:** The spec asks for the full cycle with an entry of each kind of list. Task 5.7 carries one entry through the inboxes only. The split task does not test who may split.
+- **Changed:** Add to 5.7 an entry that passes through a design unit's list, loses its labels there and keeps its dates. Add to 2.4.c the test of who may split that 2.4.a has for edits.
+
+## F16 — Two final criteria repeat the spec without naming the evidence
+
+- **Grade:** minor
+- **Where:** Task list, Success Criteria
+- **Finding:** The criteria on dates and on this repository's entries use the spec's words and do not say what to compare.
+- **Not changed:** Leave to the build: tasks 5.7 and 6.4.b produce the evidence, and the store keeps the list as it was before the edit, so verification can compare the dates. Likely, with nothing lost.
+
+## F17 — A repeated move reports success without applying what it asked
+
+- **Grade:** minor
+- **Where:** D1.2; task 2.3
+- **Finding:** When an entry already reached the same list, the move counts as done. With this design a move can also carry labels, a sentence and a person's answer, and those would be dropped while the report says done.
+- **Changed:** Count it as done only when everything the move asked for is already on the entry. Otherwise leave it as `entry-gone` with its new home.
+
+## F18 — The 30-day movement count has no exact starting list
+
+- **Grade:** minor
+- **Where:** D3.4; task 5.2.a
+- **Finding:** After two clones sync, the list has two histories, and "as it stood 30 days ago" could mean either.
+- **Changed:** Fix the rule: take the newest version at least 30 days old on the list's own line of history (Git's first parents). Entries another clone had not yet sent count as arrivals.
+
+## F19 — The damaged-marker limit leaves out one loss
+
+- **Grade:** minor
+- **Where:** D1.5
+- **Finding:** D1.5 says a finished entry stays listed until its next review. If someone moved it to a design unit's list, no review by age reaches it.
+- **Changed:** Add: or, in a design unit's list, until its owner reaches it.
+
+## F20 — Triage does not say which moves count as your answer
+
+- **Grade:** major
+- **Where:** D3.1; tasks 5.3.b and 5.7
+- **Finding:** Only `--decided` dates an entry. The triage task never says which moves carry it, so an old entry you approve moving could come up for review in the same housekeeping.
+- **Changed:** Add to 5.3.b that every move and edit you answered about carries `--decided`, and one made without asking does not. Check both in 5.7.
+
+## F21 — A late edit can let one entry start twice
+
+- **Grade:** major
+- **Where:** D1.2; D1.5; tasks 2.1.b and 3.2.a
+- **Finding:** An entry goes from your inbox to the project inbox and then into an Errand, which is the usual path in this design. If an old edit then brings it back to your inbox, ARC looks one step back, sees the project inbox and not the Errand, and lets it start again.
+- **Changed:** Follow an entry's moves from inbox to inbox to where it is now, both for the check and for the home the listing shows. Test it with a start and a move.
+
+## Lines changed to match
+
+- D2.4 repeats the rule of D1.9 for a name that matches nothing while some open work cannot be read.
+- D1.6 names `--kept` beside `arc entry remove`.
+- Testing covers an open comment in an added entry, a wait, an opening sentence and a part of a split, and names `routing-workflow-contract.test.ts` among the tests whose expectations change.
+- Phase 3’s exit criterion says which race tests must fail without the observation.
+- Task 2.1.b also changes the remedy that the queue’s offer prints for an entry that is queued and was edited after it moved.
+- Task 2.5.a leaves both entries when one set names each as the other’s keeper.
