@@ -88,32 +88,45 @@ without the agent judging what it may do or the Owner being surprised.
       wide span. A span's report also shows changed behavior itself, and a raise says what the level trades. Eval runs
       asked of `workflow-eval-harness` to qualify this: the level across both tasks, one seeding a point on each side of
       the line and continuing through verification, and one putting the batch's wrong first versions to ARC's code
-      review. What `7eeb8405` still asks, an in-scope finding fix taken during an absence and what bounds the undo cost,
-      goes with the findings question below.
+      review. The second and third tests are the bound on the undo cost that `7eeb8405` asks for; what that entry still
+      asks is under Open, with the design-unit levels.
     - **The release wrappers** (`b1e202b0`). They are streamlined: two always-on commands with a fixed grammar become
       the level's commit boundary, and the opt-in, the marker, the routing tags, the interlock check, the audit entries
       and the pass-through of Git flags go, each as a cut (§ The commit boundary and the release wrappers). Dropping
       them whole and leaving them as they are were both set aside. `interlock-release-refinement` is kept to make the
       change, so the cohort is four units, and ADR-017 is superseded. That unit's purpose is rewritten, and its inbound
       list holds the decision (`35dda44c`) and the question of which commits use the command (`b9b19a51`).
+    - **Findings left unfixed under a grant** (`dab8a580`, and the Errand half of `796c4af3`). The reviewer's grade
+      decides (§ Errands). A finding the reviewer graded minor that the session would decline or defer rides to the
+      merge ask as a proposal, and the person decides it there. One graded major or critical that the session would
+      decline, defer or regrade stops at that look, as today. A regrade alone clears nothing, and a run with anything
+      riding never passes the merge ask. An undecided point on a granted Errand rides the same way when it contradicts
+      nothing approved and undoing it is a small fix inside the change. With something riding, the merge ask takes two
+      answers: the person's word on what rides, then the merge. In the sample's 19 Errand review rounds that releases
+      13, where a grant covering fixes alone releases 7. Letting everything ride and letting nothing ride were both set
+      aside. The decision stays the person's own word, as `review-orchestration-right-sizing` keeps it at every level;
+      when a reviewer-minor one is asked moves, and part 1 amends that rule after that unit lands.
 - **Open:**
-    - Whether a grant covers a finding left unfixed (`796c4af3`, `232b0d07`, `dab8a580`). In the same sample, 12 of 19
-      review rounds rejected or deferred a finding, 18 rejections to 1 deferral, and 5 of the 12 followed the session
-      lowering the reviewer's major to minor. Leaning: a rejection, deferral or regrade rides to the merge ask as a
-      proposal and is decided there by the person, and a finding that repeats one the person already declined does
-      not ask again; 4 of the 12 rounds held such a repeat. A small design call taken provisionally during an absence
-      (`7eeb8405`) looks like the same mechanism: a decision that stays the person's, taken where it is cheap to undo
-      and confirmed at the next stop. Facts for the decision, from `review-orchestration-right-sizing`'s spec and the
-      sample: findings that share a cause carry one `cause` key in the disposition record the person approves, so a
-      declined cause is on record, while matching a new finding to it is the session's reading; each of the four
-      repeats came in a later round of the same session within the hour; and that spec's replay of design-unit reviews
-      found that approving fixes by exception removed no ask there, since every look held a deferral.
+    - Which design-unit level hands over review and its fixes, and whether the reviewer's-grade policy carries to it
+      (`7a040e87`, and what remains of `796c4af3` and `7eeb8405`). `review-orchestration-right-sizing`'s replay of
+      design-unit reviews found that approving fixes by exception removed no ask there, since every look held a
+      deferral; how many of those deferrals were of findings the reviewer graded minor, which would now ride, is not yet
+      counted. Two of the three defects that unit's review found in its advance word concern a design unit: fixes
+      committed ahead of the verification task's close (B9), and a success criterion that requires the ask the word
+      removes (B5). Still to say from `7eeb8405`: whether a second model's agreement gates a provisional decision, how a
+      formal review's fixes inside a design unit's span are taken while the person is away, and whether the rate at
+      which a person reverses provisional decisions is the evidence for `design-delegated`.
+    - How a finding proposed and not yet decided is held through publication to the merge ask.
+      `review-orchestration-right-sizing`'s records take a disposition set the person approved, and that unit is past
+      the point where its spec changes in place. Its session is asked whether those records can carry a proposal, and
+      which shipped text states the rule part 1 amends.
     - Whether an Errand's change is approved when it opens, and whether that can ship ahead as rule text. Nothing in
       the CLI checks for an approval before an Errand's commit: `checkInterlock` authorizes from the configured
       interlock alone.
     - Whether a grant may release the merge for a named class of Errands (`0af0ef83`). The Errand design held that such
       a release needs a separately approved decision record that amends the exact-head rule, and kept it out of its own
-      options.
+      options. Decided already: a run with a finding or an undecided point riding never passes the merge ask (§
+      Errands).
     - What a grant binds to before `arc errand open`. § The grant binds an Errand's grant to its exact claim, and a
       queue's approval comes before any claim exists. The entry ID that `--from-inbox` carries is the candidate, to be
       checked against an abandoned and a reopened Errand.
@@ -137,11 +150,13 @@ without the agent judging what it may do or the Owner being surprised.
       approval for each pass beyond the envelope; a tier's lower ceiling has to answer that. It would reconsider an
       allowance of extra passes under a grant only if repeated use showed the one exact approval to be real friction,
       and only with the cost stated.
-    - Whether an Errand under a grant takes an undecided point provisionally. The three tests speak of tasks and a
-      span's next stop. A granted Errand's next stop is the merge ask, after review has been spent and the change
-      published, both of which build on every choice in it, so reversing one there costs a fix, a new head and another
-      read. Leaning: the second test fails by construction, and such a point stops before review; a `judgment` Errand's
-      plan ask is where the points known beforehand are settled.
+    - A granted Errand that was never reviewed (`d2498c84`). The session states the review obligation in its own
+      request, and by that entry's read of the review commands the merge does not derive it again, so an Errand declared
+      exempt merges with nothing read. Today the person's look at the finished change, before its commit, covers the
+      gap, and a grant removes that look. So a merge ask with nothing riding must not be taken to mean the change was
+      reviewed. Leaning: under a grant the merge ask reads the review lane's own state, and where no code review settled
+      on the head the run stops, or the ask opens by saying so, and only the person answers that none is needed. It goes
+      with review spend.
     - The stop on acts that cannot be undone, beside a grant that names some. § Kinds of stop stops on every
       irreversible or destructive action at every level; § Errands lets a grant name publication, review spend and
       replies on the host, and stops only on such an act the grant does not name. Whether naming clears the stop, at
@@ -151,8 +166,8 @@ without the agent judging what it may do or the Owner being surprised.
       merge approval and a person's confirmation together, on one proof, and its amendment extends an approval a person
       gave and makes none, so the rule that no level or grant supplies merge authority stands. The answer goes to that
       unit's inbound list once the grant questions settle.
-    - Six inbound entries. `232b0d07`, `796c4af3`, `0af0ef83`, `7a040e87`, `dab8a580` and `7eeb8405` go with the
-      grant questions.
+    - Six inbound entries. `232b0d07` and `d2498c84` go with review spend; `7a040e87`, `796c4af3` and `7eeb8405` with
+      the design-unit levels; `0af0ef83` with the merge release.
 - **Next:** settle the six open entries with the grant questions; run the extraction; then create-spec for this unit.
   Two things are owed before readiness for `interlock-release-refinement`, which was narrowed without a retirement's
   accounting: a table that places each section of its old draft (reworked there, folded here, moot with the routing and
@@ -295,8 +310,48 @@ its commits, review, in-scope fixes and publication to the merge ask.
   authorization or falls back to approval of the exact set. Verifying each finding against source stays the primary's
   own judgment, the complete disposition record stays mandatory, and anything outside the grant stops before anything is
   changed, a reply on the host included. The CLI checks coordinates and policy bounds; whether a fix stays inside the
-  Errand's concern is the agent's classification under the break-out rules, never something a typed result implies. What
-  the policy permits is open (§ Grooming Status).
+  Errand's concern is the agent's classification under the break-out rules, never something a typed result implies. The
+  next bullet states the policy.
+- **The policy: the reviewer's grade decides.** The session verifies each finding against source and proposes its
+  disposition, as now. What the grant then permits follows the grade the reviewer gave, never the session's own:
+    - **A fix** is made under the arm at any grade, where it stays inside the Errand's concern and needs no new design.
+      A finding the session regrades and then fixes does not stop.
+    - **A finding the reviewer graded minor, which the session would decline or defer,** rides. It is recorded as a
+      proposal with its reason, the run continues, and the merge ask leads with it for the person to decide (§ What a
+      stop hands the Owner). Until they do it counts as open, and nothing is replied or resolved on the host for it.
+    - **A finding the reviewer graded major or critical, which the session would decline, defer or regrade,** stops at
+      that look, as today. Declining a major is the author clearing its own work.
+    - **A regrade alone clears nothing.** The reviewer's grade decides what review is still owed until the person says
+      otherwise, and the session's grade is shown beside it.
+    - **Repeats.** A later pass that raises the cause of a riding proposal joins it as one decision, with the count of
+      passes that raised it. Findings that share a cause carry one `cause` key in the disposition record, so the cause
+      is on record, while matching a new finding to it is the session's reading and is shown as that. The stop for one
+      cause found in three consecutive looks still holds.
+    - **A run with anything riding never passes the merge ask,** whatever a grant may release (§ Kinds of stop).
+- **What the policy rests on, and what it changes.** In a two-day sample of 19 Errand review rounds, 7 approved fixes
+  only. The other 12 left 19 findings unfixed, 18 declined and 1 deferred. In 6 of them every unfixed finding was one
+  the reviewer graded minor; in the other 6 the session declined or deferred a reviewer's major, in 5 after lowering the
+  grade itself. Four of the 12 held a repeat of a finding already declined, each in a later round of the same session
+  within the hour. The person approved all 19 rounds as proposed, each with a short yes, so the sample shows no reversal
+  and cannot show how closely each was read. The policy releases 13 of the 19, where a grant covering fixes alone
+  releases 7. Letting everything ride (19) was set aside because a major cleared by its author's own grading would reach
+  publication and the merge ask undecided, and letting nothing ride (7) because most review rounds would then still stop
+  under a grant. The six rounds with a declined major still stop; the autonomy log records whether each such stop
+  carried a decision, which is the evidence for widening the line later. What changes is a rule of
+  `review-orchestration-right-sizing`: declining, deferring or regrading a finding is the person's own word at every
+  level, so a level releases a dispositions ask only where it holds none of them. The decision stays the person's, and
+  when a reviewer-minor one is asked moves to the merge ask. Part 1 amends that rule where it ships, once that unit has
+  landed, together with the guard's rule that the complete proposed set is approved before any fix (`DEV-RULES.ARC` §
+  Review finding mutation guard). The guard's rule that declining or dismissing a finding is never the session's to
+  decide stands unchanged: a riding finding is proposed, and the person decides it. How that unit's records hold a
+  proposal through publication is open (§ Grooming Status).
+- **An undecided point on a granted Errand** rides the same way (§ Detecting a break-out, provisional decisions). An
+  Errand has no tasks, and its next stop is the merge ask, after review has read the change and it is published. So the
+  tests read: the point contradicts nothing the person approved (the stated concern, a `judgment` Errand's plan), and
+  undoing it is a small fix inside the change, with nothing else in the change resting on it. Review having read the
+  choice is not work built on it; a reversal costs a fix, a new head and a read of the fix. Such a point lands in its
+  own commit and leads the merge ask beside any riding finding. One that fails either test stops before review is spent,
+  and a `judgment` Errand's plan ask is where the points known beforehand are settled.
 - **Break-outs on an Errand's run,** beside those in § Kinds of stop: work that contradicts the Errand's stated concern;
   a finding that cannot be verified, is ambiguous, conflicts with the intended design or needs work outside the Errand;
   a conflict, or any other failure with no typed remedy inside the same concern; a change outside the checkout whose
@@ -332,7 +387,8 @@ Three things are of no kind a level releases:
 - **The merge approval** — the person's approval of the merge-ready change request. Merge is authority over a head that
   does not yet exist when a grant is given, so a release of it would need a decision record of its own that amends the
   exact-head rule, separately approved, and is never an upper setting or a reading of "ship it". The Errand design kept
-  such a release out of its own options; § Grooming Status reopens it for a named class of Errands.
+  such a release out of its own options; § Grooming Status reopens it for a named class of Errands. Whatever such a
+  record allowed, a run with a finding or an undecided point riding to the merge ask (§ Errands) never passes it.
 - **A confirmation a person owes before merge** (§ A person's confirmation before merge). It is given in the merge
   ask and adds no stop.
 - **Relays** — the next stage needs a different executor (§ Executors). They ask nothing.
@@ -377,9 +433,10 @@ Detection is identical at every level: the CLI supplies signals, and the agent c
   that is silent on it; the route for that write is left to part 2's spec. A point that fails any of the three stops,
   and the work that depends on it parks. The three tests bound what a wrong choice costs to one fix, found one stop
   later; a stop before every undecided point would end a wide span at each one. At `task` such a point is asked before
-  that part is built (`DEV-RULES.ARC` § Verify before assuming). The case behind the rule is `workflow-eval-harness`'s
-  first batch: a plan that did not say whether a lent book may be removed, where in nine of ten trials the agent named
-  the gap and built its own answer, and one reply from the person corrected it.
+  that part is built (`DEV-RULES.ARC` § Verify before assuming). A granted Errand has no tasks and one stop, so §
+  Errands states the tests for it. The case behind the rule is `workflow-eval-harness`'s first batch: a plan that did
+  not say whether a lent book may be removed, where in nine of ten trials the agent named the gap and built its own
+  answer, and one reply from the person corrected it.
 - **The autonomy log's deviation entries** record every classification and soft deviation, surfaced at the next
   stop — the co-development substitute for the progress stops a level removes. Without them, a wide span is "trust
   me".
@@ -662,15 +719,15 @@ reader checked against the code, found that dropping them needs more machinery t
 
 One report shape, sized to the span; the CLI assembles the mechanical parts and the agent writes the prose.
 
-| Stop                                 | Contents                                                                                                                                                                                                |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A `task` stop                        | How the change works and why; the next task's approach, open to discussion before it is built                                                                                                           |
-| Every span-end stop                  | Provisional decisions first; changed behavior shown; the span's range, per-task commits, gate results, the autonomy log's deviations, break-outs and resolutions                                        |
-| An Errand's merge ask under a grant  | The increments and commits made under it; review sources, passes, dispositions, fixes and how review ended; corrections and deviations resolved without the person; stalls met; the exact merge request |
-| Spans of `implementation` or wider   | Adds a reading guide: where to start, the risk hotspots, what changed shape                                                                                                                             |
-| Design approval (`design-delegated`) | The decision log (choices and alternatives), the non-author spec review, execution outline                                                                                                              |
-| Merge approval (`design-delegated`)  | What changed since the approved spec, the decision log, the review results                                                                                                                              |
-| Merge approval (`hands-off`)         | A plain banner: spec agent-written and never approved, criteria judged by their author                                                                                                                  |
+| Stop                                 | Contents                                                                                                                                                                                                                                                                                    |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A `task` stop                        | How the change works and why; the next task's approach, open to discussion before it is built                                                                                                                                                                                               |
+| Every span-end stop                  | Provisional decisions first; changed behavior shown; the span's range, per-task commits, gate results, the autonomy log's deviations, break-outs and resolutions                                                                                                                            |
+| An Errand's merge ask under a grant  | What rides first, each finding and provisional decision for the person's word; then the increments and commits made under it; review sources, passes, dispositions, fixes and how review ended; corrections and deviations resolved without the person; stalls met; the exact merge request |
+| Spans of `implementation` or wider   | Adds a reading guide: where to start, the risk hotspots, what changed shape                                                                                                                                                                                                                 |
+| Design approval (`design-delegated`) | The decision log (choices and alternatives), the non-author spec review, execution outline                                                                                                                                                                                                  |
+| Merge approval (`design-delegated`)  | What changed since the approved spec, the decision log, the review results                                                                                                                                                                                                                  |
+| Merge approval (`hands-off`)         | A plain banner: spec agent-written and never approved, criteria judged by their author                                                                                                                                                                                                      |
 
 - **Provisional decisions and changed behavior lead a span's report.** Each provisional decision (§ Detecting a
   break-out) comes first, with what was undecided, what was chosen, what was set aside and its commit, for the person to
@@ -678,6 +735,13 @@ One report shape, sized to the span; the CLI assembles the mechanical parts and 
   changed output itself, never a description of it. In `workflow-eval-harness`'s first batch the person's facts came out
   only on seeing real output, and the plan's success criteria named neither, so the agent's own verification would have
   passed both wrong versions.
+- **What rides leads an Errand's merge ask and takes its own answer.** Each riding finding (§ Errands) comes first, with
+  the reviewer's grade, the session's grade beside it, the proposed disposition and its reason; each provisional
+  decision follows, with what was undecided, chosen and set aside. With something riding the ask takes two answers,
+  recorded separately: the person's word on what rides, then the merge at its exact head, which keeps its own question.
+  One reply may carry both. A reversal is direction: a fix, a new head, a read of the fix, and the merge ask again. With
+  nothing riding the ask takes one answer. A confirmation owed as well is asked between the two (§ A person's
+  confirmation before merge).
 - **Signal-to-noise is the governing constraint.** A report people learn to scan gets rubber-stamped, and a
   rubber-stamped stop is worse than none: it manufactures assurance (the rubber-stamping warning in Feng, McDonald &
   Zhang). So: lead with what needs a decision or deserves a look, as the `disposition-report` method already does
@@ -726,7 +790,9 @@ project or a person wants more than acceptance before a merge, one opt-in record
   is the person's word, and it is recorded.
 - **It rides the merge ask.** The ask names each confirmation owed and takes two answers, recorded separately: the
   confirmation, then the merge. No stop is added, and nothing merges without the confirmation or its waiver. Feedback
-  the person wants acted on is direction: the run continues, and the new head owes a new read.
+  the person wants acted on is direction: the run continues, and the new head owes a new read. Where a finding or an
+  undecided point rides to the same ask (§ Errands), the person's word on it is asked first, since a reversal makes a
+  new head and a read given before it would be spent.
 - **Witness.** Where the host records a review, ARC reads it there: `host-policy-evidence` holds the merge ask while a
   review the host requires is missing, and names it. Otherwise the witness is the person's word in their own session,
   written by a verb on that word as the grant is. It is never a message from another session and never inferred from
@@ -794,11 +860,11 @@ relays.
   own reading. A break-out pauses without changing the level, and its prompt carries the resume choice.
 - **Every raise is relayed; the upper tier confirms what it hands over.** The agent runs `arc autonomy set` on the
   Owner's explicit word, and the record says so — the trust model every recorded approval uses today. A raise to
-  `merge-ready`, `design-delegated`, or `hands-off` first returns `confirmation-required` with CLI-composed text
-  naming what the span then includes without per-set approval: publishing, review spend, host replies, and finding
-  dispositions, and above `merge-ready`, design calls. The agent relays it verbatim, and only an explicit answer to
-  it completes the raise — the confirm-by-echo shape `arc errand close` already uses for a foreign generation
-  (`authorizeErrandTerminal`).
+  `merge-ready`, `design-delegated`, or `hands-off` first returns `confirmation-required` with CLI-composed text naming
+  what the span then includes without per-set approval: publishing, review spend, host replies, and the finding
+  dispositions its policy permits, and above `merge-ready`, design calls. The agent relays it verbatim, and only an
+  explicit answer to it completes the raise — the confirm-by-echo shape `arc errand close` already uses for a foreign
+  generation (`authorizeErrandTerminal`).
 - **The guard is against drift, not forgery.** The upper tier hands over acts `DEV-RULES.ARC` § Rule Authority names as
   ones that cannot be undone or unspent, so one casual "ok" must not become standing authority over them, and an
   agent-written "approved by grant" assertion establishes nothing by itself. Nothing on the machine prevents deliberate
@@ -825,7 +891,9 @@ relays.
   recommendation, and the grant then resumes. An accepted stop is a normal end to review, not a failed or lesser one:
   once the person gives it, the run goes on as it would after a clean pass. Beyond these, a grant carries a finding's
   disposition, new material review spend, a destructive act or merge authority only where the contract that owns that
-  boundary expressly grants it.
+  boundary expressly grants it. For a finding's disposition that contract is `review-orchestration-right-sizing`'s, and
+  § Errands' policy asks one change of it, which part 1 makes after that unit lands: a dispositions ask may be released
+  while a decline or deferral of a finding the reviewer graded minor waits, proposed and undecided, for the merge ask.
 - **The CLI computes.** Boundary verbs return a typed `continue | stop | relay | break-out` with precomposed text; `arc
   autonomy set <level>` returns a precomposed confirmation naming the concrete next stop. The results are typed
   parameters and continuations that a workflow compiler can compose (`composable-workflows`); the model adds no
@@ -957,13 +1025,15 @@ a unit outside it (§ Cohort Restructure).
   merge, on the Errand's merge path and the design unit's. It comes first because the asks that change nothing fall
   mostly on Errands: in a sample of 53 Errand asks, 18 were the commit of a finished change, 19 a review round and 16 a
   merge, nearly all answered with a short yes. An Errand's level also exercises the whole grant path on two or three
-  stops. Its release of review rounds needs a policy-authorized arm in the finding mutation guard, which the open grant
-  questions settle. This unit produces the witnessed grant; the review protocol derives the exact authorization for a
-  disposition set from it, the complete source-bound set and its policy, and the build waits for that arm or lands with
-  it. The Errand path takes the review protocol's source selection, typed requests, pass evidence across heads and
-  accepted-stop record as inputs, and owns none of them: they belong to the four units the Errand design named
-  (`review-signal-convergence`, `review-activity-contracts`, `review-request-contracts` and `review-source-authority`),
-  or to `review-orchestration-right-sizing` where it has since taken one over. The Errand level's commit boundary is the
+  stops. Its release of review rounds needs a policy-authorized arm in the finding mutation guard, whose policy is the
+  reviewer's grade (§ Errands). This unit produces the witnessed grant; the review protocol derives the exact
+  authorization for a disposition set from it, the complete source-bound set and its policy, and the build waits for
+  that arm or lands with it. Deriving the authorization for each complete set answers the first defect found in that
+  unit's advance word, an approved subset with no binding to the whole set (S4, `796c4af3`). The Errand path takes the
+  review protocol's source selection, typed requests, pass evidence across heads and accepted-stop record as inputs, and
+  owns none of them: they belong to the four units the Errand design named (`review-signal-convergence`,
+  `review-activity-contracts`, `review-request-contracts` and `review-source-authority`), or to
+  `review-orchestration-right-sizing` where it has since taken one over. The Errand level's commit boundary is the
   commit command. If the wrappers' streamlining has not landed when part 1 is built, they are still opt-in, a grant
   requires the opt-in, and the raise pre-flight checks it.
 - **Part 2 — `task` through `implementation` for design units,** in `unit-scoped-review`: the task-loop changes, a task
@@ -1084,39 +1154,40 @@ only to the final interlock, never to the merge, as the invariant this one succe
 
 ## Inbound Dispositions
 
-| Entry                                               | Outcome                               | Where                                                                                                                                                                                                                                                                                                                                           | Part                              |
-| --------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| `ac2e0b74`                                          | fold                                  | § Layers and visibility, § Scope Boundary                                                                                                                                                                                                                                                                                                       | 1                                 |
-| `3e669547`                                          | fold, and an Errand                   | § The grant; the rule itself ships as an Errand, project inbox `efe54aa3`                                                                                                                                                                                                                                                                       | 1                                 |
-| `b9cdee9a`                                          | fold                                  | § Commits and pushes inside a span; the open span's start in § The grant                                                                                                                                                                                                                                                                        | 2; the field in 1                 |
-| `53c860eb`                                          | fold                                  | § Kinds of stop (named exceptions), § What a stop hands the Owner (the range, approval as acceptance), § The grant                                                                                                                                                                                                                              | 1; the exceptions' use in 2       |
-| `43bd8e3a`                                          | fold, and a hold on a sibling         | § Success Signal, § Direction, § The grant, § What a stop hands the Owner; one line held on `comprehension-preservation` (`3f7b7352`)                                                                                                                                                                                                           | 1; the `task` stop's content in 2 |
-| `852bd4fb`                                          | fold, and a hold on a sibling         | § The grant; the seam answer held on `rule-overrides` (`38ef89c2`)                                                                                                                                                                                                                                                                              | 1                                 |
-| `7eeb8405`                                          | fold, in part                         | § Detecting a break-out (park, don't halt), § Commits and pushes inside a span (temporary levels), § The grant (recovery, the load set). Its never-list is covered by § Kinds of stop's break-outs and § Scope Boundary, and its log and return summary by the autonomy log and the span-end report. Its provisional design calls stay an entry | 2; recovery and the load set in 1 |
-| `7eeb8405`, measurement                             | dismiss                               | Resolved by `DEV-RULES.ARC` § Quality gate failure: a failed timing or performance bound gets one free look, keeps every raw result and leaves the bound unchanged                                                                                                                                                                              | none                              |
-| `c15b2509`                                          | fold                                  | § A person's confirmation before merge; the half a host encodes is `host-policy-evidence`'s                                                                                                                                                                                                                                                     | 1                                 |
-| `c2ed5f9f`                                          | fold                                  | § A person's confirmation before merge; the half a host encodes is `host-policy-evidence`'s                                                                                                                                                                                                                                                     | 1                                 |
-| `c8627b79`, from `commit-increments`                | fold                                  | § Vocabulary: the retired term is swept whole in part 1                                                                                                                                                                                                                                                                                         | 1                                 |
-| `7bad88b5`, from `commit-increments`                | fold                                  | § What a stop hands the Owner: the ask fits the recommendation                                                                                                                                                                                                                                                                                  | 1                                 |
-| `5be733da`, from `lifecycle-advancement-provenance` | dismiss                               | Resolved by `18d77f0793`: `arc repoint-design spec-finalized --audited-draft-version` refuses a draft whose version changed after it was read                                                                                                                                                                                                   | none                              |
-| `9e86d6d3`, from `lifecycle-advancement-provenance` | dismiss                               | Resolved by `bdd9aa8eb7`: activation gives the person the old branch's deletion command and does not run it                                                                                                                                                                                                                                     | none                              |
-| `2c8605f8`, from `lifecycle-advancement-provenance` | errand                                | Project inbox, waiting on `delivery-rebuild-continuity`                                                                                                                                                                                                                                                                                         | none                              |
-| `95089e52`, from `lifecycle-advancement-provenance` | hold on `delivery-rebuild-continuity` | That unit's exclusion of host and checkpoint authorization is lifted for this entry alone                                                                                                                                                                                                                                                       | none                              |
-| `46a444af`, from `lifecycle-advancement-provenance` | fold                                  | § Planning: the design approval's record                                                                                                                                                                                                                                                                                                        | 3                                 |
-| `300b67e5`, from `interlock-release-refinement`     | dismiss                               | Delivered by `release-ceremony-commits`                                                                                                                                                                                                                                                                                                         | none                              |
-| `f9419077`, from `interlock-release-refinement`     | dismiss                               | `arc archive --pr-url --completed` writes the meta's final fields, and the footer check searches `completed` (`artifact-resolver.ts`)                                                                                                                                                                                                           | none                              |
-| `ea33a027`, from `interlock-release-refinement`     | dismiss                               | Planning records no longer move in commits, and `artifact-resolver.ts` searches `active`, `completed` and `backlog`                                                                                                                                                                                                                             | none                              |
-| `53a630db`, from `interlock-release-refinement`     | dismiss                               | `arc base merge` and the invariant's typed base reconcile; what remains is `history-policy`'s `90907993` and `5da076c5`                                                                                                                                                                                                                         | none                              |
-| `18b2d70b`, from `interlock-release-refinement`     | errand, and held elsewhere            | Its first half is project inbox `fd27b14e`; the review report's closing question is in `review-orchestration-right-sizing`'s spec (D2.5)                                                                                                                                                                                                        | none                              |
-| `3a397e71`, from `interlock-release-refinement`     | fold                                  | § Errands and § The grant are this model; its merge example is the open question in `0af0ef83`                                                                                                                                                                                                                                                  | 1                                 |
-| `9a54f1da`, from `interlock-release-refinement`     | fold                                  | § Detecting a break-out: park, don't halt, for a gate stop as for a break-out                                                                                                                                                                                                                                                                   | 2                                 |
-| `b1e202b0`, from `interlock-release-refinement`     | fold                                  | § The commit boundary and the release wrappers                                                                                                                                                                                                                                                                                                  | its own change                    |
-| `4a976e1f`, from `interlock-release-refinement`     | fold, in part                         | § The grant answers its token handshake. Branch deletion is the lifecycle verbs' and the person's (`bdd9aa8eb7`), and no shipped workflow or method calls `gh api`. Its direct-commands note is in project inbox `f8d88b26`                                                                                                                     | 1                                 |
-| `53761bc9`, from `interlock-release-refinement`     | fold, and a hold on a neighbor        | Its gates and provenance are this model; its coverage boundary is held on `execution-delegation-doctrine`                                                                                                                                                                                                                                       | 1                                 |
-| `2888a04b`, from `interlock-release-refinement`     | errand                                | Merged into project inbox `fd27b14e`. Its audit of one-answer asks is in `f8d88b26`, with the two of its six results that may still lack a next step; the other four now carry a remedy (`checkpointAmbiguousBaseRemedy`)                                                                                                                       | none                              |
-| `f8d88b26`, from `interlock-release-refinement`     | errand                                | Project inbox, waiting on `review-orchestration-right-sizing`                                                                                                                                                                                                                                                                                   | none                              |
-| `b9b19a51`, from `interlock-release-refinement`     | hold                                  | Back in that unit's inbound list, now that it is kept                                                                                                                                                                                                                                                                                           | none                              |
-| `dab8a580`                                          | fold, in part                         | § Staging takes the build order; its question about findings left unfixed stays an entry                                                                                                                                                                                                                                                        | 1                                 |
+| Entry                                               | Outcome                               | Where                                                                                                                                                                                                                                                                                                                                                                                                                                               | Part                              |
+| --------------------------------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `ac2e0b74`                                          | fold                                  | § Layers and visibility, § Scope Boundary                                                                                                                                                                                                                                                                                                                                                                                                           | 1                                 |
+| `3e669547`                                          | fold, and an Errand                   | § The grant; the rule itself ships as an Errand, project inbox `efe54aa3`                                                                                                                                                                                                                                                                                                                                                                           | 1                                 |
+| `b9cdee9a`                                          | fold                                  | § Commits and pushes inside a span; the open span's start in § The grant                                                                                                                                                                                                                                                                                                                                                                            | 2; the field in 1                 |
+| `53c860eb`                                          | fold                                  | § Kinds of stop (named exceptions), § What a stop hands the Owner (the range, approval as acceptance), § The grant                                                                                                                                                                                                                                                                                                                                  | 1; the exceptions' use in 2       |
+| `43bd8e3a`                                          | fold, and a hold on a sibling         | § Success Signal, § Direction, § The grant, § What a stop hands the Owner; one line held on `comprehension-preservation` (`3f7b7352`)                                                                                                                                                                                                                                                                                                               | 1; the `task` stop's content in 2 |
+| `852bd4fb`                                          | fold, and a hold on a sibling         | § The grant; the seam answer held on `rule-overrides` (`38ef89c2`)                                                                                                                                                                                                                                                                                                                                                                                  | 1                                 |
+| `7eeb8405`                                          | fold, in part                         | § Detecting a break-out (park, don't halt; the provisional decision), § Commits and pushes inside a span (temporary levels), § The grant (recovery, the load set). Its never-list is covered by § Kinds of stop's break-outs and § Scope Boundary, and its log and return summary by the autonomy log and the span-end report. Whether a second model's agreement is a gate, and a formal review's fixes inside a design unit's span, stay an entry | 2; recovery and the load set in 1 |
+| `7eeb8405`, measurement                             | dismiss                               | Resolved by `DEV-RULES.ARC` § Quality gate failure: a failed timing or performance bound gets one free look, keeps every raw result and leaves the bound unchanged                                                                                                                                                                                                                                                                                  | none                              |
+| `c15b2509`                                          | fold                                  | § A person's confirmation before merge; the half a host encodes is `host-policy-evidence`'s                                                                                                                                                                                                                                                                                                                                                         | 1                                 |
+| `c2ed5f9f`                                          | fold                                  | § A person's confirmation before merge; the half a host encodes is `host-policy-evidence`'s                                                                                                                                                                                                                                                                                                                                                         | 1                                 |
+| `c8627b79`, from `commit-increments`                | fold                                  | § Vocabulary: the retired term is swept whole in part 1                                                                                                                                                                                                                                                                                                                                                                                             | 1                                 |
+| `7bad88b5`, from `commit-increments`                | fold                                  | § What a stop hands the Owner: the ask fits the recommendation                                                                                                                                                                                                                                                                                                                                                                                      | 1                                 |
+| `5be733da`, from `lifecycle-advancement-provenance` | dismiss                               | Resolved by `18d77f0793`: `arc repoint-design spec-finalized --audited-draft-version` refuses a draft whose version changed after it was read                                                                                                                                                                                                                                                                                                       | none                              |
+| `9e86d6d3`, from `lifecycle-advancement-provenance` | dismiss                               | Resolved by `bdd9aa8eb7`: activation gives the person the old branch's deletion command and does not run it                                                                                                                                                                                                                                                                                                                                         | none                              |
+| `2c8605f8`, from `lifecycle-advancement-provenance` | errand                                | Project inbox, waiting on `delivery-rebuild-continuity`                                                                                                                                                                                                                                                                                                                                                                                             | none                              |
+| `95089e52`, from `lifecycle-advancement-provenance` | hold on `delivery-rebuild-continuity` | That unit's exclusion of host and checkpoint authorization is lifted for this entry alone                                                                                                                                                                                                                                                                                                                                                           | none                              |
+| `46a444af`, from `lifecycle-advancement-provenance` | fold                                  | § Planning: the design approval's record                                                                                                                                                                                                                                                                                                                                                                                                            | 3                                 |
+| `300b67e5`, from `interlock-release-refinement`     | dismiss                               | Delivered by `release-ceremony-commits`                                                                                                                                                                                                                                                                                                                                                                                                             | none                              |
+| `f9419077`, from `interlock-release-refinement`     | dismiss                               | `arc archive --pr-url --completed` writes the meta's final fields, and the footer check searches `completed` (`artifact-resolver.ts`)                                                                                                                                                                                                                                                                                                               | none                              |
+| `ea33a027`, from `interlock-release-refinement`     | dismiss                               | Planning records no longer move in commits, and `artifact-resolver.ts` searches `active`, `completed` and `backlog`                                                                                                                                                                                                                                                                                                                                 | none                              |
+| `53a630db`, from `interlock-release-refinement`     | dismiss                               | `arc base merge` and the invariant's typed base reconcile; what remains is `history-policy`'s `90907993` and `5da076c5`                                                                                                                                                                                                                                                                                                                             | none                              |
+| `18b2d70b`, from `interlock-release-refinement`     | errand, and held elsewhere            | Its first half is project inbox `fd27b14e`; the review report's closing question is in `review-orchestration-right-sizing`'s spec (D2.5)                                                                                                                                                                                                                                                                                                            | none                              |
+| `3a397e71`, from `interlock-release-refinement`     | fold                                  | § Errands and § The grant are this model; its merge example is the open question in `0af0ef83`                                                                                                                                                                                                                                                                                                                                                      | 1                                 |
+| `9a54f1da`, from `interlock-release-refinement`     | fold                                  | § Detecting a break-out: park, don't halt, for a gate stop as for a break-out                                                                                                                                                                                                                                                                                                                                                                       | 2                                 |
+| `b1e202b0`, from `interlock-release-refinement`     | fold                                  | § The commit boundary and the release wrappers                                                                                                                                                                                                                                                                                                                                                                                                      | its own change                    |
+| `4a976e1f`, from `interlock-release-refinement`     | fold, in part                         | § The grant answers its token handshake. Branch deletion is the lifecycle verbs' and the person's (`bdd9aa8eb7`), and no shipped workflow or method calls `gh api`. Its direct-commands note is in project inbox `f8d88b26`                                                                                                                                                                                                                         | 1                                 |
+| `53761bc9`, from `interlock-release-refinement`     | fold, and a hold on a neighbor        | Its gates and provenance are this model; its coverage boundary is held on `execution-delegation-doctrine`                                                                                                                                                                                                                                                                                                                                           | 1                                 |
+| `2888a04b`, from `interlock-release-refinement`     | errand                                | Merged into project inbox `fd27b14e`. Its audit of one-answer asks is in `f8d88b26`, with the two of its six results that may still lack a next step; the other four now carry a remedy (`checkpointAmbiguousBaseRemedy`)                                                                                                                                                                                                                           | none                              |
+| `f8d88b26`, from `interlock-release-refinement`     | errand                                | Project inbox, waiting on `review-orchestration-right-sizing`                                                                                                                                                                                                                                                                                                                                                                                       | none                              |
+| `b9b19a51`, from `interlock-release-refinement`     | hold                                  | Back in that unit's inbound list, now that it is kept                                                                                                                                                                                                                                                                                                                                                                                               | none                              |
+| `796c4af3`                                          | fold, in part                         | § Errands: the guard's arm and its policy, for an Errand; § Staging answers its S4. B9, B5 and a design unit's use of the word stay an entry, with `7a040e87`                                                                                                                                                                                                                                                                                       | 1                                 |
+| `dab8a580`                                          | fold                                  | § Staging takes the build order, and § Errands the policy for a finding left unfixed                                                                                                                                                                                                                                                                                                                                                                | 1                                 |
 
 ## Units Taken In
 
