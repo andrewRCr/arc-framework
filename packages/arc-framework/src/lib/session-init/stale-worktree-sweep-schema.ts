@@ -45,7 +45,7 @@ const StaleWorktreeReportSchema = z.discriminatedUnion("kind", [
     kind: z.literal("husk"), worktreePath: z.string(), branch: z.null(), stampedBranch: z.string(),
     completedWorkUnit: z.string().nullable(), subject: WorktreeSubjectSchema,
     stamp: HuskStampSchema, decision: HuskCleanupDecisionSchema, movedHead: MovedHuskHeadSchema.optional(),
-    actions: SessionActionsSchema.optional(),
+    unfinishedRelease: z.literal(true).optional(), actions: SessionActionsSchema.optional(),
   }),
 ]);
 const RetirementCleanupProjectionSchema = z.discriminatedUnion("status", [

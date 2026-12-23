@@ -237,6 +237,15 @@ describe("agenda stale worktree cleanup", () => {
     expect(returned.text).not.toContain("HEAD moved");
   });
 
+  it("shows an unfinished teardown's retry as text, not as a choice, while remote evidence is missing", async () => {
+    const report = { ...huskReport({ kind: "work-unit", name: "old" }), unfinishedRelease: true as const,
+      decision: { action: "blocked" as const, reason: "evidence-unavailable" as const },
+      actions: [{ text: "arc teardown old --husk /repo/old", argv: ["arc", "teardown", "old", "--husk", "/repo/old"] }] };
+    const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [report] })));
+    expect(steps).toEqual([expect.objectContaining({ type: "render", surface: "stale-worktrees",
+      text: expect.stringMatching(/`design unit old` — an earlier teardown did not finish[\s\S]*`arc teardown old --husk \/repo\/old`/u) })]);
+  });
+
   it("quotes manual husk commands and keeps them non-executable", async () => {
     const worktreePath = "/repo/alice's $(save) husk";
     const quotedPath = `'/repo/alice'"'"'s $(save) husk'`;

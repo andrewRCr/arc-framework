@@ -473,8 +473,9 @@ checkout and each eligible sibling under that sibling's lease, sharing one sourc
 across the round. It marks the writer's own writes changed in its checkout, skips a checkout a removal marks retiring,
 and reports each failure as an advisory diagnostic.
 
-`removal-slots.ts` binds the three retirement slots over the command's store — the check, the persist step, and the
-release step — and a store that keeps state in the checkout gets slots that pass. `removal-check.ts` predicts, without
+`removal-slots.ts` binds the retirement slots over the command's store — the check, the persist step, the release step,
+and whether the checkout still holds a projection index, which on a stamped husk means its release never finished — and
+a store that keeps state in the checkout gets slots that pass. `removal-check.ts` predicts, without
 a lease or any write, whether a checkout's projected edits survive retirement: edited files and adoptions through
 ordinary admission (`removal-files.ts`, `removal-adoption.ts`) and recorded and unrecorded aside copies
 (`removal-asides.ts`), all through one ignore guard, and, for a checkout holding no index, unindexed personal files

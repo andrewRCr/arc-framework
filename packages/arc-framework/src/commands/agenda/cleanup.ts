@@ -217,6 +217,9 @@ function huskLabel(report: Extract<WorktreeReport, { kind: "husk" }>): string {
 function worktreeDisposition(report: WorktreeReport): string {
   if (report.kind === "husk" && report.stamp.kind === "manual-only") return `${report.stamp.reason}; cleanup requires a manual decision`;
   if (report.kind === "husk" && report.subject.kind === "errand") return "no shipped cleanup driver; surfaced for manual-only cleanup";
+  if (report.kind === "husk" && report.unfinishedRelease === true) {
+    return "an earlier teardown did not finish, and its projected files are still there; retry it from here";
+  }
   const decision = report.decision;
   switch (decision.action) {
     case "removable": return removableWorktreeDisposition(report);
