@@ -132,7 +132,7 @@ has changed yet apart from what an entry keeps when it moves.
   unit's UID, so a renamed unit still matches. `commitRefTreeOid` sends the message on standard input, and every other
   verb's message keeps the same bytes.
 
-### `[ ]` **1.5 The entry a partial Errand holds in this clone — D1.5**
+### `[x]` **1.5 The entry a partial Errand holds in this clone — D1.5**
 
 - _Goal:_ A command run in any worktree can tell which entry a partial Errand holds in this clone, from one small file.
 
