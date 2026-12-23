@@ -5,6 +5,7 @@ import { seed, success, update } from "../../../helpers/store/suite-tools.js";
 import { changedEntry, entryGone, entryHeld, entryInFlight, entryMoved, entryQueued, keptGone, type EntryPlace, type LeftVerdict } from "../../../../src/lib/inbox/left-entry.js";
 import { listInbox } from "../../../../src/lib/inbox/listing.js";
 import { routeEntry } from "../../../../src/lib/inbox/route.js";
+import { followRoute, listedEntry } from "../../../helpers/inbox-route.js";
 import { recordReferences } from "../../../../src/lib/store/identity.js";
 import { RemedySchema } from "../../../../src/lib/store/refusal.js";
 
@@ -18,10 +19,11 @@ it.each<[string, LeftVerdict, object]>([
   ["entry-gone", entryGone(named, jane), { home: jane.coordinate }],
   ["entry-gone", entryGone(named, null), {}],
   ["entry-held", entryHeld(named, { slug: "fix", owner: "jane" }), { errand: "fix" }],
+  ["entry-held", entryHeld(named, { slug: "fix", owner: "jane" }, { version, carry: null }), { errand: "fix" }],
   ["entry-in-flight", entryInFlight(named, "fix"), { errand: "fix" }],
   ["entry-queued", entryQueued(named), {}],
-  ["entry-moved", entryMoved({ ...named, version }, alpha, true), { home: alpha.coordinate }],
-  ["entry-moved", entryMoved({ ...named, version }, jane, false), { home: jane.coordinate }],
+  ["entry-moved", entryMoved({ ...named, version }, alpha, { to: "alpha", homeVersion: version }), { home: alpha.coordinate, foundVersion: version }],
+  ["entry-moved", entryMoved({ ...named, version }, jane, null), { home: jane.coordinate }],
 ])("gives %s with its reason, a remedy, and only what it found", (code, { refusal }, found) => {
   const { condition, remedy, ...rest } = refusal;
   expect(rest).toEqual({ code, ...found });
@@ -38,13 +40,6 @@ it("says why the entry that was to stay is gone, and passes on where it went or 
   expect(together).not.toHaveProperty("home");
 });
 
-/** run the `arc route` command that a remedy prints */
-async function followRoute(text: string, h: ReturnType<typeof createInboxHarness>) {
-  const [, entryId, from, expectedVersion, to] = /`arc route (\S+) --from (\S+) --expected-version (\S+) --to (\S+)`/u.exec(text) ?? [];
-  if (to === undefined) throw new Error(`Expected a route to run in: ${text}`);
-  return routeEntry({ entryId, from, expectedVersion, to }, h.context);
-}
-
 it.each(["a design unit", "an open Errand"] as const)("carries an edit that came back into %s by the command its remedy prints", async where => {
   const h = createInboxHarness(), errand = where === "an open Errand";
   const inbox = await h.inbox("personal"), home = errand ? await h.errand("fix") : await h.workUnit();
@@ -56,9 +51,10 @@ it.each(["a design unit", "an open Errand"] as const)("carries an edit that came
   const after = await listInbox({ list: "personal" }, h.context);
   if (after.state === "refused" || after.entries[0]?.survivor === undefined) throw new Error("Expected the entry back");
   const { version: returned, survivor } = after.entries[0], { list: selector } = survivor.home;
-  const { refusal } = errand ? entryHeld(named, { slug: home.reference.owner.name, owner: "test-user" }, { version: returned, to: selector })
-    : entryMoved({ ...named, version: returned }, { coordinate: survivor.home, label: home.reference.owner.name, selector }, true);
-  expect(await followRoute(refusal.remedy.text, h)).toMatchObject({ state: "routed", carried: errand ? "cited" : "replaced" });
+  const { refusal } = errand ? entryHeld(named, { slug: home.reference.owner.name, owner: "test-user" }, { version: returned, carry: { to: selector } })
+    : entryMoved({ ...named, version: returned }, { coordinate: survivor.home, label: home.reference.owner.name, selector },
+      { to: selector, homeVersion: (await listedEntry(h.context, selector, named.id)).version });
+  expect(await followRoute(refusal.remedy.text, h.context)).toMatchObject({ state: "routed", carried: errand ? "cited" : "replaced" });
   expect(await listInbox({ list: "personal" }, h.context)).toMatchObject({ entries: [] });
   expect(JSON.stringify(await listInbox({ list: selector }, h.context))).toContain("Late edit");
 });
@@ -66,7 +62,7 @@ it.each(["a design unit", "an open Errand"] as const)("carries an edit that came
 it("keeps an edit that came back as a new entry, by the steps of a remedy with no copy to carry it to", async () => {
   const h = createInboxHarness(), unit = await h.workUnit();
   await seed(h.fixture, recordReferences["work-item/inbound"](unit.reference.owner), `## Inbound\n\n${entry(named.id, "Moved on")}\n`);
-  const { text } = entryMoved({ ...named, version }, jane, false).refusal.remedy;
+  const { text } = entryMoved({ ...named, version }, jane, null).refusal.remedy;
   expect(text).toMatch(/without its `_Id:_` line, on standard input to `arc route --to <destination>`/u);
   const added = await routeEntry({ to: unit.reference.owner.name, content: entry(named.id, "Late edit").replace(/- _Id:_ .*\n/u, "") }, h.context);
   expect(added).toMatchObject({ state: "routed" });

@@ -446,7 +446,7 @@
     },
     "system/methods/route-discovered-work.md": {
       "classification": "Configurable",
-      "pristine_hash": "68ad6924051ec6a52fdea57a6d9aa99eda24add303a94e30a89ad12805264b04"
+      "pristine_hash": "55fcb2bc0f12cc535381a0182894e7584ae3384c73cece9bb9e865091dc6c653"
     },
     "system/methods/session-state.md": {
       "classification": "Configurable",

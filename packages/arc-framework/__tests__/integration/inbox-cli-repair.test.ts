@@ -334,6 +334,8 @@ it("keeps a survivor through destination rename and failed atomic carry, then re
     provenance: { verb: "rename", lifecycleAction: "rename" } }));
   if (uid === undefined) throw new Error("Generation UID required");
   args[7] = uid;
+  const copy = (await cliRows(f, uid))[0]; if (!copy) throw new Error("No held copy");
+  args.push("--home-version", copy.version);
   const failed = Object.create(f.h.context.store) as Store;
   failed.batch = async () => ({ status: "refused", refusal: { code: "namespace-corrupt", class: "terminal", namespace: "project", condition: "Crash before atomic carry commit", remedy: { text: "Repair the Store and retry." } } });
   const before = success(await f.h.context.store.version());

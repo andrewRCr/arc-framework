@@ -1,6 +1,7 @@
 /** Sequential moves retain their actual home even when the wall clock does not advance. */
 import { expect, it } from "vitest";
 import { createInboxHarness } from "../../../helpers/inbox-harness.js";
+import { carryRequest } from "../../../helpers/inbox-route.js";
 import { listInbox } from "../../../../src/lib/inbox/listing.js";
 import { routeEntry } from "../../../../src/lib/inbox/route.js";
 import { readRoutingReceipts } from "../../../../src/lib/inbox/receipts.js";
@@ -79,7 +80,7 @@ it("orders survivor carry after its earlier move while preserving raced prose", 
     content: saved.content.replace("Prose", "Racing edit"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
   const survivor = await first(h, "personal");
   expect(survivor).toHaveProperty("survivor");
-  expect(await routeEntry({ entryId: survivor.id, from: "personal", expectedVersion: survivor.version, to: target.reference.owner.name }, h.context)).toMatchObject({ state: "routed", carried: "replaced" });
+  expect(await routeEntry(await carryRequest(h.context, { entryId: survivor.id, from: "personal", expectedVersion: survivor.version, to: target.reference.owner.name }), h.context)).toMatchObject({ state: "routed", carried: "replaced" });
   expect((await first(h, target.reference.owner.name)).raw).toContain("Racing edit");
   const receipts = await readRoutingReceipts(h.context);
   if (receipts.status !== "ok") throw new Error(receipts.refusal.condition);

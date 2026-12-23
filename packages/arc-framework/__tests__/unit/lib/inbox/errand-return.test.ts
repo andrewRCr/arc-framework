@@ -5,7 +5,9 @@ import { prepareErrandAdoption } from "../../../../src/lib/inbox/errand-adoption
 import { prepareErrandReturn } from "../../../../src/lib/inbox/errand-return.js";
 import { listInbox } from "../../../../src/lib/inbox/listing.js";
 import { success } from "../../../helpers/store/suite-tools.js";
-import { RecordReferenceSchema } from "../../../../src/lib/store/identity.js";
+import { RecordReferenceSchema, recordReferences } from "../../../../src/lib/store/identity.js";
+import { writeRoutingReceipt } from "../../../../src/lib/store/kinds/routing-receipt.js";
+import type { StoreRecord } from "../../../../src/lib/store/read.js";
 import { routeEntry } from "../../../../src/lib/inbox/route.js";
 import { removeInboxEntry } from "../../../../src/lib/inbox/removal.js";
 
@@ -62,14 +64,16 @@ it.each(["ordinary", "personal", "project"])("gives %s a canonical carry destina
  if(project.state==="refused"||personal.state==="refused")throw new Error("Unreadable returned inbox");
  expect([...project.entries,...personal.entries].map(e=>e.title).sort()).toEqual(["Concern","Survivor concern"]);
 });
+const uidOf=({reference:{owner}}:StoreRecord):string=>owner.type==="work-item"?owner.uid??"":"";
 it("leaves the description when a later inbox receipt names another open Errand",async()=>{
  const h=createInboxHarness();const source=await h.inbox("project");const first=await h.errand("first"),second=await h.errand("second");
  const adoption=await prepareErrandAdoption({slug:first.reference.owner.name,from:"project:12345678"},h.context);if(adoption.status!=="ok")throw new Error(adoption.refusal.condition);
  await h.context.store.write({action:"put",reference:source.reference,content:source.content.replace("Prose","Edited"),expected:source.version,provenance:{verb:"edit",lifecycleAction:"edit"}});
  await h.context.store.batch({writes:adoption.result.writes,provenance:{verb:"errand-open",lifecycleAction:"open"}});
- h.context.now=()=>new Date("2026-02-02T00:00:00Z");
- const {routeEntry}=await import("../../../../src/lib/inbox/route.js");const listed=await listInbox({list:"project"},h.context);if(listed.state==="refused"||!listed.entries[0])throw new Error("No survivor");
- await routeEntry({from:"project",entryId:"12345678",expectedVersion:listed.entries[0].version,to:second.reference.owner.name},h.context);
+ // another clone started the entry too, and its receipt is the later one
+ success(await h.context.store.write({action:"put",expected:null,reference:recordReferences["project-inbox/routing-receipt"](source.reference.owner,"other-clone"),
+  content:writeRoutingReceipt({entryId:"12345678",source:{list:"project",section:"Inbox"},destination:{list:uidOf(second),section:"Description"},time:"2026-02-02T00:00:00.000Z"}),
+  provenance:{verb:"errand-open",lifecycleAction:"open"}}));
  expect(await prepareErrandReturn(first.reference.owner.name,h.context)).toMatchObject({result:{writes:[],disposition:"absent",held:[{id:"12345678",errand:second.reference.owner.name}]}});
 });
 

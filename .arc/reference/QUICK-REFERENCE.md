@@ -412,10 +412,11 @@ arc teardown <name> [--husk <absolute-path>]
 arc base sync [--json]
 
 # Inboxes — list a personal, project, or work-unit inbox; move a listed entry, print a section's entry template,
-# or insert one from stdin
+# or insert one from stdin. --home-version names the copy at the destination that a late edit replaces
 arc inbox <personal|project|slug> [--json]
 arc inbox personal --target <slug> [--json]
-arc route <id> --from <list> --expected-version <version> --to <destination> [--section <name>]
+arc route <id> --from <list> --expected-version <version> --to <destination> [--section <name>] \
+  [--home-version <version>]
 arc route --to <destination> [--section <name>] --template
 arc route --to <destination> [--section <name>]
 

@@ -1,6 +1,7 @@
 /** Survivor carries preserve other writers, use citing entries where replacement is forbidden, and stay atomic. */
 import { describe, expect, it } from "vitest";
 import { createInboxHarness, entry } from "../../../helpers/inbox-harness.js";
+import { carryRequest } from "../../../helpers/inbox-route.js";
 import { success } from "../../../helpers/store/suite-tools.js";
 import { listInbox } from "../../../../src/lib/inbox/listing.js";
 import { routeEntry } from "../../../../src/lib/inbox/route.js";
@@ -17,7 +18,7 @@ async function racedSurvivor(owner = "test-user") {
   success(await h.context.store.write({ action: "put", reference: saved.reference, expected: saved.version, content: saved.content.replace("Prose", "New survivor prose"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
   const survivor = await listInbox({ list: "personal" }, h.context);
   if (survivor.state === "refused" || survivor.entries[0] === undefined) throw new Error("Survivor required");
-  return { h, target, row: survivor.entries[0], input: { entryId: row.id, from: "personal", expectedVersion: survivor.entries[0].version, to: target.reference.owner.name } };
+  return { h, target, row: survivor.entries[0], input: await carryRequest(h.context, { entryId: row.id, from: "personal", expectedVersion: survivor.entries[0].version, to: target.reference.owner.name }) };
 }
 describe("survivor carry boundaries", () => {
   it.each(["\n", "\r\n"].flatMap(newline => ["held-example", "held-wrapped-origin", "source-heading"].map(mode => ({ newline, mode }))))(
@@ -39,7 +40,7 @@ describe("survivor carry boundaries", () => {
         provenance: { verb: "edit", lifecycleAction: "edit" } }));
       const current = await listInbox({ list: "personal" }, h.context);
       if (current.state === "refused" || current.entries[0] === undefined) throw new Error("Expected survivor");
-      expect(await routeEntry({ ...input, expectedVersion: current.entries[0].version }, h.context)).toMatchObject({ state: "routed", carried: "replaced" });
+      expect(await routeEntry(await carryRequest(h.context, { ...input, entryId: "12345678", expectedVersion: current.entries[0].version }), h.context)).toMatchObject({ state: "routed", carried: "replaced" });
       const home = await listInbox({ list: target.reference.owner.name }, h.context);
       if (home.state === "refused" || home.entries[0] === undefined) throw new Error("Expected survivor home");
       const visible = maskComments(home.entries[0].raw);
@@ -58,7 +59,7 @@ describe("survivor carry boundaries", () => {
       content: saved.content.replace("Prose", "Survivor prose"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
     const survivor = await listInbox({ list: "project" }, h.context);
     if (survivor.state === "refused" || survivor.entries[0] === undefined) throw new Error("Expected survivor");
-    const input = { entryId: "12345678", from: "project", expectedVersion: survivor.entries[0].version, to: "personal" };
+    const input = await carryRequest(h.context, { entryId: "12345678", from: "project", expectedVersion: survivor.entries[0].version, to: "personal" });
     const before = success(await h.context.store.version());
     expect(await routeEntry({ ...input, section: "Work Unit" }, h.context)).toMatchObject({ state: "refused",
       reason: expect.stringContaining("Errand"), remedy: { text: expect.stringContaining("Errand") } });
@@ -84,7 +85,7 @@ describe("survivor carry boundaries", () => {
     const survivor = await listInbox({ list: "project" }, h.context);
     if (survivor.state === "refused" || !survivor.entries[0]) throw new Error("No survivor");
     h.context.now = () => new Date("2026-02-02T12:00:00Z");
-    expect(await routeEntry({ ...route, expectedVersion: survivor.entries[0].version }, h.context)).toMatchObject({ state: "routed", carried: "replaced" });
+    expect(await routeEntry(await carryRequest(h.context, { ...route, expectedVersion: survivor.entries[0].version }), h.context)).toMatchObject({ state: "routed", carried: "replaced" });
     expect(await listInbox({ list: "project" }, h.context)).toMatchObject({ entries: [] });
     const home = await listInbox({ list: "personal" }, h.context);
     expect(home).toMatchObject({ entries: [{ id: "12345678", title, held: true, fields: { Created: "2026-01-01" }, raw: expect.stringContaining(`### [x] **${title}**`) }] });

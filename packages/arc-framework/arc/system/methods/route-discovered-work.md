@@ -227,7 +227,8 @@ and opens with a one-sentence Purpose. Carry out minting through the binding bel
 - **Survivors:** a personal inbox row carrying `survivor` was edited after it was routed. Read the entry with the
   same ID at `survivor.home` before carrying. If the carry would drop an already routed concern, preserve the
   held entry and confirm how to reconcile it with the Owner. Otherwise carry through the move form to its named home,
-  with no `--section`: every such home has one section.
+  with no `--section`: every such home has one section. Add `--home-version <version>`, the version that home lists the
+  entry at, so that the carry replaces only the copy you compared.
 - **Capture vehicles:** a deferred route is a pre-routed capture with `WU_Target` and `_Shapes:_`, and a deferred
   `errand` an Errand capture, each added with `arc route --to personal --section <"Work Unit" | Errand>`. `fold` into
   the session's own design unit and an `errand` execute directly. Every new capture gets the full gate at the drain;

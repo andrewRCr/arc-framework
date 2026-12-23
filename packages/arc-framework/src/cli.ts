@@ -1636,9 +1636,10 @@ program
   .option("--from <list>", "Source list for an existing entry")
   .option("--expected-version <version>", "Entry version observed in the source listing")
   .requiredOption("--to <destination>", "Destination inbox or work item")
+  .option("--home-version <version>", "Version of the copy at the destination that a late edit replaces")
   .option("--section <name>", "Destination section when its kind has more than one")
   .option("--template", "Print the destination section's entry template and its fields' grammar; writes nothing")
-  .action(withInteractionContext({ machineReadable: () => true }, async (context, entryId: string | undefined, opts: { from?: string; expectedVersion?: string; to: string; section?: string; template?: boolean }) => {
+  .action(withInteractionContext({ machineReadable: () => true }, async (context, entryId: string | undefined, opts: { from?: string; expectedVersion?: string; homeVersion?: string; to: string; section?: string; template?: boolean }) => {
     await (await import("./handlers/route.js")).handleRoute(entryId, opts, context);
   }));
 

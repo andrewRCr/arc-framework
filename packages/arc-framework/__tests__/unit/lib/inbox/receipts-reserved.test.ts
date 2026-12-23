@@ -2,6 +2,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, it } from "vitest";
 import { createInboxHarness, entry } from "../../../helpers/inbox-harness.js";
+import { carryRequest } from "../../../helpers/inbox-route.js";
 import { makeMetaFixture } from "../../../helpers/meta-fixture.js";
 import { seed, success } from "../../../helpers/store/suite-tools.js";
 import { OwnerIdentitySchema, recordReferences } from "../../../../src/lib/store/identity.js";
@@ -68,7 +69,7 @@ it.each(["personal", "project"] as const)("carries a survivor from %s to the nam
     content: saved.content.replace("Prose", "Surviving edit"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
   const survivor = await first(h, name);
   expect(survivor.survivor).toMatchObject({ home: { list: uid } });
-  expect(await routeEntry({ entryId: row.id, from: name, expectedVersion: survivor.version, to: uid }, h.context))
+  expect(await routeEntry(await carryRequest(h.context, { entryId: row.id, from: name, expectedVersion: survivor.version, to: uid }), h.context))
     .toMatchObject({ state: "routed", carried: "replaced" });
   expect(await listInbox({ list: name }, h.context)).toMatchObject({ entries: [] });
   expect((await first(h, uid)).raw).toContain("Surviving edit");

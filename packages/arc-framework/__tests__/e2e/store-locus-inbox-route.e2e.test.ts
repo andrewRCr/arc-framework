@@ -202,7 +202,9 @@ it("lists a late edit under its derived home and retries an atomic carry into th
   const lock = join(root, ".git", "arc", "locks", "refs", "arc", "work", `${uid}.lock`);
   await mkdir(dirname(lock), { recursive: true });
   const held = await acquireAdvisoryLock(lock);
-  const args = routeArgs(id, survivor.version, "project", uid);
+  const [copy] = await listing(root, uid).then(rows => rows.filter(row => row.id === id));
+  if (copy === undefined) throw new Error("The moved copy was not readable");
+  const args = [...routeArgs(id, survivor.version, "project", uid), "--home-version", copy.version];
   try {
     const refused = await invoke(root, args, 1);
     expect(JSON.parse(refused.stdout)).toMatchObject({ state: "refused", code: "lock-held",

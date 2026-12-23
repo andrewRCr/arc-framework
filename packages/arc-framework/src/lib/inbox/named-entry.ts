@@ -37,14 +37,15 @@ async function missingEntry(entry: EntryName, list: ResolvedEntryList, context: 
 /** describe a list that a receipt names, by its present name where it still has one
  * @param coordinate - the receipt's destination
  * @param context - reader and current person
+ * @param resolved - the list itself, when the caller has read it
  * @returns the place, and the open Errand when it is one's description
  */
-export async function findEntryPlace(coordinate: RoutingCoordinate, context: InboxContext): Promise<{ place: EntryPlace; held: EntryErrandHome["held"] }> {
+export async function findEntryPlace(coordinate: RoutingCoordinate, context: InboxContext, resolved?: ResolvedEntryList): Promise<{ place: EntryPlace; held: EntryErrandHome["held"] }> {
   if (coordinate.list === "project") return { place: { coordinate, label: "the project inbox", selector: "project" }, held: null };
   if (coordinate.list === "personal") return { held: null, place: coordinate.identity === context.identity
     ? { coordinate, label: "your personal inbox", selector: "personal" }
     : { coordinate, label: `the personal inbox of ${coordinate.identity ?? "another person"}`, selector: null } };
-  const home = await resolveEntryList(coordinate.list, context);
+  const home = resolved === undefined ? await resolveEntryList(coordinate.list, context) : { status: "ok" as const, result: resolved };
   // the receipt still names a home that has ended or cannot be read, and listing it gives the reason
   if (home.status === "refused") return { place: { coordinate, label: coordinate.list, selector: coordinate.list }, held: null };
   const { primary } = home.result;

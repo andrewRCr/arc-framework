@@ -39,7 +39,7 @@ export function templateCommand(destination: ResolvedEntryList, section: string)
  * @returns the template or a refusal
  */
 export function prepareTemplate(request: { supplied: boolean; section?: string }, destination: ResolvedEntryList): InboxOutcome<RouteTemplate> {
-  if (request.supplied) return failure("invalid-input", "A template request takes only --to and --section.", "Drop the entry ID, --from, --expected-version and standard input, or drop --template to write the entry.");
+  if (request.supplied) return failure("invalid-input", "A template request takes only --to and --section.", "Drop the entry ID, --from, --expected-version, --home-version and standard input, or drop --template to write the entry.");
   const section = destinationSection(destination, request.section);
   if (section.status === "refused") return section;
   return { status: "ok", result: { destination: listCoordinate(destination, section.result), ...entryTemplate(destination.kind, section.result) } };

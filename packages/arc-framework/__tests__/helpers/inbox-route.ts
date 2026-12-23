@@ -26,6 +26,11 @@ export async function moveRequest(context: InboxContext, from: string, id: strin
   return { entryId: id, from, expectedVersion: (await listedEntry(context, from, id)).version, to, ...rest };
 }
 
+/** the request that carries a late edit, with the version of the copy it replaces as its destination lists it now */
+export async function carryRequest(context: InboxContext, request: RouteEntryInput & { entryId: string }): Promise<RouteEntryInput> {
+  return { ...request, homeVersion: (await listedEntry(context, request.to, request.entryId)).version };
+}
+
 /** save a list as another session does, over whatever it holds by then */
 export async function saveList(store: Store, reference: RecordReference, change: (content: string) => string): Promise<StoreRecord> {
   const current = await store.read({ reference });

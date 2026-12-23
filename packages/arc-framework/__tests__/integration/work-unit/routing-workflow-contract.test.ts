@@ -428,11 +428,13 @@ describe("routing workflow contract", () => {
     expect(await listErrandQueue(h.context)).toMatchObject({ state: "listed", members: [member] });
     expect.soft(await resolveQueueExecutionOffer(h.context)).toMatchObject({ status: "ok", result: { nextOffer: null,
       leftOut: [{ ...member, reason: expect.stringContaining(to), remedy: { text: expect.stringContaining("arc route") } }] } });
+    expect.soft(section(await shipped(method), "- **Survivors:**", "- **Capture vehicles:**"), "The carry names the copy it replaces").toContain("`--home-version <version>`");
     expect.soft(reads, "The carry takes priority even for a queued row").toMatch(/`survivor`[^.]*\b(?:even|regardless)\b[^.]*\bqueue\w*\b/iu);
     expect.soft(carry, "Take the entry off the queue before the carry").toMatch(
       /\boff\s+the\s+queue\b[^.]*\bbefore\b[^.]*\bcarry/iu);
 
-    const carried = { ...move, expectedVersion: survivor.version };
+    const [copy] = await rows(h, to);
+    const carried = { ...move, expectedVersion: survivor.version, homeVersion: copy?.version };
     expect(await routeEntry(carried, h.context)).toMatchObject({ state: "refused", code: "entry-queued" });
     expect(await setErrandQueue({ schemaVersion: 1, members: [], expectedVersion: await listedVersion(h.context) }, h.context)).toMatchObject({ state: "set", members: [] });
     expect(await routeEntry(carried, h.context)).toMatchObject({ state: "routed", carried: "replaced" });

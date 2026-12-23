@@ -3,7 +3,7 @@ import type { InteractionContext } from "../lib/command-input/interaction-contex
 import { routeEntry, RouteResultSchema, type RouteResult } from "../lib/inbox/route.js";
 import { openInboxRuntime, readInboxCommandInput, inboxOutput, type InboxHandlerPorts } from "./inbox-runtime.js";
 /** Source/version are supplied for a move; insertion reads the entry from stdin; a template request reads nothing. */
-export interface RouteOptions { from?: string; expectedVersion?: string; to: string; section?: string; template?: boolean }
+export interface RouteOptions { from?: string; expectedVersion?: string; homeVersion?: string; to: string; section?: string; template?: boolean }
 /** Move or insert an entry after the store capability flips.
  * @param entryId - Existing entry identity, absent for insertion.
  * @param options - Source, observed version, and destination.

@@ -1,6 +1,7 @@
 /** What an entry carries with it through a move, a return and a late edit. */
 import { describe, expect, it } from "vitest";
 import { createInboxHarness, entry } from "../../../helpers/inbox-harness.js";
+import { carryRequest } from "../../../helpers/inbox-route.js";
 import { listInbox } from "../../../../src/lib/inbox/listing.js";
 import { prepareErrandAdoption } from "../../../../src/lib/inbox/errand-adoption.js";
 import { prepareErrandReturn } from "../../../../src/lib/inbox/errand-return.js";
@@ -143,7 +144,7 @@ describe("a late edit", () => {
     expect(await routeEntry({ ...request, expectedVersion: row.version }, h.context)).toMatchObject({ state: "routed" });
     success(await h.context.store.write({ action: "put", reference: saved.reference, expected: saved.version, provenance: { verb: "edit", lifecycleAction: "edit" },
       content: saved.content.replace(labelLines, lines).replace("2026-01-01", "2026-01-15").replace("Prose", "Edited prose") }));
-    const result = await routeEntry({ ...request, expectedVersion: (await onlyRow(h, "personal")).version }, h.context);
+    const result = await routeEntry(await carryRequest(h.context, { ...request, expectedVersion: (await onlyRow(h, "personal")).version }), h.context);
     if (result.state !== "routed") throw new Error(JSON.stringify(result));
     return result.carried ?? "moved";
   }

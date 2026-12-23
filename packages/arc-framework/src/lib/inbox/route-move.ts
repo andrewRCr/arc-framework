@@ -1,5 +1,6 @@
 /** the move form of arc route: what it reads, whether its entry may leave, and the write that moves it */
 import { acceptsEntries, destinationSection, mayRemoveEntry } from "./admission.js";
+import { findCameBack, leaveCameBack, type CameBack } from "./came-back.js";
 import { prepareSurvivorCarry } from "./carry.js";
 import { entryConflictRefusal } from "./conflicts.js";
 import { listRecords, type InboxDecision } from "./decision.js";
@@ -16,7 +17,9 @@ import { failure } from "./refusals.js";
 import type { InboxContext, InboxOutcome, InboxRow, InboxWarning } from "./types.js";
 
 /** one entry to move: where it is, the version its mover saw, and where it goes */
-export interface MoveRequest extends EntryName { expectedVersion: string; to: string; section?: string }
+export interface MoveRequest extends EntryName { expectedVersion: string; to: string; section?: string;
+  /** the version of the copy at its new home that a late edit replaces, which its mover compared it with */
+  homeVersion?: string }
 
 /** every record a move is decided from. the queue is read only for a personal entry, which it alone can hold back. */
 interface MoveRecords { source: ResolvedEntryList; destination: ResolvedEntryList; queue: QueueState | null; partial: PartialErrandRead }
@@ -34,18 +37,10 @@ export type RoutedMove = { state: "routed"; plan: PreparedEntryMove; warnings: I
  * @param context - store, identity, clock and worktree
  */
 export function moveDecision(request: MoveRequest, context: InboxContext): InboxDecision<MoveRequest, MoveRecords, JudgedMove, RoutedMove> {
-  let compared: string | undefined;
   return {
     entries: [request], whenLeft: "write-nothing",
     read: () => readMoveRecords(request, context),
-    async judge(entry, records) {
-      const judged = await judgeMove(entry, records, context);
-      const copy = judged.status === "ok" && judged.result.kind === "move" ? judged.result.copy : null;
-      if (copy === null) return judged;
-      // the copy that an edit replaces must still be the one it was first read against when the write goes again
-      compared ??= copy.version;
-      return copy.version === compared ? judged : changedEntry({ list: entry.to, id: copy.id }, copy.version);
-    },
+    judge: (entry, records) => judgeMove(entry, records, context),
     async plan([move], records) {
       if (move === undefined) throw new Error("a move is planned only for an entry that passed");
       const { source, destination } = records;
@@ -78,18 +73,34 @@ async function judgeMove(request: MoveRequest, records: MoveRecords, context: In
   if (place.status === "refused") return place;
   const { section, copy } = place.result;
   const found = await findNamedEntry(request, source, context);
-  if (found.status === "refused") {
-    if (copy === null || (found.refusal.code !== "entry-gone" && found.refusal.code !== "entry-held")) return found;
-    const done = await movedThere(request.id, records, context);
-    if (done.status === "refused") return done;
-    return done.result ? { status: "ok", result: { kind: "already-home", entry: copy } } : found;
-  }
+  if (found.status === "refused") return copy === null ? found : judgeRepeat(found, copy, records, context);
   const entry = found.result, stays = mayLeave(request, entry, records, context.identity);
   if (stays !== null) return stays;
-  if (copy === null || sameRoutingList(listCoordinate(source), listCoordinate(destination))) return { status: "ok", result: { kind: "move", entry, section, copy: null } };
-  const returned = await movedThere(entry.id, records, context);
-  if (returned.status === "refused") return returned;
-  return returned.result ? { status: "ok", result: { kind: "move", entry, section, copy } } : idClash(entry, copy.title, destination.selector);
+  const back = await findCameBack(entry, source, context);
+  if (back.status === "refused") return back;
+  if (back.result !== null && copy !== null && sameRoutingList(back.result.place.coordinate, listCoordinate(destination))) {
+    return refuseCarry(request, entry, copy, back.result) ?? { status: "ok", result: { kind: "move", entry, section, copy } };
+  }
+  // no listing marks an entry on a work item's list, so from there one that came back moves as any other
+  if (back.result !== null && source.inbox !== null) return leaveCameBack({ ...request, version: entry.version }, back.result);
+  if (request.homeVersion !== undefined) return failure("invalid-input", `The move replaces no copy of ${request.list}:${entry.id} in ${request.to}, so --home-version names nothing.`, "Leave out --home-version.");
+  const joins = copy !== null && !sameRoutingList(listCoordinate(source), listCoordinate(destination));
+  return joins ? idClash(entry, copy.title, destination.selector) : { status: "ok", result: { kind: "move", entry, section, copy: null } };
+}
+
+/** an entry that is gone from its source may be at its destination because an earlier run of this request moved it */
+async function judgeRepeat(found: LeftVerdict, copy: InboxRow, { source, destination }: MoveRecords, context: InboxContext): Promise<EntryVerdict<JudgedMove>> {
+  if (found.refusal.code !== "entry-gone" && found.refusal.code !== "entry-held") return found;
+  const from = listCoordinate(source), latest = await latestRoutingReceipt(copy.id, from, context);
+  if (latest.status === "refused") return latest;
+  const movedHere = latest.result !== null && sameRoutingList(latest.result.source, from) && sameRoutingList(latest.result.destination, listCoordinate(destination));
+  return movedHere ? { status: "ok", result: { kind: "already-home", entry: copy } } : found;
+}
+
+/** why an edit may not be carried to the copy at its destination: the mover has not compared that copy, or it has changed */
+function refuseCarry(request: MoveRequest, entry: InboxRow, copy: InboxRow, back: CameBack): LeftVerdict | null {
+  if (request.homeVersion === undefined) return back.carry?.homeVersion === undefined ? null : leaveCameBack({ ...request, version: entry.version }, back);
+  return request.homeVersion === copy.version ? null : changedEntry({ list: request.to, id: copy.id }, copy.version, "--home-version");
 }
 
 /** whether the destination takes the entry now, in which section, and what it already holds under the entry's ID */
@@ -111,14 +122,6 @@ function mayLeave(request: MoveRequest, entry: InboxRow, { source, queue, partia
   const inFlight = leaveInFlight(request, { row: entry, inbox: source.inbox }, partial);
   if (inFlight !== null) return inFlight;
   return queue?.members.some(member => member.inbox === "personal" && member.id === entry.id) ? entryQueued(request) : null;
-}
-
-/** whether the entry's latest receipt in its source says that it left for this destination */
-async function movedThere(id: string, { source, destination }: MoveRecords, context: InboxContext): Promise<InboxOutcome<boolean>> {
-  const from = listCoordinate(source), latest = await latestRoutingReceipt(id, from, context);
-  if (latest.status === "refused") return latest;
-  return { status: "ok", result: latest.result !== null && sameRoutingList(latest.result.source, from)
-    && sameRoutingList(latest.result.destination, listCoordinate(destination)) };
 }
 
 /** refuse an entry whose ID another entry already has at its destination

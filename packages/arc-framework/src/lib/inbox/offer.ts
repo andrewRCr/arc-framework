@@ -4,7 +4,7 @@ import { readQueueState, type QueueState } from "./queue-storage.js";
 import { resolveEntryList } from "./lists.js";
 import { rowsInList } from "./listing.js";
 import { listCoordinate } from "./receipts.js";
-import { markSurvivors } from "./survivors.js";
+import { findCameBack, leaveCameBack } from "./came-back.js";
 import { openErrandHolding } from "./errand-home.js";
 import { entryConflictReason } from "./conflicts.js";
 import type { StoreRecord } from "../store/read.js";
@@ -58,14 +58,14 @@ async function inspectMember(member: QueueReference, queue: StoreRecord | null, 
   if (rows.status === "refused") return { kind: "left-out", reason: rows.refusal.condition, remedy: rows.refusal.remedy.text };
   const home = await openErrandHolding(member.id, listCoordinate(source.result), context);
   if (home.status === "refused") return { kind: "left-out", reason: home.refusal.condition };
-  if (home.result.held !== null) return { kind: "left-out", reason: `Open Errand ${home.result.held.slug} holds this entry; resume it in its checkout.` };
-  const row = rows.result.find((entry) => entry.id === member.id);
-  if (row === undefined) return { kind: "left-out", reason: "The queued entry is gone from its inbox; inspect arc inbox before starting it." };
-  const marked = await markSurvivors([row], source.result, context);
-  if (marked.status === "refused") return { kind: "left-out", reason: marked.refusal.condition, remedy: marked.refusal.remedy.text };
-  const survivor = marked.result[0]?.survivor;
-  if (survivor === undefined) return { kind: "ready" };
-  return { kind: "left-out", reason: `The queued entry survived a move to ${survivor.home.list}.`,
-    remedy: "Inspect the source and its home with arc inbox. Reconcile the survivor through arc route if a carry is needed,"
-      + " then update its reference with arc errand queue set." };
+  const row = rows.result.find((entry) => entry.id === member.id), { held } = home.result;
+  const holder = held === null ? null : `Open Errand ${held.slug} holds this entry; resume it in its checkout.`;
+  if (row === undefined) return holder !== null ? { kind: "left-out", reason: holder } : { kind: "left-out", reason: "The queued entry is gone from its inbox; inspect arc inbox before starting it." };
+  const back = await findCameBack(row, source.result, context);
+  if (back.status === "refused") return { kind: "left-out", reason: back.refusal.condition, remedy: back.refusal.remedy.text };
+  if (back.result === null) return holder === null ? { kind: "ready" } : { kind: "left-out", reason: holder };
+  const { refusal } = leaveCameBack({ list: member.inbox, id: row.id, version: row.version }, back.result);
+  // a queued personal entry does not move, so it leaves the queue before its edit is carried
+  return { kind: "left-out", reason: holder ?? `The queued entry survived a move to ${back.result.place.coordinate.list}.`,
+    remedy: `Take this member off the queue first, with \`arc errand queue set\`. ${refusal.remedy.text}` };
 }
