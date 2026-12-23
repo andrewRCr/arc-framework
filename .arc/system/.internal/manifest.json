@@ -190,15 +190,15 @@
     },
     "system/.internal/githooks/commit-msg": {
       "classification": "Framework",
-      "pristine_hash": "6301ba3d16b67193898182f4121aebabc1bdb250efc6f971771f9c6c35f35fc3"
+      "pristine_hash": "fc65c5edcc399d292a99e1a4cbc6f9947d30d25144365dda39c3ecbc28baee04"
     },
     "system/.internal/githooks/pre-commit": {
       "classification": "Framework",
-      "pristine_hash": "8a869344b11fcf31f301c1fbaceed49a8156b4e25c7212ffd50ec2de1b5d8196"
+      "pristine_hash": "6975f6dc54d04d8d1f31894b61214009a93a34dfa6aaf62ef14bb15217c0ff04"
     },
     "system/.internal/githooks/pre-push": {
       "classification": "Framework",
-      "pristine_hash": "845c49e99ce77da0c105b592ad14982875c5059d355ec8058e636cb90a9104c1"
+      "pristine_hash": "7fccb1e2aa0c048245fdaf7f9aed3b6127c9cf4022dd42d3fc20ed14644d1a3d"
     },
     "system/.internal/harness-hooks/claude-code/compaction-recovery.settings.json": {
       "classification": "Framework",

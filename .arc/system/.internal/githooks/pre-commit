@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Git pre-commit hook - Runs before commit is created
 # Location: .arc/system/.internal/githooks/pre-commit
 #
