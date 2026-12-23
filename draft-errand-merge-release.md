@@ -47,10 +47,12 @@ last task.
   review itself answers for that head from the looks it credits with coverage (`draft-autonomy-levels.md`, § Errands):
   never the session's statement, never a recorded outcome alone, and never the obligation's state, which reads settled
   when review is switched off (`readErrandRoutedObligation`); required checks green; no conflict with the base; no
-  review the host requires missing; no file in the paths the project names; and at most the size the project sets, 400
-  changed lines to start. Any failure brings today's merge ask, with the condition named. `merge-confirmation` adds one
-  more condition when it lands: no confirmation owed (`draft-merge-confirmation.md`). Each merge made this way records
-  the word it relied on and the evidence for each condition.
+  review the host requires missing; no file in the paths the project names; at most the size the project sets, 400
+  changed lines to start; and no probe of overlap with other in-flight work left unsettled
+  (`detectForeignArtifactOverlap`; `draft-autonomy-levels.md`, § Detecting a break-out). Any failure brings today's
+  merge ask, with the condition named. `merge-confirmation` adds one more condition when it lands: no confirmation owed
+  (`draft-merge-confirmation.md`). Each merge made this way records the word it relied on and the evidence for each
+  condition.
 - **Stopping it.** The person withdraws the word at any time, which stops the next merge and never one the merge command
   has already admitted (`draft-autonomy-levels.md`, § The grant), and a suspended grant releases nothing, which is how a
   hold on a project's merges applies.
@@ -59,7 +61,8 @@ last task.
   traced to one (counted from the runner's session log, the host and the base branch's CI runs). Replayed over those 70
   with the thresholds fixed first, the conditions pass 43: the paths stop 23, size 3 more, and a question asked in the
   run 1 more. All 43 have a clean last look recorded at the exact merged head, the last found being pull request #1599's
-  complete hosted look in the store's archive for the quarter, and all 43 merged without conflict. Not covered: a fault
+  complete hosted look in the store's archive for the quarter, and all 43 merged without conflict. Not covered: the
+  overlap condition, which reads other checkouts as they stand at the merge and cannot be replayed from records; a fault
   only the nightly Windows and macOS run finds, and a change that is wrong yet passes its review and checks, which the
   merge ask does not catch today either.
 - **Before it is switched on,** the built check gives the same verdicts on those 70 from the records, with no later
