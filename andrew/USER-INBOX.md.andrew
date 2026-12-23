@@ -1269,3 +1269,15 @@
   have all shipped. The doctrine's own plan to retire `cohort-cut-coherence` is one of the cases above.
 
 - _Captured during:_ `autonomy-levels` draft-design, at the retirement of two cohort members into it.
+
+### `[ ]` **Read and withdraw change requests through a host port instead of running `gh` directly**
+
+- _WU_Target:_ `TBD`
+- _Created:_ `2026-12-23`
+- _Id:_ `84b0f8b1`
+
+- _Observation:_ ARC's review and merge reads go through host-neutral ports with GitHub's adapter under `scripts/review-gate/hosts/github/`, as ADR-005 asks. Five source files outside it still run `gh` themselves, so ARC could not work with another host even with an adapter for it. `platform.type` already accepts `gitlab`, `bitbucket` and `azure-devops`.
+- _Files:_ `lib/work-unit/side-effects/withdraw-pr.ts` (reads the state, then closes the request or turns it back into a draft), `lib/errand/change-request-lifecycle.ts` (lists and matches), `lib/session-init/work-unit-pr-source.ts` (lists the account's own), `handlers/lifecycle.ts` (reads one state), and `lib/errand/promote-change-request.ts` (lists; only on `review-orchestration-right-sizing`'s branch until it lands).
+- _Approach:_ extend the change-request port that `hosts/github/change-request.ts` already implements with a state read, a list and a withdraw, and move the callers onto it. Decide how a retry command that names `gh`, such as the one `withdraw-pr.ts` returns, is supplied by the adapter. Leave out the two process wrappers (`gh-process.ts`, `provider-process.ts`) and `portability-verdict.ts`, which serves this repository's own CI. An adapter for a second host is not part of this.
+- _Waits on:_ `review-orchestration-right-sizing`, which changes the Errand files.
+- _Captured during:_ `host-policy-evidence`, writing its specification
