@@ -17,10 +17,9 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Once `review-orchestration-right-sizing` lands: `arc resume host-policy-evidence`, check the specification's six
-  Prerequisite items against `main`, then run `generate-tasks` and write the task list
+- **Next Action:** After right-sizing lands: `arc resume`, check the six Prerequisite items, then `generate-tasks`
 
-- **State at Handoff:** `e8f96ba691c1caa529cb73974106029526168f6b`
+- **State at Handoff:** `21b3952188189764d811173dd67040b0fe739a60`
 - **Commit at Handoff:** `a072d7b51f23f0b1c1939c504eff38c0633885e9`
 
 - **PR URL:** [none]
