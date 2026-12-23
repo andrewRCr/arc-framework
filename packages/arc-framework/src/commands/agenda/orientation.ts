@@ -8,7 +8,7 @@ import type { SessionAction } from "../../lib/session-init/actions.js";
 import { pullResultNotices } from "../../lib/store/operational-sync.js";
 import { parseLifecycleMetaContent } from "../../lib/store/lifecycle-meta-content.js";
 import type { AgendaCompileInput, SyncChannels } from "./compile-input.js";
-import { renderDegradedSlot, renderLocus } from "./render.js";
+import { renderDegradedSlot, renderLocus, renderUnknownCheckout } from "./render.js";
 import { renderAnswered } from "./progress.js";
 import { compileSyncState, type AgendaSyncState } from "./sync-state.js";
 import type { AgendaStep } from "./schema.js";
@@ -58,6 +58,8 @@ export function compileCheckoutSessionOrientation(input: AgendaCompileInput, cha
   if (locus !== null) steps.push(locus);
   const answered = renderAnswered(input);
   if (answered !== null) steps.push(answered);
+  const unknownCheckout = renderUnknownCheckout(input.envelope.worktree);
+  if (unknownCheckout !== null) steps.push(unknownCheckout);
   for (const name of ["worktree", "dirty", "baseDistance", "baseBranchSync", "user", ...UNIVERSAL_DIAGNOSTIC_SLOTS, "hooksPath"] as const) {
     const degraded = renderDegradedSlot(name, input.envelope[name]);
     if (degraded !== null) steps.push(degraded);
@@ -71,6 +73,8 @@ export function compileCoreOrientation(input: AgendaCompileInput, findings: Extr
   const steps: AgendaStep[] = [...findings];
   const locus = renderLocus(input.envelope);
   if (locus !== null) steps.push(locus);
+  const unknownCheckout = renderUnknownCheckout(input.envelope.worktree);
+  if (unknownCheckout !== null) steps.push(unknownCheckout);
   for (const name of RESUME_SLOTS) {
     const degraded = renderDegradedSlot(name, input.envelope[name]);
     if (degraded !== null) steps.push(degraded);

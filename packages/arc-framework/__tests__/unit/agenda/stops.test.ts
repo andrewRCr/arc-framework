@@ -98,6 +98,15 @@ describe("session agenda stops", () => {
       text: expect.stringMatching(new RegExp(`currentHusk.*${slot.error.kind}.*${slot.error.message}`, "u")) });
   });
 
+  it("says the checkout could not be identified when that kept the husk check from running", async () => {
+    const envelope = await forRow(workUnitRow(false, true), "present", false, { worktreeIdentity: async () => ({ kind: "unknown" }) });
+    const agenda = await compileStop(envelope);
+    expect(envelope).not.toHaveProperty("currentHusk");
+    expect(agenda.steps).toEqual([expect.objectContaining({ surface: "locus" }),
+      { type: "render", surface: "degraded-slot", text: expect.stringMatching(/main checkout or a linked one.*were skipped.*git rev-parse/su) },
+      stopGate]);
+  });
+
   it("adds no unrelated degraded surfaces, prefix, reads, or signal notes to a stop", async () => {
     const fail = async (): Promise<never> => { throw new Error("unrelated slot failed"); };
     const envelope = await sessionInitFixture({ derivedLocusState: fail, config: fail, user: fail, dirty: fail,

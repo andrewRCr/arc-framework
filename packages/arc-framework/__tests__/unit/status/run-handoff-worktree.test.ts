@@ -2,13 +2,13 @@
 
 import { describe, expect, it } from "vitest";
 import { runSessionHandoffStatus, type SessionHandoffProbes } from "../../../src/commands/status.js";
-import type { WorktreeIdentity } from "../../../src/lib/git/worktree-identity.js";
+import type { WorktreeIdentityReading } from "../../../src/lib/git/worktree-identity.js";
 
 async function unavailable(): Promise<never> {
   throw new Error("unrelated probe unavailable");
 }
 
-function probes(worktreeIdentity: () => Promise<WorktreeIdentity>): SessionHandoffProbes {
+function probes(worktreeIdentity: () => Promise<WorktreeIdentityReading>): SessionHandoffProbes {
   return {
     worktree: async () => ({ state: "clean", ahead: 0, behind: 0, branch: "topic", remoteEvidence: "exact" }),
     worktreeIdentity,
@@ -25,9 +25,10 @@ function probes(worktreeIdentity: () => Promise<WorktreeIdentity>): SessionHando
 }
 
 describe("handoff worktree identity", () => {
-  it.each<WorktreeIdentity>([
+  it.each<WorktreeIdentityReading>([
     { kind: "primary" },
     { kind: "linked", path: "/checkouts/topic" },
+    { kind: "unknown" },
   ])("includes $kind identity in the existing worktree slot", async (identity) => {
     const result = await runSessionHandoffStatus({
       identity: null,
@@ -52,7 +53,7 @@ describe("handoff worktree identity", () => {
     expect(result.worktree).toEqual({
       ok: true,
       value: {
-        state: "clean", ahead: 0, behind: 0, branch: "topic", remoteEvidence: "exact", identity: { kind: "primary" },
+        state: "clean", ahead: 0, behind: 0, branch: "topic", remoteEvidence: "exact", identity: { kind: "unknown" },
       },
     });
   });
