@@ -374,6 +374,55 @@ other looks as `advisory-design-review-report.md`. What was taken, and why:
   set aside because they remove or narrow rules, and the task list gets its own independent review. What stays unchecked
   by a reviewer is these six fixes; the reread before finalizing covers them.
 
+### Task list, pass 1 of 2 (2026-12-23)
+
+- **Reviewed:** `tasks-shared-inbox-model.md` at `f51bb1482aec60e2bd8f3ffe150a9f025d6d3891309a246a1c6fd7454a8135a7` and
+  `spec-shared-inbox-model.md` at `10bd088ed862f7e6a7561d9ba0cd1b14a47100a3918d3c1f38a41a01e072c2a2`, by an independent
+  reviewer in a disposable clone. Runner independent.
+- **Rubric:** task audit at full depth, with source grounding at artifact scope, over both files.
+- **Report:** `0b6ca5414fb6308a4cda152c5ad5db8fce2f66e6fbf1b905cda8e6404c9158ba`; prompt
+  `d09bd5a1a14be88b792a76c876b0e3c17c0f271a3dc195139e1e026e075999d0`.
+- **Result:** 21 findings, reported as 1 critical, 18 major and 2 minor, verified as 6 major and 15 minor. 19 fixed, 2
+  rejected.
+- **Folded versions:** task list `159a3f52b67a3d31931fc7959f95cb5651a6b329735ccac00a70c2dde9122199`; specification
+  `a5f27c7f8e0d762a2913082c0ecf037ea2830bedc9960f55be9f1d704b48acfe`.
+
+| Finding       | Grade | Action and tag                                                                                         |
+| ------------- | ----- | ------------------------------------------------------------------------------------------------------ |
+| F6            | major | Fix, new design: a removal names the entry that stays (`--kept`), and refuses once it has gone         |
+| F21           | major | Fix, new design: an entry's home is found by following its receipts from inbox to inbox                |
+| F2            | major | Fix, local: only a race that must refuse has to fail without the check; criterion 1 says so            |
+| F10           | major | Fix, local: every write that adds text reads the list back, and refuses a comment left open            |
+| F13           | major | Fix, local: a refused start or link gives its code, remedy and version in its result                   |
+| F20           | major | Fix, local: triage marks the moves and edits a person answered about, and no others                    |
+| F3            | minor | Fix, local: a queue conflict that is not about one member, and a record too damaged to read            |
+| F4            | minor | Fix, local: when each case of the routing contract tests changes                                       |
+| F5            | minor | Fix, local: a fold's report says when the second place is not known                                    |
+| F7            | minor | Fix, local: finding the primary checkout with a separate Git directory or a bare repository            |
+| F8            | minor | Fix, local: a name that matches nothing is unknown while some open work cannot be read                 |
+| F9            | minor | Fix, local: comparing a project record reads the registry's identity alone                             |
+| F11, F15, F18 | minor | Fix, local: the Errand's ID across tries; two missing tests; which older list the movement report uses |
+| F12           | minor | Fix, local: both follow-up entries wait for a date and are queued                                      |
+| F14, F17, F19 | minor | Fix, local: picks under an outside tracker; a repeated move; one more loss from a damaged marker       |
+| F1            | minor | Won't fix: a second write path that can read a long history once, when two sessions land in one write  |
+| F16           | minor | Left to the build: two criteria do not name their evidence; tasks 5.7 and 6.4.b produce it             |
+
+- **Origin:** F1, F4, F7, F11, F14, F15, F16 and F20 come from the task list as drafted. F5 comes from a fix of the
+  specification's pass 3. The rest are in the original specification.
+- **Tried out:** six cases, in the clone or with Git alone. A move planned from an old list with no check lands with both
+  entries whole (F2). Two opposite removals empty the list (F6). A field with a comment left open hides two of three
+  entries, and an entry added after such a text is not listed today (F10). The same move twice reports `already-home`
+  and writes nothing (F17). An entry that went through the project inbox into an open Errand starts a second time from
+  the personal inbox (F21). Git lists a separate Git directory in place of the primary checkout (F7).
+- **Corrections while folding:** D2.4 repeats D1.9's rule for unreadable work; D1.6 names `--kept`; Testing covers an
+  open comment in each kind of text and names the routing contract tests; the phase 3 exit criterion follows F2; task
+  2.1.b also changes the remedy the queue's offer prints for a queued entry edited after it moved; one set that names two
+  entries as each other's keeper leaves both.
+- **Trend:** checks between sessions have drawn serious findings in most looks since the draft. F6 and F21 are of that
+  kind. Each is a missing case, and the rule stays as it is.
+- **Next look approved:** pass 2, the last, without a separate fix check, because it reads both files whole and so covers
+  these fixes.
+
 ## For the task list and the build
 
 Background only. `spec-shared-inbox-model.md` holds every rule and decision.
