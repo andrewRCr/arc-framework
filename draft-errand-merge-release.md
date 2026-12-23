@@ -43,23 +43,25 @@ last task.
   Errand's record by a verb when it is given and is never carried in the session's memory, so a compaction can neither
   lose it into a merge nor invent it. Any later ask in the run ends it unless the person repeats it there: a findings
   ask can carry it for after the fixes.
-- **The conditions, checked by the CLI at the exact head.** A code review settled at that head with no finding open,
-  read from the store as a granted Errand's is (`draft-autonomy-levels.md`, § Errands) and never declared by the
-  session, which means a look recorded at that head and never the obligation's state, since that reads settled when
-  review is switched off (`readErrandRoutedObligation`); required checks green; no conflict with the base; no review the
-  host requires missing; no file in the paths the project names; and at most the size the project sets, 400 changed
-  lines to start. Any failure brings today's merge ask, with the condition named. `merge-confirmation` adds one more
-  condition when it lands: no confirmation owed (`draft-merge-confirmation.md`). Each merge made this way records the
-  word it relied on and the evidence for each condition.
-- **Stopping it.** The person withdraws the word at any time, and a suspended grant releases nothing, which is how a
+- **The conditions, checked by the CLI at the exact head.** A code review settled at that head with no finding open, as
+  review itself answers for that head from the looks it credits with coverage (`draft-autonomy-levels.md`, § Errands):
+  never the session's statement, never a recorded outcome alone, and never the obligation's state, which reads settled
+  when review is switched off (`readErrandRoutedObligation`); required checks green; no conflict with the base; no
+  review the host requires missing; no file in the paths the project names; and at most the size the project sets, 400
+  changed lines to start. Any failure brings today's merge ask, with the condition named. `merge-confirmation` adds one
+  more condition when it lands: no confirmation owed (`draft-merge-confirmation.md`). Each merge made this way records
+  the word it relied on and the evidence for each condition.
+- **Stopping it.** The person withdraws the word at any time, which stops the next merge and never one the merge command
+  has already admitted (`draft-autonomy-levels.md`, § The grant), and a suspended grant releases nothing, which is how a
   hold on a project's merges applies.
 - **What it rests on.** From 2026-12-02 to 2026-12-23 this project's Errand runner asked for 72 merges over 70 pull
   requests, and every answer was yes. No run of CI on the base branch failed after them, and no later fault has been
   traced to one (counted from the runner's session log, the host and the base branch's CI runs). Replayed over those 70
   with the thresholds fixed first, the conditions pass 43: the paths stop 23, size 3 more, and a question asked in the
-  run 1 more. All 43 have a clean last look recorded at the exact merged head, and all 43 merged without conflict. Not
-  covered: a fault only the nightly Windows and macOS run finds, and a change that is wrong yet passes its review and
-  checks, which the merge ask does not catch today either.
+  run 1 more. All 43 have a clean last look recorded at the exact merged head, the last found being pull request #1599's
+  complete hosted look in the store's archive for the quarter, and all 43 merged without conflict. Not covered: a fault
+  only the nightly Windows and macOS run finds, and a change that is wrong yet passes its review and checks, which the
+  merge ask does not catch today either.
 - **Before it is switched on,** the built check gives the same verdicts on those 70 from the records, with no later
   fault among the ones it passes. The replay is rerun weekly as merges are added, and the review condition is tested
   again on `review-orchestration-right-sizing`'s records.
