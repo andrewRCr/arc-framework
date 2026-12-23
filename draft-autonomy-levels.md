@@ -186,7 +186,12 @@ without the agent judging what it may do or the Owner being surprised.
               hook can be turned off (`hooks.pre_push`), skips new and deleted refs, and is skipped by `git push
               --no-verify`, which the push wrapper does not refuse today (`PUSH_DESTRUCTIVE_FLAGS`).
             - **Amends.** Where state is in the store the wrapper refuses every amend (`stateOffBranch`), since a task's
-              commit link keeps the old SHA after one. Nothing stops a plain `git commit --amend`.
+              commit link keeps the old SHA after one. It allowed an amend of an unpushed commit for one day
+              (`11698042d6`) before a review fix refused them all on the store (`d6be6d57c5`), though `DEV-RULES.ARC` §
+              Amend scope permits one as a same-concern fixup. A plain `git commit --amend` or a rebase of unpushed
+              commits leaves the same stale link, nothing stops either, and the repair is `arc task uncapture` by hand.
+              The refusal guards one of three ways to the same loss, and a commit no task holds, every Errand's
+              included, has no link to lose.
             - **Push checks and target.** The push wrapper refuses a push from the protected base
               (`checkBranchProtection`), a detached `HEAD`, a rebase in progress and a branch behind or diverged from
               its remote, each with a remedy, and supplies `origin`, the branch and `-u` on a first push. Git rejects
@@ -207,7 +212,8 @@ without the agent judging what it may do or the Owner being surprised.
           binding only a session's path, and is the only answer under which a harness with no automatic approval runs a
           level above `task` unprompted on a rule that admits no bypass. Its cost is a command that still runs Git and a
           rule a person allows once. Left to settle with it: whether the grammar keeps `-m` and stdin messages beside a
-          file (1,048 and 423 of 2,028 commits in the log), and how much of first-time setup stays.
+          file (1,048 and 423 of 2,028 commits in the log), whether it takes an amend of an unpushed commit and moves
+          the task's link itself, and how much of first-time setup stays.
         - **What the wrappers do today.** Where a person has allowed them in the harness they run without its per-call
           prompt: a setup workflow installs that rule and has the person watch one call, a per-machine marker records
           it, and an opt-in with the interlock settings routes a workflow's commits and pushes to them
