@@ -2937,6 +2937,20 @@ unanswered look at the head stays open on an empty source list, old attempts on 
   section exists, so the alignment check and the refresh run before the merge.
 - **An answer passed on a follow-up launch before publication** is counted too; it can only make the notes owed.
 
+#### Task 6.5: first pass held for a second (2026-12-23)
+
+- **Held, not applied.** The first pass carries the new-head check's time, the merge approval asked again and the
+  Errand's overlapping reconcile. A design unit's reconcile counts need the checkpoint to run its own reconcile, which
+  is Task 6.3.c, so 6.5 is finished on 6.3.c's head instead of landing twice.
+- **Base merges between fix rounds, decided:** counted at each launch that carries a fix round, over the previous
+  look's base tip to its own, where the change's paths overlap; launches already store a base tip, so no stored field
+  is needed. Unavailable where a launch has none. Consecutive ranges do not overlap, so each merge counts once.
+- **The host-run match, decided:** split between the two results that see its halves. `arc check new-head` states its
+  time and tree; the checkpoint states the tree each host run exercised (the head's, where the run's base is
+  contained in the head), and the landing report joins them by tree. If the run's record names no base revision,
+  this goes to the amend-design gate.
+- **Stays unavailable:** a bare `arc base merge`, and the Errand's overlap across a hand-resolved conflict.
+
 #### Task 6.1.c: an Errand's answers after publication (held for the Owner, 2026-12-23)
 
 - **What the build found.** The respond ask puts the two questions after publication (does the fix change a shipped
