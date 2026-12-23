@@ -195,6 +195,7 @@ function makeExec(opts: {
       if (ancestors.has(`${ancestor}\0${descendant}`)) return { stdout: "", stderr: "" };
       throw new Error(`${ancestor} is not an ancestor of ${descendant}`);
     }
+    if (args[0] === "rev-list" && args[1] === "--min-parents=2") return { stdout: "", stderr: "" };
     if (args[0] === "cherry") {
       return { stdout: landedBranches.has(args[2] ?? "") ? "" : `+ ${defaultSha}\n`, stderr: "" };
     }

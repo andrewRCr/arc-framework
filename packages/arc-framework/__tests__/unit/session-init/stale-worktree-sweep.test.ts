@@ -137,6 +137,7 @@ function buildExec(opts: { clean: boolean; merged: boolean; shippedFromRef?: boo
     if (args[0] === "status") {
       return { stdout: opts.clean ? "" : " M file.ts\n", stderr: "" };
     }
+    if (args[0] === "rev-list" && args[1] === "--min-parents=2") return { stdout: "", stderr: "" };
     if (args[0] === "cherry") {
       return { stdout: opts.merged ? "" : "+ deadbeef\n", stderr: "" };
     }
@@ -336,6 +337,7 @@ describe("runStaleWorktreeSweep", () => {
         };
       }
       if (args[0] === "status") return { stdout: "", stderr: "" };
+      if (args[0] === "rev-list" && args[1] === "--min-parents=2" && args[3] === `^${baseOid}` && execOptions?.objectAccess === "local-only") return { stdout: "", stderr: "" };
       if (args[0] === "cherry") {
         if (args[1] !== baseOid) return { stdout: `+ ${"a".repeat(40)}\n`, stderr: "" };
         if (execOptions?.objectAccess !== "local-only") throw new Error("object access was not local-only");
