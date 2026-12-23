@@ -2594,8 +2594,8 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
       branch renamed to "admits a second same-head Errand pass…", the no-token call; and "admits a moved-head
       Candidate request…", which the nightly fails at an earlier assertion), and `errand.e2e`'s six (four time-outs,
       two no-token). In `review-accepted-stop.e2e`, the cancelled-dispatches cases pass (84 s and 156 s), and
-      "supersedes an unperformed singleton fix approval after a stop" hit its CLI call's 20 s limit. It runs again
-      alone as `51246223271`.
+      "supersedes an unperformed singleton fix approval after a stop" hit its CLI call's 20 s limit. Run again alone
+      (`51246223271`), the file passes on Windows and macOS; the limit is unchanged.
 - **Task 5.2, first round (2026-12-22).** Built in a lane on 5.5's staged tree, where its full tiers passed.
   `arc review respond`'s first call is the ask. It carries the criteria read's dispositions beside the code read's,
   counted apart; each code fix's reader (`provisionalPassAssessment.fixReader`); closure's `cancelled` and `codeBar`;
@@ -2849,6 +2849,25 @@ unanswered look at the head stays open on an empty source list, old attempts on 
   the publication, and opening a second draft, which leaves the closed request and its review history behind.
 - **The verb never pushes.** Pushes stay under the push interlock; where the exact head is not on the remote, the verb
   runs closure and the comparison and names the push when they pass.
+
+#### Task 6.2.a's design half and Task 6.1.a, as built (2026-12-22)
+
+- **A ready singleton no launch reached copies nothing under `specs`.** No command reaches that state; eight seeded tests
+  do (`store-publication-reuse`, `review-status-base-movement`). Set aside: refusing, or copying the design as stored,
+  either of which changes those tests for a reason the task does not give, and no read was given a design to copy.
+- **A staged change beyond the copy refuses at publication,** naming `git stash push --staged` with a named entry, as
+  the commit check's partial-staging remedy names a stash. Set aside: `git restore --staged`, which leaves the file in
+  the working tree for the merge gate to refuse.
+- **6.1.a's kept arms.** The inventory pins, each with its reason, the arms no single command advances: respond's
+  `ready-to-settle` (one settle per hosted finding), `settled | already-settled / continue-review` and the fix-round
+  re-entries (the next look's entry at a head the response does not name), `actor-mismatch | missing-record`, resolve's
+  `findings / respond`, hosted `try-next-source`, `merged-stale-head / reconcile-head`, base merge's `skipped-clean /
+  continue-reconcile`, and the checkpoint's Candidate arms. Task 6.1.c's reference continues the fix-round ones.
+- **Shipped text for Task 7.1.** A singleton's printed `nextAction` is now the shared name, and its command is in
+  `continuation.argv`. `prepare-design-unit.md` and `integrate-design-unit.md` still read `nextAction.command` and
+  `nextAction.kind`; the rewrite reads `continuation`.
+- **Combined, the two builds needed one change:** 6.2.a's new cases in `review-local-native-defaults.test.ts` parse with
+  the printed prepare schema 6.1.a introduced.
 
 #### At the next merge of `main` (planned, 2026-12-22)
 
