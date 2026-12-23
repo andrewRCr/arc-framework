@@ -105,7 +105,8 @@ function formatEntryStatuses(entries: PortabilityResult["entries"]): string[] {
     .map(({ entry }) => `- ${label} · ${identityLabel(entry)} · text ${JSON.stringify(entry.text)}`));
 }
 
-const pathStart = String.raw`(?:file:\/\/\/?(?:[a-z]:[\\/])?|[a-z]:[\\/]|[\\/]{1,2}|[\p{L}\p{N}_.@~+-]+[\\/])`;
+// a bare separator starts a path only with a path character after it, so the `//` in `// Object.is equality` stays
+const pathStart = String.raw`(?:file:\/\/\/?(?:[a-z]:[\\/])?|[a-z]:[\\/]|[\\/]{1,2}(?=[^\s"'\x60<>()\u005b\u005d{},;:!?\\/])|[\p{L}\p{N}_.@~+-]+[\\/])`;
 const barePathEnd = String.raw`[^\s"'\x60<>()\u005b\u005d{},;:!?]*(?<!\.)`;
 const messageParts = new RegExp(
   String.raw`(["'\x60])(${pathStart}.*?)\1|(?<![\p{L}\p{N}_\\/])(${pathStart}${barePathEnd})|\d+`, "giu",

@@ -194,6 +194,7 @@ describe("portability summary", () => {
         error(String.raw`EPERM: operation not permitted, rmdir 'C:\Users\RUNNER~1\AppData\Local\Temp\arc-prepared-copy-Cs3dE4\repo'`),
         error("ENOENT: could not open file:///C:/Users/RUNNER~1/AppData/Local/Temp/arc-test-x9Yz/work/state23.json (attempt 3)"),
         error(String.raw`ENOENT: could not rename '../fixtures/record22.json' -> results\latest\record22.json (attempt 3)`),
+        error("expected 1 to be +0 // Object.is equality"),
       ]), testTask("new", "reads a branch", [error("Branch is missing")])],
       macos: [fileTask(), testTask("worktree", "closes a worktree", [limit,
         error("EPERM: operation not permitted, rmdir '/tmp/arc-prepared-copy-M3N9Tx/repo'\nCleanup was retried"),
@@ -211,6 +212,8 @@ describe("portability summary", () => {
       "- 2 errors", "", "      ENOENT: could not rename '<path>' -> <path> (attempt <n>)", "",
       `  - windows · ${file} · test "reuses a prepared copy" (shard 1, attempt 1, task copy)`,
       `  - macos · ${file} · test "closes a worktree" (shard 1, attempt 1, task worktree)`,
+      "- 1 error", "", "      expected <n> to be +<n> // Object.is equality", "",
+      `  - windows · ${file} · test "reuses a prepared copy" (shard 1, attempt 1, task copy)`,
       "- 1 error", "", "      EPERM: operation not permitted, rmdir '<path:arc-prepared-copy->'", "      Cleanup was retried", "",
       `  - macos · ${file} · test "closes a worktree" (shard 1, attempt 1, task worktree)`,
     ].join("\n"));
