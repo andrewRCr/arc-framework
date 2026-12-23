@@ -18,7 +18,7 @@ export const HELP_GROUPS: Readonly<Record<string, readonly (readonly [string, re
     ["Plan and organize work:", ["start", "stub", "promote", "demote", "rename", "cohort", "decompose", "set-class", "set-priority", "set-stage", "finalize", "repoint-design"]],
     ["Run and resume work:", ["activate", "deactivate", "pause", "handover", "resume", "materialize", "reopen", "abandon", "task", "design-unit", "attest", "candidate"]],
     ["Review and land work:", ["review", "publish", "integrate", "merge", "base", "delivery", "release", "archive", "teardown"]],
-    ["Run errands and synchronize:", ["errand", "route", "handoff", "edit", "save", "sync", "user"]],
+    ["Run errands and synchronize:", ["errand", "route", "entry", "handoff", "edit", "save", "sync", "user"]],
     ["Set up and maintain ARC:", ["init", "join", "editor", "update", "health", "diff", "selection", "check", "config", "schema", "store"]],
   ],
   review: [
@@ -157,6 +157,20 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
         + "Add --json for JSON output."],
       ["Choose one:", "A slug, --project, --user, --conflicts, --session-init, --session-handoff, or --recover. "
         + "These modes are mutually exclusive."],
+    ],
+  },
+  "entry": { summary: COMMAND_SUMMARIES["entry"], notes: [["Related:", "arc entry removals --help"]] },
+  "entry removals": {
+    summary: COMMAND_SUMMARIES["entry removals"],
+    examples: [
+      ["arc entry removals 1a2b3c4d", "Find why an entry was removed"],
+      ["arc entry removals --since 2026-01-01", "List every removal from a date on"],
+    ],
+    notes: [
+      ["What it covers:", "The project inbox, every design unit's list, and your own personal inbox. "
+        + "An ID is unique only within one list, so one ID can return several entries.\n"
+        + "An entry deleted by hand in its file has no recorded reason. "
+        + "Ended design units whose history is not in this clone are named beside the results."],
     ],
   },
   "user inbox-remove": {

@@ -33,6 +33,7 @@ export const PRODUCTION_SCHEMA_IDS = [
   "disposition-set-preimage",
   "disposition-set-state",
   "domain-rules-session-init",
+  "entry-removals-result",
   "errand-queue-result",
   "errand-queue-set-request",
   "errand-staleness-sweep",

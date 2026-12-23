@@ -300,6 +300,11 @@ arc route <id> --from <list> --expected-version <version> --to <destination> [--
 arc route --to <destination> [--section <name>] --template
 arc route --to <destination> [--section <name>]
 
+# Past removals — find why entries were removed, by ID or since a date, in the project inbox, design-unit lists, and
+# your personal inbox
+arc entry removals <id>... [--json]
+arc entry removals --since <YYYY-MM-DD> [--json]
+
 # Errand lifecycle — no meta; `open` exactly resumes an existing eligible identity
 arc errand next [--json]
 arc errand open <slug> [--intent <text>] [--from-inbox <personal|project>:<id>] [--isolate] [--json]

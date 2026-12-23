@@ -104,6 +104,7 @@ export class RefOperationScope {
     const readMany = store.readMany?.bind(store);
     const lookupSlugs = store.lookupSlugs?.bind(store);
     const openWork = store.openWork?.bind(store);
+    const pastRemovals = store.pastRemovals?.bind(store);
     return {
       capabilities: store.capabilities,
       read: (...args) => this.nested(() => store.read(...args)),
@@ -117,6 +118,7 @@ export class RefOperationScope {
       lookup: (...args) => this.nested(() => store.lookup(...args)),
       ...lookupSlugs && { lookupSlugs: async input => input.slugs.length === 0 ? [] : this.nested(() => lookupSlugs(input)) },
       ...openWork && { openWork: () => this.nested(openWork) },
+      ...pastRemovals && { pastRemovals: input => this.nested(() => pastRemovals(input)) },
       pull: (...args) => this.nested(() => store.pull(...args)),
       push: (...args) => this.nested(() => store.push(...args)),
       maintain: (...args) => this.nested(() => store.maintain(...args)),

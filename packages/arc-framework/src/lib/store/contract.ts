@@ -7,6 +7,7 @@ import { StoredProvenanceSchema } from "./links.js";
 import { BatchCreationReceiptSchema } from "./creation-receipt.js";
 import type { LookupInput, LookupResult } from "./lookup.js";
 import type { OpenWork } from "./open-work.js";
+import type { PastRemovals, PastRemovalsInput } from "./past-removals.js";
 import type { ListingOutcome, ListInput, ReadInput, StoreCapabilities, StoreRecord } from "./read.js";
 import type { StoreResult } from "./refusal.js";
 import type { PullInput, PullResult, PushInput, PushResult, MaintainResult } from "./sync.js";
@@ -59,6 +60,8 @@ export interface Store {
   lookupSlugs?(input: { slugs: readonly Slug[] }): Promise<StoreResult<LookupResult>[]>;
   /** Return every open design unit, cohort and Errand, naming each one that could not be read. */
   openWork?(): Promise<StoreResult<OpenWork>>;
+  /** Return the entry removals recorded with a reason, naming what could not be searched. Never reads another person's inbox. */
+  pastRemovals?(input: PastRemovalsInput): Promise<StoreResult<PastRemovals>>;
   /** Publish every eligible family and retain independent failures. */
   push(input?: PushInput): Promise<StoreResult<PushResult>>;
   /** Fetch and merge state without publishing it. */
@@ -68,4 +71,5 @@ export interface Store {
 }
 
 /** Read operations available over another remote's state. */
-export type ReadOnlyStore = Pick<Store, "capabilities" | "read" | "readMany" | "list" | "version" | "history" | "changes" | "lookup" | "lookupSlugs" | "openWork">;
+export type ReadOnlyStore = Pick<Store, "capabilities" | "read" | "readMany" | "list" | "version" | "history" | "changes" | "lookup" | "lookupSlugs"
+  | "openWork" | "pastRemovals">;

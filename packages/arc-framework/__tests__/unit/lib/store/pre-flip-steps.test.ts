@@ -1,7 +1,7 @@
 /** Each in-repo refusal names the concrete step that does its verb's job while state stays in the checkout. */
 import { describe, expect, it } from "vitest";
 import {
-  adversarialRecordStep, cohortCloseStep, cohortRemoveStep, errandQueueStep,
+  adversarialRecordStep, cohortCloseStep, cohortRemoveStep, entryRemovalsStep, errandQueueStep,
   handoffWriteStep, handoverStep, inboxListStep, inboxRemoveByIdStep, projectionSaveStep, releaseCloseStep,
   resumeParkedStep, routeStep, taskMarkStep,
 } from "../../../../src/lib/store/pre-flip-steps.js";
@@ -49,6 +49,10 @@ describe("pre-flip steps", () => {
     expect(step).toContain("Inbound Buffer — Pending Integration");
     expect(step).toContain(".arc/backlog/INBOX.PROJECT.md");
     expect(step).not.toMatch(/route-discovered-work|Binding/u);
+  });
+
+  it("entry removals names the file whose Git history still holds the text", () => {
+    expect(entryRemovalsStep()).toMatch(/git log -p -- \.arc\/backlog\/INBOX\.PROJECT\.md\..*no reason for a removal/u);
   });
 
   it("errand queue names its read separately from its write", () => {

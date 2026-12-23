@@ -1642,6 +1642,16 @@ program
     await (await import("./handlers/route.js")).handleRoute(entryId, opts, context);
   }));
 
+const entryCmd = program.command("entry").description("Work with entries in inboxes and design-unit lists");
+entryCmd
+  .command("removals [ids...]")
+  .description("Find why entries were removed, by ID or since a date, in the project inbox, design-unit lists, and your personal inbox")
+  .option("--since <date>", "Find every removal from this date on (YYYY-MM-DD), in place of IDs")
+  .option("--json", "Emit the typed search result")
+  .action(withInteractionContext({ machineReadable: (opts) => opts.json === true }, async (context, ids: string[], opts: { since?: string; json?: boolean }) => {
+    await (await import("./handlers/entry.js")).handleEntryRemovals(ids, opts, context);
+  }));
+
 const handoff = program.command("handoff").description("Write session handoff state");
 handoff
   .command("write <file>")

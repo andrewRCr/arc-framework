@@ -52,6 +52,7 @@ it("returns the tracked-state refusal for each item and no results for empty bat
   expect(await store.readMany?.({ references })).toEqual([item, item]);
   expect(await store.lookupSlugs?.({ slugs })).toEqual([item, item]);
   expect(await store.openWork?.()).toEqual(item);
+  expect(await store.pastRemovals?.({ lists: "all", ids: ["12345678"] })).toEqual(item);
   expect(await store.readMany?.({ references: [] })).toEqual([]);
   expect(await store.lookupSlugs?.({ slugs: [] })).toEqual([]);
 });

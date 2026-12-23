@@ -4,13 +4,13 @@ import { runDormantStoreCommand, type DormantStoreCommand } from "../../src/comm
 import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
 import { createReferenceFixture } from "../helpers/store/reference-fixture.js";
 import { inRepoStore } from "../helpers/store/in-repo-ports.js";
-import { cohortCloseStep, cohortRemoveStep, errandQueueStep, handoffWriteStep, inboxListStep, routeStep } from "../../src/lib/store/pre-flip-steps.js";
+import { cohortCloseStep, cohortRemoveStep, entryRemovalsStep, errandQueueStep, handoffWriteStep, inboxListStep, routeStep } from "../../src/lib/store/pre-flip-steps.js";
 
 const cases: [DormantStoreCommand, string][] = [
   ["inbox", inboxListStep("personal")], ["route", routeStep()],
   ["locus release", "arc park"], ["errand queue", errandQueueStep("read")],
   ["errand queue set", errandQueueStep("set")], ["handoff write", handoffWriteStep()],
-  ["cohort close", cohortCloseStep()], ["cohort remove", cohortRemoveStep()],
+  ["cohort close", cohortCloseStep()], ["cohort remove", cohortRemoveStep()], ["entry removals", entryRemovalsStep()],
 ];
 describe("dormant store command capability boundary", () => {
   it.each(cases)("refuses %s over the in-repo backend", (command, serving) => {

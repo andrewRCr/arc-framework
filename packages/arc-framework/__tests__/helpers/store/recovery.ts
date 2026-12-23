@@ -49,6 +49,7 @@ export const refusalRecoveryTable: Record<RefusalCode, readonly RecoveryCase[]> 
     produce: {
       "projection-admission": "Submit a prepared projection request to an interim backend.",
       "open-work": "Read all open work from an interim backend.",
+      "past-removals": "Search an interim backend for past removals.",
       "batch-observations": "Submit a nonempty atomic observation basis to an interim backend.",
       "cross-substrate-batch": "Batch records across the interim backend's physical substrates.",
       "uncovered-state-version": "Request saved state for records outside that version's coverage.",
@@ -64,6 +65,7 @@ export const refusalRecoveryTable: Record<RefusalCode, readonly RecoveryCase[]> 
     repair: {
       "projection-admission": "Use a backend supporting atomic prepared projection admission.",
       "open-work": "Use a backend that keeps every open item's names beside its record.",
+      "past-removals": "Use a backend that records why an entry was removed.",
       "batch-observations": "Use a backend that supports atomic read observations.",
       "cross-substrate-batch": "Sequence the writes in their separate substrates.",
       "uncovered-state-version": "Bind reads and changes by each record's own version.",

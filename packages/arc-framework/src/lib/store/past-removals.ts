@@ -1,0 +1,58 @@
+/** past removals of list entries, as a store finds them in one search of its commit messages */
+import type { Slug } from "../kernel/schema/slug.js";
+import type { RemovalRecord } from "./removal-record.js";
+import type { Remedy } from "./refusal.js";
+
+/**
+ * what a search covers, and which removals it returns
+ *
+ * `all` covers the project inbox, every design unit's list and the reader's own personal inbox. `inboxes` covers the
+ * project inbox and the reader's own, over a period only, so that its cost stays with what was written in that period.
+ */
+export type PastRemovalsInput =
+  | { readonly lists: "all"; readonly ids: readonly string[] }
+  | { readonly lists: "all" | "inboxes"; readonly since: Date };
+
+/** one removed entry as its removal recorded it, under the names of that time */
+export interface PastRemoval {
+  readonly removal: RemovalRecord;
+  readonly removedAt: Date;
+}
+
+/** an ended design unit whose history this clone does not hold, so any removal from its list stays unknown */
+export interface UnitWithoutHistory { readonly name: Slug; readonly uid: string }
+
+/** a part of the store that could not be searched: a commit, a ref or an archive folder */
+export interface UnreadRemovals { readonly at: string; readonly condition: string; readonly remedy: Remedy }
+
+/** what the search found, newest first, beside everything it could not search */
+export interface PastRemovals {
+  readonly removals: readonly PastRemoval[];
+  readonly unitsWithoutHistory: readonly UnitWithoutHistory[];
+  readonly unread: readonly UnreadRemovals[];
+  /** false where no identity is configured, so there is no personal inbox to search */
+  readonly personalSearched: boolean;
+}
+
+/** the removals one write recorded; a write that leaves a conflict, or changes several refs, records them more than once */
+export interface RemovalBatch {
+  readonly batchId: string;
+  readonly writtenAt: Date;
+  readonly removals: readonly RemovalRecord[];
+}
+
+/**
+ * select the removals a search asked for
+ * @param batches - every batch found, in any order, a repeated one included
+ * @param input - what was asked for
+ * @param identity - the reader, whose own personal inbox is the only one shown
+ * @returns each removal once, newest first
+ */
+export function selectPastRemovals(batches: readonly RemovalBatch[], input: PastRemovalsInput, identity: string | null): PastRemoval[] {
+  const covered = ({ list }: RemovalRecord): boolean => list.kind === "personal/inbox" ? list.owner.name === identity
+    : input.lists === "all" || list.kind === "project-inbox/inbox";
+  const asked = ({ removal, removedAt }: PastRemoval): boolean => "ids" in input ? input.ids.includes(removal.id) : removedAt >= input.since;
+  const once = new Map(batches.map(batch => [batch.batchId, batch]));
+  return [...once.values()].flatMap(({ writtenAt, removals }) => removals.filter(covered).map(removal => ({ removal, removedAt: writtenAt })))
+    .filter(asked).sort((left, right) => right.removedAt.getTime() - left.removedAt.getTime());
+}

@@ -20,6 +20,7 @@ import { historyRefRecord } from "./history.js";
 import { changesRefRecords } from "./changes.js";
 import { lookupRefRecord, lookupRefSlugs } from "./lookup.js";
 import { readRefOpenWork } from "./open-work.js";
+import { readRefPastRemovals } from "./past-removals.js";
 import { pushRefStore } from "./push.js";
 import { pullRefStore } from "./pull.js";
 import { readSourceContext } from "./read-source-namespace.js";
@@ -152,6 +153,7 @@ function refReadOperations(context: RefBackendContext,
     changes: (input) => read((reader) => changesRefRecords(reader, input)),
     lookup: (input) => read((reader) => lookupRefRecord(reader, input)),
     openWork: () => read(readRefOpenWork),
+    pastRemovals: (input) => read((reader) => readRefPastRemovals(reader, input)),
   };
 }
 

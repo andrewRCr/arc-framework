@@ -37,6 +37,7 @@ export const referenceDeclarations: FixtureDeclarations = {
     "unsupported:unhomed-kind": "Memory serves every registered kind.",
     "unsupported:projection-admission": "Memory replays prepared projection decisions atomically with their content put.",
     "unsupported:open-work": "Memory returns all open work in one read.",
+    "unsupported:past-removals": "Memory keeps every write's provenance and searches it.",
     "unsupported:batch-observations": "Memory admits strict read observations atomically with its batch.",
     "unsupported:personal-history": "Memory records history for personal records.",
     "unsupported:links-write": "Memory stores work-item links.",

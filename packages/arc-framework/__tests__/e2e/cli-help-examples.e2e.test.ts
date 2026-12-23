@@ -9,6 +9,7 @@ const pages = [
   { path: ["status"], examples: ["arc status my-work --json", "arc status --project", "arc status --session-init --json"], notes: ["mutually exclusive", "--conflicts"] },
   { path: ["view"], examples: ["arc view tasks --current", "arc view spec --for my-work"], notes: ["for a person", "existing design unit", "session-notes displays the design unit's meta", "projected file in this checkout"] },
   { path: ["errand", "open"], examples: ["arc errand open my-fix", "arc errand open my-fix --from-inbox personal:1a2b3c4d", "arc errand open my-fix --isolate"], notes: ["existing personal inbox entry", "Get an entry ID from arc inbox personal or arc inbox project"] },
+  { path: ["entry", "removals"], examples: ["arc entry removals 1a2b3c4d", "arc entry removals --since 2026-01-01"], notes: ["your own personal inbox", "deleted by hand"] },
   { path: ["errand", "next"], examples: ["arc errand next --json"], notes: ["without opening it"] },
   { path: ["sync"], examples: ["arc sync --dry-run", "arc sync"], notes: ["Pull and publish ARC state", "planned store and branch actions"] },
   { path: ["review", "resolve"], examples: ["arc review resolve --schema", "arc review resolve request.json", "cat request.json | arc review resolve -"], notes: ["valid request", "actual review target"] },

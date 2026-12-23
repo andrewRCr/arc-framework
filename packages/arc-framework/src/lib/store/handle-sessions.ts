@@ -57,6 +57,10 @@ export function createCommandStore(live: Store, openSession?: OpenSession): Stor
         if (!store.openWork) throw new Error("The command's read session does not implement openWork");
         return store.openWork();
       }) },
+      ...live.pastRemovals && { pastRemovals: input => sessions.read(store => {
+        if (!store.pastRemovals) throw new Error("The command's read session does not implement pastRemovals");
+        return store.pastRemovals(input);
+      }) },
       write: input => sessions.storeChange(() => live.write(input)),
       batch: input => sessions.storeChange(() => live.batch(input)),
       pull: input => sessions.storeChange(() => live.pull(input), { maintains: true,

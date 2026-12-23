@@ -31,6 +31,7 @@ export function withFanOut(store: Store, deps: FanOutDependencies): Store {
   const readMany = store.readMany?.bind(store);
   const lookupSlugs = store.lookupSlugs?.bind(store);
   const openWork = store.openWork?.bind(store);
+  const pastRemovals = store.pastRemovals?.bind(store);
   const wrapped: Store = { capabilities: store.capabilities, write, batch,
     pull: input => syncAndNotify(deps, () => store.pull(input)),
     push: input => syncAndNotify(deps, () => store.push(input)),
@@ -39,6 +40,7 @@ export function withFanOut(store: Store, deps: FanOutDependencies): Store {
     ...readMany && { readMany },
     ...lookupSlugs && { lookupSlugs },
     ...openWork && { openWork },
+    ...pastRemovals && { pastRemovals },
     maintain: () => store.maintain() };
   decorated.add(wrapped);
   return wrapped;

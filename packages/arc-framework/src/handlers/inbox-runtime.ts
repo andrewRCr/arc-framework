@@ -10,9 +10,10 @@ import { runDormantStoreCommand } from "../commands/store-command-support.js";
 import { InboxResultSchema } from "../lib/inbox/types.js";
 import { RouteResultSchema } from "../lib/inbox/route.js";
 import { ErrandQueueResultSchema } from "../lib/inbox/queue.js";
+import { EntryRemovalsResultSchema } from "../lib/inbox/past-removals.js";
 import { requireArcProjectRoot } from "./shared.js";
 
-type InboxRuntimeCommand = { name: "inbox"; list: string; target?: string } | { name: "route" | "errand queue" | "errand queue set" };
+type InboxRuntimeCommand = { name: "inbox"; list: string; target?: string } | { name: "route" | "errand queue" | "errand queue set" | "entry removals" };
 
 /** Output is injectable without changing the command's runtime result. */
 export interface InboxOutput { stdout(text: string): void; stderr(text: string): void; exit(code: number): void }
@@ -51,20 +52,32 @@ export async function openInboxRuntime(command: InboxRuntimeCommand, json: boole
     ? createStoreHandle({ ...storePorts, identity: () => Promise.resolve(identity) }) : undefined;
   const store = ports.store ?? handle?.store ?? createStore(storePorts);
   if (!store.capabilities.stateOffBranch) {
-    const { refusal } = runDormantStoreCommand(command.name, store, command.name === "inbox" ? command : undefined), output = inboxOutput(ports);
-    const fields = { schemaVersion: 1, state: "refused", code: refusal.code, reason: refusal.condition, remedy: refusal.remedy };
-    const result = command.name === "inbox" ? InboxResultSchema.parse({ ...fields, mode: "inbox", list: command.list })
-      : command.name === "route" ? RouteResultSchema.parse({ ...fields, mode: "route" })
-        : ErrandQueueResultSchema.parse({ ...fields, mode: "errand-queue" });
-    output.exit(1);
-    if (json) output.stdout(`${JSON.stringify(result)}\n`);
-    else output.stderr(`Error [unsupported]: ${refusal.condition} ${refusal.remedy.text}\n`);
+    refuseDormant(command, store, json, inboxOutput(ports));
     return null;
   }
   const resolved = ports.identity ?? await resolveIdentity({ exec }) ?? "";
   identity = SlugSchema.safeParse(resolved).data ?? null;
   return { store, identity: resolved, now: ports.now ?? (() => new Date()), close: handle?.close };
 }
+
+/** print the command's refusal where state is kept in checkout files, in the command's own result shape */
+function refuseDormant(command: InboxRuntimeCommand, store: Store, json: boolean, output: InboxOutput): void {
+  const { refusal } = runDormantStoreCommand(command.name, store, command.name === "inbox" ? command : undefined);
+  output.exit(1);
+  if (json) output.stdout(`${JSON.stringify(dormantResult(command, { schemaVersion: 1, state: "refused", code: refusal.code, reason: refusal.condition, remedy: refusal.remedy }))}\n`);
+  else output.stderr(`Error [unsupported]: ${refusal.condition} ${refusal.remedy.text}\n`);
+}
+
+function dormantResult(command: InboxRuntimeCommand, fields: Record<string, unknown>): unknown {
+  switch (command.name) {
+    case "inbox": return InboxResultSchema.parse({ ...fields, mode: "inbox", list: command.list });
+    case "route": return RouteResultSchema.parse({ ...fields, mode: "route" });
+    case "entry removals": return EntryRemovalsResultSchema.parse({ ...fields, mode: "entry-removals" });
+    case "errand queue":
+    case "errand queue set": return ErrandQueueResultSchema.parse({ ...fields, mode: "errand-queue" });
+  }
+}
+
 /** Read a command's explicitly selected file/stdin request.
  * @param file - UTF-8 file or '-' for stdin.
  * @param ports - Injectable input boundary.

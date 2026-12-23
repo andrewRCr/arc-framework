@@ -6,6 +6,8 @@ export * from "./placement.js";
 export * from "./links.js";
 export * from "./lookup.js";
 export * from "./open-work.js";
+export * from "./past-removals.js";
+export * from "./removal-record.js";
 export * from "./conflict.js";
 export * from "./refusal.js";
 export * from "./read.js";

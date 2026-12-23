@@ -1,7 +1,8 @@
 /** Git message encoding for structured storage provenance and legacy history. */
 
 import type { RecordReference } from "./identity.js";
-import { StoredProvenanceSchema, type CallerProvenance, type StoredProvenance } from "./links.js";
+import type { RemovalRecord } from "./removal-record.js";
+import { CallerProvenanceSchema, StoredProvenanceSchema, type CallerProvenance, type StoredProvenance } from "./links.js";
 
 /** Render one ref commit's provenance using its first changed record as the owner. */
 export function renderStoreCommitMessage(provenance: CallerProvenance, reference: RecordReference,
@@ -32,12 +33,7 @@ function renderMessage(provenance: CallerProvenance, subject: string, batchId: s
 
 /** Recover structured provenance for a changed record, retaining unstructured messages verbatim. */
 export function parseStoreCommitProvenance(message: string, reference: RecordReference): StoredProvenance {
-  const lines = message.split("\n"), [subject = ""] = lines;
-  // Git lines end only at a newline, so a value keeps any other line separator it holds; the subject is never a trailer.
-  const trailers = new Map(lines.slice(1).flatMap((line) => {
-    const match = /^Arc-([A-Za-z-]+): (.*)$/su.exec(line);
-    return match ? [[match[1], match[2]] as const] : [];
-  }));
+  const { subject, trailers } = readTrailers(message);
   try {
     const owner = reference.owner;
     const parsed = StoredProvenanceSchema.safeParse({
@@ -54,6 +50,28 @@ export function parseStoreCommitProvenance(message: string, reference: RecordRef
     if (parsed.success) return parsed.data;
   } catch { /* A legacy message can contain text that is not JSON. */ }
   return { message };
+}
+
+/**
+ * read the removals a commit message records, whatever its other trailers say
+ * @param message - the message of a commit that carries an `Arc-Removals` trailer
+ * @returns the removals with their write's batch ID, or null where this version cannot read them
+ */
+export function parseCommitRemovals(message: string): { batchId: string; removals: RemovalRecord[] } | null {
+  const { trailers } = readTrailers(message), batchId = trailers.get("Batch");
+  try {
+    const parsed = CallerProvenanceSchema.shape.removals.unwrap().safeParse(JSON.parse(trailers.get("Removals") ?? ""));
+    return parsed.success && batchId ? { batchId, removals: parsed.data } : null;
+  } catch { return null; }
+}
+
+function readTrailers(message: string): { subject: string; trailers: Map<string | undefined, string | undefined> } {
+  const lines = message.split("\n"), [subject = ""] = lines;
+  // Git lines end only at a newline, so a value keeps any other line separator it holds; the subject is never a trailer.
+  return { subject, trailers: new Map(lines.slice(1).flatMap((line) => {
+    const match = /^Arc-([A-Za-z-]+): (.*)$/su.exec(line);
+    return match ? [[match[1], match[2]] as const] : [];
+  })) };
 }
 
 function encodeValue(value: string): string {

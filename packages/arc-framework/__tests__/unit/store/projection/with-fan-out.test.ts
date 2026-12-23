@@ -17,7 +17,7 @@ function interpose(store: Store, overrides: Partial<Store>): Store {
   } });
 }
 
-it("forwards each batch and the read of open work unchanged without capturing fan-out authority", async () => {
+it("forwards each batch, the read of open work and the search for removals unchanged without capturing fan-out authority", async () => {
   const fixture = createReferenceFixture();
   const reference = fixture.reference("work-item/meta");
   const slug = SlugSchema.parse(reference.owner.name);
@@ -25,7 +25,10 @@ it("forwards each batch and the read of open work unchanged without capturing fa
   const records = [await fixture.store.read({ reference })];
   const matches = [await fixture.store.lookup({ kind: "slug", slug })];
   const openWork = { status: "ok" as const, result: { items: [], unread: [] } };
+  const pastRemovals = { status: "ok" as const, result: { removals: [], unitsWithoutHistory: [], unread: [], personalSearched: true } };
+  const since = { lists: "inboxes" as const, since: new Date(0) };
   const source: Store = interpose(fixture.store, {
+    pastRemovals: vi.fn(async function (this: Store) { expect(this).toBe(source); return pastRemovals; }),
     openWork: vi.fn(async function (this: Store) { expect(this).toBe(source); return openWork; }),
     readMany: vi.fn(async function (this: Store) { expect(this).toBe(source); return records; }),
     lookupSlugs: vi.fn(async function (this: Store) { expect(this).toBe(source); return matches; }) });
@@ -34,6 +37,8 @@ it("forwards each batch and the read of open work unchanged without capturing fa
   expect(await wrapped.readMany?.({ references: [reference] })).toBe(records);
   expect(await wrapped.lookupSlugs?.({ slugs })).toBe(matches);
   expect(await wrapped.openWork?.()).toBe(openWork);
+  expect(await wrapped.pastRemovals?.(since)).toBe(pastRemovals);
+  expect(source.pastRemovals).toHaveBeenCalledExactlyOnceWith(since);
   expect(source.readMany).toHaveBeenCalledExactlyOnceWith({ references: [reference] });
   expect(source.lookupSlugs).toHaveBeenCalledExactlyOnceWith({ slugs });
   expect(capture).not.toHaveBeenCalled();

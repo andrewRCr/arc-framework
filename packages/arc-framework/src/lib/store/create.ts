@@ -139,6 +139,11 @@ function readOperations({ stateOffBranch, batchedReads }: LazyStoreOptions, get:
       if (!store.openWork) throw new Error("The store backend does not implement openWork");
       return store.openWork();
     },
+    pastRemovals: async (input) => {
+      const store = await get();
+      if (!store.pastRemovals) throw new Error("The store backend does not implement pastRemovals");
+      return store.pastRemovals(input);
+    },
     ...batchedReads && {
       readMany: async (input) => {
         if (input.references.length === 0) return [];

@@ -72,6 +72,14 @@ export function routeStep(): string {
     + ` Pending Integration section; a project capture goes in ${projectInbox()}.`;
 }
 
+/** Name where a removed entry's text is still found, since nothing recorded why it went.
+ * @returns The pre-flip step.
+ */
+export function entryRemovalsStep(): string {
+  return `Read the Git history of the list's file, such as git log -p -- ${projectInbox()}. State kept in the checkout records`
+    + " no reason for a removal.";
+}
+
 /** Name where the Errand queue is read, or the command that writes it.
  * @param operation - Read the queue or set it.
  * @returns The pre-flip step.

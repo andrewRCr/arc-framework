@@ -1,6 +1,7 @@
 /** Production schema-registry composition shared by public emitters and contract verification. */
 
 import { registerInboxSchemas } from "./lib/inbox/registry.js";
+import { registerEntryRemovalsSchema } from "./lib/inbox/past-removals.js";
 import { registerCheckDeclarationSchemas } from "./lib/checks/declaration.js";
 import { registerDeliveryAuthoringSchemas } from "./lib/delivery/design-inventory.js";
 import { registerDeliveryDomainSchemas } from "./lib/delivery/schema.js";
@@ -23,6 +24,6 @@ export function createProductionSchemaRegistry(): KernelRegistry {
     registerDeliveryDomainSchemas(registerReviewDomainSchemas(createKernelRegistry())),
   )))));
   return registerInstallClaimsSchemas(
-    registerReviewRootRepairSchemas(registerInboxSchemas(registerHandoffWriteSchemas(registry))),
+    registerReviewRootRepairSchemas(registerEntryRemovalsSchema(registerInboxSchemas(registerHandoffWriteSchemas(registry)))),
   );
 }

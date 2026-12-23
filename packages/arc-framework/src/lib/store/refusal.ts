@@ -25,6 +25,7 @@ export const UNSUPPORTED_CASES = {
   "batch-observations": "terminal",
   "projection-admission": "terminal",
   "open-work": "terminal",
+  "past-removals": "terminal",
   "personal-history": "terminal",
   "links-write": "terminal",
   "placement-move": "terminal",
