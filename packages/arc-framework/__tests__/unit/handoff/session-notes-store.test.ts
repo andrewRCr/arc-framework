@@ -1,4 +1,5 @@
 /** Off-branch session context lives in the named work unit's meta projection. */
+import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
 import { ArchiveQuarterSchema } from "../../../src/lib/kernel/index.js";
 import { materializeWorkUnitSessionNotesPath, resolveWorkUnitSessionNotesPath } from "../../../src/lib/handoff/session-notes-path.js";
@@ -6,14 +7,15 @@ import { createLifecycleHarness } from "../../helpers/store/lifecycle-harness.js
 
 it.each([false, true])("resolves the record's meta without consulting workspace files, completed=%s", async completed => {
   const h = createLifecycleHarness();
+  const root = resolve("/linked");
   await h.seedMeta("demo", { state: completed ? "Shipped" : "Planning", currentWorkflow: completed ? null : "draft-design" }, completed
     ? { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } : { kind: "active" });
-  const result = await resolveWorkUnitSessionNotesPath("/linked", "andrew", "demo", { store: h.store,
+  const result = await resolveWorkUnitSessionNotesPath(root, "andrew", "demo", { store: h.store,
     access: async () => { throw new Error("Several stale workspace folders exist"); } });
-  expect(result).toEqual({ status: "resolved", path: completed
-    ? "/linked/.arc/completed/2026-q4/01_demo/meta-demo.md" : "/linked/.arc/active/meta-demo.md" });
-  expect(materializeWorkUnitSessionNotesPath("/linked", "andrew", "demo"))
-    .toBe("/linked/.arc/user/andrew/demo/SESSION-NOTES.md");
+  expect(result).toEqual({ status: "resolved", path: join(root, completed
+    ? ".arc/completed/2026-q4/01_demo/meta-demo.md" : ".arc/active/meta-demo.md") });
+  expect(materializeWorkUnitSessionNotesPath(root, "andrew", "demo"))
+    .toBe(join(root, ".arc/user/andrew/demo/SESSION-NOTES.md"));
 });
 
 it("preserves absent versus failed operational reads", async () => {

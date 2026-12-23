@@ -2,7 +2,7 @@
  * E2E coverage for the installed commit-msg hook.
  *
  * Exercises real Git hook invocation against executable installed copies in
- * temporary repositories. The tests remain standalone and import only Node builtins.
+ * temporary repositories.
  */
 
 import { execFile, spawn } from "node:child_process";
@@ -22,7 +22,8 @@ import { promisify } from "node:util";
 
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { removeGitBackedDir } from "../helpers/temp-repo.js";
+import { hookCommand, writeFakeProgram } from "../helpers/fake-program.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 const execFileAsync = promisify(execFile);
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -108,20 +109,33 @@ async function installHook(
   await git(["config", "core.hooksPath", ".arc/system/.internal/githooks"], fixture.root);
 }
 
-async function installFakeArc(
-  path: string,
-  exitCode: number,
-  label = "delegated validator",
-): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, [
-    "#!/bin/sh",
+function fakeArcBody(exitCode: number, label = "delegated validator"): string {
+  return [
     "printf '%s\\n' \"$@\" > \"$ARC_TEST_CAPTURE\"",
     `echo "${label}"`,
     `exit ${exitCode}`,
     "",
-  ].join("\n"));
-  await chmod(path, 0o755);
+  ].join("\n");
+}
+
+async function installFakeArc(directory: string, exitCode: number, label?: string): Promise<void> {
+  await mkdir(directory, { recursive: true });
+  await writeFakeProgram(directory, "arc", {
+    runtime: "shell",
+    basePath: process.env.PATH ?? "",
+    body: fakeArcBody(exitCode, label),
+  });
+}
+
+async function installGlobalFakeArc(fixture: RepositoryFixture, exitCode: number): Promise<string> {
+  const bin = join(fixture.root, "global-bin");
+  await mkdir(bin, { recursive: true });
+  await writeFakeProgram(bin, "arc", {
+    runtime: "shell",
+    basePath: process.env.PATH ?? "",
+    body: fakeArcBody(exitCode, "global validator"),
+  });
+  return [bin, restrictedPath].join(delimiter);
 }
 
 async function runProcess(
@@ -163,7 +177,7 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
-  await Promise.all(repositories.splice(0).map((root) => removeGitBackedDir(root)));
+  await removeGitBackedDirs(repositories.splice(0));
 });
 
 describe("installed commit-msg gating", () => {
@@ -207,7 +221,7 @@ describe("installed commit-msg gating", () => {
   it.each([0, 1, 2])("preserves delegated validator outcome %i during git commit", async (exitCode) => {
     const fixture = await createRepository();
     await installHook(fixture);
-    await installFakeArc(join(fixture.root, "node_modules/.bin/arc"), exitCode);
+    await installFakeArc(join(fixture.root, "node_modules/.bin"), exitCode);
 
     const result = await attemptCommit(fixture, "message validated by fake CLI");
 
@@ -227,14 +241,11 @@ describe("installed commit-msg gating", () => {
 describe("installed commit-msg CLI resolution", () => {
   it("prefers the repository-local CLI over a global executable", async () => {
     const fixture = await createRepository();
-    const globalBin = join(fixture.root, "global-bin");
     await installHook(fixture);
-    await installFakeArc(join(fixture.root, "node_modules/.bin/arc"), 0, "local validator");
-    await installFakeArc(join(globalBin, "arc"), 1, "global validator");
+    await installFakeArc(join(fixture.root, "node_modules/.bin"), 0, "local validator");
+    const PATH = await installGlobalFakeArc(fixture, 1);
 
-    const result = await attemptCommit(fixture, "local validation wins", {
-      PATH: `${globalBin}${delimiter}${restrictedPath}`,
-    });
+    const result = await attemptCommit(fixture, "local validation wins", { PATH });
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout + result.stderr).toContain("local validator");
@@ -243,13 +254,10 @@ describe("installed commit-msg CLI resolution", () => {
 
   it("falls back to a global CLI when the repository has no local executable", async () => {
     const fixture = await createRepository();
-    const globalBin = join(fixture.root, "global-bin");
     await installHook(fixture);
-    await installFakeArc(join(globalBin, "arc"), 0, "global validator");
+    const PATH = await installGlobalFakeArc(fixture, 0);
 
-    const result = await attemptCommit(fixture, "global validation fallback", {
-      PATH: `${globalBin}${delimiter}${restrictedPath}`,
-    });
+    const result = await attemptCommit(fixture, "global validation fallback", { PATH });
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout + result.stderr).toContain("global validator");
@@ -273,16 +281,16 @@ describe("installed commit-msg CLI resolution", () => {
   it("passes a spaced message path as one argument through the direct hook shape", async () => {
     const fixture = await createRepository("arc installed commit hook with spaces-");
     await installHook(fixture);
-    await installFakeArc(join(fixture.root, "node_modules/.bin/arc"), 0);
+    await installFakeArc(join(fixture.root, "node_modules/.bin"), 0);
     const messagePath = join(fixture.root, "message path with spaces.txt");
     await writeFile(messagePath, "direct spaced path validation\n");
 
-    const result = await runProcess(
+    const launch = await hookCommand(
       join(fixture.root, ".arc/system/.internal/githooks/commit-msg"),
       [messagePath],
-      fixture.root,
       { ...process.env, ARC_TEST_CAPTURE: fixture.capturePath, NO_COLOR: "1" },
     );
+    const result = await runProcess(launch.file, launch.args, fixture.root, launch.env);
 
     expect(result.exitCode).toBe(0);
     const args = (await readFile(fixture.capturePath, "utf8")).trimEnd().split("\n");
@@ -293,7 +301,7 @@ describe("installed commit-msg CLI resolution", () => {
   it("passes a spaced message path as one argument through a hook-manager shape", async () => {
     const fixture = await createRepository("arc managed commit hook with spaces-");
     await installHook(fixture);
-    await installFakeArc(join(fixture.root, "node_modules/.bin/arc"), 0);
+    await installFakeArc(join(fixture.root, "node_modules/.bin"), 0);
     const managedHook = join(fixture.root, ".husky/commit-msg");
     await mkdir(dirname(managedHook), { recursive: true });
     await writeFile(managedHook, [
@@ -305,12 +313,12 @@ describe("installed commit-msg CLI resolution", () => {
     const messagePath = join(fixture.root, "managed message path with spaces.txt");
     await writeFile(messagePath, "managed spaced path validation\n");
 
-    const result = await runProcess(
+    const launch = await hookCommand(
       managedHook,
       [messagePath],
-      fixture.root,
       { ...process.env, ARC_TEST_CAPTURE: fixture.capturePath, NO_COLOR: "1" },
     );
+    const result = await runProcess(launch.file, launch.args, fixture.root, launch.env);
 
     expect(result.exitCode).toBe(0);
     const args = (await readFile(fixture.capturePath, "utf8")).trimEnd().split("\n");

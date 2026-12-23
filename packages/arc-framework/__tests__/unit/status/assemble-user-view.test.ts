@@ -1,8 +1,12 @@
+import { join, resolve } from "node:path";
 import { describe, it, expect, vi } from "vitest";
 
 import { assembleStatusUserView } from "../../../src/lib/status/assemble-user-view.js";
 import type { ExecResult, GitExec } from "../../../src/lib/git/exec.js";
 import { worktreePorcelainZ } from "../../helpers/worktree-porcelain.js";
+
+const REPO_ROOT = resolve("/repo");
+const LINKED_ROOT = resolve("/repo-linked");
 
 /**
  * Exec stub answering the reads the assembled view makes in local-only mode:
@@ -23,7 +27,7 @@ function makeExec(overrides: { forEachRef?: string; worktreeList?: string } = {}
 describe("assembleStatusUserView", () => {
   it("binds the seams and renders the two-section view over empty local state", async () => {
     const view = await assembleStatusUserView({
-      cwd: "/repo-with-no-planned-metas",
+      cwd: resolve("/repo-with-no-planned-metas"),
       exec: makeExec(),
       identity: "andrew",
       teamMode: false,
@@ -41,7 +45,7 @@ describe("assembleStatusUserView", () => {
   it("short-circuits when no identity is resolved (the view is identity-scoped)", async () => {
     const exec = makeExec();
     const view = await assembleStatusUserView({
-      cwd: "/repo",
+      cwd: REPO_ROOT,
       exec,
       identity: null,
       teamMode: false,
@@ -56,14 +60,14 @@ describe("assembleStatusUserView", () => {
   it("reads the STATUS.USER cache from the primary worktree when invoked from a linked worktree", async () => {
     const paths: string[] = [];
     const view = await assembleStatusUserView({
-      cwd: "/repo-linked",
+      cwd: LINKED_ROOT,
       exec: makeExec({
         worktreeList: [
-          "worktree /repo",
+          `worktree ${REPO_ROOT}`,
           "HEAD 1111111111111111111111111111111111111111",
           "branch refs/heads/main",
           "",
-          "worktree /repo-linked",
+          `worktree ${LINKED_ROOT}`,
           "HEAD 2222222222222222222222222222222222222222",
           "branch refs/heads/feat/demo",
           "",
@@ -79,7 +83,7 @@ describe("assembleStatusUserView", () => {
     });
 
     expect(view.source).toBe("cache-missing");
-    expect(paths).toContain("/repo/.arc/user/andrew/STATUS.USER.md");
+    expect(paths).toContain(join(REPO_ROOT, ".arc/user/andrew/STATUS.USER.md"));
   });
 
   it("writes a freshly rendered STATUS.USER cache to the primary worktree", async () => {
@@ -87,14 +91,14 @@ describe("assembleStatusUserView", () => {
     const mkdirs: string[] = [];
 
     const view = await assembleStatusUserView({
-      cwd: "/repo-linked",
+      cwd: LINKED_ROOT,
       exec: makeExec({
         worktreeList: [
-          "worktree /repo",
+          `worktree ${REPO_ROOT}`,
           "HEAD 1111111111111111111111111111111111111111",
           "branch refs/heads/main",
           "",
-          "worktree /repo-linked",
+          `worktree ${LINKED_ROOT}`,
           "HEAD 2222222222222222222222222222222222222222",
           "branch refs/heads/feat/demo",
           "",
@@ -115,10 +119,10 @@ describe("assembleStatusUserView", () => {
     });
 
     expect(view.source).toBe("rendered");
-    expect(mkdirs).toEqual(["/repo/.arc/user/andrew"]);
+    expect(mkdirs).toEqual([join(REPO_ROOT, ".arc/user/andrew")]);
     expect(writes).toEqual([
       {
-        path: "/repo/.arc/user/andrew/STATUS.USER.md",
+        path: join(REPO_ROOT, ".arc/user/andrew/STATUS.USER.md"),
         content: `${view.output}\n`,
       },
     ]);

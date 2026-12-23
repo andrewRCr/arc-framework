@@ -17,7 +17,7 @@ import {
 import { composePreBindingDeliveryReviewTargets } from
   "../../src/scripts/review-gate/policy/pre-publication-delivery-targets.js";
 import { deliveryThreeMemberStackPlanFixture } from "../fixtures/delivery-plan.js";
-import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
 
@@ -25,7 +25,7 @@ const execFileAsync = promisify(execFile);
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map(async (root) => removeGitBackedDir(root)));
+  await removeGitBackedDirs(roots.splice(0));
 });
 
 describe("pre-publication delivery target composition", () => {

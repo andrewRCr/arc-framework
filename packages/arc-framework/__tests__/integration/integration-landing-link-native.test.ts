@@ -1,6 +1,6 @@
 /** Already-landed native integration repairs durable traceability through the ordinary handler. */
-import { chmod, mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
-import { basename, delimiter, join } from "node:path";
+import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import { basename, join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { handleIntegrationMerge } from "../../src/handlers/integration.js";
 import { IntegrationMergeResultSchema } from "../../src/scripts/integration/merge.js";
@@ -15,6 +15,7 @@ import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import type { Store } from "../../src/lib/store/index.js";
 import { RecordReferenceSchema, sameOwner } from "../../src/lib/store/identity.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 import { lackingEndedHistory } from "../helpers/store/ended-history.js";
 import { makeTempRoot, removeGitBackedDir } from "../helpers/temp-repo.js";
 import { selectStore } from "../../src/lib/store/create.js";
@@ -78,19 +79,18 @@ async function landed(archived = false, binding: boolean | "workspace" = true, c
   if (checkpointWorktree === "linked") await git("worktree", "remove", "--force", checkpointCwd);
   const bin = await makeTempRoot("arc-landing-host-bin-");
   onTestFinished(() => removeGitBackedDir(bin));
+  const oldPath = process.env.PATH;
   const host = async (identity: string | null, confirmedHead = head) => {
     const candidate = { number: 42, url: "https://github.com/owner/repo/pull/42", state: "MERGED",
       baseRefName: "main", headRefName: branch, headRefOid: head };
     const confirmation = { number: 42, merged: true, merge_commit_sha: identity,
       base: { ref: "main" }, head: { ref: branch, sha: confirmedHead } };
-    await writeFile(join(bin, "gh"), ["#!/bin/sh", 'case "$1:$2" in',
+    const body = ['case "$1:$2" in',
       `pr:list) printf '%s\\n' '${JSON.stringify([candidate])}' ;;`,
       `api:repos/owner/repo/pulls/42) printf '%s\\n' '${JSON.stringify(confirmation)}' ;;`,
-      '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n"));
-    await chmod(join(bin, "gh"), 0o755);
+      '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n");
+    process.env.PATH = await writeFakeProgram(bin, "gh", { runtime: "shell", basePath: oldPath ?? "", body });
   };
-  const oldPath = process.env.PATH;
-  process.env.PATH = `${bin}${delimiter}${oldPath ?? ""}`;
   onTestFinished(() => { if (oldPath === undefined) delete process.env.PATH; else process.env.PATH = oldPath; });
   const run = async (store: Store = checkpointStore, readProjectId = h.reference.projectId, bindOwner = binding !== "workspace", name = "example") => {
     let output = "";

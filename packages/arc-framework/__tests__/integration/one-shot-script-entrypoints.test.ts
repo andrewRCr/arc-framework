@@ -1,17 +1,15 @@
-import { execFile } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { promisify } from "node:util";
 
 import { afterEach, describe, expect, it } from "vitest";
 
 import { CALL_LIMIT } from "../helpers/call-limit.js";
+import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
+import { expectedRejection } from "../helpers/expected-rejection.js";
 
-const execute = promisify(execFile);
 const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url));
-const npmExecutable = process.platform === "win32" ? "npm.cmd" : "npm";
 const PROCESS_TIMEOUT_MS = 15_000;
 const REPOSITORY_SCAN_TIMEOUT_MS = 30_000;
 
@@ -86,12 +84,13 @@ describe("one-shot TypeScript package scripts", () => {
     const { marker, nodeOptions } = await createListenProbe();
     const output = join(temporaryRoot!, "command-input-inventory.md");
 
-    const result = await execute(
-      npmExecutable,
+    const result = await execaWithTimeLimit(
+      "npm",
       ["run", "-s", "inventory:command-inputs", "-w", "packages/arc-framework", "--", "--output", output],
       {
         cwd: repositoryRoot,
         encoding: "utf8",
+        stripFinalNewline: false,
         env: { ...process.env, FORCE_COLOR: undefined, ARC_LISTEN_PROBE: marker, NODE_OPTIONS: nodeOptions },
       },
     );
@@ -105,17 +104,18 @@ describe("one-shot TypeScript package scripts", () => {
   it("preserves failure output and exit status without opening an auxiliary listener", async () => {
     const { marker, nodeOptions } = await createListenProbe();
 
-    await expect(execute(
-      npmExecutable,
+    expect(await expectedRejection(execaWithTimeLimit(
+      "npm",
       ["run", "-s", "inventory:command-inputs", "-w", "packages/arc-framework", "--", "--output"],
       {
         cwd: repositoryRoot,
         encoding: "utf8",
+        stripFinalNewline: false,
         timeout: CALL_LIMIT,
         env: { ...process.env, FORCE_COLOR: undefined, ARC_LISTEN_PROBE: marker, NODE_OPTIONS: nodeOptions },
       },
-    )).rejects.toMatchObject({
-      code: 1,
+    ))).toMatchObject({
+      exitCode: 1,
       stdout: "",
       stderr: expect.stringContaining("--output requires a path"),
     });
@@ -123,8 +123,8 @@ describe("one-shot TypeScript package scripts", () => {
   }, 2 * CALL_LIMIT);
 
   it("shows prose formatter usage before validating help as a Markdown path", async () => {
-    const result = await execute(npmExecutable, ["run", "-s", "format:prose", "--", "--help"], {
-      cwd: repositoryRoot, encoding: "utf8", env: { ...process.env, FORCE_COLOR: undefined },
+    const result = await execaWithTimeLimit("npm", ["run", "-s", "format:prose", "--", "--help"], {
+      cwd: repositoryRoot, encoding: "utf8", stripFinalNewline: false, env: { ...process.env, FORCE_COLOR: undefined },
     });
     expect(result.stdout).toContain("Usage: npm run format:prose");
     expect(result.stdout).toContain("--line");
@@ -132,9 +132,10 @@ describe("one-shot TypeScript package scripts", () => {
   }, PROCESS_TIMEOUT_MS);
 
   it("shows framework renderer usage before validating help as a Markdown path", async () => {
-    const result = await execute(npmExecutable, ["run", "-s", "render:framework", "--", "--help"], {
+    const result = await execaWithTimeLimit("npm", ["run", "-s", "render:framework", "--", "--help"], {
       cwd: repositoryRoot,
       encoding: "utf8",
+      stripFinalNewline: false,
       env: { ...process.env, FORCE_COLOR: undefined },
     });
 

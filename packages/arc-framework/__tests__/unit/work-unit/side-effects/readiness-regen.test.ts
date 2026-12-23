@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import {
   reconcileStatusUser,
@@ -164,17 +164,18 @@ describe("reconcileStatusUserSideEffect", () => {
 describe("reconcileRoadmap", () => {
   it("writes and stages the deterministic ROADMAP view", async () => {
     const { ctx, state } = buildRoadmapCtx("# Roadmap\n\nrows");
+    const root = resolve("/repo");
 
     const advisory = await reconcileRoadmap(ctx, {
-      cwd: "/repo",
+      cwd: root,
       slug: "demo-wu",
       from: ACTIVE,
       to: PARKED,
     });
 
-    const expectedPath = join("/repo", ".arc", "backlog", "ROADMAP.md");
+    const expectedPath = join(root, ".arc", "backlog", "ROADMAP.md");
     expect(advisory).toBeUndefined();
-    expect(state.mkdirs).toEqual([join("/repo", ".arc", "backlog")]);
+    expect(state.mkdirs).toEqual([join(root, ".arc", "backlog")]);
     expect(state.writes).toEqual([{ path: expectedPath, content: "# Roadmap\n\nrows\n" }]);
     expect(state.stages).toEqual([expectedPath]);
   });
@@ -183,7 +184,7 @@ describe("reconcileRoadmap", () => {
     const { ctx, state } = buildRoadmapCtx("# Roadmap\n\nrows", ["source snapshot degraded"]);
 
     const advisory = await reconcileRoadmap(ctx, {
-      cwd: "/repo",
+      cwd: resolve("/repo"),
       slug: "demo-wu",
       from: ACTIVE,
       to: PARKED,
@@ -194,20 +195,22 @@ describe("reconcileRoadmap", () => {
   });
 
   it("degrades to an advisory naming the WU and move when rendering fails", async () => {
+    let rendered = false;
     const ctx: ReconcileRoadmapContext = {
-      composeView: () => Promise.reject(new Error("renderer unavailable")),
+      composeView: () => { rendered = true; return Promise.reject(new Error("renderer unavailable")); },
       mkdir: async () => undefined,
       writeFile: async () => undefined,
       stageFile: async () => undefined,
     };
 
     const advisory = await reconcileRoadmap(ctx, {
-      cwd: "/repo",
+      cwd: resolve("/repo"),
       slug: "demo-wu",
       from: null,
       to: ACTIVE,
     });
 
+    expect(rendered).toBe(true);
     expect(advisory).toContain("demo-wu");
     expect(advisory).toContain("nonexistent");
     expect(advisory).toContain("Active/active");

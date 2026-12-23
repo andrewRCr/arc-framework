@@ -7,6 +7,7 @@ import { NESTED_CALL_LIMIT, nestedRunLimit } from "../helpers/call-limit.js";
 import { ciBuildSteps, downloadCiBuild, runCiPreflight, runCiProducer } from "../helpers/ci-build-fixture.js";
 import { makeVitestRuntimeFixture } from "../helpers/vitest-runtime-fixture.js";
 import { runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 let producer: Awaited<ReturnType<typeof makeVitestRuntimeFixture>>;
 let generation: string;
@@ -88,7 +89,7 @@ it.each(["integration"])(
       expect(await readFile(join(consumer.packageRoot, ".config-loads"), "utf8")).toBe(loads);
       await expect(readFile(join(consumer.packageRoot, ".arc-build.lock")))
         .rejects.toMatchObject({ code: "ENOENT" });
-    } finally { await rm(consumer.root, { recursive: true, force: true }); }
+    } finally { await removeGitBackedDir(consumer.root); }
   }, 5 * NESTED_CALL_LIMIT,
 );
 

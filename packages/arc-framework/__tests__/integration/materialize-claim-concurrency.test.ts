@@ -1,5 +1,5 @@
 /** Real checkout claims remain exclusive under concurrent branchless materialization. */
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { createTempRepo, cleanupTempDir, makeGitExec } from "../helpers/integration.js";
 import { createLifecycleHarness, lifecycleSuccess as ok } from "../helpers/store/lifecycle-harness.js";
@@ -37,5 +37,7 @@ it("admits one of two concurrent claims and permits the loser after release", as
   for (const root of roots) expect((await exec("git", ["rev-parse", "HEAD"], { cwd: root })).stdout).toBe(head);
   ok(await h.store.write({ ...recordPut(primary, { content: writeMetaPause(primary.content, { pausedBy: SlugSchema.parse("alice"), since: "2026-10-19T00:00:00Z", reason: "handover", waitsOn: null, resumeNotes: null, open: false }) }), provenance: { verb: "pause", lifecycleAction: "pause" } }));
   expect(await runLocusRelease({ cwd, exec, store: h.store, identity: "alice", baseBranch: "main" }, "same")).toMatchObject({ status: "released" });
-  expect(await runMaterialize(contexts[loser]!, input)).toMatchObject({ status: "materialized", worktreePath: roots[loser] });
+  const reclaimed = await runMaterialize(contexts[loser]!, input);
+  expect(reclaimed).toMatchObject({ status: "materialized" });
+  expect(reclaimed.status === "materialized" ? resolve(reclaimed.worktreePath) : undefined).toBe(resolve(roots[loser]!));
 }, 30_000);

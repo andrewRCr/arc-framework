@@ -25,13 +25,14 @@ import { ApprovedDispositionRecordSchema } from "../../src/scripts/review-gate/c
 import { createFixAuthorization } from "../../src/scripts/review-gate/core/fix-authorization.js";
 import { confirmCandidateResponseHeadContinuation, createCandidateResponseHeadContinuationReader } from
   "../../src/scripts/review-gate/runtime/candidate-response-head-continuation.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 const roots: string[] = [];
 const exec = createExecaGitExec();
 const recordPath = ".arc/system/.internal/candidates/example.json";
 const boundaryPath = ".arc/system/.internal/candidates/example.boundary.json";
 
-afterEach(async () => { await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))); });
+afterEach(async () => { await removeGitBackedDirs(roots.splice(0)); });
 
 function approvalFixture(candidateId: string, headSha: string, tree: string) {
   const target = createReviewTarget({ schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "change-set",

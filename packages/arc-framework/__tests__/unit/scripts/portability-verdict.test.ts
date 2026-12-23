@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
+import { shardRecord } from "../../helpers/portability-record-fixture.js";
 import {
   portabilityVerdict, runPortabilityVerdict, type PortabilityPort,
 } from "../../../src/scripts/portability-verdict.js";
@@ -16,6 +17,8 @@ const mac = "portability-files-report-macOS-1-1";
 const nightWin = "full-portability-report-Windows-1-1";
 const nightMac = "full-portability-report-macOS-1-1";
 const nightTiming = "full-portability-report-Windows-timing-1";
+const shardReport = "full-portability-report.json";
+const recordFile = "full-portability-record.json";
 
 function fixture(name: string): string {
   return readFileSync(new URL(`../../fixtures/portability-verdict/${name}.json`, import.meta.url), "utf8");
@@ -41,9 +44,11 @@ function report(cases: readonly Assertion[] = [testCase()], file = sample): stri
   });
 }
 
+type Archives = Record<string, string | Record<string, string>>;
+
 function fakePort(options: {
-  branch?: Record<string, string>;
-  nightly?: Record<string, string>;
+  branch?: Archives;
+  nightly?: Archives;
   overrides?: Partial<PortabilityPort>;
 } = {}) {
   const { branch = { [win]: fixture("dispatch") }, nightly = { [nightWin]: fixture("nightly") }, overrides } = options;
@@ -52,13 +57,15 @@ function fakePort(options: {
     run: vi.fn<PortabilityPort["run"]>(() => ({
       head_sha: branchSha, head_branch: "topic", path: ".github/workflows/ci.yml",
       event: "workflow_dispatch", status: "completed", conclusion: "failure", run_attempt: 1,
+      created_at: "2026-12-15T09:17:00Z",
     })),
     jobs: vi.fn<PortabilityPort["jobs"]>(() => [{ name: "Portability targeted (windows-latest, 1)", conclusion: "failure", attempt: 1 }]),
     artifacts: vi.fn<PortabilityPort["artifacts"]>(id => Object.keys(available(id)).map(name => ({ name, expired: false }))),
-    download: vi.fn<PortabilityPort["download"]>((id, artifacts) => new Map(artifacts.map(({ name }) => {
-      const content = available(id)[name];
-      if (content === undefined) throw new Error(`Missing fixture for ${name}`);
-      return [name, content];
+    download: vi.fn<PortabilityPort["download"]>((id, artifacts, allowMissingFile) => new Map(artifacts.flatMap(({ name, fileName }) => {
+      const archive = available(id)[name];
+      const content = typeof archive === "string" ? archive : archive?.[fileName];
+      if (content === undefined && !allowMissingFile) throw new Error(`Missing file ${fileName} in ${name}`);
+      return content === undefined ? [] : [[name, content] as const];
     }))),
     nightlies: vi.fn<PortabilityPort["nightlies"]>(() => [{ id: mainId, head: base, conclusion: "failure" }]),
     fetchMain: vi.fn<PortabilityPort["fetchMain"]>(),
@@ -71,6 +78,14 @@ function fakePort(options: {
 }
 
 describe("portability case attribution", () => {
+  it("reads the nightly report by filename beside its shard record", () => {
+    const port = fakePort({
+      branch: { [win]: report() },
+      nightly: { [nightWin]: { [recordFile]: JSON.stringify(shardRecord("Windows")), [shardReport]: report() } },
+    });
+    expect(portabilityVerdict(branchId, port).rows).toMatchObject([{ verdict: "pre-existing" }]);
+  });
+
   it("matches Windows paths and compares the failure message before its runner-specific stack", () => {
     const result = portabilityVerdict(branchId, fakePort());
     expect(result.rows).toMatchObject([
@@ -103,6 +118,8 @@ describe("portability case attribution", () => {
   it.each([
     "Error: Test timed out in 30000ms.",
     "Error: STACK_TRACE_ERROR\n    at suite (sample.test.ts:20:1)",
+    "TestTimeLimitError: Command failed: git status\n    at Timeout._onTimeout (helpers/exec-file-with-time-limit.ts:25:16)",
+    "AssertionError: promise rejected \"TestTimeLimitError: Command failed: git status\" instead of resolving",
   ])("asks for a rerun after a first-attempt timeout", failure => {
     const port = fakePort({
       branch: { [win]: report([testCase("failed", failure)]), "portability-files-report-macOS-1-2": report([testCase("passed")]) },
@@ -110,6 +127,11 @@ describe("portability case attribution", () => {
     expect(portabilityVerdict(branchId, port).rows).toMatchObject([
       { verdict: "unattributed", reason: "Rerun the failed job once before attributing this timeout." },
     ]);
+  });
+
+  it("keeps an assertion that only names the time-limit error an ordinary failure", () => {
+    const port = fakePort({ branch: { [win]: report([testCase("failed", "AssertionError: expected [Function] to throw TestTimeLimitError")]) } });
+    expect(portabilityVerdict(branchId, port).rows[0]).not.toMatchObject({ reason: expect.stringContaining("Rerun the failed job") });
   });
 
   it("uses the rerun of the same job before attributing a timeout", () => {
@@ -153,7 +175,7 @@ describe("portability case attribution", () => {
     expect(portabilityVerdict(branchId, port).rows).toMatchObject([
       { verdict: "unattributed", reason: expect.stringContaining("absent"), nightlyRunId: mainId },
     ]);
-    expect(port.download).toHaveBeenNthCalledWith(2, mainId, [expect.objectContaining({ name: nightWin })]);
+    expect(port.download).toHaveBeenNthCalledWith(2, mainId, [expect.objectContaining({ name: nightWin })], true);
   });
 
   it("names a case that was only skipped rather than completing", () => {
@@ -182,6 +204,46 @@ describe("portability case attribution", () => {
         { verdict: "unattributed", reason: expect.stringContaining("Flaky") },
       ]);
     }
+  });
+
+  it("leaves every case on a platform unattributed when its latest nightly attempt lacks a shard report", () => {
+    const missing = "full-portability-report-Windows-2-3";
+    const timeout = { ...testCase("failed", "Test timed out"), fullName: "sample waits for a record" };
+    const runErrors = [{ source: "thrown", error: { name: "Error", message: "Runtime preparation failed", causes: [] } }] as const;
+    const port = fakePort({
+      branch: { [win]: report([testCase(), timeout]), [mac]: report() },
+      nightly: {
+        [nightWin]: report([timeout]),
+        [missing]: { [recordFile]: JSON.stringify(shardRecord("Windows", 2, 2, { runErrors })) },
+        "full-portability-report-Windows-1-3": report([testCase("passed")]),
+        [nightMac]: report(),
+        "full-portability-report-macOS-2-1": { [recordFile]: JSON.stringify(shardRecord("macOS", 2, 2, { runErrors })) },
+        "full-portability-report-macOS-2-2": report([], sample.replace("sample", "other")),
+      },
+    });
+    const reason = `The nightly shard archive ${missing} is missing its report.`;
+    expect(portabilityVerdict(branchId, port).rows).toMatchObject([
+      { os: "Windows", fullName: testCase().fullName, verdict: "unattributed", reason, nightlyRunId: mainId },
+      { os: "Windows", fullName: timeout.fullName, verdict: "unattributed", reason, nightlyRunId: mainId },
+      { os: "macOS", verdict: "pre-existing", nightlyRunId: mainId },
+    ]);
+  });
+
+  it("reads each shard's own latest attempt when only some shards were rerun", () => {
+    const missing = "full-portability-report-Windows-1-2";
+    const port = fakePort({
+      branch: { [win]: report(), [mac]: report() },
+      nightly: {
+        "full-portability-report-Windows-1-1": report(),
+        [missing]: { [recordFile]: JSON.stringify(shardRecord("Windows", 1, 2)) },
+        "full-portability-report-Windows-2-3": report([], sample.replace("sample", "other")),
+        [nightMac]: report(),
+      },
+    });
+    expect(portabilityVerdict(branchId, port).rows).toMatchObject([
+      { os: "Windows", verdict: "unattributed", reason: `The nightly shard archive ${missing} is missing its report.` },
+      { os: "macOS", verdict: "pre-existing", nightlyRunId: mainId },
+    ]);
   });
 
   it("leaves both candidate verdicts open with the changes since the nightly", () => {
@@ -219,7 +281,7 @@ describe("portability case attribution", () => {
     expect(port.download).toHaveBeenNthCalledWith(2, mainId, [
       expect.objectContaining({ name: nightTiming, fileName: "full-portability-timing-report.json" }),
       expect.objectContaining({ name: nightWin, fileName: "full-portability-report.json" }),
-    ]);
+    ], true);
   });
 
   it("passes over a Linux timing report, since it compares the Windows and macOS pair", () => {
@@ -229,7 +291,7 @@ describe("portability case attribution", () => {
       nightly: { [nightLinuxTiming]: report(), [nightWin]: report([testCase("passed")]) },
     });
     expect(portabilityVerdict(branchId, port).rows).toMatchObject([{ verdict: "branch's", os: "Windows" }]);
-    expect(port.download).toHaveBeenNthCalledWith(2, mainId, [expect.objectContaining({ name: nightWin })]);
+    expect(port.download).toHaveBeenNthCalledWith(2, mainId, [expect.objectContaining({ name: nightWin })], true);
   });
 
   it("reports a file-level launch failure with its message and platform", () => {
@@ -283,6 +345,15 @@ describe("portability verdict command", () => {
     expect(runPortabilityVerdict([branchId], port)).toMatchObject({
       exitCode: 1, error: expect.stringContaining("no named-files reports"),
     });
+  });
+
+  it("refuses a named-file archive missing its report", () => {
+    const missing = fakePort({ branch: { [win]: { "unexpected.json": report() } } });
+    expect(runPortabilityVerdict([branchId], missing)).toMatchObject({
+      exitCode: 1, error: expect.stringMatching(/Missing file portability-files-report\.json.*Merge main and dispatch again/u),
+    });
+    const repaired = fakePort({ branch: { [win]: { "portability-files-report.json": report() } } });
+    expect(runPortabilityVerdict([branchId], repaired).exitCode).toBe(0);
   });
 
   it("refuses a lost earlier attempt even when the latest job passed", () => {

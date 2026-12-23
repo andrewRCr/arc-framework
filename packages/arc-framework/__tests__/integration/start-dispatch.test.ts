@@ -10,11 +10,12 @@
  * called directly so the assertions read the on-disk result.
  */
 
+import { resolvedWorktreePaths } from "../helpers/resolved-worktree-paths.js";
 import { makeInteractionContext } from "../helpers/interaction-context.js";
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, vi, type TestContext } from "vitest";
 import { execFile } from "node:child_process";
 import { lstat, mkdir, writeFile, stat, readFile, readdir, symlink, unlink } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 
 import { runColdStart, runCreateNew, runGraduate, resolveStartDispatch } from "../../src/commands/start.js";
@@ -36,7 +37,8 @@ import {
   type GitGraduationTransactionResult,
 } from "../../src/lib/work-unit/git-graduation-transaction.js";
 import type { UserIOContext } from "../../src/commands/user/types.js";
-import { createTempRepo, cleanupTempDir, makeGitExec, removeGitBackedDir } from "../helpers/integration.js";
+import { createTempRepo, makeGitExec } from "../helpers/integration.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { runHandlerAt } from "../helpers/handler.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
 import { createLifecycleHarness } from "../helpers/store/lifecycle-harness.js";
@@ -126,8 +128,16 @@ interface Harness {
 }
 
 /** A real git repo on `main` with `.arc/` scaffolding and an initial commit. */
-async function setup(): Promise<Harness> {
+async function setup({ onTestFinished }: TestContext): Promise<Harness> {
   const repo = await createTempRepo("arc-start-dispatch-");
+  const spawned: string[] = [];
+  const cleanupPaths: string[] = [];
+  onTestFinished(async () => {
+    for (const worktree of spawned) {
+      await execFileAsync("git", ["worktree", "remove", "--force", worktree], { cwd: repo }).catch(() => {});
+    }
+    await removeGitBackedDirs([...spawned, ...cleanupPaths, repo]);
+  });
   const locationTemplate = join(dirname(repo), "{repo}.{name}");
   await mkdir(join(repo, ".arc", "active"), { recursive: true });
   await mkdir(join(repo, ".arc", "backlog", "planned"), { recursive: true });
@@ -139,7 +149,7 @@ async function setup(): Promise<Harness> {
   await writeFile(join(repo, ".gitignore"), ".codex/\n.unregistered-harness/\n.arc/user/\n");
   await execFileAsync("git", ["add", "-A"], { cwd: repo });
   await execFileAsync("git", ["-c", "core.hooksPath=/dev/null", "commit", "-m", "scaffold"], { cwd: repo });
-  return { repo, io: { ...createUserIOContext(), exec: makeGitExec(repo) }, locationTemplate, spawned: [], cleanupPaths: [] };
+  return { repo, io: { ...createUserIOContext(), exec: makeGitExec(repo) }, locationTemplate, spawned, cleanupPaths };
 }
 
 /** Commit a stub meta into a lifecycle tier so `git mv` can relocate it. */
@@ -194,19 +204,8 @@ function denySpawnLocks() {
 describe("arc start dispatch — against real worktrees", () => {
   let h: Harness;
 
-  beforeEach(async () => {
-    h = await setup();
-  });
-
-  afterEach(async () => {
-    for (const wt of h.spawned) {
-      await execFileAsync("git", ["worktree", "remove", "--force", wt], { cwd: h.repo }).catch(() => {});
-      await removeGitBackedDir(wt);
-    }
-    for (const path of h.cleanupPaths) {
-      await removeGitBackedDir(path);
-    }
-    await cleanupTempDir(h.repo);
+  beforeEach(async (context) => {
+    h = await setup(context);
   });
 
   it("create-new: spawns a real worktree on a new plan/ branch with a scaffolded meta + marker, locked with the projection's reason", async () => {
@@ -255,7 +254,7 @@ describe("arc start dispatch — against real worktrees", () => {
 
     expect(outcome).toMatchObject({ ok: false, reason: expect.stringContaining("could not scaffold") });
     expect(await pathExists(wt)).toBe(false);
-    expect((await execFileAsync("git", ["worktree", "list", "--porcelain"], { cwd: h.repo })).stdout).not.toContain(wt);
+    expect(resolvedWorktreePaths((await execFileAsync("git", ["worktree", "list", "--porcelain", "-z"], { cwd: h.repo })).stdout)).not.toContain(resolve(wt));
     expect((await execFileAsync("git", ["branch", "--list", "plan/rolled-back"], { cwd: h.repo })).stdout).toBe("");
   });
 
@@ -421,21 +420,11 @@ describe("arc start dispatch — against real worktrees", () => {
     await execFileAsync("git", ["push", "-u", "origin", "main"], { cwd: h.repo });
     await execFileAsync("git", ["config", "arc.identity", IDENTITY], { cwd: h.repo });
 
-    const originalCwd = process.cwd();
-    const savedExitCode = process.exitCode;
-    process.exitCode = undefined;
-    let observedExitCode: typeof process.exitCode;
-    try {
-      process.chdir(h.repo);
-      await handleStart(slug, { yes: true },
-        makeInteractionContext({ noInput: true, yes: "compatibility" }));
-      observedExitCode = process.exitCode;
-    } finally {
-      process.chdir(originalCwd);
-      process.exitCode = savedExitCode;
-    }
+    // the handler queue keeps a cut case's working directory and exit code out of the next case
+    const { exitCode } = await runHandlerAt(h.repo, () =>
+      handleStart(slug, { yes: true }, makeInteractionContext({ noInput: true, yes: "compatibility" })));
 
-    expect(observedExitCode).toBe(1);
+    expect(exitCode).toBe(1);
     const { stdout: branch } = await execFileAsync("git", ["branch", "--list", `plan/${slug}`], { cwd: h.repo });
     expect(branch.trim()).toBe("");
   });

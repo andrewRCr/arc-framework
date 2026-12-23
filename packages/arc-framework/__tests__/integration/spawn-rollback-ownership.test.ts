@@ -1,7 +1,8 @@
 /** Spawn compensation preserves changed claims and reports retained checkout recovery. */
+import { resolvedWorktreePaths } from "../helpers/resolved-worktree-paths.js";
 import { afterEach, expect, it } from "vitest";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { createTempRepo, cleanupTempDir, makeGitExec } from "../helpers/integration.js";
 import { createLifecycleHarness, lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { makeGitProcessError } from "../helpers/git-exec-fake.js";
@@ -47,7 +48,7 @@ async function fixture() {
   const retained = async (marker: Buffer) => {
     expect(await readFile(resolveWorktreeMarkerPath(path))).toEqual(marker);
     expect(await readFile(join(path, "owner-work"), "utf8")).toBe("preserve these uncommitted bytes\n");
-    expect((await exec("git", ["worktree", "list", "--porcelain"])).stdout).toContain(path);
+    expect(resolvedWorktreePaths((await exec("git", ["worktree", "list", "--porcelain", "-z"])).stdout)).toContain(resolve(path));
   };
   const repair = () => exec("git", ["worktree", "remove", "--force", path]);
   return { ...h, cwd, exec, io, context, path, params, configure, changeClaim, retained, repair };
@@ -146,7 +147,7 @@ it("preserves a detached commit made before graduation observes its fresh checko
     recovery: { kind: "rollback", repair: expect.stringMatching(/owner.*preserve/isu), retryAfterRepair: [["arc", "start", "demo"]] } });
   expect((await h.exec("git", ["rev-parse", "HEAD"], { cwd: h.path })).stdout).toBe(tip);
   expect(await readFile(join(h.path, "owner-work"), "utf8")).toBe("preserve this committed work\n");
-  expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).toContain(h.path);
+  expect(resolvedWorktreePaths((await h.exec("git", ["worktree", "list", "--porcelain", "-z"])).stdout)).toContain(resolve(h.path));
   expect(lifecycleSuccess(await h.store.read({ reference: meta.reference }))).toEqual(meta);
   await h.exec("git", ["branch", "recovered-owner", tip!.trim()]);
   inject = false; h.store.batch = batch; await h.repair();
@@ -294,7 +295,7 @@ it("removes its unchanged spawned graduation claim after batch refusal and gradu
     condition: "Moved concurrently", records: [meta.reference], remedy: { text: "Retry start" } } });
   expect(await runGraduate(h.context(), h.params)).toMatchObject({ status: "rejected", reason: expect.stringContaining("Moved concurrently") });
   expect(await stat(h.path).catch(() => null)).toBeNull();
-  expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).not.toContain(h.path);
+  expect(resolvedWorktreePaths((await h.exec("git", ["worktree", "list", "--porcelain", "-z"])).stdout)).not.toContain(resolve(h.path));
   expect(lifecycleSuccess(await h.store.read({ reference: meta.reference }))).toEqual(meta);
   h.store.batch = batch;
   expect(await runGraduate(h.context(), h.params)).toMatchObject({ status: "graduated" });

@@ -21,7 +21,8 @@ it("runs the actual fixer CLI over a literal subset after an all-or-nothing refu
   const path = "[literal] # notes.md";
   await writeFile(join(root, ".markdownlint-cli2.jsonc"), JSON.stringify({ config: { default: true }, ...MARKDOWN_SELECTION }));
   await mkdir(join(root, ".git/info"), { recursive: true });
-  await writeFile(join(root, ".git/info/exclude"), "ignored.md\n");
+  // on Windows the link below is a junction, which `git add` follows into the whole of node_modules
+  await writeFile(join(root, ".git/info/exclude"), "ignored.md\nnode_modules\n");
   for (const name of [path, "other.md", "ignored.md"]) await writeFile(join(root, name), original);
   await symlink(join(repository, "node_modules"), join(root, "node_modules"), "junction");
   await execa("git", ["add", "--all"], { cwd: root });

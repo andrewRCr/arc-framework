@@ -8,7 +8,7 @@ import { readLocalReviewLiveContext } from "../../src/scripts/review-gate/hosts/
 import { resolveProjectErrandOracleContext } from "../../src/lib/status/project-oracle-context.js";
 import { renderRoadmapFromIndexViewResult } from "../../src/lib/status/roadmap-regeneration-assert.js";
 import { execFileAsync, makeGitExec } from "../helpers/integration.js";
-import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 const roots: string[] = [];
 const slug = "checkout-errand";
@@ -18,7 +18,7 @@ const otherClaim = "abcdef0123456789abcdef0123456789";
 type ClaimState = "open" | "awaiting-merge" | "paused" | "absent" | "malformed";
 
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => removeGitBackedDir(root)));
+  await removeGitBackedDirs(roots.splice(0));
 });
 
 async function git(root: string, args: string[]): Promise<string> {

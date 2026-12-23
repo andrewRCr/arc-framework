@@ -1,5 +1,6 @@
 /** Boundary access retains the filesystem contract while selecting explicit stores. */
 import { expect, it } from "vitest";
+import { fixturePath } from "../../../../../../helpers/fixture-path.js";
 import { canonicalize, digestBytes } from "../../../../../../../src/lib/kernel/canonical/canonical-json.js";
 import { prepareSubmissionBoundaryPut, readSubmissionBoundary, readSubmissionBoundaryVersioned, writeSubmissionBoundary } from
   "../../../../../../../src/lib/store/kinds/review/integration-boundary/access.js";
@@ -34,10 +35,10 @@ it("reads established boundary absence as null", async () => {
 it.each(["direct", "options"])("preserves boundary writes and stale-writer refusal through %s filesystem input", async (mode) => {
   const files = new Map<string, string>();
   const fs = { readFile: async (path: string) => {
-    const content = files.get(path);
+    const content = files.get(fixturePath(path));
     if (content === undefined) throw Object.assign(new Error("Absent"), { code: "ENOENT" });
     return content;
-  }, writeFile: async (path: string, content: string) => { files.set(path, content); },
+  }, writeFile: async (path: string, content: string) => { files.set(fixturePath(path), content); },
   withLock: async <T>(_path: string, operation: () => Promise<T>) => operation() };
   const input = mode === "direct" ? fs : { fs };
   const value = parseIntegrationBoundaryLocus(boundaryFixture());

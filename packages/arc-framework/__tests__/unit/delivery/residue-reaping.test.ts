@@ -1,3 +1,5 @@
+import { join, resolve } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { scriptGitExec } from "../../helpers/git-exec-fake.js";
@@ -13,6 +15,8 @@ import type { GitExec } from "../../../src/lib/git/exec.js";
 import { deliveryThreeMemberStackPlanFixture } from "../../fixtures/delivery-plan.js";
 import { deliveryStateFixture } from "../../fixtures/delivery-state.js";
 
+const GIT_COMMON_DIR = resolve("/repo/.git");
+
 function closeoutFixture() {
   const plan = deliveryThreeMemberStackPlanFixture();
   const initial = deliveryStateFixture(plan);
@@ -25,7 +29,7 @@ function closeoutFixture() {
         : `refs/heads/delivery/${plan.workUnitId}/${plan.members[index]!.chunkKey}`,
     })),
   };
-  const derived = deriveDeliveryResidueLocators(plan, "/repo/.git");
+  const derived = deriveDeliveryResidueLocators(plan, GIT_COMMON_DIR);
   if (derived.status !== "derived") throw new Error("fixture locators must derive");
   return { plan, state, locators: derived.locators };
 }
@@ -36,7 +40,7 @@ describe("delivery closeout residue", () => {
     expect(locators).toEqual(plan.members.map((member) => ({
       deliverableId: member.deliverableId,
       candidateRef: `refs/arc/delivery-candidates/${plan.planId}/${member.chunkKey}`,
-      gatePath: `/repo/.git/arc/delivery-gates/${plan.planId}/${member.chunkKey}`,
+      gatePath: join(GIT_COMMON_DIR, "arc", "delivery-gates", plan.planId, member.chunkKey),
     })));
   });
 
@@ -46,10 +50,10 @@ describe("delivery closeout residue", () => {
     expect(deriveDeliveryResolutionWorkspacePath({
       plan,
       deliverableId: member.deliverableId,
-      gitCommonDir: "/repo/.git",
+      gitCommonDir: GIT_COMMON_DIR,
     })).toEqual({
       status: "derived",
-      path: `/repo/.git/arc/delivery-resolutions/${plan.planId}/${member.chunkKey}`,
+      path: join(GIT_COMMON_DIR, "arc", "delivery-resolutions", plan.planId, member.chunkKey),
     });
   });
 
