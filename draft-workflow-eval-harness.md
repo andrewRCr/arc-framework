@@ -158,6 +158,9 @@ Two plain agents price what a part changes: one given only the request, one told
 results are reused until the model or the scenario changes. A scenario about something only ARC has, such as a handoff
 or a setting, has no plain version.
 
+Every version is given the same leave. In the first two-task trials, ARC's person agreed to start one task while the
+plain agent was told to do both, so stopping after the first task could not be credited to ARC's rules.
+
 ## Cost
 
 Evaluation has to fit one person's subscription, so spending is always chosen:
@@ -176,6 +179,9 @@ Evaluation has to fit one person's subscription, so spending is always chosen:
   its question is answered.
 - **Scripts score first,** a model judges only what a script cannot, and a cheaper model plays the person and the judge.
   The agent under test stays on the model ARC is used with.
+- **Reasoning levels stay at each tool's default,** whatever that is, so a result describes ARC as people get it and not
+  one person's settings. Each result records the model, the level and the tool's version, and trials that differ in any
+  of them are never compared.
 - **Measured size:** in rehearsal, a plain agent's conversation took 0.3 to 0.4 million tokens, an ARC conversation 1.1
   to 1.7 million, a resumed session 0.4 million, and a review of a real change 0.6 to 1.3 million, most of it context
   read again.
