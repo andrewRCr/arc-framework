@@ -47,8 +47,9 @@
   callout or state the raw-routing exemption at the commit step. The always-loaded review invariant already supplies
   the gate; this is routing authority, not a missing approval rule.
 
-- _Scope:_ once the routing tags go, the question is which commits use the one command: an off-workflow incidental
-  commit and a person's own fixup, beside this complex-commit path.
+- _Scope:_ once the routing tags go, the class tag this approach offers goes with them, and the question is which
+  commits use the one command: an off-workflow incidental commit and a person's own fixup, beside this complex-commit
+  path.
 
 - _Captured during:_ `judgment-authority-model` Task 4.3.
 
