@@ -69,3 +69,20 @@
 - _Approach:_ read `c1895987`'s condition as waiting on a yardstick that works on macOS. Try the one that Errand builds
   first, over several hosted attempts; if none works, decide at design whether macOS medians stay reported for good.
 - _Captured during:_ `project-manager.ARC`, placing `090d802c` (2026-12-18).
+
+### `[ ]` **Record a new heavy test file's duration before the weekly run**
+
+- _Shapes:_ `Test-cost budgets and shard balance`
+- _Created:_ `2026-12-23`
+- _Id:_ `cd470441`
+
+- _Observation:_ Only the weekly run or a full CI dispatch on `main` records E2E and integration durations: a push to
+  `main` skips both tiers and refreshes the store's alone. A heavy file added just after the weekly run is counted at the
+  tier's estimate for up to a week. Two E2E files of 490 s and 319 s did this from 2026-12-21, and with their late start
+  took a pull request's median wait from 13.9 to 21.4 minutes. Starting unrecorded files first is a separate Errand and
+  removes most of the wait; the shard that draws such a file still carries its whole time.
+- _Approach:_ weigh a scheduled or triggered refresh when a pull request that adds an E2E or integration file merges,
+  against taking the duration from that pull request's own run. A budget report could also name files with no recording.
+  `store-cli-counts.e2e.test.ts`, at about 8 minutes, is close to the shortest any shard can be, so splitting it belongs
+  with this.
+- _Captured during:_ `test-selection-by-reach`'s measurement of what test selection saves.
