@@ -340,9 +340,10 @@ repair in place.
 - **It fits another host.** GitLab's API documentation lists `detailed_merge_status` with `mergeable`, `checking`,
   `conflict`, `need_rebase`, `draft_status`, and one value each for approvals, discussions, pipelines and status checks
   (read 2026-12-23). There the verdict and most of its explanation come from one field.
-- **Where ARC stands today:** GitHub is the only host with an adapter. Nine source files outside `hosts/github/` also
-  run `gh` directly, most of them for opening, promoting and withdrawing change requests. This design touches none of
-  those calls.
+- **Where ARC stands today:** GitHub is the only host with an adapter. Outside `hosts/github/` and the two process
+  wrappers, five source files also run `gh` themselves, to find, promote or withdraw a change request:
+  `withdraw-pr.ts`, `change-request-lifecycle.ts`, `promote-change-request.ts`, `work-unit-pr-source.ts` and
+  `handlers/lifecycle.ts`. This design touches none of those calls.
 - **The rule that a reconcile needs the base's history explained** is gone from `main` (#1596), so the specification no
   longer lists it as pending.
 
