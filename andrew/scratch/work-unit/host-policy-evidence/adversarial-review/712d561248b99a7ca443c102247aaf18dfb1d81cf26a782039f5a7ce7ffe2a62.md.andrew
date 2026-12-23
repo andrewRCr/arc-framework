@@ -1,0 +1,142 @@
+You are performing one fresh fix check of a design draft: an independent review of the changes made after the first fix
+check that followed a full review (pass 1 of the draft's second loop).
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Do the work yourself; do not delegate. All paths are relative to your working directory, a disposable clone of the
+repository at `main` commit `a072d7b51f`.
+
+Rubric:
+Gate question: does each approved fix resolve its finding, correctly and everywhere it reaches, without a new defect?
+Four axes:
+
+- closure: does each fix resolve its finding?
+- behavioral grounding: `.arc/system/methods/source-grounding.md` at `fold` scope, backed by probes where cheap;
+- propagation and completeness: that method's sweep, over the whole artifact and its upstream chain;
+- new failure: did a fix introduce a defect?
+
+Three further rules of this project's review bar:
+
+1. A wrong or incomplete claim about today's code is a material finding only where a decision would change if it were
+   corrected. Otherwise report it as `minor` and mark it a correction.
+2. Where a rule must hold across races or Git histories that ARC cannot witness, this project's designs stop and read
+   again rather than state an exact rule for carrying on. Where even a second read has the same window, a design states
+   it as a limit, with its loss, its frequency and its route to closing. Grade such a passage as a stated limit and check
+   those three.
+3. For each finding, name its trigger: what must happen in real use for the case to occur, and whether it has been seen,
+   is normal use, is unusual, or is contrived.
+
+Artifacts (paths — read them directly before forming any finding). Two versions of each changed file:
+
+- `review-inputs/earlier/`: `draft-host-policy-evidence.md` and `notes-host-policy-evidence.md`, as the first fix check
+  read them.
+- `review-inputs/`: the same two names, as they are now. The notes' readings are claims to check, not facts.
+- The unit split from this one: `review-inputs/draft-merge-approval-carry.md`. It is unchanged and not under review; read
+  it for the seam between the two.
+- Upstream chain: `review-inputs/inbound-host-policy-evidence.md` (the entries as received, which with the draft's
+  Problem / Motivation are the goal) and `review-inputs/cohort-review-protocol-alignment.md`.
+- Neighboring design, for the seams the draft names: `review-inputs/spec-review-orchestration-right-sizing.md` (read the
+  parts the draft depends on; its branch's code is at `origin/feat/review-orchestration-right-sizing`, readable with
+  `git show` and `git grep`) and `review-inputs/draft-history-policy.md`.
+- Rules the draft would change: `.arc/system/rules/DEV-RULES.ARC.md`,
+  `.arc/reference/strategies/arc/strategy-integration.md`,
+  `.arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md` and
+  `.arc/system/workflows/arc/supplemental/run-errand.md`.
+- Key files, not necessarily complete, under `packages/arc-framework/src/`: `scripts/integration/` (`checkpoint.ts`,
+  `merge.ts`, `errand-merge.ts`, their composition files), `scripts/review-gate/merge-method.ts`,
+  `scripts/review-gate/checks-await.ts`, `scripts/review-gate/host-review.ts`, `scripts/review-gate/hosts/github/`,
+  `lib/git/` and `handlers/review.ts`.
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+- For the project's engineering standards the rubric names: `.arc/system/rules/DEV-RULES.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The findings as reported are in `review-inputs/round-1-findings.md`. Their approved actions:
+
+- R1-F1 fix, by cutting: "ask anyway" is removed. ARC never sends a merge GitHub reports as blocked. Where a required
+  review is missing, ARC waits and says so. A person whose account may bypass the rules merges on GitHub, and ARC then
+  closes the work as it does for any merge made outside it. This reverses an earlier Owner decision, with the Owner's
+  approval, and replaces the earlier approved action that narrowed it.
+- R1-F2 fix, by cutting: the wait with the draft lock off is removed. ARC puts the lock back on every refusal, as today.
+  The stop names the restarted check and the ways out, and the approval stands. This replaces an earlier approved action.
+- R1-F3 fix: the landing before the new run appears is stated as a limit, with its loss, when it can happen and what
+  closes it.
+- R1-F4 fix: one sentence, that ARC asks again where the reviewed diff has changed at the same head.
+- R1-F5 fix, by cutting: an Errand's approval covers what its merge request holds. Its final settlements are workflow
+  steps after the approval, and the merge checks live that no review is open.
+- R1-F6 fix, by cutting: the description of what ends an approval today is removed from that section.
+- R1-F7 fix, by cutting: the query estimate is removed. The statement that routine commands gain nothing stays.
+
+Corrections made after those fixes landed:
+
+- The notes' header names both commits at which right-sizing's branch was read.
+
+Other approved changes: none.
+
+Decisions the Owner has already made, which set the scope:
+
+- GitHub's merge state decides whether a merge may proceed. ARC does not work out which result satisfies a required
+  check by app, trigger, attempt, or head against test merge.
+- ARC offers no way to ask for a merge while a review the host requires is missing.
+- Carrying an approval to a new head belongs to `merge-approval-carry`, not to this unit.
+- The reconcile gate on base history is removed by its own Errand, ahead of this unit.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+You may write only under `review-probes/`. Trace the code, or run small probes such as Git commands in a throwaway
+repository there; do not run whole test suites. Dependencies are not installed. You may have no network, so say which
+claims about GitHub you could not check instead of guessing.
+
+Return exactly this report shape, as Markdown with these fields. Number the findings R2-F1, R2-F2 and so on:
+
+findings:
+  - title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+    trigger:    # what must happen in real use, and: seen | normal use | unusual | contrived
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+unchecked:
+  - # claims you could not check, and why
+
+verdict:        # one line keyed to the gate question, naming the scope, the runner label by source-grounding's rule,
+                # and any session files you loaded
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
