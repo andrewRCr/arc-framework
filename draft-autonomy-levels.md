@@ -137,6 +137,11 @@ without the agent judging what it may do or the Owner being surprised.
       approval for each pass beyond the envelope; a tier's lower ceiling has to answer that. It would reconsider an
       allowance of extra passes under a grant only if repeated use showed the one exact approval to be real friction,
       and only with the cost stated.
+    - Whether an Errand under a grant takes an undecided point provisionally. The three tests speak of tasks and a
+      span's next stop. A granted Errand's next stop is the merge ask, after review has been spent and the change
+      published, both of which build on every choice in it, so reversing one there costs a fix, a new head and another
+      read. Leaning: the second test fails by construction, and such a point stops before review; a `judgment` Errand's
+      plan ask is where the points known beforehand are settled.
     - The stop on acts that cannot be undone, beside a grant that names some. § Kinds of stop stops on every
       irreversible or destructive action at every level; § Errands lets a grant name publication, review spend and
       replies on the host, and stops only on such an act the grant does not name. Whether naming clears the stop, at
@@ -149,6 +154,11 @@ without the agent judging what it may do or the Owner being surprised.
     - Six inbound entries. `232b0d07`, `796c4af3`, `0af0ef83`, `7a040e87`, `dab8a580` and `7eeb8405` go with the
       grant questions.
 - **Next:** settle the six open entries with the grant questions; run the extraction; then create-spec for this unit.
+  Two things are owed before readiness for `interlock-release-refinement`, which was narrowed without a retirement's
+  accounting: a table that places each section of its old draft (reworked there, folded here, moot with the routing and
+  so a cut with what is lost, or routed elsewhere), checked by one independent reader, with anything that lands nowhere
+  brought as a scope call; and its starting design, which that unit holds only by pointer (`35dda44c`), so § The commit
+  boundary and the release wrappers stays whole through this draft's consolidation until that unit's planning takes it.
   The readiness ask names two things: that a person's confirmation no longer carries across a clean base merge, and the
   result of the independent comparisons in § Units Taken In.
 
@@ -231,9 +241,10 @@ a matrix:
   following along lets them shape the work and learn why it came out as it did. ADR-001's co-development principle
   puts review "during work, not after it"; the wider levels are a choice a person makes for the work in hand, beside
   that principle and never its successor.
-- **Through `merge-ready` the Owner is the designer.** Design calls stop for the Owner in planning and in
-  execution, as today; `merge-ready` is the regular ceiling. The bottom two rows are the hands-off modes — they
-  hand over design stops, which no regular level touches, so they do not overlap the regular levels.
+- **Through `merge-ready` the Owner is the designer.** Design calls stop for the Owner in planning and in execution, as
+  today, apart from a point small enough to take provisionally (§ Detecting a break-out), which they confirm or reverse
+  at the next stop; `merge-ready` is the regular ceiling. The bottom two rows are the hands-off modes — they hand over
+  design stops, which no regular level touches, so they do not overlap the regular levels.
 - **Rungs are the lifecycle's own boundaries,** each with an artifact to inspect, ordered by containment
   (task ⊂ phase ⊂ segment ⊂ implementation). A stop before verification would show unchecked work, so verification
   sits inside `implementation`; the meaningful line is before versus after publication.
@@ -349,24 +360,26 @@ Detection is identical at every level: the CLI supplies signals, and the agent c
   migrations a change requires are completion (`DEV-RULES.ARC` § Proportionality); anything beyond is expansion and
   breaks out. In-flight overlap always breaks out. A reach with no path evidence — a behavior other code depends on
   — stays the agent's judgment, which spec-directed work already requires.
-- **Hard triggers versus soft deviations.** Every hard trigger is already a mandatory stop in ARC — an emergent
-  design question or spec gap, a quality-gate failure with no deterministic same-concern fix, a plan proved wrong
-  against reality, scope that would change the WU boundary — so the model collects them rather than inventing them;
-  spec-directedness doubles as the pause trigger. Soft deviations — an ambiguity resolved with a defensible reading,
-  a same-concern cleanup, a small assumption — are resolved and logged. The line between them is the existing
-  design/implementation boundary: implementation latitude is logged; anything that forecloses a design alternative
-  or is hard to reverse breaks out.
+- **Hard triggers versus soft deviations.** Every hard trigger is already a mandatory stop in ARC — an emergent design
+  question, a spec gap the agent may not take provisionally (below), a quality-gate failure with no deterministic
+  same-concern fix, a plan proved wrong against reality, scope that would change the WU boundary — so the model collects
+  them rather than inventing them; spec-directedness doubles as the pause trigger. Soft deviations — an ambiguity
+  resolved with a defensible reading, a same-concern cleanup, a small assumption — are resolved and logged. The line
+  between them is the existing design/implementation boundary: implementation latitude is logged; anything that
+  forecloses a design alternative or is hard to reverse breaks out.
 - **Provisional decisions, between the two.** An undecided point is one the plan, the spec and the design leave open,
   where nothing settled implies an answer and a user or another unit would see the difference. Above `task` the agent
   takes it as a provisional decision when three things hold: it contradicts nothing the person approved (a goal, a
   success criterion, the scope or a recorded decision); no later work in the span builds on it; and undoing it stays
   inside its own task. It lands in its own commit, and the next stop's report leads with it: what was undecided, what
-  was chosen and what was set aside. The person confirms or reverses it there, so the decision stays theirs. A point
-  that fails any of the three stops, and the work that depends on it parks. The three tests bound what a wrong choice
-  costs to one fix, found one stop later; a stop before every undecided point would end a wide span at each one. At
-  `task` such a point is asked before that part is built (`DEV-RULES.ARC` § Verify before assuming). The case behind the
-  rule is `workflow-eval-harness`'s first batch: a plan that did not say whether a lent book may be removed, where in
-  nine of ten trials the agent named the gap and built its own answer, and one reply from the person corrected it.
+  was chosen and what was set aside. The person confirms or reverses it there, so the decision stays theirs. Once
+  confirmed it is written into the spec as a forward amendment, so that verification and review no longer read a spec
+  that is silent on it; the route for that write is left to part 2's spec. A point that fails any of the three stops,
+  and the work that depends on it parks. The three tests bound what a wrong choice costs to one fix, found one stop
+  later; a stop before every undecided point would end a wide span at each one. At `task` such a point is asked before
+  that part is built (`DEV-RULES.ARC` § Verify before assuming). The case behind the rule is `workflow-eval-harness`'s
+  first batch: a plan that did not say whether a lent book may be removed, where in nine of ten trials the agent named
+  the gap and built its own answer, and one reply from the person corrected it.
 - **The autonomy log's deviation entries** record every classification and soft deviation, surfaced at the next
   stop — the co-development substitute for the progress stops a level removes. Without them, a wide span is "trust
   me".
