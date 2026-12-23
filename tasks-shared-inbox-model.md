@@ -129,26 +129,12 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
         - An added entry observes only the record that says whether its destination takes entries.
 
     - `[ ]` **2.1.b A late edit names the copy it replaces**
-        - A move that would replace the copy at the entry's new home takes `--home-version`. Without it the move refuses
-          and gives that copy's version.
-        - A held entry may be moved only into the Errand that holds it. `mayReplaceEntry` still decides who may replace
-          a copy, and any other edit joins as a new entry that cites the original.
-        - Leave an entry that the listing marks as edited after it moved (`entry-moved`), and name the place that its
-          latest receipt here says it went. It can only be carried to the copy there, or removed. When no copy is there,
-          the remedy says to add the edit as a new entry and remove this one. The runner judges this for every command
-          that starts, links, queues or moves an entry. An open Errand in that place gives `entry-held`, as above.
-        - When such an entry is also in the mover's queue, the remedy that the queue's offer prints says to take it off
-          the queue before carrying the edit.
-        - Build `test-first` (one behavior at a time):
-            - the copy changes after the comparison: the move refuses with the version found
-            - the edit replaces the copy at the version given
-            - a late edit of a held entry is carried into its Errand, and a move of it anywhere else refuses
-            - an edit brought an entry back after it moved: it is carried to the copy where it went, and a move of it
-              anywhere else is left with `entry-moved`
-            - the copy has gone on from there: the move is left, and following its remedy keeps the edit as a new entry
-            - the entry went to another person's personal inbox: everyone else's move of it is left, and names that
-              inbox
-            - the place it went to has ended: it moves as any other entry does
+        - `came-back.ts` decides whether an entry came back after it moved, and what may be done with it. The move, the
+          queue's offer and every later command that takes an entry share it. It reads only the latest receipt from that
+          list, because the next step can lie in another person's inbox.
+        - `arc route` takes `--home-version`. A copy that the caller may not replace is still joined by a new entry that
+          cites it, and needs no version.
+        - No listing marks an entry on a work item's list, so one that came back there moves as any other does.
 
     - `[ ]` **2.1.c Labels, the opening sentence and the decision in the same move**
         - Add `--kind`, `--area`, `--waits-on`, `--shapes`, `--opening` and `--decided` to `arc route`, written with the
