@@ -1,0 +1,129 @@
+findings:
+  - title: "R1-F1. The Errand waiter cannot apply the approved missing-review exception"
+    severity: major
+    locus: "`review-inputs/draft-host-policy-evidence.md:74–83,147–154,197–201`"
+    evidence: >-
+      The draft makes the pre-merge Errand waiter an admission step and records “ask anyway” in the Errand merge request.
+      `.arc/system/workflows/arc/supplemental/run-errand.md:476–500` passes only repository, PR number, and head to the
+      waiter. The approved request reaches `mergeErrand` only after the waiter clears. On right-sizing `062a07db5e`,
+      `handlers/review.ts:1241–1247,1268–1280` confirms that input boundary.
+    rationale: >-
+      Two Errands with the same host state and different approvals look identical to the waiter. Applying the aggregate
+      verdict literally leaves the approved exception waiting indefinitely. Clearing the waiter on the missing-review
+      state alone removes its ability to distinguish an ordinary wait from an approved exception. The design needs to
+      say where the exception is consumed before the terminal merge.
+    fails: "Closure of F1 and propagation of F6–F7 across the Errand admission steps."
+    trigger: "Unusual. A bypass-capable account receives explicit direction to merge an Errand while the required review remains outstanding."
+
+  - title: "R1-F2. The unlocked retry has stops with no owner for restoring the draft lock"
+    severity: major
+    locus: "`review-inputs/draft-host-policy-evidence.md:104–107,164–175`"
+    evidence: >-
+      On right-sizing `062a07db5e`, `runErrandMerge` can return a target invalidation or a failed-check result before
+      reaching `releaseLock` in `scripts/integration/errand-merge.ts:520–563,712–746`. `runIntegrationMerge` can
+      return directly on open review closure in `scripts/integration/merge.ts:938–947`. Those paths assume release
+      has yet to happen. `merge-lock.ts:298–314` rejects a hold aimed at a stale head. Both terminal commands also
+      have explicit unknown-outcome continuations that make no compensating hold.
+    rationale: >-
+      After an unlocked wait, a resumed command can stop before the restoration paths the draft relies on. A head
+      change can leave the PR ready at an unapproved head during the gap between attempts. The stated exposure covers
+      only the approved head. Define who restores the lock on resumed stops, what to do when the target moved,
+      and how the unknown-mutation confirmation stop interacts with restoration.
+    fails: "Closure and propagation of F4, new failure on retry, and incomplete loss disclosure for the unlocked wait."
+    trigger: "Unusual. An unlocked wait is followed by a new head, a failed run, or reopened review before a retry reaches the release step."
+
+  - title: "R1-F3. The post-release read can precede the CI run caused by release"
+    severity: major
+    locus: "`review-inputs/draft-host-policy-evidence.md:104–107,117–121`"
+    evidence: >-
+      Commit `b1c3682401` and `.github/workflows/ci.yml:6–16` record that this repository's ready transition restarted
+      CI on an already green head. `settleLockState` in `scripts/review-gate/merge-lock.ts:344–370` confirms the
+      transition against the head. On right-sizing `062a07db5e`, `mergePinned` in
+      `scripts/integration/merge-composition.ts:474–484` sends the head and method with no condition tied to a run
+      created by that transition.
+    rationale: >-
+      If GitHub still admits the head on its earlier green result, the new read can allow a merge before the fresh
+      run appears. The host-refusal fallback cannot catch an accepted merge. The existing limit describes a rare
+      concurrent action by someone else. Here ARC creates the event on each applicable unlock. State what evidence
+      can identify the new run, or record the possible landing before that run, how often the window arises, and what
+      would close it. The live ordering of run creation and merge admission was unverified.
+    fails: "Closure of F4 and the stated-limit rule for a race that a second read can still miss."
+    trigger: "Seen for the CI restart. A repository runs the required workflow on readiness and GitHub evaluates the merge before the new run affects admission."
+
+  - title: "R1-F4. A saved settlement replay can invalidate a design-unit approval at the same head"
+    severity: major
+    locus: "`review-inputs/draft-host-policy-evidence.md:159–175`"
+    evidence: >-
+      On right-sizing `062a07db5e`, `composeSingletonSettlement` saves a settled target.
+      `respond-composition.ts:661–669` derives the current target from the live diff base, which participates in
+      the target identity. `resolveResponsePosition` compares that full identity in `respond-command.ts:2386–2394`.
+      `executeSettlementPlan` treats a stale response as invalidation, and `merge.ts:715–719` returns before the
+      later closure read. A disposable Git probe kept feature head `5fe35b1` fixed while base merged its first
+      commit. The merge base changed and `git merge-tree --write-tree` still succeeded.
+    rationale: >-
+      Replaying the saved plan can force a new checkpoint even when the approved head and settlement are unchanged.
+      An implementer reusing the replay as written and one verifying saved performance before checking current
+      closure would retain different approvals. State which facts about the saved response remain binding at the
+      same head and which belong to the fresh closure decision.
+    fails: "Closure and behavioral grounding of F9 at the singleton replay boundary."
+    trigger: "Unusual. Base absorbs an exact ancestor of an approved design-unit head that has a saved response. Reproduced the Git history locally."
+
+  - title: "R1-F5. The Errand retry has no binding for the settlement named in its approval"
+    severity: major
+    locus: "`review-inputs/draft-host-policy-evidence.md:98–100,159–169`"
+    evidence: >-
+      `.arc/system/workflows/arc/supplemental/run-errand.md:447–463` puts final dispositions and channel settlement
+      outside the terminal request. On right-sizing `062a07db5e`, `ErrandMergeRequestSchema` in `errand-merge.ts:48–65`
+      carries the claim, PR target, lane, and merge method. The live closure read in `errand-merge-composition.ts:212–223`
+      consumes the current claim, head, and base. It receives no reference to the final actions authorized in the ask.
+      `settleHostedFinding` in `hosted/settle.ts:265–284,322–329` verifies and resolves a specific thread.
+    rationale: >-
+      Naming approved actions defines their scope at the ask. The retry still needs a way to establish which actions
+      that approval covered and whether they happened. Otherwise current closure can look the same after the named
+      settlement or after a different action cleared the host blocker. Specify the evidence the Errand retains and
+      rechecks without treating an additional completed response as a change to the approved settlement.
+    fails: "Closure of F9 and propagation of F3's thread exception through interrupted Errand settlement."
+    trigger: "Unusual. An Errand is interrupted between approval and final settlement, then resumes after a thread or disposition changes on the same head."
+
+  - title: "R1-F6. Correction — the baseline conflates a re-checkpoint remedy with durable revocation"
+    severity: minor
+    locus: "`review-inputs/draft-host-policy-evidence.md:54,177–180` and `review-inputs/notes-host-policy-evidence.md:113–114`"
+    evidence: >-
+      On main, `invalidated` in `scripts/integration/merge.ts:568–613` attempts a compensating hold and builds a
+      result. The host-refusal path at lines 925–951 returns a re-checkpoint remedy. It writes no checkpoint
+      revocation. `readIntegrationCheckpointComposition` in `checkpoint-store.ts:236–261` still reads and validates
+      the immutable handle.
+    rationale: >-
+      The draft now correctly identifies unavailable check evidence as retryable on the same handle. Its remaining
+      baseline claims should distinguish the prescribed workflow return to approval from the stored handle's validity.
+      That correction leaves the proposed retry policy intact.
+    fails: "Behavioral grounding of F11. Correction only."
+    trigger: "Normal use. The host refuses a merge on an unchanged target."
+
+  - title: "R1-F7. Correction — the cost estimate needs to distinguish the verdict read from its diagnostics"
+    severity: minor
+    locus: "`review-inputs/draft-host-policy-evidence.md:242–247`"
+    evidence: >-
+      The revised estimate correctly counts the verdict at each admission step. The same draft makes open-thread
+      observations relevant to admission. `GhHostedReviewPort.readThreads` in
+      `scripts/review-gate/hosted/gh-process.ts:418–447` walks GraphQL thread pages. The probe reported in
+      `review-inputs/notes-host-policy-evidence.md:22–28` covers a single query on small PRs.
+    rationale: >-
+      One query can describe the initial merge-state read. It does not bound the diagnostic work, which can need
+      another page even when the aggregate verdict is already computed. Qualifying the estimate keeps the approved
+      per-step cost model and leaves the admission policy intact.
+    fails: "Behavioral grounding of F12's cost claim. Correction only."
+    trigger: "Unusual. A PR has more review threads than the first GraphQL page can return."
+
+withstood:
+  - The bypass-account fallback is gone. A surprising host verdict returns as a design question, and the ordinary admission path has no local provider, trigger, or attempt selector. The published CLI's override hint is consistent with the draft's hypothesis about `BLOCKED` and `BEHIND`, while live bypass behavior remains a separate question. [GitHub CLI merge source](https://raw.githubusercontent.com/cli/cli/trunk/pkg/cmd/pr/merge/merge.go)
+  - The `DIRTY` correction preserves the distinction between permission to repair a generated-only conflict and permission to land. `observeGitMergeFeasibility`, `composeCheckpointMovementPlan`, and the typed Errand reconcile result support that distinction.
+  - The draft now distinguishes PR draft status from ARC lock configuration. The rebase change also asks for PR-specific host evidence before approval. A disposable Git probe reproduced a clean final merge tree with a conflict on the first replayed commit, and GitHub publishes a separate `canBeRebased` field. [GitHub GraphQL schema source](https://raw.githubusercontent.com/github/docs/main/src/graphql/data/fpt/schema.docs.graphql)
+  - Open question 4 puts settlement comparison across heads in `merge-approval-carry`. The host-policy draft keeps exact-head approval in force and leaves that comparison open.
+
+unchecked:
+  - Live GitHub behavior for bypass-capable classic and ruleset accounts, including what `viewerCanMergeAsAdmin` reports and what ARC's pinned REST merge actually enforces. The published schema and CLI source do not establish those results.
+  - The timing of GitHub admission relative to a `ready_for_review` run, the live `canBeRebased` result for the intermediate-conflict probe, and field availability across GitHub Enterprise Server versions. These require controlled host observations.
+  - The notes' historical PR observations, non-administrator field visibility, sampling counts, and rate-limit costs were not independently reproduced. ARC paths were traced from source because dependencies are absent.
+
+verdict: Andrew, several approved fixes still leave material admission, lock recovery, or settlement behavior unresolved. Scope `fold`, runner `independent`, session files loaded `none`.
