@@ -1188,3 +1188,18 @@
 - _Observation:_ A merge approval given ahead (`errand-merge-release`) falls back to today's merge ask whenever a condition fails at the exact head, and each fallback takes its own ask. One answer for a list of such merges was set aside when that unit was designed, until use shows how many merges still fall back. The count reads merges made after that unit lands, so the question has to outlive it.
 - _Approach:_ The project manager counts the first 30 merges where the word could have been given, with the reason for each that fell back to an ask. Build the list if at least a third fell back and they tend to wait in groups; otherwise close this entry with the count.
 - _Captured during:_ `autonomy-levels` draft-design, at the cohort's cut
+
+### `[ ]` **Consider a light entry point for a single short task**
+
+- _WU_Target:_ `TBD`
+- _Created:_ `2026-12-23`
+- _Id:_ `709733cd`
+
+- _Observation:_ ARC's session start is built for long work. In `workflow-eval-harness`'s two-task trials an ARC
+  session cost 2.8 times a plain agent told to ask and stop, at list price with nothing cached (3.6 times as recorded,
+  6.1 times by tokens). The session start and the 41K more it leaves in the context were about half of that gap; the
+  rest was more calls and more stops. Long-lived sessions that run Errands back to back never pay a start for each
+  one, but a small or hobby project would pay it on every task.
+- _Approach:_ an entry that loads only a core (the approval gate before a commit, the merge rule, verify before
+  assuming) and leaves the rest to the commands it runs. Take the core from `loadset-composition`'s decision rule.
+- _Captured during:_ `workflow-eval-harness` draft-design
