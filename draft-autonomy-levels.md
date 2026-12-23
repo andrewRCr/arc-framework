@@ -177,10 +177,10 @@ person, and by team. A person who judges one concern low-stakes, with attention 
 so inside ARC; the only escape from the rigor is working outside an ARC session and losing its artifacts and
 integration.
 
-The cohort's five members each grasp one facet of the missing primitive — a typed, durable, scoped grant that the CLI
-consults at work boundaries:
+Five units each held one facet of the missing primitive, a typed, durable, scoped grant that the CLI consults at work
+boundaries. Two of them have since been taken into this one (§ Units Taken In):
 
-| Member                             | Facet it holds                                                                  |
+| Unit                               | Facet it holds                                                                  |
 | ---------------------------------- | ------------------------------------------------------------------------------- |
 | `commit-increments`                | Commits fire at work boundaries, decoupled from when the Owner is asked         |
 | `unit-scoped-review`               | Review boundary as a setting (leaf / phase / WU); break-out matrix; ledger      |
@@ -211,9 +211,10 @@ Requirements the design holds to:
 
 ## Success Signal
 
-- Under `branch.protection: full`, a `determinate` Errand from an approved queue runs to its merge ask. A `judgment`
-  Errand stops once before it is built, for its plan, and then runs the same way where the person grants it there.
-  Neither stops otherwise unless a break-out fires or a decision remains the person's own.
+- Under `branch.protection: full`, a `determinate` Errand from an approved queue runs to its merge ask, and through its
+  merge where the queue's approval gave it ahead and every condition holds. A `judgment` Errand stops once before it is
+  built, for its plan, and then runs the same way where the person grants it there. Neither stops otherwise unless a
+  break-out fires or a decision remains the person's own.
 - A work unit at `phase` runs a whole phase with no Owner stop unless a break-out fires. The phase-end stop shows
   per-task commits, gate results, and the logged deviations, and the CLI's boundary result — not the agent's
   judgment — decided every continue and stop along the way.
