@@ -1,0 +1,93 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+The gate question: is this draft formalization-ready, a sound and sufficient input for writing a specification?
+Apply these four rubrics to the draft, each as its own file defines it:
+- `.arc/system/methods/assess-draft-readiness.md`: the divergence test of its first criterion (would two competent
+  engineers handed this draft build materially different things?), with its other criteria as the method and its
+  project override state them.
+- `.arc/system/methods/assess-design-proportionality.md`
+- `.arc/system/methods/design-audit.md`, at its draft audit point.
+- `.arc/system/methods/source-grounding.md`, at `artifact` scope.
+
+Artifacts (paths — read them directly before forming any finding):
+- `.arc/active/current/draft-workflow-eval-harness.md`: the draft under review. It is a stored record copied into this
+  clone, so Git history does not hold it.
+- Upstream chain: none. The draft is the first authored artifact of its design unit.
+- Key files, not necessarily complete:
+  - `packages/arc-framework/src/commands/agenda/context.ts`
+  - `packages/arc-framework/package.json`
+  - `.arc/system/workflows/arc/session-lifecycle/session-init.md`
+  - `.arc/system/workflows/arc/process-task-loop.md`
+  - `.arc/system/rules/DEV-RULES.ARC.md` and `.arc/system/rules/DEV-RULES.PROJECT.md`
+  - `.arc/reference/strategies/arc/strategy-adr-methodology.md`
+  - `review-probes/evidence/`: records of the trials and cost analyses that the draft's results section reports, the
+    text one trial was sent, the coverage map, and two source files of the Coder Eval runner (`claude_code_agent.py`,
+    `categories.py`). They are records to check the draft's figures and tool claims against, and carry no authority
+    over the design.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - id:         # F1, F2, ... in the order reported
+    title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner (author | separation-failure |
+                #   independent) by source-grounding's rule, and any session files you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
+
+Run conditions:
+- Work in this clone only. Write nothing except under `review-probes/`, and change no file under review.
+- Give the report as your final message.
+- Do the work yourself; don't delegate.
+- Advisor: none.
+- Run focused probes only, and no test tier or suite.
+- The report is kept in a published record. Put in it no person's quoted words, no time of day, no token limit or
+  total of anyone's usage, and no absolute path. Cite an evidence file by its name.
