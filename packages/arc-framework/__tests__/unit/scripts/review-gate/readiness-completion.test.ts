@@ -1,0 +1,282 @@
+/** completion notes are owed only where a stored singleton's landing differs from its plan, at both readiness callers */
+import { randomUUID } from "node:crypto";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, it, onTestFinished } from "vitest";
+import { canonicalDigest, canonicalize } from "../../../../src/lib/kernel/index.js";
+import { RecordVersionSchema, recordReferences, type OwnerIdentity } from "../../../../src/lib/store/identity.js";
+import { createProjectIdentityReader } from "../../../../src/lib/store/project-identity.js";
+import { createReviewLaunch } from "../../../../src/lib/store/kinds/review/launch/access.js";
+import type { ReviewLaunchCriterion } from "../../../../src/lib/store/kinds/review/launch/criteria.js";
+import { createReviewDecisionPort } from "../../../../src/lib/store/kinds/review/decision/access.js";
+import { ReviewDecisionSchema } from "../../../../src/lib/store/kinds/review/decision/schema.js";
+import { SingletonPublicationBoundarySchema } from "../../../../src/lib/store/kinds/review/integration-boundary/singleton.js";
+import { IntegrationBoundaryLocusV2Schema } from "../../../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
+import { evaluateReviewReadiness, ReviewReadinessRequestSchema, type ReviewReadinessFs } from "../../../../src/scripts/review-gate/readiness.js";
+import { createIntegrationCheckpointDependencies } from "../../../../src/scripts/integration/checkpoint-composition.js";
+import { readSingletonPublicationReadiness } from "../../../../src/scripts/review-gate/runtime/readiness-binding.js";
+import { recordPut } from "../../../../src/lib/store/lifecycle-write.js";
+import { createReviewHarness } from "../../../helpers/store/review-harness.js";
+import { lifecycleSuccess } from "../../../helpers/store/lifecycle-harness.js";
+import { scriptGitExec } from "../../../helpers/git-exec-fake.js";
+import { boundaryV2Fixture } from "../../../fixtures/review-boundary.js";
+
+const projectId = "123e4567-e89b-42d3-a456-426614174099";
+const head = "a".repeat(40), base = "b".repeat(40), root = "/tree", branch = "topic/opaque";
+const fs: ReviewReadinessFs = {
+  stat: async path => {
+    if (path !== root) throw new Error("Projected lifecycle state must not be inspected");
+    return { isFile: () => false, isDirectory: () => true };
+  },
+  readFile: async () => { throw new Error("Projected lifecycle state must not be read"); },
+  readdir: async () => { throw new Error("Projected lifecycle state must not be listed"); },
+};
+const request = ReviewReadinessRequestSchema.parse({ schemaVersion: 1, treeRoot: root,
+  target: { repository: "owner/repo", pullRequest: 42, headSha: head },
+  pullRequest: { repository: "owner/repo", number: 42, state: "open", headBranch: branch, headSha: head },
+  vehicle: { kind: "work-unit", slug: "example", archiveCadence: "manual" } });
+
+type Mark = Pick<ReviewLaunchCriterion, "state" | "deviation">;
+type Answer = { fixId: string; shippedOutcomeChanged: boolean; addsDeferral: boolean };
+const asPlanned: Mark = { state: "[x]", deviation: null };
+
+function generation(owner: OwnerIdentity) {
+  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a design-unit generation");
+  return { name: owner.name, uid: owner.uid };
+}
+
+function criteria(marks: readonly Mark[]): ReviewLaunchCriterion[] {
+  return marks.map((mark, index) => ({ ...mark, locus: `Success Criteria > ${index + 1}`, headingPath: ["Success Criteria"],
+    ordinal: index + 1, digest: canonicalDigest({ criterion: index + 1 }), evidence: `test:criterion-${index + 1}` }));
+}
+
+function singletonBoundary(owner: OwnerIdentity, locus: "review-pending" | "publication-claimed", readinessBinding: string | null) {
+  const { name, uid } = generation(owner);
+  const common = { schemaVersion: 3, mode: "integration-boundary", workUnit: name, ownerUid: uid, headSha: head };
+  return SingletonPublicationBoundarySchema.parse(locus === "review-pending"
+    ? { ...common, locus, readinessBinding: null, reservation: null,
+        nextAction: { kind: "continue-review", command: `arc review pre-publication ${name}`, interactionText: "Continue review." } }
+    : { ...common, locus, readinessBinding, reservation: null,
+        nextAction: { kind: "continue-publication", command: `git push -u origin ${branch}`, interactionText: "Continue integration." } });
+}
+
+async function fixture(options: { boundary?: "singleton" | "delivery" | "none"; content?: string } = {}) {
+  const h = createReviewHarness(), cwd = await mkdtemp(join(tmpdir(), "arc-readiness-completion-"));
+  onTestFinished(() => rm(cwd, { recursive: true, force: true }));
+  await mkdir(join(cwd, ".arc/system"), { recursive: true });
+  await writeFile(join(cwd, ".arc/system/arc-config.yml"), "archive.cadence: manual\n");
+  await h.seedProject(projectId);
+  const primary = await h.seedMeta("example", { state: "Integrating", currentWorkflow: "integrate-work-unit", branch: null },
+    { kind: "active" }, { branches: [{ repository: projectId, ref: branch, linkedAs: "adopted", excluded: [] }] });
+  if (options.content !== undefined) lifecycleSuccess(await h.store.write({ ...recordPut(primary, {
+    content: `${primary.content}${options.content}` }), provenance: { verb: "seed-lifecycle", lifecycleAction: "edit" } }));
+  const owner = primary.reference.owner;
+  const boundary = recordReferences["review/integration-boundary"](owner);
+  const writeBoundary = async (locus: "review-pending" | "publication-claimed") => {
+    const [current, readiness] = await Promise.all([h.store.read({ reference: boundary }),
+      readSingletonPublicationReadiness({ store: h.store, workItem: owner, repositoryId: projectId,
+        inFlight: { readOperationSnapshot: async () => ({ status: "complete", records: [] }) } })]);
+    if (readiness.status !== "complete") throw new Error(readiness.condition);
+    lifecycleSuccess(await h.store.write({ action: "put", reference: boundary,
+      expected: current.status === "ok" ? current.result.version : null,
+      content: canonicalize(singletonBoundary(owner, locus, locus === "review-pending" ? null : readiness.digest)),
+      provenance: { verb: "write-submission-boundary", lifecycleAction: "edit" } }));
+  };
+  if ((options.boundary ?? "singleton") === "singleton") await writeBoundary("publication-claimed");
+  if (options.boundary === "delivery") {
+    await h.seedBoundary(owner, IntegrationBoundaryLocusV2Schema.parse(boundaryV2Fixture("delivery-status-required")));
+  }
+  const fsView = { readFile: (path: string) => readFile(path, "utf8"), readdir: (path: string) => readdir(path, { withFileTypes: true }) };
+  const lifecycleStorage = { readSnapshot: async () => ({ version: "whole-state-v1", fs: fsView, metaVersion: () => null }) };
+  let clock = Date.parse("2026-12-20T12:00:00Z");
+  const launch = async (marks: readonly Mark[], answers?: readonly Answer[], id = randomUUID()) => {
+    const { name, uid } = generation(owner);
+    const version = RecordVersionSchema.parse("fixture-review-artifact");
+    clock += 60_000;
+    return createReviewLaunch(h.store, owner, { schemaVersion: 1, id, repositoryId: projectId,
+      recordedAt: new Date(clock).toISOString(), binding: { kind: "singleton", singleton: { workUnit: name, uid, headSha: head } },
+      artifacts: { design: [{ part: "spec", version }], taskList: version }, criteria: criteria(marks),
+      ...(answers === undefined ? {} : { postPublicationFixes: [...answers] }) }, []);
+  };
+  const stop = async (answers: readonly Answer[]) => {
+    clock += 60_000;
+    const pair = { headSha: head, diffBaseSha: base };
+    return createReviewDecisionPort(h.store, owner).create(ReviewDecisionSchema.parse({ schemaVersion: 1,
+      subject: { lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: "example", headSha: head },
+        headSha: head, subjectDigest: null },
+      lane: "standard", decidedBy: "test-user", decidedAt: new Date(clock).toISOString(), basis: { passCount: 1 },
+      choice: { kind: "accepted-stop", pair, covers: "The fixes' reads.", reason: "Accept the remaining review risk.",
+        postPublicationFixes: [...answers], offer: { fixes: [{ kind: "criteria", pass: 1, findingIds: answers.map(({ fixId }) => fixId) }],
+          withdrawals: [], repositoryId: projectId, owner, vehicle: "singleton", branch, baseRef: "main", baseTipSha: base, pair,
+          passCount: 1 } } }));
+  };
+  // each read composes fresh bindings over the stored records, as a resumed session does
+  const read = async () => {
+    const review = await evaluateReviewReadiness(request, { fs, store: h.store, projectId: createProjectIdentityReader(h.store) });
+    const checkpoint = await createIntegrationCheckpointDependencies({ cwd, exec: scriptGitExec([]).exec, store: h.store,
+      workItem: owner, lifecycleStorage }).readLifecycle("example");
+    return { review: review.diagnostics, checkpoint: checkpoint.artifactFacts };
+  };
+  const readTwice = async () => {
+    const first = await read();
+    expect(await read()).toEqual(first);
+    return first;
+  };
+  const compose = async () => {
+    const current = lifecycleSuccess(await h.store.read({ reference: primary.reference }));
+    lifecycleSuccess(await h.store.write({ ...recordPut(current, { content: `${current.content}\n## Completion Notes\n\nComposed.\n` }),
+      provenance: { verb: "save", lifecycleAction: "edit" } }));
+  };
+  return { ...h, cwd, owner, primary, launch, stop, writeBoundary, read, readTwice, compose };
+}
+
+function owed(message: string | RegExp) {
+  const fact = expect.objectContaining({ code: "missing-completion-notes",
+    message: typeof message === "string" ? expect.stringContaining(message) : expect.stringMatching(message) });
+  return { review: [fact], checkpoint: [fact] };
+}
+
+it("owes no completion notes for a walk met as planned, on resume too", async () => {
+  const h = await fixture();
+  await h.launch([asPlanned, asPlanned]);
+  expect(await h.readTwice()).toEqual({ review: [], checkpoint: [] });
+});
+
+it.each([
+  ["a named deviation", { state: "[x]", deviation: "Met through an alternate preservation." }],
+  ["a supersession or a deferral", { state: "[~]", deviation: "Deferred to a follow-up unit." }],
+] as const)("owes completion notes for a walk naming %s, naming its criterion, on resume too", async (_case, mark) => {
+  const h = await fixture();
+  await h.launch([asPlanned, mark]);
+  expect(await h.readTwice()).toEqual(owed("criteria marks record a deviation, a supersession or a deferral at Success Criteria > 2."
+    + " Compose the Completion Notes."));
+  await h.compose();
+  expect(await h.readTwice()).toEqual({ review: [], checkpoint: [] });
+});
+
+it("reads the marks of the last of two launches at one head", async () => {
+  const h = await fixture();
+  await h.launch([{ state: "[x]", deviation: "Met another way." }], undefined, "20000000-0000-4000-8000-000000000001");
+  await h.launch([asPlanned], undefined, "10000000-0000-4000-8000-000000000001");
+  expect(await h.readTwice()).toEqual({ review: [], checkpoint: [] });
+  await h.launch([{ state: "[~]", deviation: "Superseded by an amendment." }]);
+  expect(await h.readTwice()).toEqual(owed("at Success Criteria > 1."));
+});
+
+const alignment = "Run the alignment check, refresh the Release Notes Entry and the pull request's description, then compose the"
+  + " Completion Notes.";
+
+it("owes completion notes, naming the fix, for a fix after publication with every criterion met as planned", async () => {
+  const h = await fixture();
+  expect(h.primary.fields).toMatchObject({ state: "Integrating" });
+  expect(h.primary.placement).toEqual({ kind: "active" });
+  await h.launch([asPlanned, asPlanned], [{ fixId: "F1", shippedOutcomeChanged: true, addsDeferral: false },
+    { fixId: "F2", shippedOutcomeChanged: false, addsDeferral: false }]);
+  const expected = owed("Fixes made after publication change a shipped outcome or add a deferral: F1 changes a shipped outcome. "
+    + alignment);
+  const read = await h.readTwice();
+  expect(read).toEqual(expected);
+  expect(read.checkpoint[0]?.message).not.toContain("F2");
+});
+
+it("owes no completion notes for fixes after publication that change no shipped outcome and add no deferral", async () => {
+  const h = await fixture();
+  await h.launch([asPlanned], [{ fixId: "F1", shippedOutcomeChanged: false, addsDeferral: false }]);
+  expect(await h.readTwice()).toEqual({ review: [], checkpoint: [] });
+});
+
+it("keeps an earlier launch's positive answer after a later clean launch", async () => {
+  const h = await fixture();
+  await h.launch([asPlanned], [{ fixId: "F1", shippedOutcomeChanged: false, addsDeferral: true }]);
+  await h.launch([asPlanned]);
+  expect(await h.readTwice()).toEqual(owed(`F1 adds a deferral. ${alignment}`));
+});
+
+it.each([
+  ["a refresh of readiness without a withdrawal", ["publication-claimed"]],
+  ["a withdrawal and a republication", ["review-pending", "publication-claimed"]],
+] as const)("keeps an answer recorded under the first publication across %s", async (_case, loci) => {
+  const h = await fixture();
+  await h.launch([asPlanned], [{ fixId: "F1", shippedOutcomeChanged: true, addsDeferral: true }]);
+  for (const locus of loci) await h.writeBoundary(locus);
+  await h.launch([asPlanned]);
+  expect(await h.readTwice()).toEqual(owed(`F1 changes a shipped outcome and adds a deferral. ${alignment}`));
+});
+
+it("owes completion notes for a fix given with a stop that leaves no launch, from every stop and not the newest alone", async () => {
+  const h = await fixture();
+  await h.launch([asPlanned]);
+  await h.stop([{ fixId: "F1", shippedOutcomeChanged: false, addsDeferral: true }]);
+  await h.stop([{ fixId: "F2", shippedOutcomeChanged: false, addsDeferral: false }]);
+  expect(await h.readTwice()).toEqual(owed(`Fixes made after publication change a shipped outcome or add a deferral: F1 adds a deferral. ${alignment}`));
+});
+
+it.each(["composed", "launched"] as const)("owes completion notes where no launch records the criteria marks, and none once they are %s",
+  async remedy => {
+    const h = await fixture();
+    expect(await h.readTwice()).toEqual(owed("No launch records the criteria marks, so the landing is not shown to match its plan."
+      + " Compose the Completion Notes."));
+    if (remedy === "composed") await h.compose();
+    else await h.launch([asPlanned]);
+    expect(await h.readTwice()).toEqual({ review: [], checkpoint: [] });
+  });
+
+it.each(["delivery", "none"] as const)("keeps today's rule for a unit with a %s boundary, whatever its launches record", async boundary => {
+  const h = await fixture({ boundary });
+  await h.launch([asPlanned]);
+  const fact = { code: "missing-completion-notes", path: expect.any(String), message: "Completion Notes are required." };
+  expect(await h.readTwice()).toEqual({ review: [fact], checkpoint: [fact] });
+});
+
+it.each([
+  ["integration boundary", "review/integration-boundary"],
+  ["review launches", "review/launch"],
+  ["accepted stops", "review/decision"],
+] as const)("refuses with its remedy where the %s cannot be read, and owes nothing once they read again", async (label, kind) => {
+  const h = await fixture();
+  await h.launch([asPlanned]);
+  const { list, read } = h.store;
+  const remedy = { text: "Fetch the review records, then retry." };
+  if (kind === "review/integration-boundary") h.store.read = async input => input.reference.kind !== kind ? read.call(h.store, input)
+    : { status: "refused", refusal: { code: "namespace-corrupt", class: "terminal", namespace: "review",
+      condition: "The review namespace is unreadable.", remedy } };
+  else h.store.list = async input => input.kind !== kind ? list.call(h.store, input)
+    : { status: "ok", result: { status: "unreadable", condition: "The review listing is unreadable.", remedy } };
+  const message = `Whether Completion Notes are owed is undecided: the ${label} could not be read.`;
+  const refused = expect.objectContaining({ code: kind === "review/integration-boundary" ? "unreadable-artifact" : "malformed-artifact",
+    path: `${kind}:example`, message: expect.stringMatching(new RegExp(`^${message} .+ ${remedy.text}$`, "u")) });
+  expect(await h.readTwice()).toEqual({ review: [refused], checkpoint: [refused] });
+  h.store.list = list;
+  h.store.read = read;
+  expect(await h.readTwice()).toEqual({ review: [], checkpoint: [] });
+});
+
+it.each([
+  ["a malformed Release Notes Entry beside no Completion Notes", "\n## Release Notes Entry\n\nNo categories.\n", "malformed-release-notes"],
+  ["empty Completion Notes", "\n## Completion Notes\n\n[none]\n", "malformed-completion-notes"],
+] as const)("still refuses %s on a landing met as planned", async (_case, content, code) => {
+  const h = await fixture({ content });
+  await h.launch([asPlanned]);
+  const fact = expect.objectContaining({ code });
+  expect(await h.readTwice()).toEqual({ review: [fact], checkpoint: [fact] });
+});
+
+it("refuses with its remedy where the boundary names another generation, and owes nothing once it is restored", async () => {
+  const h = await fixture();
+  await h.launch([asPlanned]);
+  const { read } = h.store;
+  h.store.read = async input => {
+    const result = await read.call(h.store, input);
+    if (input.reference.kind !== "review/integration-boundary" || result.status !== "ok") return result;
+    const content = JSON.stringify({ ...JSON.parse(result.result.content), ownerUid: "00000000-0000-4000-8000-000000000000" });
+    return { ...result, result: { ...result.result, content } };
+  };
+  const refused = expect.objectContaining({ code: "malformed-artifact", path: "review/integration-boundary:example",
+    message: "Whether Completion Notes are owed is undecided: the integration boundary could not be read. The publication boundary"
+      + " names a different design-unit generation. Select the named design unit's exact generation and restore its boundary,"
+      + " then retry." });
+  expect(await h.readTwice()).toEqual({ review: [refused], checkpoint: [refused] });
+  h.store.read = read;
+  expect(await h.readTwice()).toEqual({ review: [], checkpoint: [] });
+});

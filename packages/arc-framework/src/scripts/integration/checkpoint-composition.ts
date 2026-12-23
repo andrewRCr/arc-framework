@@ -836,7 +836,7 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
       const snapshot = await lifecycleStorage.readSnapshot();
       if (reviewRecordStore.capabilities.stateOffBranch) {
         const observed = await readStoredLifecycleSummary({ cwd: input.cwd, store: reviewRecordStore, workUnit, owner: input.workItem,
-          archiveCadence: config.settings["archive.cadence"] === "manual" ? "manual" : "with-integration",
+          projectId: input.projectId, archiveCadence: config.settings["archive.cadence"] === "manual" ? "manual" : "with-integration",
           storageVersion: snapshot.version });
         lifecycleRecordVersions.set(JSON.stringify([workUnit, snapshot.version]), observed.recordVersion);
         return observed.summary;

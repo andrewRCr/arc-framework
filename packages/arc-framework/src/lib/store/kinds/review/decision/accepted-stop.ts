@@ -71,6 +71,13 @@ export async function readAcceptedStop(input: OwnerContext): Promise<StoredRevie
   return newest === undefined || withdrawn.has(reviewDecisionKey(newest.value)) ? undefined : newest;
 }
 
+/** read the fix answers after publication of every accepted stop for this owner, a withdrawn stop's included */
+export async function listAcceptedStopFixAnswers(input: OwnerContext): Promise<NonNullable<Choice["postPublicationFixes"]>> {
+  // a withdrawn stop's fixes are still in the change, so its answers still describe the landing
+  const { stops } = await readStopDecisions(input);
+  return stops.flatMap(({ value }) => value.choice.postPublicationFixes ?? []);
+}
+
 /** read the exact decisions that withdrew fix authority for this owner, across later review decisions */
 export async function readStopsWithFixWithdrawals(input: OwnerContext): Promise<Choice[]> {
   const { stops, withdrawn } = await readStopDecisions(input);

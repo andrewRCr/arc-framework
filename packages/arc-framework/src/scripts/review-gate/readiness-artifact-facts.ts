@@ -21,10 +21,60 @@ function sectionBodies(content: string, heading: string): string[] {
   return bodies;
 }
 
-function completionFacts(content: string, path: string): ReviewReadinessFact[] {
+/** one fix made after publication whose answer changes a shipped outcome or adds a deferral */
+export interface LandingFix {
+  readonly fixId: string;
+  readonly shippedOutcomeChanged: boolean;
+  readonly addsDeferral: boolean;
+}
+
+/**
+ * whether an absent Completion Notes section is owed. `always` is the rule for every unit without launched marks; a
+ * stored singleton owes the section only where its landing differs from its plan, and unreadable evidence refuses.
+ */
+export type CompletionRequirement =
+  | { readonly kind: "always" }
+  | { readonly kind: "as-planned" }
+  | { readonly kind: "unwitnessed" }
+  | { readonly kind: "differs"; readonly criteria: readonly string[]; readonly fixes: readonly LandingFix[] }
+  | { readonly kind: "unreadable"; readonly facts: readonly ReviewReadinessFact[] };
+
+const ALWAYS: CompletionRequirement = { kind: "always" };
+
+/** whether the meta lacks its Completion Notes section, the one case the landing's evidence decides */
+export function lacksCompletionNotes(content: string): boolean {
+  return sectionBodies(content, "Completion Notes").length === 0;
+}
+
+function describeFix({ fixId, shippedOutcomeChanged, addsDeferral }: LandingFix): string {
+  const effects = [...(shippedOutcomeChanged ? ["changes a shipped outcome"] : []), ...(addsDeferral ? ["adds a deferral"] : [])];
+  return `${fixId} ${effects.join(" and ")}`;
+}
+
+function missingCompletionMessage(requirement: Exclude<CompletionRequirement, { kind: "as-planned" | "unreadable" }>): string {
+  if (requirement.kind === "always") return "Completion Notes are required.";
+  if (requirement.kind === "unwitnessed") {
+    return "Completion Notes are required. No launch records the criteria marks, so the landing is not shown to match its plan."
+      + " Compose the Completion Notes.";
+  }
+  const reasons = [
+    ...(requirement.criteria.length === 0 ? [] : ["The last launch's criteria marks record a deviation, a supersession or a"
+      + ` deferral at ${requirement.criteria.join(", ")}.`]),
+    ...(requirement.fixes.length === 0 ? [] : ["Fixes made after publication change a shipped outcome or add a deferral:"
+      + ` ${requirement.fixes.map(describeFix).join("; ")}.`]),
+  ];
+  const remedy = requirement.fixes.length === 0 ? "Compose the Completion Notes."
+    : "Run the alignment check, refresh the Release Notes Entry and the pull request's description, then compose the"
+      + " Completion Notes.";
+  return ["Completion Notes are required.", ...reasons, remedy].join(" ");
+}
+
+function completionFacts(content: string, path: string, requirement: CompletionRequirement): ReviewReadinessFact[] {
   const sections = sectionBodies(content, "Completion Notes");
   if (sections.length === 0) {
-    return [fact("missing-completion-notes", path, "Completion Notes are required.")];
+    if (requirement.kind === "as-planned") return [];
+    if (requirement.kind === "unreadable") return [...requirement.facts];
+    return [fact("missing-completion-notes", path, missingCompletionMessage(requirement))];
   }
   const body = sections[0]?.trim() ?? "";
   if (
@@ -137,15 +187,17 @@ function releaseCategoryFacts(lines: readonly string[], firstCategory: number, p
 }
 
 /**
- * Collect the lifecycle-artifact facts a work-unit meta owes before merge: Completion
- * Notes are required, and a Release Notes Entry is validated whenever one is present.
+ * collect the lifecycle-artifact facts a work-unit meta owes before merge: Completion Notes are required where the
+ * requirement owes them and validated whenever present, and a Release Notes Entry is validated whenever one is present
  *
- * @param content - The work-unit meta's full text.
- * @param path - The meta's path, reported on each fact.
- * @returns One fact per unmet obligation; empty when the artifacts are satisfied.
+ * @param content - the work-unit meta's full text
+ * @param path - the meta's path, reported on each fact
+ * @param requirement - whether an absent Completion Notes section is owed; every landing owes it by default
+ * @returns one fact per unmet obligation; empty when the artifacts are satisfied
  */
-export function lifecycleArtifactFacts(content: string, path: string): ReviewReadinessFact[] {
-  return [...completionFacts(content, path), ...releaseNotesFacts(content, path)];
+export function lifecycleArtifactFacts(content: string, path: string,
+  requirement: CompletionRequirement = ALWAYS): ReviewReadinessFact[] {
+  return [...completionFacts(content, path, requirement), ...releaseNotesFacts(content, path)];
 }
 
 /** Match a value literally inside a regular expression. */

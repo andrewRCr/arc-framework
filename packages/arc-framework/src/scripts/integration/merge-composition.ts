@@ -353,7 +353,7 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
       const snapshot = await lifecycleStorage.readSnapshot();
       if (input.store.capabilities.stateOffBranch) {
         const observed = await readStoredLifecycleSummary({ cwd: input.cwd, store: input.reads?.live ?? input.store, workUnit, owner: input.workItem,
-          archiveCadence: cadence, storageVersion: snapshot.version });
+          projectId: input.projectId, archiveCadence: cadence, storageVersion: snapshot.version });
         return { actualHead, lifecycleComplete: observed.summary.complete, lifecycleVersion: observed.recordVersion, target };
       }
       const lifecycle = await readLifecycleSummary(
