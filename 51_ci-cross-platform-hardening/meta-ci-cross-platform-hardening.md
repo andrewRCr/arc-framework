@@ -1,0 +1,64 @@
+# Metadata: ci-cross-platform-hardening
+
+| **State** | **Owner** | **Branch** | **Class** | **Priority** |
+| --------- | --------- | ---------- | --------- | ------------ |
+| `Shipped` | `andrew`  | [none]     | `Heavy`   | `P3`         |
+
+- **Cohort:** `architecture-remediation`
+- **Depends On:** [none]
+
+- **Origin:** [internal]
+- **Design:** `spec-ci-cross-platform-hardening.md`
+- **Task List:** `tasks-ci-cross-platform-hardening.md`
+
+- **Current Workflow:** [none]
+- **Last Completed:** [none]
+- **Next Task:** [none]
+- **Blockers:** [none]
+
+- **Next Action:** [none]
+
+
+- **PR URL:** <https://github.com/andrewRCr/arc-framework/pull/1603>
+- **Completed:** 2026-12-23
+
+## Completion Notes
+
+**Delivered.** The nightly whole-suite run on Windows and macOS now reads a reviewed list of known platform failures,
+`packages/arc-framework/portability-known-failures.json`, through a new check, `npm run -s portability:check`. Each
+shard writes a record of every failed test, suite and file error, the errors after a time limit included. The check is
+red on a non-timeout failure the list does not hold, a listed case that passed three scheduled nightlies in a row, a
+failing timing suite, a missing shard or a run it cannot read, and its summary opens with the verdict and what the list
+excused, by cause. `full-portability.yml` and `ci.yml`'s measurement path run it. The shared causes behind most Windows
+failures are fixed in the helpers their tests use: native fixture paths and roots, one fake-program writer with a
+Windows launcher, read denial through access-control entries, prepared-copy removal through a retrying remover with a
+per-file sweep, and `TestTimeLimitError` from every helper's process limit. The list holds 149 entries, against 1,080
+Windows tests in 200 files when planned: 143 Windows tests, one Windows file and five macOS tests, 140 of them
+`per-file` and nine under captures. ADR-050 records what the nightly's result means, and `DEV-RULES.PROJECT` § Test
+execution says what its conclusion records. About 9,500 added and 2,400 removed lines across 338 files.
+
+**Deviations.** Six amendments. A1 added the three-night rule, the first line's counts and `text` on every `per-file`
+entry. A2 set what a commit after the landing run needs, superseding Criterion 1's run after every commit. A3 makes a
+failing exit status with no recorded failure a run error. A4 states that a case cut at its time limit is not isolated
+from later cases. A5 lets a platform skip cover a case whose helper needs something Windows lacks. A6, from code review,
+cut two statements back to what the helpers do and added Criterion 15. Verification met its criteria with deviations on
+3, 7, 12 and 13. The landing departs from spec § 1 in the two ways the fifth landing run did: the red whole-suite run at
+the pull request's opening head is counted, and its new entry is covered by a replay of the check and a named-file run
+in place of another whole-suite run, so `main`'s first whole-suite run after the merge gives back the green one. Goal 1,
+three green nightlies, belongs to the per-file queue that follows (spec § 8).
+
+**Evidence.** Landing run `50818514287` at `b1c5d5355a` was green under the check: 238 failures excused, 289 time-limit
+cases, nothing red, and both timing jobs passed. Verification at `585eef0d8b` passed the merge gate (22 checks), and
+hosted CI `51081740396` passed there on its one allowed rerun after a 30-second limit. The independent criteria pass
+returned 11 findings, all disposed with approval. Standard review ran on the local source: three complete passes, the
+third past the ceiling with a second reader, then one fix check, with material causes counted 11, 7 and 5, then 3.
+Deferred findings went to their owners' records, among them test-suite-contention-hardening's inbound `2b7f645d` and
+`b378eaaf`. The review ended at an Owner-accepted stop after the fix check's three fixes (2026-12-23, 9:49 am CT), and
+convergence verification at `d3b8cf0dc2` passed the merge gate (23 checks). `main` merged in at `601b34fdf4` with no
+conflicts, and the new-head check passed (18 checks). Whole-suite pair run `51382071539` at `9cc68b69f6` was red only on
+`integrate-base-movement.e2e`'s file-level sweep failure after 13 of its 15 Windows tests were cut: 349 errors, 106
+covered, 241 in 218 time-limit cases, and all three timing jobs passed. `f12aefbd5d` lists it `per-file`, and it is
+covered by a replay of the check on that run's records with the new list, green with no red item, beside named-file run
+`51407438376`: macOS passed, Windows only time limits.
+
+---
