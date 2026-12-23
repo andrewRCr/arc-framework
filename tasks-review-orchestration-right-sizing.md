@@ -999,12 +999,12 @@ continuation, session start follows the split, and the asks read what they show 
 - _Note:_ Holds a proposed answer to check against the code before building on it:
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
 
-    - Build `test-first` (one behavior at a time):
-        - each count appears in the result of the command that observes it, with its producer, the event it is taken
-          at, its units and its dedup identity
-        - a local elapsed time is matched to the host run's tree, or the tree's absence is reported
-        - reused checks, a retried merge approval, and one base merge between two fix rounds
-        - `arc check new-head`'s result gains the invocation's elapsed time, matched to the host's run by tree
+    - Every count takes one frame: producer, event, units and an identity from what it was taken over, with a value
+      or the reason it is unavailable. `arc check new-head` states its time, base, tree and outcome; the checkpoint and
+      the Errand merge state the tree each witnessed host run exercised, so a report joins them by tree. A merge run
+      with an approved handle that refuses because the head must change counts the re-ask once; the checkpoint's and
+      an Errand's reconcile count the overlap from the plan they merged by; every look after the first counts the
+      overlapping base merges since the previous look, from stored base tips, the same after a restart.
 
 ### `[ ]` **6.6 Landings end to end on each vehicle**
 
