@@ -151,6 +151,7 @@ without the agent judging what it may do or the Owner being surprised.
 - **Next:** settle the six open entries with the grant questions; run the extraction; then create-spec for this unit.
   The readiness ask names two things: that a person's confirmation no longer carries across a clean base merge, and the
   result of the independent comparisons in § Units Taken In.
+
 ---
 
 ## Problem / Motivation
