@@ -9,7 +9,7 @@
 
 - **Origin:** [internal]
 - **Design:** `spec-shared-inbox-model.md`
-- **Task List:** [none]
+- **Task List:** `tasks-shared-inbox-model.md`
 
 - **Current Workflow:** `generate-tasks`
 - **Last Completed:** Grooming pass (2026-07-02) — reframed the WU from rot-fix sweep to shared-inbox model
@@ -19,7 +19,7 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** generate-tasks Step 1 — inbound entry check, then cut the task list from `spec-shared-inbox-model.md`
+- **Next Action:** Task list finalized — ready to activate
 
 - **State at Handoff:** `1f505bf0c8e50f3fe1732c8deb2694bef2c4c2ed`
 - **Commit at Handoff:** `03ae737e69882b749e931cf0ef2151d8a86cfe8c`
