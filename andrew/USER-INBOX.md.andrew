@@ -1110,6 +1110,19 @@
   expects forward slashes and fails on hosted Windows for this reason, so it needs no change.
 - _Captured during:_ diagnosing the per-file Windows failures in the known-failures list (hosted run `51199414349`).
 
+### `[ ]` **Let a check of staged or committed files go to a runner on Windows when the project has an executable script**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `81693cbf`
+
+- _Observation:_ on Windows, ARC refuses to send a check of staged or committed files to a runner if the project tracks
+  any executable file. `verifyKind` (`src/lib/checks/runner/source-selected.ts`) compares each file's executable bit on
+  disk with Git's mode, and Windows never sets that bit. ARC says to keep the check local, so nothing wrong is
+  certified, but no such project can use a runner from Windows. Checks of the working folder aren't affected.
+- _Approach:_ on Windows, take the executable mode from Git's tree instead of the file on disk, and confirm the runner's
+  copy gets it. `integration/check-source-materialization.test.ts` fails on hosted Windows for this reason.
+- _Captured during:_ diagnosing the per-file Windows failures in the known-failures list (hosted run `51199414349`).
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
