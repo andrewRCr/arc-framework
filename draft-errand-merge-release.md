@@ -15,7 +15,7 @@
 - **Next:** create-spec once `review-orchestration-right-sizing` lands, since that work rewrites the Errand's landing
   path.
 
-## Problem
+## Problem / Motivation
 
 Under `branch.protection: full` an Errand asks its person twice, at its change gate and at its merge, and the second
 answer rarely changes anything (§ The merge given ahead, what it rests on). The merge still has to be the person's own
@@ -69,19 +69,20 @@ last task.
 
 ## The decision record
 
-One record, written with this unit's build, amends `DEV-RULES.ARC` § Merge authority and the exact-head sentence of §
-Review-Increment Invariant, with `strategy-integration` § Terminal Integration Authority. A merge still takes the
-person's explicit approval, which they may give ahead for one Errand or for a `determinate` list, under conditions the
-CLI checks at the exact head. The record keeps the invariant's point, that a merge approval is never inferred, and says
-why the conditions are the CLI's to check and never the session's to judge. It covers both steps. Other text says the
-integration interlock always stops and is read against the record when it is written: the always-loaded brief's
-vocabulary line, `run-errand`'s integration interlock, `DEV-RULES.ARC` § Scaled Process and the cohort record's floor.
+One record, written with this unit's build, amends `DEV-RULES.ARC` § Merge authority and the exact-head sentence of
+§ Review-Increment Invariant, with `strategy-integration` § Terminal Integration Authority. A merge still takes the
+person's explicit approval, which they may give ahead for one Errand or for a `determinate` list, under conditions
+the CLI checks at the exact head. The record keeps the invariant's point, that a merge approval is never inferred,
+and says why the conditions are the CLI's to check and never the session's to judge. It covers both steps. Other
+text says the integration interlock always stops and is read against the record when it is written: the
+always-loaded brief's vocabulary line, `run-errand`'s integration interlock, `DEV-RULES.ARC` § Scaled Process and
+the cohort record's floor.
 
 ## Scope Boundary (Won't Do)
 
 - No level and no agent supplies a merge approval. This unit lets a person give theirs early, and nothing else.
-- Errands only, under `branch.protection: full`. A design unit's merge is unchanged, and under `partial` an Errand has
-  no merge ask.
+- Errands only, under `branch.protection: full`. A design unit's merge is unchanged, and under `partial` an Errand is a
+  direct commit on the base branch, with no merge to approve (`run-errand`, § Ship — partial protection).
 - No answer that approves a list of merges, unless the count in § The merge given ahead says to build it.
 - The second step, the word at a queue's approval for a `determinate` list, is built with `autonomy-levels`' grant. It
   moves here only as the fallback § The merge given ahead states.
