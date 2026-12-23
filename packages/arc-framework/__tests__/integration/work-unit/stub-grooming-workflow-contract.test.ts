@@ -2,9 +2,11 @@ import { readFileSync } from "node:fs";
 import { appendFile, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { expect, it } from "vitest";
+import { WorkUnitStateSchema } from "../../../src/lib/kernel/schema/vocabulary.js";
 import { createProjectionEnginePorts } from "../../../src/lib/store/projection/engine-ports.js";
 import { readProjectionIndex } from "../../../src/lib/store/projection/index-file.js";
 import { locateProjection } from "../../../src/lib/store/projection/location.js";
+import { deriveState } from "../../../src/lib/work-unit/lifecycle-resolver.js";
 import { expectLifecycleResult, lifecycleRepository, LIFECYCLE_TIMEOUT_MS, readLifecycleMeta } from "../../helpers/store-lifecycle-fixture.js";
 
 it("resolves the capture's named Class write and checkout-scoped Design write independently", async () => {
@@ -27,6 +29,29 @@ it("resolves the capture's named Class write and checkout-scoped Design write in
   expect((await readLifecycleMeta(repo, holder)).fields).toMatchObject({ design: [`draft-${holder}.md`] });
   expect((await readLifecycleMeta(repo, stub)).fields).toMatchObject({ workClass: "Heavy", design: [] });
 }, LIFECYCLE_TIMEOUT_MS);
+
+it("drafts only on a design unit still being planned and routes a shipped name as a new idea", () => {
+  const read = (root: string): string => readFileSync(resolve(import.meta.dirname, "../../../../..", root, "system/workflows/arc/draft-design.md"), "utf8");
+  const workflow = read("packages/arc-framework/arc");
+  expect(read(".arc")).toBe(workflow);
+  const entry = workflow.slice(workflow.indexOf("## Planning entry"), workflow.indexOf("## Resolve depth & Class"));
+  expect(entry, "the lookup names the idea").toContain("`arc status <slug>`");
+  const rows = [...entry.matchAll(/^- \*\*([^*]+)\*\* → ([^\n]*(?:\n {2}[^\n]*)*)/gmu)].map(([, states = "", action = ""]) =>
+    ({ named: [...states.matchAll(/`([a-z]+)`/gu)].map(match => match[1]), action: action.replace(/\s+/gu, " ") }));
+
+  // every state the command can print, a record that lags its unit's place included
+  const locations = ["provisional", "planned", "active", "completed"] as const;
+  const printed = [...new Set([deriveState(null),
+    ...WorkUnitStateSchema.options.flatMap(phase => locations.map(location => deriveState({ phase, location })))])];
+  const routed = (pattern: RegExp): string[] => printed.filter(state =>
+    pattern.test((rows.find(row => row.named.includes(state)) ?? rows.find(row => row.named.length === 0))?.action ?? "")).sort();
+  expect(rows).toHaveLength(3);
+  expect(routed(/^continue to\b/u)).toEqual(["planned", "planning", "provisional"]);
+  expect(routed(/\bno design unit yet\b.*\bThen choose a route below\.$/u)).toEqual(["nonexistent", "shipped"]);
+  expect(routed(/\bdon't draft it here\b.*\bthat unit's own checkout\b/u)).toEqual(["active", "integrating", "parked"]);
+  expect(entry.indexOf("`shipped`"), "a shipped name reaches the developer's routing choice")
+    .toBeLessThan(entry.indexOf("**confirm with"));
+});
 
 it("keeps the checkout's draft repoint off the pre-start grooming path", () => {
   const workflow = readFileSync(resolve(import.meta.dirname,
