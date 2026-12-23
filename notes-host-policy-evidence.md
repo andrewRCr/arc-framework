@@ -1,8 +1,35 @@
 # Notes: Host Policy Evidence
 
-Evidence behind `draft-host-policy-evidence.md`. Source readings are at `main` `a072d7b51f`.
+Evidence behind `spec-host-policy-evidence.md`, and what its draft recorded that the specification does not. Section
+names in the review history of the draft are the draft's own. Source readings are at `main` `a072d7b51f`.
 `review-orchestration-right-sizing`'s branch was read at `34976d2f24` and later at `062a07db5e`; an entry names the
 commit where it matters.
+
+## Where the request came from
+
+- **First seen:** PR #510. The checkpoint reported `not-required`, and the host then refused the merge because the
+  branch's ruleset required `merge-ok`.
+- **Three gaps in the first entry:** the merge method ignored branch rules; an empty required-check result could mean
+  either nothing configured or nothing created yet; and the reconcile read `mergeable` instead of the host's merge
+  state.
+
+What became of each inbound entry:
+
+| Entry      | Outcome                                                                                                                                           | Where it lands         |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `1d2e3836` | folded for its goal; its approach, ARC modelling providers and attempts, was cut, since the host's verdict decides both                           | D1, D2                 |
+| `2a344c2b` | dismissed: `0fdbe3aa` replaces its approach and keeps its observation                                                                             | —                      |
+| `0fdbe3aa` | moved with the approval carry                                                                                                                     | `merge-approval-carry` |
+| `fcf559e4` | split: the approval cases folded; the reconcile limit shipped as its own Errand (#1596); right-sizing does the base-move and optional-check cases | D7                     |
+| `83afd2f1` | folded                                                                                                                                            | Non-Goals              |
+| `2157bbb6` | folded; the split it left open was made on another line, since the carry is separable and the approval rules are not                              | Non-Goals              |
+
+Related work that other units own:
+
+- **Closing a design unit that a person merged on GitHub:** `integration-merge-boundary`.
+- **A review policy the host does not encode:** `autonomy-levels`.
+- **Stack members and delivery landings:** `delivery-rebuild-continuity`.
+- **Keeping an approval across a clean base merge:** `merge-approval-carry`.
 
 ## What GitHub reports about a branch
 
