@@ -1,0 +1,80 @@
+findings:
+  - title: "R2-F1. The manual GitHub merge can leave a design unit unable to close"
+    severity: major
+    locus: "`review-inputs/draft-host-policy-evidence.md:145–148`"
+    evidence: >-
+      `.arc/system/workflows/arc/session-lifecycle/session-handoff.md:530–551` limits the finalize pass to PRs opened
+      in that session and sends a merged design unit to the integration tail. That tail requires an existing
+      landing-link result or a retained approved checkpoint and directs the session to keep the checkout when neither
+      is available (`integrate-design-unit.md:678–685`). `runIntegrationMerge` reads the checkpoint before checking for
+      an existing merge (`packages/arc-framework/src/scripts/integration/merge.ts:654–669`).
+    rationale: >-
+      The new policy stops before the approval that would supply the checkpoint the closeout path expects. Even a
+      same-session manual merge can stop at landing-link recovery. The draft needs a closeout path that can confirm and
+      record the exact external landing without a prior ARC merge approval.
+    fails: "Closure and propagation of R1-F1 through design-unit closeout."
+    trigger: "Unusual. A bypass-capable person merges the exact design-unit head on GitHub after ARC stops for a missing required review."
+
+  - title: "R2-F2. Turning off the ARC lock leaves an already-draft pull request in draft"
+    severity: major
+    locus: "`review-inputs/draft-host-policy-evidence.md:99–108`"
+    evidence: >-
+      `transitionMergeLock` returns `no-lock / lock-disabled` before `settleLockState` when `merge.lock` is `none`
+      (`packages/arc-framework/src/scripts/review-gate/merge-lock.ts:222–248`). The GitHub draft status changes through
+      `GhMergeLockPort.applyTransition` (`scripts/review-gate/hosts/github/merge-lock.ts:101–104`). The next paragraph of
+      the draft already says a draft with the ARC lock off still needs to be marked ready on GitHub.
+    rationale: >-
+      The new stop lists turning off the lock as a standalone remedy. On the existing PR, this leaves a ready-only check
+      unable to start. After a compensating hold, it can also leave a green PR in draft and unable to merge. The remedy
+      needs to distinguish disabling future ARC lock transitions from making the current PR ready.
+    fails: "Closure of R1-F2 and recovery completeness for the replacement stop."
+    trigger: "Unusual. A project runs a required check on readiness, and the operator disables `merge.lock` after ARC stops with the PR in draft."
+
+  - title: "R2-F3. The same-head reapproval rule has no approval-time diff on every merge path"
+    severity: major
+    locus: "`review-inputs/draft-host-policy-evidence.md:152–164`"
+    evidence: >-
+      At right-sizing `062a07db5e`, `createHandle` drops `approvedBase` when persisting the checkpoint
+      (`packages/arc-framework/src/scripts/integration/checkpoint-composition.ts:1460–1499`), and `ErrandMergeRequestSchema`
+      carries neither the approved diff nor its base (`scripts/integration/errand-merge.ts:48–65`). Saved singleton
+      responses can incidentally detect a changed target through `resolveResponsePosition`
+      (`scripts/review-gate/runtime/respond-command.ts:2386–2394`), but a checkpoint can have an empty settlement
+      (`scripts/integration/lineage-review-composition.ts:253–274`). A disposable Git probe kept the head fixed and
+      produced a different review patch after base absorbed a substantive branch commit, with an identical would-land
+      tree. Absorbing an empty branch commit changed the fork and left the patch identical.
+    rationale: >-
+      Live closure and would-land comparison cannot stand in for what the person saw at the merge ask. Reusing saved
+      settlement leaves clean passes and Errands without the comparison, while re-asking on every fork change catches
+      an unchanged patch. The approval rule needs to identify the diff it binds and require a fresh read before
+      proceeding when the comparison cannot be established. The carry draft relies on this section as its binding list.
+    fails: "Closure of R1-F4, behavioral grounding, and propagation across both approval paths."
+    trigger: "Unusual. Base incorporates part of an approved branch while the PR head stays fixed. The Git history was reproduced locally."
+
+  - title: "R2-F4. Correction — the baseline still describes a re-checkpoint instruction as revocation"
+    severity: minor
+    locus: "`review-inputs/draft-host-policy-evidence.md:34,53`"
+    evidence: >-
+      On `main`, `invalidated` attempts the hold and constructs a result, and `runIntegrationMerge` returns a
+      re-checkpoint remedy for an unchanged-base host refusal
+      (`packages/arc-framework/src/scripts/integration/merge.ts:568–613,925–951`). Neither writes revocation state.
+      `readIntegrationCheckpointComposition` still validates and returns the stored handle
+      (`scripts/integration/checkpoint-store.ts:236–261`).
+    rationale: >-
+      The cut removed the inaccurate claim from the approval rule. The problem statement and table still say the
+      command voids approval. The workflow sends the operator back through approval while the stored handle remains
+      readable. Correcting the baseline leaves the proposed retry policy intact.
+    fails: "Behavioral grounding in the remaining baseline after R1-F6. Correction only."
+    trigger: "Normal use. The host refuses an unchanged-head merge and the workflow directs the operator to checkpoint again."
+
+withstood:
+  - The missing-review bypass is gone from ARC admission. Neither the Errand waiter nor either terminal command needs an override in the approved request.
+  - The draft removes the unlocked wait and states the readiness-trigger limit. The window opens on each applicable unlock, the earlier pass can admit the head before the replacement run appears, and removing the readiness trigger closes that window.
+  - The Errand no longer promises to replay a binding for the final settlements. The workflow performs them before the waiter, and the terminal merge reads live review closure.
+  - The Cost section drops the per-step query estimate. The named routine commands are outside the proposed admission path, and both commits named in the corrected notes header resolve in the clone.
+
+unchecked:
+  - Live GitHub merge-state and manual bypass behavior for bypass-capable accounts, including differences between classic protection, rulesets, and GitHub Enterprise Server. The clone supplies no controlled host observations for those cases.
+  - Whether GitHub admits the pinned merge before a readiness-triggered run appears, and what GitHub reports for `canBeRebased` when an intermediate replay conflicts. The local source and Git probes cannot establish those host outcomes.
+  - The notes’ historical PR samples, field visibility, and API point counts were not reproduced. ARC behavior was traced from source because dependencies are absent.
+
+verdict: "Andrew, the fixes remove the bypass and unlocked wait, but manual closeout, draft-lock recovery, and same-head reapproval still have material gaps. Scope `fold`, runner `independent`, session files loaded `none`."
