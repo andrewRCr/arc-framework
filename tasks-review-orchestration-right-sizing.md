@@ -886,7 +886,7 @@ continuation, session start follows the split, and the asks read what they show 
           the unit, a pending inbound entry, and an unmet or changed criterion, each with its remedy
           (`review-launch-captures.ts`, `review-launch-criteria.ts`), and it requests no gate run.
 
-    - `[ ]` **6.1.c The fix round carried by one reference**
+    - `[x]` **6.1.c The fix round carried by one reference**
         - An approving response prints a `fixRound` reference (`review-fix-round.ts`) and the fix's commit message. The
           reference locates the approval in existing records and carries the Owner's answers after publication. Given
           the reference, `arc review respond` rebuilds the approved request from the stored approval and names the
