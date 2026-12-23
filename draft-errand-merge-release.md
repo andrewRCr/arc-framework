@@ -45,10 +45,11 @@ last task.
   ask can carry it for after the fixes.
 - **The conditions, checked by the CLI at the exact head.** A code review settled at that head with no finding open,
   read from the store as a granted Errand's is (`draft-autonomy-levels.md`, § Errands) and never declared by the
-  session; required checks green; no conflict with the base; no review the host requires missing, and no confirmation
-  owed (`draft-merge-confirmation.md`); no file in the paths the project names; and at most the size the project sets,
-  400 changed lines to start. Any failure brings today's merge ask, with the condition named. Each merge made this way
-  records the word it relied on and the evidence for each condition.
+  session; required checks green; no conflict with the base; no review the host requires missing; no file in the paths
+  the project names; and at most the size the project sets, 400 changed lines to start. Any failure brings today's merge
+  ask, with the condition named. `merge-confirmation` adds one more condition when it lands: no confirmation owed
+  (`draft-merge-confirmation.md`). Each merge made this way records the word it relied on and the evidence for each
+  condition.
 - **Stopping it.** The person withdraws the word at any time, and a suspended grant releases nothing, which is how a
   hold on a project's merges applies.
 - **What it rests on.** From 2026-12-02 to 2026-12-23 this project's Errand runner asked for 72 merges over 70 pull
@@ -63,7 +64,8 @@ last task.
   again on `review-orchestration-right-sizing`'s records.
 - **Not built: one answer for a list of merges.** The project manager counts the first 30 merges where the word could
   have been given, with the reason for each that fell back to an ask. The list is built if at least a third fell back
-  and they tend to wait in groups. Lost until then: each fallback takes its own ask, as today.
+  and they tend to wait in groups. Lost until then: each fallback takes its own ask, as today. The count reads merges
+  made after this unit lands, so the question is held outside it, as capture `41e9d70b`.
 - **Cost.** One field on an Errand's record, read at its merge, and one check over one head's review state, checks and
   diff. Both are bounded by the one Errand, and nothing is added to session start, status or a projection refresh.
 
@@ -83,7 +85,8 @@ the cohort record's floor.
 - No level and no agent supplies a merge approval. This unit lets a person give theirs early, and nothing else.
 - Errands only, under `branch.protection: full`. A design unit's merge is unchanged, and under `partial` an Errand is a
   direct commit on the base branch, with no merge to approve (`run-errand`, § Ship — partial protection).
-- No answer that approves a list of merges, unless the count in § The merge given ahead says to build it.
+- One answer for a list of merges is not this unit's to build: the count that decides it reads merges made after this
+  unit lands (capture `41e9d70b`).
 - The second step, the word at a queue's approval for a `determinate` list, is built with `autonomy-levels`' grant. It
   moves here only as the fallback § The merge given ahead states.
 
