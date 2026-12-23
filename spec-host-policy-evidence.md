@@ -28,9 +28,9 @@ to a merge method nobody chose, or after a required check that failed and then p
 is. It relies on that change for six things: `arc review resolve` answers an Errand's merge act with `act-ready` or
 `closure-open`; a branch with no required check waits for the pull request's own runs and then reaches the ask with a
 note (`unreported`); both merge commands read review closure live; both observe again when the base moves while a
-refusal is being classified; the checkpoint makes its movement plan before it reads review closure; and a design unit
-that is not a delivery has its own workflow for the merge. If any of these is missing or different when it lands, this
-design is amended before the build.
+refusal is being classified; the checkpoint makes its movement plan before it reads review closure; and no base merge,
+nor the command supplied for one resolved by hand, needs the base's history explained. If any of these is missing or
+different when it lands, this design is amended before the build.
 
 ## Goals
 
@@ -136,7 +136,8 @@ delivery:
   That condition goes too: the workflow follows the new wait's result (D4).
 
 The ready checkpoint shows the host's verdict on its check line, with ARC's reading as a note where it differs or is
-`unreported`. Every other reader of checks only reports.
+`unreported`. No other reader of checks holds a merge. `code-review.md` ends a hosted wait when a check fails or cannot
+be read, so that it can be looked at, and keeps the review request.
 
 **A branch that names no required check.** There the verdict says nothing about CI, so ARC's reading of the pull
 request's own runs still counts, as the prerequisite has it: a run in progress waits, a failed one stops, and
@@ -248,13 +249,13 @@ stop ends the attempt. Only D7's list ends the approval.
   that a reviewer can be asked.
 
 **The wait.** `arc review checks await` gains `--for-merge`. With it, the command polls the verdict within its existing
-bounds. It goes on while a running check is the only thing left, or while the host cannot be read or is still computing.
-A failed check gives today's `failed / stop` with its logs, and a changed head or pull request gives today's result for
-that. Everything else ends it as `settled / complete`, with the verdict and findings, and the next command decides.
-`run-errand.md` passes the option both times. After the approval, `settled` leads to the merge command. Any other
-result, `failed / stop` included, keeps the approved request, unless it shows a change that ends the approval under D7,
-such as a new head. Without it the command reports checks exactly as it does today, which is how `code-review.md` uses
-it.
+bounds. It goes on while an unfinished check, as D3 defines it, is the only thing left, or while the host cannot be read
+or is still computing. A failed check gives today's `failed / stop` with its logs, and a changed head or pull request
+gives today's result for that. Everything else ends it as `settled / complete`, with the verdict and findings, and the
+next command decides. `run-errand.md` passes the option both times. After the approval, `settled` leads to the merge
+command. Any other result, `failed / stop` included, keeps the approved request, unless it shows a change that ends the
+approval under D7, such as a new head. Without it the command reports checks exactly as it does today, which is how
+`code-review.md` uses it.
 
 ### D5. The last read before the merge
 
@@ -319,6 +320,7 @@ Everything else keeps the approval, and the result carries the same checkpoint h
 | the final plan could not be read                                                             | `invalidated / checkpoint`                                  | `operation-failed / retry`                                     | retry                                                                                              |
 | the merge method's rules could not be read                                                   | `invalidated / checkpoint`                                  | `operation-failed / retry`                                     | retry                                                                                              |
 | the lock could not be lifted                                                                 | `invalidated / checkpoint`                                  | `operation-failed`, retry or stop                              | retry, whatever the failure, unless it shows a change that ends the approval                       |
+| the lock could not be put back                                                               | `blocked / stop`, reason `relock-failed`                    | `operation-failed / stop`                                      | retry; the result says the pull request may still be unlocked, with the command that locks it      |
 | the Errand's records or claims could not be read                                             | does not arise                                              | `invalidated / request-approval`, as if the Errand had changed | retry                                                                                              |
 | a read or the merge call failed                                                              | `blocked / stop`, reason `operation-failed`, new checkpoint | `operation-failed / retry`                                     | retry                                                                                              |
 | the host refused with nothing moved                                                          | `blocked / stop`, reason `host-refused`, new checkpoint     | `host-refused / stop`                                          | retry, or stop as D4 says, with the host's message, and D3's findings if the verdict is now `held` |
@@ -340,9 +342,9 @@ Everything else keeps the approval, and the result carries the same checkpoint h
   the wait after the approval, and retries that keep the approval), `code-review.md` (the wait without the option only
   reports), `strategy-integration.md` (host admission), `DEV-RULES.ARC.md` § Review-Increment Invariant (its terms for a
   clean base reconcile also cover an Errand; one resolved by hand keeps its approval first), and
-  `strategy-concurrent-work.md` (ARC stops at a merge queue, and a person adds the pull request to it). Under the
-  prerequisite, a design unit that is not a delivery has its own workflow for the merge, so the edits to
-  `integrate-design-unit.md` go there instead.
+  `strategy-concurrent-work.md` (ARC stops at a merge queue, and a person adds the pull request to it). The edits named
+  for `integrate-design-unit.md` go to whichever workflow merges a design unit that is not a delivery once the
+  prerequisite has landed.
 - **Reference:** `TECHNICAL-OVERVIEW.md` § Self-Hosting Review Gate, and the help of the two commands that gain an
   option.
 - **ADR-054,** new, records four decisions and one reason: the host's merge verdict decides and ARC's readings only
