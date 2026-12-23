@@ -2564,6 +2564,25 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   `vitest list --changed f0130cb443` selected 2,216 of 3,173; with the four files still owed on macOS from Phase 4
   (`spawn-rollback-ownership`, `store-lifecycle-storage`, `lifecycle-collaboration`, `store-read-consumers`), 346. It
   starts after 5 pm CT. Phase 6's entry re-check runs meanwhile at `397342b2dd`.
+- **Phase 5's platform run (2026-12-22, from 5:05 pm CT, all at `397342b2dd`).** The 346 files weigh about 270 minutes
+  on Windows by the nightly's durations (23 new files estimated), so they went as three batches of about 90 minutes,
+  each started once the one before finished: `51193543183`, `51201790001`, `51212919197`. Read with
+  `portability:verdict` against `main`'s nightly `50769072205`, the first two:
+    - macOS: clean, except `store-lifecycle-storage`'s four cases with the nightly's text.
+    - Windows, `main`'s kind (text equal once temporary-folder names are set aside, or the same failure in more detail):
+      `base-advance.ts`'s `arrangeBranchSide` failing ENOENT on `branch-only-surface.ts`, which also takes the 19
+      cases `review-status-errand-base-movement` added; a real `gh` call with no token, which this branch reports with
+      the host's error where `main` says "Local review could not resolve exact change-request authority", in
+      `review-status-errand-correction`, `review-status-native-defaults`, `pre-publication-correction-proof` and
+      `review-fan-out-lifecycle`; and the nightly's own cases in `lifecycle-verbs`, `spawn-rollback-ownership`,
+      `store-read-consumers`, `lifecycle-collaboration`, `checkpoint-native-publication` and `publication-spine`.
+    - The branch's: `review-invocation`'s "preserves the supplied Store's refusal…" hands the handler the fake root
+      `/unavailable`, which Windows does not take as a root ("Invalid materialization root"); a test fix, as
+      `active-review-access`'s was.
+    - Time-outs, to run again once the third batch is done: `errand-base-conflict.e2e`'s binary-conflict case at its
+      60 s limit and `review-accepted-stop.e2e`'s cancelled-dispatches case (its CLI call's 20 s limit), both this
+      branch's files, and ten in `pre-publication-correction-proof`, `review-extra-pass-continuation`,
+      `review-status-errand-correction`, `review-fan-out-lifecycle` and `errand.e2e`.
 - **Task 5.2, first round (2026-12-22).** Built in a lane on 5.5's staged tree, where its full tiers passed.
   `arc review respond`'s first call is the ask. It carries the criteria read's dispositions beside the code read's,
   counted apart; each code fix's reader (`provisionalPassAssessment.fixReader`); closure's `cancelled` and `codeBar`;
