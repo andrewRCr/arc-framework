@@ -89,7 +89,7 @@ builds lists each addition.
 _Editable in place until activation, then frozen; changes after that append: `Amended YYYY-MM-DD — <delta> — <prompt>`_
 
 - **Showing other people a start as it happens.** No start publishes state today, and this does not change that. Two
-  people in two clones can start the same entry before either syncs (D1.5).
+  people in two clones can start the same entry before either syncs (D1.5). `errand-queue-lists` adds it.
 - **Several named queues, several entries on one Errand, or a separate report on a queue where nothing can start.**
   The queue stays one order per person. The offer names each member it passes over and why (D2.7), and nothing more.
 - **Freeing an Errand whose owner has stalled.** Only its owner can close or abandon it.
@@ -457,6 +457,9 @@ another one today.
 | Errand               | Started; the only claim on the entry                 | Closing or abandoning                                |
 | A design unit's list | Part of that unit's design or work                   | Its owner folding, routing or declining it           |
 
+- **What an entry needs decides where it goes.** The project inbox takes only work that can run as an Errand. An entry
+  that needs a written design goes to the design unit it shapes, or becomes a new one. A personal inbox holds both kinds
+  until triage.
 - **Capture stays personal first.** Each person triages what their own sessions file, so a team needs no rotation for
   raw intake. A session that has already made the triage decision with its person may add an entry to the project inbox
   directly.
@@ -873,26 +876,27 @@ merges with another session's in the same clone. Between clones the queue still 
 
 ## Alternatives & Rationale
 
-| Considered                                                       | Why not                                                                                                                                                                   |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Keep "hold", with a clearer meaning                              | It would still be one flag for three states. A place, a named wait and the queue say which                                                                                |
-| Move the pool and change nothing else                            | A pool nobody can scan is where things go to be forgotten, in whichever list                                                                                              |
-| Close old entries automatically                                  | In a study of four Eclipse projects, 10 to 17% of the bugs eventually fixed took over six months. Age prompts; people close                                               |
-| Keep by default at review                                        | Entries arrive faster than they leave. If keeping needs no reason and declining does, the pool only grows                                                                 |
-| A fixed maximum number of entries                                | No evidence was found for one. The record's size is the real limit, so size brings reviews forward                                                                        |
-| A third date for the agent's own checks                          | One of 199 entries had been finished. A recheck when an entry is short-listed or started catches the rest                                                                 |
-| Validate areas and kinds                                         | One renamed area would make a list unwritable, and checkouts on different branches would disagree                                                                         |
-| A managed field for the opening sentence                         | The sentence is prose for people. A field would duplicate the entry's first paragraph                                                                                     |
-| Check the entry's version in the store, not the whole list       | It would be a new store mechanism. Observing the list and trying again gets the same result with the comparison the store already makes                                   |
-| Merge two whole-queue sets, as today                             | Merging two orders gives an order nobody chose. Rebuilding costs one read                                                                                                 |
-| Mark an entry as started from here                               | A start does not publish, so a mark would reach nobody until a sync. The two belong together                                                                              |
-| A new record kind for removals                                   | An older build refuses every inbox listing once it meets a path it does not know (`decodeCapturedEntry`)                                                                  |
-| Keep a removal's reason in a routing receipt                     | Every listing reads every receipt, so it would add to a cost this design bounds                                                                                           |
-| Change the store so that a removal beats an edit                 | It affects every entry list, and could drop text someone had just written. With picks and abandons kept out of the entry, only a real edit meets this                     |
-| Date an entry when it is queued, or when its Errand is abandoned | Each date is an edit, so it would bring back an entry started in another clone. Under partial protection it would also give the abandon a write that could leave it stuck |
-| One command for moves, edits, splits and removals                | A mixed request needs a mixed result, and one removal's reason must not reach another list's record                                                                       |
-| Keep the stop over the whole plan                                | It asks a person to confirm moves that carry no decision, which hides the ones that do                                                                                    |
-| Send entries to unstarted units without a stop                   | An urgent entry can vanish into a unit with no urgency of its own, and has                                                                                                |
+| Considered                                                       | Why not                                                                                                                                                                                 |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keep "hold", with a clearer meaning                              | It would still be one flag for three states. A place, a named wait and the queue say which                                                                                              |
+| Move the pool and change nothing else                            | A pool nobody can scan is where things go to be forgotten, in whichever list                                                                                                            |
+| Close old entries automatically                                  | In a study of four Eclipse projects, 10 to 17% of the bugs eventually fixed took over six months. Age prompts; people close                                                             |
+| Keep by default at review                                        | Entries arrive faster than they leave. If keeping needs no reason and declining does, the pool only grows                                                                               |
+| A fixed maximum number of entries                                | No evidence was found for one. The record's size is the real limit, so size brings reviews forward                                                                                      |
+| A third date for the agent's own checks                          | One of 199 entries had been finished. A recheck when an entry is short-listed or started catches the rest                                                                               |
+| Validate areas and kinds                                         | One renamed area would make a list unwritable, and checkouts on different branches would disagree                                                                                       |
+| A managed field for the opening sentence                         | The sentence is prose for people. A field would duplicate the entry's first paragraph                                                                                                   |
+| Check the entry's version in the store, not the whole list       | It would be a new store mechanism. Observing the list and trying again gets the same result with the comparison the store already makes                                                 |
+| Merge two whole-queue sets, as today                             | Merging two orders gives an order nobody chose. Rebuilding costs one read                                                                                                               |
+| Mark an entry as started from here                               | A start does not publish, so a mark would reach nobody until a sync. The two belong together                                                                                            |
+| Claim an entry by moving it to your own inbox before starting    | A start is already the claim, so the move adds a step, and other clones see neither until it is published. A claim nobody acts on hides shared work in one person's list, as `Hold` did |
+| A new record kind for removals                                   | An older build refuses every inbox listing once it meets a path it does not know (`decodeCapturedEntry`)                                                                                |
+| Keep a removal's reason in a routing receipt                     | Every listing reads every receipt, so it would add to a cost this design bounds                                                                                                         |
+| Change the store so that a removal beats an edit                 | It affects every entry list, and could drop text someone had just written. With picks and abandons kept out of the entry, only a real edit meets this                                   |
+| Date an entry when it is queued, or when its Errand is abandoned | Each date is an edit, so it would bring back an entry started in another clone. Under partial protection it would also give the abandon a write that could leave it stuck               |
+| One command for moves, edits, splits and removals                | A mixed request needs a mixed result, and one removal's reason must not reach another list's record                                                                                     |
+| Keep the stop over the whole plan                                | It asks a person to confirm moves that carry no decision, which hides the ones that do                                                                                                  |
+| Send entries to unstarted units without a stop                   | An urgent entry can vanish into a unit with no urgency of its own, and has                                                                                                              |
 
 ## Cross-cutting Considerations
 
