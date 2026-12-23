@@ -1,11 +1,12 @@
 /** Native discovery cleanup survives invalid shard duration input and admits a repaired retry. */
-import { execa } from "execa";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
+import { readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
 import { makeVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
 import { timeLimit } from "../helpers/time-limit.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 const sourcePackage = resolve(import.meta.dirname, "../..");
 
@@ -30,7 +31,7 @@ catch (error) { console.error(error); process.exitCode = 1; }
 finally { process.exit(process.exitCode || 0); }
 `);
     // The fixture builds its own runtime; CI's prebuilt-only switch governs the checkout's artifacts.
-    const run = () => execa(process.execPath, ["--import", "tsx", script], { cwd: fixture.packageRoot,
+    const run = () => execaWithTimeLimit(process.execPath, ["--import", "tsx", script], { cwd: fixture.packageRoot,
       env: { ...process.env, FORCE_COLOR: undefined, CI: "1", ARC_E2E_SKIP_BUILD: "",
         ARC_TEST_DURATION_FILE: duration },
       reject: false, timeout: timeLimit("interim30s") });
@@ -50,5 +51,5 @@ finally { process.exit(process.exitCode || 0); }
     const repairedEvents = (await readFile(fixture.events, "utf8")).split("\n");
     expect(repairedEvents).toContain("integration-setup");
     expect(repairedEvents.filter(event => event === "closed")).toHaveLength(3);
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, timeLimit("interim60s"));

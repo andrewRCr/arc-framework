@@ -72,7 +72,7 @@ it("resumes native findings with the stored finding set, the same owner-bound re
   expect(resumed).toMatchObject({ state: "respond-to-findings", nextAction: "respond", payload: {
     persistedVersion: 1, currentTarget: h.state.target, receiptRef, responsePlan: { schemaVersion: 1,
       target: h.state.target, source: { kind: "attested-local", receiptRef }, findings: receipt.findings },
-    disclosureLine: expect.stringMatching(/^separation-failure, accepted by owner-1 at 2026-12-10T18:00:00Z\. /u) } });
+    disclosureLine: expect.stringMatching(/ owner-1 accepted this result at 2026-12-10T18:00:00Z\.$/u) } });
   expect(resumed.payload).not.toHaveProperty("sourceRef");
 });
 

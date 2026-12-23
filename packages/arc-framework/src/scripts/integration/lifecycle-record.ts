@@ -34,9 +34,9 @@ export async function readStoredLifecycleSummary(input: {
     location: placement.data.kind === "backlog" ? placement.data.commitment : placement.data.kind };
   const state = deriveState(position);
   const artifactFacts = lifecycleArtifactFacts(record.content, await workUnitMetaPath(input.cwd, record));
-  const positioned = input.archiveCadence === "manual"
-    ? position.phase === "Integrating" && position.location === "active"
-    : position.phase === "Shipped" && position.location === "completed";
+  // the archive follows the merge; the default cadence still merges a unit that was archived first
+  const positioned = (position.phase === "Integrating" && position.location === "active")
+    || (input.archiveCadence !== "manual" && position.phase === "Shipped" && position.location === "completed");
   return { recordVersion: record.version, summary: IntegrationLifecycleSummarySchema.parse({
     workUnit: input.workUnit, archiveCadence: input.archiveCadence, storageVersion: input.storageVersion,
     state, position, artifactFacts, complete: positioned && artifactFacts.length === 0,

@@ -1,4 +1,4 @@
-/** One shared write-set composer for routing, Errand adoption, return, and survivor carry. */
+/** one shared write-set composer for routing, Errand adoption, return, and survivor carry */
 import { sameReference } from "../store/identity.js";
 import { localCalendarDate } from "../local-calendar-date.js";
 import { appendEntry, withoutEntry, entryForDestination } from "./entry-text.js";
@@ -11,7 +11,7 @@ import { entryConflictRefusal } from "./conflicts.js";
 import { recordPut } from "../store/lifecycle-write.js";
 import { failure } from "./refusals.js";
 
-/** A move's exact source basis and selected destination section. */
+/** a move's exact source basis and selected destination section */
 export interface EntryMoveInput {
   source: ResolvedEntryList | null;
   destination: ResolvedEntryList;
@@ -19,12 +19,12 @@ export interface EntryMoveInput {
   section: string;
   preserveCreated?: boolean;
 }
-/** Companion writes join the caller's primary operation in one atomic batch. */
+/** companion writes join the caller's primary operation in one atomic batch */
 export interface PreparedEntryMove { writes: Mutation[]; entryId: string; destination: RoutingCoordinate; carried?: "replaced" | "cited" }
-/** Compose a move without performing any write.
- * @param input - Resolved records at their observed versions.
- * @param context - Complete receipt reader, clock and fresh receipt keys.
- * @returns Atomic write plan or a receipt-authority refusal.
+/** compose a move without performing any write
+ * @param input - resolved records at their observed versions
+ * @param context - complete receipt reader, clock and fresh receipt keys
+ * @returns atomic write plan or a receipt-authority refusal
  */
 export async function prepareEntryMove(input: EntryMoveInput, context: InboxContext): Promise<InboxOutcome<PreparedEntryMove>> {
   const { source, destination, entry } = input;

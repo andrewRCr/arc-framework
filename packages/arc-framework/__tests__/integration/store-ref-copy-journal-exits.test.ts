@@ -1,5 +1,5 @@
 /** Terminal migration paths account copy effects before releasing their active journal. */
-import { beforeAll, expect, it } from "vitest";
+import { beforeAll, it } from "vitest";
 import { createRemoteMover, provenance, switchFixture } from "../helpers/store/remote-move.js";
 import { prepareLateFollowFixture } from "../helpers/store/follow.js";
 import { missingSourceFixture } from "../helpers/store/leave-source.js";
@@ -25,10 +25,10 @@ beforeAll(async () => {
   restore = await prepareLateFollowFixture();
 }, timeLimit("interim60s"));
 
-it.each((["remote", "follow"] as const).flatMap(kind =>
+it.for((["remote", "follow"] as const).flatMap(kind =>
   (["before-report", "before-confirm", "unread-accepted", "unread-unlanded", "unlanded", "advanced", "changed", "forwarded"] as const)
     .map(boundary => ({ kind, boundary }))))(
-  "accounts a $kind copy at $boundary before ending and permits another migration", async ({ kind, boundary }) => {
+  "accounts a $kind copy at $boundary before ending and permits another migration", { timeout: timeLimit("interim30s") }, async ({ kind, boundary }, { expect }) => {
   const followed = kind === "follow" ? await restore() : null, h = followed ?? await switchFixture();
   const original = followed ? followed.follower.ports : h.ports, root = followed ? followed.follower.root : h.a.root;
   const personal = "refs/arc/user/andrew/personal", registry = createKindRegistry(PRODUCTION_REGISTRATIONS);
@@ -120,9 +120,9 @@ it.each((["remote", "follow"] as const).flatMap(kind =>
   }
   const next = join(root, "later-home.git"); await original.exec("git", ["init", "--bare", next], { cwd: root });
   expect.soft(await invokeStoreMigrate(["--to", next], original)).toMatchObject({ status: "ok" });
-}, timeLimit("interim30s"));
+});
 
-it.each(["archived", "progressed", "ended twice"] as const)("restarts an unlanded first copy whose destination item was then %s and re-copies it", async activity => {
+it.for(["archived", "progressed", "ended twice"] as const)("restarts an unlanded first copy whose destination item was then %s and re-copies it", { timeout: timeLimit("interim60s") }, async (activity, { expect }) => {
   const h = await switchFixture();
   const made = success(await h.store.write({ action: "put", expected: null,
     reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "copy-progress" } }),
@@ -178,9 +178,9 @@ it.each(["archived", "progressed", "ended twice"] as const)("restarts an unlande
     expect.soft(await destination("ls-tree", "-r", "--name-only", "refs/arc/archive/2026-q4")).toContain(made.reference.owner.uid);
     expect.soft(await destination("ls-tree", "-r", "--name-only", "refs/arc/archive/2026-q3")).not.toContain(made.reference.owner.uid);
   }
-}, timeLimit("interim60s"));
+});
 
-it("resumes a departure after its move transaction landed before journal handoff", async () => {
+it("resumes a departure after its move transaction landed before journal handoff", async ({ expect }) => {
   const h = await missingSourceFixture(), original = h.follower.ports, root = h.follower.root;
   let interrupted = false;
   await expect(invokeStoreMigrate(["--leave-source", "--to", h.to], { ...original, execInput: async (args, input, options) => {
@@ -200,7 +200,7 @@ it("resumes a departure after its move transaction landed before journal handoff
   expect.soft(await invokeStoreMigrate(["--to", next], original)).toMatchObject({ status: "ok" });
 }, timeLimit("interim30s"));
 
-it("accounts a recorded follow before its pre-switch stale-source ending", async () => {
+it("accounts a recorded follow before its pre-switch stale-source ending", async ({ expect }) => {
   const h = await restore(), original = h.follower.ports, root = h.follower.root;
   await expect(invokeStoreRemote(["backing", "push", "--json"], { cwd: root, ports: { ...original,
     migrateStep: async step => { if (step === "follow.recorded") throw new Error("Recorded before switch"); },

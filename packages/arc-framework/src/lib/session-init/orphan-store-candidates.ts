@@ -1,4 +1,4 @@
-/** Store-owned candidate selection shared by both orphan sweep entry points. */
+/** store-owned candidate selection shared by both orphan sweep entry points */
 import type { Store } from "../store/contract.js";
 import { teardownOperand } from "../work-unit/store-retirement-evidence.js";
 import type { TeardownCommand } from "./stale-worktree-sweep-schema.js";
@@ -9,10 +9,10 @@ import type { DerivedCheckoutRow } from "../locus/derived-roster.js";
 import { createProjectIdentityReader } from "../store/project-identity.js";
 import { resolveStoreBranch, type StoreBranchOptions, type StoreBranchResolution } from "./store-branch-classification.js";
 
-/** Acquisition facts used by cleanup, accepted directly from internal or public frame evidence. */
+/** acquisition facts used by cleanup, accepted directly from internal or public frame evidence */
 export type OrphanClaimsAcquisition = Exclude<StoreIdentityAcquisition, { kind: "complete" }>
   | Pick<Extract<StoreIdentityAcquisition, { kind: "complete" }>, "kind" | "identities" | "diagnostics" | "missed">;
-/** Claims belong to the calling identity, independently of project Errands. */
+/** claims belong to the calling identity, independently of project Errands */
 export interface OrphanStoreOptions extends StoreBranchOptions {
   identity?: string;
   claims?: OrphanClaimsAcquisition;
@@ -22,7 +22,7 @@ export interface OrphanStoreCandidate {
   teardown?: TeardownCommand;
   authority: Extract<StoreBranchResolution, { status: "ready" }>;
 }
-/** Resolve every branch before offering any cleanup; incomplete evidence declines the entire advisory. */
+/** resolve every branch before offering any cleanup; incomplete evidence declines the entire advisory */
 export async function readOrphanStoreCandidates(options: OrphanStoreOptions,
   branches: readonly string[], roster: readonly DerivedCheckoutRow[] = []): Promise<
     { status: "ready"; candidates: OrphanStoreCandidate[] } | { status: "unavailable"; reason: string }> {
@@ -42,7 +42,7 @@ export async function readOrphanStoreCandidates(options: OrphanStoreOptions,
   return { status: "ready", candidates };
 }
 
-/** One unclaimed branch's place in the sweep: a cleanup candidate, left out, or the evidence declining the sweep. */
+/** one unclaimed branch's place in the sweep: a cleanup candidate, left out, or the evidence declining the sweep */
 async function selectBranch(store: Store, branch: string, projectId: () => Promise<string>,
   roster: readonly DerivedCheckoutRow[]): Promise<{ status: "candidate"; candidate: OrphanStoreCandidate }
     | { status: "left-out" } | { status: "unavailable"; reason: string }> {
@@ -59,7 +59,7 @@ async function selectBranch(store: Store, branch: string, projectId: () => Promi
   return { status: "candidate", candidate: { branch, authority, ...await candidateTeardown(store, authority) } };
 }
 
-/** An authoritatively absent acquisition is an empty inventory; a failed, missed, or diagnosed one declines the sweep. */
+/** an authoritatively absent acquisition is an empty inventory; a failed, missed, or diagnosed one declines the sweep */
 function completeClaimBranches(claims: OrphanClaimsAcquisition | undefined):
   { status: "ready"; branches: ReadonlySet<string> } | { status: "unavailable"; reason: string } {
   if (claims?.kind === "absent") return { status: "ready", branches: new Set() };

@@ -18,6 +18,8 @@ const root = resolve(import.meta.dirname, "../../../..");
 const readText = async (path: string): Promise<string> => (await readFile(path, "utf8")).replaceAll("\r\n", "\n");
 const read = async (name: string): Promise<string> => readText(resolve(root, ".github/workflows", name));
 const readRepositoryFile = async (path: string): Promise<string> => readText(resolve(root, path));
+const fullPortabilityDispatch =
+  "github.event_name == 'workflow_dispatch' && inputs.run_full_portability_pair && !inputs.portability_timing_only";
 /**
  * A file's bytes as Git stores them under the LF attribute, whatever endings the checkout left. Latin-1 maps each byte
  * to one character, so bytes that are not valid UTF-8 still compare as themselves.
@@ -263,7 +265,7 @@ describe("trusted review-gate workflows", () => {
     expect(main).not.toHaveProperty("needs");
     for (const timing of [diagnostic, main]) {
       expect(timing["runs-on"]).toBe("${{ matrix.os }}");
-      expect(timing.strategy).toEqual({ "fail-fast": false, matrix: { os: ["windows-latest", "macos-latest"] } });
+      expect(timing.strategy).toEqual({ "fail-fast": false, matrix: { os: ["ubuntu-latest", "windows-latest", "macos-latest"] } });
       const steps = timing.steps as { id?: string; name?: string; if?: string; run?: string; env?: Record<string, string> }[];
       const measure = steps.findIndex((step) => step.id === "measure");
       expect(steps[measure]?.run?.split(" ").slice(0, 7)).toEqual([
@@ -274,9 +276,10 @@ describe("trusted review-gate workflows", () => {
       ]);
       expect(steps[measure]?.env).toMatchObject({ ARC_E2E_SKIP_BUILD: "1", ARC_STORE_BURSTS: "1" });
       expect(steps.findIndex((step) => step.run?.startsWith("npm run test:"))).toBe(measure);
-      expect(steps.slice(measure - 2, measure)).toMatchObject([
+      expect(steps.slice(measure - 3, measure)).toMatchObject([
         { name: "Log VM load", if: "${{ runner.os == 'Windows' }}", run: expect.stringContaining("Win32_Processor") },
         { name: "Log VM load", if: "${{ runner.os == 'macOS' }}", run: expect.stringContaining("vm_stat") },
+        { name: "Log VM load", if: "${{ runner.os == 'Linux' }}", run: expect.stringContaining("vmstat") },
       ]);
     }
     // the nightly's rows carry each case's location for the time-limit derivation
@@ -293,10 +296,11 @@ describe("trusted review-gate workflows", () => {
     const ci = await read("ci.yml");
     const full = await read("full-portability.yml");
     expect(jobValue(ci, "measure-full-portability")).toMatchObject({
-      if: "${{ github.event_name == 'workflow_dispatch' && inputs.run_full_portability_pair && !inputs.portability_timing_only }}",
+      if: `\${{ ${fullPortabilityDispatch} }}`,
       needs: "setup",
     });
     expect(jobValue(ci, "ci_ok").needs).not.toContain("measure-full-portability");
+    expect(jobValue(ci, "ci_ok").needs).not.toContain("check-full-portability");
     expect(load(full)).toMatchObject({
       on: { schedule: [{ cron: "17 9 * * *" }], workflow_dispatch: null },
       concurrency: { group: "full-portability-${{ github.ref }}", "cancel-in-progress": false },
@@ -307,6 +311,24 @@ describe("trusted review-gate workflows", () => {
     expect((shards.strategy as { matrix: { os: string[] } }).matrix.os).toContain("ubuntu-latest");
     expect(shards["continue-on-error"]).toBe("${{ matrix.os == 'ubuntu-latest' }}");
     expect(ci).toContain("group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}");
+  });
+
+  it.each([
+    ["full-portability.yml", "full-portability", "${{ !cancelled() }}"],
+    ["ci.yml", "measure-full-portability", `\${{ !cancelled() && ${fullPortabilityDispatch} }}`],
+  ])("checks its own whole-suite run after the shards in %s", async (file, needs, condition) => {
+    const check = jobValue(await read(file), "check-full-portability");
+    expect(check).toMatchObject({
+      needs,
+      if: condition,
+      "runs-on": "ubuntu-latest",
+      steps: expect.arrayContaining([
+        { uses: expect.stringMatching(/^actions\/checkout@/u),
+          with: { ref: "${{ github.sha }}", "persist-credentials": false } },
+        { run: "npm run -s portability:check -- ${{ github.run_id }}", env: { GH_TOKEN: "${{ github.token }}" } },
+      ]),
+    });
+    expect(check.permissions).toEqual({ actions: "read", contents: "read" });
   });
 
   it("selects workflow lint when a local action changes", async () => {
@@ -431,7 +453,7 @@ describe("trusted review-gate workflows", () => {
 
     const candidate = sectionBetween(
       packaged,
-      "## Phase 2: Compose, archive, ship",
+      "## Phase 2: Compose, ship, archive",
       "### 10) Behind-base reconcile gate and merge",
     );
     expect(candidate).toContain("`review-settled`");
@@ -951,7 +973,7 @@ describe("trusted review-gate workflows", () => {
     expect(codeownersViolations(content)).toEqual(violations);
   });
 
-  it("offers review-source and merge-lock setup as independent default-off choices", async () => {
+  it("offers review sources, on by default, and the merge lock, off by default, as independent choices", async () => {
     const paths = [
       "packages/arc-framework/arc/system/workflows/arc/initial-setup/01_verify-and-configure.md",
       ".arc/system/workflows/arc/initial-setup/01_verify-and-configure.md",
@@ -962,6 +984,7 @@ describe("trusted review-gate workflows", () => {
     expect(packaged).toMatch(softWrappedProse("Standard-review sources"));
     expect(packaged).toMatch(softWrappedProse("Draft-state merge lock"));
     expect(packaged).toMatch(/merge\.lock:\s*draft/iu);
-    expect(packaged).toMatch(/independently[\s\S]*default off/iu);
+    const defaults = softWrappedProse("Standard review is on by default, and the merge lock defaults off");
+    expect(packaged?.match(new RegExp(defaults.source, `${defaults.flags.replace("g", "")}g`))).toHaveLength(2);
   });
 });

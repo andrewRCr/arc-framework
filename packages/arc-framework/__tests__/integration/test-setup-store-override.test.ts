@@ -1,6 +1,6 @@
 /** The test setups keep the in-repo store override a parent environment sets from every worker and spawned process. */
 import { execFileSync } from "node:child_process";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -12,6 +12,7 @@ import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { useInRepoStore, useInRepoStoreForEach, withInRepoStore, withoutInRepoStore } from "../helpers/in-repo-store-override.js";
 import { syncFixture, syncInbox } from "../helpers/store/sync-fixture.js";
 import { timeLimit } from "../helpers/time-limit.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 const spawnedObservation = `
 import { execFileSync } from "node:child_process";
@@ -102,5 +103,5 @@ it.each(["unit", "integration", "e2e"])("clears the inherited override when only
       { ARC_IN_REPO_STORE: "1", ARC_E2E_SKIP_BUILD: undefined, FORCE_COLOR: undefined }, "native");
     expect(result.code, stripVTControlCharacters(result.stdout + result.stderr)).toBe(0);
     expect(stripVTControlCharacters(result.stdout)).toMatch(/Tests\s+1 passed \(1\)/u);
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(timeLimit("interim60s")));

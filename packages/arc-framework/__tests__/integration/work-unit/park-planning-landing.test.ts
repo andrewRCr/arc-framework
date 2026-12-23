@@ -4,11 +4,11 @@ import { mkdir, mkdtemp, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { GitExec } from "../../../src/lib/git/exec.js";
 import { createExecaGitExec } from "../../../src/lib/git/process-executor.js";
-import { validateCommittedParkPlanningTransitionStrict } from "../../../src/lib/work-unit/park-planning-landing.js";
+import { validateCommittedParkPlanningTransitionStrict, type ParkPlanningTransitionValidationDeps } from "../../../src/lib/work-unit/park-planning-landing.js";
 import { readGitBlobBytes } from "../../../src/lib/io-context.js";
 import { renderMetaProjectionFile } from "../../../src/lib/active/meta-reader.js";
 
@@ -77,16 +77,22 @@ async function planningRepo() {
 describe("committed park transition validation", () => {
   it("accepts the exact structural relocation commit", async () => {
     const repo = await committedPark();
+    const readBlob = vi.fn<ParkPlanningTransitionValidationDeps["readBlob"]>(
+      (ref, path) => readGitBlobBytes(repo.root, ref, path),
+    );
 
     await expect(validateCommittedParkPlanningTransitionStrict({
       cwd: repo.root,
       exec: repo.exec,
-      readBlob: (ref, path) => readGitBlobBytes(repo.root, ref, path),
+      readBlob,
     }, {
       name: "sample",
       branch: "plan/sample",
       commit: repo.parkHead,
     })).resolves.toMatchObject({ status: "resolved", transition: { commit: repo.parkHead } });
+    expect(readBlob).toHaveBeenCalledWith(repo.parkHead, ".arc/backlog/planned/sample/meta-sample.md");
+    expect(readBlob).toHaveBeenCalledWith(repo.parkHead, plannedDraft);
+    expect(readBlob).toHaveBeenCalledTimes(2);
   });
 
   it.each([

@@ -1,4 +1,4 @@
-/** Portable explicit child-environment bindings and reserved execution channels. */
+/** portable explicit child-environment bindings and reserved execution channels */
 import { z } from "zod";
 import { environmentRecord } from "./environment-record.js";
 import { GIT_REPOSITORY_LOCAL_ENVIRONMENT } from "../git/repository-environment.mjs";
@@ -9,11 +9,11 @@ const InputNameSchema = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/u, { error: I
 const INPUT_KIND_ERROR = "environment_inputs kinds must be value or file; remove or repair the binding and retry the check request.";
 const InputKindSchema = z.enum(["value", "file"], { error: INPUT_KIND_ERROR });
 
-// The record-level key error keeps the repair route in the top-level issue that declaration readers print.
+// the record-level key error keeps the repair route in the top-level issue that declaration readers print
 const AuthoredNamesSchema = z.record(InputNameSchema, InputKindSchema,
   { error: issue => issue.code === "invalid_key" ? INPUT_NAME_ERROR : undefined });
 
-/** Authored names and kinds only; this schema never reads values or files. */
+/** authored names and kinds only; this schema never reads values or files */
 export const EnvironmentInputsSchema = environmentRecord(AuthoredNamesSchema)
   .superRefine((inputs, context) => {
     const names = new Set<string>();
@@ -29,5 +29,5 @@ export const EnvironmentInputsSchema = environmentRecord(AuthoredNamesSchema)
     }
   });
 
-/** Declared input names mapped to their capture policy. */
+/** declared input names mapped to their capture policy */
 export type EnvironmentInputDeclarations = z.infer<typeof EnvironmentInputsSchema>;

@@ -28,7 +28,8 @@ vi.mock("../../src/lib/store/current-work-unit.js", async importOriginal => {
 });
 
 const production = createKindRegistry(PRODUCTION_REGISTRATIONS);
-const prUrl = ["--pr-url", "https://github.com/o/r/pull/1"];
+/** a first archive of a unit with no recorded merge */
+const firstArchive = ["--pr-url", "https://github.com/o/r/pull/1", "--yes"];
 const cohortDocument = (name: string) => `# Cohort: \`${name}\`\n\n**Purpose:** Coordinate.\n`;
 
 async function fixture() {
@@ -73,7 +74,7 @@ it("retries a failed archive publication by the archived unit's UID once a renam
     content: makeMetaFixture("subject", { owner: "test-user" }) });
   const holder = await rename(f.store, success(await f.store.read({ reference: arrival })), "subject-arrival");
   const condition = "The archive remote is unreachable.";
-  const failed = await f.invoke(["archive", "subject", ...prUrl], store => {
+  const failed = await f.invoke(["archive", "subject", ...firstArchive], store => {
     const wrapped = Object.create(store) as Store;
     wrapped.push = async () => ({ status: "refused", refusal: { code: "unreachable", class: "recoverable", cause: "network", condition,
       remedy: { text: "Restore the remote connection." } } });
@@ -95,7 +96,7 @@ it("refuses an archive given a former slug that a cohort takes before admission,
   const f = await fixture();
   const subject = await rename(f.store, await f.unit("old"), "current");
   let arrival: Awaited<ReturnType<typeof plantRefPrimary>> | undefined;
-  const refused = await f.invoke(["archive", "old", ...prUrl], store => {
+  const refused = await f.invoke(["archive", "old", ...firstArchive], store => {
     const wrapped = Object.create(store) as Store;
     wrapped.batch = async input => {
       arrival ??= await plantRefPrimary(f, { kind: "cohort/document", uid: "abcdef13-2345-4678-9abc-def012345678", name: "old",
@@ -110,7 +111,7 @@ it("refuses an archive given a former slug that a cohort takes before admission,
   expect(retry).toBe(uidOf(subject));
   expect(success(await f.store.read({ reference: subject.reference })).placement).toEqual({ kind: "active" });
   if (arrival === undefined) throw new Error("The cohort never arrived");
-  const archived = await f.invoke(["archive", retry ?? "", ...prUrl]);
+  const archived = await f.invoke(["archive", retry ?? "", ...firstArchive]);
   expect(archived.exitCode ?? 0, output(archived)).toBe(0);
   expect(success(await f.store.read({ reference: subject.reference })).placement).toMatchObject({ kind: "completed" });
   expect(success(await f.store.read({ reference: arrival })).placement?.kind).not.toBe("completed");
@@ -119,7 +120,7 @@ it("refuses an archive given a former slug that a cohort takes before admission,
 it("archives by a former slug while it still selects the unit", async () => {
   const f = await fixture();
   const subject = await rename(f.store, await f.unit("old"), "current");
-  const archived = await f.invoke(["archive", "old", ...prUrl]);
+  const archived = await f.invoke(["archive", "old", ...firstArchive]);
   expect(archived.exitCode ?? 0, output(archived)).toBe(0);
   expect(success(await f.store.read({ reference: subject.reference })).placement).toMatchObject({ kind: "completed" });
 }, timeLimit("interim60s"));
@@ -127,11 +128,11 @@ it("archives by a former slug while it still selects the unit", async () => {
 it("settles the unit a former slug named, not a later completed namesake", async () => {
   const f = await fixture();
   const first = await rename(f.store, await f.unit("old"), "shared");
-  const archivedFirst = await f.invoke(["archive", "shared", ...prUrl]);
+  const archivedFirst = await f.invoke(["archive", "shared", ...firstArchive]);
   expect(archivedFirst.exitCode ?? 0, output(archivedFirst)).toBe(0);
   const second = await f.unit("shared");
   expect(uidOf(second)).not.toBe(uidOf(first));
-  const archivedSecond = await f.invoke(["archive", "shared", ...prUrl]);
+  const archivedSecond = await f.invoke(["archive", "shared", ...firstArchive]);
   expect(archivedSecond.exitCode ?? 0, output(archivedSecond)).toBe(0);
   const archive = (result: { stdout: string; stderr: string }) => /Archive:\s+(\S+)/u.exec(output(result))?.[1];
   expect(archive(archivedSecond)).not.toBe(archive(archivedFirst));
@@ -146,11 +147,11 @@ it("settles the checkout's own unit with no operand, not a live unit that former
   const arrival = await plantRefPrimary(f, { kind: "work-item/meta", uid: "abcdef15-2345-4678-9abc-def012345678", name: "bound",
     content: makeMetaFixture("bound", { owner: "test-user" }) });
   const holder = await rename(f.store, success(await f.store.read({ reference: arrival })), "bound-arrival");
-  const archived = await f.invoke(["archive", "bound", ...prUrl]);
+  const archived = await f.invoke(["archive", "bound", ...firstArchive]);
   expect(archived.exitCode ?? 0, output(archived)).toBe(0);
   checkout.owner = bound.reference.owner;
   try {
-    const settled = await f.invoke(["archive", ...prUrl]);
+    const settled = await f.invoke(["archive", ...firstArchive]);
     expect(settled.exitCode ?? 0, output(settled)).toBe(0);
   } finally { checkout.owner = undefined; }
   expect(success(await f.store.read({ reference: bound.reference })).placement).toMatchObject({ kind: "completed" });
@@ -167,7 +168,7 @@ it("renames a cohort that shares a work unit's UID with --cohort, so the archive
   const f = await fixture();
   const subject = await f.unit("subject"), uid = uidOf(subject);
   const shared = await plantRefPrimary(f, { kind: "cohort/document", uid, name: "subject", content: cohortDocument("subject") });
-  const clashed = await f.invoke(["archive", uid, ...prUrl]);
+  const clashed = await f.invoke(["archive", uid, ...firstArchive]);
   expect(clashed.exitCode, output(clashed)).toBe(1);
   expect(output(clashed)).toContain(`arc rename --cohort ${uid} <new-slug>`);
   const ambiguous = await f.invoke(["rename", uid, "group", "--json"]);
@@ -178,7 +179,7 @@ it("renames a cohort that shares a work unit's UID with --cohort, so the archive
   const group = RecordReferenceSchema.parse({ ...shared, owner: { ...shared.owner, name: "group" } });
   expect(success(await f.store.read({ reference: group })).placement?.kind).not.toBe("completed");
   expect(success(await f.store.read({ reference: subject.reference })).reference.owner.name).toBe("subject");
-  const archived = await f.invoke(["archive", uid, ...prUrl]);
+  const archived = await f.invoke(["archive", uid, ...firstArchive]);
   expect(archived.exitCode ?? 0, output(archived)).toBe(0);
   expect(success(await f.store.read({ reference: subject.reference })).placement).toMatchObject({ kind: "completed" });
   expect(success(await f.store.read({ reference: group })).placement?.kind).not.toBe("completed");

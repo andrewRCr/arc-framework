@@ -25,6 +25,9 @@ export interface RenewableLeaseLabels {
   readonly controller: string;
 }
 
+/** observer of an action or its release before an enclosing owner can replace the thrown error */
+export type RenewableLeaseErrorObserver = (error: unknown, stage: "action" | "release") => void;
+
 export const ADVISORY_LEASE_DURATION_MS = 120_000;
 export const ADVISORY_LEASE_RENEW_INTERVAL_MS = 10_000;
 
@@ -35,25 +38,35 @@ export const ADVISORY_LEASE_RENEW_INTERVAL_MS = 10_000;
  * @param action - Work bound to the lease lifetime
  * @param deps - Actual process and native lock boundaries
  * @param labels - Operator diagnostics
- * @param options - Maintenance contention wait budget for each explicit ownership confirmation
+ * @param options - maintenance contention budget and optional observer of escaping failures
  * @returns The action result after release completes
  */
 export async function withRenewableLease<T>(
   handle: AdvisoryLockHandle, startedAt: number, action: (lease: RenewableLease) => Promise<T>,
-  deps: RenewableLeaseDependencies, labels: RenewableLeaseLabels, options: { maintenanceWaitMs?: number } = {},
+  deps: RenewableLeaseDependencies, labels: RenewableLeaseLabels,
+  options: { maintenanceWaitMs?: number; onError?: RenewableLeaseErrorObserver | undefined } = {},
 ): Promise<T> {
   const unregister = deps.registerExitCleanup(handle);
   const monitor = createMonitor(handle, startedAt, deps, labels, options.maintenanceWaitMs ?? 0);
   const cancel = deps.scheduleEvery(monitor.tick, ADVISORY_LEASE_RENEW_INTERVAL_MS);
+  const release = async (): Promise<void> => {
+    try {
+      monitor.beginRelease();
+      await deps.releaseLock(handle);
+      monitor.stop();
+      cancel();
+      unregister();
+    } catch (error) {
+      options.onError?.(error, "release");
+      throw error;
+    }
+  };
   try {
     return await action(monitor);
-  } finally {
-    monitor.beginRelease();
-    await deps.releaseLock(handle);
-    monitor.stop();
-    cancel();
-    unregister();
-  }
+  } catch (error) {
+    options.onError?.(error, "action");
+    throw error;
+  } finally { await release(); }
 }
 
 function createMonitor(

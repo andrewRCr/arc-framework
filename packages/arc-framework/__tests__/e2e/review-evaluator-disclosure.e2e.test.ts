@@ -134,13 +134,13 @@ async function separationStop(review: PendingReview, result: LocalReviewEvaluato
 }
 
 async function expectRecording(root: string, prepared: LocalPreparePayload, result: LocalReviewEvaluatorResult,
-  line: string, accepted?: ReturnType<typeof acceptance>) {
+  line: string | null, accepted?: ReturnType<typeof acceptance>) {
   const attested = await invoke(root, ATTEST, { ...operation(prepared), result, acceptance: accepted });
   expect(attested).toMatchObject({
     state: "attested-current", nextAction: "reduce",
     payload: {
       receiptRecorded: true, target: prepared.target, receiptRef: expect.any(String),
-      disclosureLine: expect.stringContaining(line),
+      disclosureLine: line === null ? null : expect.stringContaining(line),
     },
   });
   const { receipts } = await reviewStores(root, prepared);
@@ -232,7 +232,7 @@ describe.each(["ref store", "in-repo store"])("built evaluator disclosure on the
     }));
 
     await expectRecording(root, prepared, result,
-      "independent. Session files: none. Other reviews: earlier-review.md (found). Worked in: review-root. Given: nothing.");
+      "The reviewer read a review it was not assigned (earlier-review.md).");
   }, REVIEW_TIMEOUT_MS);
 
   it("records harness-loaded working memory when ARC supplied the only brief", async () => {
@@ -244,7 +244,7 @@ describe.each(["ref store", "in-repo store"])("built evaluator disclosure on the
     }));
 
     await expectRecording(root, prepared, result,
-      `independent. Session files: ${memory} (harness). Other reviews: none. Worked in: review-root. Given: nothing.`);
+      `The reviewer read ${memory}, which may hold the author's notes.`);
   }, REVIEW_TIMEOUT_MS);
 
   it("keeps one review pending through all three stops and sends its accepted findings from the receipt to respond", async () => {
@@ -257,8 +257,8 @@ describe.each(["ref store", "in-repo store"])("built evaluator disclosure on the
       "author-run", "an author's run", "Worked on the change: yes");
     const accepted = acceptance(await separationStop(review, result));
     const attested = await expectRecording(root, prepared, result,
-      `separation-failure, accepted by test-user at ${ACCEPTED_AT}.`, accepted);
-    expect(attested.disclosureLine).toContain(`preferred-fixes ("${FIX_NOTE}")`);
+      `test-user accepted this result at ${ACCEPTED_AT}.`, accepted);
+    expect(attested.disclosureLine).toContain(`the author's preferred fixes ("${FIX_NOTE}")`);
 
     const reduced = await invoke(root, ["review", "reduce", "-"], operation(prepared));
     expect(reduced).toMatchObject({
@@ -298,8 +298,8 @@ describe.each(["ref store", "in-repo store"])("built evaluator disclosure on the
 
     const accepted = acceptance(await separationStop(review, result, contributorLines));
     const attested = await expectRecording(root, prepared, result,
-      `separation-failure, accepted by test-user at ${ACCEPTED_AT}.`, accepted);
-    expect(attested.disclosureLine).toContain(contributorLines);
+      `test-user accepted this result at ${ACCEPTED_AT}.`, accepted);
+    expect(attested.disclosureLine).toMatch(/^Contributor seam was directed to session-chunk-summary\.md /u);
 
     expect(await git(root, ["status", "--porcelain"])).toBe("");
     await expect(invoke(root, ["review", "local", "resume", "-"], operation(prepared))).resolves.toMatchObject({
@@ -391,7 +391,7 @@ describe.each(["ref store", "in-repo store"])("built evaluator disclosure on the
     expect(replay).toEqual(prepared);
     const fresh = report(replay, "fresh-run", evaluatorDisclosure());
     expect(fresh.reviewRunId).not.toBe(stopped.reviewRunId);
-    await expectRecording(root, replay, fresh, "independent.");
+    await expectRecording(root, replay, fresh, null);
   }, REVIEW_TIMEOUT_MS);
 
   it("refuses a different evaluator until cancel and prepare admit it", async () => {
@@ -410,6 +410,6 @@ describe.each(["ref store", "in-repo store"])("built evaluator disclosure on the
     expect(replacement.operationId).not.toBe(prepared.operationId);
     expect(replacement.target).toEqual(prepared.target);
     expect(replacement.request.evaluatorIdentity).toBe(otherKind);
-    await expectRecording(root, replacement, report(replacement, "other-kind", evaluatorDisclosure()), "independent.");
+    await expectRecording(root, replacement, report(replacement, "other-kind", evaluatorDisclosure()), null);
   }, REVIEW_TIMEOUT_MS);
 });

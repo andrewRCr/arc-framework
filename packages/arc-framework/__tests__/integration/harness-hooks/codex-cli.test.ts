@@ -1,5 +1,6 @@
 /** Integration coverage for Codex harness hooks and compaction recovery. */
 
+import { toForwardSlash } from "../../../src/lib/fs.js";
 import { resolvePackagedInstall } from "../../helpers/init-temp-repo.js";
 import { execFileSync } from "node:child_process";
 import {
@@ -282,7 +283,8 @@ describe("Codex CLI compaction recovery hook recipe", () => {
       const raw = JSON.stringify({ transcript_path: transcriptPath });
       const result = resolveTranscriptCheckout(root, raw);
 
-      expect(result).toBe(realpathSync(root));
+      expect(result).not.toBe("");
+      expect(resolve(result)).toBe(resolve(realpathSync(root)));
     });
   });
 
@@ -318,7 +320,9 @@ describe("Codex CLI compaction recovery hook recipe", () => {
         })}\n`);
         const raw = JSON.stringify({ transcript_path: transcriptPath });
 
-        expect(resolveTranscriptCheckout(root, raw)).toBe(realpathSync(spawned));
+        const result = resolveTranscriptCheckout(root, raw);
+        expect(result).not.toBe("");
+        expect(resolve(result)).toBe(resolve(realpathSync(spawned)));
       } finally {
         execFileSync("git", ["worktree", "remove", "--force", spawned], { cwd: root });
         rmSync(spawned, { recursive: true, force: true });
@@ -1175,8 +1179,10 @@ describe("Codex CLI compaction recovery hook recipe", () => {
       expect(readJson<PendingMarker>(underscoreMarkerPath).sessionId).toBe("a_b");
 
       const slashOutput = runHookScript(postToolUseScriptPath, root, { sessionId: "a/b" });
-      expect(slashOutput.hookSpecificOutput?.additionalContext).toContain(slashMarkerPath);
-      expect(slashOutput.hookSpecificOutput?.additionalContext).not.toContain(underscoreMarkerPath);
+      const instructions = toForwardSlash(slashOutput.hookSpecificOutput?.additionalContext ?? "");
+      const slashOperand = process.platform === "win32" ? slashMarkerPath.replaceAll("%", "^%") : slashMarkerPath;
+      expect(instructions).toContain(toForwardSlash(slashOperand));
+      expect(instructions).not.toContain(toForwardSlash(underscoreMarkerPath));
     });
   });
 

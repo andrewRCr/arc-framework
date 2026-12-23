@@ -1,4 +1,4 @@
-/** Bounded Git and host observations for session-init delivery orientation. */
+/** bounded Git and host observations for session-init delivery orientation */
 
 import { canonicalize, type CanonicalDigest } from "../kernel/index.js";
 import type { GitExec } from "../git/exec.js";
@@ -51,7 +51,7 @@ interface DeliveryPositionFactsDependencies {
 
 type RequestState = "open" | "merged" | "closed" | null;
 
-/** Narrow observation policy for approved correction and external-adoption windows. */
+/** narrow observation policy for approved correction and external-adoption windows */
 export interface DeliveryPositionObservationOptions {
   readonly terminalAuthoringMovement?: "allow-append-only" | "allow-append-only-frozen-request";
   readonly unlandedSuffixMovement?: "allow-external";
@@ -470,14 +470,14 @@ async function observeFacts(
 }
 
 /**
- * Acquire fresh, read-only delivery facts for one exact state revision.
+ * acquire fresh, read-only delivery facts for one exact state revision
  *
- * @param plan - Current canonical plan selected by exact work-unit identity.
- * @param state - Current coherent bound state.
- * @param revision - Store-owned revision paired with the state payload.
- * @param dependencies - Passive Git and host observation ports.
- * @param options - Optional review-fix-only terminal authoring policy.
- * @returns Recognized facts for orientation, or a closed observation refusal.
+ * @param plan - current canonical plan selected by exact work-unit identity
+ * @param state - current coherent bound state
+ * @param revision - store-owned revision paired with the state payload
+ * @param dependencies - passive Git and host observation ports
+ * @param options - optional review-fix-only terminal authoring policy
+ * @returns recognized facts for orientation, or a closed observation refusal
  */
 export async function observeRepositoryDeliveryPosition(
   plan: DeliveryPlanV1,

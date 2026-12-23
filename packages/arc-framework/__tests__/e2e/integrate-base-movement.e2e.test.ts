@@ -7,18 +7,20 @@
  */
 
 import { execFile } from "node:child_process";
-import { chmod, mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, join, sep } from "node:path";
 import { promisify } from "node:util";
 
 import { afterEach, describe, expect, it } from "vitest";
 
 import { DeliveryStateV1Schema } from "../../src/lib/delivery/schema.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
+import { quoteShellArgument } from "../../src/lib/release/commit-message-retry.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { deliveryStackPlanForWorkUnitFixture } from "../fixtures/delivery-plan.js";
-import { cleanupTempDir, createTempRepo, git, runArc } from "./helpers.js";
+import { createTempRepo, git, runArc } from "./helpers.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import {
   advanceBase,
   arrangeBranchSide,
@@ -26,10 +28,12 @@ import {
   writeUnavailableBaseReadShim,
   type BaseMovementKind,
 } from "../helpers/base-advance.js";
+import { resolveRealProgram, writeFakeProgram } from "../helpers/fake-program.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -53,10 +57,7 @@ function sharedSurface(edits: { readonly first?: string; readonly last?: string 
 }
 
 afterEach(async () => {
-  while (cleanups.length > 0) {
-    const path = cleanups.pop();
-    if (path !== undefined) await cleanupTempDir(path);
-  }
+  await removeGitBackedDirs(cleanups.splice(0));
 });
 
 const META = `${makeMetaFixture(WORK_UNIT, {
@@ -82,7 +83,7 @@ async function installHost(
   repository: string,
   remote: string,
   predecessor: { readonly ref: string; readonly head: string; readonly number: number } | null,
-): Promise<{ bin: string; headFile: string }> {
+): Promise<{ PATH: string; headFile: string }> {
   const bin = join(repository, ".arc-fixture", "bin");
   const headFile = join(repository, ".arc-fixture", "head-sha");
   // The host remembers its own merge: exact confirmation re-reads the pull request and requires it to report
@@ -90,7 +91,7 @@ async function installHost(
   const mergedFile = join(repository, ".arc-fixture", "merged-sha");
   const listed = `[{"number":${String(PULL_REQUEST)},`
     + `"url":"https://example.test/pull/${String(PULL_REQUEST)}",`
-    + `"state":"OPEN","baseRefName":"main","headRefName":"${HEAD_REF}","headRefOid":"%s"}]`;
+    + `"state":"%s","baseRefName":"main","headRefName":"${HEAD_REF}","headRefOid":"%s"}]`;
   // The host proves exact mergeability with a test-merge commit whose parents are the requested base and head.
   // Its object id is the host's to invent; the parents the stub reports for it are the repository's real ones.
   const testMerge = "a".repeat(40);
@@ -113,16 +114,16 @@ async function installHost(
   const settings = '{"allow_merge_commit":true,"allow_squash_merge":false,"allow_rebase_merge":false}';
   const repositoryView = `{"nameWithOwner":"${REPOSITORY}","defaultBranchRef":{"name":"main"}}`;
   await mkdir(bin, { recursive: true });
-  const script = join(bin, "gh");
-  await writeFile(script, [
-    "#!/bin/sh",
-    `head=$(cat '${headFile}')`,
-    // The host reports the base it actually has, so the stub reads the remote rather than pinning a value that
-    // every advance would invalidate.
-    `base=$(git --git-dir='${remote}' rev-parse refs/heads/main)`,
-    `merged=$(cat '${mergedFile}' 2>/dev/null || true)`,
-    `mergeable=$(cat '${join(repository, ".arc-fixture", "mergeable")}' 2>/dev/null || printf true)`,
-    `test_base=$(cat '${join(repository, ".arc-fixture", "test-base")}' 2>/dev/null || printf '%s' "$base")`,
+  const basePath = process.env.PATH ?? "";
+  const shellPath = (file: string) => quoteShellArgument(file.split(sep).join("/"));
+  const realGit = shellPath(resolveRealProgram("git", basePath));
+  const body = [
+    `head=$(cat ${shellPath(headFile)})`,
+    // the host reads the live remote so that every advance is visible
+    `base=$(${realGit} --git-dir=${shellPath(remote)} rev-parse refs/heads/main)`,
+    `merged=$(cat ${shellPath(mergedFile)} 2>/dev/null || true)`,
+    `mergeable=$(cat ${shellPath(join(repository, ".arc-fixture", "mergeable"))} 2>/dev/null || printf true)`,
+    `test_base=$(cat ${shellPath(join(repository, ".arc-fixture", "test-base"))} 2>/dev/null || printf '%s' "$base")`,
     'case "$1:$2" in',
     `  repo:view) printf '%s\\n' '${repositoryView}' ;;`,
     "  pr:ready) exit 0 ;;",
@@ -132,7 +133,8 @@ async function installHost(
       `      *"--head ${predecessor?.ref ?? ""}"*) printf '%s\\n' '${landed}'; exit 0 ;;`,
       "    esac",
     ]),
-    `    printf '${listed}\\n' "$head" ;;`,
+    `    if [ -n "$merged" ]; then listed=MERGED; else listed=OPEN; fi`,
+    `    printf '${listed}\\n' "$listed" "$head" ;;`,
     "  pr:checks) echo 'no required checks reported' >&2; exit 1 ;;",
     `  api:repos/${REPOSITORY}) printf '%s\\n' '${settings}' ;;`,
     `  api:repos/${REPOSITORY}/pulls/${String(PULL_REQUEST)})`,
@@ -152,21 +154,22 @@ async function installHost(
     // Landing the change request really moves the base, so everything downstream of the merge reads a
     // repository in the state the host claims rather than a response with nothing behind it.
     `  api:repos/${REPOSITORY}/pulls/${String(PULL_REQUEST)}/merge)`,
-    `    git --git-dir='${remote}' update-ref refs/heads/main "$head"`,
-    `    printf '%s' "$head" > '${mergedFile}'`,
+    `    if [ -f ${shellPath(join(repository, ".arc-fixture", "refuse-merge"))} ]; then`,
+    "      echo 'gh: Pull Request is not mergeable (HTTP 405)' >&2; exit 1; fi",
+    `    ${realGit} --git-dir=${shellPath(remote)} update-ref refs/heads/main "$head"`,
+    `    printf '%s' "$head" > ${shellPath(mergedFile)}`,
     `    printf '{"sha":"%s","merged":true,"message":"merged"}\\n' "$head"`,
     "    ;;",
     '  *) echo "unexpected host invocation: $*" >&2; exit 1 ;;',
     "esac",
     "",
-  ].join("\n"), "utf8");
-  await chmod(script, 0o755);
-  return { bin, headFile };
+  ].join("\n");
+  const PATH = await writeFakeProgram(bin, "gh", { runtime: "shell", basePath, body });
+  return { PATH, headFile };
 }
 
 interface LandingFixture {
   readonly repository: string;
-  readonly bin: string;
   readonly env: Record<string, string>;
   /** The branch's first commit, which a bound delivery plan reads as the terminal member's base. */
   readonly implementationHead: string;
@@ -195,7 +198,7 @@ async function publishedAtLanding(
   // the archive runs, never how the base is read, and the base gate is evaluated ahead of it either way.
   await writeFile(
     join(repository, ".arc", "system", "arc-config.yml"),
-    `branch.base: main\narchive.cadence: ${options.archiveCadence ?? "manual"}\n`,
+    `branch.base: main\narchive.cadence: ${options.archiveCadence ?? "manual"}\nreview.standard_sources: []\n`,
   );
   await writeFile(join(repository, ".gitignore"), ".arc/user/\n");
   await writeFile(join(repository, "README.md"), "# Fixture\n");
@@ -276,7 +279,7 @@ async function publishedAtLanding(
   };
   await publishHead();
   const env = {
-    PATH: `${host.bin}${delimiter}${process.env["PATH"] ?? ""}`,
+    PATH: host.PATH,
     GIT_TERMINAL_PROMPT: "0",
   };
 
@@ -304,7 +307,7 @@ async function publishedAtLanding(
   await publishHead();
   await git(repository, ["push", "-u", "origin", HEAD_REF]);
 
-  return { repository, bin: host.bin, env, implementationHead, predecessorHead };
+  return { repository, env, implementationHead, predecessorHead };
 }
 
 /**
@@ -492,6 +495,23 @@ describe("the checkpoint's own base read", () => {
     expect(await git(fixture.repository, ["status", "--porcelain"])).toBe("");
   });
 
+  it.each(["direct", "merge"] as const)("merges in an overlapping base that a %s landing moved", async (landing) => {
+    const fixture = await publishedAtLanding({ sharedSurface: true });
+    await advanceBase({
+      cwd: fixture.repository, paths: [SHARED_SURFACE], landing,
+      contents: { [SHARED_SURFACE]: sharedSurface({ last: "moved" }) },
+    });
+
+    const result = await runCheckpoint(fixture);
+
+    expect(result, JSON.stringify(result)).toMatchObject({
+      state: "reconcile", nextAction: "reconcile-base",
+      payload: { observation: { movement: "overlapping", integrationEvidenceComplete: landing === "merge" } },
+    });
+    expect(await takeContinuation(fixture, result)).toMatchObject({ state: "merged" });
+    await git(fixture.repository, ["merge-base", "--is-ancestor", "origin/main", "HEAD"]);
+  });
+
   it("refuses when the base read goes unavailable under it", async () => {
     const fixture = await publishedAtLanding();
     const shimDir = await mkdtemp(join(tmpdir(), "arc-integrate-shim-"));
@@ -500,7 +520,7 @@ describe("the checkpoint's own base read", () => {
 
     const result = await runCheckpoint(fixture, {
       ...fixture.env,
-      PATH: `${shimDir}${delimiter}${fixture.bin}${delimiter}${process.env["PATH"] ?? ""}`,
+      PATH: [shimDir, fixture.env.PATH].join(delimiter),
       [shim.armVariable]: "1",
     });
 
@@ -627,6 +647,51 @@ describe("regenerable base movement over the in-repo store", () => {
   });
 });
 
+/** How `arc status` reads the work unit, and whether a planned dependent counts it as landed. */
+async function readLanding(fixture: LandingFixture, dependent: string): Promise<{ state: unknown; shipped: unknown; landed: unknown }> {
+  const unit = await runJson(fixture, ["status", WORK_UNIT, "--json"]);
+  const waiting = await runJson(fixture, ["status", dependent, "--json"]);
+  const edges = waiting["dependsOn"] as readonly { slug: string; landed: boolean }[];
+  return { state: unit["state"], shipped: unit["shipped"], landed: edges.find(({ slug }) => slug === WORK_UNIT)?.landed };
+}
+
+describe("the archive that follows the merge under the default cadence", () => {
+  it("leaves a refused merge integrating, and ships the work unit and unblocks its dependent only once archived after landing",
+    async () => {
+      const fixture = await publishedAtLanding({ archiveCadence: "with-integration" });
+      const { repository, env } = fixture;
+      const waiting = { state: "integrating", shipped: false, landed: false };
+      await seedWorkUnit(repository, "dependent", { identity: "test-user",
+        meta: { owner: "test-user", state: "Planning", currentWorkflow: null, dependsOn: [WORK_UNIT] },
+        placement: { kind: "backlog", commitment: "planned" } });
+      const refusal = join(repository, ".arc-fixture", "refuse-merge");
+      await writeFile(refusal, "");
+
+      const refused = await runMerge(fixture, await mintHandle(fixture));
+
+      expect(refused, JSON.stringify(refused)).toMatchObject({ state: "blocked", reason: "host-refused" });
+      const archive = ["archive", WORK_UNIT, "--pr-url", `https://example.test/pull/${String(PULL_REQUEST)}`];
+      const early = await runArc(archive, repository, { env });
+      expect(early.exitCode, early.stdout + early.stderr).toBe(1);
+      expect(early.stdout + early.stderr).toContain("depend on it: `dependent`.");
+      expect(await readLanding(fixture, "dependent")).toEqual(waiting);
+
+      await rm(refusal);
+      const handle = await mintHandle(fixture);
+      const merged = { state: "merged", nextAction: "complete", payload: { landingLink: { state: "written" } } };
+      expect(await runMerge(fixture, handle)).toMatchObject(merged);
+      expect(await readLanding(fixture, "dependent")).toEqual(waiting);
+
+      const off = await runArc(["store", "remote", "origin", "off"], repository, { env });
+      expect(off.exitCode, off.stdout + off.stderr).toBe(0);
+      const archived = await runArc(archive, repository, { env });
+      expect(archived.exitCode, archived.stdout + archived.stderr).toBe(0);
+      expect(await readLanding(fixture, "dependent")).toEqual({ state: "shipped", shipped: true, landed: true });
+      // the archive keeps the landing link, so replaying the merge still confirms the same landing
+      expect(await runMerge(fixture, handle)).toMatchObject(merged);
+    }, timeLimit("interim120s"));
+});
+
 /**
  * An archived single-request work unit whose base then moved over a path its branch also changed.
  *
@@ -641,7 +706,7 @@ async function shippedAfterOverlappingMerge(): Promise<{ fixture: LandingFixture
     expect(run.exitCode, run.stdout + run.stderr).toBe(0);
   };
   await arc(["store", "remote", "origin", "off"]);
-  await arc(["archive", WORK_UNIT, "--pr-url", `https://example.test/pull/${String(PULL_REQUEST)}`]);
+  await arc(["archive", WORK_UNIT, "--pr-url", `https://example.test/pull/${String(PULL_REQUEST)}`, "--yes"]);
   await advanceBase({
     cwd: repository, paths: [SHARED_SURFACE], landing: "merge",
     contents: { [SHARED_SURFACE]: sharedSurface({ last: "moved" }) },

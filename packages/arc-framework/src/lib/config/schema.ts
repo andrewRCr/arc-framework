@@ -268,7 +268,7 @@ export const ARC_CONFIG_FIELDS = [
     ["github", "gitlab", "bitbucket", "azure-devops"],
     "github",
   ),
-  registryIdListField("review.standard_sources", StandardSourceListSchema, "[]", "invalid"),
+  registryIdListField("review.standard_sources", StandardSourceListSchema, "[delegated-agent]", "invalid"),
   positiveSafeIntegerField("review.standard_max_passes", "2", 1),
   positiveSafeIntegerField("review.hosted_await_timeout_seconds", "120", 1, 30 * 60),
   positiveSafeIntegerField("review.hosted_await_initial_poll_interval_seconds", "15", 1, 60),

@@ -31,6 +31,7 @@ import { readProjectionStatus } from "../../lib/store/projection/status.js";
 import { createProjectionEnginePorts } from "../../lib/store/projection/engine-ports.js";
 import { locateProjection } from "../../lib/store/projection/location.js";
 import { projectionStartEligible } from "../../lib/store/projection/start-observations.js";
+import { finishStatusRead } from "./read-session.js";
 import { readProjectionViewStatus } from "../../lib/store/projection/view-status.js";
 
 function requireGitExecInput(execInput: GitExecInput | undefined): GitExecInput {
@@ -134,30 +135,29 @@ export function createHandoffProbes(
  * @returns Completion after writing the selected status output.
  */
 export async function handleSessionHandoffStatus(context: SessionStatusContext, opts: StatusCliOptions): Promise<void> {
-  const { cwd, exec, identity, role, userSurfacesFor } = context;
-  const json = Boolean(opts.json);
-  if (!json) {
+  if (!opts.json) {
     process.stderr.write(
       "Error: --session-handoff currently requires --json (interactive rendering not yet implemented).\n",
     );
     process.exitCode = 1;
     return;
   }
-  // Cache the resolution promise instead of awaiting eagerly: a thrown
-  // settings-resolution error now surfaces through the orchestrator's typed
-  // per-probe Result channel rather than aborting the whole
-  // command and breaking the composite-result contract. The mode-validation
-  // early-return above runs first to avoid leaving an unawaited rejection on
-  // the non-JSON exit path.
+  const completed = await finishStatusRead(context, opts, () => readHandoffStatus(context));
+  if (completed !== null) process.stdout.write(`${JSON.stringify(completed.result)}\n`);
+}
+
+async function readHandoffStatus(context: SessionStatusContext): ReturnType<typeof runSessionHandoffStatus> {
+  const { cwd, exec, identity, role, userSurfacesFor } = context;
+  // resolve settings inside the probes so failures stay in their result slots
   const resolvedSettingsP = resolveAllSettings({ cwd, exec });
   const probes = createHandoffProbes(context, resolvedSettingsP);
   // Do not await userSurfacesFor here: a rejection would abort the composite
   // before safeProbe handling. Resolution runs inside runSessionHandoffStatus
   // under safeProbe("pathSet", …) so failures stay slot-wise in the envelope.
   // Discriminated options: resolver required iff identity is non-null.
-  const result = identity === null
-    ? await runSessionHandoffStatus({ identity: null, role, probes })
-    : await runSessionHandoffStatus({
+  return identity === null
+    ? runSessionHandoffStatus({ identity: null, role, probes })
+    : runSessionHandoffStatus({
       identity,
       role,
       probes,
@@ -182,8 +182,6 @@ export async function handleSessionHandoffStatus(context: SessionStatusContext, 
         };
       },
     });
-  process.stdout.write(`${JSON.stringify(result)}\n`);
-  return;
 }
 
 /**
@@ -229,15 +227,19 @@ export async function handleCompositeStatus(context: SessionStatusContext, opts:
   const { cwd, exec, identity, role } = context;
   const store = context.store ?? openDefaultStore(cwd, exec);
   const json = Boolean(opts.json);
-  const warnings = context.store?.capabilities.stateOffBranch === true && opts.fetch === true && !opts.local
-    ? await pullStoreStatus({ sync: context.storeSync }) : [];
   const probes: StatusProbes = {
     config: () => runConfigStatus({ cwd }),
     active: () => runActiveStatus({ cwd, exec, store: context.store }),
     projection: () => readProjectionStatus({ store, checkout: cwd, ports: () => ({ ...createProjectionEnginePorts(cwd), exec }),
       view: () => readProjectionViewStatus({ store, checkout: cwd, exec }) }),
   };
-  const result = await runStatus({ identity, role, probes });
+  const completed = await finishStatusRead(context, opts, async () => {
+    const warnings = context.store?.capabilities.stateOffBranch === true && opts.fetch === true && !opts.local
+      ? await pullStoreStatus({ sync: context.storeSync }) : [];
+    return { result: await runStatus({ identity, role, probes }), warnings };
+  });
+  if (completed === null) return;
+  const { result, warnings } = completed.result;
 
   if (json) {
     process.stdout.write(`${JSON.stringify({ ...result, ...(warnings.length ? { warnings } : {}) })}\n`);

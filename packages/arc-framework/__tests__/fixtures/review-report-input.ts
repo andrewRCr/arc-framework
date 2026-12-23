@@ -18,6 +18,8 @@ export function withReviewReport(request: unknown): unknown {
       fails: findings.map(finding => ({ findingId: finding.findingId,
         fails: finding.sourceVerification === "not-supported" ? "none — the source does not support the finding"
           : "Correctness and failure behavior" })),
+      triggers: findings.filter(finding => finding.sourceVerification !== "not-supported")
+        .map(finding => ({ findingId: finding.findingId, class: "normal-use" })),
       successorRecommendation: "Check approved repairs before considering a successor complete pass.",
       reading: { kind: "baseline", rationale: "Use this look's findings to decide its bounded repairs." },
     } };

@@ -46,14 +46,14 @@ import {
 import { checkpointIntegration } from "../../src/scripts/integration/checkpoint.js";
 import { createIntegrationCheckpointDependencies } from
   "../../src/scripts/integration/checkpoint-composition.js";
-import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
 
 const execFileAsync = promisify(execFile);
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map(async (root) => removeGitBackedDir(root)));
+  await removeGitBackedDirs(roots.splice(0));
 });
 
 describe("disjoint delivery eligibility", () => {

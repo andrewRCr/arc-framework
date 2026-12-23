@@ -27,6 +27,8 @@ describe("anchored command sequences", () => {
       {
         // eslint-disable-next-line arc/time-limit-class -- the step must time out while its child still holds the output open
         timeout: unscaledTimeLimit(2_000),
+        timeLimitResult: true,
+        env: { FORCE_COLOR: undefined },
       });
 
     expect(result.timedOut).toBe(true);

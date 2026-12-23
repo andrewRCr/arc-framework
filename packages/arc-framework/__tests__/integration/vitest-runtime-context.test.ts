@@ -1,6 +1,6 @@
 /** Own-key setup routing refuses invalid provided evidence without a nested repair build. */
 import { randomUUID } from "node:crypto";
-import { access, readFile, rm, writeFile } from "node:fs/promises";
+import { access, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeVitestRuntimeFixture } from "../helpers/vitest-runtime-fixture.js";
@@ -9,6 +9,7 @@ import { nestedRunLimit } from "../helpers/call-limit.js";
 import { withBuildArtifactOwnership } from "../../src/lib/build-ownership.js";
 import { buildOwnedArtifacts } from "../../src/lib/build-entry.js";
 import { timeLimit } from "../helpers/time-limit.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 it.each(["undefined", "mismatched"])(
   "refuses present %s context without generating nested output", async (fault) => {
@@ -40,6 +41,6 @@ it.each(["undefined", "mismatched"])(
         const current = JSON.parse(await readFile(join(fixture.packageRoot, "dist/dev-build-stamp.json"), "utf8")) as { generation: string };
         expect(current.generation).toBe(generation);
       }
-    } finally { await rm(fixture.root, { recursive: true, force: true }); }
+    } finally { await removeGitBackedDir(fixture.root); }
   }, nestedRunLimit(timeLimit("interim30s")),
 );

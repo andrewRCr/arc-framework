@@ -10,6 +10,8 @@ import { readBatchObjects, type BatchObject, type RefTreeEntry } from "./batch-r
 import { refObjectFault } from "./object-fault.js";
 import type { CapturedRefDiagnostic } from "./capture-diagnostic.js";
 import { missingHistoryRefs } from "./missing-history.js";
+import { parseContentCheck } from "./content-check.js";
+import { freezeValueLike } from "./freeze-value.js";
 
 const strict = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
@@ -52,7 +54,7 @@ function establishConflicts(target: RecordReference, entries: readonly ConflictE
     if (!conflict.success) continue;
     const object = objects.get(entry.oid);
     if (object?.type !== "blob") return capturedConflictUnavailable(target, entry.path, object, saved);
-    const record = conflictTarget(object.bytes);
+    const record = conflictTarget(object);
     if (!record) return { status: "refused", refusal: { code: "record-malformed", class: "recoverable", reference: target,
       rule: "store.conflict-evidence", condition: `The sibling conflict at ${entry.path} cannot be decoded; its target and the record's conflict set cannot be established.`,
       remedy: { text: saved ? "Restore the original conflict objects or select a readable saved state after repair; do not infer historical conflict evidence."
@@ -68,12 +70,16 @@ function capturedConflictUnavailable(target: RecordReference, path: string, obje
   return object ? { status: "refused", refusal } : { status: "refused", refusal, fault: "missing" };
 }
 
-/** Attach raw sibling evidence even when a conflict record's format is newer than this build supports. */
-export function attachOpenConflicts(context: Pick<RefBackendContext, "registry">, records: readonly StoreRecord[],
+/** a validated listing entry still supplies the target of its sibling conflicts */
+export type CapturedListingRecord = StoreRecord | { reference: RecordReference; excluded: true };
+
+/** check raw sibling evidence even when a conflict record's format is newer than this build supports */
+export function attachOpenConflicts(context: Pick<RefBackendContext, "registry">, records: readonly CapturedListingRecord[],
   entries: readonly RefTreeEntry[], objects: ReadonlyMap<string, BatchObject | null>, saved = false): {
-    records: StoreRecord[]; diagnostics: CapturedRefDiagnostic[]; conflictRefusals: Map<string, StoreRefusal>;
+    records: StoreRecord[]; diagnostics: CapturedRefDiagnostic[]; conflictRefusals: Map<string, StoreRefusal>; hasExcluded: boolean;
   } {
   const attached: StoreRecord[] = [], diagnostics: CapturedRefDiagnostic[] = [], conflictRefusals = new Map<string, StoreRefusal>();
+  let hasExcluded = false;
   for (const record of records) {
     const home = expandStoredPath(record.reference, { registry: context.registry }), prefix = `${home.root}conflicts/`;
     const siblings = entries.flatMap(({ path, oid, invalidName }) => {
@@ -84,14 +90,23 @@ export function attachOpenConflicts(context: Pick<RefBackendContext, "registry">
     const conflicts: CapturedConflicts = malformed
       ? { status: "refused", refusal: unavailableConflictEvidence(record.reference, malformed, "structural", saved) }
       : establishConflicts(record.reference, siblings, objects, saved);
-    if (conflicts.status === "ok") attached.push({ ...record, conflicts: conflicts.result });
+    if (conflicts.status === "ok") {
+      if ("excluded" in record) hasExcluded = true;
+      else attached.push(withConflictReferences(record, conflicts.result));
+    }
     else {
       conflictRefusals.set(home.path, conflicts.refusal);
       diagnostics.push({ kind: "unreadable", key: home.path, condition: conflicts.refusal.condition, remedy: conflicts.refusal.remedy,
         ...conflicts.fault ? { fault: conflicts.fault } : {} });
     }
   }
-  return { records: attached, diagnostics, conflictRefusals };
+  return { records: attached, diagnostics, conflictRefusals, hasExcluded };
+}
+
+function withConflictReferences(record: StoreRecord, conflicts: RecordReference[]): StoreRecord {
+  const attached = { ...record, conflicts };
+  if (Object.isFrozen(record)) freezeValueLike(attached);
+  return attached;
 }
 
 function conflictReference(target: RecordReference, key: string) {
@@ -134,7 +149,11 @@ function unavailableConflictEvidence(reference: RecordReference, path: string, c
 }
 
 /** Decode the target of a typed conflict independently of its containing path. */
-export function conflictTarget(bytes: Uint8Array): RecordReference | null {
+export function conflictTarget(object: BatchObject): RecordReference | null {
+  return parseContentCheck(object, "conflict-target", object.readMemo?.conflictTargets, () => decodeConflictTarget(object.bytes));
+}
+
+function decodeConflictTarget(bytes: Uint8Array): RecordReference | null {
   let content: unknown;
   try { content = JSON.parse(new TextDecoder().decode(bytes)); } catch { return null; }
   const parsed = ConflictRecordSchema.safeParse(content);

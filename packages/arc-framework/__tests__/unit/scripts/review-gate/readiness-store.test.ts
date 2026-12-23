@@ -1,5 +1,6 @@
 /** Native readiness reads lifecycle facts from operational records, independently of a projected tree. */
 import { storeRepairCases } from "../../../fixtures/store-repair-remedies.js";
+import { fixturePath } from "../../../helpers/fixture-path.js";
 import { expect, it } from "vitest";
 import { evaluateReviewReadiness, ReviewReadinessRequestSchema, type ReviewReadinessFs } from "../../../../src/scripts/review-gate/readiness.js";
 import { createReviewHarness } from "../../../helpers/store/review-harness.js";
@@ -14,10 +15,10 @@ import { describeRecordConflicts } from "../../../../src/lib/store/conflict-diag
 import { StoreRefusalSchema } from "../../../../src/lib/store/refusal.js";
 
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
-const root = "/tree", head = "a".repeat(40);
+const root = fixturePath("/tree"), head = "a".repeat(40);
 const fs: ReviewReadinessFs = {
   stat: async path => {
-    if (path !== root) throw new Error("Projected lifecycle state must not be inspected");
+    if (fixturePath(path) !== root) throw new Error("Projected lifecycle state must not be inspected");
     return { isFile: () => false, isDirectory: () => true };
   },
   readFile: async () => { throw new Error("Projected lifecycle state must not be read"); },
@@ -181,12 +182,17 @@ it.each([
   [{ branch: "topic/other" }, "vehicle-branch-mismatch"],
   [{ branch: null }, "vehicle-branch-mismatch"],
   [{ state: "Shipped", cadence: "manual" }, "wrong-cadence"],
-  [{ cadence: "with-integration" }, "wrong-cadence"],
+  [{ state: "Active", cadence: "with-integration" }, "wrong-cadence"],
   [{ state: "Shipped", branch: "topic/other" }, "vehicle-branch-mismatch"],
 ] as const)("refuses unmet stored lifecycle facts: %s", async (options, code) => {
   const h = await fixture(options);
   expect(await evaluateReviewReadiness(h.request, { fs, store: h.store })).toMatchObject({ state: "invalid",
     payload: { facts: expect.arrayContaining([expect.objectContaining({ code })]) } });
+});
+
+it.each([undefined, "parent/group"])("accepts an Integrating work unit under the default cadence, cohort %s", async cohort => {
+  const h = await fixture({ cadence: "with-integration", ...(cohort === undefined ? {} : { cohort }) });
+  expect(await evaluateReviewReadiness(h.request, { fs, store: h.store })).toMatchObject({ state: "ready", diagnostics: [] });
 });
 
 it("accepts a completed stored work unit without branch/date fields or a change-request link", async () => {

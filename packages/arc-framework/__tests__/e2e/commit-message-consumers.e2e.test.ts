@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { COMMIT_MESSAGE_FIXTURES } from "../fixtures/commit-msg/cases.js";
 import { CLI_PATH } from "../helpers/cli-spawn.js";
+import { hookCommand } from "../helpers/fake-program.js";
 import { writeProjectedIgnores } from "../helpers/projected-ignores.js";
 import { cleanupTempDir, createTempRepo } from "./helpers.js";
 import { runCli } from "../helpers/run-cli.js";
@@ -65,11 +66,11 @@ async function git(args: readonly string[]): Promise<void> {
   await execFileAsync("git", [...args], { cwd: repository });
 }
 
-async function runProcess(command: string, args: readonly string[]): Promise<ProcessResult> {
+async function runProcess(command: string, args: readonly string[], env: NodeJS.ProcessEnv): Promise<ProcessResult> {
   return new Promise((resolveResult, rejectResult) => {
     const child = spawn(command, [...args], {
       cwd: repository,
-      env: { ...process.env, NO_COLOR: "1" },
+      env,
       stdio: ["ignore", "pipe", "pipe"],
     });
     const stdout: Buffer[] = [];
@@ -157,7 +158,8 @@ describe("commit-message consumer parity", () => {
       cwd: repository,
       env: { NO_COLOR: "1" },
     });
-    const installedHook = await runProcess(hook, [messagePath]);
+    const launch = await hookCommand(hook, [messagePath], { ...process.env, NO_COLOR: "1" });
+    const installedHook = await runProcess(launch.file, launch.args, launch.env);
     expect(installedHook).toEqual(human);
 
     const wrapper = await runCli(["release", "commit", "-F", messagePath], {

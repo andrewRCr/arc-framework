@@ -27,7 +27,10 @@
     "interim210s": 210000,
     "interim240s": 240000,
     "interim300s": 300000,
-    "interim900s": 900000
+    "interim360s": 360000,
+    "interim900s": 900000,
+    "interim2760s": 2760000,
+    "interim3000s": 3000000
   },
   "factors": {
     "linux": 1,

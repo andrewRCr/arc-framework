@@ -1,3 +1,5 @@
+import { resolve } from "node:path";
+import { resolvedWorktreePaths } from "../helpers/resolved-worktree-paths.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { createDefaultRefStorePorts } from "../../src/lib/store/default-ports.js";
@@ -93,9 +95,10 @@ describe("reconcileWorkUnitWorktree move with real Git", () => {
       locusHopped: false,
     });
 
-    const { stdout } = await execFileAsync("git", ["worktree", "list", "--porcelain"], { cwd: repo });
-    expect(stdout).toContain(`worktree ${newPath}`);
-    expect(stdout).not.toContain(`worktree ${oldPath}\n`);
+    const { stdout } = await execFileAsync("git", ["worktree", "list", "--porcelain", "-z"], { cwd: repo });
+    const registrations = resolvedWorktreePaths(stdout);
+    expect(registrations).toContain(resolve(newPath));
+    expect(registrations).not.toContain(resolve(oldPath));
     expect(await workItemArtifactPath(newPath, "new-name", "meta", { kind: "active" }, null)).toBe(".arc/active/current/meta-new-name.md");
     expect(await workItemArtifactPath(oldPath, "new-name", "meta", { kind: "active" }, null)).toBe(".arc/active/meta-new-name.md");
   });
@@ -139,8 +142,9 @@ describe("reconcileWorkUnitWorktree move with real Git", () => {
       currentLocus: repo,
     });
 
-    const { stdout } = await execFileAsync("git", ["worktree", "list", "--porcelain"], { cwd: repo });
-    expect(stdout).toContain(`worktree ${newPath}`);
-    expect(stdout).not.toContain(`worktree ${oldPath}\n`);
+    const { stdout } = await execFileAsync("git", ["worktree", "list", "--porcelain", "-z"], { cwd: repo });
+    const registrations = resolvedWorktreePaths(stdout);
+    expect(registrations).toContain(resolve(newPath));
+    expect(registrations).not.toContain(resolve(oldPath));
   });
 });

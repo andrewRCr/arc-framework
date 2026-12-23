@@ -7,6 +7,7 @@ import { expect, it } from "vitest";
 import { git, runArc } from "./helpers.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { seedStore } from "../helpers/store/seed-store.js";
+import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { holdPersonalLockInProcess } from "../helpers/store/personal-lock-holder.js";
 import { expectExit, fixtureStore, markerPath, personalRecords, SESSION_COMMAND_TIMEOUT_MS,
   sessionIdentity, sessionRepo, stored } from "../helpers/store-session-personal-fixture.js";
@@ -14,6 +15,7 @@ import { timeLimit } from "../helpers/time-limit.js";
 import { RecordReferenceSchema } from "../../src/lib/store/identity.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { writeMetaSessionContext } from "../../src/lib/store/kinds/meta/writers.js";
+import { SessionInitAgendaSchema } from "../../src/commands/agenda/schema.js";
 
 const args = ["--skip-projection", "user", "reconcile-references", "--apply", "--json"];
 const inboxBytes = "# Inbox\n\n## Work Unit\n\n### **One**\n\n- _WU_Target:_ `former`\n- _Id:_ `12345678`\n\n"
@@ -44,6 +46,83 @@ async function scratchFolders(root: string) {
   await writeFile(join(from, "idea"), idea);
   return { scratch, from, to, idea };
 }
+
+const agendaArgs = ["--skip-projection", "agenda", "session-init", "--json"];
+const statusArgs = ["--skip-projection", "status", "--session-init", "--json"];
+const applyStep = { type: "exec", id: "user-references:apply", actions: [
+  expect.objectContaining({ argv: ["arc", "user", "reconcile-references", "--apply", "--json"] }),
+] };
+
+async function seedStaleInbox(root: string) {
+  const { inbox } = personalRecords(sessionIdentity);
+  const record = stored(await fixtureStore(root).read({ reference: inbox }));
+  await seedStore(root, sessionIdentity, [{ reference: inbox, expected: record.version, content: inboxBytes }]);
+}
+
+it("offers personal reconciliation in the primary agenda without a held unit", async () => {
+  const { root } = await namedWork();
+  await seedStaleInbox(root);
+  const status = await runArc(statusArgs, root);
+  expectExit(statusArgs, status);
+  expect(JSON.parse(status.stdout)).toMatchObject({ active: { ok: true, value: { resolution: "none" } } });
+
+  const output = await runArc(agendaArgs, root);
+  expectExit(agendaArgs, output);
+  const agenda = SessionInitAgendaSchema.parse(JSON.parse(output.stdout));
+  expect(agenda.steps).toContainEqual(expect.objectContaining(applyStep));
+}, SESSION_COMMAND_TIMEOUT_MS);
+
+it("keeps the linked agenda quiet on its own unit's read-only reference findings", async () => {
+  const { root } = await namedWork();
+  await seedStaleInbox(root);
+  const linked = join(root, ".arc-checkouts", "dependent");
+  const branch = "feat/dependent";
+  await git(root, ["worktree", "add", "-b", branch, linked]);
+  await seedWorkUnit(linked, "dependent", { identity: sessionIdentity, branch, bind: linked,
+    content: writeMetaSessionContext(makeMetaFixture("dependent", { owner: sessionIdentity, branch }),
+      "Continue the work described in former.") });
+
+  const status = await runArc(statusArgs, linked);
+  expectExit(statusArgs, status);
+  expect(JSON.parse(status.stdout)).toMatchObject({ currentWuReconcile: { ok: true, value: {
+    slug: "dependent", advisories: expect.arrayContaining([expect.objectContaining({
+      subject: "former", referenceKind: "narrative", suggestedDisposition: "review-rename",
+    })]),
+  } } });
+
+  const output = await runArc(agendaArgs, linked);
+  expectExit(agendaArgs, output);
+  const agenda = SessionInitAgendaSchema.parse(JSON.parse(output.stdout));
+  expect(agenda.steps).not.toContainEqual(expect.objectContaining({ id: "user-references:apply" }));
+  expect(agenda.steps).not.toContainEqual(expect.objectContaining({ surface: "current-wu-reconcile" }));
+}, SESSION_COMMAND_TIMEOUT_MS);
+
+it("reports only personal surfaces in the primary while it holds a unit", async () => {
+  const { root, store } = await namedWork();
+  await seedStaleInbox(root);
+  const { memory } = personalRecords(sessionIdentity);
+  const existing = stored(await store.read({ reference: memory }));
+  await seedStore(root, sessionIdentity, [{ reference: memory, expected: existing.version, content: memoryBytes }]);
+  const { from, to } = await scratchFolders(root);
+  await seedWorkUnit(root, "dependent", { identity: sessionIdentity, bind: root,
+    content: writeMetaSessionContext(makeMetaFixture("dependent", { owner: sessionIdentity }),
+      "Continue the work described in former.") });
+
+  const output = await runArc(statusArgs, root);
+  expectExit(statusArgs, output);
+  expect(JSON.parse(output.stdout)).toMatchObject({
+    active: { ok: true, value: { resolution: "single" } },
+    userReferenceReconcile: { ok: true, value: { status: "pending", plan: {
+      edits: [expect.objectContaining({ path: expect.stringContaining("INBOX.USER.md") })],
+      advisories: expect.arrayContaining([expect.objectContaining({ path: expect.stringContaining("WORKING-MEMORY.md") })]),
+      scratch: { moves: [{ from, to }] },
+    } } },
+  });
+  const { userReferenceReconcile } = JSON.parse(output.stdout);
+  expect(userReferenceReconcile.value.plan.advisories).not.toContainEqual(expect.objectContaining({
+    path: expect.stringContaining("meta-dependent.md"),
+  }));
+}, SESSION_COMMAND_TIMEOUT_MS);
 
 it("preserves an occupied scratch destination and moves the alias after the owner sets it aside", async () => {
   const { root, store, current } = await namedWork();
@@ -101,10 +180,13 @@ it("refuses changed supporting prose before writing and reconciles only managed 
   const cli = runArc(args, root);
   let editedVersion;
   try {
-    // The contender first attempts the notes lock after reading its complete support.
+    // the contender first attempts the notes lock after reading its complete support. each attempt creates one file of
+    // its own name. macOS can still report the holder's one file to a watcher started after it, so wait for a second.
+    const attempts = new Set<string>();
     await new Promise<void>((resolve, reject) => {
       const watcher = watch(dirname(lock), (_event, filename) => {
         if (!filename?.startsWith("..notes.lock.") || !filename.endsWith(".tmp")) return;
+        if (attempts.add(filename).size < 2) return;
         clearTimeout(timer);
         watcher.close();
         resolve();

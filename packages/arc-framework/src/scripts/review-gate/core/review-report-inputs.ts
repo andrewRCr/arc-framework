@@ -7,13 +7,28 @@ export const ReviewFixTagSchema = z.strictObject({
 export const ReviewFixTagsSchema = z.array(ReviewFixTagSchema);
 export type ReviewFixTags = z.infer<typeof ReviewFixTagsSchema>;
 
+const TRIGGERS_HELP = "`report.triggers` takes one `{ findingId, class }` for each verified finding and none for an unsupported "
+  + "one; `class` is `seen`, `normal-use`, `unusual` or `contrived`.";
+
+/** how a verified finding's case comes about, most likely first */
+export const ReviewTriggerClassSchema = z.enum(["seen", "normal-use", "unusual", "contrived"]);
+const ReviewTriggersSchema = z.array(z.strictObject({
+  findingId: z.string().trim().min(1), class: ReviewTriggerClassSchema,
+}), { error: `${TRIGGERS_HELP} Add it, then retry the same request.` });
+export type ReviewTriggers = z.infer<typeof ReviewTriggersSchema>;
+
+/** the rubric item a finding fails, in the rubric's own terms, or `none` with its reason */
+export const RubricAnchorSchema = z.string().trim().min(1)
+  .refine(value => !/^none[\s\p{P}\p{S}]*$/iu.test(value), "`none` requires its reason, as in `none: <why no rubric item covers it>`");
+/** where a review stands across its looks */
+export const TrendReadingSchema = z.enum(["baseline", "converging", "discovering", "sustained non-convergence"]);
+
 export const ReviewReportInputSchema = z.strictObject({
   tags: ReviewFixTagsSchema,
-  fails: z.array(z.strictObject({ findingId: z.string().trim().min(1), fails: z.string().trim().min(1)
-    .refine(value => value.toLowerCase() !== "none", "none requires its reason") })),
+  fails: z.array(z.strictObject({ findingId: z.string().trim().min(1), fails: RubricAnchorSchema })),
+  triggers: ReviewTriggersSchema,
   successorRecommendation: z.string().trim().min(1),
-  reading: z.strictObject({ kind: z.enum(["baseline", "converging", "discovering", "sustained non-convergence"]),
-    rationale: z.string().trim().min(1) }),
+  reading: z.strictObject({ kind: TrendReadingSchema, rationale: z.string().trim().min(1) }),
 });
 export type ReviewReportInput = z.infer<typeof ReviewReportInputSchema>;
 
@@ -26,7 +41,9 @@ export class ReviewReportInputError extends Error {
   }
 }
 
-function requireExactIdentities(field: string, expected: readonly string[], entries: readonly { findingId: string }[]): void {
+function requireExactIdentities(
+  field: string, expected: readonly string[], entries: readonly { findingId: string }[], help?: string,
+): void {
   const counts = new Map<string, number>();
   for (const entry of entries) counts.set(entry.findingId, (counts.get(entry.findingId) ?? 0) + 1);
   const wanted = new Set(expected);
@@ -38,7 +55,7 @@ function requireExactIdentities(field: string, expected: readonly string[], entr
     extra.length === 0 ? "" : `extra: ${extra.join(", ")}`,
     duplicate.length === 0 ? "" : `duplicate: ${duplicate.join(", ")}`].filter(Boolean).join("; ");
   throw new ReviewReportInputError(`Correct ${field} (${detail}). Supply exactly one entry for each required finding `
-    + "identity, remove extra and duplicate entries, then retry the same response request.");
+    + `identity, remove extra and duplicate entries, then retry the same response request.${help === undefined ? "" : ` ${help}`}`);
 }
 
 /** Check fix tags against exactly the canonical set's FIX findings. */
@@ -49,11 +66,13 @@ export function validateReviewFixTags(
   requireExactIdentities("tags", findings.filter(finding => finding.disposition === "fix").map(finding => finding.findingId), tags);
 }
 
-/** Check each report's tags and rubric anchors without adding them to the canonical disposition set. */
+/** check each report's tags, rubric anchors and trigger classes without adding them to the canonical disposition set */
 export function validateReviewReportInput(
-  findings: readonly { findingId: string; disposition: "fix" | "defer" | "reject" }[],
+  findings: readonly { findingId: string; disposition: "fix" | "defer" | "reject"; sourceVerification: "verified" | "not-supported" }[],
   report: ReviewReportInput,
 ): void {
   validateReviewFixTags(findings, report.tags);
   requireExactIdentities("report.fails", findings.map(finding => finding.findingId), report.fails);
+  requireExactIdentities("report.triggers", findings.filter(finding => finding.sourceVerification === "verified")
+    .map(finding => finding.findingId), report.triggers, TRIGGERS_HELP);
 }

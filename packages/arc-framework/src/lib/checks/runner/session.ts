@@ -1,22 +1,22 @@
-/** Ordered process-backed JSON-RPC transport for one check runner conversation. */
+/** ordered process-backed JSON-RPC transport for one check runner conversation */
 import { RunnerRequestSchema, type RecoveryParams, type TerminalOutcome, type RunnerMessage, type RunnerNotification, type RunnerRequest } from "./contract.js";
 import { callerRequestError, decodeRunnerReply, type KnownRunnerRuntime, type RunnerResultByMethod } from "./correlation.js";
 import { startCheckRunnerProcess, type CheckRunnerProcess, type CheckRunnerProcessExit, type CheckRunnerProcessInput } from "./session-process.js";
 import { RunnerMessageFramer } from "./session-framing.js";
 import { RunnerConversationState } from "./session-state.js";
 
-/** One caller operation before the transport assigns its request identity. */
+/** one caller operation before the transport assigns its request identity */
 export type CheckRunnerOperation = { [Method in RunnerRequest["method"]]:
   Pick<Extract<RunnerRequest, { method: Method }>, "method" | "params"> }[RunnerRequest["method"]];
 
-/** Transport launch and required notification delivery boundaries. */
+/** transport launch and required notification delivery boundaries */
 export interface CheckRunnerSessionOptions extends CheckRunnerProcessInput {
   readonly launch?: (input: CheckRunnerProcessInput) => CheckRunnerProcess;
   readonly onNotification: (notification: RunnerNotification) => void | Promise<void>;
   readonly onDiagnostic?: (bytes: Uint8Array) => void | Promise<void>;
 }
 
-/** Correlated operations and observed transport completion, without a check verdict. */
+/** correlated operations and observed transport completion, without a check verdict */
 export interface CheckRunnerSession {
   request<Operation extends CheckRunnerOperation>(operation: Operation): Promise<RunnerResultByMethod[Operation["method"]]>;
   readonly failure: Error | undefined;
@@ -29,12 +29,12 @@ export interface CheckRunnerSession {
   terminate(): void;
 }
 
-/** Normal settlement and process closure, or the uncertainty that prevents disposal. */
+/** normal settlement and process closure, or the uncertainty that prevents disposal */
 export type CheckRunnerClosure =
   | { readonly status: "closed"; readonly exit: CheckRunnerProcessExit; readonly cleanupWarning?: string }
   | { readonly status: "unavailable" | "uncertain"; readonly exit: CheckRunnerProcessExit; readonly reason: string };
 
-/** Open one literal adapter process and correlate its ordered messages. */
+/** open one literal adapter process and correlate its ordered messages */
 export function createCheckRunnerSession(options: CheckRunnerSessionOptions): CheckRunnerSession {
   const process = (options.launch ?? startCheckRunnerProcess)(options);
   return new RunnerSessionTransport(process, options);
@@ -76,7 +76,7 @@ class RunnerSessionTransport implements CheckRunnerSession {
       });
     });
     process.stderr.on("data", (chunk: Uint8Array) => { this.deliverDiagnostic(chunk); });
-    process.stderr.on("error", () => { /* Adapter diagnostics are best effort. */ });
+    process.stderr.on("error", () => { /* adapter diagnostics are best effort */ });
     this.closed = process.completed.then(async exit => {
       await this.processing;
       this.processClosed = true;
@@ -100,7 +100,7 @@ class RunnerSessionTransport implements CheckRunnerSession {
     const request = parsed.data;
     this.conversation.begin(request);
     return new Promise<RunnerResultByMethod[Operation["method"]]>((resolve, reject) => {
-      // Retain correlation for in-flight replies even when a failed write rejects its caller.
+      // retain correlation for in-flight replies even when a failed write rejects its caller
       this.pending.set(request.id, { request, resolve: result => { resolve(result as RunnerResultByMethod[Operation["method"]]); }, reject });
       try {
         this.process.stdin.write(`${JSON.stringify(request)}\n`, error => {
@@ -157,7 +157,7 @@ class RunnerSessionTransport implements CheckRunnerSession {
   private failInputDelivery(): Error {
     const error = this.inputFailure ?? sessionError("could not deliver a request");
     if (this.conversation.closureKind !== undefined || this.inputFailure !== undefined) return error;
-    // Stop further writes immediately, but let received frames establish settlement first.
+    // stop further writes immediately, but let received frames establish settlement first
     this.inputFailure = error;
     this.enqueue(() => {
       if (this.conversation.closureKind !== undefined) return;
@@ -184,7 +184,7 @@ class RunnerSessionTransport implements CheckRunnerSession {
 
   private deliverDiagnostic(bytes: Uint8Array): void {
     try { void Promise.resolve(this.options.onDiagnostic?.(bytes)).catch(() => undefined); }
-    catch { /* Parent diagnostic display is best effort. */ }
+    catch { /* parent diagnostic display is best effort */ }
   }
 
   private fail(error: Error): void {

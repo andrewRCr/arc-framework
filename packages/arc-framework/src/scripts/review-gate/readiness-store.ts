@@ -150,9 +150,11 @@ function refusedFact(store: Store, refusal: StoreRefusal, path: string): ReviewR
 }
 
 function storedPositionFacts(record: StoreRecord, state: string | null, manual: boolean, path: string): ReviewReadinessFact[] {
-  if (state === (manual ? "Integrating" : "Shipped") && record.placement?.kind === (manual ? "active" : "completed")) return [];
+  if (state === "Integrating" && record.placement?.kind === "active") return [];
+  // the default cadence still merges a unit that was archived first
+  if (!manual && state === "Shipped" && record.placement?.kind === "completed") return [];
   return [fact("wrong-cadence", path, manual ? "Manual cadence requires an active Integrating design unit."
-    : "With-integration cadence requires a completed Shipped design unit.")];
+    : "With-integration cadence requires an active Integrating design unit, or a completed Shipped one.")];
 }
 
 async function storedLinkFacts(request: WorkUnitRequest, record: StoreRecord, projectId: () => Promise<string>): Promise<ReviewReadinessFact[]> {

@@ -2,20 +2,20 @@
 
 import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { makeGitProcessError, scriptGitExec } from "../../helpers/git-exec-fake.js";
 import {
   deleteAbandonedBranchAtExactBase,
   proveOrdinaryErrandAbandonmentPreservation,
   reapZeroDeltaBranch,
-  settleAbandonBranchLease,
 } from "../../../src/lib/errand/abandon-runtime.js";
 import { TransientIdentityRecordV3Schema } from "../../../src/lib/errand/identity-record.js";
 import type { OrdinaryErrandRecord } from "../../../src/lib/errand/identity-transitions.js";
 import type { GitExec, GitExecInput } from "../../../src/lib/git/exec.js";
+import { makeGitExec, makeGitExecInput } from "../../helpers/integration.js";
 
 const HEAD = "a".repeat(40);
 
@@ -169,12 +169,60 @@ it("keeps the branch when an unoccupied base moves before the exact ref transact
   }
 });
 
-it("retains a successful deletion when checkout lock release fails", async () => {
-  const result = await settleAbandonBranchLease(
-    async () => ({ kind: "removed" }),
-    async () => { throw new Error("could not release HEAD lock"); },
-  );
-  expect(result).toEqual({ kind: "removed", releaseError: "could not release HEAD lock" });
+it("keeps the branch when a checked-out base is rewound before the exact ref transaction", async () => {
+  const root = await mkdtemp(join(tmpdir(), "arc-abandon-base-"));
+  const primary = join(root, "primary");
+  const git = (args: string[]): string =>
+    execFileSync("git", args, { cwd: primary, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }).trim();
+  try {
+    execFileSync("git", ["init", "-q", "--initial-branch=main", primary], { stdio: "pipe" });
+    git(["config", "user.name", "Test"]);
+    git(["config", "user.email", "test@example.com"]);
+    git(["commit", "-q", "--allow-empty", "-m", "base"]);
+    git(["commit", "-q", "--allow-empty", "-m", "errand work merged into base"]);
+    const head = git(["rev-parse", "HEAD"]);
+    git(["branch", "chore/discard", head]);
+    const transaction = makeGitExecInput(primary);
+    // the checked-out base is rewound past the branch head just before the delete
+    const rewindFirst: GitExecInput = async (args, input, options) => {
+      git(["reset", "-q", "--hard", "HEAD~1"]);
+      return transaction(args, input, options);
+    };
+
+    await expect(reapZeroDeltaBranch(makeGitExec(primary), rewindFirst, "main", paused(head), head, primary))
+      .resolves.toMatchObject({ kind: "preserved" });
+
+    expect(git(["rev-parse", "--abbrev-ref", "HEAD"])).toBe("main");
+    expect(git(["rev-parse", "chore/discard"])).toBe(head);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it("removes a zero-delta branch while a Git operation holds another checkout's HEAD, leaving that lock alone", async () => {
+  const root = await mkdtemp(join(tmpdir(), "arc-abandon-locks-"));
+  const primary = join(root, "primary"), other = join(root, "other");
+  const git = (cwd: string, args: string[]): string =>
+    execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }).trim();
+  try {
+    git(root, ["init", "-q", "--initial-branch=main", primary]);
+    git(primary, ["config", "user.name", "Test"]);
+    git(primary, ["config", "user.email", "test@example.com"]);
+    git(primary, ["commit", "-q", "--allow-empty", "-m", "base"]);
+    const head = git(primary, ["rev-parse", "HEAD"]);
+    git(primary, ["branch", "chore/discard"]);
+    git(primary, ["worktree", "add", "-q", "-b", "other", other]);
+    const otherHeadLock = `${resolve(other, git(other, ["rev-parse", "--git-path", "HEAD"]))}.lock`;
+    await writeFile(otherHeadLock, "ref: refs/heads/other\n");
+
+    await expect(reapZeroDeltaBranch(makeGitExec(primary), makeGitExecInput(primary), "main", paused(head), head, primary))
+      .resolves.toEqual({ kind: "removed" });
+
+    expect(git(primary, ["branch", "--list", "chore/discard"])).toBe("");
+    await expect(readFile(otherHeadLock, "utf8")).resolves.toBe("ref: refs/heads/other\n");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 describe("reapZeroDeltaBranch verification failures", () => {

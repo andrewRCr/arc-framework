@@ -1,7 +1,7 @@
 /** Process-level E2E coverage for `arc config validate`. */
 
 import { spawnSync } from "node:child_process";
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { CONFIG_COMPATIBILITY_CASES } from "../fixtures/config/cases.js";
 import { timeLimit } from "../helpers/time-limit.js";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 
 const testDir = fileURLToPath(new URL(".", import.meta.url));
 const packageRoot = join(testDir, "..", "..");
@@ -50,21 +51,17 @@ function runConfigValidate(cwd: string, args: string[] = []) {
   });
 }
 
-function builtCliEnvironment(root: string): NodeJS.ProcessEnv {
+async function builtCliEnvironment(root: string): Promise<NodeJS.ProcessEnv> {
   const binDir = join(root, "bin");
   mkdirSync(binDir, { recursive: true });
-  writeFileSync(
-    join(binDir, "arc"),
-    [
-      "#!/usr/bin/env bash",
-      'exec "$ARC_TEST_NODE" "$ARC_TEST_CLI" "$@"',
-      "",
-    ].join("\n"),
-  );
-  chmodSync(join(binDir, "arc"), 0o755);
+  const PATH = await writeFakeProgram(binDir, "arc", {
+    runtime: "shell",
+    basePath: process.env.PATH ?? "",
+    body: 'exec "$ARC_TEST_NODE" "$ARC_TEST_CLI" "$@"\n',
+  });
   return {
     ...process.env,
-    PATH: `${binDir}:${process.env.PATH ?? ""}`,
+    PATH,
     ARC_TEST_NODE: process.execPath,
     ARC_TEST_CLI: cliPath,
   };
@@ -186,7 +183,7 @@ describe("arc config validate", () => {
 
 describe("configuration compatibility corpus — process boundaries", () => {
   for (const fixture of CONFIG_COMPATIBILITY_CASES) {
-    it(`${fixture.id}: direct command and launcher agree`, () => {
+    it(`${fixture.id}: direct command and launcher agree`, async () => {
       const root = fixtureRoot();
       if (fixture.config !== null) writeFileSync(join(root, "selected.yml"), fixture.config);
 
@@ -195,7 +192,7 @@ describe("configuration compatibility corpus — process boundaries", () => {
         cwd: root,
         encoding: "utf8",
         env: {
-          ...builtCliEnvironment(root),
+          ...await builtCliEnvironment(root),
           ARC_CONFIG_FILE: "selected.yml",
         },
       });
@@ -211,7 +208,7 @@ describe("configuration compatibility corpus — process boundaries", () => {
     }, timeLimit("interim15s"));
   }
 
-  it("validates a corpus config selected through a custom ARC_DIR", () => {
+  it("validates a corpus config selected through a custom ARC_DIR", async () => {
     const fixture = CONFIG_COMPATIBILITY_CASES.find(({ id }) =>
       id === "valid-values-survive-each-policy-boundary");
     expect(fixture?.config).toBeTypeOf("string");
@@ -225,7 +222,7 @@ describe("configuration compatibility corpus — process boundaries", () => {
       cwd: root,
       encoding: "utf8",
       env: {
-        ...builtCliEnvironment(root),
+        ...await builtCliEnvironment(root),
         ARC_DIR: customArcRoot,
       },
     });

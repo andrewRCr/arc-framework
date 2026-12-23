@@ -1,12 +1,15 @@
 /** Unit coverage for the installed configuration-validation launcher. */
 
+import { toForwardSlash } from "../../../src/lib/fs.js";
 import { execFile } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { timeLimit } from "../../helpers/time-limit.js";
+
+import { writeFakeProgram } from "../../helpers/fake-program.js";
 
 const testDir = fileURLToPath(new URL(".", import.meta.url));
 const repoRoot = join(testDir, "..", "..", "..", "..", "..");
@@ -25,24 +28,22 @@ interface ScriptResult {
   argv: string[];
 }
 
-async function createArcShim(root: string): Promise<{ binDir: string; argvPath: string }> {
+async function createArcShim(root: string): Promise<{ PATH: string; argvPath: string }> {
   const binDir = join(root, "bin");
   const argvPath = join(root, "argv");
-  const shimPath = join(binDir, "arc");
   await mkdir(binDir, { recursive: true });
-  await writeFile(
-    shimPath,
-    [
-      "#!/usr/bin/env bash",
+  const PATH = await writeFakeProgram(binDir, "arc", {
+    runtime: "shell",
+    basePath: process.env.PATH ?? "",
+    body: [
       "printf '%s\\n' \"$@\" > \"$ARC_SHIM_ARGV_FILE\"",
       "printf '%s' \"${ARC_SHIM_STDOUT:-}\"",
       "printf '%s' \"${ARC_SHIM_STDERR:-}\" >&2",
       "exit \"${ARC_SHIM_STATUS:-0}\"",
       "",
     ].join("\n"),
-  );
-  await chmod(shimPath, 0o755);
-  return { binDir, argvPath };
+  });
+  return { PATH, argvPath };
 }
 
 async function runLauncher(options: {
@@ -53,7 +54,7 @@ async function runLauncher(options: {
 } = {}): Promise<ScriptResult> {
   const root = await mkdtemp(join(tmpdir(), "arc-validate-config-launcher-"));
   roots.push(root);
-  const { binDir, argvPath } = await createArcShim(root);
+  const { PATH, argvPath } = await createArcShim(root);
 
   return new Promise((resolveResult) => {
     execFile(
@@ -63,7 +64,7 @@ async function runLauncher(options: {
         cwd: root,
         env: {
           ...process.env,
-          PATH: `${binDir}:${process.env.PATH ?? ""}`,
+          PATH,
           ARC_SHIM_ARGV_FILE: argvPath,
           ARC_SHIM_STDOUT: options.stdout ?? "",
           ARC_SHIM_STDERR: options.stderr ?? "",
@@ -116,7 +117,7 @@ describe("validate-config.sh", () => {
   it("receives the config selected by verify-integrity for a custom ARC_DIR", async () => {
     const root = await mkdtemp(join(tmpdir(), "arc-validate-config-integrity-"));
     roots.push(root);
-    const { binDir, argvPath } = await createArcShim(root);
+    const { PATH, argvPath } = await createArcShim(root);
 
     const result = await new Promise<{ stdout: string; stderr: string }>((resolveResult) => {
       execFile(
@@ -126,7 +127,7 @@ describe("validate-config.sh", () => {
           cwd: repoRoot,
           env: {
             ...process.env,
-            PATH: `${binDir}:${process.env.PATH ?? ""}`,
+            PATH,
             ARC_DIR: packagedArcRoot,
             ARC_SHIM_ARGV_FILE: argvPath,
             ARC_SHIM_STDOUT: "PASS  selected custom ARC root\n",
@@ -136,12 +137,9 @@ describe("validate-config.sh", () => {
       );
     });
 
-    expect((await readFile(argvPath, "utf8")).trimEnd().split("\n")).toEqual([
-      "config",
-      "validate",
-      "--file",
-      join(packagedArcRoot, "system", "arc-config.yml"),
-    ]);
+    const argv = (await readFile(argvPath, "utf8")).trimEnd().split(/\r?\n/u);
+    expect(argv.slice(0, -1)).toEqual(["config", "validate", "--file"]);
+    expect(toForwardSlash(argv.at(-1) ?? "")).toBe(toForwardSlash(join(packagedArcRoot, "system", "arc-config.yml")));
     expect(result.stdout).toContain("PASS  selected custom ARC root");
     expect(result.stdout).toContain("PASS  Config validation clean");
     expect(result.stderr).toBe("");

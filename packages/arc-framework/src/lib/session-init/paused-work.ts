@@ -1,4 +1,4 @@
-/** Per-identity pause listing and shared review marks. */
+/** per-identity pause listing and shared review marks */
 import { ownerHolderRequest, type LocusPorts, type HoldingCheckoutResult } from "../work-unit/locus-ports.js";
 import { describeRecordConflicts } from "../store/conflict-diagnostics.js";
 import { z } from "zod";
@@ -9,16 +9,16 @@ import { readLifecycleView } from "../store/lifecycle-view.js";
 import { clashRepair } from "../store/clash-repair.js";
 import type { Store } from "../store/contract.js";
 import { MetaPauseSchema, ParsedMetaRecordSchema, type MetaPause } from "../active/meta-schema.js";
-import { parseLineageRecord } from "../store/kinds/lineage/parser.js";
+import { LineageRecordSchema, parseLineageRecord } from "../store/kinds/lineage/index.js";
 import type { StoreResult } from "../store/refusal.js";
 import { SessionActionsSchema, type SessionAction } from "./actions.js";
-import { readTerminalReferenceAliases } from "../work-unit/terminal-reference-aliases.js";
+import { buildTerminalAliasMap } from "../store/terminal-alias-map.js";
 import type { StoreRecord } from "../store/read.js";
 import { storeInFlightLocationUnavailable, type StoreInFlightEntry } from "../git/in-flight-store.js";
 import { selectWorkBranchLink } from "../store/lifecycle-branch.js";
 import { createProjectIdentityReader } from "../store/project-identity.js";
 
-/** Complete paused-work payload, including each item's waiting context and repair actions. */
+/** complete paused-work payload, including each item's waiting context and repair actions */
 export const PausedWorkResultSchema = z.strictObject({
   items: z.array(z.strictObject({
     slug: SlugSchema,
@@ -35,7 +35,7 @@ export const PausedWorkResultSchema = z.strictObject({
 });
 export type PausedWorkResult = z.infer<typeof PausedWorkResultSchema>;
 
-/** Report no paused work while the checkout-backed lifecycle is active. */
+/** report no paused work while the checkout-backed lifecycle is active */
 export interface RunPausedWorkOptions {
   cwd: string; store: Store; identity: string; reviewAfterDays: number; now?: Date;
   findHoldingCheckout: LocusPorts["findHoldingCheckout"];
@@ -46,7 +46,7 @@ export interface RunPausedWorkOptions {
 }
 export function runPausedWork(): PausedWorkResult;
 export function runPausedWork(options: RunPausedWorkOptions): Promise<PausedWorkResult>;
-/** Keep the dormant projection synchronous and acquire records only for a bound store invocation. */
+/** keep the dormant projection synchronous and acquire records only for a bound store invocation */
 export function runPausedWork(options?: RunPausedWorkOptions): PausedWorkResult | Promise<PausedWorkResult> {
   return options === undefined ? { items: [] } : readPausedWork(options);
 }
@@ -103,13 +103,13 @@ async function unknownCurrentBranch(options: RunPausedWorkOptions, record: Pick<
   return selection.kind === "linked";
 }
 
-/** Marks shared by the person's session slot and the status surface for any owner. */
+/** marks shared by the person's session slot and the status surface for any owner */
 export interface PausedWorkMarks {
   marks: ("resumable" | "review-due")[];
   reviewPrompt?: string;
   actions: { text: string; argv?: string[] }[];
 }
-/** Mark one pause from its original date and logical prerequisite without reading a checkout. */
+/** mark one pause from its original date and logical prerequisite without reading a checkout */
 export async function markPausedWorkItem(item: { slug: string; pause: MetaPause },
   options: { store: Store; reviewAfterDays: number; now?: Date }): Promise<PausedWorkMarks> {
   const waiting = item.pause.waitsOn;
@@ -152,10 +152,10 @@ async function terminalPrerequisiteRecord(store: Store, slug: string): Promise<S
   if (direct.status === "ok") return unwrap(await store.read({ reference: direct.result.reference }));
   if (direct.refusal.code !== "not-found") throw new Error(`${direct.refusal.condition} ${direct.refusal.remedy.text}`);
   const records = await terminalAliasRecords(store, slug);
-  const targets = unwrap(await readTerminalReferenceAliases(store, records)).get(slug) ?? [];
+  const targets = buildTerminalAliasMap(records).get(slug) ?? [];
   const target = targets[0];
-  if (targets.length > 1) throw new Error(`Ambiguous terminal history for pause prerequisite '${slug}': ${targets.join(", ")}. Name the intended prerequisite, then retry.`);
-  if (target === undefined) throw new Error(`Pause prerequisite '${slug}' has no authenticated terminal former-name history. Repair its prerequisite or restore history, then retry.`);
+  if (targets.length > 1) throw new Error(`Ambiguous terminal lineage for pause prerequisite '${slug}': ${targets.join(", ")}. Name the intended prerequisite, then retry.`);
+  if (target === undefined) throw new Error(`Pause prerequisite '${slug}' has no authenticated terminal former name. Repair its prerequisite or restore its registry aliases, then retry.`);
   const lineage = unwrap(await store.lookup({ kind: "lineage", origin: target }));
   return unwrap(await store.read({ reference: lineage.reference }));
 }
@@ -165,9 +165,9 @@ async function terminalAliasRecords(store: Store, slug: string): Promise<readonl
   if (listing.status === "unreadable") throw new Error(`${listing.condition} ${listing.remedy.text}`);
   if (listing.missed || listing.diagnostics.length > 0) throw new Error(`Pause prerequisite '${slug}' has incomplete terminal lineage. ${listing.diagnostics.map(item => `${item.condition} ${item.remedy.text}`).join(" ")} Repair the lineage inventory and retry pause review.`);
   return listing.records.filter(record => {
-    const terminal = parseLineageRecord(record.content);
-    if (terminal === null || record.conflicts.length > 0) throw new Error(`Pause prerequisite '${slug}' has unresolved terminal lineage for '${record.reference.owner.name}'. Resolve any conflicts or repair the lineage, then retry pause review.${describeRecordConflicts(record.conflicts)}`);
-    return terminal.kind !== "rename";
+    const terminal = LineageRecordSchema.safeParse(record.fields);
+    if (!terminal.success || record.conflicts.length > 0) throw new Error(`Pause prerequisite '${slug}' has unresolved terminal lineage for '${record.reference.owner.name}'. Resolve any conflicts or repair the lineage, then retry pause review.${describeRecordConflicts(record.conflicts)}`);
+    return terminal.data.kind !== "rename";
   });
 }
 function unwrap<T>(result: StoreResult<T>): T {

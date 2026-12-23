@@ -1,4 +1,4 @@
-/** Resolve semantic list selectors to exact store records without projected paths. */
+/** resolve semantic list selectors to exact store records without projected paths */
 import { z } from "zod";
 import { readWorkItemByUid } from "../store/work-item-uid.js";
 import { SlugSchema, WorkUnitStateSchema } from "../kernel/index.js";
@@ -13,7 +13,7 @@ export { failure, withProvenance } from "./refusals.js";
 import { retiredDestination } from "./retirement.js";
 import type { InboxContext, InboxOutcome } from "./types.js";
 
-/** List record and primary lifecycle evidence held at the caller's observed versions. */
+/** list record and primary lifecycle evidence held at the caller's observed versions */
 export interface ResolvedEntryList {
   selector: string;
   reference: RecordReference;
@@ -24,10 +24,10 @@ export interface ResolvedEntryList {
   state: string | null;
   inbox: "personal" | "project" | null;
 }
-/** Resolve and read one supported list; only a not-found record means an empty list.
- * @param selector - Reserved inbox name, work-item slug, or generation UID.
- * @param context - Store and current identity.
- * @returns Exact records or complete refusal provenance.
+/** resolve and read one supported list; only a not-found record means an empty list
+ * @param selector - reserved inbox name, work-item slug, or generation UID
+ * @param context - store and current identity
+ * @returns exact records or complete refusal provenance
  */
 export async function resolveEntryList(selector: string, context: InboxContext): Promise<InboxOutcome<ResolvedEntryList>> {
   if (selector === "personal") {
@@ -39,10 +39,10 @@ export async function resolveEntryList(selector: string, context: InboxContext):
   return resolveWorkItemList(selector, context);
 }
 
-/** Resolve an explicit work-item subject independently of reserved inbox selectors.
- * @param selector - Work-item slug, former slug, or generation UID.
- * @param context - Store and current identity.
- * @returns Its inbound list or Errand description, with primary lifecycle evidence.
+/** resolve an explicit work-item subject independently of reserved inbox selectors
+ * @param selector - work-item slug, former slug, or generation UID
+ * @param context - store and current identity
+ * @returns its inbound list or Errand description, with primary lifecycle evidence
  */
 export async function resolveWorkItemList(selector: string, context: InboxContext): Promise<InboxOutcome<ResolvedEntryList>> {
   const primary = await findPrimary(selector, context);

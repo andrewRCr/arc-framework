@@ -29,7 +29,7 @@ on:
         type: boolean
         default: false
       portability_timing_only:
-        description: 'Diagnostic only: run Windows/macOS operation timing, skipping other test jobs'
+        description: 'Diagnostic only: run Linux/Windows/macOS operation timing, skipping other test jobs'
         type: boolean
         default: false
       portability_files:
@@ -437,6 +437,8 @@ jobs:
       run: node --import tsx scripts/run-ci-checks.mjs run lint-typecheck arc-section-refs
     - id: arc-read-budget
       run: node --import tsx scripts/run-ci-checks.mjs run lint-typecheck arc-read-budget
+    - id: import-cycles
+      run: node --import tsx scripts/run-ci-checks.mjs run lint-typecheck import-cycles
     - id: arc-links
       run: node --import tsx scripts/run-ci-checks.mjs run lint-typecheck arc-links
     - id: markdown
@@ -951,6 +953,41 @@ jobs:
         total: ${{ matrix.total }}
         duration-artifact: test-duration-input
 
+  # Reads this run's own shard records against the known-failures list at the run's head. It runs unless the run was
+  # cancelled, so a shard that failed before uploading its record still turns the verdict red.
+  check-full-portability:
+    name: Check full portability
+    needs: measure-full-portability
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.run_full_portability_pair && !inputs.portability_timing_only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: ${{ github.sha }}
+        persist-credentials: false
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: 'lts/*'
+        cache: 'npm'
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      id: nm-cache
+      with:
+        path: |
+          node_modules
+          packages/arc-framework/node_modules
+        key: ${{ runner.os }}-${{ runner.arch }}-nm-${{ hashFiles('package-lock.json') }}
+    - if: ${{ steps.nm-cache.outputs.cache-hit != 'true' }}
+      run: npm ci
+    - name: Initialize approved dependency tools
+      run: npm run setup
+    - run: npm run -s portability:check -- ${{ github.run_id }}
+      env:
+        GH_TOKEN: ${{ github.token }}
+
   # Cross-platform legs keep their own install+build: OS-native deps make a
   # Linux node_modules cache unusable on Windows/macOS (Pass 1 is Linux-only).
   # Schedule and explicit dispatch opt-in retain native install/build per OS.
@@ -1095,7 +1132,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1128,7 +1165,7 @@ jobs:
 
         const windows = process.platform === "win32";
         const metric = windows ? "cpu-percent" : "loadavg-1m";
-        // Windows measures CPU activity between samples. On macOS, allow one runnable task per logical CPU.
+        // Windows measures CPU activity between samples. On Linux and macOS, allow one runnable task per logical CPU.
         const threshold = windows ? 25 : availableParallelism();
         const pollMs = 5_000;
         const startedAt = performance.now();
@@ -1182,6 +1219,14 @@ jobs:
         echo "CPUs: $(sysctl -n hw.ncpu), memory: $(( $(sysctl -n hw.memsize) / 1048576 )) MB"
         vm_stat
         top -l 1 -n 10 -o cpu -stats pid,command,cpu,mem
+    - name: Log VM load
+      if: ${{ runner.os == 'Linux' }}
+      shell: bash
+      run: |
+        uptime
+        echo "CPUs: $(nproc), memory: $(( $(awk '/^MemTotal:/ {print $2}' /proc/meminfo) / 1024 )) MB"
+        vmstat
+        ps -eo pid,comm,%cpu,%mem --sort=-%cpu | head -n 11
     - id: measure
       run: >-
         npm run test:file -- packages/arc-framework/__tests__/integration/store-ref-timing.test.ts

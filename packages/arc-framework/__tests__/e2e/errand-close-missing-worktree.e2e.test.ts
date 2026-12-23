@@ -1,9 +1,11 @@
 /** Errand closure with stale registrations in a real Git repository. */
 
+import { resolvedWorktreePaths } from "../helpers/resolved-worktree-paths.js";
+import { toForwardSlash } from "../../src/lib/fs.js";
 import { execFile } from "node:child_process";
 import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 
 import { expect, it } from "vitest";
@@ -13,7 +15,8 @@ import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/ident
 import { initializedRepository } from "../helpers/initialized-repository.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
 import { timeLimit } from "../helpers/time-limit.js";
-import { cleanupTempDir, git, runArc, runArcAnchoredSequence } from "./helpers.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { git, runArc, runArcAnchoredSequence } from "./helpers.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -50,19 +53,22 @@ async function prepareRepository(repository: string, remote: string): Promise<vo
 
 it.each(["close", "abandon"])("%s leaves unrelated missing detached and branched registrations intact", async (operation) => {
   const repository = await initializedRepository("initialized-and-committed");
-  const remote = await mkdtemp(join(tmpdir(), "arc-close-missing-remote-"));
   const detached = `${repository}-missing-detached`;
   const branched = `${repository}-missing-branched`;
   const slug = `stale-registration-${operation}`;
+  const roots = [repository, detached, branched];
   try {
+    const remote = await mkdtemp(join(tmpdir(), "arc-close-missing-remote-"));
+    roots.push(remote);
     await prepareRepository(repository, remote);
     await git(repository, ["worktree", "add", "--detach", detached]);
     await git(repository, ["worktree", "add", "-b", "chore/unrelated", branched]);
     await rm(detached, { recursive: true });
     await rm(branched, { recursive: true });
     const before = await git(repository, ["worktree", "list", "--porcelain", "-z"]);
-    expect(before).toContain(detached);
-    expect(before).toContain(branched);
+    const registrations = resolvedWorktreePaths(before);
+    expect(registrations).toContain(resolve(detached));
+    expect(registrations).toContain(resolve(branched));
     expect(before).toContain("prunable ");
 
     const result = await runArcAnchoredSequence([
@@ -83,19 +89,18 @@ it.each(["close", "abandon"])("%s leaves unrelated missing detached and branched
     const gitDir = await git(repository, ["rev-parse", "--absolute-git-dir"]);
     await expect(access(join(gitDir, "HEAD.lock"))).rejects.toMatchObject({ code: "ENOENT" });
   } finally {
-    await cleanupTempDir(repository);
-    await cleanupTempDir(remote);
-    await cleanupTempDir(detached);
-    await cleanupTempDir(branched);
+    await removeGitBackedDirs(roots);
   }
 }, timeLimit("interim90s"));
 
 it("refuses a locked missing branch holder, then closes after its registration is intentionally retired", async () => {
   const repository = await initializedRepository("initialized-and-committed");
-  const remote = await mkdtemp(join(tmpdir(), "arc-close-locked-remote-"));
   const missing = `${repository}-locked-missing`;
   const slug = "locked-missing-close";
+  const roots = [repository, missing];
   try {
+    const remote = await mkdtemp(join(tmpdir(), "arc-close-locked-remote-"));
+    roots.push(remote);
     await prepareRepository(repository, remote);
     const result = await runArcAnchoredSequence([
       ["errand", "open", slug, "--json"],
@@ -106,9 +111,12 @@ it("refuses a locked missing branch holder, then closes after its registration i
       ["errand", "close", slug, "--json"],
     ], repository, { timeout: timeLimit("interim60s") });
     expect(result.exitCode, result.stdout + result.stderr).toBe(1);
-    expect(result.results.at(-1)).toMatchObject({ outcome: "refused", operation: "errand-close" });
-    expect(result.stdout).toContain(missing);
-    expect(result.stdout).toContain("unlock");
+    const refusal = result.results.at(-1);
+    expect(refusal).toMatchObject({
+      outcome: "refused", operation: "errand-close", recommendedPromptText: expect.stringContaining("unlock"),
+    });
+    const { recommendedPromptText } = refusal as { recommendedPromptText: string };
+    expect(toForwardSlash(recommendedPromptText)).toContain(toForwardSlash(missing));
     const branch = openedBranch(result.results[0]);
     expect(await git(repository, ["branch", "--list", branch])).toContain(branch);
     const record = await readErrand(repository, slug);
@@ -122,8 +130,6 @@ it("refuses a locked missing branch holder, then closes after its registration i
     expect(await git(repository, ["branch", "--list", branch])).toBe("");
     expect((await readErrand(repository, slug)).placement).toBe("completed");
   } finally {
-    await cleanupTempDir(repository);
-    await cleanupTempDir(remote);
-    await cleanupTempDir(missing);
+    await removeGitBackedDirs(roots);
   }
 }, timeLimit("interim90s"));

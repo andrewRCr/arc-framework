@@ -1,11 +1,11 @@
-/** Shared projection of supplied base prerequisites onto cleanup-facing remote evidence. */
+/** shared projection of supplied base prerequisites onto cleanup-facing remote evidence */
 
 import type { HistoryCompletenessResult } from "../git/history-completeness.js";
 import type { ObjectAvailabilityResult } from "../git/object-availability.js";
 import type { RemoteHeadSnapshotResult } from "../git/remote-ref-reader.js";
 import type { RemoteEvidence, RemoteFailureReason } from "../kernel/index.js";
 
-/** Supplied prerequisites shared by cleanup and retirement analyzers. */
+/** supplied prerequisites shared by cleanup and retirement analyzers */
 export interface CleanupBaseEvidence {
   remoteSyncEnabled: boolean;
   snapshot: RemoteHeadSnapshotResult;
@@ -13,12 +13,12 @@ export interface CleanupBaseEvidence {
   history: HistoryCompletenessResult;
 }
 
-/** Evidence fields carried at the top level of every cleanup-facing result. */
+/** evidence fields carried at the top level of every cleanup-facing result */
 export type CleanupRemoteEvidence =
   | { remoteEvidence: Exclude<RemoteEvidence, "unreachable"> }
   | { remoteEvidence: "unreachable"; failureReason: RemoteFailureReason };
 
-/** Project supplied base prerequisites into the shared public evidence vocabulary. */
+/** project supplied base prerequisites into the shared public evidence vocabulary */
 export function projectCleanupRemoteEvidence(
   baseBranch: string,
   evidence: CleanupBaseEvidence | undefined,

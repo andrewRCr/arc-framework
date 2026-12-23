@@ -32,7 +32,7 @@ describe.each(["default", "separate"] as const)("many processes (%s)", (layout) 
     const reports = await Promise.all(writers.map((writer) => writer.result));
     for (const report of reports) {
       expect(report.outcomes).toHaveLength(25);
-      expect(report.outcomes.every((outcome) => outcome.status === "ok")).toBe(true);
+      expect(report.outcomes.filter((outcome) => outcome.status !== "ok")).toEqual([]);
       expect(report.retries).toHaveLength(25);
       expect(report.retries.every((retries) => retries < 5)).toBe(true);
     }

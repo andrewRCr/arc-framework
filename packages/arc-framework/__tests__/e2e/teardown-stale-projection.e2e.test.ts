@@ -1,8 +1,9 @@
 /** Real CLI retirement of a checkout whose tracked lifecycle predates separate archival. */
+import { resolvedWorktreePaths } from "../helpers/resolved-worktree-paths.js";
 import { beforeAll, afterAll, afterEach, describe, expect, it } from "vitest";
 import { mkdir, mkdtemp, readFile, writeFile, access, rm, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { renderMetaFile } from "../../src/lib/active/meta-reader.js";
 import {
   decodeWorktreeHuskStamp, readWorktreeMarker, writeWorktreeMarker, writeWorktreeOwnershipMarker,
@@ -10,7 +11,8 @@ import {
 import { createGitExec, readGitBlobBytes } from "../../src/lib/io-context.js";
 import { hasCompetingLifecycleProjection } from "../../src/lib/work-unit/teardown-lifecycle-projection.js";
 import type { TeardownAuthorizationDecision } from "../../src/lib/work-unit/retirement-authority.js";
-import { cleanupTempDir, createTempRepo, git, runArc } from "./helpers.js";
+import { createTempRepo, git, runArc } from "./helpers.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { useInRepoStoreForEach, withInRepoStore } from "../helpers/in-repo-store-override.js";
 
 import {
@@ -77,26 +79,24 @@ describe("arc teardown with stale active lifecycle", () => {
   beforeAll(async () => {
     archivedTemplate = await withInRepoStore(() => prepareRepositoryTemplate(archivedShape, async () => {
       const root = await createTempRepo();
-      archivedParent = await mkdtemp(join(tmpdir(), "arc-archived-template-"));
       try {
+        archivedParent = await mkdtemp(join(tmpdir(), "arc-archived-template-"));
         await prepareArchivedFeature(root, archivedParent);
         return root;
       } catch (error) {
-        await cleanupTempDir(root);
-        await cleanupTempDir(archivedParent);
+        await removeGitBackedDirs([root, archivedParent].filter((path) => path !== undefined));
         throw error;
       }
     }));
   });
   afterAll(async () => {
-    if (archivedTemplate !== undefined) await cleanupTempDir(archivedTemplate.root);
-    if (archivedParent !== undefined) await cleanupTempDir(archivedParent);
+    await removeGitBackedDirs([archivedTemplate?.root, archivedParent].filter((path) => path !== undefined));
   });
   afterEach(async () => {
-    if (repo !== undefined) await cleanupTempDir(repo);
-    if (parent !== undefined) await cleanupTempDir(parent);
+    const paths = [repo, parent].filter((path) => path !== undefined);
     repo = undefined;
     parent = undefined;
+    await removeGitBackedDirs(paths);
   });
 
   it.each(["Active", "Integrating"] as const)("reaps its own archived %s branch and replays the husk", async (state) => {
@@ -138,7 +138,7 @@ describe("arc teardown with stale active lifecycle", () => {
     const removed = await runArc(["teardown", "demo", "--husk", worktree], repo);
     expect(removed.exitCode, removed.stdout + removed.stderr).toBe(0);
     await expect(access(worktree)).rejects.toThrow();
-    expect(await git(repo, ["worktree", "list"])).not.toContain(worktree);
+    expect(resolvedWorktreePaths(await git(repo, ["worktree", "list", "--porcelain", "-z"]))).not.toContain(resolve(worktree));
   });
 
   it("replays a leased remote delete after a local ref lock is repaired", async () => {
@@ -166,7 +166,7 @@ describe("arc teardown with stale active lifecycle", () => {
     const removed = await runArc(["teardown", "demo", "--husk", worktree], repo);
     expect(removed.exitCode, removed.stdout + removed.stderr).toBe(0);
     await expect(access(worktree)).rejects.toThrow();
-    expect(await git(repo, ["worktree", "list"])).not.toContain(worktree);
+    expect(resolvedWorktreePaths(await git(repo, ["worktree", "list", "--porcelain", "-z"]))).not.toContain(resolve(worktree));
   }, timeLimit("interim30s"));
 
   it("preserves a moved leased remote tip and completes cleanup after repair", async () => {

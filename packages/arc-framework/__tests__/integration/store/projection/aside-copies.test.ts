@@ -2,7 +2,7 @@
 import { projectionLayMode } from "../../../../src/lib/store/projection/lay-mode.js";
 
 import { createRecordRenderer } from "../../../../src/lib/store/projection/record-render.js";
-import { link, mkdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { link, mkdir, readFile, rename, rm, rmdir, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createReferenceFixture } from "../../../helpers/store/reference-fixture.js";
@@ -130,9 +130,12 @@ describe("an aside copy", () => {
     const sent = await swapped();
     await save(sent);
     await rm(sent.file);
+    await rmdir(dirname(sent.file));
     const copy = { ...sent.copy, writeBackSent: true };
     const entry = { ...sent.entry, copies: [copy] };
     expect(await sent.settle(refusing, { copy, entry })).toEqual({ kind: "moved-on", entry: { ...entry, changed: true }, path: PATH, copy: copy.name });
+    expect(await readStat(dirname(sent.file))).toBeNull();
+    expect(await readFile(sent.aside, "utf8")).toContain("Body, saved into the copy.");
 
     const linked = await swapped();
     await save(linked);

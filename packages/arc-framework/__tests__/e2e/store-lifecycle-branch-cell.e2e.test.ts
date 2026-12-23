@@ -30,7 +30,7 @@ it("writes the activated branch, keeps it on deactivation, follows a rename and 
   const worktrees = (await git(h.repo, ["worktree", "list", "--porcelain"])).split(/\r?\n\r?\n/u);
   const held = worktrees.find(entry => entry.includes("branch refs/heads/feat/renamed"))?.match(/^worktree (.+)$/mu)?.[1];
   expect(held, worktrees.join("\n\n")).toBeDefined();
-  const archived = await h.run(["archive", "renamed", "--pr-url", "https://github.com/owner/repo/pull/1"], held);
+  const archived = await h.run(["archive", "renamed", "--pr-url", "https://github.com/owner/repo/pull/1", "--yes"], held);
   expect(archived.exitCode, archived.output).toBe(0);
   expect(await branch("renamed")).toBeNull();
 }, LIFECYCLE_TIMEOUT_MS);

@@ -1,7 +1,7 @@
 /** Reach empty shares qualify only with native preflight, awaited closing and zero execution. */
 import { createHash } from "node:crypto";
-import { execa } from "execa";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeNativeReachFixture } from "../helpers/native-reach-fixture.js";
@@ -9,6 +9,7 @@ import { readNativeShardObservations } from "../helpers/native-shard-evidence.js
 import { qualifyNativeShardMembership, type NativeMembershipRun } from "../helpers/native-shard-qualification.js";
 import { NESTED_CALL_LIMIT, nestedRunLimit } from "../helpers/call-limit.js";
 import { timeLimit } from "../helpers/time-limit.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 it("qualifies one closed empty Reach share without accepting ordinary empty runs or native close failures", async () => {
   const fixture = await makeNativeReachFixture(["a"]);
@@ -20,7 +21,7 @@ it("qualifies one closed empty Reach share without accepting ordinary empty runs
     duration: { kind: "file", state: "file", digest: `sha256:${createHash("sha256").update(content).digest("hex")}`,
       bytes: Buffer.byteLength(content) } } as const;
   const runs: NativeMembershipRun[] = [];
-  const native = async (shard?: string) => await execa(process.execPath, ["--import", "tsx", fixture.entry,
+  const native = async (shard?: string) => await execaWithTimeLimit(process.execPath, ["--import", "tsx", fixture.entry,
     ...(shard === undefined ? [] : [`--shard=${shard}`])], { cwd: fixture.packageRoot,
     // These small native controllers run beneath the outer check's pool admission.
     env: { CI: "1", FORCE_COLOR: undefined, ARC_E2E_SKIP_BUILD: undefined, ARC_TEST_DURATION_FILE: durationFile },
@@ -73,5 +74,5 @@ it("qualifies one closed empty Reach share without accepting ordinary empty runs
     expect(failedRun.observations).toEqual([]);
     expect(() => qualifyNativeShardMembership(baseline!, shards.map(run => run === emptyRun ? failedRun : run), 4))
       .toThrow("Native command failed or has incomplete run observations.");
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(timeLimit("interim210s")));

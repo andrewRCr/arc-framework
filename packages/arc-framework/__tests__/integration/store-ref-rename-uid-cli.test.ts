@@ -68,6 +68,35 @@ it.each([false, true])("reports the former-name tie left by the second rename an
   expect(success(await f.store.history({ reference: second }))).toEqual(history);
 }, timeLimit("interim60s"));
 
+it.each([
+  { promotion: "kept", slug: "origin", aliases: ["origin"] },
+  { promotion: "changed", slug: "errand", aliases: ["errand", "origin"] },
+])("resumes a promoted unit's rename from its pre-rename name when the promotion $promotion the Errand's name", async ({ slug, aliases }) => {
+  const f = await fixture(), uid = "12345678-abcd-4abc-8abc-123456789def", claimId = "a".repeat(32);
+  const errand = TransientIdentityRecordV3Schema.parse({ version: 3, kind: "errand", purpose: "errand", slug, claimId,
+    intent: "Grow into a work unit", owner: "test-user", branch: `chore/${slug}`, createdAt: "2026-10-16T00:00:00Z", updatedAt: "2026-10-16T00:00:00Z",
+    origin: "description", originEntry: null, state: "open", savedHead: null, changeRequest: null });
+  const source = await plantRefPrimary(f, { kind: "work-item/record", name: errand.slug, uid, content: serializeTransientIdentityRecord(errand) });
+  const prior = success(await f.store.read({ reference: source }));
+  const reference = RecordReferenceSchema.parse({ ...source, kind: "work-item/meta", owner: { ...source.owner, name: "origin" } });
+  success(await f.store.batch({ writes: [{ ...recordPut(prior, { content: makeMetaFixture("origin", {
+    state: "Planning", owner: "test-user", currentWorkflow: "draft-design", promotionReceipt: `errand-v1/${slug}/${claimId}`,
+  }) }), reference }], provenance: { verb: "errand-promote", lifecycleAction: "promote" } }));
+  const renamed = await f.invoke(["rename", uid, "target", "--json"]);
+  expect(renamed.exitCode ?? 0, renamed.stdout + renamed.stderr).toBe(0);
+  const record = success(await f.store.read({ reference }));
+  expect(record.aliases).toEqual(aliases);
+  const dependent = f.reference("work-item/meta", "dependent");
+  await seed(f, dependent, makeMetaFixture(dependent.owner.name, {
+    state: "Integrating", currentWorkflow: "integrate-work-unit", dependsOn: ["origin"],
+  }));
+  const resumed = await f.invoke(["rename", "target", "target", "--json"]);
+  expect(resumed.exitCode ?? 0, resumed.stdout + resumed.stderr).toBe(0);
+  expect(resumed.result).toMatchObject({ status: "renamed", recordBatch: "existing",
+    advisories: [expect.stringContaining("`Depends On` edge to `origin`")] });
+  expect(success(await f.store.read({ reference }))).toEqual(record);
+}, timeLimit("interim60s"));
+
 it("holds a heading decision on unreadable cohort evidence and retries after repair", async () => {
   const f = await fixture(), uid = "12345678-abcd-4abc-8abc-123456789def", cohortRef = f.reference("cohort/document", "group");
   const cohort = await seed(f, cohortRef, `# Cohort: \`${cohortRef.owner.name}\`\n\n**Purpose:** Coordinate.\n\n## Members\n\n### \`shared\`\n`);

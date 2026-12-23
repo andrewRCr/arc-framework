@@ -101,9 +101,9 @@ recompute, so integration does not wait for it. Overlapping movement enters one 
 then a fresh checkpoint and approval. Complete exact-coordinate evidence may offer local repair before final host
 admission when Git proves only generated conflicts and the host reports non-mergeability, or when the host test merge
 covers the exact head but a stale base, and the head lacks the requested current base. Repair grants no merge authority:
-fresh host admission, review applicability, and exact-head approval still follow. Unknown movement, incomplete evidence,
-substantive conflict, and other unresolved or refused host admission stop. Strict current-base requirements come only
-from authoritative host-policy evidence, never distance or provider guesswork.
+fresh host admission, review applicability, and exact-head approval still follow. Unknown movement, substantive conflict,
+and other unresolved or refused host admission stop. Strict current-base requirements come only from authoritative
+host-policy evidence, never distance or provider guesswork.
 
 Authorization binds the exact Candidate head and change request into the named target ref, not a base object ID. The
 approval surface discloses the last observed base and the residual race between observation and merge. Required-check
@@ -127,9 +127,10 @@ After the terminal merge, `arc delivery closeout` reaps completed delivery resid
 It succeeds as a no-op for a design unit with no delivery plan. `arc teardown` then cleans up the merged design-unit
 branch and checkout once archival and any required cohort closeout are complete.
 
-Under `archive.cadence: with-integration` (the default), integration archives the design unit before the merge. Under
-`manual`, the checkout stays in place after delivery closeout until the separate archive workflow runs after landing
-and any required cohort closeout is complete. That workflow resumes the integration tail at teardown.
+Under `archive.cadence: with-integration` (the default), integration archives the design unit once its merge is
+confirmed, so a refused or failed merge leaves the unit `Integrating`. Under `manual`, the checkout stays in place after
+delivery closeout until the separate archive workflow runs after landing and any required cohort closeout is complete.
+That workflow resumes the integration tail at teardown.
 
 Closeout and teardown can each be rerun after an interruption using the exact lifecycle evidence described in the
 [Integrate Design Unit] workflow.

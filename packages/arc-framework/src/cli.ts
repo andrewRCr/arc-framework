@@ -18,6 +18,7 @@ import { getFrameworkVersion } from "./lib/version.js";
 import { applyArcHelp, configureArcHelp } from "./lib/cli-help.js";
 import { formatUnexpectedError, writeDebugErrorStack } from "./lib/errors.js";
 import { refuseLocalReviewRootCommand } from "./lib/local-review-root.js";
+import { enterRealWorkingFolder } from "./lib/real-working-folder.js";
 import {
   runDevBuildGuard,
   createDevBuildGuardDeps,
@@ -648,8 +649,9 @@ program
   )
   .option("--pr-url <url>", "Integration PR URL → meta `PR URL` (absent writes a placeholder + warns)")
   .option("--completed <date>", "Completion date YYYY-MM-DD → meta `Completed` (defaults to today)")
+  .option("-y, --yes", "Confirm the archive of a design unit with no recorded merge")
   .action(withInteractionContext(
-    {},
+    { yes: "authority" },
     async (context, slug: string | undefined, opts: ArchiveOptions) => {
       await (await import("./handlers/lifecycle.js")).handleArchive(slug, opts, context);
     },
@@ -690,7 +692,7 @@ program
     await (await import("./handlers/lifecycle.js")).handleHandover(slug, opts, context);
   }));
 
-const task = program.command("task").description("Close or defer design-unit tasks");
+const task = program.command("task").description("Close or defer design-unit tasks, and correct their commit captures");
 task
   .command("close [ids...]")
   .description("Close tasks and capture the increment's code commits")
@@ -705,6 +707,14 @@ task
   .description("Defer a task and cascade its parent marker")
   .action(withInteractionContext({}, async (context, id: string) => {
     await (await import("./handlers/task.js")).handleTaskDefer(id, context);
+  }));
+task
+  .command("uncapture <ids...>")
+  .description("Remove commit captures recorded on tasks")
+  .option("--commit <sha>", "Remove this commit's capture (repeatable)",
+    (value: string, previous: string[]) => [...previous, value], [])
+  .action(withInteractionContext({}, async (context, ids: string[], opts: { commit?: string[] }) => {
+    await (await import("./handlers/task.js")).handleTaskUncapture(ids, opts, context);
   }));
 
 program
@@ -2260,6 +2270,15 @@ reviewCmd
     await (await import("./handlers/review.js")).handleReviewRespond(input ?? "", {}, context);
   }));
 
+reviewCmd.command("report").description("Render a findings report from supplied judgments as JSON")
+  .usage("[file | -] [--schema]")
+  .argument("[input]", "Versioned JSON request file, or - for stdin")
+  .option("--schema", "Print the registered public request schema bundle")
+  .addOption(new Option("--json").hideHelp())
+  .hook("preAction", rejectUnsupportedReviewJson)
+  .action(withInteractionContext({ machineReadable: () => true }, reviewRequestAction("review-report-request",
+    async input => (await import("./handlers/review-report.js")).handleReviewReport(input))));
+
 reviewCmd
   .command("reduce")
   .description("Reduce one durable review operation as JSON")
@@ -2333,6 +2352,7 @@ registerProjectionHooks(program, { mint: async input => (await import("./handler
 // --- Entry ---
 
 applyArcHelp(program);
+enterRealWorkingFolder();
 program.parseAsync().catch(async (err: unknown) => {
   if (err instanceof CommanderError) {
     process.exitCode = err.exitCode;

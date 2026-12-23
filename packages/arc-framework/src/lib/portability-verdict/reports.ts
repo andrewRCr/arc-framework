@@ -91,13 +91,16 @@ function messageBeforeStack(failure: string, root: string): string {
   return message.replace(runnerPath, (_, relative: string) => relative.replaceAll("\\", "/"));
 }
 
+// a test helper's own limit rejects with this error, named at the head of its stack or of a wrapped rejection
+const timeLimitError = /(?:^|\n)\s*(?:\[cause\]: |Caused by: )?TestTimeLimitError\b|promise rejected "TestTimeLimitError\b/u;
+
 function recordCase(index: ReportIndex, artifact: ReportArtifact, name: ReturnType<typeof filePath>, test: z.infer<typeof assertion>): void {
   const entry: ReportCase = { os: artifact.os, file: name.file, fullName: test.fullName, occurrences: [] };
   const key = caseKey(entry);
   const group = index.cases.get(key) ?? entry;
   const messages = test.failureMessages ?? [];
   const failures = messages.map(message => messageBeforeStack(message, name.root));
-  const timeout = messages.some(message => /timed out/iu.test(message))
+  const timeout = messages.some(message => /timed out/iu.test(message) || timeLimitError.test(message))
     || failures.some(message => /^(?:Error: )?STACK_TRACE_ERROR$/u.test(message.trim()));
   group.occurrences.push({ artifact, status: test.status, failures, timeout });
   index.cases.set(key, group);

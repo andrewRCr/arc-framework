@@ -1,4 +1,4 @@
-/** The push gate's refusal of one push, recorded so the command that ran that `git push` can say why. */
+/** the push gate's refusal of one push, recorded so the command that ran that `git push` can say why */
 import { randomBytes } from "node:crypto";
 import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -20,10 +20,10 @@ const PushGateRecordSchema = z.object({
   checks: z.array(PushGateCheckSchema),
 });
 
-/** One check that held the push back, with where its output went and how to rerun it. */
+/** one check that held the push back, with where its output went and how to rerun it */
 export type PushGateCheck = z.infer<typeof PushGateCheckSchema>;
 
-/** Why the gate refused a push: the checks that held it back, or the error that stopped the gate running them. */
+/** why the gate refused a push: the checks that held it back, or the error that stopped the gate running them */
 export interface PushGateRefusal {
   error?: string;
   checks: PushGateCheck[];
@@ -31,12 +31,12 @@ export interface PushGateRefusal {
 
 const PUSH_GATE_ID = /^[0-9a-f]{32}$/u;
 
-/** Mint the identifier one push hands its push gate, so the gate's record answers for that push alone. */
+/** mint the identifier one push hands its push gate, so the gate's record answers for that push alone */
 export function createPushGateId(): string {
   return randomBytes(16).toString("hex");
 }
 
-/** Whether a value can name a push gate record; anything else could reach outside the record directory. */
+/** whether a value can name a push gate record; anything else could reach outside the record directory */
 export function isPushGateId(value: string | undefined): value is string {
   return value !== undefined && PUSH_GATE_ID.test(value);
 }
@@ -47,11 +47,11 @@ function recordPath(directory: string, pushGateId: string): string {
 }
 
 /**
- * Record why the gate refused the push that handed it this identifier.
- * @param directory - The checkout's check record directory
- * @param pushGateId - The refused push's identifier
- * @param refusal - The checks that held the push back, or the error that stopped the gate
- * @param writeFile - Atomic file writer
+ * record why the gate refused the push that handed it this identifier
+ * @param directory - the checkout's check record directory
+ * @param pushGateId - the refused push's identifier
+ * @param refusal - the checks that held the push back, or the error that stopped the gate
+ * @param writeFile - atomic file writer
  */
 export async function writePushGateRefusal(
   directory: string, pushGateId: string, refusal: PushGateRefusal,
@@ -61,9 +61,9 @@ export async function writePushGateRefusal(
 }
 
 /**
- * Read, then remove, the refusal the gate recorded for one push.
- * @param input - Record directory, the push's identifier, and file reader and remover
- * @returns The refusal, or null when the gate recorded none for that push or left no readable record
+ * read, then remove, the refusal the gate recorded for one push
+ * @param input - record directory, the push's identifier, and file reader and remover
+ * @returns the refusal, or null when the gate recorded none for that push or left no readable record
  */
 export async function readPushGateRefusal(input: {
   directory: string; pushGateId: string; readFile: (path: string) => Promise<string>;
@@ -79,7 +79,7 @@ export async function readPushGateRefusal(input: {
   try {
     await input.removeFile(path);
   } catch {
-    // A record left behind answers for no other push, so failing to remove it costs only disk space.
+    // a record left behind answers for no other push, so failing to remove it costs only disk space
   }
   let parsed: unknown;
   try {
@@ -94,9 +94,9 @@ export async function readPushGateRefusal(input: {
 }
 
 /**
- * Read, then remove, the refusal recorded in a checkout's check record directory for one push.
+ * read, then remove, the refusal recorded in a checkout's check record directory for one push
  * @param input - Git executor, the checkout that pushed, and the push's identifier
- * @returns The refusal, or null when none was recorded for that push or the record cannot be located
+ * @returns the refusal, or null when none was recorded for that push or the record cannot be located
  */
 export async function readCheckoutPushGateRefusal(input: {
   git: GitExec; cwd: string; pushGateId: string;

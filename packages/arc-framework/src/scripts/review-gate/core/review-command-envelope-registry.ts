@@ -3,6 +3,7 @@
 import { ReviewAdversarialRecordEnvelopeSchema } from "./adversarial-record-schema.js";
 import { LocalCancelEnvelopeSchema } from "./local-cancel-envelope.js";
 import { ReviewLaneReadEnvelopeSchema } from "../lane-read-schema.js";
+import { ReviewReportEnvelopeSchema } from "./review-report-command-schema.js";
 import type { KernelRegistry } from "../../../lib/kernel/index.js";
 import { ReviewReadinessEnvelopeSchema } from "../readiness.js";
 import { ReviewResolveEnvelopeSchema } from "../policy/review-policy-driver.js";
@@ -29,6 +30,7 @@ export function registerReviewCommandEnvelopeSchemas(registry: KernelRegistry): 
     ["review-local-attest-envelope", LocalAttestEnvelopeSchema],
     ["review-local-cancel-envelope", LocalCancelEnvelopeSchema],
     ["review-respond-envelope", RespondEnvelopeSchema],
+    ["review-report-envelope", ReviewReportEnvelopeSchema],
     ["review-reduce-envelope", ReduceEnvelopeSchema],
     ["review-local-resume-envelope", LocalResumeEnvelopeSchema],
     ["review-hosted-request-envelope", HostedRequestResultSchema],

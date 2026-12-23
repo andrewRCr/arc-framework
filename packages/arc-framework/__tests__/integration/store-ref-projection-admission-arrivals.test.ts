@@ -33,7 +33,7 @@ for (const backend of ["reference", "default", "separate"] as const) for (const 
     const h = await createWriteBackFixture({ fixture: f });
     try {
       const primary = await archivedErrand(f, f.reference("work-item/record"));
-      const path = resolveArcPath({ kind: "errand-description", slug: primary.reference.owner.name, placement });
+      const path = resolveArcPath({ kind: "errand-description", slug: primary.reference.owner.name, placement: { ...placement, closeOrder: "2026-11-01T000000000Z" } });
       const content = "## Description\n\n### [ ] **Retained concern**\n\nA correction.\n";
       const prepare = () => prepareAdoptedProjectionSubmission(h.context, h.checkout, path,
         { content, stamp: null, mtimeNs: "0" }, h.index);

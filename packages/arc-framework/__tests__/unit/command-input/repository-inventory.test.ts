@@ -75,6 +75,14 @@ describe("repository command-input inventory", () => {
         schemaField: "id",
       }),
       expect.objectContaining({
+        identity: "task uncapture:operand.ids",
+        schemaField: "ids",
+      }),
+      expect.objectContaining({
+        identity: "task uncapture:option.commit",
+        schemaField: "commit",
+      }),
+      expect.objectContaining({
         identity: "init:option.name",
         schemaField: "projectName",
       }),
@@ -374,6 +382,7 @@ describe("repository command-input inventory", () => {
       "stub",
       "task close",
       "task defer",
+      "task uncapture",
       "teardown",
       "user reconcile-references",
     ]);
@@ -445,6 +454,7 @@ describe("repository command-input inventory", () => {
       "handover",
       "task close",
       "task defer",
+      "task uncapture",
     ];
 
     expect(expected.filter((command) => adapterCommands.get(command) !== true)).toEqual([]);

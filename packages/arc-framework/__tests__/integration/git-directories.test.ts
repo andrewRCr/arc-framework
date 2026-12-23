@@ -1,7 +1,7 @@
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { mkdtemp, lstat, readFile, realpath, mkdir, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -77,7 +77,7 @@ describe("Git directory marker compatibility", () => {
     const linked = join(root, "linked");
     await exec("git", ["worktree", "add", "--detach", linked, "HEAD"]);
     for (const checkout of [root, linked]) {
-      const expected = { gitDir: await resolveCheckoutGitDir(exec, checkout), commonDir: await resolveGitCommonDir(exec, checkout) };
+      const expected = { gitDir: resolve(await resolveCheckoutGitDir(exec, checkout)), commonDir: resolve(await resolveGitCommonDir(exec, checkout)) };
       expect(await readGitDirectories(checkout, files)).toEqual(expected);
     }
   }, timeLimit("interim10s"));

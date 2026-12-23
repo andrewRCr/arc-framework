@@ -57,6 +57,8 @@ export type MechanicallyCarriedReviewApplicabilitySelection =
     readonly selectedProjection: DecisionProjection;
     readonly mechanicalProjection: ApplicableProjection;
     readonly ownRecordPath?: undefined;
+    /** the spec's review copy, once the segment has removed it from under the selected residual */
+    readonly reviewCopyPath?: string;
   }
   | {
     readonly selection: CandidateReviewApplicabilitySelectionV1;
@@ -108,9 +110,11 @@ function carriedSegmentPreservesResidual(
 ): boolean {
   const { selectedProjection, mechanicalProjection, ownRecordPath } = carried;
   if (ownRecordPath === undefined) {
+    const besideReviewCopy = (paths: readonly string[]) => paths.filter((path) => path !== carried.reviewCopyPath);
     return mechanicalProjection.contributionChanged === false
       && mechanicalProjection.proof !== "head-unchanged"
-      && canonicalize(selectedProjection.paths) === canonicalize(projection.paths);
+      && canonicalize(besideReviewCopy(selectedProjection.paths))
+        === canonicalize(besideReviewCopy(projection.paths));
   }
   // The selection's own record commit adds only the Candidate record to the residual.
   const residual = [...new Set([...selectedProjection.paths, ownRecordPath])].sort(compareByCanonicalBytes);

@@ -1,12 +1,12 @@
 /** Native reach preflight is distinct from the one execution partition across project groups. */
-import { execa } from "execa";
-import { rm } from "node:fs/promises";
+import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
 import { expect, it } from "vitest";
 import { makeNativeReachFixture } from "../helpers/native-reach-fixture.js";
 import { readNativeShardObservations } from "../helpers/native-shard-evidence.js";
 import { qualifyNativeShardMembership, type NativeMembershipRun } from "../helpers/native-shard-qualification.js";
 import { NESTED_CALL_LIMIT, nestedRunLimit } from "../helpers/call-limit.js";
 import { timeLimit } from "../helpers/time-limit.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 it("observes reach preflight separately from actual native execution over every project group", async () => {
   const fixture = await makeNativeReachFixture();
@@ -15,7 +15,7 @@ it("observes reach preflight separately from actual native execution over every 
     duration: { kind: "file", state: "unset" } } as const;
   try {
     for (const shard of [undefined, "1/2", "2/2"]) {
-      const result = await execa(process.execPath, ["--import", "tsx", fixture.entry,
+      const result = await execaWithTimeLimit(process.execPath, ["--import", "tsx", fixture.entry,
         ...(shard === undefined ? [] : [`--shard=${shard}`])], { cwd: fixture.packageRoot,
         // The outer run owns pool admission; these tiny controllers exercise real native sequencing.
         env: { CI: "1", FORCE_COLOR: undefined, ARC_E2E_SKIP_BUILD: undefined, ARC_TEST_DURATION_FILE: undefined },
@@ -35,5 +35,5 @@ it("observes reach preflight separately from actual native execution over every 
     expect(members).toHaveLength(9);
     expect(new Set(members.map(member => member.project)))
       .toEqual(new Set(["integration", "integration-timing", "integration-bursts"]));
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(timeLimit("interim120s")));

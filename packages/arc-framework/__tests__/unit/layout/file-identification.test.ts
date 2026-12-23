@@ -153,13 +153,14 @@ it.each(["spec-prd", "spec-rfc"])("keeps the paired-spelling prefix %s in a lite
 it.each(["nested", "flat", "another", "completed"] as const)("round-trips an Errand description in its %s placement", location => {
   const slug = SlugSchema.parse("fix-something");
   const active = { claim: slug, layoutActive: location === "flat" ? "flat" as const : "nested" as const };
-  const placement = location === "completed" ? { kind: "completed", quarter: "2026-q4" }
+  const placement = location === "completed" ? { kind: "completed", quarter: "2026-q4", closeOrder: "2026-11-01T120304567Z" }
     : { kind: "active", scope: { kind: "project", location: location === "another" ? { kind: "another", item: "errand" }
       : { kind: "own", ...active } } };
   const address = ArcLayoutAddressSchema.parse({ kind: "errand-description", slug, placement });
-  const directory = location === "completed" ? ".arc/completed/2026-q4" : location === "another"
+  const directory = location === "another"
     ? `.arc/active/in-flight/errands/${slug}` : location === "flat" ? ".arc/active" : ".arc/active/current";
-  const path = `${directory}/errand-${slug}.md`;
+  const path = location === "completed" ? `.arc/completed/2026-q4/errands/2026-11-01T120304567Z_errand-${slug}.md`
+    : `${directory}/errand-${slug}.md`;
   expect(resolveArcPath(address)).toBe(path);
   const identified = identifyArcFileAddress(path, { active });
   expect(identified).toEqual(address);

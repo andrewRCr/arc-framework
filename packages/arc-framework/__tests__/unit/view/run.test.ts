@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { runView } from "../../../src/commands/view.js";
 import type { RunViewOptions, ViewArtifactResolver, ViewDependencies } from "../../../src/commands/view.js";
@@ -200,9 +200,11 @@ describe("runView", () => {
     const readFile = vi.fn();
     const resolveRenderer = vi.fn();
     const renderWithPager = vi.fn();
+    const root = resolve("/repo");
+    const tasksPath = join(root, ".arc/active/tasks-feature.md");
 
     await expect(runView({
-      cwd: "/repo",
+      cwd: root,
       kind: "tasks",
       project: false,
       identity: "andrew",
@@ -212,14 +214,14 @@ describe("runView", () => {
       resolveArtifact: vi.fn().mockResolvedValue({
         status: "resolved",
         kind: "tasks",
-        path: "/repo/.arc/active/tasks-feature.md",
+        path: tasksPath,
         workUnit: "feature",
       }),
       readFile,
       resolveRenderer,
       renderWithPager,
     })).resolves.toEqual({
-      stdout: "/repo/.arc/active/tasks-feature.md\n",
+      stdout: `${tasksPath}\n`,
       stderr: "",
       exitCode: 0,
     });

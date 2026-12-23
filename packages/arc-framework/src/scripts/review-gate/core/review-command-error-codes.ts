@@ -18,6 +18,7 @@ export const ReviewPrePublicationRefusalCodeSchema = z.enum([
   "post-attest-judgment-mismatch",
   "review-in-progress",
   "scope-judgment-required",
+  "delivery-member-local-review",
 ]);
 export type ReviewPrePublicationRefusalCode = z.infer<typeof ReviewPrePublicationRefusalCodeSchema>;
 

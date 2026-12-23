@@ -1,6 +1,6 @@
 /** Ownership remains journaled across interruptions and saves around an exclusive arrival link. */
-import { readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readFile, rename, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { createHandoffFixture } from "../../../helpers/store/projection/handoff-fixture.js";
 import { installProjectionHandoff } from "../../../../src/lib/store/projection/ownership-install.js";
@@ -89,6 +89,29 @@ it("yields to a recreated leaving save and restores its authority before staged 
   expect(await readProjectionIndex(h.location, true)).toMatchObject({ kind: "index", index: { entries: { [h.path]: {
     reference: h.entry.reference, withheld: false,
   } } } });
+});
+
+it("reports a late blocked arrival and keeps the leaving identity available for retry", async () => {
+  const h = await fixture();
+  const folder = dirname(join(h.checkout, h.path)), displaced = join(h.checkout, "former-folder");
+  const arrivals = new Map([[h.path, h.arrival.reference]]);
+  const context = { ...h.context, hooks: { beforeRebuildLink: async () => {
+    await rename(folder, displaced);
+    await writeFile(folder, "A regular file in the way.\n");
+  } } };
+  const held = await installProjectionHandoff({ root: { ...h.root, context }, index: h.index,
+    path: h.path, record: h.record, arriving: h.arrival, renderer: h.context.renderer });
+  expect(held.entries[h.path]).toMatchObject({ reference: h.entry.reference, pending: true });
+  expect(projectionArrivalsInstalled(held, arrivals)).toBe(false);
+  expect(h.reports).toContainEqual(expect.objectContaining({ path: h.path,
+    mark: expect.objectContaining({ remedy: { text: expect.stringContaining(folder) } }) }));
+  await expect(readFile(folder, "utf8")).resolves.toBe("A regular file in the way.\n");
+
+  await rm(folder);
+  await rename(displaced, folder);
+  const installed = await installProjectionHandoff({ root: h.root, index: held,
+    path: h.path, record: h.record, arriving: h.arrival, renderer: h.context.renderer });
+  expect(projectionArrivalsInstalled(await reconcileProjectionHandoffs(h.root, installed), arrivals)).toBe(true);
 });
 
 it("waits for the leaving record's last aside copy even though its pathname is absent", async () => {

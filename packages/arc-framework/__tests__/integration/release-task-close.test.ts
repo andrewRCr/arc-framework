@@ -56,13 +56,14 @@ it("--close commits and captures the cursor's increment", async () => {
   expect(await runReleaseCommit(h.deps)).toEqual({ exitCode: 0 });
   const head = (await h.exec("git", ["rev-parse", "HEAD"], { cwd })).stdout;
   expect((await h.captured())?.["1.1"]?.map((commit) => commit.sha)).toEqual([head]);
-  expect(h.reports).toMatchObject([{ status: "closed", ids: ["1.1"], captured: [head] }]);
+  expect(h.reports).toMatchObject([{ status: "closed", ids: ["1.1"], captured: [head], earlier: [] }]);
 });
-it("a split increment's close captures every commit", async () => {
+it("a split increment's close captures every commit and names the ones made before it", async () => {
   const h = await fixture("1.1"); await h.prepare("part one\n"); await h.exec("git", ["commit", "-m", "part one"], { cwd });
   const first = (await h.exec("git", ["rev-parse", "HEAD"], { cwd })).stdout;
   await h.prepare("part two\n"); expect((await runReleaseCommit(h.deps)).exitCode).toBe(0);
   expect((await h.captured())?.["1.1"]?.map((commit) => commit.sha)).toEqual(expect.arrayContaining([first, (await h.exec("git", ["rev-parse", "HEAD"], { cwd })).stdout]));
+  expect(h.reports).toMatchObject([{ status: "closed", earlier: [{ sha: first, subject: "part one" }] }]);
 });
 it("the wrapper's real unknown-ID precheck audits code17 and leaves HEAD unchanged", async () => {
   const h = await fixture("9.9"); await h.prepare("increment\n"); const before = await h.exec("git", ["rev-parse", "HEAD"], { cwd });

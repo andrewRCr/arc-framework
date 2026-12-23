@@ -1,7 +1,7 @@
 /** Unit tests for semantic `arc view` artifact resolution. */
 
 import { describe, expect, it, vi } from "vitest";
-import { join } from "node:path";
+import { join, resolve as resolvePath } from "node:path";
 
 import {
   resolveViewArtifact,
@@ -10,9 +10,10 @@ import {
 import type { ResolvedViewTarget } from "../../../src/lib/view/types.js";
 import { SlugSchema } from "../../../src/lib/kernel/index.js";
 import { resolveActiveCohortDocPath } from "../../../src/lib/session-init/cohort-doc.js";
+import { fixturePath } from "../../helpers/fixture-path.js";
 import { makeMetaFixture } from "../../helpers/meta-fixture.js";
 
-const CWD = "/repo";
+const CWD = resolvePath("/repo");
 
 const TARGET: ResolvedViewTarget = {
   status: "resolved",
@@ -121,21 +122,21 @@ describe("resolveViewArtifact", () => {
     await expect(resolve("meta")).resolves.toEqual({
       status: "resolved",
       kind: "meta",
-      path: "/repo/.arc/active/meta-feature.md",
+      path: join(CWD, ".arc/active/meta-feature.md"),
       workUnit: "feature",
     });
     await expect(resolve("tasks")).resolves.toEqual({
       status: "resolved",
       kind: "tasks",
-      path: "/repo/.arc/active/tasks-feature.md",
+      path: join(CWD, ".arc/active/tasks-feature.md"),
       workUnit: "feature",
     });
   });
 
   it.each([
-    ["spec", "/repo/.arc/active/spec-feature.md"],
-    ["draft", "/repo/.arc/active/draft-feature.md"],
-    ["notes", "/repo/.arc/active/notes-feature.md"],
+    ["spec", join(CWD, ".arc/active/spec-feature.md")],
+    ["draft", join(CWD, ".arc/active/draft-feature.md")],
+    ["notes", join(CWD, ".arc/active/notes-feature.md")],
   ])("resolves the %s sibling beside the target meta", async (kind, path) => {
     await expect(resolve(kind)).resolves.toEqual({ status: "resolved", kind, path, workUnit: "feature" });
   });
@@ -146,7 +147,7 @@ describe("resolveViewArtifact", () => {
     });
     await expect(resolve("tasks", noPointer)).resolves.toMatchObject({
       status: "resolved",
-      path: "/repo/.arc/active/tasks-feature.md",
+      path: join(CWD, ".arc/active/tasks-feature.md"),
     });
 
     const stalePointer = deps({
@@ -158,7 +159,7 @@ describe("resolveViewArtifact", () => {
     });
     await expect(resolve("tasks", stalePointer)).resolves.toMatchObject({
       status: "resolved",
-      path: "/repo/.arc/active/tasks-feature.md",
+      path: join(CWD, ".arc/active/tasks-feature.md"),
     });
   });
 
@@ -172,7 +173,7 @@ describe("resolveViewArtifact", () => {
     });
     await expect(resolve("tasks", custom)).resolves.toMatchObject({
       status: "resolved",
-      path: "/repo/.arc/active/checklist.md",
+      path: join(CWD, ".arc/active/checklist.md"),
     });
     await expect(resolve("tasks", deps({
       resolveAmbientTarget: vi.fn().mockResolvedValue({ ...TARGET, taskListPath: null }),
@@ -190,10 +191,10 @@ describe("resolveViewArtifact", () => {
     const dependencies = deps({ resolveAmbientTarget: vi.fn().mockResolvedValue(target) });
 
     await expect(resolve("tasks", dependencies)).resolves.toMatchObject({
-      path: "/repo/.arc/backlog/planned/coh/feature/tasks-feature.md",
+      path: join(CWD, ".arc/backlog/planned/coh/feature/tasks-feature.md"),
     });
     await expect(resolve("spec", dependencies)).resolves.toMatchObject({
-      path: "/repo/.arc/backlog/planned/coh/feature/spec-feature.md",
+      path: join(CWD, ".arc/backlog/planned/coh/feature/spec-feature.md"),
     });
   });
 
@@ -211,7 +212,7 @@ describe("resolveViewArtifact", () => {
       resolveExplicitTarget: explicit,
     }), { forSlug: "planned" })).resolves.toMatchObject({
       status: "resolved",
-      path: "/repo/.arc/backlog/planned/meta-planned.md",
+      path: join(CWD, ".arc/backlog/planned/meta-planned.md"),
       workUnit: "planned",
     });
     expect(ambient).not.toHaveBeenCalled();
@@ -251,10 +252,10 @@ describe("resolveViewArtifact", () => {
     [["meta", "draft"], "draft"],
     [["meta", "draft", "spec"], "spec"],
     [["meta", "draft", "spec", "tasks"], "tasks"],
-  ])("bare view selects the furthest present artifact", async (presentKinds, expectedKind) => {
+  ])("bare view selects the furthest present artifact among %j", async (presentKinds, expectedKind) => {
     const paths = new Set(presentKinds.map((kind) => `/repo/.arc/active/${kind}-feature.md`));
     await expect(resolve(undefined, deps({
-      pathExists: vi.fn(async (path: string) => paths.has(path)),
+      pathExists: vi.fn(async (path: string) => paths.has(fixturePath(path))),
     }))).resolves.toMatchObject({ status: "resolved", kind: expectedKind });
   });
 
@@ -263,16 +264,16 @@ describe("resolveViewArtifact", () => {
       resolveCohort: vi.fn().mockResolvedValue(".arc/backlog/planned/c/cohort-c.md"),
     }))).resolves.toMatchObject({
       status: "resolved",
-      path: "/repo/.arc/backlog/planned/c/cohort-c.md",
+      path: join(CWD, ".arc/backlog/planned/c/cohort-c.md"),
     });
     await expect(resolve("session-notes", deps({
       resolveSessionNotes: vi.fn().mockResolvedValue({
         status: "resolved",
-        path: "/repo/.arc/user/andrew/feature/SESSION-NOTES.md",
+        path: join(CWD, ".arc/user/andrew/feature/SESSION-NOTES.md"),
       }),
     }))).resolves.toMatchObject({
       status: "resolved",
-      path: "/repo/.arc/user/andrew/feature/SESSION-NOTES.md",
+      path: join(CWD, ".arc/user/andrew/feature/SESSION-NOTES.md"),
     });
   });
 
@@ -294,7 +295,7 @@ describe("resolveViewArtifact", () => {
     await expect(resolve("inbox", deps(), { identity: null, project: true })).resolves.toEqual({
       status: "resolved",
       kind: "inbox",
-      path: "/repo/.arc/backlog/INBOX.PROJECT.md",
+      path: join(CWD, ".arc/backlog/INBOX.PROJECT.md"),
       workUnit: null,
     });
   });

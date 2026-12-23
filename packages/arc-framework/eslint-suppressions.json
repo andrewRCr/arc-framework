@@ -780,11 +780,6 @@
       "count": 1
     }
   },
-  "src/lib/errand/close-head-lock.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/lib/errand/close-locus.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 2
@@ -1672,7 +1667,7 @@
       "count": 1
     },
     "arc/surface-names": {
-      "count": 3
+      "count": 2
     },
     "arc/work-unit-paths": {
       "count": 3
@@ -1994,7 +1989,7 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 2
+      "count": 1
     }
   },
   "src/scripts/integration/delivery-checkpoint.ts": {

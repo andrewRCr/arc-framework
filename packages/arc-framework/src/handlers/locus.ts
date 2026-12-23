@@ -3,6 +3,9 @@
 import { formatLocusEnvelope, validateLocusEnvelope, type LocusEnvelope } from "../commands/locus.js";
 import { resolveIdentity } from "../lib/git/index.js";
 import { gitExec } from "../lib/io-context.js";
+import { createStoreHandle } from "../lib/store/create.js";
+import { createDefaultStorePorts } from "../lib/store/default-ports.js";
+import type { Slug } from "../lib/kernel/index.js";
 import { readConfigSettings } from "../lib/config/status-reader.js";
 import { declareCliOptionSite, type CommandInputDeclaration } from "../lib/command-input/declaration.js";
 import type { CommandInputRegistration } from "../lib/command-input/registry.js";
@@ -57,40 +60,29 @@ export async function handleLocus(options: LocusCliOptions): Promise<void> {
   const identity = await resolveIdentity({ exec: gitExec });
   const { settings } = await readConfigSettings(cwd);
   await runLocusCli(options, {
-    read: async () => {
-      if (identity === null) {
-        return {
-          mode: "locus",
-          ok: false,
-          error: { code: "identity-missing", message: "No ARC identity is configured." },
-        };
-      }
-      try {
-        return {
-          mode: "locus",
-          ok: true,
-          ...await runDerivedLocusStateProbe({
-            cwd,
-            identity,
-            baseBranch: settings["branch.base"],
-            exec: gitExec,
-          }),
-        };
-      } catch (error) {
-        return {
-          mode: "locus",
-          ok: false,
-          error: {
-            code: "locus-read-failed",
-            message: error instanceof Error ? error.message : String(error),
-          },
-        };
-      }
-    },
+    read: () => readLocusEnvelope(cwd, identity, settings["branch.base"]),
     output: {
       stdout: (text) => process.stdout.write(text),
       stderr: (text) => process.stderr.write(text),
       exit: (code) => { process.exitCode = code; },
     },
   });
+}
+
+async function readLocusEnvelope(cwd: string, identity: Slug | null, baseBranch: string): Promise<LocusEnvelope> {
+  if (identity === null) return { mode: "locus", ok: false,
+    error: { code: "identity-missing", message: "No ARC identity is configured." } };
+  const handle = createStoreHandle(createDefaultStorePorts({ checkoutRoot: cwd, exec: gitExec, identity }));
+  const result = await runDerivedLocusStateProbe({ cwd, identity, baseBranch, exec: gitExec, store: handle.store })
+    .then(frame => ({ mode: "locus", ok: true, ...frame } as const), locusReadFailed);
+  return handle.close().then(
+    moved => moved === undefined ? result : { mode: "locus", ok: false,
+      error: { code: moved.code, message: `${moved.condition} ${moved.remedy.text}` } },
+    (error: unknown) => result.ok ? locusReadFailed(error) : result,
+  );
+}
+
+function locusReadFailed(error: unknown): Extract<LocusEnvelope, { ok: false }> {
+  return { mode: "locus", ok: false, error: { code: "locus-read-failed",
+    message: error instanceof Error ? error.message : String(error) } };
 }

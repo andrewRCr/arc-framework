@@ -15,7 +15,8 @@ import { ownershipHandoffMark } from "./ownership-hold.js";
 import { stageRecordFile } from "./staging.js";
 import { retriedMoves } from "./aside-moves.js";
 import { markStoreRefusal } from "./refusal-mark.js";
-import { ensureLayFolder, occupiedFolderMark } from "./lay-folder.js";
+import { blockedPathMark } from "./replace-guard.js";
+import { openLayFolder } from "./lay-folder.js";
 
 /** A desired record and its new basis, kept separate from the leaving entry's rendering and copies. */
 export interface OwnershipInstallation {
@@ -38,9 +39,9 @@ export async function installProjectionHandoff(input: OwnershipInstallation): Pr
     return withProjectionEntry(input.index, path, { ...previous, pending: true });
   }
   await root.context.checkpoint?.();
-  const occupying = await ensureLayFolder(root.checkout, path);
-  if (occupying !== null) {
-    root.context.report?.({ path, copy: null, mark: occupiedFolderMark(root.checkout, path, occupying) });
+  const obstructed = await openLayFolder(root.checkout, path);
+  if (obstructed !== null) {
+    root.context.report?.({ path, copy: null, mark: obstructed });
     return withProjectionEntry(input.index, path, { ...previous, pending: true });
   }
   // A refresh that moved this record here can park its changed and opened marks on the leaving entry.
@@ -64,8 +65,10 @@ export async function installProjectionHandoff(input: OwnershipInstallation): Pr
   let index = await commitProjectionIndex({ location: root.location, checkout: root.checkout,
     index: withProjectionEntry(input.index, path, { ...journaled, refused: ownershipHandoffMark(journaled) }), checkpoint: root.context.checkpoint });
   await root.context.hooks?.beforeRebuildLink?.(path);
-  const linked = await retriedMoves({ checkpoint: root.context.checkpoint }).linkOnto(join(root.checkout, staged.result.location), join(root.checkout, path));
-  if (!linked) index = await commitProjectionIndex({ location: root.location, checkout: root.checkout,
+  const linked = await retriedMoves({ checkpoint: root.context.checkpoint })
+    .linkProjectionPath(join(root.checkout, staged.result.location), root.checkout, path);
+  if (linked.kind === "blocked") root.context.report?.({ path, copy: null, mark: blockedPathMark(linked.remedy) });
+  if (linked.kind !== "linked") index = await commitProjectionIndex({ location: root.location, checkout: root.checkout,
     index: withProjectionEntry(index, path, { ...previous, pending: true }), checkpoint: root.context.checkpoint });
   await root.context.checkpoint?.();
   await removeProjectionAsideFile(root.checkout, staged.result.location, root.context.checkpoint);

@@ -1,8 +1,8 @@
-/** Interrupt bounded caller capture work while preserving cleanup and opened-handle ownership. */
+/** interrupt bounded caller capture work while preserving cleanup and opened-handle ownership */
 import type { CheckExecutionIO } from "./execution.js";
 import type { EnvironmentCaptureIO } from "../environment-file.js";
 
-/** Apply one attempt signal to Git, filesystem observations and bounded file-copy operations. */
+/** apply one attempt signal to Git, filesystem observations and bounded file-copy operations */
 export function interruptibleCaptureIO(io: CheckExecutionIO, signal: AbortSignal): CheckExecutionIO {
   const before = <Args extends unknown[], Result>(operation: (...args: Args) => Result) => (...args: Args): Result => {
     signal.throwIfAborted();

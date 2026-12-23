@@ -252,7 +252,8 @@ async function planIndexedDependencyReconcile(input: PlanDependencyReconcileInpu
       continue;
     }
     const state = resolveSlugState(input.index, edge);
-    if (state === "shipped" || state === "integrating") {
+    // an integrating dependency may not have merged, so its edge stays until it ships
+    if (state === "shipped") {
       discharged.push(edge);
       continue;
     }
@@ -344,7 +345,7 @@ async function resolveRetiredEdge(
               })),
             };
       }
-      return state === "shipped" || state === "integrating"
+      return state === "shipped"
         ? { targets: [], discharged: [target], evidence, drops: [] }
         : { targets: [target], discharged: [], evidence, drops: [] };
     }
@@ -371,7 +372,7 @@ async function resolveRetiredEdge(
           })));
           continue;
         }
-        (state === "shipped" || state === "integrating" ? satisfied : retained).push(target);
+        (state === "shipped" ? satisfied : retained).push(target);
       }
       return {
         targets: canonicalEdges(retained),

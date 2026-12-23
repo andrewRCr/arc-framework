@@ -17,7 +17,8 @@ import { promisify } from "node:util";
 
 import { describe, expect, it } from "vitest";
 
-import { cleanupTempDir, createTempRepo, git, removeGitBackedDir, runArc } from "./helpers.js";
+import { createTempRepo, git, runArc } from "./helpers.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -26,7 +27,6 @@ interface SessionEnvelope {
   baseDistance?: unknown;
   baseBranchSync?: unknown;
   deliveryPosition?: unknown;
-  userReferenceReconcile?: unknown;
   materializableWorkUnits?: {
     ok: boolean;
     value?: {
@@ -47,9 +47,11 @@ function parseJson<T>(stdout: string): T {
   return JSON.parse(stdout.trim()) as T;
 }
 
-async function initializePublishedProject(): Promise<{ publisher: string; remote: string }> {
+async function initializePublishedProject(roots: string[]): Promise<{ publisher: string; remote: string }> {
   const publisher = await createTempRepo();
+  roots.push(publisher);
   const remote = await mkdtemp(join(tmpdir(), "arc-remote-boundary-origin-"));
+  roots.push(remote);
   const initialized = await runArc(["init", "--yes", "--name", "test-project"], publisher);
   expect(initialized.exitCode, initialized.stdout + initialized.stderr).toBe(0);
   await execFileAsync("git", ["init", "--bare", "--initial-branch=main", remote]);
@@ -89,9 +91,11 @@ async function objectInventory(repository: string): Promise<string[]> {
 
 describe("session-init E2E — real remote-access boundaries", () => {
   it("documents the remote reads that remain possible with the local status flags", async () => {
-    const { publisher, remote } = await initializePublishedProject();
-    const client = await mkdtemp(join(tmpdir(), "arc-local-status-"));
+    const roots: string[] = [];
     try {
+      const { publisher, remote } = await initializePublishedProject(roots);
+      const client = await mkdtemp(join(tmpdir(), "arc-local-status-"));
+      roots.push(client);
       await publishStore(publisher);
       await git(client, ["clone", remote, "."]);
       await configureClone(client);
@@ -116,18 +120,20 @@ describe("session-init E2E — real remote-access boundaries", () => {
       const defaults = help.stdout.split("Defaults:")[1]?.split("Choose one:")[0]?.replace(/\s+/gu, " ");
       expect.soft(defaults).toMatch(/session.remote_sync[^.]*even with --local or --no-fetch/u);
     } finally {
-      await Promise.all([cleanupTempDir(client), cleanupTempDir(publisher), removeGitBackedDir(remote)]);
+      await removeGitBackedDirs(roots);
     }
   });
 
   it.skipIf(process.platform === "win32")(
     "returns the same code-repository facts when linked-worktree common metadata is read-only",
     async () => {
-      const { publisher, remote } = await initializePublishedProject();
-      const worktreeRoot = await mkdtemp(join(tmpdir(), "arc-readonly-linked-worktree-"));
-      const linked = join(worktreeRoot, "linked");
+      const roots: string[] = [];
       let commonDir: string | undefined;
       try {
+        const { publisher } = await initializePublishedProject(roots);
+        const worktreeRoot = await mkdtemp(join(tmpdir(), "arc-readonly-linked-worktree-"));
+        roots.push(worktreeRoot);
+        const linked = join(worktreeRoot, "linked");
         await git(publisher, ["worktree", "add", "-b", "feat/linked-boundary", linked, "main"]);
         await seedWorkUnit(linked, "linked-boundary", { identity: "test-user", branch: "feat/linked-boundary", bind: linked,
           meta: { owner: "test-user", branch: "feat/linked-boundary", workClass: "Light", nextAction: "Continue execution" } });
@@ -147,26 +153,21 @@ describe("session-init E2E — real remote-access boundaries", () => {
           baseDistance: after.baseDistance,
           baseBranchSync: after.baseBranchSync,
           deliveryPosition: after.deliveryPosition,
-          userReferenceReconcile: after.userReferenceReconcile,
         }).toEqual({
           worktree: before.worktree,
           baseDistance: before.baseDistance,
           baseBranchSync: before.baseBranchSync,
           deliveryPosition: before.deliveryPosition,
-          userReferenceReconcile: before.userReferenceReconcile,
         });
         expect(after.deliveryPosition).toEqual({ ok: true, value: null });
-        expect(after.userReferenceReconcile, JSON.stringify(after.userReferenceReconcile)).toMatchObject({
-          ok: true,
-          value: { authority: { remoteEvidence: expect.stringMatching(/^(exact|not-applicable)$/u) } },
-        });
+        expect(before).not.toHaveProperty("userReferenceReconcile");
+        expect(after).not.toHaveProperty("userReferenceReconcile");
       } finally {
-        if (commonDir !== undefined) await execFileAsync("chmod", ["-R", "u+rwX", commonDir]);
-        await Promise.all([
-          cleanupTempDir(worktreeRoot),
-          cleanupTempDir(publisher),
-          removeGitBackedDir(remote),
-        ]);
+        try {
+          if (commonDir !== undefined) await execFileAsync("chmod", ["-R", "u+rwX", commonDir]);
+        } finally {
+          await removeGitBackedDirs(roots);
+        }
       }
     },
   );
@@ -175,11 +176,14 @@ describe("session-init E2E — real remote-access boundaries", () => {
     "keeps a missing advertised promisor object pending until an explicit retry materializes it",
     async () => {
       useInRepoStore();
-      const { publisher, remote } = await initializePublishedProject();
-      const clientRoot = await mkdtemp(join(tmpdir(), "arc-promisor-session-init-"));
-      const client = join(clientRoot, "client");
-      const wrapperRoot = await mkdtemp(join(tmpdir(), "arc-denied-live-expansion-"));
+      const roots: string[] = [];
       try {
+        const { publisher, remote } = await initializePublishedProject(roots);
+        const clientRoot = await mkdtemp(join(tmpdir(), "arc-promisor-session-init-"));
+        roots.push(clientRoot);
+        const client = join(clientRoot, "client");
+        const wrapperRoot = await mkdtemp(join(tmpdir(), "arc-denied-live-expansion-"));
+        roots.push(wrapperRoot);
         await git(remote, ["config", "uploadpack.allowFilter", "true"]);
         await execFileAsync("git", [
           "clone", "--filter=blob:none", pathToFileURL(remote).href, client,
@@ -241,12 +245,7 @@ describe("session-init E2E — real remote-access boundaries", () => {
           },
         });
       } finally {
-        await Promise.all([
-          cleanupTempDir(clientRoot),
-          cleanupTempDir(wrapperRoot),
-          cleanupTempDir(publisher),
-          removeGitBackedDir(remote),
-        ]);
+        await removeGitBackedDirs(roots);
       }
     },
   );
@@ -254,11 +253,13 @@ describe("session-init E2E — real remote-access boundaries", () => {
   it.skipIf(process.platform === "win32")(
     "refuses an exact graph relation in a real shallow clone while the full-history control is exact",
     async () => {
-      const { publisher, remote } = await initializePublishedProject();
-      const cloneRoot = await mkdtemp(join(tmpdir(), "arc-shallow-session-init-"));
-      const shallow = join(cloneRoot, "shallow");
-      const full = join(cloneRoot, "full");
+      const roots: string[] = [];
       try {
+        const { publisher, remote } = await initializePublishedProject(roots);
+        const cloneRoot = await mkdtemp(join(tmpdir(), "arc-shallow-session-init-"));
+        roots.push(cloneRoot);
+        const shallow = join(cloneRoot, "shallow");
+        const full = join(cloneRoot, "full");
         await execFileAsync("git", ["clone", "--depth=1", pathToFileURL(remote).href, shallow]);
         await execFileAsync("git", ["clone", pathToFileURL(remote).href, full]);
         await Promise.all([configureClone(shallow), configureClone(full)]);
@@ -300,11 +301,7 @@ describe("session-init E2E — real remote-access boundaries", () => {
           },
         });
       } finally {
-        await Promise.all([
-          cleanupTempDir(cloneRoot),
-          cleanupTempDir(publisher),
-          removeGitBackedDir(remote),
-        ]);
+        await removeGitBackedDirs(roots);
       }
     },
   );
@@ -313,11 +310,13 @@ describe("session-init E2E — real remote-access boundaries", () => {
     "returns a status-slot error without fetching an omitted promisor tree or blob",
     async () => {
       useInRepoStore();
-      const { publisher, remote } = await initializePublishedProject();
-      const clientRoot = await mkdtemp(join(tmpdir(), "arc-treeless-status-reader-"));
-      const client = join(clientRoot, "client");
-      const linked = join(clientRoot, "linked");
+      const roots: string[] = [];
       try {
+        const { publisher, remote } = await initializePublishedProject(roots);
+        const clientRoot = await mkdtemp(join(tmpdir(), "arc-treeless-status-reader-"));
+        roots.push(clientRoot);
+        const client = join(clientRoot, "client");
+        const linked = join(clientRoot, "linked");
         await git(remote, ["config", "uploadpack.allowFilter", "true"]);
         await execFileAsync("git", [
           "clone", "--filter=tree:0", pathToFileURL(remote).href, client,
@@ -402,11 +401,7 @@ describe("session-init E2E — real remote-access boundaries", () => {
         expect(await objectInventory(client), await readFile(trace, "utf8")).toEqual(before);
 
       } finally {
-        await Promise.all([
-          cleanupTempDir(clientRoot),
-          cleanupTempDir(publisher),
-          removeGitBackedDir(remote),
-        ]);
+        await removeGitBackedDirs(roots);
       }
     },
   );

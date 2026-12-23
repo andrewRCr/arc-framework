@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { OwnerIdentitySchema, RecordReferenceSchema, type RecordReference } from "../../src/lib/store/identity.js";
-import { KIND_REGISTRY } from "../../src/lib/store/registry.js";
+import { KIND_REGISTRY, type KindDefinition } from "../../src/lib/store/registry.js";
 import { canonicalize } from "../../src/lib/kernel/canonical/canonical-json.js";
 import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 import { createRefReadFixture } from "../helpers/store/ref-read.js";
@@ -143,6 +143,21 @@ describe.each(["files", "reftable"] as const)("registered ref decode (%s)", (for
       records: [expect.objectContaining({ content: "kept" })],
       diagnostics: [expect.objectContaining({ key: "bea/extra.txt.bea", kind: "key-mismatch" })], missed: true } });
   });
+  it.each([
+    ["bea/work/SESSION-NOTES.md.bea", ["personal/document", "personal/session-context"]],
+    ["bea/work/deeper/SESSION-NOTES.md.bea", ["personal/document", "personal/session-context"]],
+    ["andrew/errand-queue-bea.md.andrew", ["personal/document", "personal/errand-queue"]],
+  ] as const)("reports another person's %s to each kind whose path form it fits", async (key, kinds) => {
+    const f = await createRefReadFixture(format);
+    await plantRef(f.root, "refs/arc/user/andrew/personal", [
+      { path: "andrew/metadata-andrew.json", content: canonicalize({ formatVersion: 1, formats: {} }) }, { path: key, content: "wrong owner" },
+    ]);
+    for (const kind of kinds) {
+      expect(await f.store.list({ family: "personal", kind })).toMatchObject({ status: "ok",
+        result: { status: "complete", diagnostics: [expect.objectContaining({ key, kind: "key-mismatch" })], missed: true } });
+    }
+    expect(await f.store.list({ family: "personal", kind: "personal/inbox" })).toMatchObject({ status: "ok", result: { status: "absent" } });
+  });
   it("keeps raw companions while diagnosing unknown review and reserved subtree paths", async () => {
     const f = await createRefReadFixture(format);
     const valid = ["diagram.svg", "sub/notes.md", "README-alpha.md", "lineage/note.svg"];
@@ -194,4 +209,61 @@ describe.each(["files", "reftable"] as const)("registered ref decode (%s)", (for
       records: [expect.objectContaining({ content: "kept" })], diagnostics: expect.arrayContaining(personalPaths.map((key) =>
         expect.objectContaining({ key, kind: "malformed" }))), missed: true } });
   });
+});
+
+type PathOwner = { type: string; name: string; uid?: string };
+const PATH_OWNERS: Partial<Record<KindDefinition["owner"], readonly [PathOwner, PathOwner]>> = {
+  "work-item": [owner, { type: "work-item", name: "beta", uid: retiredUid }],
+  cohort: [{ type: "cohort", name: "alpha", uid }, { type: "cohort", name: "beta", uid: retiredUid }],
+  person: [{ type: "person", name: "andrew" }, { type: "person", name: "bea" }],
+};
+const PATH_KEYS = ["design", "meta", "nested/design", "SESSION-NOTES.md", "nested/SESSION-NOTES.md", "errand-queue-bea.md"];
+
+/** a kind's stored form with each owner coordinate taken from the owner picked for its position */
+function fillOwners(kind: KindDefinition, pick: (position: number) => PathOwner): string {
+  let position = 0;
+  return (kind.ref?.path ?? "").replace(/<(slug|uid|person)>/gu, (_token, coordinate: string) => {
+    const named = pick(position++);
+    return coordinate === "uid" ? named.uid ?? "" : named.name;
+  });
+}
+/** whether the holder's record of this kind would be stored at the path */
+function storesAt(kind: KindDefinition, holder: PathOwner, path: string): boolean {
+  const [before = "", after] = fillOwners(kind, () => holder).split("<key>");
+  if (after === undefined) return path === before;
+  const reference = RecordReferenceSchema.safeParse({ owner: holder, kind: kind.id, key: path.slice(before.length, -after.length) });
+  return reference.success && expandStoredPath(reference.data).path === path;
+}
+it("reports every wrong-owner path to each kind that could hold it", async () => {
+  const f = await createRefReadFixture("files");
+  const groups = new Map<string, { metadata: PlantTreeEntry; owners: readonly [PathOwner, PathOwner]; kinds: KindDefinition[]; paths: Set<string> }>();
+  for (const kind of Object.values(KIND_REGISTRY)) {
+    const owners = PATH_OWNERS[kind.owner];
+    if (!kind.ref || !owners || kind.family === "lineage") continue;
+    const [own, other] = owners;
+    const home = expandStoredPath(RecordReferenceSchema.parse({ owner: own, kind: kind.id,
+      ...(kind.key === null ? {} : { key: kind.key === "pass" ? { activity: "design", number: 2 } : "design" }) }));
+    const content = canonicalize(kind.owner === "work-item" ? metadata : { formatVersion: 1, formats: {}, ...(kind.owner === "cohort" ? { slug: "alpha" } : {}) });
+    const group = groups.get(home.ref) ?? { metadata: { path: home.metadataPath, content }, owners, kinds: [], paths: new Set<string>() };
+    groups.set(home.ref, group);
+    group.kinds.push(kind);
+    const coordinates = kind.ref.path.match(/<(?:slug|uid|person)>/gu)?.length ?? 0;
+    for (let wrong = 1; wrong < 2 ** coordinates; wrong += 1) for (const key of PATH_KEYS) {
+      group.paths.add(fillOwners(kind, position => wrong & 1 << position ? other : own).replace("<key>", key));
+    }
+  }
+  for (const [ref, { metadata: ownerMetadata, owners, kinds, paths }] of groups) {
+    await plantRef(f.root, ref, [ownerMetadata, ...[...paths].map(path => ({ path, content: "wrong owner" }))]);
+    const mismatched = async (family: KindDefinition["family"], kind?: KindDefinition["id"]): Promise<string[]> => {
+      const listed = await f.store.list({ family, ...(kind ? { kind } : {}) });
+      if (listed.status !== "ok" || listed.result.status === "unreadable") throw new Error(`No ${kind ?? family} listing`);
+      return listed.result.status === "absent" ? [] : listed.result.diagnostics.filter(entry => entry.kind === "key-mismatch").map(entry => entry.key);
+    };
+    const reported = (await Promise.all([...new Set(kinds.map(kind => kind.family))].map(family => mismatched(family)))).flat();
+    expect(reported, ref).not.toEqual([]);
+    for (const kind of kinds) {
+      const holdable = reported.filter(path => owners.some(holder => storesAt(kind, holder, path)));
+      expect(await mismatched(kind.family, kind.id), kind.id).toEqual(expect.arrayContaining(holdable));
+    }
+  }
 });

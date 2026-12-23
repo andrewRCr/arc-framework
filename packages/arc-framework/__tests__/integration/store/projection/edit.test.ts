@@ -131,7 +131,7 @@ it.each(["indexed", "unindexed", "new"] as const)("opens an archived Errand's %s
   if (kind === "new") success(await h.f.store.write({ action: "remove", reference: h.description.reference,
     expected: h.description.version, provenance: testProvenance }));
   directories.push(h.f.root);
-  const path = `${h.folder}/errand-alpha.md`;
+  const path = h.path;
   expect(await edit(h.f.store, h.f.root, path)).toMatchObject({ status: "ok" });
   expect(await readProjectionIndex(h.projected.location, true, { groups: "all" }))
     .toMatchObject({ kind: "index", index: { entries: { [path]: { kind: kind === "indexed" ? "record" : "ownerless", opened: true } } } });
@@ -198,7 +198,7 @@ it("names arc sync when an indexed file disappears during rights inspection", as
 it("names arc sync for a deleted stored file with no index entry", async () => {
   const h = await createErrandAdoptionFixture({ completed: true, unindexed: true });
   directories.push(h.f.root);
-  const path = `${h.folder}/errand-alpha.md`;
+  const path = h.path;
   await rm(join(h.f.root, path));
   expect(await edit(h.f.store, h.f.root, path)).toMatchObject({ status: "refused", refusal: {
     code: "edit-refused", remedy: { argv: ["arc", "sync"] },

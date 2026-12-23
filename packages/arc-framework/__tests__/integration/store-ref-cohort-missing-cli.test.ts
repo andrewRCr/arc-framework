@@ -88,7 +88,7 @@ describe.each(["reference", "ref"] as const)("missing cohort CLI repair over %s"
 
   it.each([false, true])("archive names the member's Cohort edit and succeeds after it, nested=%s", async nested => {
     const h = await fixture(backend, nested), before = success(await h.store.version());
-    const refused = await h.invoke(["archive", "arrived"]), text = refused.stdout + refused.stderr;
+    const refused = await h.invoke(["archive", "arrived", "--yes"]), text = refused.stdout + refused.stderr;
     expect(refused.exitCode).toBe(1);
     expect(text).toContain("arrived"); expect(text).toContain(h.path);
     expect(text).toMatch(/clear.*Cohort.*re-point/isu);
@@ -97,7 +97,7 @@ describe.each(["reference", "ref"] as const)("missing cohort CLI repair over %s"
     expect(success(await h.store.read({ reference: h.member.reference }))).toEqual(h.member);
     success(await h.store.write({ ...recordPut(h.member, { content: writeMetaCohort(h.member.content, null) }),
       provenance: { verb: "edit", lifecycleAction: "edit" } }));
-    const archived = await h.invoke(["archive", "arrived"]);
+    const archived = await h.invoke(["archive", "arrived", "--yes"]);
     expect(archived.exitCode ?? 0, archived.stdout + archived.stderr).toBe(0);
     expect(success(await h.store.read({ reference: h.member.reference })).placement?.kind).toBe("completed");
   }, timeLimit("interim60s"));

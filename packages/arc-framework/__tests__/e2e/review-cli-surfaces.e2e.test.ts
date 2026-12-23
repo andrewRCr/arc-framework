@@ -2,8 +2,8 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { execFile } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join, resolve, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { promisify } from "node:util";
 import { Ajv2020, type AnySchema } from "ajv/dist/2020.js";
@@ -12,11 +12,13 @@ import { createProductionSchemaRegistry } from "../../src/production-schema-regi
 import { projectKernelSchemaClosure } from "../../src/lib/kernel/schema/generate.js";
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
 import { runCli } from "../helpers/run-cli.js";
+import { resolveRealProgram, writeFakeProgram } from "../helpers/fake-program.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { timeLimit } from "../helpers/time-limit.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { adversarialRecordStep } from "../../src/lib/store/pre-flip-steps.js";
+import { quoteShellArgument } from "../../src/lib/release/commit-message-retry.js";
 
 const root = resolve(import.meta.dirname, "../../../..");
 const run = promisify(execFile);
@@ -62,6 +64,30 @@ describe("packaged review CLI surfaces", () => {
       remedy: { text: adversarialRecordStep("draft-readiness", "example") } });
   });
 
+  it("renders a corrected findings report and leaves the repository as it was", async () => {
+    const before = await run("git", ["status", "--porcelain", "--ignored"], { cwd: fixtureRoot });
+    const finding = { findingId: "p1-F1", locus: "draft.md", verificationRefs: ["draft.md"], title: "Two owners", issue: "Both claim it.",
+      recommendation: "Name one.", rationale: "Read both.", openQuestions: [], fails: "Grounding", sourceVerification: "verified",
+      verifiedSeverity: "major", disposition: "defer" };
+    const request = { schemaVersion: 1, review: { kind: "design", pass: 1, passLimit: 2 }, findings: [finding] };
+    const input = join(await mkdtemp(join(tmpdir(), "arc-review-report-")), "request.json");
+    await writeFile(input, JSON.stringify(request));
+    const refused = await runCli(["review", "report", input], { cwd: fixtureRoot });
+    expect(refused.exitCode).toBe(1);
+    expect(JSON.parse(refused.stdout)).toMatchObject({ mode: "review-report", error: { code: "invalid-input",
+      message: expect.stringContaining("trigger") } });
+    await writeFile(input, JSON.stringify({ ...request, findings: [{ ...finding, trigger: "seen" }] }));
+    const rendered = await runCli(["review", "report", input], { cwd: fixtureRoot });
+    expect(rendered.exitCode, rendered.stdout).toBe(0);
+    expect(JSON.parse(rendered.stdout)).toMatchObject({ state: "rendered", nextAction: "show-report",
+      payload: { dispositionReportText: expect.stringContaining("**Design review — pass 1** · 🟠 1 major") } });
+    expect(await run("git", ["status", "--porcelain", "--ignored"], { cwd: fixtureRoot })).toEqual(before);
+    // every command's shared store read leaves its temporary version ref behind
+    const refs = await run("git", ["for-each-ref", "--format=%(refname)"], { cwd: fixtureRoot });
+    expect(refs.stdout.split("\n").filter(ref => ref !== "" && !ref.startsWith("refs/arc/tmp/"))).toEqual([]);
+    await rm(dirname(input), { recursive: true, force: true });
+  });
+
   it("exposes every public review verb through packaged help", async () => {
     const [reviewHelp, hostedHelp] = await Promise.all([
       runCli(["review", "--help"], { cwd: fixtureRoot }),
@@ -91,6 +117,7 @@ describe("packaged review CLI surfaces", () => {
     [["review", "hosted", "await"], "urn:arc:schema:review-hosted-await-request"],
     [["review", "reduce"], "urn:arc:schema:review-reduce-request"],
     [["review", "respond"], "urn:arc:schema:review-respond-request"],
+    [["review", "report"], "urn:arc:schema:review-report-request"],
     [["review", "hosted", "request"], "urn:arc:schema:review-hosted-request-request"],
     [["review", "lane", "read"], "urn:arc:schema:review-lane-read-request"],
     [["review", "adversarial", "record"], "urn:arc:schema:review-adversarial-record-request"],
@@ -228,12 +255,11 @@ describe("packaged review CLI surfaces", () => {
   });
 
   it("closes stdin and disables prompts for machine-readable change-request Git reads", async () => {
-    const realGit = (await run("which", ["git"])).stdout.trim();
+    const basePath = process.env.PATH ?? "";
+    const realGit = quoteShellArgument(resolveRealProgram("git", basePath).split(sep).join("/"));
     const bin = join(fixtureRoot, "bin");
     await mkdir(bin);
-    const fakeGit = join(bin, "git");
-    await writeFile(fakeGit, `#!/bin/sh
-if [ "$1" = "ls-remote" ]; then
+    const body = `if [ "$1" = "ls-remote" ]; then
   if [ "$GIT_TERMINAL_PROMPT" != "0" ]; then
     echo git-prompt-enabled >&2
     exit 91
@@ -245,9 +271,9 @@ if [ "$1" = "ls-remote" ]; then
   echo noninteractive-boundary-ok >&2
   exit 93
 fi
-exec "${realGit}" "$@"
-`);
-    await chmod(fakeGit, 0o755);
+exec ${realGit} "$@"
+`;
+    const PATH = await writeFakeProgram(bin, "git", { runtime: "shell", basePath, body });
     await run("git", ["config", "remote.origin.url", "https://github.com/arc-framework/example.git"], {
       cwd: fixtureRoot,
     });
@@ -262,7 +288,7 @@ exec "${realGit}" "$@"
       "a".repeat(40),
     ], {
       cwd: fixtureRoot,
-      env: { PATH: `${bin}:${process.env.PATH ?? ""}` },
+      env: { PATH },
       timeout: timeLimit("interim2s"),
     });
 
@@ -354,7 +380,10 @@ exec "${realGit}" "$@"
     });
   });
 
-  it("no-ops from package defaults without touching a review carrier", async () => {
+  it("resolves an empty standard review list without touching a review carrier", async () => {
+    const configPath = join(fixtureRoot, ".arc", "system", "arc-config.yml");
+    const config = await readFile(configPath, "utf8");
+    await writeFile(configPath, config.replace(/^review\.standard_sources:.*$/mu, "review.standard_sources: []"));
     const inputPath = join(fixtureRoot, "resolve.json");
     await writeFile(inputPath, `${JSON.stringify({
       schemaVersion: 1,

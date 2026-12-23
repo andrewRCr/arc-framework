@@ -133,7 +133,7 @@ function auditOutcome(): Record<string, unknown> {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockInspection.mockReset().mockResolvedValue({ state: "local-ahead", ahead: 1, behind: 0, branch: "main",
+  mockInspection.mockReset().mockResolvedValue({ state: "local-ahead", ahead: 1, behind: 0, branch: "main", upstreamBranch: "main",
     remoteEvidence: "exact" });
   events.length = 0;
   branchPushFails = false;
@@ -218,7 +218,7 @@ describe("arc sync over an off-branch store", () => {
 
   it("reports the diverged branch and its counts in the dry-run JSON", async () => {
     mockInspection.mockResolvedValueOnce({
-      state: "diverged", ahead: 1, behind: 2, branch: "main", remoteEvidence: "exact",
+      state: "diverged", ahead: 1, behind: 2, branch: "main", upstreamBranch: "main", remoteEvidence: "exact",
     });
     const outcome = await syncJson(store(PULLED), { dryRun: true });
     expect(outcome).toMatchObject({

@@ -53,6 +53,7 @@ const expectedImplementationModules = [
   "./handlers/log.js",
   "./handlers/integration.js",
   "./handlers/review-adversarial.js",
+  "./handlers/review-report.js",
   "./handlers/review.js",
   "./handlers/reconcile.js",
   "./commands/check.js",

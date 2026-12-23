@@ -21,7 +21,7 @@ import {
 } from "./advisory-lock.js";
 import { resolveGitCommonDir } from "./git/exec.js";
 import { retryTransientFileSystemRefusal } from "./fs.js";
-import { withRenewableLease } from "./renewable-lease.js";
+import { withRenewableLease, type RenewableLeaseErrorObserver } from "./renewable-lease.js";
 import { NATIVE_LEASE_PROCESS } from "./lease-process.js";
 export { resolveProcessVisibilityScope } from "./lease-process.js";
 
@@ -53,6 +53,7 @@ export interface LocalTestAdmissionInput {
   readonly cwd: string;
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly tier: LocalTestRunLabel;
+  readonly onLeaseError?: RenewableLeaseErrorObserver | undefined;
 }
 
 /** Result of an admitted action, with queue latency present only when contention was observed. */
@@ -189,7 +190,7 @@ export async function withLocalHeavyTestAdmission<T>(
 
   const result = await withRenewableLease(handle, admissionStartedAt, async () => await action(), dependencies, {
     lock: "Local heavy-test lock", controller: "the admitted test controller",
-  });
+  }, { onError: input.onLeaseError });
   return {
     result,
     ...(admissionWaitMs === undefined ? {} : { waitMs: admissionWaitMs }),

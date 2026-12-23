@@ -20,10 +20,10 @@ full installation and setup walkthrough.
 │   └── in-flight/             # Other active work items selected by this checkout's in-flight view or pins
 │       ├── design-units/<slug>/ # Design units, grouped apart from Errands
 │       └── errands/<slug>/    # Errands
-├── backlog/                   # Future work pipeline (arc-in-git pm.mode only)
+├── backlog/                   # Future work, present once a stub or the project inbox exists
 │   ├── provisional/<slug>/    # Captured design-unit stubs, not yet committed-to
 │   └── planned/[<cohort>/]<slug>/ # Committed-to design units, optionally grouped by cohort
-├── completed/                 # Completed work (arc-in-git pm.mode only)
+├── completed/                 # Completed work by quarter, present once something is archived
 ├── reference/                 # Stable, long-lived documentation
 │   ├── QUICK-REFERENCE.md     # Environment context and command patterns
 │   ├── agent-briefs/          # Agent briefings loaded at session-init (ARC, PROJECT, CONTRIBUTOR variants)

@@ -25,20 +25,22 @@ export const StoreRecordSchema = z.strictObject({
   const belongsToWorkItem = value.reference.kind.startsWith("work-item/") || value.reference.kind.startsWith("review/");
   if (belongsToWorkItem && !value.reference.kind.endsWith("/conflict-record")
     && value.reference.owner.type === "work-item" && value.placement === undefined) {
-    context.addIssue({ code: "custom", message: "Work-item records require placement" });
+    context.addIssue({ code: "custom", path: ["placement"], message: "Work-item records require placement" });
   }
   if (value.reference.kind === "work-item/meta" && !WorkUnitReadPlacementSchema.safeParse(value.placement).success) {
-    context.addIssue({ code: "custom", message: "Invalid design-unit read placement" });
+    context.addIssue({ code: "custom", path: ["placement"], message: "Invalid design-unit read placement" });
   }
   if (value.reference.kind === "work-item/record" && !ErrandReadPlacementSchema.safeParse(value.placement).success) {
-    context.addIssue({ code: "custom", message: "Invalid Errand read placement" });
+    context.addIssue({ code: "custom", path: ["placement"], message: "Invalid Errand read placement" });
   }
   if (value.reference.kind === "cohort/document" && value.placement !== undefined
     && !CohortReadPlacementSchema.safeParse(value.placement).success) {
-    context.addIssue({ code: "custom", message: "Invalid completed-cohort read placement" });
+    context.addIssue({ code: "custom", path: ["placement"], message: "Invalid completed-cohort read placement" });
   }
   const primary = value.reference.kind === "work-item/meta" || value.reference.kind === "work-item/record";
-  if (!primary && value.aliases !== undefined) context.addIssue({ code: "custom", message: "Only primary records carry aliases" });
+  if (!primary && value.reference.kind !== "lineage/transition" && value.aliases !== undefined) {
+    context.addIssue({ code: "custom", message: "Only primary and transition records carry aliases" });
+  }
   if (!primary && value.links !== undefined) context.addIssue({ code: "custom", message: "Only primary records carry links" });
 });
 /** A record with exact mutation basis and conflict references. */
@@ -51,6 +53,8 @@ export const ListingDiagnosticSchema = z.strictObject({
   remedy: RemedySchema,
   /** Producer evidence that placement is the sole failure after content and coordinates validated. */
   rule: z.literal("placement").optional(),
+  /** an archived entry's path inside its owner's folder, which its key prefixes with the archive ref and that folder */
+  storedPath: z.string().min(1).optional(),
 }).refine((value) => value.rule === undefined || value.kind === "malformed", "Placement evidence requires a malformed diagnostic");
 /** An entry the family listing could not read safely. */
 export type ListingDiagnostic = z.infer<typeof ListingDiagnosticSchema>;

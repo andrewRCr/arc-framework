@@ -1,15 +1,15 @@
-/** Resolve every content dependency before admitting a reusable check key. */
+/** resolve every content dependency before admitting a reusable check key */
 import { resolve } from "node:path";
 import type { CheckDeclaration } from "./declaration.js";
 import { checkContentKey, type CheckKeyInput, type CheckMaterializedPathContent, type CheckPathContent } from "./key.js";
 import { matchTreeInputs, type TreeMatchIO } from "./matching.js";
 import type { TreeChange, TreePathChange } from "./tree.js";
 import type { SourcePresentationIndex } from "./runner/source-scope.js";
-/** Repository and runtime-fingerprint boundaries for key resolution. */
+/** repository and runtime-fingerprint boundaries for key resolution */
 export interface CheckKeyIO extends TreeMatchIO {
   runtime(command: readonly string[], cwd: string, environment?: NodeJS.ProcessEnv): Promise<{ exitCode: number; stdout: string }>;
 }
-/** Request content and resolved declarations supplied to key construction. */
+/** request content and resolved declarations supplied to key construction */
 export interface CheckKeyContext {
   id: string;
   check: CheckDeclaration["checks"][string];
@@ -19,19 +19,19 @@ export interface CheckKeyContext {
   paths: string[];
   base?: string;
   merged?: readonly string[];
-  /** Frozen explicit inputs shared by runtime qualification and command execution. */
+  /** frozen explicit inputs shared by runtime qualification and command execution */
   environmentIdentity?: string;
 }
 
-/** Content dependencies without observations of an execution runtime. */
+/** content dependencies without observations of an execution runtime */
 export type CheckKeyMaterial = Omit<CheckKeyInput, "globalRuntime" | "runtime" | "preparedRuntime">;
 
-/** Optional captured Git and presentation boundaries, excluding caller-local runtime execution. */
+/** optional captured Git and presentation boundaries, excluding caller-local runtime execution */
 export interface CheckKeyMaterialIO extends TreeMatchIO {
   readonly capturedSource?: { readonly root: string; readonly index: SourcePresentationIndex };
 }
 
-/** Read content dependencies without dispatching runtime-fingerprint commands. */
+/** read content dependencies without dispatching runtime-fingerprint commands */
 export async function resolveCheckKeyMaterial(io: CheckKeyMaterialIO, context: CheckKeyContext): Promise<CheckKeyMaterial | null> {
   const source = io.capturedSource;
   const selected = source === undefined ? context : { ...context, root: source.root };
@@ -56,10 +56,10 @@ function scopedPresentation(index: SourcePresentationIndex, inputs: readonly Tre
   } catch { return null; }
 }
 /**
- * Build a content key only when all requested dependencies can be read.
- * @param io - Tree matching boundaries
- * @param context - Checked content and declarations
- * @returns The complete digest, or no key when recording is disabled or a read is unavailable
+ * build a content key only when all requested dependencies can be read
+ * @param io - tree matching boundaries
+ * @param context - checked content and declarations
+ * @returns the complete digest, or no key when recording is disabled or a read is unavailable
  */
 export async function resolveCheckKey(io: CheckKeyIO, context: CheckKeyContext): Promise<string | null> {
   const { check, definition, root } = context;

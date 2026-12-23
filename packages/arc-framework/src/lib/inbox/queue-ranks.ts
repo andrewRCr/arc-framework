@@ -1,13 +1,13 @@
-/** Minimal queue-rank reassignment preserves the earliest longest current subsequence. */
+/** minimal queue-rank reassignment preserves the earliest longest current subsequence */
 import { placeRankedStub, type RankedStub } from "../store/concurrency/rank.js";
-/** Queue references qualify their list-local ID by the inbox. */
+/** queue references qualify their list-local ID by the inbox */
 export interface QueueReference { inbox: "personal" | "project"; id: string }
-/** Rank-bearing queue references in current order. */
+/** rank-bearing queue references in current order */
 export interface RankedQueueReference extends QueueReference { rank: string }
-/** Plan only ranks that must change for the requested whole-queue order.
- * @param current - Existing members ordered by rank and identity.
- * @param desired - Requested members in execution order.
- * @returns Assignment for each added/moved member and any tied successors.
+/** plan only ranks that must change for the requested whole-queue order
+ * @param current - existing members ordered by rank and identity
+ * @param desired - requested members in execution order
+ * @returns assignment for each added/moved member and any tied successors
  */
 export function queueRankAssignments(current: readonly RankedQueueReference[], desired: readonly QueueReference[]): RankedStub[] {
   const kept = longestCurrentSubsequence(current, desired);

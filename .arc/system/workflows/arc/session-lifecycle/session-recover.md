@@ -15,8 +15,10 @@ command the recovery injection supplies, keeping any `--seed-path <path>` operan
 checkout, whatever directory it runs from. Never reconstruct a seed from the harness summary.
 
 On `ready`, the audit's page names the checkout, the files to read in order and the workflow to resume; follow it, and
-nothing here is needed. Load this workflow when the audit stops, fails or prints something malformed, or when its page
-says to stop. `--json` returns the typed report, and `--roster` adds every registered checkout's row to it.
+nothing here is needed. From a checkout with no work open, it lists the Errands and other transient work open in other
+checkouts instead. No record says which session opened one, so match them against the compacted summary. Load this
+workflow when the audit stops, fails or prints something malformed, or when its page says to stop. `--json` returns the
+typed report, and `--roster` adds every registered checkout's row to it.
 
 Recovery belongs to the session that compacted and owns the work. An agent spawned to carry out a delegated task never
 runs it: that compaction erased nothing it was given, and if its own context compacts, it re-reads the task inputs it
@@ -28,8 +30,8 @@ A stop does not decide the project or work-item Owner's next action. Keep any re
 ready audit, load guessed context, or resume project work. Bounded diagnosis or repair and a retry of the exact audit
 may proceed within existing authority. A task instruction given before the stop is not authorization to resume project
 work with unresolved recovery. Subject to higher-priority harness instructions, only a fresh Owner acknowledgement of
-the disclosed stop may authorize a fresh-session re-entry or another named continuation; disclose that recovery remains
-unverified. Otherwise ask for direction.
+the disclosed stop, given in this session and not relayed by another, may authorize a fresh-session re-entry or another
+named continuation; disclose that recovery remains unverified. Otherwise ask for direction.
 
 Report each stop reason the page prints. When the command fails or its output is malformed, recovery cannot establish
 live state: report that and stop the same way. In a local review's root, recovery does not apply and every ARC command

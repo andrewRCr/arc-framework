@@ -4,18 +4,20 @@
  * Git's background auto-gc repacks objects under `.git/objects/pack` and can
  * race a recursive removal, surfacing a transient `ENOTEMPTY`/`EBUSY` mid-
  * teardown even after the caller is done with the repo. This primitive retries
- * those transient errnos with bounded backoff, then fails with a diagnostic
- * naming the path and the last errno. It is the single removal path for every
- * git-backed temp directory in the test suite, so the hardened teardown cannot
- * drift between call sites.
+ * those transient errnos with bounded backoff, then leaves the path to the test
+ * file's closing sweep, or without one fails with a diagnostic naming the path
+ * and the last errno. It is the single removal path for every git-backed temp
+ * directory in the test suite, so the hardened teardown cannot drift between
+ * call sites.
  */
 
 import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { sanitizeGitRepositoryEnvironment } from "../../src/lib/git/repository-environment.mjs";
+import { timeLimit, type TimeLimit } from "./time-limit.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -32,14 +34,21 @@ export interface RemoveGitBackedDirOptions {
   baseDelayMs?: number;
   /** Delay implementation between attempts. Injectable so tests skip real waits. */
   sleep?: (ms: number) => Promise<void>;
+  /**
+   * take over a path still in use once the attempts run out, instead of the failure thrown without one. defaults to the
+   * test file's sweep, where its project installs one.
+   */
+  defer?: (path: string) => void;
 }
 
 /** Errnos that indicate a transient teardown race worth retrying. */
-const RETRYABLE_ERRNOS = new Set(["ENOTEMPTY", "EBUSY"]);
+const RETRYABLE_ERRNOS = new Set(["ENOTEMPTY", "EBUSY", "EPERM"]);
 
 const DEFAULT_ATTEMPTS = 10;
 const DEFAULT_BASE_DELAY_MS = 20;
 const MAX_DELAY_MS = 500;
+const SWEEP_BUDGET_MS = timeLimit("interim60s");
+const SWEEP_DELAY_MS = 250;
 
 function defaultRemove(path: string): Promise<void> {
   return rm(path, { recursive: true, force: true });
@@ -58,7 +67,8 @@ function errnoOf(err: unknown): string | undefined {
  *
  * @param path - Absolute path to the directory to remove.
  * @param options - Retry tuning and injectable seams (see {@link RemoveGitBackedDirOptions}).
- * @throws If a non-transient error occurs, or the transient error persists past the attempt budget.
+ * @throws If a non-transient error occurs, or the transient error persists past the attempt budget with no sweep to
+ *   leave the path to.
  */
 export async function removeGitBackedDir(
   path: string,
@@ -68,20 +78,17 @@ export async function removeGitBackedDir(
   const attempts = options.attempts ?? DEFAULT_ATTEMPTS;
   const baseDelayMs = options.baseDelayMs ?? DEFAULT_BASE_DELAY_MS;
   const sleep = options.sleep ?? realSleep;
+  const defer = options.defer ?? installedSweep?.defer;
 
   let lastErrno: string | undefined;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
-    try {
-      await remove(path);
-      return;
-    } catch (err) {
-      const code = errnoOf(err);
-      if (code === undefined || !RETRYABLE_ERRNOS.has(code)) throw err;
-      lastErrno = code;
-      if (attempt < attempts) {
-        await sleep(Math.min(baseDelayMs * attempt, MAX_DELAY_MS));
-      }
-    }
+    lastErrno = await tryRemoval(path, remove);
+    if (lastErrno === undefined) return;
+    if (attempt < attempts) await sleep(Math.min(baseDelayMs * attempt, MAX_DELAY_MS));
+  }
+  if (defer !== undefined) {
+    defer(path);
+    return;
   }
 
   throw new Error(
@@ -89,24 +96,120 @@ export async function removeGitBackedDir(
   );
 }
 
+/** try one removal, resolving with the errno when the path is still in use */
+async function tryRemoval(path: string, remove: (path: string) => Promise<void>): Promise<string | undefined> {
+  try {
+    await remove(path);
+    return undefined;
+  } catch (err) {
+    const code = errnoOf(err);
+    if (code === undefined || !RETRYABLE_ERRNOS.has(code)) throw err;
+    return code;
+  }
+}
+
+/** the removals a test file's teardowns could not finish while something still used the path */
+export interface RemovalSweep {
+  /** leave a path for the sweep */
+  defer: (path: string) => void;
+  /** remove every deferred path as it is released, failing with each one still in use when the time runs out */
+  finish: () => Promise<void>;
+}
+
+/** time limit and injectable seams of a {@link RemovalSweep} */
+export interface RemovalSweepOptions extends Pick<RemoveGitBackedDirOptions, "remove" | "sleep"> {
+  /** how long the sweep waits for the deferred paths, in milliseconds */
+  budgetMs?: TimeLimit;
+  /** clock in milliseconds */
+  now?: () => number;
+}
+
+/**
+ * create a sweep for paths still in use at teardown
+ *
+ * Windows refuses to remove a directory any process works in or holds a file of. an operation a test's time limit
+ * abandoned runs on past that test's teardown and keeps its repository in use until it ends, so waiting for it belongs
+ * after the file's tests, where no teardown hook's own limit is spent on it.
+ * @param options - time limit and injectable seams
+ * @returns the sweep
+ */
+export function createRemovalSweep(options: RemovalSweepOptions = {}): RemovalSweep {
+  const { remove = defaultRemove, sleep = realSleep, budgetMs = SWEEP_BUDGET_MS, now = Date.now } = options;
+  const deferred = new Set<string>();
+  return {
+    defer: (path) => { deferred.add(path); },
+    finish: async () => {
+      const failures: unknown[] = [];
+      const deadline = now() + budgetMs;
+      while (deferred.size > 0) {
+        const late = now() >= deadline;
+        for (const path of [...deferred]) {
+          try {
+            leaveDirectory(path);
+            const errno = await tryRemoval(path, remove);
+            if (errno !== undefined && !late) continue;
+            if (errno !== undefined) failures.push(new Error(`Failed to remove '${path}' after the file's tests (last error: ${errno}).`));
+          } catch (error) {
+            failures.push(error);
+          }
+          deferred.delete(path);
+        }
+        if (deferred.size > 0) await sleep(SWEEP_DELAY_MS);
+      }
+      throwFailures(failures);
+    },
+  };
+}
+
+let installedSweep: RemovalSweep | undefined;
+
+/**
+ * install the sweep this worker's removals defer to
+ * @returns the sweep, which the caller finishes after the file's tests
+ */
+export function installRemovalSweep(): RemovalSweep {
+  installedSweep = createRemovalSweep();
+  return installedSweep;
+}
+
+/**
+ * move the worker's working directory out of a path, where a command run in process can leave it, and to the system's
+ * temporary directory when it was deleted, since Node cannot read it then
+ */
+function leaveDirectory(path: string): void {
+  try { process.cwd(); } catch (error) {
+    if (errnoOf(error) !== "ENOENT") throw error;
+    process.chdir(tmpdir());
+  }
+  const within = relative(resolve(path), process.cwd());
+  if (within !== ".." && !within.startsWith(`..${sep}`) && !isAbsolute(within)) process.chdir(dirname(resolve(path)));
+}
+
 /** Removal function used by {@link removeGitBackedDirs}. */
 export type GitBackedDirRemover = (path: string) => Promise<void>;
 
 /**
- * Remove multiple git-backed directories, attempting every path before
- * propagating the first teardown failure.
+ * remove several git-backed directories, waiting for every removal before reporting each failure
  *
- * @param paths - Absolute paths to remove.
- * @param remove - Removal implementation; injectable for deterministic tests.
- * @throws The first removal failure after every path has been attempted.
+ * one failure is thrown as it is and two or more as an `AggregateError`, whose errors Vitest records separately on the
+ * task, so no root's failed removal hides behind another's
+ *
+ * @param paths - absolute paths to remove
+ * @param remove - removal implementation; injectable for deterministic tests
  */
 export async function removeGitBackedDirs(
   paths: readonly string[],
   remove: GitBackedDirRemover = removeGitBackedDir,
 ): Promise<void> {
   const results = await Promise.allSettled(paths.map((path) => remove(path)));
-  const failure = results.find((result) => result.status === "rejected");
-  if (failure?.status === "rejected") throw failure.reason;
+  const failures = results.flatMap((result) => result.status === "rejected" ? [result.reason as unknown] : []);
+  throwFailures(failures);
+}
+
+/** throw one failure as it is, or several as an `AggregateError` */
+function throwFailures(failures: readonly unknown[]): void {
+  if (failures.length === 1) throw failures[0];
+  if (failures.length > 1) throw new AggregateError(failures, `${failures.length} removals failed`);
 }
 
 /**

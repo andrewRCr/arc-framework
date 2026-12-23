@@ -7,6 +7,7 @@ import { makeVitestControllerFixture, runVitestControllerFixture } from "../help
 import { nestedRunLimit } from "../helpers/call-limit.js";
 import { timeLimit } from "../helpers/time-limit.js";
 import { localVitestTierArguments } from "../../src/lib/local-vitest-runner.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 const isolatedSuites = ["store-ref-timing", "store-ref-projection-timing", "store-ref-bursts", "store-ref-projection-bursts-default",
   "store-ref-projection-bursts-separate"];
@@ -20,10 +21,13 @@ it("runs timing and bursts once without overlap while ordinary store suites stil
     const directory = join(fixture.packageRoot, "__tests__/integration");
     await mkdir(directory, { recursive: true });
     await writeFile(join(directory, "global-setup.ts"), "export function setup() {}\n");
-    // The integration project's setup file guards real index writes, which these synthetic suites never make.
-    const guard = join(fixture.packageRoot, "__tests__/helpers/store/projection/index-schema-guard.ts");
-    await mkdir(dirname(guard), { recursive: true });
-    await writeFile(guard, "export {};\n");
+    // the integration project's setup files guard real index writes and finish real fixture removals, and these
+    // synthetic suites make neither.
+    for (const name of ["store/projection/index-schema-guard.ts", "removal-sweep.ts"]) {
+      const setupFile = join(fixture.packageRoot, "__tests__/helpers", name);
+      await mkdir(dirname(setupFile), { recursive: true });
+      await writeFile(setupFile, "export {};\n");
+    }
     for (const name of selectedSuites) {
       const isolated = isolatedSuites.includes(name);
       await writeFile(join(directory, `${name}.test.ts`), `
@@ -63,5 +67,5 @@ it(${JSON.stringify(name)}, async () => {
         expect(otherEnd < start || otherStart > end, events.join("\n")).toBe(true);
       }
     }
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(timeLimit("interim30s")));

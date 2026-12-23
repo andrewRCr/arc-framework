@@ -22,7 +22,7 @@
  * @module
  */
 
-import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
@@ -34,6 +34,7 @@ import { DeliveryStateV1Schema } from "../../src/lib/delivery/schema.js";
 import { deliveryFourMemberStackPlanFixture } from "../fixtures/delivery-plan.js";
 import { deliveryStateFixture } from "../fixtures/delivery-state.js";
 import { git } from "../e2e/helpers.js";
+import { writeFakeProgram } from "./fake-program.js";
 
 const REPOSITORY = "owner/repo";
 export const OPERATION_ID = "native-suffix-landing";
@@ -315,10 +316,8 @@ async function writeFakeHost(repository: string, input: {
   // Outside the working tree: settlement checks out the terminal top and refuses a dirty worktree, which an
   // untracked stub in the tree would trip.
   const fakeBin = join(repository, ".git", "fake-bin");
-  const fakeGh = join(fakeBin, "gh");
   await mkdir(fakeBin, { recursive: true });
-  await writeFile(fakeGh, [
-    "#!/bin/sh",
+  const body = [
     "case \"$*\" in",
     "  *\"pr checks \"*) printf '[]\\n'; exit 0 ;;",
     "  *\"rules/branches/\"*) printf '[[]]\\n'; exit 0 ;;",
@@ -365,9 +364,9 @@ async function writeFakeHost(repository: string, input: {
     "  *) echo \"unexpected gh invocation: $*\" >&2; exit 1 ;;",
     "esac",
     "",
-  ].join("\n"));
-  await chmod(fakeGh, 0o755);
-  return { PATH: `${fakeBin}:${process.env.PATH ?? ""}` };
+  ].join("\n");
+  const PATH = await writeFakeProgram(fakeBin, "gh", { runtime: "shell", basePath: process.env.PATH ?? "", body });
+  return { PATH };
 }
 
 /**

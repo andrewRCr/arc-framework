@@ -1,10 +1,11 @@
 /** The portability npm route executes build, runner, and repository environment coverage. */
-import { execa } from "execa";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import { makeVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
 import { timeLimit } from "../helpers/time-limit.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 it("executes the required build, runner, and repository environment suites", async () => {
   const fixture = await makeVitestControllerFixture();
@@ -40,7 +41,7 @@ import { appendFileSync } from "node:fs";
 it("executes the selected portability suite", () => appendFileSync(${JSON.stringify(fixture.events)}, ${JSON.stringify("suite:" + file + "\n")}));
 `);
     }
-    const result = await execa("npm", ["run", "-s", "test:portability"], {
+    const result = await execaWithTimeLimit("npm", ["run", "-s", "test:portability"], {
       // An enclosing check's base names a commit the fixture lacks; a run given none takes every store suite.
       cwd: fixture.root, env: { CI: "1", ARC_E2E_SKIP_BUILD: "1", ARC_CHECK_BASE: undefined, ARC_CHECK_TREE: undefined },
       reject: false, timeout: timeLimit("interim30s"),
@@ -50,5 +51,5 @@ it("executes the selected portability suite", () => appendFileSync(${JSON.string
       .filter((line) => line.startsWith("suite:")).map((line) => line.slice("suite:".length)).sort();
     expect(selected).toEqual([...required].sort());
     await expect(readFile(join(fixture.packageRoot, ".config-loads"))).rejects.toMatchObject({ code: "ENOENT" });
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, timeLimit("interim60s"));

@@ -1,10 +1,11 @@
 /** Native discovery precedes admission and retains the controller closing boundary. */
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeVitestControllerFixture, runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
 import { nestedRunLimit } from "../helpers/call-limit.js";
 import { timeLimit } from "../helpers/time-limit.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 it("rejects empty discovery before attempting Git-backed admission and closes the controller", async () => {
   const fixture = await makeVitestControllerFixture();
@@ -15,7 +16,7 @@ it("rejects empty discovery before attempting Git-backed admission and closes th
     expect(result.stderr).not.toContain("not a git repository");
     expect(result.code).toBe(1);
     expect(await readFile(fixture.events, "utf8")).toContain("closed");
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(timeLimit("interim30s")));
 
 it("preserves native parsing errors before setup instead of explaining them as empty selection", async () => {
@@ -30,7 +31,7 @@ it("preserves native parsing errors before setup instead of explaining them as e
     const events = await readFile(fixture.events, "utf8");
     expect(events).not.toContain("unit-setup");
     expect(events).toContain("closed");
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(timeLimit("interim30s")));
 
 it("refines mixed native discovery with cross-file only before Git-backed heavy admission", async () => {
@@ -60,7 +61,7 @@ it("excluded integration", () => appendFileSync(${JSON.stringify(fixture.events)
     const nativeEvents = await readFile(fixture.events, "utf8");
     expect(nativeEvents).toContain("unit-worker");
     expect(nativeEvents).not.toContain("integration-");
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(timeLimit("interim30s")));
 
 it("keeps mixed discovery heavy when native pre-parsing is disabled", async () => {
@@ -77,5 +78,5 @@ it("keeps mixed discovery heavy when native pre-parsing is disabled", async () =
     const events = await readFile(fixture.events, "utf8");
     expect(events).not.toContain("integration-setup");
     expect(events).toContain("closed");
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(timeLimit("interim30s")));

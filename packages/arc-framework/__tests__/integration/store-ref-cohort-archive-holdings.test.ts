@@ -44,7 +44,7 @@ describe.each(["reference", "ref"] as const)("registered archive holdings over %
     const subjectRef = f.reference("work-item/meta", "subject");
     const subject = await seed(f, subjectRef, makeMetaFixture(subjectRef.owner.name, { cohort: "renamed" }));
     for (let attempt = 0; attempt < 2; attempt++) {
-      const result = await repairCli(cli, ["archive", subjectRef.owner.name], options);
+      const result = await repairCli(cli, ["archive", subjectRef.owner.name, ...(attempt === 0 ? ["--yes"] : [])], options);
       expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
       expect(result.stdout.match(/Cohort renamed remains open/gu)).toHaveLength(1);
       expect(result.stdout).toContain(memberRef.owner.name);
@@ -92,7 +92,7 @@ it.each([false, true])("archive advice repairs every child member, other-prefix 
     content: writeMetaCohort(current.content, `${otherRef.owner.name}/${childRef.owner.name}`) });
   const renamed = RecordReferenceSchema.parse({ ...parent.reference, owner: { ...parent.reference.owner, name: "renamed" } });
   success(await f.store.write({ ...update(f, parent, content("renamed")), reference: renamed }));
-  const archived = await repairCli(cli, ["archive", subject.reference.owner.name], options);
+  const archived = await repairCli(cli, ["archive", subject.reference.owner.name, "--yes"], options);
   expect(archived.exitCode ?? 0, archived.stdout + archived.stderr).toBe(0);
   const notice = archived.stdout.split("\n").find(line => line.includes(`Cohort ${childRef.owner.name} remains open.`));
   expect(notice).toBeDefined();

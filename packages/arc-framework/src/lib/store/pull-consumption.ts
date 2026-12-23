@@ -5,6 +5,18 @@ import type { Remedy } from "./refusal.js";
 import type { Store } from "./contract.js";
 import { pullSelectedStore } from "./operational-sync-bindings.js";
 
+const writtenPulls = new WeakSet<PullResult>();
+
+/** record that the consumer has written this pull's notices */
+export function markPullNoticesWritten(pull: PullResult): void {
+  writtenPulls.add(pull);
+}
+
+/** check whether a consumer already wrote this pull's notices */
+export function pullNoticesWritten(pull: PullResult): boolean {
+  return writtenPulls.has(pull);
+}
+
 /** Proceed with the rendered notices to surface, or stop for the state remote's stated reason, surfacing them first. */
 export type PullConsumption = ({ kind: "proceed"; notices: string[] } | { kind: "stop"; reason: string; notices: string[] })
   & { /** Exact notice a consumer suppresses when it presents the question itself. */ designationNotice?: string };
@@ -57,6 +69,7 @@ export async function pullHistoryForRetry(store: Pick<Store, "pull">, history: N
   const pulled = await pullSelectedStore(store, history);
   const consumed = consumePull(pulled);
   writePullNotices(consumed.notices, write);
+  markPullNoticesWritten(pulled);
   return consumed.kind === "proceed" && consumed.designationNotice === undefined;
 }
 

@@ -313,12 +313,10 @@ Review can take days. You can advance other in-flight work while the pull reques
 - **`Integrating` marks the wait before archival.** The design unit has left active development. Its branch, pull
   request, and checkout remain available for review and integration while you focus on other work.
 - **Handing off across the wait is normal.** [Session Handoff][session-handoff] records the resume point in the stored
-  meta for an `Integrating` design unit. For an archived unit awaiting merge, the workflow uses the saved lifecycle
-  state and names the pending integration step in the handoff summary. It uses working memory for needed context the
-  store's design-unit records do not already hold.
+  meta for an `Integrating` design unit.
 - **Archive timing follows `archive.cadence`.** With `with-integration` (the default), integration archives the design
-  unit before merge and records it as `Shipped`. With `manual`, the archive runs separately after landing. Under both
-  settings, terminal branch and worktree cleanup follow landing, archival, and delivery closeout.
+  unit once its merge is confirmed and records it as `Shipped`. With `manual`, the archive runs separately after
+  landing. Under both settings, terminal branch and worktree cleanup follow landing, archival, and delivery closeout.
 - **Answer review feedback on the branch, append-only.** Changes a reviewer asks for land as new commits on the
   still-shared branch — append-only still holds, since the branch is still pushed — not as a rewrite. The single
   sanctioned history cleanup still waits for the actual merge.

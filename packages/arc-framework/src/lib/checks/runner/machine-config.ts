@@ -1,4 +1,4 @@
-/** Read only the machine-local subprocess runner setting for eligible checks. */
+/** read only the machine-local subprocess runner setting for eligible checks */
 import type { CheckDeclaration } from "../declaration.js";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -11,19 +11,19 @@ const LiteralArgumentSchema = z.string().refine(value => !value.includes("\0"));
 const RunnerArgvSchema = z.tuple([LiteralArgumentSchema.refine(value => value.length > 0)]).rest(LiteralArgumentSchema);
 const YamlNodeKindSchema = z.object({ kind: z.string().nullable() });
 
-/** Machine-file location and literal adapter executable/arguments. */
+/** machine-file location and literal adapter executable/arguments */
 export interface MachineCheckRunnerConfiguration {
   file: string;
   argv: [string, ...string[]];
 }
 
-/** Operating-system home and machine-file read boundary. */
+/** operating-system home and machine-file read boundary */
 export interface MachineCheckRunnerConfigIO {
   home?: () => string;
   readFile?: (file: string) => Promise<string>;
 }
 
-/** Read the machine runner for a selected eligible check without consulting project configuration. */
+/** read the machine runner for a selected eligible check without consulting project configuration */
 export async function readMachineCheckRunner(
   check: Pick<CheckDeclaration["checks"][string], "runner">, io: MachineCheckRunnerConfigIO = {},
 ): Promise<MachineCheckRunnerConfiguration | undefined> {
@@ -55,7 +55,7 @@ function parseMachineDocument(text: string, file: string): object | undefined {
   try {
     document = load(text, options);
   } catch { throw configurationError(file, "contains malformed YAML"); }
-  // Empty documents and explicit null both decode to null; the root node kind distinguishes them.
+  // empty documents and explicit null both decode to null; the root node kind distinguishes them
   if (document === undefined || root.kind === null) return undefined;
   if (root.kind !== "mapping" || typeof document !== "object" || document === null) {
     throw configurationError(file, "requires a mapping document");

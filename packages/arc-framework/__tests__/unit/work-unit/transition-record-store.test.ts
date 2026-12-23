@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fixturePath } from "../../helpers/fixture-path.js";
 
 import { LineageRecordSchema, writeLineageRecord, type LineageRecord } from "../../../src/lib/store/kinds/lineage/index.js";
 import {
@@ -25,17 +26,20 @@ function memoryFs() {
   const files = new Map<string, string>();
   const fs: TransitionRecordFs = {
     lstat: async (path) => {
-      if (symlinks.has(path)) return { isDirectory: () => false, isSymbolicLink: () => true };
-      if (directories.has(path)) return { isDirectory: () => true, isSymbolicLink: () => false };
+      const key = fixturePath(path);
+      if (symlinks.has(key)) return { isDirectory: () => false, isSymbolicLink: () => true };
+      if (directories.has(key)) return { isDirectory: () => true, isSymbolicLink: () => false };
       throw Object.assign(new Error("missing"), { code: "ENOENT" });
     },
     mkdir: async (path) => {
-      if (directories.has(path)) throw Object.assign(new Error("occupied"), { code: "EEXIST" });
-      directories.add(path);
+      const key = fixturePath(path);
+      if (directories.has(key)) throw Object.assign(new Error("occupied"), { code: "EEXIST" });
+      directories.add(key);
     },
     writeFile: async (path, content) => {
-      if (files.has(path)) throw Object.assign(new Error("occupied"), { code: "EEXIST" });
-      files.set(path, content);
+      const key = fixturePath(path);
+      if (files.has(key)) throw Object.assign(new Error("occupied"), { code: "EEXIST" });
+      files.set(key, content);
     },
   };
   return { fs, directories, symlinks, files };
@@ -55,7 +59,7 @@ describe("transition record store", () => {
     expect(resolveTransitionRecordRelativePath("retired-origin")).toBe(
       `${TRANSITION_RECORD_NAMESPACE}/retired-origin.json`,
     );
-    expect(resolveTransitionRecordPath("/repo", "retired-origin")).toBe(
+    expect(fixturePath(resolveTransitionRecordPath("/repo", "retired-origin"))).toBe(
       `/repo/${TRANSITION_RECORD_NAMESPACE}/retired-origin.json`,
     );
   });

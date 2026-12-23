@@ -1,8 +1,8 @@
 /** Review contribution applicability against real Git topology. */
 
 import { execFile } from "node:child_process";
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 
 import { afterEach, describe, expect, it } from "vitest";
@@ -53,14 +53,14 @@ import { composeDeliveryMemberTarget } from
   "../../src/scripts/review-gate/hosts/local/repository-target.js";
 import type { ReviewResult } from
   "../../src/scripts/review-gate/core/review-result.js";
-import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 
 const execFileAsync = promisify(execFile);
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map(async (root) => removeGitBackedDir(root)));
+  await removeGitBackedDirs(roots.splice(0));
 });
 
 describe("review contribution applicability against Git", () => {
@@ -211,6 +211,89 @@ describe("review contribution applicability against Git", () => {
       paths: ["first.txt"],
       contributionChanged: true,
     });
+  });
+
+  it("keeps a review after its spec's review copy alone is removed, and leaves every other movement to a decision", async () => {
+    const repository = await createTempRepoCore({ prefix: "arc-review-copy-" });
+    roots.push(repository);
+    const run = async (args: string[]): Promise<string> => (
+      await execFileAsync("git", args, { cwd: repository })
+    ).stdout.trim();
+    const write = async (path: string, content: string) => {
+      await mkdir(dirname(join(repository, path)), { recursive: true });
+      await writeFile(join(repository, path), content, "utf8");
+      await run(["add", path]);
+    };
+    const commit = async (message: string): Promise<string> => {
+      await run(["commit", "-m", message]);
+      return run(["rev-parse", "HEAD"]);
+    };
+    const copy = ".arc/specs/example/spec-example.md";
+    const otherCopy = ".arc/specs/other/spec-other.md";
+    await write("root.txt", "root\n");
+    const base = await commit("root");
+    await run(["checkout", "-b", "reviewed"]);
+    await write("feature.txt", "feature\n");
+    await write(copy, "# Spec\n");
+    await write(otherCopy, "# Other spec\n");
+    const component = (revision: string) => run(["update-index", "--add", "--cacheinfo",
+      `160000,${revision},vendor/component`]);
+    await component(base);
+    const priorHead = await commit("reviewed change");
+    await run(["config", "diff.ignoreSubmodules", "all"]);
+
+    const projectAfter = async (change: () => Promise<unknown>, reviewCopyPath?: string) => {
+      await run(["checkout", "--detach", priorHead]);
+      await change();
+      const currentHead = await commit("move the head");
+      return projectGitReviewContributionApplicability({
+        selector: {
+          schemaVersion: 1,
+          repositoryId: "repository-1",
+          repository: "owner/repository",
+          pullRequest: 42,
+          lane: "standard",
+          sourceId: "delegated-agent",
+          priorAttemptId: "attempt-prior",
+          priorHead,
+          currentHead,
+          priorBase: base,
+          currentBase: base,
+        },
+        exec: createRawGitExec(repository),
+        observeEndpoints: async () => ({ head: currentHead, base }),
+        ...(reviewCopyPath === undefined ? {} : { reviewCopyPath }),
+      });
+    };
+    const removeCopy = () => run(["rm", copy]);
+
+    await expect(projectAfter(removeCopy, copy)).resolves.toMatchObject({
+      state: "applicable",
+      proof: "mechanical-reapply",
+      contributionChanged: false,
+      paths: [],
+    });
+    await expect(projectAfter(removeCopy)).resolves.toMatchObject({ state: "decision-required", paths: [copy] });
+    await expect(projectAfter(() => write(copy, "# Spec, amended\n"), copy))
+      .resolves.toMatchObject({ state: "decision-required", paths: [copy] });
+    await expect(projectAfter(() => run(["rm", otherCopy]), copy))
+      .resolves.toMatchObject({ state: "decision-required", paths: [otherCopy] });
+    await expect(projectAfter(async () => {
+      await removeCopy();
+      await write("feature.txt", "feature changed\n");
+    }, copy)).resolves.toMatchObject({ state: "decision-required", paths: [copy, "feature.txt"] });
+    await expect(projectAfter(async () => {
+      await removeCopy();
+      await component(priorHead);
+    }, copy)).resolves.toMatchObject({ state: "decision-required", paths: [copy, "vendor/component"] });
+    // git lists the lookalike first, where a decoder would drop its leading byte order mark
+    const lookalike = `\uFEFF${copy}`;
+    await writeFile(join(repository, ".git", "order"), `${lookalike}\n`, "utf8");
+    await run(["config", "diff.orderFile", ".git/order"]);
+    await expect(projectAfter(async () => {
+      await removeCopy();
+      await run(["update-index", "--add", "--cacheinfo", `160000,${priorHead},${lookalike}`]);
+    }, copy)).resolves.toMatchObject({ state: "decision-required", paths: [copy, lookalike] });
   });
 
   it("validates a private member through the production Git target observer", async () => {

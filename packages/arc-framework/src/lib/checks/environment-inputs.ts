@@ -1,25 +1,25 @@
-/** Run-owned frozen explicit environment inputs, independent of execution placement. */
+/** run-owned frozen explicit environment inputs, independent of execution placement */
 import type { EnvironmentInputDeclarations } from "./environment-declaration.js";
 import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
 import { captureEnvironmentFile, EnvironmentFileCaptureError, EnvironmentStorageError, nodeEnvironmentCaptureIO,
   type EnvironmentCaptureIO } from "./environment-file.js";
 
-/** A captured input's literal presence or frozen file descriptor. */
+/** a captured input's literal presence or frozen file descriptor */
 export type CapturedBinding =
   | { readonly kind: "value"; readonly state: "unset" }
   | { readonly kind: "value"; readonly state: "set"; readonly value: string }
   | { readonly kind: "file"; readonly state: "unset" | "empty" }
   | { readonly kind: "file"; readonly state: "file"; readonly path: string; readonly digest: string; readonly bytes: number };
 
-/** Immutable captured bindings and their owned storage lifetime. */
+/** immutable captured bindings and their owned storage lifetime */
 export interface CapturedEnvironmentInputs {
   readonly bindings: Readonly<Record<string, CapturedBinding>>;
   readonly identity: string;
   dispose(): Promise<void>;
 }
 
-/** Rebind frozen inputs while retaining unrelated native/provider ambient policy. */
+/** rebind frozen inputs while retaining unrelated native/provider ambient policy */
 export function bindCapturedEnvironment(
   bindings: Readonly<Record<string, CapturedBinding>>, ambient: NodeJS.ProcessEnv, platform: NodeJS.Platform = process.platform,
 ): NodeJS.ProcessEnv {
@@ -39,7 +39,7 @@ function capturedBindingValue(binding: CapturedBinding): string | undefined {
   return binding.state === "file" ? binding.path : undefined;
 }
 
-/** Digest captured values and file bytes without transport or original file paths. */
+/** digest captured values and file bytes without transport or original file paths */
 function capturedEnvironmentIdentity(bindings: Readonly<Record<string, CapturedBinding>>): string {
   const entries = Object.entries(bindings).sort(([first], [second]) => first < second ? -1 : first > second ? 1 : 0)
     .map(([name, binding]) => ({ name, kind: binding.kind, state: binding.state,
@@ -62,7 +62,7 @@ async function captureBinding(
   return { kind, state: "file", ...file };
 }
 
-/** Freeze declared caller bindings before probes or execution. */
+/** freeze declared caller bindings before probes or execution */
 export async function captureEnvironmentInputs(
   inputs: EnvironmentInputDeclarations, cwd: string,
   options: { environment?: NodeJS.ProcessEnv; io?: EnvironmentCaptureIO } = {},

@@ -16,9 +16,16 @@ import { readRefMetadata } from "./metadata.js";
 import { revalidateLookupAcquisition, type RefLookupAcquisition } from "./lookup-acquisition.js";
 import { refObjectFault } from "./object-fault.js";
 import { missingHistoryRefs } from "./missing-history.js";
+import { withLookupNameIndex, type LookupNameIndex } from "./lookup-index.js";
+import { freezeValueLike } from "./freeze-value.js";
 
 /** Readable scan evidence plus the namespaces omitted from it. */
-export interface RefLookupCapture { trees: ReadonlyMap<string, RefLookupTree>; unreadable: ReadonlyMap<string, StoreRefusal>; acquisition?: RefLookupAcquisition }
+export interface RefLookupCapture {
+  trees: ReadonlyMap<string, RefLookupTree>;
+  unreadable: ReadonlyMap<string, StoreRefusal>;
+  acquisition?: RefLookupAcquisition;
+  nameIndex?: LookupNameIndex;
+}
 
 const cache = new Map<string, { signature: string; capture: RefLookupCapture }>();
 
@@ -30,8 +37,42 @@ export async function readLookupTrees(context: RefBackendContext, identity: stri
 /** Resolve exactly the supplied tips without taking a second live namespace snapshot. */
 export async function readCapturedLookupTrees(context: RefBackendContext, all: ReadonlyMap<string, string>,
   identity: string | null = null, revalidate = false, saved = false): Promise<StoreResult<RefLookupCapture>> {
-  const tips = new Map([...all].filter(([ref]) => matchesFamilyRef(ref, "work-item") || matchesFamilyRef(ref, "cohort")
+  const session = context.readSession;
+  if (session && !saved && (all === session.tips || all === session.tipsWithHistory)) {
+    return session.lookupCapture ??= captureSessionLookupTrees(context, session);
+  }
+  const tips = selectLookupTips(all, identity);
+  if (session) return captureLookupTrees(context, tips, saved);
+  return readProcessLookupTrees(context, tips, identity, revalidate, saved);
+}
+
+function selectLookupTips(all: ReadonlyMap<string, string>, identity: string | null): Map<string, string> {
+  return new Map([...all].filter(([ref]) => matchesFamilyRef(ref, "work-item") || matchesFamilyRef(ref, "cohort")
     || isArchiveRef(ref) || ref === "refs/arc/project/registry" || identity !== null && ref === `refs/arc/user/${identity}/claims`));
+}
+
+async function captureSessionLookupTrees(context: RefBackendContext, session: NonNullable<RefBackendContext["readSession"]>):
+Promise<StoreResult<RefLookupCapture>> {
+  let complete = false;
+  try {
+    // a name-only record read can resolve without an identity
+    const identity = await context.identity().catch(() => null);
+    const tips = selectLookupTips(session.tips, identity);
+    const captured = await captureLookupTrees(context, tips, false);
+    if (captured.status !== "ok") return captured;
+    const acquired = captured.result.acquisition;
+    complete = acquired !== undefined && acquired.entries.size === tips.size
+      && acquired.objects.every(query => acquired.values.get(query) != null)
+      // every later lookup in the session returns these refusals, so the capture keeps them only frozen
+      && [...captured.result.unreadable.values()].every(refusal => freezeValueLike(refusal));
+    return captured;
+  } finally {
+    if (!complete) session.lookupCapture = undefined;
+  }
+}
+
+async function readProcessLookupTrees(context: RefBackendContext, tips: ReadonlyMap<string, string>,
+  identity: string | null, revalidate: boolean, saved: boolean): Promise<StoreResult<RefLookupCapture>> {
   const signature = JSON.stringify([identity, saved, [...tips].sort(([left], [right]) => left.localeCompare(right))]);
   const prior = cache.get(context.checkoutRoot);
   if (prior?.signature === signature) {
@@ -55,7 +96,9 @@ async function captureLookupTrees(context: RefBackendContext, tips: ReadonlyMap<
   const queries = [...new Set([...captured.values()].flatMap((entries) => entries.filter(({ path }) =>
     /(?:^|\/)metadata-[^/]+\.json$/u.test(path) || payloads.some((pattern) => pattern.test(path))).map(({ oid }) => oid)))];
   const objects = await readBatchObjects(context, queries);
-  return { status: "ok", result: await decodeLookupCapture(context, tips, captured, objects, { tips, entries: captured, directories, objects: queries, values: objects }, saved) };
+  const acquisition = { tips, entries: captured, directories, objects: queries, values: objects };
+  const lookup = await decodeLookupCapture(context, tips, captured, objects, acquisition, saved);
+  return { status: "ok", result: withLookupNameIndex(lookup, context.readSession?.id) };
 }
 
 async function decodeLookupCapture(context: RefBackendContext, tips: ReadonlyMap<string, string>, captured: ReadonlyMap<string, RefTreeEntry[]>,

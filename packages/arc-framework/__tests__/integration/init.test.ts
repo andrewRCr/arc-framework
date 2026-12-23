@@ -57,10 +57,12 @@ async function seededPersonal(cwd: string, io: ReturnType<typeof makeIOContext>,
 
 // --- Test Setup ---
 
-let tempDir: string;
-let arcDir: string;
-let result: InitResult;
-let recipe: Recipe;
+// each test copies what its hook made into a variable of its own: a test cut at its time limit runs on beside the
+// next one, and by then the block's variable names the next test's folder
+let createdTempDir: string;
+let createdArcDir: string;
+let createdResult: InitResult;
+let createdRecipe: Recipe;
 
 const templateDir = getArcTemplatePath();
 const internalTemplateDir = getInternalTemplatePath();
@@ -69,33 +71,34 @@ const externalSetup = "system/workflows/arc/initial-setup/03_configure-external-
 
 describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   beforeEach(async () => {
-    tempDir = await createTempRepo("arc-init-test-");
-    arcDir = join(tempDir, ".arc");
+    createdTempDir = await createTempRepo("arc-init-test-");
+    createdArcDir = join(createdTempDir, ".arc");
 
-    recipe = await loadRecipe();
-    const io = makeIOContext(tempDir);
+    createdRecipe = await loadRecipe();
+    const io = makeIOContext(createdTempDir);
 
     const initResult = await runInit({
-      cwd: tempDir,
+      cwd: createdTempDir,
       io,
       templateDir,
       internalTemplateDir,
-      recipe,
+      recipe: createdRecipe,
       prompts,
       identityResult: "test-user",
     });
 
     expect(initResult).not.toBeNull();
-    result = initResult!;
+    createdResult = initResult!;
   });
 
   afterEach(async () => {
-    await cleanupTempDir(tempDir);
+    await cleanupTempDir(createdTempDir);
   });
 
   // --- Directory Structure ---
 
   it("does not create .arc/active/ at init — per-WU status files are created lazily at activation", async () => {
+    const arcDir = createdArcDir;
     try {
       await stat(join(arcDir, "active"));
       expect.fail(".arc/active/ should not exist after a clean init — created lazily at first work unit activation");
@@ -105,6 +108,7 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   });
 
   it("creates .arc/ directory with expected subdirectories", async () => {
+    const arcDir = createdArcDir;
     const arcStat = await stat(arcDir);
     expect(arcStat.isDirectory()).toBe(true);
 
@@ -134,6 +138,7 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   // --- File Contents ---
 
   it("renders init-time tokens in output files", async () => {
+    const arcDir = createdArcDir;
     const briefing = await readFile(
       join(arcDir, "reference/agent-briefs/AGENT-BRIEF.PROJECT.md"),
       "utf-8",
@@ -142,6 +147,9 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   });
 
   it("installs literal transformed outputs beneath the supplied root, independent of ambient cwd", async () => {
+    const arcDir = createdArcDir;
+    const result = createdResult;
+    const tempDir = createdTempDir;
     expect(tempDir).not.toBe(process.cwd());
     expect(result.filesWritten).toContain("reference/agent-briefs/AGENT-BRIEF.PROJECT.md");
     expect(result.filesWritten).toContain("system/rules/DEV-RULES.ARC.md");
@@ -153,6 +161,7 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   });
 
   it("leaves no init-time token residuals in rendered files", async () => {
+    const arcDir = createdArcDir;
     const files = await listFiles(arcDir, { skipInternal: false });
     // Only check rendered files — non-template files may legitimately reference
     // token syntax in documentation examples (e.g., agent/README.md explains
@@ -177,6 +186,7 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   });
 
   it("leaves no unresolved conditional markers in rendered files", async () => {
+    const arcDir = createdArcDir;
     const files = await listFiles(arcDir, { skipInternal: false });
     const mdFiles = files.filter(
       (f) => f.endsWith(".md") && !f.startsWith("system/.internal/"),
@@ -201,12 +211,14 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   // --- Git Integration ---
 
   it("configures .gitignore with internal storage and user entries", async () => {
+    const tempDir = createdTempDir;
     const gitignore = await readFile(join(tempDir, ".gitignore"), "utf-8");
     expect(gitignore).toContain(".arc/system/.internal/pristine.json");
     expect(gitignore).toContain(".arc/user/*/");
   });
 
   it("sets git config for hooks path", async () => {
+    const tempDir = createdTempDir;
     const { stdout } = await execFileAsync(
       "git",
       ["config", "core.hooksPath"],
@@ -216,6 +228,7 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   });
 
   it("stores identity in git config", async () => {
+    const tempDir = createdTempDir;
     const { stdout } = await execFileAsync(
       "git",
       ["config", "arc.identity"],
@@ -227,6 +240,7 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   // --- User Directory ---
 
   it("seeds the personal inbox and working memory from their templates", async () => {
+    const tempDir = createdTempDir;
     const io = makeIOContext(tempDir);
     for (const [kind, filename] of PERSONAL_SEEDS) {
       const template = await readFile(join(internalTemplateDir, "user", filename));
@@ -238,12 +252,14 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   });
 
   it("does not seed a project inbox in the identity directory", async () => {
+    const arcDir = createdArcDir;
     await expect(stat(join(arcDir, "user/test-user/INBOX.PROJECT.md"))).rejects.toMatchObject({ code: "ENOENT" });
   });
 
   // --- Manifest ---
 
   it("writes manifest with correct structure", async () => {
+    const tempDir = createdTempDir;
     const manifest = await readManifestFile(tempDir);
 
     expect(manifest.framework_version).toBe(getFrameworkVersion());
@@ -258,6 +274,8 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   });
 
   it("manifest file inventory matches files on disk", async () => {
+    const arcDir = createdArcDir;
+    const tempDir = createdTempDir;
     const manifest = await readManifestFile(tempDir);
 
     const manifestPaths = Object.keys(manifest.files).sort();
@@ -267,6 +285,8 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   });
 
   it("pristine hashes match rendered file content", async () => {
+    const arcDir = createdArcDir;
+    const tempDir = createdTempDir;
     const manifest = await readManifestFile(tempDir);
 
     for (const [filePath, entry] of Object.entries(manifest.files)) {
@@ -282,6 +302,7 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   // --- Specific File Presence ---
 
   it("resolves the pull-request method links in an installed core corpus", async () => {
+    const arcDir = createdArcDir;
     const method = await readFile(join(arcDir, "system/methods/pull-request-format.md"), "utf8");
     const targets = [...method.matchAll(/^\[[^\]]+\]:\s+([^#\s]+)/gmu)].map((match) => match[1]!);
     expect(targets.length).toBeGreaterThan(0);
@@ -294,6 +315,7 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   it(
     "registers all per-file methods in the manifest",
     async () => {
+      const tempDir = createdTempDir;
       const manifest = await readManifestFile(tempDir);
 
       const methodNames = [
@@ -325,6 +347,7 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
 
   // Windows keeps no POSIX execute bit.
   it.skipIf(process.platform === "win32")("sets executable permissions on hooks and scripts", async () => {
+    const arcDir = createdArcDir;
     const executableFiles = [
       "system/.internal/githooks/pre-commit",
       "system/.internal/githooks/commit-msg",
@@ -344,6 +367,8 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   });
 
   it("installs a commit-msg hook accepted by the integrity verifier", async () => {
+    const arcDir = createdArcDir;
+    const tempDir = createdTempDir;
     const verifier = join(arcDir, "system/.internal/scripts/verify-integrity.sh");
 
     let exitCode = 0;
@@ -368,6 +393,7 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   // --- Pristine Store ---
 
   it("pristine store includes Framework and Configurable files", async () => {
+    const tempDir = createdTempDir;
     const store = await readPristineStore(tempDir);
 
     expect(store["README.md"]).toBeDefined();
@@ -375,12 +401,15 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   });
 
   it("pristine store excludes Scaffolded files", async () => {
+    const tempDir = createdTempDir;
     const store = await readPristineStore(tempDir);
 
     expect(store["reference/PROJECT-PRD.md"]).toBeUndefined();
   });
 
   it("pristine store content matches .arc/ files exactly", async () => {
+    const arcDir = createdArcDir;
+    const tempDir = createdTempDir;
     const store = await readPristineStore(tempDir);
     const checkPaths = [
       "README.md",
@@ -400,6 +429,7 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   // --- arc-config.yml ---
 
   it("writes arc-config.yml with selected pm.mode", async () => {
+    const arcDir = createdArcDir;
     const config = await readFile(
       join(arcDir, "system/arc-config.yml"),
       "utf-8",
@@ -412,6 +442,7 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   });
 
   it("writes arc-config.yml with solo team mode defaults", async () => {
+    const arcDir = createdArcDir;
     const config = await readFile(
       join(arcDir, "system/arc-config.yml"),
       "utf-8",
@@ -422,6 +453,7 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   });
 
   it("renders session.init_pull.* keys with defaults and inline comments", async () => {
+    const arcDir = createdArcDir;
     const config = await readFile(
       join(arcDir, "system/arc-config.yml"),
       "utf-8",
@@ -434,6 +466,7 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   });
 
   it("renders archive.cadence with default and inline comments", async () => {
+    const arcDir = createdArcDir;
     const config = await readFile(
       join(arcDir, "system/arc-config.yml"),
       "utf-8",
@@ -445,10 +478,12 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   // --- Conditional File Exclusion ---
 
   it("excludes the external integration workflow when pm.mode=none", async () => {
+    const arcDir = createdArcDir;
     await expect(stat(join(arcDir, externalSetup))).rejects.toMatchObject({ code: "ENOENT" });
   });
 
   it("does not produce any completed-atomic files", async () => {
+    const arcDir = createdArcDir;
     const allFiles = await listFiles(arcDir, { skipInternal: false });
     const completedAtomic = allFiles.filter((f) => f.includes("completed-atomic"));
     expect(completedAtomic).toEqual([]);
@@ -457,6 +492,7 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   // --- Post-Init Message ---
 
   it("post-init message contains file count and next steps", () => {
+    const result = createdResult;
     const message = buildPostInitMessage(result);
     expect(message).toContain(`(${result.filesWritten.length} files)`);
     expect(message).toContain("/arc-setup");
@@ -468,17 +504,18 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
 // --- arc-in-git mode ---
 
 describe("init integration (fresh mode, pm.mode=arc-in-git)", () => {
-  let tempDir: string;
+  let createdTempDir: string;
 
   beforeEach(async () => {
-    tempDir = await createTempRepo("arc-init-arcingit-");
+    createdTempDir = await createTempRepo("arc-init-arcingit-");
   });
 
   afterEach(async () => {
-    await cleanupTempDir(tempDir);
+    await cleanupTempDir(createdTempDir);
   });
 
   it("records pm.mode=arc-in-git in arc-config.yml", async () => {
+    const tempDir = createdTempDir;
     const recipe = await loadRecipe();
     const io = makeIOContext(tempDir);
 
@@ -503,17 +540,18 @@ describe("init integration (fresh mode, pm.mode=arc-in-git)", () => {
 // --- team mode ---
 
 describe("init integration (fresh mode, team_mode=true)", () => {
-  let tempDir: string;
+  let createdTempDir: string;
 
   beforeEach(async () => {
-    tempDir = await createTempRepo("arc-init-team-");
+    createdTempDir = await createTempRepo("arc-init-team-");
   });
 
   afterEach(async () => {
-    await cleanupTempDir(tempDir);
+    await cleanupTempDir(createdTempDir);
   });
 
   it("writes team mode config values and includes team guidance in post-init message", async () => {
+    const tempDir = createdTempDir;
     const recipe = await loadRecipe();
     const io = makeIOContext(tempDir);
 
@@ -545,16 +583,16 @@ describe("init integration (fresh mode, team_mode=true)", () => {
 // --- existing installation detection ---
 
 describe("init integration (existing installation)", () => {
-  let tempDir: string;
+  let createdTempDir: string;
 
   beforeEach(async () => {
     // Fresh init first to create .arc/ structure
-    tempDir = await createTempRepo("arc-init-existing-");
+    createdTempDir = await createTempRepo("arc-init-existing-");
     const recipe = await loadRecipe();
-    const io = makeIOContext(tempDir);
+    const io = makeIOContext(createdTempDir);
 
     await runInit({
-      cwd: tempDir,
+      cwd: createdTempDir,
       io,
       templateDir,
       internalTemplateDir,
@@ -565,10 +603,11 @@ describe("init integration (existing installation)", () => {
   });
 
   afterEach(async () => {
-    await cleanupTempDir(tempDir);
+    await cleanupTempDir(createdTempDir);
   });
 
   it("errors with ALREADY_INSTALLED when arc init is run on existing project", async () => {
+    const tempDir = createdTempDir;
     const recipe = await loadRecipe();
     const io = makeIOContext(tempDir);
 
@@ -594,18 +633,18 @@ describe("init integration (existing installation)", () => {
 });
 
 describe("init integration — files already at install paths", () => {
-  let tempDir: string;
+  let createdTempDir: string;
   const INSTALLED_FILE = "system/rules/DEV-RULES.ARC.md";
 
   beforeEach(async () => {
-    tempDir = await createTempRepo("arc-init-occupied-");
+    createdTempDir = await createTempRepo("arc-init-occupied-");
   });
 
   afterEach(async () => {
-    await cleanupTempDir(tempDir);
+    await cleanupTempDir(createdTempDir);
   });
 
-  const init = async () => runInit({
+  const init = async (tempDir: string) => runInit({
     cwd: tempDir,
     io: makeIOContext(tempDir),
     templateDir,
@@ -616,11 +655,12 @@ describe("init integration — files already at install paths", () => {
   });
 
   it("a foreign file at an install path → refuses before writing, and installs once moved aside", async () => {
+    const tempDir = createdTempDir;
     const foreign = join(tempDir, ".arc", INSTALLED_FILE);
     await mkdir(dirname(foreign), { recursive: true });
     await writeFile(foreign, "# Earlier rules\n");
 
-    const refusal = await init().catch((err: unknown) => err);
+    const refusal = await init(tempDir).catch((err: unknown) => err);
 
     expect(refusal).toBeInstanceOf(UserFacingError);
     expect(refusal).toMatchObject({ code: "manifest.install-paths-occupied" });
@@ -630,32 +670,34 @@ describe("init integration — files already at install paths", () => {
     expect(await fileExists(manifestPath(tempDir))).toBe(false);
 
     await rm(foreign);
-    expect(await init()).not.toBeNull();
+    expect(await init(tempDir)).not.toBeNull();
     expect(await readFile(foreign, "utf-8")).toBe(await readFile(join(templateDir, INSTALLED_FILE), "utf-8"));
   });
 
   it("a file at an install path that already holds what init writes → installs", async () => {
+    const tempDir = createdTempDir;
     const installed = join(tempDir, ".arc", INSTALLED_FILE);
     await mkdir(dirname(installed), { recursive: true });
     await writeFile(installed, await readFile(join(templateDir, INSTALLED_FILE), "utf-8"));
 
-    expect(await init()).not.toBeNull();
+    expect(await init(tempDir)).not.toBeNull();
     expect(await fileExists(manifestPath(tempDir))).toBe(true);
   });
 });
 
 describe("init integration — template path boundary", () => {
-  let tempDir: string;
+  let createdTempDir: string;
 
   beforeEach(async () => {
-    tempDir = await createTempRepo("arc-init-invalid-template-");
+    createdTempDir = await createTempRepo("arc-init-invalid-template-");
   });
 
   afterEach(async () => {
-    await cleanupTempDir(tempDir);
+    await cleanupTempDir(createdTempDir);
   });
 
   it("rejects a claim outside the package before creating installation files", async () => {
+    const tempDir = createdTempDir;
     const boundedTemplateDir = join(tempDir, "templates");
     await mkdir(boundedTemplateDir, { recursive: true });
     await writeFile(join(tempDir, "outside.template.md"), "outside\n", "utf-8");
@@ -686,30 +728,32 @@ describe("init integration — template path boundary", () => {
 // --- join integration ---
 
 describe("join integration", () => {
-  let tempDir: string;
+  let createdTempDir: string;
+  let joinRecipe: Recipe;
 
   beforeEach(async () => {
     // Fresh init first to create .arc/ structure
-    tempDir = await createTempRepo("arc-join-test-");
-    const recipe = await loadRecipe();
-    const io = makeIOContext(tempDir);
+    createdTempDir = await createTempRepo("arc-join-test-");
+    joinRecipe = await loadRecipe();
+    const io = makeIOContext(createdTempDir);
 
     await runInit({
-      cwd: tempDir,
+      cwd: createdTempDir,
       io,
       templateDir,
       internalTemplateDir,
-      recipe,
+      recipe: joinRecipe,
       prompts: { ...prompts, pm_mode: "arc-in-git" },
       identityResult: "first-dev",
     });
   });
 
   afterEach(async () => {
-    await cleanupTempDir(tempDir);
+    await cleanupTempDir(createdTempDir);
   });
 
   it("creates user directory without touching existing .arc/ files", async () => {
+    const tempDir = createdTempDir;
     const io = makeIOContext(tempDir);
 
     // Record pre-join state
@@ -720,7 +764,7 @@ describe("join integration", () => {
       cwd: tempDir,
       io,
       templateDir,
-      skillNames: claimedSkillNames(recipe, await listPackageFiles(templateDir)),
+      skillNames: claimedSkillNames(joinRecipe, await listPackageFiles(templateDir)),
       internalTemplateDir,
       prompts: { role: "maintainer", tools: ["cursor"] },
       identityResult: "second-dev",

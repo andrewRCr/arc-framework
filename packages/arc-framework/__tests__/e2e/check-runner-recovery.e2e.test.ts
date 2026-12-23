@@ -4,6 +4,7 @@ import { access, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
+import { execFileWithTimeLimit } from "../helpers/exec-file-with-time-limit.js";
 import { promisify } from "node:util";
 import { createDeclaredCheckRepository } from "../fixtures/checks/repository.js";
 import { preparedAdapterScript } from "../fixtures/checks/prepared-execution.js";
@@ -36,9 +37,9 @@ it("reports pre-context recovery after disconnect and permits an explicit fresh 
   const check = JSON.parse(result.stdout).result.checks[0];
   expect(check).toMatchObject({ outcome: "couldn't run" });
   expect(check.remedy).toContain(preparation.planId);
-  expect(check.remedy).toContain(process.execPath);
-  expect(check.remedy).toContain(preparation.source.root);
-  expect(check.remedy).toContain(preparation.source.manifest);
+  expect(check.remedy).toContain(JSON.stringify(process.execPath));
+  expect(check.remedy).toContain(JSON.stringify(preparation.source.root));
+  expect(check.remedy).toContain(JSON.stringify(preparation.source.manifest));
   expect(check.remedy).toContain("Inspect and settle this test attempt by its plan UUID.");
   expect(check.remedy).not.toContain("context ");
   expect(check.remedy).toContain("retry with a fresh attempt");
@@ -123,7 +124,7 @@ setInterval(()=>{if(fs.existsSync(${JSON.stringify(childMarker)})){process.stdou
   const attempt = JSON.parse(await readFile(join(machine.home, "attempt"), "utf8")) as {
     planId: string; contextId: string; source: { root: string; manifest: string };
   };
-  const settle = () => expect.poll(async () => JSON.parse((await execFileAsync(process.execPath,
+  const settle = () => expect.poll(async () => JSON.parse((await execFileWithTimeLimit(process.execPath,
     [example, "--settle", attempt.planId, "--state-root", state], { timeout: timeLimit("interim5s") })).stdout), { timeout: timeLimit("interim5s") })
     .toMatchObject({ planId: attempt.planId, status: "settled" });
   try {

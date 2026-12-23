@@ -10,7 +10,7 @@ import { acquireStoreUserReferenceAuthority, type StoreUserReferenceAuthority } 
 import { readLifecycleMetaFields, workUnitMetaPath } from "./store/lifecycle-write.js";
 import { parseEntryList } from "./store/kinds/entry-list.js";
 import { revalidateLifecycleRecords } from "./work-unit/prepared-lifecycle-write.js";
-import { resolveStoreReferenceTargets } from "./store/user-reference-targets.js";
+import { resolveStoreReferenceTargets, unclearNameHolders } from "./store/user-reference-targets.js";
 import { planUserReferenceReconcile } from "./user-reference-reconcile.js";
 import type { PlanUserReferenceReconcileInput, UserReferenceEvidenceAuthorityResult, UserReferenceStoreBasis, UserReferenceSurface } from "./user-reference-reconcile.js";
 
@@ -23,6 +23,7 @@ export interface StoreUserReferencePreparation {
 /** Acquire personal records and the current meta's session context without workspace or Git reads. */
 export async function createStoreUserReferencePrepareContext(input: {
   cwd: string; store: Store; identity: string; workUnit?: string;
+  revalidate?: boolean;
 }): Promise<StoreResult<StoreUserReferencePreparation>> {
   const identity = SlugSchema.parse(input.identity);
   const acquired = await acquireStoreUserReferenceAuthority(input.store);
@@ -44,24 +45,29 @@ export async function createStoreUserReferencePrepareContext(input: {
     userInbox: { path: inboxPath, content: inbox.result?.content ?? "" },
     ...(memory.result === null ? {} : { workingMemory: { path: memoryPath, content: memory.result.content } }),
   };
-  if (input.workUnit !== undefined) {
-    const context = await acquireSessionContext(input.cwd, input.store, records, input.workUnit);
-    if (context.status === "refused") return context;
+  const context = await acquireSessionContext(input.cwd, input.store, records, input.workUnit);
+  if (context.status === "refused") return context;
+  if (context.result !== null) {
     byPath.set(context.result.surface.path, context.result.record);
     surfaces.sessionNotes = context.result.surface;
   }
   const qualified = await qualifyReferenceSurfaces(input.store, records, surfaces, acquired.result.transitions);
   if (qualified.status === "refused") return qualified;
-  const valid = await revalidateLifecycleRecords(input.store, records);
-  if (valid.status === "refused") return valid;
+  if (input.revalidate !== false) {
+    const valid = await revalidateLifecycleRecords(input.store, records);
+    if (valid.status === "refused") return valid;
+  }
   return { status: "ok", result: { authority: { status: "ready", ref: "store", remoteEvidence: "not-applicable", transitions: acquired.result.transitions },
     surfaces: qualified.result, preparedStore: { store: input.store, records, byPath } } };
 }
-async function acquireSessionContext(checkoutRoot: string, store: Store, records: readonly StoreRecord[], workUnit: string): Promise<StoreResult<{ record: StoreRecord; surface: UserReferenceSurface }>> {
+/** the current design unit's session context, or null when there is no such unit or its name is unclear */
+async function acquireSessionContext(checkoutRoot: string, store: Store, records: readonly StoreRecord[], workUnit?: string): Promise<StoreResult<{ record: StoreRecord; surface: UserReferenceSurface } | null>> {
+  if (workUnit === undefined) return { status: "ok", result: null };
   const selected = await store.lookup({ kind: "slug", slug: SlugSchema.parse(workUnit) });
+  if (unclearNameHolders(selected) !== null) return { status: "ok", result: null };
   if (selected.status === "refused") return selected;
   const meta = records.find(record => sameReference(record.reference, selected.result.reference));
-  if (meta?.reference.kind !== "work-item/meta") return invalid(selected.result.reference,
+  if (meta === undefined) return invalid(selected.result.reference,
     "The selected design unit is not in the acquired metadata authority. Read its current record again, then retry.");
   const fields = readLifecycleMetaFields(meta);
   if (fields.status === "refused") return fields;

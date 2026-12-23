@@ -41,7 +41,7 @@ describe("readConfigSettings — AGENT_CONSUMABLE_KEYS", () => {
     ).toMatchObject({
       "branch.base": "main",
       "worktree.harness_dirs": DEFAULT_WORKTREE_HARNESS_DIRS,
-      "review.standard_sources": "[]",
+      "review.standard_sources": "[delegated-agent]",
       "review.standard_max_passes": "2",
       "review.hosted_await_timeout_seconds": "120",
       "review.hosted_await_initial_poll_interval_seconds": "15",
@@ -111,7 +111,7 @@ describe("readConfigSettings — default fallback", () => {
     expect(result.settings["merge.strategy"]).toBe("merge");
     expect(result.settings["merge.lock"]).toBe("none");
     expect(result.settings["platform.type"]).toBe("github");
-    expect(result.settings["review.standard_sources"]).toBe("[]");
+    expect(result.settings["review.standard_sources"]).toBe("[delegated-agent]");
     expect(result.settings["review.standard_max_passes"]).toBe("2");
     expect(result.settings["review.hosted_await_timeout_seconds"]).toBe("120");
     expect(result.settings["review.hosted_await_initial_poll_interval_seconds"]).toBe("15");

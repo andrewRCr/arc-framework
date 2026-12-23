@@ -53,7 +53,8 @@ async function compareBoundWindows(context: RefBackendContext, input: ChangesInp
     : await windowsOverLimit(context, await countedWindows(context, before, after, identity), input.limit);
   if (tooLong !== null) return { status: "refused", refusal: tooLong };
   const evidence = new StoreCreationReceiptReader();
-  const readWindow = createChangeWindowReader(context, evidence);
+  const replay: RefBackendContext = { ...context, replayObjects: true };
+  const readWindow = createChangeWindowReader(replay, evidence);
   if (needsLifecycleWindows(context, input.references)) {
     const lifecycle = await lifecycleChangeWindows(context, { ...interval, input }, readWindow, evidence);
     if (lifecycle.status === "refused") return lifecycle;
@@ -62,13 +63,13 @@ async function compareBoundWindows(context: RefBackendContext, input: ChangesInp
   windows.sort((left, right) => left.ref < right.ref ? -1 : left.ref > right.ref ? 1 : 0);
   const selected: RefChangeWindow[] = [];
   for (const window of windows) {
-    const own = await restrictedChangeWindow(context, window, input.references);
+    const own = await restrictedChangeWindow(replay, window, input.references);
     if (own) selected.push(own);
   }
   const project = selected.some(({ ref }) => ref.startsWith("refs/arc/project/"))
     ? projectOwnerFromObjects(after, await readBatchObjects(context, projectIdentityQueries(after)), true) : { status: "ok" as const, result: null };
   if (project.status === "refused") return project;
-  return collectChangeEvents(context, input, selected, readWindow, project.result ?? undefined);
+  return collectChangeEvents(replay, input, selected, readWindow, project.result ?? undefined);
 }
 
 /**

@@ -1,4 +1,5 @@
 /** Plan entry resolves actual backlog records and keeps unresolved choices retryable. */
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { OwnerIdentitySchema, recordReferences } from "../../../src/lib/store/identity.js";
 import { readWorkUnit } from "../../../src/lib/store/lifecycle-write.js";
@@ -15,7 +16,7 @@ async function fixture(branch: string | null = "feat/work") {
   const h = createLifecycleHarness();
   const primary = selectedRow(baseFrame());
   const row = { ...primary, kind: "unmanaged-checkout" as const, subject: null, checkout: { ...primary.checkout,
-    path: "/wt/plan", primary: false, branch, detached: branch === null } };
+    path: resolve("/wt/plan"), primary: false, branch, detached: branch === null } };
   const { input } = await createSignalAgendaFixture(undefined, {
     derivedLocusState: async () => frameWithRow(row),
     worktreeIdentity: async () => ({ kind: "linked", path: row.checkout.path }),

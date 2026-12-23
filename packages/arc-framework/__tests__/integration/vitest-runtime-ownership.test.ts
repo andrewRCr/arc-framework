@@ -1,5 +1,5 @@
 /** Prepared native projects share one generation through closing under artifact ownership. */
-import { access, readFile, rm } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeVitestRuntimeFixture } from "../helpers/vitest-runtime-fixture.js";
@@ -7,6 +7,7 @@ import { runVitestControllerFixture } from "../helpers/vitest-controller-fixture
 import { nestedRunLimit } from "../helpers/call-limit.js";
 import { readBuildQualification } from "../../src/lib/build-qualification.js";
 import { timeLimit } from "../helpers/time-limit.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 it.each([{ CI: "1" }])(
   "shares owned preparation and reuse with CPU bypass %j", async (bypass) => {
@@ -34,6 +35,6 @@ it.each([{ CI: "1" }])(
       expect(second.code, second.stderr).toBe(0);
       const reused = readBuildQualification(fixture.packageRoot, "runtimeMetafile");
       expect(reused.status === "qualified" && reused.evidence.generation).toBe(qualification.evidence.generation);
-    } finally { await rm(fixture.root, { recursive: true, force: true }); }
+    } finally { await removeGitBackedDir(fixture.root); }
   }, nestedRunLimit(timeLimit("interim60s")),
 );

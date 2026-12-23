@@ -1,8 +1,10 @@
+import { resolvedWorktreePaths } from "../../../../../helpers/resolved-worktree-paths.js";
 import { mkdir, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
 
 import { cleanupTempDir, git } from "../../../../../e2e/helpers.js";
+import { removeGitBackedDirs } from "../../../../../helpers/temp-repo.js";
 import { attestAndExpectReleased, prepareReviewRoot } from "../../../../../helpers/prepared-local-review.js";
 import { timeLimit } from "../../../../../helpers/time-limit.js";
 
@@ -32,13 +34,13 @@ it("releases the registrations of branched worktrees inside the root and keeps e
     await git(review.author, ["worktree", "add", "-b", "evaluator-inner", join(nested, "inner"), "HEAD"]);
     await git(review.author, ["worktree", "add", "--detach", unrelated, "HEAD"]);
     await attestAndExpectReleased(review);
-    const roster = await git(review.author, ["worktree", "list", "--porcelain"]);
-    expect(roster).not.toContain("evaluator-output");
-    expect(roster).toContain(basename(unrelated));
+    const roster = resolvedWorktreePaths(await git(review.author, ["worktree", "list", "--porcelain", "-z"]));
+    expect(roster).not.toContain(resolve(nested));
+    expect(roster).not.toContain(resolve(nested, "inner"));
+    expect(roster).toContain(resolve(unrelated));
     await git(review.author, ["branch", "-D", "evaluator-branch", "evaluator-inner"]);
   } finally {
-    await cleanupTempDir(unrelated);
-    await cleanupTempDir(review.author);
+    await removeGitBackedDirs([unrelated, review.author]);
   }
 }, timeLimit("interim60s"));
 
@@ -48,7 +50,7 @@ it.skipIf(process.platform === "win32")("releases a worktree inside the root who
     const nested = join(review.checkout, "..\\nested");
     await git(review.author, ["worktree", "add", "-b", "backslash-branch", nested, "HEAD"]);
     await attestAndExpectReleased(review);
-    expect(await git(review.author, ["worktree", "list", "--porcelain"])).not.toContain("..\\nested");
+    expect(resolvedWorktreePaths(await git(review.author, ["worktree", "list", "--porcelain", "-z"]))).not.toContain(resolve(nested));
     await git(review.author, ["branch", "-D", "backslash-branch"]);
   } finally {
     await cleanupTempDir(review.author);

@@ -98,6 +98,7 @@ type WorktreeAction =
     ahead: number;
     behind: number;
     branch: string | null;
+    upstreamBranch: string | null;
   }
   | { kind: "push"; branch: string }
   /**
@@ -115,7 +116,7 @@ type WorktreeAction =
    * (the `executeInboundPull` primitive decides), so this action is a routing
    * intent, not a guarantee.
    */
-  | { kind: "inbound-ff-pull"; branch: string };
+  | { kind: "inbound-ff-pull"; branch: string; remoteBranch: string };
 
 interface MatrixDecision {
   /** Stable cell label for output / parser consumption. */
@@ -129,6 +130,8 @@ interface MatrixInput {
   worktreeAhead: number;
   worktreeBehind: number;
   branch: string | null;
+  /** the branch on `origin` the worktree state was compared with; null when untracked */
+  upstreamBranch: string | null;
   /** Interactive session — a TTY auto-fast-forwards a `remote-ahead` worktree. */
   isTty: boolean;
   /** `sync.auto_pull` — opts a non-TTY into the inbound fast-forward. */
@@ -166,9 +169,10 @@ function decideWorktree(input: MatrixInput): WorktreeAction {
   if (
     input.worktreeState === "remote-ahead"
     && input.branch !== null
+    && input.upstreamBranch !== null
     && (input.isTty || input.autoPull)
   ) {
-    return { kind: "inbound-ff-pull", branch: input.branch };
+    return { kind: "inbound-ff-pull", branch: input.branch, remoteBranch: input.upstreamBranch };
   }
   if (WORKTREE_PUSH_BLOCK_STATES.has(input.worktreeState) || input.branch === null) {
     return {
@@ -177,6 +181,7 @@ function decideWorktree(input: MatrixInput): WorktreeAction {
       ahead: input.worktreeAhead,
       behind: input.worktreeBehind,
       branch: input.branch,
+      upstreamBranch: input.upstreamBranch,
     };
   }
   if (input.worktreeState === "no-upstream") {
@@ -296,6 +301,7 @@ export async function handleSync(
     worktreeAhead: worktree.ahead,
     worktreeBehind: worktree.behind,
     branch,
+    upstreamBranch: worktree.upstreamBranch,
     isTty,
     autoPull,
   };
@@ -306,6 +312,7 @@ export async function handleSync(
     ahead: worktree.ahead,
     behind: worktree.behind,
     branch,
+    upstreamBranch: worktree.upstreamBranch,
     unpushedN: 0,
   });
 
@@ -438,7 +445,7 @@ async function executeBranchLeg(ctx: BranchLegContext, worktree: StoreWorktreeAc
       return { record: { action: "skip", result: "noop", detail: "detached-planning-at-base" }, failed: false };
     case "push": case "push-with-upstream-init": return pushBranch(ctx, worktree);
     case "inbound-ff-pull": {
-      const pulled = await pullBranchInbound(ctx, worktree.branch);
+      const pulled = await pullBranchInbound(ctx, worktree);
       return { record: pulled.record, failed: !pulled.current };
     }
     case "skip-blocked-worktree":
@@ -537,7 +544,7 @@ async function execute(ctx: ExecuteContext): Promise<ExecutedOutcome> {
   }
 
   if (decision.worktree.kind === "inbound-ff-pull") {
-    return executeInboundFfPull(ctx, decision.worktree.branch);
+    return executeInboundFfPull(ctx, decision.worktree);
   }
 
   return executeSingleLeg(ctx);
@@ -565,6 +572,8 @@ function executeRebaseBlocked(ctx: ExecuteContext, worktree: BranchMove): Execut
 
 /** A worktree action that moves the branch: a push, an upstream-initializing push, or an inbound fast-forward. */
 type BranchMove = Extract<WorktreeAction, { kind: "push" | "push-with-upstream-init" | "inbound-ff-pull" }>;
+
+type InboundPull = Extract<WorktreeAction, { kind: "inbound-ff-pull" }>;
 
 function isBranchMove(worktree: StoreWorktreeAction): worktree is BranchMove {
   return worktree.kind === "push" || worktree.kind === "push-with-upstream-init" || worktree.kind === "inbound-ff-pull";
@@ -657,26 +666,27 @@ async function pushBranch(ctx: BranchLegContext,
 
 async function executeInboundFfPull(
   ctx: ExecuteContext,
-  branch: string,
+  worktree: InboundPull,
 ): Promise<ExecutedOutcome> {
-  const pulled = await pullBranchInbound(ctx, branch);
+  const pulled = await pullBranchInbound(ctx, worktree);
   return { cell: ctx.decision.cellName, worktree: pulled.record, exitCode: pulled.current ? 0 : 1 };
 }
 
 /** Fast-forward the worktree from origin, reporting whether it is current afterward. */
-async function pullBranchInbound(ctx: BranchLegContext, branch: string): Promise<{ record: LegOutcomeRecord; current: boolean }> {
+async function pullBranchInbound(ctx: BranchLegContext, worktree: InboundPull): Promise<{ record: LegOutcomeRecord; current: boolean }> {
+  const { branch, remoteBranch } = worktree;
   const preHead = await resolveHeadSha(ctx.io.exec);
-  const result = await executeInboundPull({ exec: ctx.io.exec, branch, policy: "always",
+  const result = await executeInboundPull({ exec: ctx.io.exec, remoteBranch, policy: "always",
     isTty: ctx.interaction.terminal === "interactive", fetchTimeoutMs: DEFAULT_FETCH_TIMEOUT_MS });
   if (result.decision === "ff-pull" && result.fastForwarded) {
     await reportInboundFilesChanged(ctx, branch, result.behind, preHead);
     return { record: { action: "inbound-ff-pull", result: "success" }, current: true };
   }
   if (result.decision === "no-op") {
-    ctx.output.log.info(`Worktree already current with origin/${branch}.`);
+    ctx.output.log.info(`Worktree already current with origin/${remoteBranch}.`);
     return { record: { action: "inbound-ff-pull", result: "noop" }, current: true };
   }
-  ctx.output.log.warn(inboundFailGuidance(result.decision, branch));
+  ctx.output.log.warn(inboundFailGuidance(result.decision, worktree));
   return { record: { action: "inbound-ff-pull", result: result.decision === "refuse" ? "failed" : "blocked", detail: result.decision },
     current: false };
 }
@@ -715,16 +725,16 @@ async function reportInboundFilesChanged(
   }
 }
 
-function inboundFailGuidance(decision: string, branch: string): string {
+function inboundFailGuidance(decision: string, { branch, remoteBranch }: InboundPull): string {
   switch (decision) {
     case "refuse":
       return `Inbound fast-forward refused: working tree is dirty on \`${branch}\`. `
         + "Commit or stash before pulling.";
     case "block":
-      return `Inbound fast-forward blocked: \`${branch}\` diverged from origin/${branch}. `
+      return `Inbound fast-forward blocked: \`${branch}\` diverged from origin/${remoteBranch}. `
         + "Reconcile (rebase or merge) before pulling.";
     default:
-      return `Inbound fast-forward skipped: origin/${branch} is unavailable. `
+      return `Inbound fast-forward skipped: origin/${remoteBranch} is unavailable. `
         + "Retry when the remote is reachable.";
   }
 }
@@ -828,7 +838,7 @@ function describeWorktreeAction(action: StoreWorktreeAction): string {
     case "skip-blocked-worktree":
       return `skip (${action.reason}: ${action.ahead} ahead, ${action.behind} behind)`;
     case "inbound-ff-pull":
-      return `inbound fast-forward origin/${action.branch}`;
+      return `inbound fast-forward origin/${action.remoteBranch}`;
   }
 }
 
@@ -836,13 +846,14 @@ function worktreeBlockGuidance(
   action: Extract<WorktreeAction, { kind: "skip-blocked-worktree" }>,
 ): string {
   const branch = action.branch ?? "HEAD";
+  const upstream = action.upstreamBranch ?? branch;
   switch (action.reason) {
     case "diverged":
-      return `Reconcile required: \`${branch}\` diverged from origin/${branch} `
+      return `Reconcile required: \`${branch}\` diverged from origin/${upstream} `
         + `(${action.ahead} ahead, ${action.behind} behind). `
         + "Manual rebase or merge needed before pushing.";
     case "remote-ahead":
-      return `Worktree push blocked: origin/${branch} is ahead. `
+      return `Worktree push blocked: origin/${upstream} is ahead. `
         + "Fast-forward (`git pull --ff-only`) before pushing.";
     case "no-upstream":
       return `Worktree push blocked: set upstream first with \`git push -u origin ${branch}\`.`;

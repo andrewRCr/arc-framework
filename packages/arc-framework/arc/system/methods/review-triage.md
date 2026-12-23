@@ -80,20 +80,34 @@ Disposition records the approved action:
 - `reject` — leave the target unchanged because the finding is invalid, conflicts with governing standards, or is
   real but not worth fixing.
 
-Before proposing a valid finding's disposition, weigh how likely its case is in real use, how bad it would be where it
-would really land, whether it is worse than before the change, and what the fix adds. Then recommend one response:
+Before proposing a valid finding's disposition, name its trigger, what must happen in real use for the case to occur,
+and class it:
 
-- **fix** — a `fix` that handles the case.
-- **fix smaller** — a `fix` that stops with a clear error, or removes what makes the case possible, instead of
-  handling it.
-- **accept** — a `reject` for a finding that is real and not worth fixing. Its `recommendation` starts `Accept:` and
-  names the case, its likelihood, and the loss; it makes no capture.
-- **defer** — a `defer` for a finding worth doing that is not this change's, naming its home.
+- **seen** — it happened, or stored data already holds the shape.
+- **normal use** — ordinary use reaches it.
+- **unusual** — it needs one hand edit, odd configuration, or crash at a bad moment.
+- **contrived** — it needs another process acting inside one command's window, an input shape the project's own code
+  never writes and no stored data holds, or several unusual conditions at once.
 
-Real severe harm — lost work, wrong authority, a silently wrong result — is never accepted for being rare. A finding
-worth doing is never rejected for being outside the change, and a minor finding worth fixing is fixed in the change,
-not deferred. Accepting never drops behavior the work's purpose names, and a shorter review is never the reason. When
-unsure, say so and recommend the fix.
+When a trigger fits more than one class, take the first that fits. Then weigh how bad it would be where it would really
+land, whether it is worse than before the change, and what the fix adds, and recommend one response:
+
+- **fix** — a `fix` that handles the case. Recommend it for a seen or normal-use trigger.
+- **fix smaller** — a `fix` that refuses the case with a clear error and its remedy, or removes what makes the case
+  possible, instead of handling it. For an unusual trigger, recommend it or won't fix, unless the full fix is a line or
+  two.
+- **won't fix** — a `reject` for a finding that is real and not worth fixing. Its `recommendation` starts `Won't fix:`
+  and names the case, its likelihood, and the loss; it makes no capture. Recommend it for a contrived trigger.
+- **defer** — a `defer` for a finding outside the change, naming its home: the design unit that owns it, or else an
+  inbox. A finding outside the change gets won't fix only where it would get won't fix inside it.
+
+Only severe harm overrides an unusual or contrived trigger: lost saved work or commits, a durable record silently wrong,
+or authority passing to someone who did not already have it, which a process that can already write the checkout never
+gains. For such harm, recommend the smallest fix that fails closed. A fix that adds a rule, state, or guard layer needs
+a seen or normal-use trigger, severe harm, or behavior the work's purpose names. A minor finding in the change worth
+fixing is fixed in it, not deferred. A won't fix never drops behavior the work's purpose names, and a shorter review is
+never the reason. When unsure of an unusual or contrived trigger, say what is uncertain and recommend won't fix;
+otherwise, when unsure, say so and recommend the fix.
 
 `reportedNit` and `verifiedNit` are legal only with their respective `minor` grades. Neither is a severity or a
 disposition. A verified nit is always record-only. Other verified minor findings follow `minorGating: blocking |
@@ -112,14 +126,16 @@ governing caller. The command resolves the durable producer, applies the input p
 `payload.dispositionEvidenceText`. The returned `payload.proposal` does not repeat the input-only
 `severityGatingPolicy`; its exact canonical finding gates and `policyVersion` are part of the approval binding.
 
-Supply the separate `report` beside `proposal`: one `tags` entry per fix (`new-design` or `local-correction`),
-one `fails` anchor per finding, the `successorRecommendation`, and one of [review-model's trend readings][trend-reading]
-with its rationale, which says where the review stands. Key tags and anchors by finding identity. Lift a
+Supply the separate `report` beside `proposal`: one `tags` entry per fix (`new-design` or `local-correction`), one
+`fails` anchor per finding, one `triggers` entry per valid finding with its trigger's `class` (`seen`, `normal-use`,
+`unusual`, or `contrived`), the `successorRecommendation`, and one of [review-model's trend readings][trend-reading]
+with its rationale, which says where the review stands. Key tags, anchors, and triggers by finding identity. Lift a
 local reviewer's `Fails:` line from its referenced report; for a hosted source, supply the rubric anchor while
 verifying it. Use the supplied rubric's item name alone, or `none` with a short reason; the anchor closes the
 finding's status line. These judgments are advisory and outside the canonical set's identity. The approved call
 carries the same tags again; only those tags are stored, as an immutable advisory note beside the set. Verified-fix
-and settlement replays read that note.
+and settlement replays read that note. The Trigger column and the status line's trigger show in the proposal's report
+alone; the `recommendation` keeps the trigger and its class on record.
 
 When a `new-design` fix lands in work a spec governs, ask whether the spec settles that design. When it does not, the
 fix would change the design record: it enters [`amend-design`'s entry gate][amend-design-gate] at triage, so its
@@ -129,7 +145,7 @@ Author each finding's narrative so the report stands without the raw review:
 
 - `title` — the issue in a phrase; it names the finding in the decision table and heads its section.
 - `issue` — the reviewer's claim in plain words, before any judgment of it: what is wrong and why it matters.
-- `recommendation` — the proposed action and its boundaries.
+- `recommendation` — the proposed action and its boundaries, and for a valid finding its trigger and class.
 - `rationale` — how the finding was verified: the source check, probe, or search behind the verdict.
 - `openQuestions` — what remains for the approver, when anything does.
 
@@ -147,27 +163,28 @@ durable disposition record holds them. A code-review report names the proposed v
 ask, and adds the producer source to each evidence line, between the locus and ARC's own verification references:
 
 ```markdown
-- F{ordinal} · <locus> · <native label, when available> · source #{sourceOrdinal} · <originating reference> · verified at <ARC source-verification references>
+- F{number} · <locus> · <native label, when available> · source #{sourceOrdinal} · <originating reference> · verified at <ARC source-verification references>
 ```
 
-The command assigns stable `F` labels in canonical grade and gating order before ordering the display by fix tag.
-Labels remain the same in the proposal, approved report, and replay. Tags forecast what a fix implies; they are
-stored as the agent's reading beside the set, never as an approved judgment. Keep them distinct from observed
-fix-round signals. Producer-native labels, capture ordinals, and references remain beside the report-local labels.
+The command labels each finding by the number that ends its ID, or the whole set in reported order where a number is
+missing or shared, so cite a finding by the label the report shows. Labels remain the same in the proposal, approved
+report, and replay. Tags forecast what a fix implies; they are stored as the agent's reading beside the set, never as
+an approved judgment. Keep them distinct from observed fix-round signals. Producer-native labels, capture ordinals,
+and references remain beside the report-local labels.
 
 The report's header names the review kind, the lane's position, the source that ran it, and the verified counts, as
-`Standard code review — fix check, round R since pass N, Codex (hosted)` or
-`Standard code review — pass N, delegated agent (local)`. The position adds `(limit reached)` or `(over limit)` once
-the configured limit binds. Its Decisions block carries the step the fixed head needs, naming each look it admits, then
-your `successorRecommendation` under `Recommended:`, then open questions. The command states the step and the label,
-so write the recommendation as the choice you recommend and why, in a sentence or two, without a label or restating the
-fix, the step, or its authorization. Recommend the step or stopping, never a look the step does not name. Where the step
-leaves the next look to review status at the fixed head, recommend provisionally, say that the fixed head decides, and
-recheck the recommendation against that head's lane read `nextLooks` before any look is dispatched. Supply a clear
-recommendation from expected signal and cost, including at the ceiling. When a fix requires a fix check or complete
-pass, the recommendation covers that activity, as spend the approver may decline. Emit the composed report without
-adding a second header, Decisions block, or approval question. Once the lane has two or more looks, its Trend sets your
-reading over the CLI's counts at each look; it is advice, never admission or convergence evidence.
+`Standard code review — pass N, Codex (hosted)` or `Standard code review — fix check, round R since pass N, delegated
+agent (local)`. The position adds `(limit reached)` or `(over limit)` once the configured limit binds. Its Decisions
+block carries the step the fixed head needs, naming each look it admits, then your `successorRecommendation` under
+`Recommended:`, then open questions. The command states the step and the label, so write the recommendation as the
+choice you recommend and why, in a sentence or two, without a label or restating the fix, the step, or its
+authorization. Recommend the step or stopping, never a look the step does not name. Where the step leaves the next look
+to review status at the fixed head, recommend provisionally, say that the fixed head decides, and recheck the
+recommendation against that head's lane read `nextLooks` before any look is dispatched. Supply a clear recommendation
+from expected signal and cost, including at the ceiling. When a fix requires a fix check or complete pass, the
+recommendation covers that activity, as spend the approver may decline. Emit the composed report without adding a
+second header, Decisions block, or approval question. Once the lane has two or more looks, its Trend sets your reading
+over the CLI's counts at each look; it is advice, never admission or convergence evidence.
 
 A fix check verifies repairs and a complete pass looks for what remains undiscovered. Recommend the fix check on the
 approved fixes' merits, even when a complete pass follows. Converge the rounds before a successor complete pass;
@@ -194,11 +211,11 @@ failure is not a deterministic same-concern correction, host state is ambiguous,
 
 Author self-review and a run that was not recorded are non-producer paths. Identify the standalone report as what it is:
 author self-review, an author's run, a run whose runner was not established, a separation failure that was not accepted,
-or a replaced chunk or seam report. Compose it in the [disposition-report][disposition-report] shape as the command
-renders it. Omit rather than fabricate a provider grade, native label, producer ordinal, source receipt, or
-producer-bound identity. Preserve an initial/revised author grade distinction when one exists without implying a
-separate evaluator. Its governing caller obtains complete-set approval directly and does not invoke the response
-command.
+or a replaced chunk or seam report. Render it with `arc review report -`, whose `run` names which, by
+[disposition-report][disposition-report]. Omit rather than fabricate a provider grade, native label, producer ordinal,
+source receipt, or producer-bound identity. Preserve an initial/revised author grade distinction when one exists without
+implying a separate evaluator. Its governing caller obtains complete-set approval directly and does not invoke the
+response command.
 
 After approval, `review-response` performs the selected author leaf. Preserve every approved fate in the
 audience-visible record supplied by the caller. For a producer-backed fix commit, its body records

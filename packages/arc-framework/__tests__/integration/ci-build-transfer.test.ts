@@ -8,6 +8,7 @@ import { ciBuildSteps, downloadCiBuild, runCiPreflight, runCiProducer } from "..
 import { makeVitestRuntimeFixture } from "../helpers/vitest-runtime-fixture.js";
 import { runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
 import { timeLimit } from "../helpers/time-limit.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 let producer: Awaited<ReturnType<typeof makeVitestRuntimeFixture>>;
 let generation: string;
@@ -89,7 +90,7 @@ it.each(["integration"])(
       expect(await readFile(join(consumer.packageRoot, ".config-loads"), "utf8")).toBe(loads);
       await expect(readFile(join(consumer.packageRoot, ".arc-build.lock")))
         .rejects.toMatchObject({ code: "ENOENT" });
-    } finally { await rm(consumer.root, { recursive: true, force: true }); }
+    } finally { await removeGitBackedDir(consumer.root); }
   }, nestedRunLimit(timeLimit("interim150s")),
 );
 

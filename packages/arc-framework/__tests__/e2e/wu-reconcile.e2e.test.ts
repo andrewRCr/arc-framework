@@ -42,16 +42,18 @@ function meta(slug: string, branch: string, dependsOn: string): string {
 // it only stages. The store rewrites records in one attributed write, and its cases follow.
 describe("arc wu reconcile", () => {
   useInRepoStoreForEach();
-  let repo: string;
-  let transitionPath: string;
-  let transitionRelativePath: string;
-  let transitionContent: string;
+  // each test copies what its hook made into a variable of its own: a test cut at its time limit runs on beside the
+  // next one, and by then the block's variable names the next test's folder
+  let createdRepo: string;
+  let createdTransitionPath: string;
+  let createdTransitionRelativePath: string;
+  let createdTransitionContent: string;
 
   beforeEach(async () => {
-    repo = await createTempRepo("arc-wu-reconcile-");
-    const active = join(repo, ".arc", "active");
-    const planned = join(repo, ".arc", "backlog", "planned");
-    const transitions = join(repo, ".arc", "system", ".internal", "transitions");
+    createdRepo = await createTempRepo("arc-wu-reconcile-");
+    const active = join(createdRepo, ".arc", "active");
+    const planned = join(createdRepo, ".arc", "backlog", "planned");
+    const transitions = join(createdRepo, ".arc", "system", ".internal", "transitions");
     await mkdir(active, { recursive: true });
     await mkdir(planned, { recursive: true });
     await mkdir(transitions, { recursive: true });
@@ -65,31 +67,33 @@ describe("arc wu reconcile", () => {
       meta("successor", "[none]", "[none]").replace("| Active |", "| Planning |"),
       "utf8",
     );
-    transitionRelativePath = join(".arc", "system", ".internal", "transitions", "origin.json");
-    transitionPath = join(repo, transitionRelativePath);
-    transitionContent = canonicalize({
+    createdTransitionRelativePath = join(".arc", "system", ".internal", "transitions", "origin.json");
+    createdTransitionPath = join(createdRepo, createdTransitionRelativePath);
+    createdTransitionContent = canonicalize({
       schemaVersion: 2,
       origin: { name: "origin" },
       kind: "rename",
       successors: [{ name: "successor" }],
       incoming: [],
     });
-    await writeFile(transitionPath, transitionContent, "utf8");
-    await git(repo, ["add", "--all"]);
-    await git(repo, ["commit", "-m", "fixture"]);
+    await writeFile(createdTransitionPath, createdTransitionContent, "utf8");
+    await git(createdRepo, ["add", "--all"]);
+    await git(createdRepo, ["commit", "-m", "fixture"]);
   });
 
   afterEach(async () => {
-    await cleanupTempDir(repo);
+    await cleanupTempDir(createdRepo);
   });
 
   it("rejects the removed command group", async () => {
+    const repo = createdRepo;
     const removed = await runArc(["wu"], repo);
     expect(removed.stdout + removed.stderr).toContain("unknown command 'wu'");
     expect(removed.exitCode).toBe(1);
   });
 
   it("plans without writing, then applies and stages only the owned meta", async () => {
+    const repo = createdRepo;
     const metaPath = join(repo, ".arc", "active", "meta-dependent.md");
     const before = await readFile(metaPath, "utf8");
 
@@ -113,6 +117,7 @@ describe("arc wu reconcile", () => {
   });
 
   it("applies without an identity because reconciliation is checkout-owned", async () => {
+    const repo = createdRepo;
     await git(repo, ["config", "--unset", "arc.identity"]);
     await git(repo, ["config", "--unset", "user.name"]);
     const metaPath = join(repo, ".arc", "active", "meta-dependent.md");
@@ -135,6 +140,7 @@ describe("arc wu reconcile", () => {
   });
 
   it("surfaces and applies reference-only reconcile through the shared command", async () => {
+    const repo = createdRepo;
     const metaPath = join(repo, ".arc", "active", "meta-dependent.md");
     const specPath = join(repo, ".arc", "active", "spec-dependent.md");
     await writeFile(metaPath, meta("dependent", "main", "[none]"), "utf8");
@@ -201,6 +207,7 @@ describe("arc wu reconcile", () => {
   });
 
   it("keeps advisory-only apply pending and visible in human output", async () => {
+    const repo = createdRepo;
     const metaPath = join(repo, ".arc", "active", "meta-dependent.md");
     const notesPath = join(repo, ".arc", "active", "notes-dependent.md");
     await writeFile(metaPath, meta("dependent", "main", "[none]"), "utf8");
@@ -228,6 +235,7 @@ describe("arc wu reconcile", () => {
   });
 
   it("surfaces a pending session reconcile without writing tracked state", async () => {
+    const repo = createdRepo;
     const metaPath = join(repo, ".arc", "active", "meta-dependent.md");
     const beforeMeta = await readFile(metaPath, "utf8");
     const beforeStatus = await git(repo, ["status", "--porcelain"]);
@@ -250,6 +258,10 @@ describe("arc wu reconcile", () => {
   });
 
   it("rechecks transition evidence that appears after the dependent entered integration", async () => {
+    const repo = createdRepo;
+    const transitionContent = createdTransitionContent;
+    const transitionPath = createdTransitionPath;
+    const transitionRelativePath = createdTransitionRelativePath;
     const metaPath = join(repo, ".arc", "active", "meta-dependent.md");
     await writeFile(
       metaPath,
@@ -283,6 +295,7 @@ describe("arc wu reconcile", () => {
   });
 
   it("refuses to write a work unit owned by another branch", async () => {
+    const repo = createdRepo;
     const dependentPath = join(repo, ".arc", "active", "meta-dependent.md");
     const successorPath = join(repo, ".arc", "backlog", "planned", "meta-successor.md");
     const beforeDependent = await readFile(dependentPath, "utf8");
@@ -302,6 +315,7 @@ describe("arc wu reconcile", () => {
   });
 
   it("leaves another worktree byte-identical until its own reconcile ceremony", async () => {
+    const repo = createdRepo;
     const sibling = await mkdtemp(join(tmpdir(), "arc-wu-reconcile-sibling-"));
     await git(repo, ["worktree", "add", "-b", "feat/sibling", sibling]);
     try {
@@ -322,6 +336,7 @@ describe("arc wu reconcile", () => {
   });
 
   it("reconciles managed user targets", async () => {
+    const repo = createdRepo;
     const userRoot = join(repo, ".arc", "user", "test-user");
     const sessionRoot = join(userRoot, "dependent");
     const inboxPath = join(userRoot, "INBOX.USER.md");
@@ -346,6 +361,9 @@ describe("arc wu reconcile", () => {
         ok: true,
         value: {
           status: "pending",
+          plan: {
+            advisories: [expect.objectContaining({ path: expect.stringContaining("WORKING-MEMORY.md") })],
+          },
           recommendedAction: "apply",
           recommendedCommand: [
             "arc",
@@ -395,6 +413,7 @@ describe("arc wu reconcile", () => {
   });
 
   it("exits without a plan when full-protection base materialization fails", async () => {
+    const repo = createdRepo;
     const configRoot = join(repo, ".arc", "system");
     await mkdir(configRoot, { recursive: true });
     await writeFile(
@@ -421,6 +440,7 @@ describe("arc wu reconcile", () => {
   });
 
   it("keeps a clean checkout-owned reconcile silent without minting a locus record", async () => {
+    const repo = createdRepo;
     const metaPath = join(repo, ".arc", "active", "meta-dependent.md");
     const lociRoot = join(repo, ".arc", "user", "test-user", ".internal", "loci");
     await writeFile(metaPath, meta("dependent", "main", "[none]"), "utf8");
@@ -465,6 +485,7 @@ describe("arc wu reconcile", () => {
   });
 
   it("reconciles an archived integration candidate from its conventional WU branch", async () => {
+    const repo = createdRepo;
     await git(repo, ["switch", "-c", "feat/dependent"]);
     const completed = join(repo, ".arc", "completed", "2026", "dependent");
     await mkdir(completed, { recursive: true });

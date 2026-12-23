@@ -1,4 +1,4 @@
-/** Disposable checkout-local records of successful check executions. */
+/** disposable checkout-local records of successful check executions */
 import { join } from "node:path";
 import type { GitExec } from "../git/exec.js";
 import { resolveCheckoutGitDir } from "../git/exec.js";
@@ -10,7 +10,7 @@ const CheckPassRecordSchema = z.strictObject({
   schemaVersion: z.literal(1), id: z.string(), key: CheckPassKeySchema, outcome: z.literal("passed"), output: z.string(),
 });
 
-/** Complete successful execution payload stored under its content key. */
+/** complete successful execution payload stored under its content key */
 export interface CheckPassRecord {
   schemaVersion: 1;
   id: string;
@@ -19,28 +19,28 @@ export interface CheckPassRecord {
   output: string;
 }
 
-/** Directory and filesystem boundaries for disposable pass storage. */
+/** directory and filesystem boundaries for disposable pass storage */
 export interface CheckPassStoreIO {
   directory(): Promise<string>;
   readFile(path: string): Promise<string>;
   createFile(path: string, content: string): Promise<void>;
 }
 
-/** Whether a pass is available for later gates to reuse; `directory` is named once it resolved. */
+/** whether a pass is available for later gates to reuse; `directory` is named once it resolved */
 export type CheckPassWrite =
   | { status: "recorded" }
   | { status: "unavailable"; cause: FilesystemAccessFault | "other"; directory?: string };
 
-/** Best-effort pass lookup and create-only publication. */
+/** best-effort pass lookup and create-only publication */
 export interface CheckPassStore {
   get(key: string, id: string): Promise<CheckPassRecord | null>;
   put(record: CheckPassRecord): Promise<CheckPassWrite>;
 }
 
 /**
- * Bind disposable pass storage to one checkout.
- * @param io - Injectable directory and complete-file boundaries
- * @returns A pass store whose faults never authorize a hit or refuse execution
+ * bind disposable pass storage to one checkout
+ * @param io - injectable directory and complete-file boundaries
+ * @returns a pass store whose faults never authorize a hit or refuse execution
  */
 export function createCheckPassStore(io: CheckPassStoreIO): CheckPassStore {
   const get = async (key: string, id: string): Promise<CheckPassRecord | null> => {
@@ -66,7 +66,7 @@ export function createCheckPassStore(io: CheckPassStoreIO): CheckPassStore {
       await io.createFile(join(directory, `${parsed.data.key}.json`), `${JSON.stringify(parsed.data)}\n`);
       return { status: "recorded" };
     } catch (error) {
-      // An earlier writer's pass under the same key serves later gates equally; an occupied path alone does not.
+      // an earlier writer's pass under the same key serves later gates equally; an occupied path alone does not
       if (await get(parsed.data.key, parsed.data.id) !== null) return { status: "recorded" };
       return { status: "unavailable", cause: classifyFilesystemAccessFault(error) ?? "other", directory };
     }
@@ -75,10 +75,10 @@ export function createCheckPassStore(io: CheckPassStoreIO): CheckPassStore {
 }
 
 /**
- * Resolve the private execution-record directory for one checkout.
- * @param git - Injectable Git process boundary
- * @param cwd - Repository root
- * @returns The worktree's own check-record directory
+ * resolve the private execution-record directory for one checkout
+ * @param git - injectable Git process boundary
+ * @param cwd - repository root
+ * @returns the worktree's own check-record directory
  */
 export async function checkRecordDirectory(git: GitExec, cwd: string): Promise<string> {
   return join(await resolveCheckoutGitDir(git, cwd), "arc-checks");

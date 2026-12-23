@@ -10,6 +10,7 @@
  * the non-interactive case is the same rejection — no TTY branch in the contract.
  */
 
+import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 
@@ -126,9 +127,9 @@ describe("runStub — scaffolds the selected tier", () => {
     }
     // The meta lands at the per-WU subdir under the committed tier.
     expect(result.metaPath).toBe(".arc/backlog/planned/foo/meta-foo.md");
-    expect(mkdirs).toContain("/repo/.arc/backlog/planned/foo");
+    expect(mkdirs).toContain(join(CWD, ".arc/backlog/planned/foo"));
     expect(writes).toHaveLength(1);
-    expect(writes[0]!.path).toBe("/repo/.arc/backlog/planned/foo/meta-foo.md");
+    expect(writes[0]!.path).toBe(join(CWD, ".arc/backlog/planned/foo/meta-foo.md"));
     expect(writes[0]!.content).toContain("# Metadata: foo");
     expect(writes[0]!.content).toContain("Planning");
     expect(writes[0]!.content).toContain("P1");
@@ -185,7 +186,7 @@ describe("runStub — scaffolds the selected tier", () => {
     if (result.outcome.status === "ok") {
       expect(result.outcome.to).toEqual({ phase: "Planning", location: "provisional" });
     }
-    expect(writes[0]!.path).toBe("/repo/.arc/backlog/provisional/foo/meta-foo.md");
+    expect(writes[0]!.path).toBe(join(CWD, ".arc/backlog/provisional/foo/meta-foo.md"));
     expect(writes[0]!.content).toContain("P2");
   });
 });
@@ -199,8 +200,8 @@ describe("runStub — cohort placement", () => {
     expect(result.status).toBe("scaffolded");
     if (result.status !== "scaffolded") return;
     expect(result.metaPath).toBe(".arc/backlog/planned/lifecycle-state-machine/foo/meta-foo.md");
-    expect(mkdirs).toContain("/repo/.arc/backlog/planned/lifecycle-state-machine/foo");
-    expect(writes[0]!.path).toBe("/repo/.arc/backlog/planned/lifecycle-state-machine/foo/meta-foo.md");
+    expect(mkdirs).toContain(join(CWD, ".arc/backlog/planned/lifecycle-state-machine/foo"));
+    expect(writes[0]!.path).toBe(join(CWD, ".arc/backlog/planned/lifecycle-state-machine/foo/meta-foo.md"));
     expect(writes[0]!.content).toContain("lifecycle-state-machine");
   });
 

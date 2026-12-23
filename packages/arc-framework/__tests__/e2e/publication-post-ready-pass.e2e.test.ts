@@ -1,12 +1,13 @@
 /** Built-CLI proof that later same-head review reopens publication readiness. */
 
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
-import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
 import { cleanupTempDir, createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
@@ -56,12 +57,6 @@ async function createReviewRepo(store: boolean): Promise<string> {
   const root = await createTempRepo("arc-post-ready-pass-");
   const initialized = await runArc(["init", "--yes", "--name", "example"], root);
   expect(initialized.exitCode, JSON.stringify(initialized)).toBe(0);
-  const configPath = join(root, ".arc", "system", "arc-config.yml");
-  const config = await readFile(configPath, "utf8");
-  await writeFile(configPath, config.replace(
-    "review.standard_sources: []",
-    "review.standard_sources: [delegated-agent]",
-  ));
   await git(root, ["add", ".arc", ".gitignore", ".ignore"]);
   await git(root, ["commit", "-m", "install ARC"]);
   await git(root, ["switch", "-c", "feat/example"]);
@@ -91,10 +86,10 @@ async function attachOriginWithoutPr(root: string): Promise<Record<string, strin
   await git(root, ["remote", "add", "origin", OFFLINE_ORIGIN]);
   await git(root, ["config", `url.file://${remote}.insteadOf`, OFFLINE_ORIGIN]);
   await mkdir(bin);
-  const gh = join(bin, "gh");
-  await writeFile(gh, "#!/bin/sh\nprintf '[]\\n'\n");
-  await chmod(gh, 0o755);
-  return { ...OFFLINE_ENV, PATH: `${bin}:${process.env.PATH ?? ""}` };
+  const PATH = await writeFakeProgram(bin, "gh", {
+    runtime: "shell", body: "printf '[]\\n'\n", basePath: process.env.PATH ?? "",
+  });
+  return { ...OFFLINE_ENV, PATH };
 }
 
 function localPrepareRequest(policyJudgment?: Record<string, unknown>) {

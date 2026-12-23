@@ -1,27 +1,44 @@
 /** The capture gates' inbox reads answer through the registered command over real refs. */
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
+import { localCalendarDate } from "../../src/lib/local-calendar-date.js";
 import type { Store } from "../../src/lib/store/contract.js";
+import type { StoreHandle } from "../../src/lib/store/create.js";
 import { createKindRegistry } from "../../src/lib/store/registry.js";
+import { decodeChannel, type DecodeEvent } from "../../src/lib/store/diagnostics.js";
 import { PRODUCTION_REGISTRATIONS } from "../../src/lib/store/kinds/registrations.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { entryVersion } from "../../src/lib/store/kinds/entry-fields.js";
 import { createRefFixture } from "../helpers/store/ref-fixture.js";
+import { moveReadStore } from "../helpers/store/move-read-store.js";
 import { seed, success } from "../helpers/store/suite-tools.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { dispatchRegisteredCli } from "../helpers/registered-cli.js";
-const binding = vi.hoisted(() => ({ store: null as Store | null }));
+const binding = vi.hoisted(() => ({ store: null as Store | null, wrap: undefined as ((handle: StoreHandle) => StoreHandle) | undefined,
+  wrapStore: undefined as ((store: Store) => Store) | undefined }));
 vi.mock("../../src/lib/store/create.js", async importOriginal => {
   const original = await importOriginal<typeof import("../../src/lib/store/create.js")>();
-  return { ...original, createStore: (...args: Parameters<typeof original.createStore>) => binding.store ?? original.createStore(...args) };
+  return {
+    ...original,
+    createStore: (...args: Parameters<typeof original.createStore>) => {
+      if (binding.store !== null) return binding.store;
+      const store = original.createStore(...args);
+      return binding.wrapStore?.(store) ?? store;
+    },
+    createStoreHandle: (...args: Parameters<typeof original.createStoreHandle>) => {
+      if (binding.store !== null) return { store: binding.store, close: async () => undefined };
+      const handle = original.createStoreHandle(...args);
+      return binding.wrap?.(handle) ?? handle;
+    },
+  };
 });
 
 const capture = "### **Concern**\n- _Created:_ `2026-01-01`\n- WU_Target: example\n- _Id:_ `12345678`\n\nProse";
 
-async function fixture() {
-  const f = await createRefFixture(createKindRegistry(PRODUCTION_REGISTRATIONS)), exec = makeGitExec(f.root);
+async function fixture(layout: "default" | "separate" = "default") {
+  const f = await createRefFixture(createKindRegistry(PRODUCTION_REGISTRATIONS), layout), exec = makeGitExec(f.root);
   await exec("git", ["config", "arc.identity", "test-user"]);
   await mkdir(join(f.root, ".arc/system"), { recursive: true });
   await writeFile(join(f.root, ".arc/system/arc-config.yml"), "branch.base: main\nsession.remote_sync: disabled\n");
@@ -34,20 +51,45 @@ async function fixture() {
 }
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 
-async function inbox(f: Fixture, args: readonly string[]) {
+async function invoke(f: Fixture, args: readonly string[],
+  options: { live?: boolean; traceFile?: string; wrap?: typeof binding.wrap; wrapStore?: typeof binding.wrapStore } = {}) {
   const previous = process.cwd(), exit = process.exitCode;
-  let stdout = "";
+  const previousTrace = process.env.GIT_TRACE2_EVENT;
+  const { traceFile } = options;
+  const restoreTrace = () => {
+    if (previousTrace === undefined) delete process.env.GIT_TRACE2_EVENT;
+    else process.env.GIT_TRACE2_EVENT = previousTrace;
+  };
+  let stdout = "", stderr = "";
   const out = vi.spyOn(process.stdout, "write").mockImplementation(chunk => { stdout += String(chunk); return true; });
-  const err = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+  const err = vi.spyOn(process.stderr, "write").mockImplementation(chunk => { stderr += String(chunk); return true; });
   try {
-    binding.store = f.store; process.chdir(f.root); process.exitCode = undefined;
-    await dispatchRegisteredCli(["--no-input", "inbox", ...args, "--json"]);
-    return { exitCode: process.exitCode ?? 0, result: JSON.parse(stdout) as Record<string, unknown> };
-  } finally { binding.store = null; out.mockRestore(); err.mockRestore(); process.chdir(previous); process.exitCode = exit; }
+    binding.store = options.live ? f.store : null; binding.wrap = options.wrap; binding.wrapStore = options.wrapStore;
+    process.chdir(f.root); process.exitCode = undefined;
+    await dispatchRegisteredCli(["--no-input", ...args], program => {
+      if (traceFile === undefined) return;
+      program.hook("preAction", () => { process.env.GIT_TRACE2_EVENT = traceFile; });
+      program.hook("postAction", restoreTrace);
+    });
+    return { exitCode: process.exitCode ?? 0, stdout, stderr };
+  } finally {
+    restoreTrace(); binding.store = null; binding.wrap = undefined; binding.wrapStore = undefined; out.mockRestore(); err.mockRestore(); process.chdir(previous); process.exitCode = exit;
+  }
+}
+
+async function inbox(f: Fixture, args: readonly string[]) {
+  const { exitCode, stdout } = await invoke(f, ["inbox", ...args, "--json"], { live: true });
+  return { exitCode, result: JSON.parse(stdout) as Record<string, unknown> };
+}
+
+interface TraceEvent { event: string; sid: string; argv?: string[] }
+
+async function trace(path: string): Promise<TraceEvent[]> {
+  return (await readFile(path, "utf8")).split("\n").filter(Boolean).map((line) => JSON.parse(line) as TraceEvent);
 }
 
 function ageDays(created: string): number {
-  return Math.floor((Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse(created)) / 86_400_000);
+  return Math.floor((Date.parse(localCalendarDate(new Date())) - Date.parse(created)) / 86_400_000);
 }
 
 it("answers a personal target clear, named with each capture's ID and version, or refused for a malformed target", async () => {
@@ -96,4 +138,110 @@ it("lists a work unit's inbound entries with their pending count and oldest age"
   expect(listed, JSON.stringify(listed.result)).toMatchObject({ exitCode: 0, result: { state: "listed", list: "work-item-one",
     entries: [{ id: "12345678" }, { id: "87654321" }], pending: { count: 2, oldestDate: "2026-01-01" } } });
   expect([before, ageDays("2026-01-01")]).toContain((listed.result.pending as { oldestAgeDays: number }).oldestAgeDays);
+});
+
+it("prints all three selectors like the live store while each uses one capture and reader", async () => {
+  const f = await fixture();
+  await seed(f, f.reference("personal/inbox"), `## Work Unit\n${capture}\n`);
+  await seed(f, f.reference("project-inbox/inbox"), `## Inbox\n${capture}\n`);
+  const primary = await seed(f, f.reference("work-item/meta"), makeMetaFixture("work-item-one", { owner: "test-user", state: "Active" }));
+  await seed(f, recordReferences["work-item/inbound"](primary.reference.owner), `## Inbound\n${capture}\n`);
+
+  for (const list of ["personal", "project", "work-item-one"]) {
+    for (const format of ["json", "text"]) {
+      const args = ["inbox", list, ...(format === "json" ? ["--json"] : [])];
+      const expected = await invoke(f, args, { live: true });
+      expect(expected.exitCode, list).toBe(0);
+      expect(expected.stdout, list).toContain("Concern");
+      const traceFile = join(f.root, `inbox-${list}-${format}.json`);
+      expect.soft(await invoke(f, args, { traceFile }), list).toEqual(expected);
+      const events = await trace(traceFile), starts = events.filter(({ event }) => event === "start");
+      const readers = starts.filter(({ argv }) => argv?.includes("cat-file") && argv.includes("--batch"));
+      expect.soft(starts.filter(({ argv }) => argv?.includes("for-each-ref")), list).toHaveLength(1);
+      expect.soft(readers, list).toHaveLength(1);
+      expect.soft(events.some(({ event, sid }) => event === "exit" && sid === readers[0]?.sid), list).toBe(true);
+    }
+  }
+});
+
+it("resolves the person's identity once for the entire inbox listing", async () => {
+  const f = await fixture();
+  await seed(f, f.reference("personal/inbox"), `## Work Unit\n${capture}\n`);
+  const traceFile = join(f.root, "inbox-identity.json");
+  const output = await invoke(f, ["inbox", "personal", "--json"], { traceFile });
+  expect(output.exitCode).toBe(0);
+  expect(JSON.parse(output.stdout)).toMatchObject({ state: "listed", entries: [{ id: "12345678" }] });
+  const events = await trace(traceFile);
+  expect(events.filter(({ event, argv }) => event === "start" && argv?.includes("config")
+    && (argv.includes("arc.identity") || argv.includes("user.name")))).toHaveLength(1);
+});
+
+it("records a route's actor from the identity configured when it writes, not when it opened", async () => {
+  const f = await fixture(), exec = makeGitExec(f.root);
+  const inbox = await seed(f, f.reference("personal/inbox"), `## Work Unit\n${capture}\n`);
+  const reconfigure = async () => { await exec("git", ["config", "arc.identity", "other-user"]); };
+  const wrapStore = (store: Store): Store => ({ ...store,
+    write: async input => { await reconfigure(); return store.write(input); },
+    batch: async input => { await reconfigure(); return store.batch(input); } });
+  const output = await invoke(f, ["route", "12345678", "--from", "personal", "--expected-version",
+    entryVersion({ section: "Work Unit", bytes: capture }), "--to", "personal", "--section", "Errand"], { wrapStore });
+  expect(JSON.parse(output.stdout)).toMatchObject({ state: "routed", destination: { list: "personal", identity: "test-user" } });
+  const home = `refs/arc/user/${inbox.reference.owner.name}/personal`;
+  expect((await exec("git", ["log", "-1", "--format=%(trailers:key=Arc-Actor,valueonly)", home])).stdout).toMatch(/^other-user@/u);
+});
+
+it("reads the destination from the live store when printing a route template", async () => {
+  const f = await fixture();
+  await seed(f, f.reference("personal/inbox"), `## Work Unit\n${capture}\n`);
+  const sessions: DecodeEvent["session"][] = [];
+  const observe = (event: unknown) => { sessions.push((event as DecodeEvent).session); };
+  decodeChannel.subscribe(observe);
+  try {
+    const output = await invoke(f, ["route", "--to", "personal", "--section", "Errand", "--template"]);
+    expect(output.exitCode).toBe(0);
+    expect(JSON.parse(output.stdout)).toMatchObject({ mode: "route", state: "template" });
+    expect(new Set(sessions)).toEqual(new Set([null]));
+  } finally {
+    decodeChannel.unsubscribe(observe);
+  }
+});
+
+it.each(["default", "separate"] as const)("stops an inbox listing across a move from %s and lists the new inbox on a rerun", async layout => {
+  const f = await fixture(layout), args = ["inbox", "personal", "--json"];
+  const first = await invoke(f, args, {
+    wrap: handle => ({ ...handle, store: { ...handle.store, read: async (input) => {
+      const result = await handle.store.read(input);
+      success(await handle.store.version());
+      await moveReadStore(f.root, makeGitExec(f.root), layout);
+      await seed(f, f.reference("personal/inbox"), `## Work Unit\n${capture}\n`);
+      return result;
+    } } }),
+  });
+  expect.soft(first.exitCode).toBe(1);
+  expect.soft(JSON.parse(first.stdout)).toMatchObject({ state: "refused", code: "store-moved", list: "personal",
+    reason: expect.stringMatching(/location moved/iu), remedy: { text: expect.stringMatching(/run the command again/iu) } });
+  const rerun = await invoke(f, args);
+  expect(rerun.exitCode).toBe(0);
+  expect(JSON.parse(rerun.stdout)).toMatchObject({ state: "listed", entries: [{ id: "12345678" }] });
+});
+
+it.each(["default", "separate"] as const)("stops inbox when a reader discards a move from %s and the location returns", async layout => {
+  const f = await fixture(layout);
+  const first = await invoke(f, ["inbox", "personal", "--json"], {
+    wrap: handle => ({ ...handle, store: { ...handle.store, read: async input => {
+      const original = await handle.store.read(input);
+      expect(original).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
+      const moved = await moveReadStore(f.root, makeGitExec(f.root), layout);
+      try {
+        expect(await handle.store.version()).toMatchObject({ status: "refused", refusal: { code: "store-moved" } });
+      } finally {
+        await rename(moved, layout === "default" ? `${moved}-returned` : join(f.root, ".git", "arc", "store"));
+      }
+      expect.soft(await handle.store.read(input)).toMatchObject({ status: "refused", refusal: { code: "store-moved" } });
+      return original;
+    } } }),
+  });
+  expect.soft(first.exitCode).toBe(1);
+  expect(JSON.parse(first.stdout)).toMatchObject({ state: "refused", code: "store-moved",
+    provenance: { class: "recoverable", store: expect.any(String) } });
 });

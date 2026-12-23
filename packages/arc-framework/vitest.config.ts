@@ -116,7 +116,7 @@ export default defineConfig({
         test: {
           ...integrationTest,
           name: "integration",
-          setupFiles: ["__tests__/helpers/store/projection/index-schema-guard.ts"],
+          setupFiles: ["__tests__/helpers/store/projection/index-schema-guard.ts", "__tests__/helpers/removal-sweep.ts"],
           include: ["__tests__/integration/**/*.test.ts"],
           exclude: [...configDefaults.exclude, ...timingTests, ...burstTests],
         },
@@ -146,6 +146,7 @@ export default defineConfig({
         test: {
           name: "e2e",
           root: packageRoot,
+          setupFiles: ["__tests__/helpers/removal-sweep.ts"],
           include: ["__tests__/e2e/**/*.test.ts"],
           globalSetup: ["__tests__/e2e/global-setup.ts"],
           testTimeout: timeLimit("interim30s"),

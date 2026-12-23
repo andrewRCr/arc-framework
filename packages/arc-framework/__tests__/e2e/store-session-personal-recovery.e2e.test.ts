@@ -1,11 +1,11 @@
 /** Session entry and recovery read persisted work, task and terminal identity evidence. */
-import { spawnSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 
 import { CLI_PATH } from "../helpers/cli-spawn.js";
+import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
 import { git, runArc, runArcWithStdin } from "./helpers.js";
 import { seedWorkUnit, seededWorkUnitSubject } from "../helpers/store/seed-work-unit.js";
 import { seedStore } from "../helpers/store/seed-store.js";
@@ -181,15 +181,15 @@ it("rewrites the seed when compaction finishes, so a close made before then is t
     content: tasks.replace("[ ]` **1.1.a", "[x]` **1.1.a") }]);
   const closedAt = stored(await f.store.version());
 
-  const hook = spawnSync(process.execPath, [compactHookPath], {
+  const hook = await execaWithTimeLimit(process.execPath, [compactHookPath], {
     cwd: f.root,
-    encoding: "utf8",
+    reject: false,
     input: `${JSON.stringify({ hook_event_name: "SessionStart", source: "compact", session_id: "e2e-session" })}\n`,
     env: { ...process.env, ARC_DISABLE_UPDATE_CHECKS: "1", NO_COLOR: "1", CLAUDE_PROJECT_DIR: f.root,
       ARC_HOOK_ARC_COMMAND: `"${process.execPath}" "${CLI_PATH}"`, ARC_HOOK_SEED_TIMEOUT_MS: "" },
     timeout: timeLimit("interim90s"),
   });
-  expect(hook.status, hook.stderr).toBe(0);
+  expect(hook.exitCode, hook.stderr).toBe(0);
   expect(JSON.parse(hook.stdout)).toMatchObject({ hookSpecificOutput: {
     additionalContext: expect.stringContaining("=== ARC post-compaction recovery ===") } });
   expect(CompactionSeedSchema.parse(JSON.parse((await readFile(seedPath(f.root))).toString()))).toMatchObject({

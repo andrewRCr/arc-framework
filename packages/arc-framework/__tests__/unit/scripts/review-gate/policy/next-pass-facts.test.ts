@@ -171,13 +171,14 @@ it("reports the trend as each complete pass's critical and major counts, without
   const facts = await deriveNextPassFacts({ progress: [owner], dispositions: [record], proposed: proposal,
     nextPassContext: { completePasses: 2, convergence: "unconverged", responseDue: false, incremental: null },
     target: fixture.currentTarget(), ceiling: 4, exec: async () => { throw new Error("Git unavailable"); } });
-  const standardFacts = { facts, chainAdequate: true, delegatedAgentSelectable: true };
+  const standardFacts = { facts, chainAdequate: true, delegatedAgentSelectable: true, standardReviewOff: false };
   const assessment = projectProvisionalPassAssessment({ proposal, result: producer, lane: "standard",
     admittedLogicalPass: producer.admission.logicalPass, configuredMaxPasses: 4, standardFacts });
   const { dispositionReportText: text } = readProposedResponseReport({ proposal, producerFindings: producer.findings,
     release: { commit: true, push: true, threads: null }, assessment, standardFacts,
     report: { tags: [{ findingId: "finding-1", tag: "local-correction" }],
       fails: [{ findingId: "finding-1", fails: "Correctness and failure behavior" }],
+      triggers: [{ findingId: "finding-1", class: "seen" }],
       successorRecommendation: "Check the repair before stopping.",
       reading: { kind: "converging", rationale: "One major finding is left, in the new pass's own code." } },
   });
@@ -201,13 +202,14 @@ it("marks a current fix check as this look, labels a look before the first pass 
     target: fixture.currentTarget(), ceiling: 4, exec: async () => { throw new Error("Git unavailable"); } });
   type Reading = { kind: "baseline" | "converging"; rationale: string };
   const render = (laneFacts: typeof facts, reading: Reading = { kind: "converging", rationale: "One repair is left." }) => {
-    const standardFacts = { facts: laneFacts, chainAdequate: true, delegatedAgentSelectable: true };
+    const standardFacts = { facts: laneFacts, chainAdequate: true, delegatedAgentSelectable: true, standardReviewOff: false };
     const assessment = projectProvisionalPassAssessment({ proposal, result: producer, lane: "standard",
       admittedLogicalPass: producer.admission.logicalPass, configuredMaxPasses: 4, standardFacts });
     return readProposedResponseReport({ proposal, producerFindings: producer.findings,
       release: { commit: true, push: true, threads: null }, assessment, standardFacts,
       report: { tags: [{ findingId: "finding-1", tag: "local-correction" }],
         fails: [{ findingId: "finding-1", fails: "Correctness and failure behavior" }],
+        triggers: [{ findingId: "finding-1", class: "seen" }],
         successorRecommendation: "Check the repair.", reading },
     }).dispositionReportText;
   };

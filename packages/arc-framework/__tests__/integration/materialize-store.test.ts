@@ -1,7 +1,7 @@
 /** Materialize uses held refs offline, repairs stale branch registrations, and preserves branchless HEAD. */
 import { afterEach, describe, expect, it } from "vitest";
 import { rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { createTempRepo, cleanupTempDir, makeGitExec } from "../helpers/integration.js";
 import { createLifecycleHarness, lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { buildExecutorContext } from "../../src/lib/work-unit/executor-context.js";
@@ -64,7 +64,9 @@ describe("store materialize real refs", () => {
     await h.exec("git", ["worktree", "add", "--detach", placed, "main"]);
     const input = MaterializeCommandInputSchema.parse({ slug: "demo", here: true });
     const params = { name: input.slug!, inPlace: true as const, baseBranch: "main", identity: "starter", spawningIdentity: "starter" };
-    expect(await runMaterialize(h.contextAt(placed), params)).toMatchObject({ status: "materialized", inPlace: true, worktreePath: placed });
+    const materialized = await runMaterialize(h.contextAt(placed), params);
+    expect(materialized).toMatchObject({ status: "materialized", inPlace: true });
+    expect(materialized.status === "materialized" ? resolve(materialized.worktreePath) : undefined).toBe(resolve(placed));
     expect(await readWorktreeLock(h.exec, placed)).toBeUndefined();
   }, timeout);
   it("materializes a released local branch with no origin, its checkout locked", async () => {
@@ -151,7 +153,9 @@ describe("store materialize real refs", () => {
     expect((await h.exec("git", ["symbolic-ref", "--short", "HEAD"])).stdout).toBe("main");
     expect((await h.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(head);
     expect(lifecycleSuccess(await h.store.read({ reference: h.meta.reference }))).toEqual(h.meta);
-    expect(await runMaterialize(h.contextAt(h.path), params)).toMatchObject({ status: "materialized", inPlace: true, branch: "feat/demo", worktreePath: h.path });
+    const materialized = await runMaterialize(h.contextAt(h.path), params);
+    expect(materialized).toMatchObject({ status: "materialized", inPlace: true, branch: "feat/demo" });
+    expect(materialized.status === "materialized" ? resolve(materialized.worktreePath) : undefined).toBe(resolve(h.path));
     expect(h.marker()).toMatchObject({ spawnedByArc: false, createdFor: { kind: "work-unit", name: "demo" } });
     expect((await h.exec("git", ["symbolic-ref", "--short", "HEAD"], { cwd: h.path })).stdout).toBe("feat/demo");
     expect((await h.exec("git", ["rev-parse", "HEAD"], { cwd: h.path })).stdout).toBe(head);

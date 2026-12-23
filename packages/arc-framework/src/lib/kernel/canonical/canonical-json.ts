@@ -1,13 +1,13 @@
 /**
- * Canonical JSON serialization and content-address digest primitives.
+ * canonical JSON serialization and content-address digest primitives.
  *
- * The trust core every retirement receipt, snapshot, and stamp hashes against.
- * Structured values serialize to one byte-exact UTF-8 form — object keys in
+ * the trust core every retirement receipt, snapshot, and stamp hashes against.
+ * structured values serialize to one byte-exact UTF-8 form — object keys in
  * recursively Unicode-codepoint order, strings NFC-normalized, no insignificant
  * whitespace, no trailing newline — and hash to a `sha256:`+64-hex digest that is
  * stable across platforms, Node versions, and checkout settings.
  *
- * Pure and dependency-minimal by design: filesystem, git, and storage reads are
+ * pure and dependency-minimal by design: filesystem, git, and storage reads are
  * injected at the adapter boundary, never reached from here.
  */
 
@@ -15,13 +15,13 @@ import { createHash } from "node:crypto";
 
 import { isWellFormedUnicode } from "./unicode.js";
 
-/** A content-address digest: `sha256:` followed by exactly 64 lowercase hex characters. */
+/** a content-address digest: `sha256:` followed by exactly 64 lowercase hex characters */
 export type CanonicalDigest = `sha256:${string}`;
 
-/** Prefix of a canonical SHA-256 digest. */
+/** prefix of a canonical SHA-256 digest */
 export const CANONICAL_DIGEST_PREFIX = "sha256:";
 
-/** Hex portion of a canonical SHA-256 digest. */
+/** hex portion of a canonical SHA-256 digest */
 export const CANONICAL_DIGEST_HEX_PATTERN = /^[0-9a-f]{64}$/u;
 
 type CanonicalJson =
@@ -33,7 +33,7 @@ type CanonicalJson =
   | { readonly [key: string]: CanonicalJson };
 
 /**
- * Compare two strings by their UTF-8 byte sequence.
+ * compare two strings by their UTF-8 byte sequence.
  *
  * UTF-8 byte order equals Unicode codepoint order, so this is deliberately not
  * `localeCompare` (locale/ICU-sensitive) and not the default `<`/`>` operators
@@ -43,7 +43,7 @@ export function compareByCanonicalBytes(left: string, right: string): number {
   return Buffer.compare(Buffer.from(left, "utf8"), Buffer.from(right, "utf8"));
 }
 
-/** Normalize one Unicode-scalar string, rejecting lone UTF-16 surrogates. */
+/** normalize one Unicode-scalar string, rejecting lone UTF-16 surrogates */
 function normalizeString(value: string, path: string): string {
   if (!isWellFormedUnicode(value)) {
     throw new Error(`${path}: strings must contain only well-formed Unicode`);
@@ -51,7 +51,7 @@ function normalizeString(value: string, path: string): string {
   return value.normalize("NFC");
 }
 
-/** Validate and NFC-normalize a value into the canonical plain-data domain. */
+/** validate and NFC-normalize a value into the canonical plain-data domain */
 function normalize(value: unknown, path: string, ancestors: WeakSet<object>): CanonicalJson {
   if (value === null || typeof value === "boolean") return value;
   if (typeof value === "string") return normalizeString(value, path);
@@ -97,9 +97,9 @@ function normalize(value: unknown, path: string, ancestors: WeakSet<object>): Ca
 }
 
 /**
- * Serialize a normalized value with recursively codepoint-sorted object keys.
+ * serialize a normalized value with recursively codepoint-sorted object keys.
  *
- * Keys are ordered here rather than via `JSON.stringify`, whose object-key
+ * keys are ordered here rather than via `JSON.stringify`, whose object-key
  * iteration reorders integer-like keys ahead of insertion order and would break
  * codepoint ordering.
  */
@@ -118,13 +118,13 @@ function serialize(value: CanonicalJson): string {
 }
 
 /**
- * Serialize a structured value to its byte-exact canonical UTF-8 JSON form.
+ * serialize a structured value to its byte-exact canonical UTF-8 JSON form
  *
- * @param value - Any plain-data value (null, boolean, finite number, string,
+ * @param value - any plain-data value (null, boolean, finite number, string,
  *   array, or plain object of the same)
- * @returns The canonical serialization — codepoint-sorted keys, NFC strings, no
+ * @returns the canonical serialization — codepoint-sorted keys, NFC strings, no
  *   insignificant whitespace, no trailing newline
- * @throws If the value contains a non-finite number, symbol key, cyclic
+ * @throws if the value contains a non-finite number, symbol key, cyclic
  *   reference, non-plain object, or any other non-plain-data value
  */
 export function canonicalize(value: unknown): string {
@@ -132,12 +132,12 @@ export function canonicalize(value: unknown): string {
 }
 
 /**
- * Compute the canonical content-address digest of raw bytes.
+ * compute the canonical content-address digest of raw bytes.
  *
- * The single construction site for the `sha256:`+64-hex digest wire format;
+ * the single construction site for the `sha256:`+64-hex digest wire format;
  * every other digest in the trust core routes through here.
  *
- * @param bytes - The exact bytes to hash
+ * @param bytes - the exact bytes to hash
  * @returns `sha256:` followed by the 64-hex SHA-256 of the bytes
  */
 export function digestBytes(bytes: Uint8Array): CanonicalDigest {
@@ -146,25 +146,25 @@ export function digestBytes(bytes: Uint8Array): CanonicalDigest {
 }
 
 /**
- * Compute the canonical content-address digest of a structured value.
+ * compute the canonical content-address digest of a structured value
  *
- * @param value - Any plain-data value accepted by {@link canonicalize}
+ * @param value - any plain-data value accepted by {@link canonicalize}
  * @returns `sha256:` followed by the 64-hex SHA-256 of the canonical bytes
  */
 export function canonicalDigest(value: unknown): CanonicalDigest {
   return digestBytes(Buffer.from(canonicalize(value), "utf8"));
 }
 
-/** Narrow an unknown value to a well-formed {@link CanonicalDigest}. */
+/** narrow an unknown value to a well-formed {@link CanonicalDigest} */
 export function isCanonicalDigest(value: unknown): value is CanonicalDigest {
   return typeof value === "string" && value.startsWith(CANONICAL_DIGEST_PREFIX)
     && CANONICAL_DIGEST_HEX_PATTERN.test(value.slice(CANONICAL_DIGEST_PREFIX.length));
 }
 
 /**
- * Assert that a value is a well-formed {@link CanonicalDigest}.
+ * assert that a value is a well-formed {@link CanonicalDigest}
  *
- * @throws If the value is not `sha256:` plus exactly 64 lowercase hex characters
+ * @throws if the value is not `sha256:` plus exactly 64 lowercase hex characters
  */
 export function assertCanonicalDigest(value: unknown): asserts value is CanonicalDigest {
   if (!isCanonicalDigest(value)) {
@@ -173,15 +173,15 @@ export function assertCanonicalDigest(value: unknown): asserts value is Canonica
 }
 
 /**
- * Order a set-valued array by canonical member bytes.
+ * order a set-valued array by canonical member bytes.
  *
- * Callers preparing a set (order not semantically meaningful) run this before
+ * callers preparing a set (order not semantically meaningful) run this before
  * canonicalizing so equal sets digest identically regardless of input order.
- * Arrays whose order is semantically meaningful are left untouched — the
+ * arrays whose order is semantically meaningful are left untouched — the
  * serializer preserves array order.
  *
- * @param members - The set members, each a value accepted by {@link canonicalize}
- * @returns A new array ordered by each member's canonical serialization
+ * @param members - the set members, each a value accepted by {@link canonicalize}
+ * @returns a new array ordered by each member's canonical serialization
  */
 export function sortByCanonicalBytes<T>(members: readonly T[]): T[] {
   return members

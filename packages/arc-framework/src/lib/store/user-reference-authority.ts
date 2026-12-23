@@ -1,13 +1,14 @@
 /** User-reference authority from complete primary alias projections and terminal lineage. */
 import { describeRecordConflicts } from "./conflict-diagnostics.js";
-import { SlugSchema } from "../kernel/index.js";
+import { SlugSchema, type Slug } from "../kernel/index.js";
 import { LineageRecordSchema } from "./kinds/lineage/index.js";
-import { sameReference } from "./identity.js";
+import { sameReference, type RecordReference } from "./identity.js";
 import type { Store } from "./contract.js";
 import type { ListingOutcome, StoreRecord } from "./read.js";
 import type { StoreResult, StoreRefusal } from "./refusal.js";
 import type { ReachableReferenceTransition } from "../work-unit/reference-reconcile.js";
-import { readTerminalReferenceAliases } from "../work-unit/terminal-reference-aliases.js";
+import { buildTerminalAliasMap } from "./terminal-alias-map.js";
+import { unclearNameHolders } from "./user-reference-targets.js";
 /** Versioned source records required to revalidate a prepared reference write. */
 export interface StoreUserReferenceAuthority {
   transitions: readonly ReachableReferenceTransition[];
@@ -48,19 +49,28 @@ export async function acquireStoreUserReferenceAuthority(store: Store): Promise<
   return { status: "ok", result: { transitions, records: [...workItems.result, ...terminals.result] } };
 }
 async function resolveTerminalAliases(store: Store, records: readonly StoreRecord[]): Promise<StoreResult<ReachableReferenceTransition[]>> {
-  const aliases = await readTerminalReferenceAliases(store, records);
-  if (aliases.status === "refused") return aliases;
   const transitions: ReachableReferenceTransition[] = [];
-  for (const [name, targets] of aliases.result) {
+  for (const [name, targets] of buildTerminalAliasMap(records)) {
     const found = await store.lookup({ kind: "slug", slug: SlugSchema.parse(name) });
+    const holders = unclearNameHolders(found);
+    if (holders !== null) {
+      transitions.push(...renamesTo(name, [...targets, ...holders.map(reference => reference.owner.name)]));
+      continue;
+    }
     if (found.status === "ok") continue;
     if (found.refusal.code !== "not-found") return found;
-    const target = targets[0];
-    if (targets.length !== 1 || target === undefined) return { status: "refused", refusal: unavailable("lineage",
-      `Terminal former-name authority for ${name} is ambiguous. Inspect its terminal history and repair the selected generation before retrying reconciliation.`) };
-    transitions.push({ subject: name, outcome: { kind: "rename", targetSlug: target } });
+    transitions.push(...renamesTo(name, targets));
   }
   return { status: "ok", result: transitions };
+}
+/** one rename per target, since every reader takes a name with several outcomes as ambiguous and never follows it */
+function renamesTo(subject: string, targets: Iterable<string>): ReachableReferenceTransition[] {
+  return [...new Set(targets)].map(targetSlug => ({ subject, outcome: { kind: "rename", targetSlug } }));
+}
+/** a design unit's former name that no longer resolves to one unit, with every current and former holder as an outcome */
+function unclearName(slug: Slug, records: readonly StoreRecord[], holders: readonly RecordReference[]): ReachableReferenceTransition[] {
+  const former = records.filter(record => record.aliases?.includes(slug)).map(record => record.reference);
+  return renamesTo(slug, [...holders, ...former].map(reference => reference.owner.name));
 }
 function completeRecords(result: StoreResult<ListingOutcome>, family: string): StoreResult<readonly StoreRecord[]> {
   if (result.status === "refused") return result;
@@ -83,13 +93,12 @@ async function resolveAliases(store: Store, records: readonly StoreRecord[]): Pr
   for (const name of [...names].sort()) {
     const slug = SlugSchema.parse(name);
     const found = await store.lookup({ kind: "slug", slug });
+    const holders = unclearNameHolders(found);
+    if (holders !== null) {
+      transitions.push(...unclearName(slug, records, holders));
+      continue;
+    }
     if (found.status === "refused") return found;
-    if (found.result.reference.kind !== "work-item/meta") return {
-      status: "refused",
-      refusal: unavailable(
-        "work-item", `Former design-unit name ${name} resolves to another record kind; repair its alias authority.`,
-      ),
-    };
     const target = found.result.reference.owner.name;
     const sources = records.filter(record => record.reference.owner.name === slug || record.aliases?.includes(slug));
     const source = sources.find(record => sameReference(record.reference, found.result.reference));

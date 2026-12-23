@@ -55,8 +55,35 @@ function targetLineValue(line: string): string | undefined {
   return (match?.[1] ?? match?.[2] ?? match?.[3] ?? match?.[4])?.trim();
 }
 
+/** an indented line that goes on with the bullet above it, rather than starting a list, quote, heading or code block */
+const WRAPPED_LINE = /^[ \t]+(?!(?:[-*+]|1[.)]|#{1,6})[ \t]|>|`{3}|~{3})\S/u;
+/** the fields whose value is prose, which an editor or a formatter may wrap */
+const PROSE_FIELD_LINE = /^- _(?:Shapes|Routed from):_/u;
+
+/** join a prose field with the lines it wraps onto; any other line stands alone */
+function fieldItem(lines: readonly string[], index: number): { text: string; lineCount: number } {
+  const first = lines[index] ?? "";
+  if (!PROSE_FIELD_LINE.test(first)) return { text: first, lineCount: 1 };
+  const rest = lines.slice(index + 1);
+  const end = rest.findIndex(line => !WRAPPED_LINE.test(line));
+  const wrapped = end < 0 ? rest : rest.slice(0, end);
+  return { text: [first.trimEnd(), ...wrapped.map(line => line.trim())].join(" "), lineCount: wrapped.length + 1 };
+}
+
+function readProseField(raw: string, field: "Shapes" | "Routed from"): string | undefined {
+  const lines = raw.split("\n"), label = `- _${field}:_`;
+  const index = lines.findIndex(line => line.startsWith(label));
+  return index < 0 ? undefined : fieldItem(lines, index).text.slice(label.length).trim();
+}
+
+/** read the list and section an entry last left, whole when it wraps
+ * @param raw - entry body
+ * @returns the routing prose, if present
+ */
+export function readRoutedFrom(raw: string): string | undefined { return readProseField(maskComments(raw), "Routed from"); }
+
 function readShapes(raw: string): string | undefined {
-  const value = /^- _Shapes:_[ \t]*([^\r\n]*)/mu.exec(raw)?.[1]?.trim();
+  const value = readProseField(raw, "Shapes");
   if (!value || /^`+$/u.test(value)) return undefined;
   const fence = /^`+/u.exec(value)?.[0];
   if (fence === undefined || !value.endsWith(fence)) return value;
@@ -108,17 +135,19 @@ export function writeEntryFields(raw: string, changes: Readonly<Record<string, s
   for (const [field, value] of Object.entries(fields)) {
     if (value !== undefined && !validEntryFieldValue(field, value)) throw new Error(invalidEntryFieldValue(field, value));
   }
-  const kept = attachTrailingEntryComments(initial.header, withoutVisibleLines(initial.body, (line) => fieldOnLine(line) !== undefined), newline);
+  const kept = attachTrailingEntryComments(initial.header, withoutFields(initial.body, (text) => fieldOnLine(text) !== undefined), newline);
   const body = kept.body.split("\n");
   while (body[0]?.trim() === "") body.shift();
   const bodyText = body.join("\n");
   const openComment = bodyText.lastIndexOf("<!--") > bodyText.lastIndexOf("-->");
   while (!openComment && body.at(-1)?.trim() === "") body.pop();
-  const disposition = fields.Disposition === undefined ? [] : ["", `- _Disposition:_ \`${fields.Disposition}\``, ""];
+  const disposition = fields.Disposition === undefined ? [] : [`- _Disposition:_ \`${fields.Disposition}\``];
   const managed = Object.entries(fields).filter(([field, value]) => field !== "Disposition" && value !== undefined)
     .sort(([a], [b]) => Number(a === "Id") - Number(b === "Id"))
     .map(([field, value]) => fieldBullet(field, value));
-  return [kept.header, ...disposition, ...managed].join(newline) + (body.length ? `${newline}${newline}${body.join("\n")}` : "");
+  // Markdown wants a blank line between a heading and a list, and between two lists
+  const groups = [disposition, managed].filter((group) => group.length > 0).flatMap((group) => ["", ...group]);
+  return [kept.header, ...groups].join(newline) + (body.length ? `${newline}${newline}${body.join("\n")}` : "");
 }
 
 function fieldBullet(field: string, value: string | undefined): string {
@@ -151,14 +180,34 @@ function entryFieldHeader(raw: string): { header: string; body: string } {
   return { header: raw.slice(0, end).replace(/\r?\n$/u, ""), body: raw.slice(end) };
 }
 
-function withoutVisibleLines(raw: string, omit: (line: string) => boolean): string {
-  const visible = maskComments(raw).split("\n");
-  return raw.split("\n").flatMap((line, index) => {
-    if (!omit(visible[index] ?? "")) return [line];
-    const comment = line.indexOf("<!--");
-    return comment < 0 ? [] : [line.slice(comment)];
-  }).join("\n");
+/** remove each field the predicate picks with the lines it wraps onto, leaving its comments in place */
+function withoutFields(raw: string, omit: (text: string) => boolean): string {
+  const lines = raw.split("\n"), visible = maskComments(raw).split("\n");
+  const kept: string[] = [];
+  let removed = false;
+  for (let index = 0; index < lines.length;) {
+    const { text, lineCount } = fieldItem(visible, index);
+    const source = lines.slice(index, index + lineCount);
+    index += lineCount;
+    if (omit(text)) {
+      const comments = commentsIn(source.join("\n"));
+      if (comments === undefined) removed = true;
+      else kept.push(comments);
+      continue;
+    }
+    // a line removed from between two blank lines would leave them doubled
+    if (!(removed && isBlank(source[0]) && isBlank(kept.at(-1)))) kept.push(...source);
+    removed = false;
+  }
+  return kept.join("\n");
 }
+
+function commentsIn(text: string): string | undefined {
+  const comments = text.match(/<!--[\s\S]*?(?:-->|$)/gu)?.join(" ");
+  return comments !== undefined && text.endsWith("\r") && !comments.endsWith("\r") ? `${comments}\r` : comments;
+}
+
+function isBlank(line: string | undefined): boolean { return line !== undefined && line.trim() === ""; }
 
 function fieldOnLine(line: string): string | undefined {
   if (TARGET_LINE.test(line)) return "WU_Target";
@@ -168,9 +217,10 @@ function fieldOnLine(line: string): string | undefined {
 
 function fieldsOnLines(lines: readonly string[]): Record<string, string | undefined> {
   const fields: Record<string, string | undefined> = {};
-  for (const line of lines) {
-    const field = fieldOnLine(line);
-    if (field !== undefined && fields[field] === undefined) fields[field] = readEntryField(line, field);
+  for (const index of lines.keys()) {
+    const { text } = fieldItem(lines, index);
+    const field = fieldOnLine(text);
+    if (field !== undefined && fields[field] === undefined) fields[field] = readEntryField(text, field);
   }
   return fields;
 }
@@ -180,7 +230,7 @@ function fieldsOnLines(lines: readonly string[]): Record<string, string | undefi
  * @returns Entry with its origin directly after the identity.
  */
 export function writeRoutedFrom(raw: string, origin?: string): string {
-  const rewritten = withoutVisibleLines(raw, (line) => /^- _Routed from:_/u.test(line));
+  const rewritten = withoutFields(raw, (text) => /^- _Routed from:_/u.test(text));
   if (origin === undefined) return rewritten;
   const identity = /^- _Id:_[^\r\n]*(?:\r?\n|$)/mu.exec(maskComments(rewritten));
   if (identity === null) throw new Error("A routed entry must have an identity");

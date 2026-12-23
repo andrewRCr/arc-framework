@@ -119,12 +119,12 @@ the later phase renamed or deleted.
 
 ### Hosted CI before verification attests
 
-The local merge gate skips the `ci_only` checks, `test:integration` and `test:e2e` among them, and a feature-branch push
-starts no CI. Once the merge gate passes, dispatch CI at the pushed verified head
+The local merge gate skips the `ci_only` checks, `test:integration`, `test:store` and `test:e2e` among them, and a
+feature-branch push starts no CI. Once the merge gate passes, dispatch CI at the pushed verified head
 (`gh workflow run ci.yml --ref <branch>`). Work-unit verification attests only on a passing run whose `headSha` is that
 head and that was dispatched with none of the diagnostic inputs set, recorded by run id in the verification record's
 `_Quality gates:_` entry, and in the verification commit body when verification makes one: `portability_timing_only`
-runs only the Windows and macOS timing job, `store_per_change` narrows the store run to its per-change form,
+runs only the Linux, Windows and macOS timing job, `store_per_change` narrows the store run to its per-change form,
 `portability_files` runs only the named files on the Windows/macOS pair, and `run_full_portability_pair` adds the
 whole-suite pair for measurement, so each such run passes for its own purpose and attests nothing. Dispatch again after
 any later code change; planning-only commits need no new run.
@@ -140,18 +140,22 @@ The Linux job `Portability (concurrency guards) (linux)` runs after successful s
 with `heavy` CI weight and on workflow dispatches. Each night the `Full portability` workflow runs the whole suite on
 Windows and macOS at `main`'s head, and on Linux as a duration source whose jobs never set the run's conclusion.
 `gh workflow run full-portability.yml` takes a run on demand, and each completed run's conclusion records whether its
-commit passes on Windows and macOS. The weekly schedule and an explicit `run_portability_pair=true` dispatch run the
-targeted pair. For a platform-sensitive change outside a work unit's phase-close process, push the branch and run
+commit has, on Windows or macOS, a non-timeout failure the known-failures list
+(`packages/arc-framework/portability-known-failures.json`) does not hold, a listed failure that has passed three
+scheduled nightlies in a row, or a failing timing suite, or that the run could not reach a verdict. Green does not mean
+the suite passes: the check job's summary opens with what the list excused (ADR-050). The weekly schedule and an
+explicit `run_portability_pair=true` dispatch run the targeted pair. For a platform-sensitive change outside a work
+unit's phase-close process, push the branch and run
 `gh workflow run ci.yml --ref <branch> -f run_portability_pair=true`. Check both platforms' results on the pushed head
 before the integration interlock.
 
-The store suites, every `store-ref-*` integration file, run in the `test:store` merge-gate check, selected by each
-suite's reach into the change, instead of in the integration tier. This departs from the quality-gates strategy's
-complete suite at the merge gate: for the store suites the gate rests on that reach and on the full run CI makes on
-every push to `main`, so a miss shows on `main` after merge rather than before it. The integration tier and the
-Linux pull-request portability job leave the store suites out, as does a dispatched portability run whose change
-reaches none of them. `ARC_STORE_CHECK=full` asks for a full run, and `ARC_STORE_CHECK=every` for every suite in its
-per-change form.
+CI's `test:store` check runs the store suites, every `store-ref-*` integration file. A pull request runs those the
+change reaches; a push to `main` or a verification dispatch makes a full run, all but the timing and burst suites. This
+departs from the quality-gates strategy's complete suite at the merge gate, so a suite the reach misses can fail first
+on `main`, after merge. `arc check run test:store --range` gives earlier feedback on a change to the store itself. The
+integration tier and the Linux pull-request portability job leave the store suites out, as does a dispatched portability
+run whose change reaches none of them. `ARC_STORE_CHECK=full` asks for a full run, and `ARC_STORE_CHECK=every` for every
+suite in its per-change form.
 
 ## Testing Requirements
 
@@ -189,7 +193,16 @@ name an actionable remedy, and keep the normal success path reachable after repa
 verification must cover both the refusal and successful continuation after the condition is repaired. Do not add
 guard-only dead ends.
 
-**Execution relaxation** (project-wide; the Owner, 2026-12-01): the implementation work of a work unit's or Errand's
+**Cost at scale:** a change, whatever its purpose, must not add work that grows with a project's history to session
+start, `arc status`, `agenda`, `locus`, `inbox`, `save`, `sync` or any projection refresh, and a one-time step must cost
+nothing once it has run. Growth already there ([ADR-049][adr-049]) is no license to add more. A design or completion
+report that adds work there names what makes it grow (finished units, live units, checkouts, inbox entries) and what
+bounds it. Test that a one-time step does nothing on a later run, including after more work finishes.
+`store-cli-counts.e2e.test.ts` covers only finished units, on nine read commands; raising one of its rows needs the
+Owner's approval, given both counts and the reason. A review finding about cost names the command, what grows and the
+code path.
+
+**Execution relaxation** (project-wide): the implementation work of a work unit's or Errand's
 task list — code, tests, and the documentation that lands with them — may be built by a delegated agent of another
 model. Planning artifacts (drafts, specs, task lists) and every judgment step stay with the primary. Ends at the
 prerelease, when the Owner re-reads it, or sooner if the Owner revokes it. [DEV-RULES.ARC][dev-rules-arc] § Sub-agent
@@ -385,6 +398,7 @@ Strategy][adr-methodology] for decision criteria, the three-tier stability model
 [quality-gates]: ../../reference/strategies/arc/strategy-quality-gates.md
 [adr-methodology]: ../../reference/strategies/arc/strategy-adr-methodology.md
 [adr-047]: ../../reference/adr/adr-047-keep-stored-records-readable-across-builds.md
+[adr-049]: ../../reference/adr/adr-049-check-store-latency-and-work-counts.md
 [commit-format]: ../methods/commit-format.md
 [commit-footer]: ../methods/commit-footer.md
 [package-sync]: ../../reference/strategies/project/strategy-package-project-sync.md

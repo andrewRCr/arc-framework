@@ -253,14 +253,14 @@ describe("review response command", () => {
         },
         dispositionReportText: `**Standard code review — pass 1, delegated agent (local)** · 🟠 1 major · 🟡 1 minor
 
-| # | Grade | Finding | Action |
-|---|---|---|---|
-| F1 | 🟠 major | Finding title | FIX (local correction) |
-| F2 | 🟡 minor | Finding title | FIX (local correction) |
+| # | Grade | Trigger | Finding | Action |
+|---|---|---|---|---|
+| F1 | 🟠 major | normal use | Finding title | FIX (local correction) |
+| F2 | 🟡 minor | normal use | Finding title | FIX (local correction) |
 
 ### F1 — Finding title
 
-🟠 major · FIX (local correction) · fails Correctness and failure behavior
+🟠 major · triggered in normal use · FIX (local correction) · fails Correctness and failure behavior
 
 **Finding:** The reviewer's claim.
 
@@ -272,7 +272,7 @@ describe("review response command", () => {
 
 ### F2 — Finding title
 
-🟡 minor · reviewer graded 🟠 major · FIX (local correction) · fails Correctness and failure behavior
+🟡 minor · reviewer graded 🟠 major · triggered in normal use · FIX (local correction) · fails Correctness and failure behavior
 
 **Finding:** The reviewer's claim.
 
@@ -2049,7 +2049,7 @@ Approve: 2 fixes → focused verification → commit → push?`,
       },
     });
     expect(proposal.payload.dispositionReportText).toContain(
-      "### F1 — Finding title\n\n🟠 major · reviewer graded 🟡 minor nit · FIX (local correction)",
+      "### F1 — Finding title\n\n🟠 major · reviewer graded 🟡 minor nit · triggered in normal use · FIX (local correction)",
     );
   });
 

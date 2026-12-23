@@ -23,9 +23,10 @@ import type { HostedProcessRunner } from "../../src/scripts/review-gate/hosted/g
 import { readResolveNextPassContext } from "../../src/handlers/review-next-pass-context.js";
 import { createRepositoryReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js";
 import { execFile } from "node:child_process";
-import { chmod, mkdir, writeFile } from "node:fs/promises";
-import { delimiter, join } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { promisify } from "node:util";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -72,7 +73,8 @@ import { STANDARD_REVIEW_RUBRIC_IDENTITY } from
   "../../src/scripts/review-gate/policy/standard-review.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { runHandlerAt } from "../helpers/handler.js";
-import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { runWithPath } from "../helpers/process-path.js";
+import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 
 // Every Errand here is an in-repo identity ref, its reviews in the repository's own operation stores.
@@ -82,7 +84,7 @@ const execFileAsync = promisify(execFile);
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => removeGitBackedDir(root)));
+  await removeGitBackedDirs(roots.splice(0));
 });
 
 async function git(cwd: string, args: readonly string[]): Promise<string> {
@@ -509,8 +511,7 @@ async function withErrandHost<T>(errand: { root: string; statusTarget: { headRef
   } } } };
   const comment = { node_id: "request-successor", html_url: "https://example.test/request-successor", user: { id: 1 },
     body: "@codex review", created_at: "2026-10-18T00:00:00Z", updated_at: "2026-10-18T00:00:00Z" };
-  const script = join(bin, "gh");
-  await writeFile(script, ["#!/bin/sh", 'case "$1:$2" in',
+  const body = ['case "$1:$2" in',
     `repo:view) printf '%s\\n' '{"nameWithOwner":"owner/repo"}' ;;`,
     `pr:list) printf '%s\\n' '${JSON.stringify(open ? [candidate] : [])}' ;;`,
     "pr:checks) echo 'no required checks reported' >&2; exit 1 ;;",
@@ -521,17 +522,17 @@ async function withErrandHost<T>(errand: { root: string; statusTarget: { headRef
     "api:--paginate) printf '%s\\n' '[[]]' ;;",
     "api:repos/owner/repo/pulls/42/reviews*|api:repos/owner/repo/issues/42/comments\\?*) printf '%s\\n' '[[]]' ;;",
     `api:repos/owner/repo/issues/42/comments) printf '%s\\n' '${JSON.stringify(comment)}' ;;`,
-    '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n"));
-  await chmod(script, 0o755);
-  const priorPath = process.env.PATH; const priorCwd = process.cwd();
-  process.env.PATH = `${bin}${delimiter}${priorPath ?? ""}`;
-  process.chdir(root);
-  try {
-    return await run();
-  } finally {
-    process.chdir(priorCwd);
-    if (priorPath === undefined) delete process.env.PATH; else process.env.PATH = priorPath;
-  }
+    '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n");
+  const path = await writeFakeProgram(bin, "gh", { runtime: "shell", basePath: process.env.PATH ?? "", body });
+  return await runWithPath(path, async () => {
+    const priorCwd = process.cwd();
+    process.chdir(root);
+    try {
+      return await run();
+    } finally {
+      process.chdir(priorCwd);
+    }
+  });
 }
 
 /** Settle the Errand's approved fix through the settle command against a host that accepts the reply. */
@@ -995,6 +996,23 @@ describe("ordinary resolve next-pass records", () => {
     });
   });
 
+  it("settles a clean fix check at the ceiling when review turns off, with an earlier head's override supplied", async () => {
+    const errand = await fixedErrand({ provider: "codex-pr", retrigger: "full-final", maxPasses: 1,
+      sources: ["codex-pr", "delegated-agent"], hostedAdmission: true });
+    await withErrandHost(errand, true, async () => {
+      const override = { target: { repository: "owner/repo", pullRequest: 42, headSha: errand.expectedScope.predecessorHeadSha },
+        lane: "standard" as const, exhaustedPassCount: 2, nextPass: 3 };
+      await localFixCheck(errand);
+      await expect(errand.readStatus(true, undefined, undefined, override)).resolves.toMatchObject({
+        state: "blocked", detail: expect.stringContaining("target-mismatch") });
+      const configPath = join(errand.root, ".arc/system/arc-config.yml");
+      const config = await readFile(configPath, "utf8");
+      await writeFile(configPath, config.replace(/^review\.standard_sources:.*$/mu, "review.standard_sources: []"));
+      await expect(errand.readStatus(true, undefined, undefined, override)).resolves.toEqual({
+        state: "settled", detail: "Standard review is off because review.standard_sources is empty." });
+    });
+  });
+
   it("resolves a clean full-final fix check directly to its complete successor", async () => {
     const errand = await fixedErrand({ retrigger: "full-final", maxPasses: 3 });
     await errand.recordCorrectionPass(errand.expectedScope);
@@ -1104,19 +1122,23 @@ describe("ordinary resolve next-pass records", () => {
     })).resolves.toMatchObject({ state: "ready", pass: 2, coverageAdmission: { requestedCoverage: "complete" } });
   });
 
-  it("keeps local prepare's empty-source fallback after material fixes", async () => {
-    const errand = await fixedErrand({ retrigger: "full-final" });
+  it("refuses Errand local prepare after material fixes when standard review is off", async () => {
+    const errand = await fixedErrand({ retrigger: "full-final", hostedAdmission: true });
     await writeFile(join(errand.root, ".arc/system/arc-config.yml"), "review.standard_sources: []\n", "utf8");
     await git(errand.root, ["add", ".arc/system/arc-config.yml"]);
-    await git(errand.root, ["commit", "-m", "use local fallback"]);
-    const target = errand.reviewTargetAt(await git(errand.root, ["rev-parse", "HEAD"]),
-      await git(errand.root, ["rev-parse", "HEAD^{tree}"]));
-    await expect(createLocalPrepareDependencies({ cwd: errand.root, exec: errand.exec }).validatePolicyAdmission({
-      repositoryId: target.repositoryId, target,
-      lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: errand.errand.claimId, headSha: target.headSha },
-      standardReview: errand.standardReview, completedPasses: 1, completePasses: 1, attempts: [], terminalResponsePerformed: false,
-      predecessorOperationId: errand.firstAttemptId, coverageAdmission: { requestedCoverage: "complete" },
-    })).resolves.toMatchObject({ state: "ready", pass: 2, coverageAdmission: { requestedCoverage: "complete" } });
+    await git(errand.root, ["commit", "-m", "Turn standard review off"]);
+    const before = await errand.store.readOperationSnapshot();
+    const attempts = await errand.readAttempts();
+    expect(attempts).toMatchObject([{ attemptId: errand.firstAttemptId, outcome: "settled-findings" }]);
+    const { output, exitCodes } = await runErrandLocalPrepare(errand, { requestedCoverage: "complete" });
+    const envelope: unknown = JSON.parse(output.join(""));
+    expect(envelope).toMatchObject({ error: { code: "invalid-input",
+      message: expect.stringContaining("Add delegated-agent to review.standard_sources"),
+    } });
+    expect(exitCodes).toEqual([1]);
+    expect(envelope).not.toHaveProperty("remedy");
+    expect(await errand.readAttempts()).toEqual(attempts);
+    expect(await errand.store.readOperationSnapshot()).toEqual(before);
   });
 
   it.each(["major", "minor"] as const)("derives the earlier-head %s response from the Errand claim", async severity => {

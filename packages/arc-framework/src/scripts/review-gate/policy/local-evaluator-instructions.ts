@@ -4,7 +4,7 @@ import type { EvaluatorDisclosure } from "../core/evaluator-disclosure.js";
 
 const SHAPE_EXAMPLE: EvaluatorDisclosure = {
   statements: {
-    sessionFiles: [{ name: "name of a file", origins: ["harness"] }],
+    sessionFiles: [{ name: "name of a file (instructions)", origins: ["harness"] }],
     otherReviews: [{ name: "name of a report", origins: ["assigned"], samePassRunId: "its-writers-run-id" }],
     workedIn: ["review-root"],
     given: [{ kind: "procedure-assigned" }, { kind: "review-scope" }],
@@ -19,7 +19,9 @@ const DISCLOSURE = [
     + "after a compaction, answer `\"cannot-say\"` in place of that statement's value.",
   [
     "- `sessionFiles`: every author-side session file you loaded, or your harness loaded for you: session context, "
-      + "working memory, what a recovery page had you read, the harness's memory and its global instruction files.",
+      + "working memory, what a recovery page had you read, the harness's memory and its global instruction files. End "
+      + "the `name` of an instruction file with ` (instructions)`: an `AGENTS.md` or `CLAUDE.md`, whoever it belongs to, "
+      + "or a rules file one of them sent you to. Notes, session context, working memory and memory never take that mark.",
     "- `otherReviews`: every report or record of another review that you read. On a report of this same pass, "
       + "`samePassRunId` gives its writer's `reviewRunId`; a report of an earlier pass never has it.",
     "- `workedIn`: every checkout or directory you worked in: `review-root` for the review root, any other by its path.",
@@ -29,7 +31,13 @@ const DISCLOSURE = [
   ].join("\n"),
   "Each entry of `sessionFiles` and `otherReviews` has a `name` and its `origins`, every way it reached you: `found` by "
     + "you, loaded by your `harness`, `assigned` by the review procedure, or `caller` where the session that launched you "
-    + "directed you to it. An entry with `caller`, and no other, has a one-line `note` saying what you read there.",
+    + "directed you to it. Another evaluator's report or findings that the procedure has that session pass on to you "
+    + "unedited, such as the earlier findings a fix check re-examines, are `assigned` and not also `caller`; a summary "
+    + "that session wrote is `caller`. A governing document that session named for you to read, such as an `AGENTS.md` "
+    + "or a rules file, is `governing-documents` under `given`: list it in `sessionFiles` only where it also reached you "
+    + "another way, and without `caller`. Notes, session context and working memory are never governing documents: one "
+    + "that session directed you to is `caller`. An entry whose `origins` include `caller` has a one-line `note` saying "
+    + "what you read there, and no other entry has one.",
   "Each entry of `given` has one `kind`:",
   [
     "- `procedure-assigned`: what the review procedure assigns your role, such as another evaluator's report as returned.",

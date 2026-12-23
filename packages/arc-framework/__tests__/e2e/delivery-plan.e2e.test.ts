@@ -9,6 +9,7 @@ import { createCandidateAttestation, type CandidateManagedRecordV1 } from
   "../../src/lib/work-unit/candidate-attestation.js";
 import { writeCandidateRecord } from "../../src/lib/work-unit/candidate-record-store.js";
 import { collectCandidateSubjectTarget } from "../helpers/candidate-subject.js";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
@@ -44,21 +45,24 @@ const DIGEST = `sha256:${"1".repeat(64)}`;
 const SUBPROCESS_HEAVY_TIMEOUT = timeLimit("interim60s");
 
 describe("arc delivery", () => {
-  let repository: string;
+  // each test copies what its hook made into a variable of its own: a test cut at its time limit runs on beside the
+  // next one, and by then the block's variable names the next test's folder
+  let createdRepository: string;
 
   beforeEach(async () => {
-    repository = await createTempRepo();
-    const init = await runArc(["init", "--yes", "--name", "delivery-test"], repository);
+    createdRepository = await createTempRepo();
+    const init = await runArc(["init", "--yes", "--name", "delivery-test"], createdRepository);
     expect(init.exitCode).toBe(0);
-    await git(repository, ["add", "-A"]);
-    await git(repository, ["commit", "-m", "init"]);
+    await git(createdRepository, ["add", "-A"]);
+    await git(createdRepository, ["commit", "-m", "init"]);
   });
 
   afterEach(async () => {
-    await cleanupTempDir(repository);
+    await cleanupTempDir(createdRepository);
   });
 
   it("registers compose and plan abandon from the built entry point", async () => {
+    const repository = createdRepository;
     const entryHelp = await runArc(["delivery", "entry", "inspect", "--help"], repository);
     expect(entryHelp).toMatchObject({ exitCode: 0 });
     expect(entryHelp.stdout).toContain("Strict JSON request path, or - for standard input");
@@ -140,6 +144,7 @@ describe("arc delivery", () => {
   });
 
   it("parses every documented delivery invocation through the built CLI", async () => {
+    const repository = createdRepository;
     const workflows = await Promise.all([
       readFile(resolve(import.meta.dirname, "../../arc/system/workflows/arc/supplemental/deliver-stack.md"), "utf8"),
       readFile(resolve(
@@ -168,6 +173,7 @@ describe("arc delivery", () => {
   }, SUBPROCESS_HEAVY_TIMEOUT);
 
   it("prepares a snapshot with no lifecycle paths while state is off the branch", async () => {
+    const repository = createdRepository;
     const plan = deliverySingleMemberStackPlanFixture();
     const branch = await git(repository, ["branch", "--show-current"]);
     await seedWorkUnit(repository, plan.workUnitId, { identity: "test-user", branch, bind: repository });
@@ -204,6 +210,7 @@ describe("arc delivery", () => {
   it.skipIf(process.platform === "win32")(
     "closes eligibility from read-only delivery state without acquiring a publication lock",
     async () => {
+      const repository = createdRepository;
       const stateDirectory = await installEligibilityClose(repository);
 
       await chmod(stateDirectory, 0o500);
@@ -226,6 +233,7 @@ describe("arc delivery", () => {
   it.skipIf(process.platform === "win32")(
     "refuses corrupt read-only delivery state with typed unavailable evidence",
     async () => {
+      const repository = createdRepository;
       const stateDirectory = await installEligibilityClose(repository);
       await writeFile(join(stateDirectory, "INVALID.json"), "{}\n");
 
@@ -254,21 +262,22 @@ describe("arc delivery over the in-repo store", () => {
   // records too. The store refuses that branch as tracked state.
   useInRepoStoreForEach();
 
-  let repository: string;
+  let createdRepository: string;
 
   beforeEach(async () => {
-    repository = await createTempRepo();
-    const init = await runArc(["init", "--yes", "--name", "delivery-test"], repository);
+    createdRepository = await createTempRepo();
+    const init = await runArc(["init", "--yes", "--name", "delivery-test"], createdRepository);
     expect(init.exitCode).toBe(0);
-    await git(repository, ["add", "-A"]);
-    await git(repository, ["commit", "-m", "init"]);
+    await git(createdRepository, ["add", "-A"]);
+    await git(createdRepository, ["commit", "-m", "init"]);
   });
 
   afterEach(async () => {
-    await cleanupTempDir(repository);
+    await cleanupTempDir(createdRepository);
   });
 
   it("reaps refs and retires records through the destructive closeout verb", async () => {
+    const repository = createdRepository;
     const plan = deliveryFourMemberStackPlanFixture();
     const closeoutWorkUnitId = "renamed-delivery-plan-record";
     const transitions = join(repository, ".arc", "system", ".internal", "transitions");
@@ -329,10 +338,8 @@ describe("arc delivery over the in-repo store", () => {
     })}\n`);
 
     const fakeBin = join(repository, "fake-closeout-bin");
-    const fakeGh = join(fakeBin, "gh");
     await mkdir(fakeBin);
-    await writeFile(fakeGh, [
-      "#!/bin/sh",
+    const body = [
       "case \"$2\" in",
       "  repos/owner/repo/pulls/401)",
       `    printf '%s\\n' '${JSON.stringify({
@@ -348,9 +355,9 @@ describe("arc delivery over the in-repo store", () => {
       "  *) echo \"unexpected gh invocation: $*\" >&2; exit 1 ;;",
       "esac",
       "",
-    ].join("\n"));
-    await chmod(fakeGh, 0o755);
-    const env = { PATH: `${fakeBin}:${process.env.PATH ?? ""}` };
+    ].join("\n");
+    const PATH = await writeFakeProgram(fakeBin, "gh", { runtime: "shell", body, basePath: process.env.PATH ?? "" });
+    const env = { PATH };
 
     const closed = await runArc([
       "delivery", "closeout", "delivery-closeout.json",
@@ -379,6 +386,7 @@ describe("arc delivery over the in-repo store", () => {
   });
 
   it("refuses incomplete lifecycle paths before returning a gate-bearing snapshot", async () => {
+    const repository = createdRepository;
     const plan = deliverySingleMemberStackPlanFixture();
     const branch = await git(repository, ["branch", "--show-current"]);
     const metaPath = `.arc/active/meta-${plan.workUnitId}.md`;
@@ -406,7 +414,7 @@ describe("arc delivery over the in-repo store", () => {
       "delivery", "eligibility", "prepare", "-",
     ], repository, `${JSON.stringify(request)}\n`);
     expect(incomplete.exitCode, incomplete.stderr).toBe(1);
-    expect(JSON.parse(incomplete.stdout)).toMatchObject({
+    expect(JSON.parse(incomplete.stdout), incomplete.stdout).toMatchObject({
       command: "delivery eligibility prepare",
       status: "refused",
       reason: "lifecycle-paths-moved",
@@ -424,6 +432,7 @@ describe("arc delivery over the in-repo store", () => {
   });
 
   it("selects exact native arms and degrades through the built CLI", async () => {
+    const repository = createdRepository;
     const plan = deliveryFourMemberStackPlanFixture();
     const initial = deliveryStateFixture(plan);
     const baseHead = await git(repository, ["rev-parse", "HEAD"]);
@@ -596,11 +605,9 @@ describe("arc delivery over the in-repo store", () => {
       },
     });
     const fakeBin = join(repository, "fake-bin");
-    const fakeGh = join(fakeBin, "gh");
     const counter = join(repository, "fake-gh-counter");
     await mkdir(fakeBin);
-    await writeFile(fakeGh, [
-      "#!/bin/sh",
+    const body = [
       "if [ \"${ARC_FAKE_FAIL_HOST_ACCESS:-0}\" = \"1\" ]; then echo 'unexpected host access' >&2; exit 97; fi",
       "if [ \"${ARC_FAKE_GH_MODE:-registered}\" = \"degrade\" ]; then",
       "  case \"$*\" in *unstack*) printf '{}\\n'; exit 0;; esac",
@@ -659,9 +666,9 @@ describe("arc delivery over the in-repo store", () => {
       "  *) echo \"unexpected gh invocation: $*\" >&2; exit 1 ;;",
       "esac",
       "",
-    ].join("\n"));
-    await chmod(fakeGh, 0o755);
-    const env = { PATH: `${fakeBin}:${process.env.PATH ?? ""}` };
+    ].join("\n");
+    const PATH = await writeFakeProgram(fakeBin, "gh", { runtime: "shell", body, basePath: process.env.PATH ?? "" });
+    const env = { PATH };
     const request = {
       planId: plan.planId,
       repository: "owner/repo",
@@ -1090,6 +1097,7 @@ describe("arc delivery over the in-repo store", () => {
   }, SUBPROCESS_HEAVY_TIMEOUT);
 
   it("validates design input before writing task-derived authoring state", async () => {
+    const repository = createdRepository;
     await installTaskFixture(repository);
     const missing = await runArc(["delivery", "plan", "from-tasks", "--json"], repository);
     expect(missing.exitCode).toBe(1);
@@ -1126,6 +1134,7 @@ describe("arc delivery over the in-repo store", () => {
   });
 
   it("inspects reviewed provisional entry without creating delivery records", async () => {
+    const repository = createdRepository;
     await installTaskFixture(repository);
     await writeFile(join(repository, "delivery-entry.json"), `${JSON.stringify({
       boundaryDisposition: "delivery-candidate",
@@ -1150,6 +1159,7 @@ describe("arc delivery over the in-repo store", () => {
   });
 
   it("accepts a coherent explicit task list before the meta pointer exists and refuses invalid loci", async () => {
+    const repository = createdRepository;
     await installTaskFixture(repository);
     await writeDesignInventory(repository);
     const metaPath = join(repository, ".arc", "active", "meta-demo.md");
@@ -1210,6 +1220,7 @@ describe("arc delivery over the in-repo store", () => {
   });
 
   it("refuses a metadata-selected task list from another design", async () => {
+    const repository = createdRepository;
     await installTaskFixture(repository);
     await writeDesignInventory(repository);
     const taskPath = join(repository, ".arc", "active", "tasks-demo.md");
@@ -1233,6 +1244,7 @@ describe("arc delivery over the in-repo store", () => {
   });
 
   it("authors a branch-derived map from default and explicit coordinates", async () => {
+    const repository = createdRepository;
     await installTaskFixture(repository);
     const missingDesign = await runArc([
       "delivery", "plan", "from-branch", "--json",
@@ -1399,6 +1411,7 @@ describe("arc delivery over the in-repo store", () => {
   it.each([SEVEN_MEMBER_FIELD_RUN, ROLLING_FIELD_RUN])(
     "refuses the recorded $workUnitId plan without closing task evidence",
     async (run) => {
+      const repository = createdRepository;
       await installTaskFixture(repository);
       await writeDesignInventory(repository);
       await git(repository, ["checkout", "-b", "field-reconstruction"]);
@@ -1468,6 +1481,7 @@ describe("arc delivery over the in-repo store", () => {
   );
 
   it("authors, fills, composes, publishes, and renders a task-derived plan", async () => {
+    const repository = createdRepository;
     await installTaskFixture(repository);
     await writeDesignInventory(repository);
     const author = await runArc([
@@ -1569,6 +1583,7 @@ describe("arc delivery over the in-repo store", () => {
   });
 
   it("refuses composition when the task inventory changed after authoring", async () => {
+    const repository = createdRepository;
     await installTaskFixture(repository);
     await writeDesignInventory(repository);
     const author = await runArc([
@@ -1615,6 +1630,7 @@ describe("arc delivery over the in-repo store", () => {
   });
 
   it("refuses phase-aligned composition when task phase membership changed", async () => {
+    const repository = createdRepository;
     await installTaskFixture(repository, true);
     await writeDesignInventory(repository);
     const taskListPath = join(repository, ".arc", "active", "tasks-demo.md");
@@ -1675,6 +1691,7 @@ describe("arc delivery over the in-repo store", () => {
   });
 
   it("refuses uncovered implementation and verification membership at composition", async () => {
+    const repository = createdRepository;
     await installTaskFixture(repository, true);
     await writeDesignInventory(repository);
     const author = async () => runArc([
@@ -1734,6 +1751,7 @@ describe("arc delivery over the in-repo store", () => {
   });
 
   it("emits a typed integrity refusal and abandons the pair idempotently", async () => {
+    const repository = createdRepository;
     await mkdir(join(repository, ".arc", "active"), { recursive: true });
     await writeFile(join(repository, ".arc", "active", "meta-demo.md"),
       makeMetaFixture("demo", { branch: "feat/demo" }));

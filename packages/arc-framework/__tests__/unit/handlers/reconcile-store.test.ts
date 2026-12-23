@@ -28,7 +28,8 @@ function output() {
 }
 it("finds a detached checkout's marker claim and prepares without changing any record", async () => {
   const h = createLifecycleHarness();
-  await h.seedMeta("done", { state: "Integrating", currentWorkflow: "integrate-work-unit" });
+  await h.seedMeta("done", { state: "Shipped", currentWorkflow: null },
+    { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
   const primary = await h.seedMeta("example", { dependsOn: ["done"] });
   const cwd = await checkout(primary);
   const before = lifecycleSuccess(await h.store.version()), readOutput = output();
@@ -47,7 +48,8 @@ it("falls back to an archived marker's primary through lookup", async () => {
 });
 it.each([false, true])("accepts the owned subject's former name, apply=%s", async (apply) => {
   const h = createLifecycleHarness();
-  await h.seedMeta("done", { state: "Integrating", currentWorkflow: "integrate-work-unit" });
+  await h.seedMeta("done", { state: "Shipped", currentWorkflow: null },
+    { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
   const prior = await h.seedMeta("example", { dependsOn: ["done"] });
   const cwd = await checkout(prior);
   lifecycleSuccess(await h.store.write({ ...recordPut(prior, { content: writeMetaTitle(prior.content, SlugSchema.parse("renamed")) }),
@@ -101,7 +103,8 @@ it("reconciles its checkout-selected primary without looking up the clashed name
 
 it("reconciles a live holder named by a reused former slug without changing its completed namesake", async () => {
   const h = createLifecycleHarness();
-  await h.seedMeta("done", { state: "Integrating", currentWorkflow: "integrate-work-unit" });
+  await h.seedMeta("done", { state: "Shipped", currentWorkflow: null },
+    { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
   const archived = await h.seedMeta("example", { state: "Shipped", currentWorkflow: null }, { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
   const prior = await h.seedMeta("example", { dependsOn: ["done"] });
   const cwd = await checkout(prior, "current");

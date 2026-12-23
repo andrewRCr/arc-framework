@@ -9,6 +9,7 @@ const now = 1_000_000;
 const STALENESS = "Build input identity does not match.; dist/cli.js built 2m ago";
 const REFUSAL = `error: arc dev build is stale (${STALENESS}). Refusing \`arc status\` against stale dist; `
   + "run `npm run build:fast`, then retry.\n";
+const REPLACED = "another build replaced the arc dev build while `arc status` was loading; ";
 const REBUILDING = `info: rebuilding the stale arc dev build (${STALENESS}), then running \`arc status\` again.\n`;
 
 /** Freshness whose qualification a completed rebuild may restore. */
@@ -29,7 +30,7 @@ async function run(input: DevBuildGuardInput, overrides: Partial<DevBuildGuardDe
   let rebuilds = 0;
   const { freshness, qualify } = freshnessAfter(rebuildQualifies);
   const deps: DevBuildGuardDeps = {
-    token: undefined, readHolder: () => "absent", now: () => now, freshness, rerunning: false,
+    token: undefined, readHolder: () => "absent", now: () => now, freshness, rerunning: false, replaced: () => false,
     rebuild: () => { rebuilds++; qualify(); return Promise.resolve({ kind: "completed" }); },
     writeStderr: (message) => { messages.push(message); },
     exit: (code) => { exitCode = code; },
@@ -49,6 +50,24 @@ describe("development command guard", () => {
       now: () => now, runtimeQualification: () => ({ status: "qualified" }),
     } })).resolves.toEqual({ admission: { kind: "run", refreshEligible: true }, stderr: "", exitCode: undefined,
       rebuilds: 0 });
+  });
+
+  describe("when the loaded build has been replaced by a current one", () => {
+    const { freshness, qualify } = freshnessAfter(true);
+    qualify();
+    const replaced = { freshness, rebuild: forbidden, replaced: () => true };
+
+    it("runs the command again without rebuilding", async () => {
+      await expect(run({ commandPath: "arc status" }, replaced)).resolves.toEqual({ admission: { kind: "rerun" },
+        stderr: `info: ${REPLACED}running it again on the new one.\n`, exitCode: undefined, rebuilds: 0 });
+    });
+
+    it.each([["a re-run", {}, { rerunning: true }], ["a compaction-seed write", { writeCompactionSeed: true }, {}]])(
+      "warns and runs %s where it is", async (_, input, overrides) => {
+        await expect(run({ commandPath: "arc status", ...input }, { ...replaced, ...overrides })).resolves.toEqual({
+          admission: notRun, stderr: `warn: ${REPLACED}this run may use older code.\n`, exitCode: undefined,
+          rebuilds: 0 });
+      });
   });
 
   it("rebuilds a stale build and runs the command again", async () => {
@@ -81,7 +100,7 @@ describe("development command guard", () => {
   });
 
   it("admits an adopter silently without refresh eligibility or a rebuild", async () => {
-    await expect(run({ commandPath: "arc base merge" }, { rebuild: forbidden, freshness: { newestSrc: () => null,
+    await expect(run({ commandPath: "arc base merge" }, { rebuild: forbidden, replaced: forbidden, freshness: { newestSrc: () => null,
       distMtimeMs: forbidden, now: forbidden, runtimeQualification: forbidden } }))
       .resolves.toEqual({ admission: notRun, stderr: "", exitCode: undefined, rebuilds: 0 });
   });
@@ -89,7 +108,7 @@ describe("development command guard", () => {
   it("admits a managed child without touching freshness dependencies, granting refresh or rebuilding", async () => {
     const read = classifyAdvisoryLockRead({ text: JSON.stringify({ pid: 123, acquiredAt: now,
       token: "owned", leaseUntil: now + 1, metadata: { operation: "tests (integration)" } }) });
-    await expect(run({ commandPath: "arc base merge" }, { token: "owned", readHolder: () => read, rebuild: forbidden,
+    await expect(run({ commandPath: "arc base merge" }, { token: "owned", readHolder: () => read, rebuild: forbidden, replaced: forbidden,
       freshness: { newestSrc: forbidden, distMtimeMs: forbidden, now: forbidden, runtimeQualification: forbidden } }))
       .resolves.toEqual({ admission: notRun, stderr: "", exitCode: undefined, rebuilds: 0 });
   });

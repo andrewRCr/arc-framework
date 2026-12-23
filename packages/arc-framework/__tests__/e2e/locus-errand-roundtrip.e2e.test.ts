@@ -1,7 +1,7 @@
 /** Real CLI ordinary-Errand lifecycle and promotion coverage. */
 
 import { execFile } from "node:child_process";
-import { chmod, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -21,6 +21,7 @@ import { assertEditorDocumentsProvisioned, resetEditorDocumentsProvisioning } fr
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
 import { timeLimit } from "../helpers/time-limit.js";
@@ -68,14 +69,13 @@ async function createCodexHarness(): Promise<{ directory: string; executable: st
   return { directory, executable };
 }
 
-async function createOpenChangeRequestHarness(): Promise<{ directory: string }> {
+async function createOpenChangeRequestHarness(): Promise<{ directory: string; PATH: string }> {
   const directory = await mkdtemp(join(tmpdir(), "arc-locus-roundtrip-gh-"));
-  const executable = join(directory, "gh");
-  await writeFile(
-    executable,
-    [
-      "#!/bin/sh",
-      // The store suffixes the Errand's branch, so the host answers for the branch the query names.
+  const PATH = await writeFakeProgram(directory, "gh", {
+    runtime: "shell",
+    basePath: process.env.PATH ?? "",
+    body: [
+      // the store suffixes the Errand's branch, so the host answers for the branch the query names
       "branch=''; previous=''",
       "for argument in \"$@\"; do",
       "  if [ \"$previous\" = --head ]; then branch=\"$argument\"; fi",
@@ -86,19 +86,17 @@ async function createOpenChangeRequestHarness(): Promise<{ directory: string }> 
       "printf '\"headRefName\":\"%s\",\"headRefOid\":\"%s\",' \"$branch\" \"$head\"",
       "printf '\"reviewDecision\":\"\"}]\\n'",
     ].join("\n"),
-  );
-  await chmod(executable, 0o755);
-  return { directory };
+  });
+  return { directory, PATH };
 }
 
-async function createForkOnlyChangeRequestHarness(): Promise<{ directory: string }> {
+async function createForkOnlyChangeRequestHarness(): Promise<{ directory: string; PATH: string }> {
   const directory = await mkdtemp(join(tmpdir(), "arc-locus-fork-only-gh-"));
-  const executable = join(directory, "gh");
-  await writeFile(
-    executable,
-    [
-      "#!/bin/sh",
-      // The store suffixes the Errand's branch, so the host answers for the branch the query names.
+  const PATH = await writeFakeProgram(directory, "gh", {
+    runtime: "shell",
+    basePath: process.env.PATH ?? "",
+    body: [
+      // the store suffixes the Errand's branch, so the host answers for the branch the query names
       "branch=''; previous=''",
       "for argument in \"$@\"; do",
       "  if [ \"$previous\" = --head ]; then branch=\"$argument\"; fi",
@@ -109,9 +107,8 @@ async function createForkOnlyChangeRequestHarness(): Promise<{ directory: string
       "printf '\"headRefName\":\"%s\",\"headRefOid\":\"%s\",' \"$branch\" \"$head\"",
       "printf '\"reviewDecision\":\"\"}]\\n'",
     ].join("\n"),
-  );
-  await chmod(executable, 0o755);
-  return { directory };
+  });
+  return { directory, PATH };
 }
 
 async function readMaterializedMarker(checkoutPath: string): Promise<unknown> {
@@ -162,7 +159,7 @@ describe("ordinary Errand promotion", () => {
       ], repository, {
         timeout: timeLimit("interim90s"),
         anchorShellPath: harness.executable,
-        env: { PATH: `${hostHarness.directory}:${process.env.PATH ?? ""}` },
+        env: { PATH: hostHarness.PATH },
       });
 
       expect(sequence.exitCode, sequence.stderr || sequence.stdout).toBe(0);
@@ -180,7 +177,7 @@ describe("ordinary Errand promotion", () => {
       await resetEditorDocumentsProvisioning(repository);
       const materialization = await runArcAnchoredSequence([["errand", "materialize", slug, "--json"]], repository, {
         timeout: timeLimit("interim90s"), anchorShellPath: harness.executable,
-        env: { PATH: `${hostHarness.directory}:${process.env.PATH ?? ""}` },
+        env: { PATH: hostHarness.PATH },
       });
       expect(materialization.exitCode, materialization.stderr || materialization.stdout).toBe(0);
       const materialized = materialization.results[0] as Record<string, unknown>;
@@ -243,7 +240,7 @@ describe("ordinary Errand promotion", () => {
       ], repository, {
         timeout: timeLimit("interim90s"),
         anchorShellPath: harness.executable,
-        env: { PATH: `${hostHarness.directory}:${process.env.PATH ?? ""}` },
+        env: { PATH: hostHarness.PATH },
       });
 
       expect(sequence.exitCode, sequence.stderr || sequence.stdout).toBe(1);
@@ -290,7 +287,7 @@ describe("ordinary Errand promotion", () => {
       ], repository, {
         timeout: timeLimit("interim90s"),
         anchorShellPath: harness.executable,
-        env: { PATH: `${hostHarness.directory}:${process.env.PATH ?? ""}` },
+        env: { PATH: hostHarness.PATH },
       });
 
       expect(sequence.exitCode, sequence.stderr || sequence.stdout).toBe(0);

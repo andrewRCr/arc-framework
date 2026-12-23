@@ -1,16 +1,14 @@
 /** The package's published `arc` entry point starts the built CLI with Node's on-disk compile cache. */
-import { execFile } from "node:child_process";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { promisify } from "node:util";
 
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
+import { execFileWithTimeLimit } from "../helpers/exec-file-with-time-limit.js";
 import { assertCliBuilt, CLI_BUNDLE_PATH, CLI_PATH } from "../helpers/cli-spawn.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
-const execFileAsync = promisify(execFile);
 const packageRoot = resolve(import.meta.dirname, "../..");
 const dirs: string[] = [];
 
@@ -26,7 +24,7 @@ async function cachedFiles(dir: string): Promise<string[]> {
 }
 
 async function version(entry: string, env: NodeJS.ProcessEnv): Promise<string> {
-  const { stdout } = await execFileAsync(process.execPath, [entry, "--version"], { env, timeout: timeLimit("interim30s") });
+  const { stdout } = await execFileWithTimeLimit(process.execPath, [entry, "--version"], { env, timeout: timeLimit("interim30s") });
   return stdout.trim();
 }
 

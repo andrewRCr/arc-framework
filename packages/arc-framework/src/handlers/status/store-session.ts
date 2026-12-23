@@ -5,6 +5,7 @@ import type { StoreSyncPort } from "../../lib/store/operational-sync.js";
 import type { GitExec } from "../../lib/git/exec.js";
 import type { DerivedLocusFrame } from "../../lib/locus/derived-reader.js";
 import { createProjectIdentityReader } from "../../lib/store/project-identity.js";
+import { createCheckoutObservation } from "../../lib/locus/checkout-observation.js";
 import { createLocusPorts } from "../../lib/locus/lifecycle-ports.js";
 import { findMarkerlessWorkUnitCheckouts } from "../../lib/locus/markerless-work-units.js";
 import { deriveStoreInFlight, storeInFlightLocationUnavailable } from "../../lib/git/in-flight-store.js";
@@ -14,7 +15,7 @@ import { acquireStoreErrands } from "../../lib/errand/store-discovery.js";
 import { findMaterializableWorkUnits, type MaterializableWorkUnitDiscoveryResult } from "../../lib/session-init/materializable-work-units.js";
 import { createStoreUserReferencePrepareContext } from "../../lib/user-reference-reconcile-store.js";
 import { projectUserReferenceSessionResult } from "../../lib/user-reference-reconcile.js";
-import { planScratchReconcile } from "../../lib/user-reference-scratch.js";
+import { planScratchReconcile, withoutEndedScratch } from "../../lib/user-reference-scratch.js";
 import { runInboxState } from "../../lib/session-init/inbox-state.js";
 import { listInbox } from "../../lib/inbox/listing.js";
 import { listErrandQueue } from "../../lib/inbox/queue.js";
@@ -34,7 +35,8 @@ export interface StoreSessionContext {
 /** Bind operational session slots without consulting code-remote reachability. */
 export function createStoreSessionProbes(context: StoreSessionContext) {
   const projectId = context.projectId ?? createProjectIdentityReader(context.store);
-  const ports = createLocusPorts(context);
+  const observation = createCheckoutObservation((command, args) => context.exec(command, args, { cwd: context.cwd }));
+  const ports = createLocusPorts({ ...context, observation });
   const findHoldingCheckout = context.findHoldingCheckout ?? ports.findHoldingCheckout;
   let oracle: ReturnType<typeof deriveStoreInFlight> | undefined;
   let errands: ReturnType<typeof acquireStoreErrands> | undefined;
@@ -47,14 +49,14 @@ export function createStoreSessionProbes(context: StoreSessionContext) {
   }))();
   return {
     getOracle,
-    userReferenceReconcile: async (workUnit: string) => {
+    userReferenceReconcile: async () => {
       if (context.identity === null) throw new Error("User-reference reconciliation requires an identity.");
-      const prepared = await createStoreUserReferencePrepareContext({ cwd: context.cwd, store: context.store, identity: context.identity, workUnit });
+      const prepared = await createStoreUserReferencePrepareContext({ cwd: context.cwd, store: context.store, identity: context.identity, revalidate: false });
       if (prepared.status === "refused") return projectUserReferenceSessionResult({ status: "unavailable", ref: "store",
         reason: "state-unavailable", condition: prepared.refusal.condition, remedy: prepared.refusal.remedy, remoteEvidence: "not-applicable" },
         { userInbox: { path: "", content: "" } });
       return projectUserReferenceSessionResult(prepared.result.authority, { ...prepared.result.surfaces,
-        scratch: await planScratchReconcile({ cwd: context.cwd, identity: context.identity, store: context.store }) }, context.cwd);
+        scratch: withoutEndedScratch(await planScratchReconcile({ cwd: context.cwd, identity: context.identity, store: context.store })) }, context.cwd);
     },
     errandState: async (input: Omit<RunErrandStateOptions, "entries" | "records" | "recordsComplete">) => {
       const snapshot = input.includeDiscovery ? await getOracle() : null;

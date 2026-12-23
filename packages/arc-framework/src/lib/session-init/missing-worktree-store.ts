@@ -1,4 +1,4 @@
-/** Missing-folder repairs use the linked work item's placement and branch authority. */
+/** missing-folder repairs use the linked work item's placement and branch authority */
 import { teardownOperand } from "../work-unit/store-retirement-evidence.js";
 import { describeRecordConflicts } from "../store/conflict-diagnostics.js";
 import type { Store } from "../store/contract.js";
@@ -6,7 +6,7 @@ import { createProjectIdentityReader, resolveProjectIdentity } from "../store/pr
 import { workBranchName } from "../store/lifecycle-branch.js";
 import { missingRegistrationActions } from "./missing-worktree-folders.js";
 import type { SessionAction } from "./actions.js";
-/** Resolve a branch registration without inferring work ownership from branch spelling. */
+/** resolve a branch registration without inferring work ownership from branch spelling */
 export async function readStoreMissingFolderActions(input: { store: Store; projectId?: () => Promise<string>; warnings?: string[] },
   checkout: { path: string; branch: string | null }, lock: string | null | undefined): Promise<SessionAction[] | null> {
   const plain = () => missingRegistrationActions(checkout.path, { lock });

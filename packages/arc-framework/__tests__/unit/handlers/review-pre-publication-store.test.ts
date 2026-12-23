@@ -1,6 +1,6 @@
 /** Native pre-publication defaults retain the named primary before accessing review facts. */
 import { expect, it, onTestFinished } from "vitest";
-import { mkdir, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { handleReviewPrePublication } from "../../../src/handlers/review.js";
 import { CandidateManagedRecordV1Schema, createCandidateAttestation, createCandidateSubjectSnapshot, createCandidateReviewResponseEvidence } from "../../../src/lib/work-unit/candidate-attestation.js";
@@ -308,6 +308,7 @@ it("keeps the missing-Candidate response and reaches self-review after the recor
 
 it.each(["same", "scope", "invocation"] as const)("compares native post-attest call inputs with a %s judgment", async changed => {
   const h = await fixture(), owner = await h.seedCandidate();
+  await appendFile(join(h.cwd, ".arc/system/arc-config.yml"), "review.standard_sources: []\n");
   const lanes = { standard: { scopeMode: "whole-target" as const,
     terminus: { mode: "owner-accepted" as const },
     ceilingOverride: { exhaustedPassCount: 0, nextPass: 1 } } };
@@ -845,6 +846,7 @@ async function savePendingReplay(h: Awaited<ReturnType<typeof fixture>>, owner: 
 it.each(["count", "absent", "withdrawn", "head", "digest", "reference"] as const)(
   "refuses a stripped saved grant whose recorded authority has a different %s", async fault => {
     const h = await fixture(), owner = await h.seedCandidate();
+    await appendFile(join(h.cwd, ".arc/system/arc-config.yml"), "review.standard_sources: []\n");
     const lanes = { standard: { terminus: { mode: "owner-accepted" as const }, ceilingOverride: { exhaustedPassCount: 0, nextPass: 1 } } };
     expect(await h.run(true, lanes)).toMatchObject({ locus: "candidate-publish-ready" });
     const snapshot = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });

@@ -127,6 +127,22 @@ export function identifyWorkUnitArtifactPath(path: string, active?: ActiveLayout
   return null;
 }
 
+/** Recognize the coordinates of an Errand description below its completed quarter. */
+export function identifyCompletedErrandPath(path: string): ArcLayoutAddress | null {
+  const match = /^\.arc\/completed\/([^/]+)\/errands\/([^/]+)_errand-([^/]+)\.md$/u.exec(path);
+  if (match === null) return null;
+  const address = ArcLayoutAddressSchema.safeParse({ kind: "errand-description", slug: match[3],
+    placement: { kind: "completed", quarter: match[1], closeOrder: match[2] } });
+  return address.success && resolveArcPath(address.data) === path ? address.data : null;
+}
+
+/** Recognize the former flat Errand path without granting it a current file address. */
+export function isLegacyCompletedErrandPath(path: string, expectedSlug?: Slug): boolean {
+  const match = /^\.arc\/completed\/([^/]+)\/errand-([^/]+)\.md$/u.exec(path);
+  return match !== null && ArchiveQuarterSchema.safeParse(match[1]).success && SlugSchema.safeParse(match[2]).success
+    && (expectedSlug === undefined || match[2] === expectedSlug);
+}
+
 /** Recognize a file strictly within the work-item container established by the caller. */
 export function identifyWorkUnitFileAddress(path: string,
   container: Extract<ArcLayoutAddress, { kind: "work-unit-container" }>): ArcLayoutAddress | null {

@@ -1,15 +1,15 @@
-/** Restage only fixer rewrites already carried by the forming commit. */
+/** restage only fixer rewrites already carried by the forming commit */
 import { matchTreeInputs, type TreeMatchIO } from "./matching.js";
 import { readTreeChange } from "./tree.js";
 import { resolve, join } from "node:path";
 import { resolveCheckoutGitDir, type GitExec } from "../git/exec.js";
 
 /**
- * Admit the repository index and its all-tracked commit lock, excluding temporary indexes.
- * @param git - Repository Git boundary
- * @param root - Checkout root
- * @param indexFile - Exact index supplied to the hook
- * @returns Whether restaging keeps the checkout index coherent with the commit
+ * admit the repository index and its all-tracked commit lock, excluding temporary indexes
+ * @param git - repository Git boundary
+ * @param root - checkout root
+ * @param indexFile - exact index supplied to the hook
+ * @returns whether restaging keeps the checkout index coherent with the commit
  */
 export async function commitRestageAllowed(git: GitExec, root: string, indexFile: string): Promise<boolean> {
   const ownIndex = join(await resolveCheckoutGitDir(git, root), "index");
@@ -18,12 +18,12 @@ export async function commitRestageAllowed(git: GitExec, root: string, indexFile
 }
 
 /**
- * Stage admitted rewrites into the exact index supplied to the hook.
- * @param io - Repository Git boundaries
- * @param root - Repository root
- * @param content - Original commit coordinates and current rewritten paths
- * @param indexFile - Exact index Git will commit
- * @returns Tree carrying the restaged output
+ * stage admitted rewrites into the exact index supplied to the hook
+ * @param io - repository Git boundaries
+ * @param root - repository root
+ * @param content - original commit coordinates and current rewritten paths
+ * @param indexFile - exact index Git will commit
+ * @returns tree carrying the restaged output
  */
 export async function restageCommitFixes(io: TreeMatchIO, root: string,
   content: { base?: string; tree: string; rewritten: string[]; mergePaths?: string[]; mergePathsUnresolved?: true }, indexFile: string): Promise<string> {

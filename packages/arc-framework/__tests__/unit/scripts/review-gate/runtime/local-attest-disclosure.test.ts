@@ -99,6 +99,8 @@ describe("the chunked checks", () => {
       contributor("seam-1", { otherReviews: [summary] })]));
     expect(stopped).toMatchObject({ state: "separation-failure", resultDigest: RESULT_DIGEST });
     expect(stopped?.disclosureLine.split("\n")).toEqual([
+      "Contributor seam-1 was directed to summary of chunk reports by the session that launched it "
+        + "(\"The session's account of what both chunks found.\").",
       expect.stringMatching(/^separation-failure\. /u),
       expect.stringMatching(/^Contributor chunk-a: independent\. /u),
       expect.stringMatching(/^Contributor chunk-b: independent\. /u),

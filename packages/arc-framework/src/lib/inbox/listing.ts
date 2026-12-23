@@ -1,4 +1,4 @@
-/** One completeness-preserving reader for every route source and destination list. */
+/** one completeness-preserving reader for every route source and destination list */
 import { SlugSchema } from "../kernel/index.js";
 import { describeMalformedEntry, MALFORMED_ENTRY_REMEDY, parseEntryList, type MalformedListEntry, type ParsedEntryList } from "../store/kinds/entry-list.js";
 import { maskComments } from "../store/concurrency/entries.js";
@@ -10,29 +10,29 @@ import { inboundPendingFigures, setAsidePending } from "./pending.js";
 import type { InboxContext, InboxResult, InboxRow, InboxRefusal, InboxOutcome } from "./types.js";
 import { inboxListStep } from "../store/pre-flip-steps.js";
 
-/** List a semantic inbox or work item's entry list.
- * @param input - List selector and optional personal capture target.
- * @param context - Store and identity binding.
- * @returns Versioned rows or a repairable refusal.
+/** list a semantic inbox or work item's entry list
+ * @param input - list selector and optional personal capture target
+ * @param context - store and identity binding
+ * @returns versioned rows or a repairable refusal
  */
 export async function listInbox(input: { list: string; target?: string }, context: InboxContext): Promise<InboxResult> {
-  if (!context.store.capabilities.stateOffBranch) return refused(input.list, failure("unsupported", "arc inbox requires stateOffBranch capability.", inboxListStep(input.list, input.target)).refusal);
-  if (!SlugSchema.safeParse(context.identity).success) return refused(input.list, failure("identity-missing", "A valid ARC identity is required to read inbox receipts.", "Configure your ARC identity, then retry.").refusal);
-  if (input.target !== undefined && !SlugSchema.safeParse(input.target).success) return refused(input.list,
+  if (!context.store.capabilities.stateOffBranch) return refuseInboxListing(input.list, failure("unsupported", "arc inbox requires stateOffBranch capability.", inboxListStep(input.list, input.target)).refusal);
+  if (!SlugSchema.safeParse(context.identity).success) return refuseInboxListing(input.list, failure("identity-missing", "A valid ARC identity is required to read inbox receipts.", "Configure your ARC identity, then retry.").refusal);
+  if (input.target !== undefined && !SlugSchema.safeParse(input.target).success) return refuseInboxListing(input.list,
     failure("invalid-input", "The target must be a design-unit slug.",
       "Use arc inbox personal --target <slug>.").refusal);
-  if (input.target !== undefined && input.list !== "personal") return refused(input.list,
+  if (input.target !== undefined && input.list !== "personal") return refuseInboxListing(input.list,
     failure("invalid-input", "Only the personal inbox carries design-unit capture targets.",
       "Use arc inbox personal --target <slug>.").refusal);
   const resolved = await resolveEntryList(input.list, context);
-  if (resolved.status === "refused") return refused(input.list, resolved.refusal);
+  if (resolved.status === "refused") return refuseInboxListing(input.list, resolved.refusal);
   const malformed: MalformedListEntry[] = [];
   const rows = rowsInList(resolved.result, malformed);
-  if (rows.status === "refused") return refused(input.list, rows.refusal);
+  if (rows.status === "refused") return refuseInboxListing(input.list, rows.refusal);
   const marked = await markGateSurvivors(rows.result, resolved.result, input.target, malformed, context);
-  if (marked.status === "refused") return refused(input.list, marked.refusal);
+  if (marked.status === "refused") return refuseInboxListing(input.list, marked.refusal);
   const selected = filterTarget(marked.result, resolved.result, input.target);
-  if (selected.status === "refused") return refused(input.list, selected.refusal);
+  if (selected.status === "refused") return refuseInboxListing(input.list, selected.refusal);
   return { schemaVersion: 1, mode: "inbox", state: input.target === undefined ? "listed" : selected.result.length ? "named" : "clear", list: input.list,
     ...(input.target === undefined ? {} : { target: input.target }), entries: selected.result,
     ...inboundFigures(resolved.result, rows.result, malformed, context),
@@ -40,11 +40,11 @@ export async function listInbox(input: { list: string; target?: string }, contex
   };
 }
 
-/** Parse an already resolved list, retaining its record mutation basis on every row.
- * @param list - Record and declared grammar.
+/** parse an already resolved list, retaining its record mutation basis on every row
+ * @param list - record and declared grammar
  * @param malformed - when given, receives the entries the grammar refuses, which are left out of the rows, in place of a
  * refusal of the whole list
- * @returns Exact entries or a malformed-list refusal.
+ * @returns exact entries or a malformed-list refusal
  */
 export function rowsInList(list: ResolvedEntryList, malformed?: MalformedListEntry[]): InboxOutcome<InboxRow[]> {
   if (list.saved === null) return { status: "ok", result: [] };
@@ -93,7 +93,8 @@ function inboundFigures(list: ResolvedEntryList, rows: InboxRow[], malformed: re
   return { pending, ...(backlog && pending.count ? { retriage: { text: `Re-triage ${list.selector}: ${pending.count} inbound entries, oldest ${pending.oldestDate ?? "unknown date"}.` } } : {}) };
 }
 
-function refused(list: string, refusal: InboxRefusal): InboxResult {
+/** render a refused listing with its original store evidence when available */
+export function refuseInboxListing(list: string, refusal: InboxRefusal): InboxResult {
   return { schemaVersion: 1, mode: "inbox", state: "refused", list, code: refusal.code, reason: refusal.condition, remedy: refusal.remedy,
     ...(refusal.provenance === undefined ? {} : { provenance: refusal.provenance }) };
 }

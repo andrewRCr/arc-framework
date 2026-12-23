@@ -1,7 +1,7 @@
-/** Name a Commander command by its complete path for diagnostics and guards. */
+/** name a Commander command by its complete path for diagnostics and guards */
 import type { Command } from "commander";
 
-/** Render the complete Commander path for a diagnostic. */
+/** render the complete Commander path for a diagnostic */
 export function formatCommandPath(cmd: Command): string {
   const parts: string[] = [];
   let cur: Command | null = cmd;
