@@ -10,6 +10,7 @@ import { cleanupTempDir, createTempRepo } from "../../helpers/integration.js";
 import { createDeliveryReviewFixReleaseEffectPorts } from
   "../../../src/handlers/delivery-review-fix-release-effects.js";
 import { createGitExec } from "../../../src/lib/io-context.js";
+import { toForwardSlash } from "../../../src/lib/fs.js";
 import type { GitExec } from "../../../src/lib/git/exec.js";
 
 const observed = vi.hoisted(() => ({ snapshotPath: "" }));
@@ -59,5 +60,5 @@ it("routes delivery's message snapshot through the delivery executor", async () 
   const result = await ports.commit({ paths: ["record.json"], message: "correction" });
 
   expect(result.status).toBe("refused");
-  expect(observed.snapshotPath.startsWith(`${alternate}/`)).toBe(true);
+  expect(toForwardSlash(observed.snapshotPath).startsWith(`${toForwardSlash(alternate)}/`)).toBe(true);
 });

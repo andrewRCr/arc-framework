@@ -1,5 +1,5 @@
 /** Package-native line filters, exclusions, and shards retain configured discovery. */
-import { execa } from "execa";
+import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
@@ -16,7 +16,7 @@ async function makeFixture() {
   return fixture;
 }
 async function executePackage(root: string, args: string[]) {
-  return await execa("npm", ["run", "-s", "test:unit", "-w", "packages/arc-framework", "--", ...args],
+  return await execaWithTimeLimit("npm", ["run", "-s", "test:unit", "-w", "packages/arc-framework", "--", ...args],
     { cwd: root, reject: false, timeout: 30_000 });
 }
 

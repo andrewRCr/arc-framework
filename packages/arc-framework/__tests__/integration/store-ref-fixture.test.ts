@@ -7,6 +7,7 @@ import { makeGitExec } from "../helpers/integration.js";
 import { canonicalize } from "../../src/lib/kernel/canonical/canonical-json.js";
 import { seed, success } from "../helpers/store/suite-tools.js";
 import type { WriteInput } from "../../src/lib/store/write.js";
+import { toForwardSlash } from "../../src/lib/fs.js";
 
 describe("ref conformance fixture construction", () => {
   it("copies isolated repositories with a local bare origin and binds the override registry", async () => {
@@ -16,7 +17,8 @@ describe("ref conformance fixture construction", () => {
     expect(first.root).not.toBe(second.root);
     expect((await git("git", ["config", "remote.origin.arc-state"])).stdout).toBe("push");
     const origin = (await git("git", ["remote", "get-url", "origin"])).stdout;
-    expect(origin.startsWith(first.root)).toBe(true);
+    // the prepared copy writes the origin URL with `/`, as Git reads it on every platform
+    expect(toForwardSlash(origin).startsWith(toForwardSlash(first.root))).toBe(true);
     expect((await git("git", ["--git-dir", origin, "rev-parse", "--is-bare-repository"])).stdout).toBe("true");
     expect(first.store.capabilities).toEqual(createRefStore(first.ports).capabilities);
     const reference = RecordReferenceSchema.parse({ owner: { type: "project", name: "project" }, kind: "project-registry/counter", key: "one" });

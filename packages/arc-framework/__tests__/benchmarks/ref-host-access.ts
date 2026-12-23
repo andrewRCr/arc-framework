@@ -1,16 +1,14 @@
 /** Real-host access, protected-branch, and provider-fork checks for the manual kit. */
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import type { createRefStore, RecordReference } from "../../src/lib/store/index.js";
 import { hostRemote, hostTransport, type HostCredentials, type HostGit } from "./ref-host-transport.js";
 import { randomUUID } from "node:crypto";
 import { RecordReferenceSchema } from "../../src/lib/store/index.js";
 import { bootstrapHostRegistry, hostAtomicUnsupported } from "./ref-host-bootstrap.js";
 import { hostPushFailure, type HostPushFailure } from "./ref-host-evidence.js";
+import { execFileWithTimeLimit } from "../helpers/exec-file-with-time-limit.js";
 
-const exec = promisify(execFile);
 type Store = ReturnType<typeof createRefStore>;
 export interface HostSettings {
   owner?: HostCredentials;
@@ -26,7 +24,7 @@ export type HostProbe = { status: "passed" | "unverified"; detail: unknown };
 async function control(command: readonly string[], action: string): Promise<Record<string, unknown>> {
   const executable = command[0];
   assert(executable, "A provider control needs an executable");
-  const result = await exec(executable, [...command.slice(1), action], { timeout: 180_000, maxBuffer: 1024 * 1024 });
+  const result = await execFileWithTimeLimit(executable, [...command.slice(1), action], { timeout: 180_000, maxBuffer: 1024 * 1024 });
   return JSON.parse(result.stdout) as Record<string, unknown>;
 }
 

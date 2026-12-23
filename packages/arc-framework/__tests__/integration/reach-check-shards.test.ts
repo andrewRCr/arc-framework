@@ -1,5 +1,5 @@
 /** The store check divided among shards: every selected suite in exactly one, and a change reaching none runs none. */
-import { execa } from "execa";
+import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -47,7 +47,7 @@ afterAll(async () => { await rm(scratch, { recursive: true, force: true }); });
 
 async function shardScript(mode: "partition" | "run", suites: readonly string[], selected: readonly string[]) {
   const env = { ...process.env, ARC_TEST_DURATION_FILE: undefined, ARC_STORE_CHECK: undefined, ARC_CHECK_NOTICE: undefined };
-  return await execa(process.execPath, ["--import", "tsx", script, mode, checkoutRoot, declarationPath,
+  return await execaWithTimeLimit(process.execPath, ["--import", "tsx", script, mode, checkoutRoot, declarationPath,
     JSON.stringify(suites), ...selected], { cwd: packageRoot, env, reject: false, timeout: 120_000 });
 }
 

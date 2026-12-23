@@ -1,5 +1,5 @@
 /** Real native writers serialize through closing and retain mergeable private artifacts. */
-import { access, cp, readFile, readdir, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { access, cp, readFile, readdir, realpath, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import {
@@ -7,6 +7,7 @@ import {
 } from "../helpers/native-writer-fixture.js";
 import { mergeDurationArtifacts } from "../helpers/duration-artifacts.js";
 import { NESTED_CALL_LIMIT } from "../helpers/call-limit.js";
+import { removeGitBackedDir, removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 it.each([false, true])("holds shared-checkout writers through native closing (failure=%s)", async closingFailure => {
   const fixture = await makeNativeWriterFixture();
@@ -35,7 +36,7 @@ it.each([false, true])("holds shared-checkout writers through native closing (fa
     expect((await nativeWriterEvents(fixture.events)).some(({ writer }) => writer === "second")).toBe(false);
     expect(await readFile(fixture.report, "utf8")).toBe(report);
     await writeFile(gate, "release");
-    const results = await Promise.all([first.child, second.child]);
+    const results = await Promise.all([first.result, second.result]);
     if (retryMarker !== undefined) {
       expect(JSON.parse(await readFile(retryMarker, "utf8"))).toMatchObject({ pid: first.child.pid });
     }
@@ -62,8 +63,8 @@ it.each([false, true])("holds shared-checkout writers through native closing (fa
     await expect(access(join(fixture.packageRoot, ".arc-build.lock"))).rejects.toMatchObject({ code: "ENOENT" });
   } finally {
     await writeFile(gate, "release");
-    await Promise.allSettled([first.child, ...(second === undefined ? [] : [second.child])]);
-    await rm(fixture.root, { recursive: true, force: true });
+    await Promise.allSettled([first.result, ...(second === undefined ? [] : [second.result])]);
+    await removeGitBackedDir(fixture.root);
   }
 }, 3 * NESTED_CALL_LIMIT);
 
@@ -96,7 +97,7 @@ it("finishes a separate-copy writer during another copy's closing and merges nat
     await waitForNativeWriter(async () => (await nativeWriterEvents(firstFixture.events))
       .some(({ stage }) => stage === "closing"), "first private close");
     second = startNativeWriter(secondFixture.packageRoot, "second", undefined, undefined, { ARC_TEST_DURATION_FILE: handed[1] });
-    const completed = await second.child;
+    const completed = await second.result;
     expect(completed.exitCode, completed.stderr).toBe(0);
     expect((await nativeWriterEvents(firstFixture.events)).some(({ stage }) => stage === "closed")).toBe(false);
     for (const [index, fixture] of fixtures.entries()) {
@@ -119,7 +120,7 @@ it("finishes a separate-copy writer during another copy's closing and merges nat
     }));
     expect(new Set(cacheRoots).size).toBe(2);
     await writeFile(gate, "release");
-    const firstResult = await first.child;
+    const firstResult = await first.result;
     expect(firstResult.exitCode, firstResult.stderr).toBe(0);
     for (const [index, fixture] of fixtures.entries()) {
       expect(await readFile(handed[index]!, "utf8")).toBe(handedContents);
@@ -144,7 +145,7 @@ it("finishes a separate-copy writer during another copy's closing and merges nat
     }
   } finally {
     await writeFile(gate, "release");
-    await Promise.allSettled([first.child, ...(second === undefined ? [] : [second.child])]);
-    await Promise.all(fixtures.map(async (fixture) => await rm(fixture.root, { recursive: true, force: true })));
+    await Promise.allSettled([first.result, ...(second === undefined ? [] : [second.result])]);
+    await removeGitBackedDirs(fixtures.map((fixture) => fixture.root));
   }
 }, 3 * NESTED_CALL_LIMIT);

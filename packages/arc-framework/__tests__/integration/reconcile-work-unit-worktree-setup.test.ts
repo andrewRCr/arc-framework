@@ -1,6 +1,7 @@
 /** A zero-exit setup must leave hooks usable before either provisioning path succeeds. */
+import { resolvedWorktreePaths } from "../helpers/resolved-worktree-paths.js";
 import { stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
 
 import { readWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
@@ -12,7 +13,8 @@ import {
   nodeReconcileWorkUnitWorktreeFs,
   reconcileWorkUnitWorktree,
 } from "../../src/lib/work-unit/mutators/reconcile-work-unit-worktree.js";
-import { cleanupTempDir, commitAll, createTempRepo, makeGitExec } from "../helpers/integration.js";
+import { commitAll, createTempRepo, makeGitExec } from "../helpers/integration.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 const postCreateScript = "node project-setup.cjs";
 const branch = "chore/setup-hooks";
@@ -67,7 +69,7 @@ if (repaired.trim() === "true") mkdirSync(".hooks/generated", { recursive: true 
       /worktree\.post_create failed: Configured core\.hooksPath '\.hooks\/generated'.*Repair the setup command 'node project-setup\.cjs'/u,
     );
     await expect(stat(linked)).rejects.toMatchObject({ code: "ENOENT" });
-    expect((await exec("git", ["worktree", "list", "--porcelain"])).stdout).not.toContain(linked);
+    expect(resolvedWorktreePaths((await exec("git", ["worktree", "list", "--porcelain", "-z"])).stdout)).not.toContain(resolve(linked));
     expect((await exec("git", ["for-each-ref", "--format=%(refname)", `refs/heads/${branch}`])).stdout).toBe("");
 
     await exec("git", ["config", "fixture.setupRepaired", "true"]);
@@ -78,6 +80,6 @@ if (repaired.trim() === "true") mkdirSync(".hooks/generated", { recursive: true 
       marker: kind === "errand" ? { provisioning: "ready" } : { wuName: "setup-hooks" },
     });
   } finally {
-    await Promise.all([cleanupTempDir(linked), cleanupTempDir(primary)]);
+    await removeGitBackedDirs([linked, primary]);
   }
 });

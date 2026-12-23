@@ -25,6 +25,17 @@ async function commit(root: string, name: string): Promise<string> {
   return (await git("git", ["rev-parse", "HEAD"], { cwd: root })).stdout;
 }
 
+/**
+ * remove the original checkouts and show each is gone, since a capture whose Git still reached one through an alternate,
+ * a gitfile or a link would pass while a removal the file's sweep defers leaves it readable
+ */
+async function removeOriginal(...roots: string[]): Promise<void> {
+  for (const root of roots) {
+    await removeGitBackedDir(root);
+    await expect(lstat(root)).rejects.toMatchObject({ code: "ENOENT" });
+  }
+}
+
 const LINK_CAPTURE_TIMEOUT = 60_000;
 const sourceModes = ["worktree", "index", "commit"] as const;
 const linkSpellings = ["flat", "forward-slash", "backslash"] as const;
@@ -107,7 +118,7 @@ it("retains HEAD, checked tree, base, merge and code history after original remo
       await cp(frozen.root, destination, { recursive: true, verbatimSymlinks: true });
       await cp(frozen.manifestPath, manifest);
       await boundary.remove();
-      await removeGitBackedDir(root);
+      await removeOriginal(root);
       await frozen.remove();
       const coordinates = frozen.manifest.coordinates;
       expect((await lstat(join(destination, ".git"))).isDirectory()).toBe(true);
@@ -170,7 +181,7 @@ it.skipIf(process.platform !== "linux")("captures independent Git across filesys
       expect((await io.gitRaw(["status", "--porcelain=v1", "-z"], { cwd: root })).stdout).toEqual(callerStatus.stdout);
       expect(await readFile(join(root, "data.bin"))).toEqual(binary);
       await boundary.remove();
-      await removeGitBackedDir(root);
+      await removeOriginal(root);
       expect((await git("git", ["rev-parse", "HEAD"], { cwd: frozen.root })).stdout).toBe(head);
       expect((await git("git", ["log", "--format=%H"], { cwd: frozen.root })).stdout.split("\n")).toEqual([head, ancestor]);
       expect((await git("git", ["show", `${ancestor}:history.txt`], { cwd: frozen.root })).stdout).toBe("historical only");
@@ -279,8 +290,7 @@ it.each([
       await addSourceGitMetadata(io, root, frozen);
       await boundary.recheck();
       await boundary.remove();
-      await removeGitBackedDir(original);
-      if (linkedParent !== undefined) await removeGitBackedDir(linkedParent);
+      await removeOriginal(original, ...(linkedParent === undefined ? [] : [linkedParent]));
       expect((await git("git", ["rev-parse", "--show-object-format=storage"], { cwd: frozen.root })).stdout).toBe(format);
       expect(await readCheckHead(git, frozen.root)).toEqual(head === undefined ? { status: "unborn" } : { status: "known", commit: head });
       expect((await git("git", ["write-tree"], { cwd: frozen.root })).stdout).toBe(frozen.manifest.coordinates.tree);

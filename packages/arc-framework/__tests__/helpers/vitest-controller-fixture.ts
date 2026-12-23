@@ -1,12 +1,10 @@
 /** Disposable configured projects exercised by the supported Node controller entry. */
-import { execFile } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import { NESTED_CALL_LIMIT } from "./call-limit.js";
+import { execFileWithTimeLimit } from "./exec-file-with-time-limit.js";
 import { makeNativeBuildFixture } from "./native-build-fixture.js";
-
-const execute = promisify(execFile);
+import { TestTimeLimitError } from "./test-time-limit-error.js";
 
 /**
  * Create two named native projects with an observable controller closing hook.
@@ -69,11 +67,12 @@ export async function runVitestControllerFixture(
   try {
     const script = entry === "native" ? join(packageRoot, "../../node_modules/vitest/vitest.mjs")
       : join(packageRoot, "src/scripts/run-local-test-tier.ts");
-    const { stdout, stderr } = await execute(process.execPath,
+    const { stdout, stderr } = await execFileWithTimeLimit(process.execPath,
       ["--import", "tsx", script, ...args],
       { cwd: packageRoot, env, timeout: NESTED_CALL_LIMIT, maxBuffer: 16 * 1024 * 1024 });
     return { code: 0, stdout, stderr };
   } catch (error) {
+    if (error instanceof TestTimeLimitError) throw error;
     const result = error as { code?: number; stdout?: string; stderr?: string };
     return { code: typeof result.code === "number" ? result.code : 1,
       stdout: result.stdout ?? "", stderr: result.stderr ?? "" };

@@ -15,7 +15,7 @@ import { success } from "../helpers/store/suite-tools.js";
 async function bindFollower(h: Awaited<ReturnType<typeof switchFixture>>) {
   await mkdir(join(h.b.root, ".arc", "system"), { recursive: true });
   const config = join(h.b.root, ".arc", "system", "arc-config.yml");
-  await writeFile(config, `storage.backing_repository: ${JSON.stringify(h.destinationDirectory)}\n`);
+  await writeFile(config, `storage.backing_repository: '${h.destinationDirectory}'\n`);
   const production = createStoreCommandPorts(h.b.root);
   const ports = { ...production, ...h.b.ports, backingRepository: production.backingRepository };
   return { ports, store: createRefStore(ports) };

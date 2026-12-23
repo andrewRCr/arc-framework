@@ -298,6 +298,21 @@ describe("routing workflow contract", () => {
     expect(route).toMatch(softWrappedPattern(/just\s+before\s+each\s+concern's\s+first\s+write[^:]*`arc locus --json`[^:]*:[^.]*partial\s+Errand\s+now\s+holds[^.]*skip\s+its\s+write/iu));
   });
 
+  it("confirms a drafting pass's edits are stored before it removes an inbound entry", async () => {
+    const workflow = await shipped("system/workflows/arc/draft-design.md");
+    const pass = section(workflow, "At loop-exit, assess", "**Coherence-consolidation");
+    const steps = ["leave the dispositions table", "`arc check increment`", "`arc save`", "`arc status --json`", "](#capture-the-draft)",
+      "then remove each entry", "re-assess"].map(step => pass.replace(/\s+/gu, " ").toLowerCase().indexOf(step));
+    expect(steps, "each step is present").not.toContain(-1);
+    expect(steps, "the edits are stored before an entry goes, and readiness is read last").toEqual([...steps].sort((a, b) => a - b));
+    expect(pass).toMatch(softWrappedPattern(/before\s+removing\s+any\s+entry/iu));
+    expect(pass, "an entry that changed since is settled again, not removed")
+      .toMatch(softWrappedPattern(/remove\s+each\s+entry[^.]*listed\s+ID\s+and\s+version\s+still\s+match[^.]*settle\s+a\s+changed\s+one\s+again/iu));
+    expect(pass, "removal never waits for the finished draft's approval").toMatch(softWrappedPattern(/\bsave\s+approves\s+nothing\b/iu));
+    expect(section(workflow, "\n## Capture the draft", "\n## Next Step"), "the check that pass borrows")
+      .toMatch(softWrappedPattern(/`arc status --json`[^.]*\.[^.]*no\s+`files`\s+or\s+`copies`\s+entries[^.]*conflict\s+blocks/u));
+  });
+
   it("confirms a fold or mint is stored, checked, and conflict-free before removing its capture", async () => {
     const route = section(await shipped(drain), "### 4. Route", "Split a capture");
     expect(route).toMatch(softWrappedPattern(/before\s+removing\s+the\s+capture\s+of\s+a\s+fold\s+or\s+a\s+mint[^.]*`arc check increment`/iu));

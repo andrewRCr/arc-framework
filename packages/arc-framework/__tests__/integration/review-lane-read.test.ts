@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { handleReviewLaneRead } from "../../src/handlers/review.js";
 import { makeGitExec } from "../helpers/integration.js";
-import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { serializeTransientIdentityRecord, TransientIdentityRecordV3Schema } from "../../src/lib/errand/identity-record.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 
@@ -17,7 +17,7 @@ import { approveDispositionSet, createDispositionSet } from "../../src/scripts/r
 // Every case seeds a committed owner and its review records through the repository's own stores.
 useInRepoStoreForEach();
 const roots: string[] = [];
-afterEach(async () => { await Promise.all(roots.splice(0).map(root => removeGitBackedDir(root))); });
+afterEach(async () => { await removeGitBackedDirs(roots.splice(0)); });
 async function snapshot(path: string): Promise<unknown> {
   const entries = await readdir(path, { withFileTypes: true }).catch(error => {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];

@@ -1,5 +1,5 @@
 /** Producer bytes, physical paths and pinned Git faults for interim substrates. */
-import { chmod, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { RecordReferenceSchema, type RecordReference } from "../../../src/lib/store/index.js";
 import { serializeTransientIdentityRecord, TransientIdentityRecordSchema } from "../../../src/lib/errand/identity-record.js";
@@ -8,6 +8,7 @@ import { hashBlob, writeTreeCommit, errandsRef } from "../../../src/lib/errand/r
 import { MAX_LOCUS_JSON_BYTES } from "../../../src/lib/locus/schema/index.js";
 import type { StorePorts } from "../../../src/lib/store/ports.js";
 import type { PlantKind } from "./fixture-contract.js";
+import { denyRead } from "../deny-read.js";
 
 /** Produce canonical transient bytes keyed to their actual caller reference.
  * @param reference - Errand or claim address.
@@ -36,12 +37,14 @@ export function personalPath(root: string, reference: RecordReference): string {
   return join(root, ".arc/user", reference.owner.name, path);
 }
 
-/** Hold physical permission faults until teardown restores their paths.
- * @param paths - Fixture-owned restoration set.
- * @param path - File or directory to make inaccessible.
- * @returns After the operating system permission change lands.
+/**
+ * deny reads of a path until the fixture's teardown runs the restore it registers
+ * @param restores - the fixture's restorations, run at teardown
+ * @param path - the file or directory to make unreadable
  */
-export async function denyPath(paths: Set<string>, path: string): Promise<void> { paths.add(path); await chmod(path, 0); }
+export async function denyPath(restores: Array<() => Promise<void>>, path: string): Promise<void> {
+  restores.push(await denyRead(path));
+}
 
 /** Plant a real immutable blob and ref tree, retaining every other entry.
  * @param ports - Actual Git boundaries used by the public Store.
@@ -81,10 +84,10 @@ export async function plantTransient(ports: StorePorts, reference: RecordReferen
  * @param root - Actual checkout.
  * @param reference - Personal address.
  * @param kind - Supported raw-file fault.
- * @param denied - Paths restored before fixture cleanup.
+ * @param denied - Restorations run before fixture cleanup.
  * @returns After the permission fault lands.
  */
-export async function plantPersonal(root: string, reference: RecordReference, kind: PlantKind, denied: Set<string>): Promise<void> {
+export async function plantPersonal(root: string, reference: RecordReference, kind: PlantKind, denied: Array<() => Promise<void>>): Promise<void> {
   if (kind === "unreadable") return denyPath(denied, personalPath(root, reference));
   if (kind === "family-unreadable") return denyPath(denied, join(root, ".arc/user", reference.owner.name));
   await writeFile(personalPath(root, reference), kind === "oversized" ? " ".repeat(MAX_LOCUS_JSON_BYTES + 1) : "arbitrary personal bytes\n");

@@ -1,5 +1,3 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -18,6 +16,7 @@ import {
   adjacentFieldSeams,
 } from "../fixtures/delivery-field-runs.js";
 import { execFileAsync } from "../helpers/integration.js";
+import { makeTempRoot, removeGitBackedDir } from "../helpers/temp-repo.js";
 
 const RUNS = [SEVEN_MEMBER_FIELD_RUN, ROLLING_FIELD_RUN] as const;
 const FIELD_RUN_TIMEOUT_MS = 20_000;
@@ -29,15 +28,15 @@ describe("recorded delivery field runs", () => {
   beforeAll(async () => {
     const source = await repositoryRoot();
     await requireCompleteFieldHistory(source);
-    fixtureRoot = await mkdtemp(join(tmpdir(), "arc-delivery-field-runs-"));
+    fixtureRoot = await makeTempRoot("arc-delivery-field-runs-");
     repository = join(fixtureRoot, "repository");
     await execFileAsync("git", ["clone", "--quiet", "--shared", "--no-checkout", source, repository]);
   });
 
   afterAll(async () => {
     // `afterAll` still runs when `beforeAll` rejects before this is assigned, and
-    // `rm(undefined, ...)` would throw over the real setup failure.
-    if (fixtureRoot !== undefined) await rm(fixtureRoot, { recursive: true, force: true });
+    // removing `undefined` would throw over the real setup failure.
+    if (fixtureRoot !== undefined) await removeGitBackedDir(fixtureRoot);
   });
 
   it.each(RUNS)("binds every $workUnitId member to its recorded merge parents", async (run) => {

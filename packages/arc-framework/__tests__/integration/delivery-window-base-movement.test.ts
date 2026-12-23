@@ -28,13 +28,13 @@ import {
   prepareWindow,
   type CandidateChainArrangement,
 } from "../helpers/delivery-eligibility-arrangement.js";
-import { removeGitBackedDir } from "../helpers/temp-repo.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { expectPinnedObservation } from "../helpers/pinned-observation.js";
 
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map(async (root) => removeGitBackedDir(root)));
+  await removeGitBackedDirs(roots.splice(0));
 });
 
 async function arrange(): Promise<CandidateChainArrangement> {

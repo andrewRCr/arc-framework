@@ -1,5 +1,6 @@
-import { chmod, mkdir, writeFile } from "node:fs/promises";
-import { delimiter, join } from "node:path";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 import { git } from "./helpers.js";
 
 export const ORIGIN_WITHOUT_PR_REPOSITORY = "arc-framework/example";
@@ -13,9 +14,8 @@ export async function attachOriginWithoutPr(repository: string): Promise<Record<
   await git(repository, ["remote", "add", "origin", originUrl]);
   await git(repository, ["config", `url.file://${remote}.insteadOf`, originUrl]);
   await mkdir(bin);
-  const gh = join(bin, "gh");
-  await writeFile(gh, "#!/bin/sh\nprintf '[]\\n'\n");
-  await chmod(gh, 0o755);
-  await writeFile(join(bin, "gh.cmd"), "@echo []\r\n");
-  return { PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` };
+  const PATH = await writeFakeProgram(bin, "gh", {
+    runtime: "shell", body: "printf '[]\\n'\n", basePath: process.env.PATH ?? "",
+  });
+  return { PATH };
 }

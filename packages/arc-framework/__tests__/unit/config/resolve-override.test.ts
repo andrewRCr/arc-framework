@@ -2,6 +2,8 @@
  * Unit tests for git-config-backed config override resolution.
  */
 
+import { resolve as resolvePath } from "node:path";
+
 import { describe, expect, it, vi } from "vitest";
 import { resolveGitConfigOverride } from "../../../src/lib/config/resolve-override.js";
 import { makeGitProcessError } from "../../helpers/git-exec-fake.js";
@@ -42,7 +44,7 @@ function resolveTestPolicy(opts: {
   return resolveGitConfigOverride<TestPolicy>({
     exec: gitExecWithOverride(opts.gitConfigValue),
     readFile: readFileWithYaml(opts.yamlContent),
-    cwd: "/fake/repo",
+    cwd: resolvePath("/fake/repo"),
     gitConfigKey: "arc.testPolicy",
     yamlKey: YAML_KEY,
     defaultValue: "always",

@@ -18,7 +18,7 @@ it("restarts a second worktree's already-pulled publisher after the follow and s
       sibling = join(fixture.b.root, "follow-sibling");
       await fixture.b.exec("git", ["worktree", "add", "--detach", sibling, "HEAD"]);
       await mkdir(join(sibling, ".arc", "system"), { recursive: true });
-      await writeFile(join(sibling, ".arc", "system", "arc-config.yml"), `storage.backing_repository: ${JSON.stringify(fixture.destinationDirectory)}\n`);
+      await writeFile(join(sibling, ".arc", "system", "arc-config.yml"), `storage.backing_repository: '${fixture.destinationDirectory}'\n`);
       const native = createStoreCommandPorts(sibling);
       let fetched = false, merged = false, held = false, stopped = false, announce: () => void = () => {};
       const paused = new Promise<void>(resolve => { announce = resolve; });

@@ -1,8 +1,9 @@
 /** Public-store differentials against the existing personal file readers. */
-import { readFile, mkdir, writeFile, chmod } from "node:fs/promises";
+import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { personalFixture, personalReference, personalDigest, inboxBytes, personalProvenance } from "../helpers/store/personal-fixture.js";
+import { denyRead } from "../helpers/deny-read.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { parseCrossWuEntries } from "../../src/lib/user-sync/parser.js";
 import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
@@ -127,25 +128,23 @@ describe("personal reads", () => {
   it("preserves an unreadable file diagnostic and a wholly unreadable family outcome", async () => {
     const h = await personalFixture();
     await h.plant("INBOX.USER.md", inboxBytes);
-    await chmod(h.path("INBOX.USER.md"), 0);
+    const restoreInbox = await denyRead(h.path("INBOX.USER.md"));
     try {
       expect(success(await h.store.list({ family: "personal", kind: "personal/inbox" }))).toMatchObject({
         status: "complete", records: [], missed: true, diagnostics: [{ kind: "unreadable", key: h.path("INBOX.USER.md") }],
       });
-    } finally { await chmod(h.path("INBOX.USER.md"), 0o600); }
-    const root = h.path("");
-    await chmod(root, 0);
+    } finally { await restoreInbox(); }
+    const restoreRoot = await denyRead(h.path(""));
     try { expect(success(await h.store.list({ family: "personal" }))).toMatchObject({ status: "unreadable" }); }
-    finally { await chmod(root, 0o700); }
+    finally { await restoreRoot(); }
   });
 
   it.each(["personal/inbox", "personal/working-memory"] as const)("reports an inaccessible identity root for %s as an unreadable family", async (kind) => {
     const h = await personalFixture();
     await h.plant(kind === "personal/inbox" ? "INBOX.USER.md" : "WORKING-MEMORY.md", "personal bytes");
-    const root = h.path("");
-    await chmod(root, 0);
+    const restoreRoot = await denyRead(h.path(""));
     try { expect(success(await h.store.list({ family: "personal", kind }))).toMatchObject({ status: "unreadable" }); }
-    finally { await chmod(root, 0o700); }
+    finally { await restoreRoot(); }
   });
 
   it("keeps machine-local paths and derived status outside personal storage", async () => {

@@ -1,6 +1,7 @@
 /** Real PreCompact seed emission beneath an attached Codex session locus. */
 
 import { execFile } from "node:child_process";
+import { execFileWithTimeLimit } from "../helpers/exec-file-with-time-limit.js";
 import { chmod, copyFile, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,6 +20,7 @@ import {
   runArc,
   runArcAnchoredSequence,
 } from "./helpers.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -299,10 +301,8 @@ describe("PreCompact locus anchor", () => {
       } finally {
         if (spawnedPath !== null) {
           await git(repository, ["worktree", "remove", "--force", spawnedPath]).catch(() => undefined);
-          await removeGitBackedDir(spawnedPath);
         }
-        await removeGitBackedDir(remote);
-        await removeGitBackedDir(harness.directory);
+        await removeGitBackedDirs([spawnedPath, remote, harness.directory].filter((path) => path !== null));
       }
     },
   );
@@ -392,7 +392,7 @@ describe("PreCompact locus anchor", () => {
           },
         });
 
-        await execFileAsync("bash", ["-lc", hookCommand], { cwd: original, timeout: 60_000 });
+        await execFileWithTimeLimit("bash", ["-lc", hookCommand], { cwd: original, timeout: 60_000 });
 
         const originalSeedPath = join(
           original,
@@ -459,9 +459,7 @@ describe("PreCompact locus anchor", () => {
       } finally {
         await git(repository, ["worktree", "remove", "--force", replacement]).catch(() => undefined);
         await git(repository, ["worktree", "remove", "--force", original]).catch(() => undefined);
-        await removeGitBackedDir(worktreeParent);
-        await removeGitBackedDir(harness.directory);
-        await removeGitBackedDir(remote);
+        await removeGitBackedDirs([worktreeParent, harness.directory, remote]);
       }
     },
   );
@@ -488,7 +486,7 @@ describe("PreCompact locus anchor", () => {
       "< /dev/null",
     ].join(" ");
 
-    await execFileAsync("bash", ["-lc", hookCommand], { cwd: repository, timeout: 60_000 });
+    await execFileWithTimeLimit("bash", ["-lc", hookCommand], { cwd: repository, timeout: 60_000 });
 
     const seed = JSON.parse(await readFile(
       join(repository, ".arc", "user", "test-user", ".internal", "compaction-seed.json"),

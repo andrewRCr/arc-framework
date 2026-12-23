@@ -1,9 +1,10 @@
 /** Actual execution and closing failures cannot retain a passed measurement. */
-import { access, readFile, rm, writeFile } from "node:fs/promises";
+import { access, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeNativeTestCostFixture, runNativeTestCostFixture } from "../helpers/test-cost-native-fixture.js";
 import { nestedRunLimit } from "../helpers/call-limit.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 it("retains no passed measurement after native global teardown logs a failure", async () => {
   const fixture = await makeNativeTestCostFixture();
@@ -19,7 +20,7 @@ it("retains no passed measurement after native global teardown logs a failure", 
     expect(events).not.toContain('"owned":false');
     await expect(access(fixture.output)).rejects.toMatchObject({ code: "ENOENT" });
     await expect(access(join(fixture.packageRoot, ".arc-build.lock"))).rejects.toMatchObject({ code: "ENOENT" });
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(60_000));
 
 it.each(["name-filter"])("retains no passed measurement for zero completed %s cases", async (fault) => {
@@ -41,7 +42,7 @@ it.each(["name-filter"])("retains no passed measurement for zero completed %s ca
     expect(await readFile(fixture.events, "utf8")).toContain("closing-owned:false:false");
     await expect(access(fixture.output)).rejects.toMatchObject({ code: "ENOENT" });
     await expect(access(join(fixture.packageRoot, ".arc-build.lock"))).rejects.toMatchObject({ code: "ENOENT" });
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(60_000));
 
 it("retains no passed measurement for a native failed case", async () => {
@@ -55,7 +56,7 @@ it("retains no passed measurement for a native failed case", async () => {
     expect(result.stderr).toContain("native measured failure retained");
     expect(await readFile(fixture.events, "utf8")).toContain("closing-owned:false:false");
     await expect(access(fixture.output)).rejects.toMatchObject({ code: "ENOENT" });
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(60_000));
 
 it("retains no passed measurement after native worker cleanup records a late error", async () => {
@@ -76,5 +77,5 @@ it("retains no passed measurement after native worker cleanup records a late err
     expect(await readFile(fixture.events, "utf8")).toContain("closing-owned:true:false");
     await expect(access(fixture.output)).rejects.toMatchObject({ code: "ENOENT" });
     await expect(access(join(fixture.packageRoot, ".arc-build.lock"))).rejects.toMatchObject({ code: "ENOENT" });
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(60_000));
