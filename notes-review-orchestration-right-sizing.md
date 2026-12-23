@@ -2900,6 +2900,18 @@ unanswered look at the head stays open on an empty source list, old attempts on 
   override and an extra-pass grant move with the target, since they authorize the read the fix owes.
 - **A criteria-only round sent to `arc review respond`** refuses with `arc review launch -` and the round as its remedy.
 
+#### Task 6.3.a, as built (2026-12-23)
+
+- **A replayed reopen is recognized without a stored field.** `arc reopen` on an Active unit reads the meta record's
+  history, and finishes the withdrawal only when the write that made the unit Active was a reopen; any other Active
+  unit still refuses. Only `arc reopen` reads that history.
+- **A kept draft goes back before people.** Under `merge.lock: none`, the shipped default, nothing marked a kept draft
+  ready after a `--keep-pr` reopen and a new publication, and the host refuses to merge a draft. The change-request
+  verb now marks it ready once the publication claim holds, and a second lookup decides the result. Found on the
+  first build's report, fixed in the same task.
+- **Not built:** O2's first half, a withdrawal between the claim and the first pull request, which the entry re-check's
+  dispositions did not take.
+
 #### Task 6.1.c: an Errand's answers after publication (held for the Owner, 2026-12-23)
 
 - **What the build found.** The respond ask puts the two questions after publication (does the fix change a shipped
