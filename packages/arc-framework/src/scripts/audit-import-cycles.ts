@@ -106,7 +106,7 @@ function walkTo(graph: ImportGraph, start: string, targets: readonly string[]): 
   return [];
 }
 
-function describeGrowth(graph: ImportGraph, joined: readonly string[], home: readonly string[], renamed: readonly string[]): string {
+function describeGrowth(graph: ImportGraph, joined: readonly string[], home: readonly string[], missing: readonly string[]): string {
   const [first = ""] = joined;
   const out = walkTo(graph, first, home.length === 0 ? [first] : home);
   const loop = out.at(-1) === first ? out : [...out, ...walkTo(graph, out.at(-1) ?? first, [first])];
@@ -116,8 +116,8 @@ function describeGrowth(graph: ImportGraph, joined: readonly string[], home: rea
     `  ${[first, ...loop].join("\n  -> ")}`,
     "  Break it: move what the files share into a module that imports none of them, or mark an import that only brings in"
       + " types `type`.",
-    ...renamed.length === 0 ? [] : [`  If a file was only renamed, give its new path in ${IMPORT_CYCLE_RECORD}. Recorded but`
-      + ` missing: ${renamed.join(", ")}`],
+    ...missing.length === 0 ? [] : [`  If files were only renamed, give their new paths in ${IMPORT_CYCLE_RECORD} before any`
+      + ` --prune. Recorded but missing: ${missing.join(", ")}`],
   ].join("\n");
 }
 
@@ -125,11 +125,11 @@ function describeGrowth(graph: ImportGraph, joined: readonly string[], home: rea
 export function auditImportCycles(graph: ImportGraph, recorded: readonly (readonly string[])[]): ImportCycleResult {
   const diagnostics: string[] = [];
   const groups = cycleGroups(graph);
+  const missing = recorded.flat().filter((path) => !graph.has(path));
   for (const group of groups) {
-    const homes = recorded.map((held) => held.filter((path) => group.includes(path)));
-    const home = homes.reduce((largest, held) => (held.length > largest.length ? held : largest), []);
+    const home = recorded.map((held) => held.filter((path) => group.includes(path)))
+      .reduce((largest, held) => (held.length > largest.length ? held : largest), []);
     const joined = group.filter((path) => !home.includes(path));
-    const missing = recorded[homes.indexOf(home)]?.filter((path) => !graph.has(path)) ?? [];
     if (joined.length > 0) diagnostics.push(describeGrowth(graph, joined, home, missing));
   }
   const pruned = recorded.flatMap((held) => {

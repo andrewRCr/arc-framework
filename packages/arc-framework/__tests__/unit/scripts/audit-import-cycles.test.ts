@@ -110,12 +110,14 @@ describe("the audit against its record", () => {
     expect(split.pruned).toEqual([["a.ts", "b.ts"], ["c.ts", "d.ts"]]);
   });
 
-  it("names the recorded file a rename left behind, and passes once the record has the new path", () => {
-    const renamed = graph({ a: ["b"], b: ["new"], new: ["a"] });
-    const refused = auditImportCycles(renamed, [["a.ts", "b.ts", "old.ts"]]);
-    expect(refused.diagnostics[0]).toContain("If a file was only renamed, give its new path in"
-      + " packages/arc-framework/import-cycles.json. Recorded but missing: old.ts");
-    expect(auditImportCycles(renamed, [["a.ts", "b.ts", "new.ts"]]).pass).toBe(true);
+  it.each([
+    ["one file", { a: ["b"], b: ["new"], new: ["a"] }, ["a.ts", "b.ts", "old.ts"], ["a.ts", "b.ts", "new.ts"], "old.ts"],
+    ["a whole group", { c: ["d"], d: ["c"] }, ["a.ts", "b.ts"], ["c.ts", "d.ts"], "a.ts, b.ts"],
+  ])("names what a rename of %s left behind, and passes once the record has the new paths", (_, modules, before, after, missing) => {
+    const renamed = graph(modules);
+    expect(auditImportCycles(renamed, [before]).diagnostics[0]).toContain("If files were only renamed, give their new paths in"
+      + ` packages/arc-framework/import-cycles.json before any --prune. Recorded but missing: ${missing}`);
+    expect(auditImportCycles(renamed, [after]).pass).toBe(true);
   });
 });
 
