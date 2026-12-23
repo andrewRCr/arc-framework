@@ -38,8 +38,8 @@ The cohort is cut around the autonomy-levels model. Each unit builds one part of
   receiving one, a table records where each section went, an independent reader compares the two, and `arc abandon`
   removes the unit. `errand-autonomous-advance` and `lifecycle-advancement-provenance` were retired into
   `autonomy-levels` this way, the second's delivery-landing items going to `delivery-rebuild-continuity`.
-  `commit-increments`' 4 entries and its retirement follow part 1's spec, once `unit-scoped-review` no longer depends on
-  it.
+  `commit-increments`' 4 entries and its retirement follow part 1's spec; `unit-scoped-review` depends on
+  `autonomy-levels` in its place.
 - **Why `unit-scoped-review` is kept.** Its subject, how far a design unit runs between the person's looks, is part 2's,
   and keeping its slug leaves the documents that name it valid.
 - **Why `interlock-release-refinement` is kept.** It streamlines the release wrappers into the commit boundary
