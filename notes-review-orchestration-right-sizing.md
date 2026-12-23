@@ -2937,6 +2937,28 @@ unanswered look at the head stays open on an empty source list, old attempts on 
   section exists, so the alignment check and the refresh run before the merge.
 - **An answer passed on a follow-up launch before publication** is counted too; it can only make the notes owed.
 
+#### Task 6.3.c, as built, first pass (2026-12-23)
+
+- **The reconcile.** The checkpoint runs a singleton's planned reconcile and never pushes: a merge returns
+  `reconciled / run-quality-gates` (the new-head check, then the read before the push, then the checkpoint again); a
+  moved base, a clean skip or a contained head replans once, a second move refuses; a conflict stops with the hand
+  merge. A merge left unpushed is recognized from Git on the rerun. A regenerable plan's old argv named a retired
+  flag; it now stops as a conflict.
+- **The facts and host reads.** `reviewFacts` on every checkpoint result: closure, the verdict, any held pass, the
+  host's own review apart from the hosted reservation, and the qualifying fixes after publication whether or not the
+  notes exist; a fact an earlier exit left unread says so. Required checks and the host's review are read together,
+  shared with `arc review status`, one request each per checkpoint.
+- **The merge.** A design unit's merge writes the landing link, then delivery closeout (shared with `arc delivery
+  closeout`); a confirmed merge stays merged whatever closeout meets. Under `with-integration`, `merged / archive`
+  names `arc archive <unit> --pr-url <url>`.
+- **Held to a second pass: the Errand's close inside its merge.** Built and backed out: through the close runtime's own
+  reads it put the Errand landing's read count over its bound, and it re-read host truth the merge had just confirmed.
+  Decided for the second pass: the close takes the merge's confirmed answer and reads through the merge's bindings;
+  if the bound still cannot hold, it may rise by the close's own needs only, measured against `arc errand close` alone.
+- **In-repo storage under `with-integration` is unchanged.** It still needs Shipped before the checkpoint, so only an
+  archive clears it. State kept on the branch gets only what it shares with the store's code until its removal
+  (Non-Goals), so this stays.
+
 #### Task 6.5: first pass held for a second (2026-12-23)
 
 - **Held, not applied.** The first pass carries the new-head check's time, the merge approval asked again and the
