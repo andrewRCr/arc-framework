@@ -955,10 +955,11 @@ only to the final interlock, never to the merge, as the invariant this one succe
 Two units of the cohort were taken into this one, section by section, and then abandoned. No cut shape retires a unit
 wholly into an existing one (`cutShapeCardinalityIssue` asks every shape for a new member), so each was folded here by
 hand, and this table is the record of where its text went. Independent readers compared both retired drafts with this
-one in seven full passes. What each pass found lost or weakened was restored, and each difference it found that is
-deliberate is named in the table. An abandoned unit's records stay readable in the store's history under its UID, at
-`refs/arc/history/work/<UID>`, in the commit before the abandon: `errand-autonomous-advance` is
-`f1934491-a788-4243-ac1a-b479fd8fb27e` and `lifecycle-advancement-provenance` is `586e784b-fefd-40b3-a3ec-b83f891187ed`.
+one in eight full passes. What each pass found lost or weakened was restored, and each difference it found that is
+deliberate is named in the table; the eighth found nothing lost, no difference left unnamed and no drop reason untrue.
+An abandoned unit's records stay readable in the store's history under its UID, at `refs/arc/history/work/<UID>`, in the
+commit before the abandon: `errand-autonomous-advance` is `f1934491-a788-4243-ac1a-b479fd8fb27e` and
+`lifecycle-advancement-provenance` is `586e784b-fefd-40b3-a3ec-b83f891187ed`.
 
 | Unit                               | Section                                        | Outcome                                     | Where it is now, or why it is dropped                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ---------------------------------- | ---------------------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
