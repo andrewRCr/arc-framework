@@ -22,7 +22,8 @@ Part 3 delivers `merge-ready` and above for design units: the look's disposition
 design-unit dispositions by the reviewer's grade (`draft-autonomy-levels.md`, § The level names where the agent next
 stops for the Owner), and it amends `review-orchestration-right-sizing`'s close of the verification task and the success
 criterion there that requires the publication ask. Until it lands, starting a groomed stub cannot confirm that its spec
-was approved, as today. It depends on `unit-scoped-review`.
+was approved, as today. It depends on `unit-scoped-review`, and on `errand-review-release`, whose policy it carries to
+design units.
 
 - **What it rests on.** Of the 13 design units that landed from 2026-11-28 with a recorded complete look, the first look
   was clean in 3, held minor findings only in 2, and held a critical or major finding in 8. Three needed a second fix
