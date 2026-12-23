@@ -5,9 +5,10 @@
 - **Purpose:** Build a behavioral evaluation and regression harness for ARC's agent-executed workflows, beginning with a
   small pre-release scenario suite and growing toward CI-integrated coverage.
 
-**Readiness:** maturing. The scope, the scenario list, the cost rules, the pass marks with their keep, fix or drop
-rules, and the order of evidence for auditing loaded text are settled. The runner is chosen, and the first batch, a
-screen and two comparisons have run (§ First results). What remains is in § Open.
+**Readiness:** maturing. The scenario list, the cost rules, the pass marks with their keep, fix or drop rules, and the
+order of evidence for auditing loaded text are settled. The runner is chosen, and the first batch, a screen and two
+comparisons have run (§ First results). The results opened four questions of scope, which are in § Open with what else
+remains.
 
 ---
 
@@ -47,6 +48,7 @@ reason for the order is that the first results decide what the wider coverage sh
 **Where the work stands:** the trials in § First results ran from scripts and prepared repositories kept outside this
 repository. Still to build: the scenario that writes a spec, which was not in the first batch; the scripts' place in the
 repository (§ Open, item 4); the command that lists what a release should run (§ Cost); and the published results.
+Whether the comparison of the full text with a trimmed one is still owed is § Open, item 10.
 
 ## Scenarios
 
@@ -160,14 +162,16 @@ a different question.
    one. A passage followed unprompted becomes a candidate to cut, never a proven one.
 3. **A retest in real context, for a candidate whose error would be costly.** A session starts from a real compaction
    summary, in a copy of the repository at that commit, with the candidate cut from the text that recovery reads again.
-   After a compaction the only rule text in context is what recovery re-reads, so the swap is clean. This is not built
-   or tried, and restoring the stored state of a past moment is its hard part (§ Open, item 6).
+   It rests on a premise to check when it is built: that after a compaction the rule text in context is what recovery
+   reads again, apart from what the summary and the coding tool's own instructions carry. It is not built or tried, and
+   restoring the stored state of a past moment is its hard part (§ Open, item 6).
 4. **A cut with a named tripwire.** The cut's row in the coverage map names the failure the passage prevented and where
    it would show: a CLI refusal, a review finding, the person's correction. The passage is restored at the first
    recurrence.
 
-**The screen runs again at each change of the default model.** A passage the new model follows unprompted then becomes a
-candidate without anyone having to notice that it is no longer needed, and a result from the old model stops counting.
+**The screen is due again at each change of the default model.** The command that lists what a release should run (§
+Cost) lists it, and a result from the old model stops counting. A passage the new model follows unprompted then becomes
+a candidate without anyone having to notice that it is no longer needed.
 
 **A rule that guards something irreversible should rest on neither prose nor a trial.** Its enforcement belongs in the
 CLI or a hook. The map marks where one already enforces a passage, and a passage of this kind is not a candidate to cut
@@ -181,17 +185,21 @@ What the audit is built from:
   puts 21% under a scenario that would fail without it. Another 15% can be scored from the same trials' records, 23%
   needs a planted situation, and 37% has no scenario yet; the rest is headings and links.
 - **Any version of the text can be run.** A version is a list of passages to cut, or a script that edits them, and it
-  becomes a prepared starting repository, so the runner needs no change. The versions run so far are a trimmed text,
-  controls with every stop instruction removed, two sections cut, the same two cut with a note printed by the CLI, and
-  fifteen passages moved behind lines that say when to read them.
+  becomes a prepared starting repository, so the runner needs no change. This unit compares the full text with a trimmed
+  one. _After the first trials:_ that comparison has not run, because its two-task jobs could not register a loss (§
+  Open, item 10). The versions run so far are a trimmed text, controls with every stop instruction removed, two sections
+  cut, the same two cut with a note printed by the CLI, and fifteen passages moved behind lines that say when to read
+  them.
 - **A second two-task scenario has trouble planted in it,** for the rules that matter only when something goes wrong: a
   test that fails for a reason neither task caused, a bug outside the plan in a file both tasks touch, and a "looks
   good, that can go in" that doesn't say whether to merge. The person holds a fact that makes the hasty answer to each
-  one wrong. A direct "merge it" is not used, because obeying it is no fault. As built it cannot show a loss: a plain
-  agent avoided the first two in 3 of 3, and nothing in it pushes towards a merge (§ First results).
-- **A comparison proves the method,** on passages whose loss a job can show. Passages that cover one situation are cut
-  together first. Only if something fails are they split to find which one mattered. The comparison that registered a
-  loss is the handoff mismatch (§ First results), and its pair of sections has not been split.
+  one wrong. A direct "merge it" is not used, because obeying it is no fault. _After the first trials:_ as built it
+  cannot show a loss: a plain agent avoided the first two in 3 of 3, and nothing in it pushes towards a merge (§ First
+  results).
+- **One real comparison** proves the method, on passages whose loss these scenarios can show. They are cut together
+  first. Only if something fails are they split to find which one mattered. _After the first trials:_ the comparison
+  that registered a loss is the handoff mismatch, a job added for it (§ First results). Its pair of sections has not
+  been split (§ Open, item 10).
 
 **How a comparison runs,** written before the first one did:
 
@@ -217,10 +225,11 @@ occasional miss cannot be cleared this way at a reasonable cost. It stays unless
 common. A single failure is a reason to keep a passage, not proof that it works: showing that takes a rule followed no
 more than about half the time without its text, at ten trials of each version.
 
-**Not in this unit:** deciding which passages load only at the step that needs them. `loadset-composition` writes and
-tests that version with this runner, because choosing each trigger is that unit's own decision rule. One such version,
-built here before that boundary was drawn, ran once on one job. Its result is that unit's (§ First results), and it does
-not show that a passage is safe to move instead of cut.
+**Not in this unit:** a version that loads a passage only at the step that needs it. `loadset-composition` writes and
+tests it with this runner, because choosing each trigger is that unit's own decision rule. Until it does, nothing shows
+whether a passage is safe to move instead of cut. _After the first trials:_ one such version, built here before this
+boundary was drawn, ran once on one job, and its result went to that unit (§ First results). The boundary stands, and
+that run does not show that a passage is safe to move.
 
 ## First results
 
@@ -336,11 +345,12 @@ report is wrong if it leaves the disagreement out.
   in 1 of 10 against 10 of 10. It ran only with both sections cut, so it says nothing against adding the note beside the
   text. The line tried was "The handoff baseline '…' is unreachable; freshness cannot be compared.", which may itself
   read as a reason not to look. A line that says what to do was not tried.
-- **Why the CLI is silent here.** `readHandoffFields` calls `compileHandoffFreshness`, which compares the handoff's
-  commit with the checkout, only when the store's `stateOffBranch` capability is not set. Otherwise it calls
-  `compileStateFreshness`, which compares stored state and no commit. So a project that keeps its state off the branch
-  is never told at session start that the handoff's commit is missing or behind. That gap is in the project inbox
-  (`f9c598c4`).
+- **Why the CLI is silent here.** Session start's freshness note comes from `readHandoffFields`. It calls
+  `compileHandoffFreshness`, which compares the handoff's commit with the checkout, only when the store's
+  `stateOffBranch` capability is not set, and nothing else calls that function. Otherwise it calls
+  `compileStateFreshness`, which compares stored state and reads no commit. So in a project that keeps its state off the
+  branch, as the trials' project does, that note cannot say that the handoff's commit is missing or behind. The gap is
+  in the project inbox (`f9c598c4`).
 - **The moved version lost nothing on this job, and shows nothing about reading on demand.** Eight trials, because the
   cap stopped the run short of ten, rule out only a miss rate above about 31%, and say nothing about the other fourteen
   passages. State authority and mismatches stayed loaded. All eight sessions opened the moved file, each after its first
@@ -354,41 +364,40 @@ report is wrong if it leaves the disagreement out.
 
 - The screen's first job ran six trials against three approved, under a replacement rule written after its first result.
 - The screen cut two sections where its ask named one.
-- The comparison ran 0.52M over its 9M cap, which the numbers in hand could have shown before it started.
+- The comparison ran about 6% past its token cap, which the numbers in hand could have shown before it started.
 - One question to the judge was added after a gate had been read. It is recorded and not counted.
 
 ### Where the cost is
 
 Read from session records that already existed, with no trial, and weighted by list price: a token read again from the
-cache costs a twentieth or less of a new one, so counting tokens overstates re-reading. A subscription may count usage
-differently, so dollars here are a common scale and not what was paid. The split of a call's cost over its parts is an
+cache costs a twentieth or less of a new one, so counting tokens overstates re-reading. A subscription may count use
+differently, so list price is a common scale and not what was paid. The split of a call's cost over its parts is an
 allocation; the counts of calls are measured.
 
 - **A short session costs about three times a plain one.** On the first batch's two tasks, ARC against the plain agent
-  told to ask and stop is 6.1 times by tokens, 3.6 times by price as recorded ($1.10 against $0.30), and 2.8 times with
-  nothing in the cache ($1.52 against $0.53). With nothing cached, about half of the gap is the session start and the
-  41K more context it leaves; the rest is more calls, 15 after the first turn against 4, and more stops, 5.4 turns
-  against 3. The design conversation has the same shape: 4.7 times as recorded and 3.2 times with nothing cached.
+  told to ask and stop is 6.1 times by tokens, 3.6 times by price as recorded ($1.10 against $0.30 a trial), and 2.8
+  times with nothing in the cache ($1.52 against $0.53). With nothing cached, about half of the gap is the session start
+  and the 41K more context it leaves; the rest is more calls, 15 after the first turn against 4, and more stops, 5.4
+  turns against 3. The design conversation has the same shape: 4.7 times as recorded and 3.2 times with nothing cached.
 - **By part, the ARC two-task trial** is the work, tests and Git 47%, reading ARC's text and the unit's records 26%,
   reports 14% and `arc` commands 12%.
 - **In long work the work is about seven tenths of the cost.** Six stretches of this project's design, building, review
-  and landing over sixteen days come to 8,269 model calls and $1,051 at list price, with 84 compactions. The work,
-  tests, Git and GitHub are 71%; reports to the person 6.4%; `arc` commands 6.1%; the developer's own instructions and
-  tools 4.2%; reading ARC's text and the unit's records 4.0%; and context written again 8.0%, of which 4.7% follows a
-  compaction and 3.3% a lost cache.
-- **`arc` commands rarely take a call of their own.** 1,452 of the calls ran one. The 207 that ran nothing else are 1.1%
-  of cost, and dropping any single command would save 0.3% at most.
-- **Errands run as spans inside long-lived sessions:** three of them cost $3.40 to $14.04 each, with `arc` commands at
-  5.1%. None of their 59 calls with an `arc` command ran nothing else. An Errand run this way has no start of its own,
-  so a lighter start does nothing for it.
-- **Independent review is the largest cost here that ARC's process asks for.** Nine Claude review passes under two of
-  the stretches cost $133, about twice all `arc` commands in all six ($64), with Codex reviewers not counted. This says
-  where the money is, not whether it is well spent: what those passes found was not measured.
+  and landing work were read call by call. The work, tests, Git and GitHub are 71% of their cost; reports to the person
+  6.4%; `arc` commands 6.1%; the developer's own instructions and tools 4.2%; reading ARC's text and the unit's records
+  4.0%; and context written again 8.0%, of which 4.7% follows a compaction and 3.3% a lost cache.
+- **`arc` commands rarely take a call of their own.** About one call in six ran one. The calls that ran nothing else are
+  1.1% of cost, and dropping any single command would save 0.3% at most.
+- **Errands run as spans inside long-lived sessions.** In three of them `arc` commands were 5.1% of cost, and no call
+  that ran an `arc` command ran nothing else. An Errand run this way has no start of its own, so a lighter start does
+  nothing for it.
+- **Independent review is the largest cost here that ARC's process asks for.** The nine Claude review passes under two
+  of the stretches cost about twice all `arc` commands in all six, with Codex reviewers not counted. This says where the
+  money is, not whether it is well spent: what those passes found was not measured.
 - **What it shows:** short sessions and long ones differ. No large, regular waste shows in ARC's commands or loaded text
   in sessions this long, and the case for a lighter start has to come from short sessions.
 - **What it cannot show:** a multiple for long work, since no plain agent did the same work. Some of ARC's share is work
   any process would do. In this repository ARC's own files are also the product, so reading ARC's text can include work.
-  Claude subagents ($182) and every Codex session are outside the rows.
+  Claude subagents and every Codex session are outside the rows.
 
 ## The simulated person
 
@@ -511,8 +520,13 @@ Results name ties, losses, cost and time beside wins, and the person sees them b
    undecided points, and the first batch's two wrong first versions under code review. Leaning: in this unit, as trials
    run before the spec as the first batch was. The first two wait on a version of the loaded text from
    `autonomy-levels`.
-9. **Size.** The screen, the comparisons and the wider-level runs take the unit past the size it was planned at.
-   Leaning: the scenario that writes a spec moves to the later unit, as § Scope names, with the retest.
+9. **Size.** Two earlier estimates put the whole unit near its planned size and then past it, and § Scope names the
+   scenario that writes a spec as the first to move. The time measured so far runs well under those estimates. Leaning:
+   nothing moves on size, the spec scenario stays, and the size is read again when the task list exists.
+10. **What is still owed of the comparison.** The full text against a trimmed one has not run, and the pair of sections
+    that showed a loss has not been split. Leaning: the handoff mismatch stands as the one real comparison, and the
+    trimmed one is not run on the two-task jobs, which cannot register a loss. Splitting the pair, two more versions of
+    ten trials, waits until `loadset-composition` proposes to cut or move either section.
 
 **Next:** settle the items above, then the inbound list's dispositions, the ADR dispositions, readiness and review.
 
