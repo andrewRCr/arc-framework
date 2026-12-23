@@ -3726,3 +3726,18 @@
   or removed: a prune or a guard that nothing calls may be a lost behavior. Live files import types from three of the
   eight. Split it if it outgrows one Errand. While there, test `fromFlip`, the form of an edge the store path runs.
 - _Captured during:_ a read-through of the codebase's structure.
+
+### `[ ]` **Warn when an interlock setting holds a value ARC doesn't know**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `525a6960`
+
+- _Kind:_ Fix
+- _Area:_ Setup and config
+- _Observation:_ an unknown `arc.syncInterlock` value falls back to `on-handoff`, which lets a handoff sync, while a
+  person who mistypes `manual` meant to stop it. Unknown commit and push values fall back to `manual`, the stricter way.
+  `resolveSettings` (`lib/config/resolved-settings.ts`) collects a warning for each, but no command was found that shows
+  it. Read in the code, not reproduced.
+- _Approach:_ set a misspelled value and see what `arc status --session-init`, `arc sync` and `arc config validate` say.
+  Where nothing does, show the collected warning, naming the value in force.
+- _Captured during:_ a read-through of the checks and interlocks.
