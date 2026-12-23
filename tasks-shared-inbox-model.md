@@ -143,7 +143,7 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
   later command shares. `prepareEntryMove` no longer guards the primary records, so a write that carries no observations
   has to call `guardPrimaries` itself.
 
-### `[ ]` **2.2 An added entry gets a new ID, and old receipts go — D1.10, D3.5**
+### `[x]` **2.2 An added entry gets a new ID, and old receipts go — D1.10, D3.5**
 
 - _Goal:_ An added entry can never pass for a copy of another, and the receipts a list keeps are bounded by recent moves
   and open entries.
@@ -154,7 +154,7 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
         - An added entry reads and writes no receipt, so adding one works while the receipts cannot be read.
         - Adding the text of an entry in conflict is no longer refused, since the new entry is another one.
 
-    - `[ ]` **2.2.b Each move deletes the receipts nothing needs**
+    - `[x]` **2.2.b Each move deletes the receipts nothing needs**
         - `prepareReceiptRemovals` in `old-receipts.ts` is called once for a whole request, with all its writes. An inbox
           that cannot be read whole counts as unread open work does: nothing is deleted.
         - The deletions are not observed, because observing 500 took 16 s. The store always compares a deletion's
