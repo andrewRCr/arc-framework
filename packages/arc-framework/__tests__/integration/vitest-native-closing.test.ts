@@ -1,10 +1,11 @@
 /** Real native teardown and worker cleanup failures are visible after passing cases. */
-import { access, readFile, rm, writeFile } from "node:fs/promises";
+import { access, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeVitestRuntimeFixture } from "../helpers/vitest-runtime-fixture.js";
 import { runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
 import { NESTED_CALL_LIMIT } from "../helpers/call-limit.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 it.each(["teardown", "worker"])("retains native %s failure through closing", async (fault) => {
   const fixture = await makeVitestRuntimeFixture();
@@ -38,5 +39,5 @@ it.each(["teardown", "worker"])("retains native %s failure through closing", asy
     expect(events).toContain('"stage":"integration:teardown"');
     expect(events).toContain('"owned":true');
     await expect(access(join(fixture.packageRoot, ".arc-build.lock"))).rejects.toMatchObject({ code: "ENOENT" });
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, 2 * NESTED_CALL_LIMIT);

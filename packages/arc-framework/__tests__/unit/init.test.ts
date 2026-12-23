@@ -9,7 +9,7 @@ import { virtualIgnoreSetup } from "../helpers/ignore-setup.js";
 
 import { scriptGitExec } from "../helpers/git-exec-fake.js";
 import { readFile } from "node:fs/promises";
-import { join, sep } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { createTestPackage, literalClaims, makeClaimsTable, skillSourceFixtures } from "../helpers/claims-table.js";
 import { resolvePackagedInstall } from "../helpers/init-temp-repo.js";
 import { resolveInstallSet } from "../../src/lib/template/claims-resolution.js";
@@ -53,6 +53,9 @@ import type { InitPromptResult } from "../../src/prompts/init-prompts.js";
 import { DEFAULT_PROMPTS } from "../helpers/integration.js";
 import { ARC_IGNORE_BLOCK } from "../helpers/arc-ignore-block.js";
 
+const PROJECT_ROOT = resolve("/project");
+const INTERNAL_TEMPLATE_ROOT = resolve("/internal-templates");
+
 // --- Shared Fixtures ---
 
 /** Default InitResult — override only what matters per test. */
@@ -70,14 +73,14 @@ function makeInitResult(overrides: Partial<InitResult> = {}): InitResult {
 describe("isArcInstalled", () => {
   it("returns false when .arc/system/arc-config.yml does not exist", async () => {
     const access = vi.fn().mockRejectedValue(new Error("ENOENT"));
-    const result = await isArcInstalled("/project", access);
+    const result = await isArcInstalled(PROJECT_ROOT, access);
     expect(result).toBe(false);
-    expect(access).toHaveBeenCalledWith("/project/.arc/system/arc-config.yml");
+    expect(access).toHaveBeenCalledWith(join(PROJECT_ROOT, ".arc/system/arc-config.yml"));
   });
 
   it("returns true when .arc/system/arc-config.yml exists", async () => {
     const access = vi.fn().mockResolvedValue(undefined);
-    const result = await isArcInstalled("/project", access);
+    const result = await isArcInstalled(PROJECT_ROOT, access);
     expect(result).toBe(true);
   });
 });
@@ -323,9 +326,9 @@ describe("buildManifestFiles", () => {
 /** Stub user template files for the internal templates directory. */
 function userTemplateFiles(internalDir: string): Record<string, string> {
   return {
-    [`${internalDir}/user/SESSION-NOTES.md`]: "# Session Notes\n",
-    [`${internalDir}/user/WORKING-MEMORY.md`]: "# Working Memory\n",
-    [`${internalDir}/user/INBOX.USER.md`]: "# User Inbox\n",
+    [join(internalDir, "user", "SESSION-NOTES.md")]: "# Session Notes\n",
+    [join(internalDir, "user", "WORKING-MEMORY.md")]: "# Working Memory\n",
+    [join(internalDir, "user", "INBOX.USER.md")]: "# User Inbox\n",
   };
 }
 
@@ -336,7 +339,7 @@ async function mockIO(files: Record<string, string> = {}): Promise<IOContext & {
     .map(([path, content]) => [path.slice("/templates/".length), content]));
   const templateDir = await createTestPackage(packageFiles);
   const allFiles = {
-    ...userTemplateFiles("/internal-templates"),
+    ...userTemplateFiles(INTERNAL_TEMPLATE_ROOT),
     ...files,
   };
   const written: Record<string, string> = {};
@@ -394,13 +397,13 @@ describe("runInit", () => {
       [`/templates/${readme}`]: document,
     });
 
-    await runInit({ ...boundStore(), cwd: "/project", io, templateDir: io.templateDir, internalTemplateDir: "/internal-templates",
+    await runInit({ ...boundStore(), cwd: PROJECT_ROOT, io, templateDir: io.templateDir, internalTemplateDir: INTERNAL_TEMPLATE_ROOT,
       recipe, prompts: DEFAULT_PROMPTS, identityResult: "andrew" });
 
     for (const path of [hook, script]) {
-      expect(io.writeFile).toHaveBeenCalledWith(join("/project", ".arc", path), "#!/bin/sh\nexit 0\n");
+      expect(io.writeFile).toHaveBeenCalledWith(join(PROJECT_ROOT, ".arc", path), "#!/bin/sh\nexit 0\n");
     }
-    expect(io.writeFile).toHaveBeenCalledWith(join("/project", ".arc", readme), document);
+    expect(io.writeFile).toHaveBeenCalledWith(join(PROJECT_ROOT, ".arc", readme), document);
   });
 
   it("fresh mode: renders .template files with tokens, copies others as-is", async () => {
@@ -415,10 +418,10 @@ describe("runInit", () => {
     const io = await mockIO(templateFiles);
 
     await runInit({ ...boundStore(),
-      cwd: "/project",
+      cwd: PROJECT_ROOT,
       io,
       templateDir: io.templateDir,
-      internalTemplateDir: "/internal-templates",
+      internalTemplateDir: INTERNAL_TEMPLATE_ROOT,
       recipe,
       prompts: DEFAULT_PROMPTS,
       identityResult: "andrew",
@@ -428,14 +431,14 @@ describe("runInit", () => {
 
     // .template file rendered with token and suffix stripped
     const readmeWrite = writeCalls.find(
-      (c) => c[0] === "/project/.arc/README.md",
+      (c) => c[0] === join(PROJECT_ROOT, ".arc/README.md"),
     );
     expect(readmeWrite).toBeDefined();
     expect(readmeWrite![1]).toBe("# Test Project");
 
     // arc-config.yml written with programmatic overrides (not token rendering)
     const configWrite = writeCalls.find(
-      (c) => c[0] === "/project/.arc/system/arc-config.yml",
+      (c) => c[0] === join(PROJECT_ROOT, ".arc/system/arc-config.yml"),
     );
     expect(configWrite).toBeDefined();
     expect(configWrite![1]).toContain("pm.mode: none");
@@ -450,10 +453,10 @@ describe("runInit", () => {
     const noToolsPrompts = { ...DEFAULT_PROMPTS, tools: [] as string[] };
 
     await runInit({ ...boundStore(),
-      cwd: "/project",
+      cwd: PROJECT_ROOT,
       io,
       templateDir: io.templateDir,
-      internalTemplateDir: "/internal-templates",
+      internalTemplateDir: INTERNAL_TEMPLATE_ROOT,
       recipe: minimalRecipe,
       prompts: noToolsPrompts,
       identityResult: "andrew",
@@ -461,7 +464,7 @@ describe("runInit", () => {
 
     const writeCalls = (io.writeFile as ReturnType<typeof vi.fn>).mock.calls;
     const readmeWrite = writeCalls.find(
-      (c) => c[0] === "/project/.arc/README.md",
+      (c) => c[0] === join(PROJECT_ROOT, ".arc/README.md"),
     );
     expect(readmeWrite).toBeDefined();
     // Token left as-is — README.md has no .template suffix
@@ -475,10 +478,10 @@ describe("runInit", () => {
     });
 
     await runInit({ ...boundStore(),
-      cwd: "/project",
+      cwd: PROJECT_ROOT,
       io,
       templateDir: io.templateDir,
-      internalTemplateDir: "/internal-templates",
+      internalTemplateDir: INTERNAL_TEMPLATE_ROOT,
       recipe,
       prompts: DEFAULT_PROMPTS,
       identityResult: "andrew",
@@ -486,7 +489,7 @@ describe("runInit", () => {
 
     const writeCalls = (io.writeFile as ReturnType<typeof vi.fn>).mock.calls;
     const metaPrdWrite = writeCalls.find(
-      (c) => c[0] === "/project/.arc/reference/PROJECT-PRD.md",
+      (c) => c[0] === join(PROJECT_ROOT, ".arc/reference/PROJECT-PRD.md"),
     );
     expect(metaPrdWrite).toBeDefined();
   });
@@ -499,10 +502,10 @@ describe("runInit", () => {
     }));
 
     await expect(recipe.then((table) => runInit({ ...boundStore(),
-      cwd: "/project",
+      cwd: PROJECT_ROOT,
       io,
       templateDir: io.templateDir,
-      internalTemplateDir: "/internal-templates",
+      internalTemplateDir: INTERNAL_TEMPLATE_ROOT,
       recipe: table,
       prompts: DEFAULT_PROMPTS,
       identityResult: "andrew",
@@ -518,10 +521,10 @@ describe("runInit", () => {
     const io = await mockIO({ "/templates/reference/foo.md": "", "/templates/reference/foo.template.md": "" });
 
     await expect(runInit({ ...boundStore(),
-      cwd: "/project",
+      cwd: PROJECT_ROOT,
       io,
       templateDir: io.templateDir,
-      internalTemplateDir: "/internal-templates",
+      internalTemplateDir: INTERNAL_TEMPLATE_ROOT,
       recipe,
       prompts: DEFAULT_PROMPTS,
       identityResult: "andrew",
@@ -541,10 +544,10 @@ describe("runInit", () => {
     const recipe = minimalRecipe;
 
     await runInit({ ...boundStore(),
-      cwd: "/project",
+      cwd: PROJECT_ROOT,
       io,
       templateDir: io.templateDir,
-      internalTemplateDir: "/internal-templates",
+      internalTemplateDir: INTERNAL_TEMPLATE_ROOT,
       recipe,
       prompts: DEFAULT_PROMPTS,
       identityResult: "andrew",
@@ -567,10 +570,10 @@ describe("runInit", () => {
     const recipe = minimalRecipe;
 
     await runInit({ ...boundStore(),
-      cwd: "/project",
+      cwd: PROJECT_ROOT,
       io,
       templateDir: io.templateDir,
-      internalTemplateDir: "/internal-templates",
+      internalTemplateDir: INTERNAL_TEMPLATE_ROOT,
       recipe,
       prompts: DEFAULT_PROMPTS,
       identityResult: "andrew",
@@ -599,10 +602,10 @@ describe("runInit", () => {
     ]);
 
     const result = await runInit({ ...boundStore(),
-      cwd: "/project",
+      cwd: PROJECT_ROOT,
       io,
       templateDir: io.templateDir,
-      internalTemplateDir: "/internal-templates",
+      internalTemplateDir: INTERNAL_TEMPLATE_ROOT,
       recipe,
       prompts: { ...DEFAULT_PROMPTS, tools: ["claude", "cursor"] },
       identityResult: "andrew",
@@ -610,9 +613,9 @@ describe("runInit", () => {
 
     expect(result!.tools).toEqual(["claude", "cursor"]);
 
-    expect(await io.readFile(`/project/.claude/skills/${skillPath}`)).toBe(sources[sourcePath]);
-    expect(await io.readFile(`/project/.agents/skills/${skillPath}`)).toBe(sources[sourcePath]);
-    const gitignore = await io.readFile("/project/.gitignore");
+    expect(await io.readFile(join(PROJECT_ROOT, ".claude", "skills", skillPath))).toBe(sources[sourcePath]);
+    expect(await io.readFile(join(PROJECT_ROOT, ".agents", "skills", skillPath))).toBe(sources[sourcePath]);
+    const gitignore = await io.readFile(join(PROJECT_ROOT, ".gitignore"));
     expect(gitignore).toContain(".claude/skills/arc-*/");
     expect(gitignore).toContain(".agents/skills/arc-*/");
   });
@@ -621,10 +624,10 @@ describe("runInit", () => {
     const io = await mockIO({});
 
     const result = await runInit({ ...boundStore(),
-      cwd: "/project",
+      cwd: PROJECT_ROOT,
       io,
       templateDir: io.templateDir,
-      internalTemplateDir: "/internal-templates",
+      internalTemplateDir: INTERNAL_TEMPLATE_ROOT,
       recipe: minimalRecipe,
       prompts: null,
       identityResult: null,
@@ -642,10 +645,10 @@ describe("runInit", () => {
 
     atomicWriteJson.mockClear();
     await runInit({ ...boundStore(),
-      cwd: "/project",
+      cwd: PROJECT_ROOT,
       io,
       templateDir: io.templateDir,
-      internalTemplateDir: "/internal-templates",
+      internalTemplateDir: INTERNAL_TEMPLATE_ROOT,
       recipe,
       prompts: DEFAULT_PROMPTS,
       identityResult: "andrew",
@@ -688,10 +691,10 @@ describe("runInit", () => {
 
     atomicWriteJson.mockClear();
     await runInit({ ...boundStore(),
-      cwd: "/project",
+      cwd: PROJECT_ROOT,
       io,
       templateDir: io.templateDir,
-      internalTemplateDir: "/internal-templates",
+      internalTemplateDir: INTERNAL_TEMPLATE_ROOT,
       recipe,
       prompts: DEFAULT_PROMPTS,
       identityResult: "andrew",
@@ -724,10 +727,10 @@ describe("runInit", () => {
     const recipe = minimalRecipe;
 
     const result = await runInit({ ...boundStore(),
-      cwd: "/project",
+      cwd: PROJECT_ROOT,
       io,
       templateDir: io.templateDir,
-      internalTemplateDir: "/internal-templates",
+      internalTemplateDir: INTERNAL_TEMPLATE_ROOT,
       recipe,
       prompts: { ...DEFAULT_PROMPTS, tools: ["claude", "cursor"] },
       identityResult: "andrew",
@@ -748,12 +751,12 @@ describe("runInit", () => {
     };
 
     await runInit({ ...boundStore(),
-      cwd: "/project", io, templateDir: io.templateDir, internalTemplateDir: "/internal-templates",
+      cwd: PROJECT_ROOT, io, templateDir: io.templateDir, internalTemplateDir: INTERNAL_TEMPLATE_ROOT,
       recipe: minimalRecipe,
       prompts: DEFAULT_PROMPTS, identityResult: "andrew",
     });
 
-    expect(files.get("/project/.ignore")).toBe(`${ARC_IGNORE_BLOCK}\n`);
+    expect(files.get(join(PROJECT_ROOT, ".ignore"))).toBe(`${ARC_IGNORE_BLOCK}\n`);
   });
 
   it("fresh mode: sets up git integration (gitignore, hooks)", async () => {
@@ -762,23 +765,23 @@ describe("runInit", () => {
       "/templates/README.md": "# hi",
       "/templates/system/arc-config.yml": "pm.mode: none",
       // Provide existing gitignore for append operations
-      "/project/.gitignore": existingGitignore,
+      [join(PROJECT_ROOT, ".gitignore")]: existingGitignore,
     });
 
     // Override readFile to return existing file for gitignore
     const origReadFile = io.readFile;
     (io as { readFile: typeof origReadFile }).readFile = vi.fn(async (path: string) => {
-      if (path === "/project/.gitignore") return existingGitignore;
+      if (path === join(PROJECT_ROOT, ".gitignore")) return existingGitignore;
       return origReadFile(path);
     });
 
     const recipe = minimalRecipe;
 
     await runInit({ ...boundStore(),
-      cwd: "/project",
+      cwd: PROJECT_ROOT,
       io,
       templateDir: io.templateDir,
-      internalTemplateDir: "/internal-templates",
+      internalTemplateDir: INTERNAL_TEMPLATE_ROOT,
       recipe,
       prompts: { ...DEFAULT_PROMPTS, pm_mode: "arc-in-git" },
       identityResult: "andrew",
@@ -789,7 +792,7 @@ describe("runInit", () => {
 
     // .gitignore updated with pristine.json and user/*/ entries
     const gitignoreWrite = writeCalls.find(
-      (c) => c[0] === "/project/.gitignore",
+      (c) => c[0] === join(PROJECT_ROOT, ".gitignore"),
     );
     expect(gitignoreWrite).toBeDefined();
     expect(gitignoreWrite![1]).toContain(".arc/system/.internal/pristine.json");
@@ -820,10 +823,10 @@ describe("runInit", () => {
 
     await expect(
       runInit({ ...boundStore(),
-        cwd: "/project",
+        cwd: PROJECT_ROOT,
         io,
         templateDir: io.templateDir,
-        internalTemplateDir: "/internal-templates",
+        internalTemplateDir: INTERNAL_TEMPLATE_ROOT,
         recipe,
         prompts: DEFAULT_PROMPTS,
         identityResult: "andrew",
@@ -841,7 +844,7 @@ describe("runInit", () => {
       "/templates/README.md": "# hi",
       "/templates/system/arc-config.yml": "pm.mode: none",
       // Present at the arc-config path so isArcInstalled's access check resolves.
-      "/project/.arc/system/arc-config.yml": "pm.mode: none",
+      [join(PROJECT_ROOT, ".arc/system/arc-config.yml")]: "pm.mode: none",
     });
     (io.exclusiveCreate as ReturnType<typeof vi.fn>).mockRejectedValueOnce(lockHeldError());
 
@@ -849,10 +852,10 @@ describe("runInit", () => {
 
     await expect(
       runInit({ ...boundStore(),
-        cwd: "/project",
+        cwd: PROJECT_ROOT,
         io,
         templateDir: io.templateDir,
-        internalTemplateDir: "/internal-templates",
+        internalTemplateDir: INTERNAL_TEMPLATE_ROOT,
         recipe,
         prompts: DEFAULT_PROMPTS,
         identityResult: "andrew",
@@ -869,20 +872,20 @@ describe("runInit", () => {
     const recipe = minimalRecipe;
 
     await runInit({ ...boundStore(),
-      cwd: "/project",
+      cwd: PROJECT_ROOT,
       io,
       templateDir: io.templateDir,
-      internalTemplateDir: "/internal-templates",
+      internalTemplateDir: INTERNAL_TEMPLATE_ROOT,
       recipe,
       prompts: DEFAULT_PROMPTS,
       identityResult: "andrew",
     });
 
     expect(io.exclusiveCreate).toHaveBeenCalledWith(
-      "/project/.arc-init.lock",
+      join(PROJECT_ROOT, ".arc-init.lock"),
       expect.any(String),
     );
-    expect(io.removeFile).toHaveBeenCalledWith("/project/.arc-init.lock");
+    expect(io.removeFile).toHaveBeenCalledWith(join(PROJECT_ROOT, ".arc-init.lock"));
   });
 
   it("failed init still removes the lock file", async () => {
@@ -896,17 +899,17 @@ describe("runInit", () => {
 
     await expect(
       runInit({ ...boundStore(),
-        cwd: "/project",
+        cwd: PROJECT_ROOT,
         io,
         templateDir: io.templateDir,
-        internalTemplateDir: "/internal-templates",
+        internalTemplateDir: INTERNAL_TEMPLATE_ROOT,
         recipe,
         prompts: DEFAULT_PROMPTS,
         identityResult: "andrew",
       }),
     ).rejects.toThrow("disk full");
 
-    expect(io.removeFile).toHaveBeenCalledWith("/project/.arc-init.lock");
+    expect(io.removeFile).toHaveBeenCalledWith(join(PROJECT_ROOT, ".arc-init.lock"));
   });
 });
 

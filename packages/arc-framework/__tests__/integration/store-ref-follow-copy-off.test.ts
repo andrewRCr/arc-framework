@@ -1,5 +1,5 @@
 /** Source-off escapes retire their matching follow account and retain its actual or uncertain report. */
-import { expect, it } from "vitest";
+import { it } from "vitest";
 import { join } from "node:path";
 import { followAccountFixture, interruptFollowAccount, followAccountRemoteRefs, followAccountAdvisory } from "../helpers/store/follow-account.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
@@ -7,9 +7,9 @@ import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { makeGitProcessError } from "../helpers/git-exec-fake.js";
 import { MigrateReportSchema, type RefStorePorts } from "../../src/lib/store/index.js";
 
-it.each((["code", "backing"] as const).flatMap(source => (["forwarded", "withdrawn", "unreadable"] as const)
+it.for((["code", "backing"] as const).flatMap(source => (["forwarded", "withdrawn", "unreadable"] as const)
   .flatMap(state => (["confirmed", "unknown"] as const).map(outcome => ({ source, state, outcome })))))(
-  "ends a $source follow with $outcome history when turning its $state old source off", async ({ source, state, outcome }) => {
+  "ends a $source follow with $outcome history when turning its $state old source off", { timeout: 30_000 }, async ({ source, state, outcome }, { expect }) => {
   const f = await followAccountFixture(source); await interruptFollowAccount(f, outcome);
   if (state === "withdrawn") await f.h.remote("git", ["update-ref", "-d", "refs/arc/project/moved"]);
   const before = await followAccountRemoteRefs(f, f.h.destinationDirectory), old = await followAccountRemoteRefs(f, f.h.origin);
@@ -46,4 +46,4 @@ it.each((["code", "backing"] as const).flatMap(source => (["forwarded", "withdra
   const next = join(f.root, "after-source-off.git"); await f.original.exec("git", ["init", "--bare", next], { cwd: f.root });
   expect.soft(await invokeStoreMigrate(["--to", next], ports)).toMatchObject({ status: "ok" });
   expect.soft(await followAccountRemoteRefs(f, next)).toContain("refs/arc/project/registry");
-}, 30_000);
+});

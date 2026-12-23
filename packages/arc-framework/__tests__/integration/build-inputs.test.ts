@@ -1,4 +1,5 @@
 /** Native compiler fixtures for first-party input capture. */
+import { toForwardSlash } from "../../src/lib/fs.js";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -25,7 +26,7 @@ describe("native compiler input capture", () => {
     await writeFile(join(packageRoot, "control.json"), '{"minify":false}');
     const config = join(packageRoot, "tsup.config.ts");
     await writeFile(config, `import controls from "./control.json";\nexport default {
-      entry: [${JSON.stringify(entry)}], outDir: ${JSON.stringify(output)},
+      entry: [${JSON.stringify(toForwardSlash(entry))}], outDir: ${JSON.stringify(output)},
       format: ["esm"], dts: false, silent: true, ...controls,
     };`);
     const captured = await loadBuildConfiguration(config, packageRoot);

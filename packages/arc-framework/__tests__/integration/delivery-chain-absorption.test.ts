@@ -10,13 +10,13 @@ import {
   absorbGitDeliveryChain,
   preflightGitDeliveryChainAbsorption,
 } from "../../src/lib/delivery/chain-absorption.js";
-import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 const execFileAsync = promisify(execFile);
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map(async (root) => removeGitBackedDir(root)));
+  await removeGitBackedDirs(roots.splice(0));
 });
 
 async function createAbsorptionFixture(input: { conflict?: boolean; contained?: boolean } = {}): Promise<{

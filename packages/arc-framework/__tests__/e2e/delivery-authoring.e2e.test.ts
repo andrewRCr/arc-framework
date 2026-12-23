@@ -1,16 +1,18 @@
 /** Built-CLI coverage for the typed delivery authoring write verbs. */
 
-import { chmod, mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { renderDeliveryPlanSection } from "../../src/lib/delivery/task-list-render.js";
 import { DeliveryStateV1Schema } from "../../src/lib/delivery/schema.js";
 import { deliveryStackPlanFixture } from "../fixtures/delivery-plan.js";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
-import { cleanupTempDir, createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
 
 interface AuthoringFixture {
   readonly planId: string;
@@ -34,11 +36,11 @@ interface AuthoringFixture {
 
 describe("delivery authoring write verbs", () => {
   let repository: string;
-  let auxiliaryRoots: string[];
+  const roots: string[] = [];
 
   beforeEach(async () => {
-    auxiliaryRoots = [];
     repository = await createTempRepo("arc-delivery-authoring-");
+    roots.push(repository);
     const init = await runArc(["init", "--yes", "--name", "delivery-authoring"], repository);
     expect(init.exitCode, init.stderr).toBe(0);
     await git(repository, ["add", "-A"]);
@@ -46,7 +48,7 @@ describe("delivery authoring write verbs", () => {
   });
 
   afterEach(async () => {
-    await Promise.all([repository, ...auxiliaryRoots].map((root) => cleanupTempDir(root)));
+    await removeGitBackedDirs(roots.splice(0));
   });
 
   async function installFixture(authorized = true): Promise<AuthoringFixture> {
@@ -126,15 +128,14 @@ describe("delivery authoring write verbs", () => {
     })}\n`);
 
     const remoteRoot = await mkdtemp(join(tmpdir(), "arc-delivery-authoring-origin-"));
-    auxiliaryRoots.push(remoteRoot);
+    roots.push(remoteRoot);
     await git(remoteRoot, ["init", "--bare"]);
     await git(repository, ["remote", "add", "origin", remoteRoot]);
     await git(repository, ["push", "origin", `HEAD:refs/heads/main`]);
     await git(repository, ["push", "origin", "refs/heads/delivery/first", "refs/heads/delivery/second"]);
 
     const fakeBin = await mkdtemp(join(tmpdir(), "arc-delivery-authoring-fake-bin-"));
-    auxiliaryRoots.push(fakeBin);
-    const fakeGh = join(fakeBin, "gh");
+    roots.push(fakeBin);
     const request = (number: number, headRef: string, headSha: string, baseRef: string) => JSON.stringify({
       number,
       state: "open",
@@ -152,8 +153,7 @@ describe("delivery authoring write verbs", () => {
         JSON.parse(request(402, "delivery/second", secondHead, "delivery/first")) as unknown,
       ],
     }]);
-    await writeFile(fakeGh, [
-      "#!/bin/sh",
+    const body = [
       "case \"$2\" in",
       "  repos/owner/repo/git/ref/heads/main)",
       `    printf '%s\\n' '${JSON.stringify({ object: { sha: targetHead } })}' ;;`,
@@ -168,8 +168,8 @@ describe("delivery authoring write verbs", () => {
       "  *) echo \"unexpected gh invocation: $*\" >&2; exit 1 ;;",
       "esac",
       "",
-    ].join("\n"));
-    await chmod(fakeGh, 0o755);
+    ].join("\n");
+    const PATH = await writeFakeProgram(fakeBin, "gh", { runtime: "shell", body, basePath: process.env.PATH ?? "" });
 
     const located = await runArcWithStdin(
       ["delivery", "authoring", "locate", "-"],
@@ -195,7 +195,7 @@ describe("delivery authoring write verbs", () => {
       derivedFrom: { kind: "open-task", taskId: "1.1", leafTaskId: "1.1.R.a" },
       requiredAncestorHeads: [firstHead],
       requiredFindingPaths: [],
-      env: { PATH: `${fakeBin}${delimiter}${process.env.PATH ?? ""}` },
+      env: { PATH },
     };
   }
 

@@ -2,7 +2,7 @@
 
 import { execFile } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -11,7 +11,9 @@ import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
-import { cleanupTempDir, createTempRepo, git, runArc, runArcAnchoredSequence } from "./helpers.js";
+import { resolvedWorktreePaths } from "../helpers/resolved-worktree-paths.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { createTempRepo, git, runArc, runArcAnchoredSequence } from "./helpers.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -63,58 +65,69 @@ async function setPolicy(cwd: string, policy: "always" | "prompt" | "disabled"):
 }
 
 describe("warm Errand base freshness", () => {
-  let repository: string;
-  let parent: string;
-  let remote: string;
-  let base: string;
-  let parentHead: string;
-  let foreignHead: string;
-  let parentMeta: string;
-  let foreignMeta: string;
+  interface Freshness {
+    repository: string; parent: string; remote: string; base: string;
+    parentHead: string; foreignHead: string; parentMeta: string; foreignMeta: string;
+  }
+  // each test takes the fixture its hook made as a variable of its own: a test cut at its time limit runs on beside the
+  // next one, and the block's variable would by then name the next test's repositories
+  let created: Freshness;
+  const roots: string[] = [];
 
   beforeEach(async () => {
-    repository = await createTempRepo();
-    parent = `${repository}-parent`;
-    remote = `${repository}-remote.git`;
+    const repository = await createTempRepo();
+    roots.push(resolve(repository));
+    const parent = `${repository}-parent`;
+    const remote = `${repository}-remote.git`;
     const initialized = await runArc(["init", "--yes", "--name", "warm-freshness"], repository);
     expect(initialized.exitCode, initialized.stdout + initialized.stderr).toBe(0);
     await setPolicy(repository, "always");
-    base = await commitFixture(repository, "initialize fixture");
+    const base = await commitFixture(repository, "initialize fixture");
+    // Git can leave a partial directory even when creation fails
+    roots.push(resolve(remote));
     await execFileAsync("git", ["init", "--bare", "--initial-branch=main", remote]);
     await git(repository, ["remote", "add", "origin", remote]);
     await git(repository, ["push", "-u", "origin", "main"]);
     const designated = await runArc(["store", "remote", "origin", "push"], repository);
     expect(designated.exitCode, designated.stderr).toBe(0);
+    roots.push(resolve(parent));
     await git(repository, ["worktree", "add", parent, "-b", "feat/parent", "main"]);
     await writeFile(join(parent, "parent.ts"), "export const parent = true;\n");
-    parentHead = await commitFixture(parent, "add parent work");
+    const parentHead = await commitFixture(parent, "add parent work");
     await establishWorkUnit(parent, "parent", "test-user");
     await git(repository, ["switch", "-c", "feat/foreign"]);
     await writeFile(join(repository, "foreign.ts"), "export const foreign = true;\n");
-    foreignHead = await commitFixture(repository, "add foreign work");
+    const foreignHead = await commitFixture(repository, "add foreign work");
     await establishWorkUnit(repository, "foreign", "test-user");
-    parentMeta = await readMeta(repository, "parent");
-    foreignMeta = await readMeta(repository, "foreign");
+    const parentMeta = await readMeta(repository, "parent");
+    const foreignMeta = await readMeta(repository, "foreign");
     await writeFile(join(parent, "unfinished.txt"), "parent work in progress\n");
+    created = { repository, parent, remote, base, parentHead, foreignHead, parentMeta, foreignMeta };
   });
 
   afterEach(async () => {
-    const roster = await git(repository, ["worktree", "list", "--porcelain"]);
-    const paths = roster.split("\n").filter((line) => line.startsWith("worktree "))
-      .map((line) => line.slice("worktree ".length));
-    for (const path of paths.filter((path) => path !== repository)) await cleanupTempDir(path);
-    await cleanupTempDir(repository);
-    await cleanupTempDir(remote);
+    const paths = roots.splice(0);
+    const [repository] = paths;
+    try {
+      if (repository !== undefined) {
+        const roster = await git(repository, ["worktree", "list", "--porcelain", "-z"]);
+        paths.push(...resolvedWorktreePaths(roster));
+      }
+    } finally {
+      await removeGitBackedDirs([...new Set(paths)]);
+    }
   });
 
-  async function advanceRemote(): Promise<string> {
+  async function advanceRemote({ repository, base }: Freshness): Promise<string> {
     const head = await git(repository, ["commit-tree", "main^{tree}", "-p", base, "-m", "landed base change"]);
     await git(repository, ["push", "origin", `${head}:refs/heads/main`]);
     expect(await git(repository, ["rev-parse", "main"])).toBe(base);
     return head;
   }
 
-  async function assertParentsPreserved(): Promise<void> {
+  async function assertParentsPreserved(
+    { parent, parentHead, repository, parentMeta, foreignHead, foreignMeta }: Freshness,
+  ): Promise<void> {
     expect(await git(parent, ["rev-parse", "HEAD"])).toBe(parentHead);
     expect(await git(parent, ["branch", "--show-current"])).toBe("feat/parent");
     expect(await readMeta(repository, "parent")).toBe(parentMeta);
@@ -124,7 +137,7 @@ describe("warm Errand base freshness", () => {
     expect(await readMeta(repository, "foreign")).toBe(foreignMeta);
   }
 
-  async function open(slug: string): Promise<OpenResult> {
+  async function open({ parent }: Freshness, slug: string): Promise<OpenResult> {
     const result = await runArcAnchoredSequence([["errand", "open", slug, "--json"]], parent);
     expect(result.results).toHaveLength(1);
     const opened = result.results[0] as OpenResult;
@@ -132,83 +145,97 @@ describe("warm Errand base freshness", () => {
   }
 
   it("starts with distinct tips for the base and both work units", () => {
+    const fixture = created;
+    const { base, parentHead, foreignHead } = fixture;
     expect(new Set([base, parentHead, foreignHead]).size).toBe(3);
   });
 
   it.each(["stale", "current"] as const)("starts at the resolved %s base without changing other work units", async (state) => {
-    const expected = state === "stale" ? await advanceRemote() : base;
-    const opened = await open("fresh-start");
+    const fixture = created;
+    const { repository, parent, base } = fixture;
+    const expected = state === "stale" ? await advanceRemote(fixture) : base;
+    const opened = await open(fixture, "fresh-start");
     expect(opened).toMatchObject({ outcome: "applied", allocation: { kind: "spawned" }, parentCheckoutPath: parent });
     if (opened.allocation === undefined) throw new Error("No allocated checkout");
     expect(await git(opened.allocation.checkoutPath, ["rev-parse", "HEAD"])).toBe(expected);
     expect(await git(repository, ["rev-parse", "main"])).toBe(expected);
-    await assertParentsPreserved();
+    await assertParentsPreserved(fixture);
   });
 
   it("refuses unavailable base evidence, rolls back its claim, and succeeds after repair", async () => {
-    const expected = await advanceRemote();
+    const fixture = created;
+    const { repository, remote, base } = fixture;
+    const expected = await advanceRemote(fixture);
     await git(remote, ["config", "uploadpack.hideRefs", "refs/heads/main"]);
-    const refused = await open("refresh-retry");
+    const refused = await open(fixture, "refresh-retry");
     expect(refused).toMatchObject({ outcome: "error", error: { message: expect.stringContaining("fetch-failed") } });
     expect(refused.allocation).toBeUndefined();
     expect(await git(repository, ["branch", "--list", "chore/refresh-retry-*"])).toBe("");
     // The store rolls back a fresh claim by retiring its generation, which it keeps at completed.
     expect(await errandPlacement(repository, "refresh-retry")).toBe("completed");
     expect(await git(repository, ["rev-parse", "main"])).toBe(base);
-    await assertParentsPreserved();
+    await assertParentsPreserved(fixture);
     await git(remote, ["config", "--unset", "uploadpack.hideRefs"]);
-    const retried = await open("refresh-retry");
+    const retried = await open(fixture, "refresh-retry");
     expect(retried).toMatchObject({ outcome: "applied", allocation: { kind: "spawned" } });
     if (retried.allocation === undefined) throw new Error("No allocated checkout");
     expect(await git(retried.allocation.checkoutPath, ["rev-parse", "HEAD"])).toBe(expected);
-    await assertParentsPreserved();
+    await assertParentsPreserved(fixture);
   });
 
   it("refuses a dirty checked-out base and retries without touching either work unit", async () => {
-    const expected = await advanceRemote();
+    const fixture = created;
+    const { repository } = fixture;
+    const expected = await advanceRemote(fixture);
     const baseCheckout = `${repository}-base`;
     await git(repository, ["worktree", "add", baseCheckout, "main"]);
     const path = join(baseCheckout, ".gitignore");
     const original = await readFile(path, "utf8");
     await writeFile(path, original + "\nunfinished-base-edit\n");
-    const refused = await open("dirty-base-retry");
+    const refused = await open(fixture, "dirty-base-retry");
     expect(refused).toMatchObject({ outcome: "error", error: { message: expect.stringContaining("dirty-base-worktree") } });
     expect(refused.error?.message).toContain("retry Errand open");
     expect(await readFile(path, "utf8")).toBe(original + "\nunfinished-base-edit\n");
     expect(await git(repository, ["branch", "--list", "chore/dirty-base-retry-*"])).toBe("");
-    await assertParentsPreserved();
+    await assertParentsPreserved(fixture);
     await writeFile(path, original);
-    const retried = await open("dirty-base-retry");
+    const retried = await open(fixture, "dirty-base-retry");
     expect(retried).toMatchObject({ outcome: "applied", allocation: { kind: "spawned" } });
     if (retried.allocation === undefined) throw new Error("No allocated checkout");
     expect(await git(retried.allocation.checkoutPath, ["rev-parse", "HEAD"])).toBe(expected);
-    await assertParentsPreserved();
+    await assertParentsPreserved(fixture);
   });
 
   it("keeps the existing local-ahead policy when there is nothing to pull", async () => {
+    const fixture = created;
+    const { repository, remote, base } = fixture;
     const local = await git(repository, ["commit-tree", "main^{tree}", "-p", base, "-m", "local base work"]);
     await git(repository, ["update-ref", "refs/heads/main", local, base]);
-    const opened = await open("local-ahead-start");
+    const opened = await open(fixture, "local-ahead-start");
     expect(opened).toMatchObject({ outcome: "applied", allocation: { kind: "spawned" } });
     if (opened.allocation === undefined) throw new Error("No allocated checkout");
     expect(await git(opened.allocation.checkoutPath, ["rev-parse", "HEAD"])).toBe(local);
     expect(await git(remote, ["rev-parse", "main"])).toBe(base);
-    await assertParentsPreserved();
+    await assertParentsPreserved(fixture);
   });
 
   it.each(["prompt", "disabled"] as const)("honors %s base-refresh policy", async (policy) => {
-    await advanceRemote();
+    const fixture = created;
+    const { repository, parent, base } = fixture;
+    await advanceRemote(fixture);
     await setPolicy(parent, policy);
-    const opened = await open("policy-start");
+    const opened = await open(fixture, "policy-start");
     expect(opened).toMatchObject({ outcome: "applied", allocation: { kind: "spawned" } });
     if (opened.allocation === undefined) throw new Error("No allocated checkout");
     expect(await git(opened.allocation.checkoutPath, ["rev-parse", "HEAD"])).toBe(base);
     expect(await git(repository, ["rev-parse", "main"])).toBe(base);
-    await assertParentsPreserved();
+    await assertParentsPreserved(fixture);
   });
 
   it("resumes the preserved head without refreshing a newer unavailable base", async () => {
-    const nextBase = await advanceRemote();
+    const fixture = created;
+    const { parent, remote, base } = fixture;
+    const nextBase = await advanceRemote(fixture);
     await git(remote, ["config", "uploadpack.hideRefs", "refs/heads/main"]);
     // Refresh is disabled only for the first creation; re-entry uses the parent's always policy.
     await setPolicy(parent, "prompt");
@@ -225,6 +252,6 @@ describe("warm Errand base freshness", () => {
     if (resumed.allocation === undefined) throw new Error("No allocated checkout");
     expect(await git(resumed.allocation.checkoutPath, ["rev-parse", "HEAD"])).toBe(base);
     expect(await git(remote, ["rev-parse", "main"])).toBe(nextBase);
-    await assertParentsPreserved();
+    await assertParentsPreserved(fixture);
   });
 });

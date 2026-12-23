@@ -1,7 +1,7 @@
 /** Fixed source plans select the intended files through real process cwd semantics. */
 import { afterEach, expect, it } from "vitest";
 import { dirname, join, resolve } from "node:path";
-import { mkdir, writeFile, symlink } from "node:fs/promises";
+import { mkdir, writeFile, symlink, unlink } from "node:fs/promises";
 import { createTempRepoCore, removeGitBackedDir, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { createExecaGitExec, createExecaRawGitExec } from "../../src/lib/git/process-executor.js";
 import { resolveCheckRequest } from "../../src/lib/checks/resolve-request.js";
@@ -43,6 +43,9 @@ it("plans a linked cwd against captured physical paths and reads the intended fi
       await addSourceGitMetadata(io, root, source);
       await boundary.recheck();
       await boundary.remove();
+      // a removal the file's sweep defers leaves the original in place, so its link now leads a plan resolved there to the decoy
+      await unlink(join(root, "alias"));
+      await symlink("packages/packages/check", join(root, "alias"), "dir");
       await removeGitBackedDir(root);
       const check = CheckDeclarationSchema.parse({ checks: { example: { command: [process.execPath, "check.cjs"],
         mode: "files", root: join(root, "alias"), runner: true } } }).checks.example!;

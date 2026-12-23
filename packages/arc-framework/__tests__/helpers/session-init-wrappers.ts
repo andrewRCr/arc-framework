@@ -1,7 +1,9 @@
 /** Native command wrappers for session-init's process-boundary fixtures. */
-import { chmod, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
+
+import { resolveRealProgram, writeFakeProgram } from "./fake-program.js";
 
 interface GitTraceHarness {
   binDir: string;
@@ -9,11 +11,6 @@ interface GitTraceHarness {
   batchInputPath: string;
   env: Record<string, string>;
   nativeTrace?: true;
-}
-
-async function writeWindowsWrapper(dir: string, name: string, body: string): Promise<void> {
-  await writeFile(join(dir, `${name}.cjs`), body);
-  await writeFile(join(dir, `${name}.cmd`), `@"${process.execPath}" "%~dp0${name}.cjs" %*\r\n`);
 }
 
 /** Trace Git reads and inject the requested refusal without changing the real Git repository. */
@@ -24,8 +21,11 @@ export async function createGitTraceHarness(options: { nativeTrace?: boolean } =
   if (options.nativeTrace) {
     return { binDir, logPath, batchInputPath, nativeTrace: true, env: { GIT_TRACE2_EVENT: logPath } };
   }
+  const basePath = process.env.PATH ?? "";
+  const realGit = resolveRealProgram("git", basePath);
+  let PATH: string;
   if (process.platform === "win32") {
-    await writeWindowsWrapper(binDir, "git", String.raw`
+    PATH = await writeFakeProgram(binDir, "git", { runtime: "node", basePath, body: String.raw`
 const { appendFileSync, readFileSync, writeFileSync } = require("node:fs");
 const { spawnSync } = require("node:child_process");
 const args = process.argv.slice(2);
@@ -55,19 +55,18 @@ if (process.env.ARC_GIT_TRACE_REJECT_CODE_WRITES === "1"
 }
 const input = batch ? readFileSync(0) : undefined;
 if (batch) writeFileSync(process.env.ARC_GIT_TRACE_BATCH_INPUT, input);
-const result = spawnSync("git", args, {
+const result = spawnSync(${JSON.stringify(realGit)}, args, {
   env: { ...process.env, PATH: process.env.ARC_GIT_REAL_PATH },
   stdio: [batch ? "pipe" : "inherit", "inherit", "inherit"],
   input,
 });
 if (result.error) throw result.error;
 process.exit(result.status ?? 1);
-`);
+` });
   } else {
-    const wrapperPath = join(binDir, "git");
-    await writeFile(wrapperPath, [
-      "#!/bin/sh",
-      // Append each record in one write: concurrent probes must not interleave its fields.
+    const shellGit = `'${realGit.replaceAll("'", `'"'"'`)}'`;
+    const body = [
+      // append each record in one write so concurrent probes cannot interleave its fields
       "__arc_record=$(printf '%s\\t' \"$PWD\" \"$@\")",
       "printf '%s\\n' \"$__arc_record\" >> \"$ARC_GIT_TRACE_LOG\"",
       "case \"$ARC_GIT_TRACE_HISTORY:$*\" in",
@@ -87,17 +86,16 @@ process.exit(result.status ?? 1);
       "case \" $* \" in",
       "  *\" cat-file --batch-check\"*)",
       "    /bin/cat > \"$ARC_GIT_TRACE_BATCH_INPUT\"",
-      "    PATH=\"$ARC_GIT_REAL_PATH\" exec git \"$@\" < \"$ARC_GIT_TRACE_BATCH_INPUT\" ;;",
+      `    PATH="$ARC_GIT_REAL_PATH" exec ${shellGit} "$@" < "$ARC_GIT_TRACE_BATCH_INPUT" ;;`,
       "esac",
-      "PATH=\"$ARC_GIT_REAL_PATH\" exec git \"$@\"",
+      `PATH="$ARC_GIT_REAL_PATH" exec ${shellGit} "$@"`,
       "",
-    ].join("\n"));
-    await chmod(wrapperPath, 0o755);
+    ].join("\n");
+    PATH = await writeFakeProgram(binDir, "git", { runtime: "shell", basePath, body });
   }
-  const realPath = process.env.PATH ?? "";
   return { binDir, logPath, batchInputPath, env: {
-    PATH: `${binDir}${delimiter}${realPath}`,
-    ARC_GIT_REAL_PATH: realPath,
+    PATH,
+    ARC_GIT_REAL_PATH: basePath,
     ARC_GIT_TRACE_LOG: logPath,
     ARC_GIT_TRACE_BATCH_INPUT: batchInputPath,
   } };
@@ -120,19 +118,19 @@ export async function readGitTrace(harness: GitTraceHarness): Promise<string[][]
 
 /** Install a logged GitHub CLI stub, optionally serving an open PR and its draft transition. */
 export async function writeGhStub(binDir: string, logPath: string, allowPr: boolean): Promise<Record<string, string>> {
+  const basePath = process.env.PATH ?? "";
+  let PATH: string;
   if (process.platform === "win32") {
-    await writeWindowsWrapper(binDir, "gh", String.raw`
+    PATH = await writeFakeProgram(binDir, "gh", { runtime: "node", basePath, body: String.raw`
 const { appendFileSync } = require("node:fs");
 const args = process.argv.slice(2);
 appendFileSync(process.env.ARC_TEST_GH_LOG, args.join(" ") + "\n");
 if (${String(allowPr)} && args[0] === "pr" && args[1] === "view") {
   console.log(JSON.stringify({ state: "OPEN", isDraft: false }));
 } else if (!(${String(allowPr)} && args[0] === "pr" && args[1] === "ready")) process.exit(2);
-`);
+` });
   } else {
-    const script = join(binDir, "gh");
-    await writeFile(script, [
-      "#!/bin/sh",
+    const body = [
       "printf '%s\\n' \"$*\" >> \"$ARC_TEST_GH_LOG\"",
       ...(allowPr ? [
         "if [ \"$1\" = pr ] && [ \"$2\" = view ]; then",
@@ -142,8 +140,8 @@ if (${String(allowPr)} && args[0] === "pr" && args[1] === "view") {
       ] : []),
       "exit 2",
       "",
-    ].join("\n"));
-    await chmod(script, 0o755);
+    ].join("\n");
+    PATH = await writeFakeProgram(binDir, "gh", { runtime: "shell", basePath, body });
   }
-  return { ARC_TEST_GH_LOG: logPath, PATH: `${binDir}${delimiter}${process.env.PATH ?? ""}` };
+  return { ARC_TEST_GH_LOG: logPath, PATH };
 }

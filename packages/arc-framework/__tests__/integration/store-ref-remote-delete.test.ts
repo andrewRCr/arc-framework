@@ -59,7 +59,7 @@ it("keeps both receivers untouched until a follower restores the move, then re-c
   success(await h.store.pull());
   const config = join(h.b.root, ".arc", "system", "arc-config.yml");
   await mkdir(join(h.b.root, ".arc", "system"), { recursive: true });
-  await writeFile(config, `storage.backing_repository: ${JSON.stringify(h.destinationDirectory)}\n`);
+  await writeFile(config, `storage.backing_repository: '${h.destinationDirectory}'\n`);
   const production = createStoreCommandPorts(h.b.root);
   const followerPorts = { ...production, ...h.b.ports, backingRepository: production.backingRepository };
   const follower = createRefStore(followerPorts);

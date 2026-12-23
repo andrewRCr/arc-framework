@@ -31,7 +31,7 @@ it.each(["before", "after", "during-recopy"] as const)("follows %s the mover cle
     forwardedRegistry = (await h.remote("git", ["rev-parse", "refs/arc/project/registry"])).stdout.trim();
     const pulled = success(await store.pull());
     expect(pulled.states).toContainEqual(expect.objectContaining({ status: "moved" }));
-    await writeFile(config, `storage.backing_repository: ${JSON.stringify(h.destinationDirectory)}\n`);
+    await writeFile(config, `storage.backing_repository: '${h.destinationDirectory}'\n`);
     if (timing === "before") await follow();
   } });
   expect(moved.status, JSON.stringify(moved)).toBe("ok");

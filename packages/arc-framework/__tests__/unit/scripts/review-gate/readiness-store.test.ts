@@ -1,5 +1,6 @@
 /** Native readiness reads lifecycle facts from operational records, independently of a projected tree. */
 import { storeRepairCases } from "../../../fixtures/store-repair-remedies.js";
+import { fixturePath } from "../../../helpers/fixture-path.js";
 import { expect, it } from "vitest";
 import { evaluateReviewReadiness, ReviewReadinessRequestSchema, type ReviewReadinessFs } from "../../../../src/scripts/review-gate/readiness.js";
 import { createReviewHarness } from "../../../helpers/store/review-harness.js";
@@ -14,10 +15,10 @@ import { describeRecordConflicts } from "../../../../src/lib/store/conflict-diag
 import { StoreRefusalSchema } from "../../../../src/lib/store/refusal.js";
 
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
-const root = "/tree", head = "a".repeat(40);
+const root = fixturePath("/tree"), head = "a".repeat(40);
 const fs: ReviewReadinessFs = {
   stat: async path => {
-    if (path !== root) throw new Error("Projected lifecycle state must not be inspected");
+    if (fixturePath(path) !== root) throw new Error("Projected lifecycle state must not be inspected");
     return { isFile: () => false, isDirectory: () => true };
   },
   readFile: async () => { throw new Error("Projected lifecycle state must not be read"); },
