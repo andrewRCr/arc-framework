@@ -202,14 +202,15 @@ without the agent judging what it may do or the Owner being surprised.
           No hook can refuse `--no-verify`, which skips the hooks themselves, so that refusal has no home in a hook; it
           stays with the rule, the harness and the merge gate. A missing hooks directory is named at session start
           (`hooks-path-advisory.ts`) and no longer stops a commit.
-        - **Harness defaults, from each vendor's documentation.** That automatic approval is now the default holds
-          for two of the four harnesses that could be checked, and for one of those only by report. Claude Code starts a new session in a mode where a
-          classifier approves routine commands, and Cursor's desktop agent is reported to for new users (not
-          re-verified). Copilot CLI asks by default and has a model-assisted mode a person turns on. Codex has automatic
-          review as a setting; its page says the default sandbox keeps `.git` read-only and the network off, which could
-          not be tested here. Gemini CLI asked by default, and its page says the product has been replaced. Where no
-          classifier is on, what replaces the wrapper's allow rule is a prefix rule on `git commit` and `git push`,
-          which also admits `--no-verify` and `--force`.
+        - **Harness defaults, from each vendor's documentation.** Automatic approval is the default in two of these, one
+          of them only by report, and a setting a person turns on in two more, so the premise that it is now standard is
+          partly confirmed. Claude Code starts a new session in a mode where a classifier approves routine commands, and
+          Cursor's desktop agent is reported to for new users (not re-verified). Copilot CLI asks by default and has a
+          model-assisted mode a person turns on. Codex has automatic review as a setting; its page says the default
+          sandbox keeps `.git` read-only and the network off, which could not be tested here. Gemini CLI asked by
+          default, and its page says the product has been replaced. Where no classifier is on, what replaces the
+          wrapper's allow rule is a prefix rule on `git commit` and `git push`, which also admits `--no-verify` and
+          `--force`.
         - **Size and records.** By literal mention the wrappers and their class tags are in 20 shipped Markdown files,
           30 source files and 44 test files, and delivery's review-fix code calls the handlers directly
           (`runReleaseCommit`, `runReleasePush`), which `review-orchestration-right-sizing` leaves as they are. Dropping
