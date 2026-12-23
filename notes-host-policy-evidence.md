@@ -88,6 +88,25 @@ sends. The repository is archived. Both APIs gave the same state each time.
 - **A busy repository refuses with 429,** "Too many merges are in progress". `mergePinned` counts only 405, 409 and 422
   as a refusal by the host.
 
+## Corrections made while writing the spec
+
+- **Classic protection's `strict` setting is hidden from every reader,** administrators included.
+  `repos/{owner}/{repo}/branches/{branch}` omits it on a branch where `branchProtectionRule` reads
+  `requiresStrictStatusChecks: true`. So `classicStrictCurrentness` never reads it as required. The merge state does
+  show it, as `BEHIND`.
+- **Nothing observed shows `BLOCKED` hiding `BEHIND`.** The test showed the reverse. Today's reading of the current-base
+  rule stays because a ruleset's strict setting was not tested.
+- **An Errand's ask comes before its checks finish today.** `run-errand.md` asks at its integration interlock and runs
+  the wait afterwards, while the checkpoint already refuses without passed checks. A pull request's CI here took 9 to 28
+  minutes over the last 12 passing runs, about 20 in the middle. The spec moves the ask after the checks.
+- **`mergeErrand` already keeps the approval for most failures:** its `operation-failed` result defaults to a retry with
+  the same request. Only a failed check and a host refusal end it or stop. `mergeIntegration` asks for a new checkpoint
+  in every such case.
+- **The wait only waits.** It ends when nothing is left that waiting can clear, and the next command decides. That
+  leaves one place where a merge is refused.
+- **ARC does not try to detect a check tied to the draft lock.** A check that has not reported looks the same as one
+  still queued, so a stop on that alone would be wrong soon after a push. The message carries the way out instead.
+
 ## Where the merge state fits in the code
 
 Read at right-sizing's branch `e31d662409`, for the spec.
