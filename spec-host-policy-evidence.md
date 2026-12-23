@@ -25,10 +25,12 @@ read `blocked` each time.
 to a merge method nobody chose, or after a required check that failed and then passed on the same head.
 
 **Prerequisite.** This builds on a change to review closure and merging that is not on `main` yet, and starts once it
-is. It relies on that change for four things: `arc review resolve` answers an Errand's merge act with `act-ready` or
+is. It relies on that change for six things: `arc review resolve` answers an Errand's merge act with `act-ready` or
 `closure-open`; a branch with no required check waits for the pull request's own runs and then reaches the ask with a
-note (`unreported`); both merge commands read review closure live; and both observe again when the base moves while a
-refusal is being classified. If any of these is missing when it lands, this design is amended before the build.
+note (`unreported`); both merge commands read review closure live; both observe again when the base moves while a
+refusal is being classified; the checkpoint makes its movement plan before it reads review closure; and a design unit
+that is not a delivery has its own workflow for the merge. If any of these is missing or different when it lands, this
+design is amended before the build.
 
 ## Goals
 
@@ -50,9 +52,13 @@ _Editable in place until activation, then frozen; changes after that append: `Am
 - Driving a merge queue, or evaluating rule kinds that ARC only names.
 - A review policy that the host does not encode.
 - Predicting whether an optional check will ever appear. No host read can say.
-- Closing a design unit that a person merged on GitHub without an ARC checkpoint. It is archived, but its closing stops
-  and keeps the checkout. That stays an open limit until it is built separately. This repository cannot meet it, since
-  its rules let no one bypass them.
+- Closing a design unit that a person merged on GitHub without an ARC checkpoint. Its closing stops and keeps the
+  checkout. That stays an open limit until it is built separately. It takes a merge made by hand, so it should be rare,
+  except in two kinds of project that meet it with every design unit: one whose only merging account bypasses a required
+  review, and one whose base branch uses a merge queue.
+- A base conflict in generated files only (`reconcile-regenerable`). The command supplied for it names an option the CLI
+  does not have. `cutover-in-repo-removal` removes the case and the option, and ARC's default store already refuses a
+  checkout that tracks such a file.
 - An adapter for a second host. ARC has one for GitHub only. This design keeps GitHub's words and requests inside it.
 
 ## Proposed Design
@@ -109,10 +115,10 @@ merge reads in this order, which `mergeErrand` has today and the prerequisite gi
 3. the host's verdict.
 
 Whatever else stops a step today, such as an unfinished lifecycle, still comes before the verdict, so a running check
-never hides something ARC could already name. In the checkpoint the verdict takes the place of today's check gate in
-`finishReadyCheckpoint`, once the merge method is resolved. In both merge commands it comes before the lock is lifted.
-An Errand's merge act makes the same three reads (D4). The wait makes no plan, so `behind` and `conflicted` end it, and
-the next command decides.
+never hides something ARC could already name. In the checkpoint, today's check gate in `finishReadyCheckpoint` goes, and
+the verdict comes directly before `createHandle`, after the merge method, the verification task and the head's merge
+gate. In both merge commands it comes before the lock is lifted. An Errand's merge act makes the same three reads (D4).
+The wait makes no plan, so `behind` and `conflicted` end it, and the next command decides.
 
 **ARC's own check reading no longer holds a merge that the host allows.** Where the branch names a required status check
 and the verdict is `allowed`, that reading decides nothing. This changes every place that holds one today, outside a
@@ -122,7 +128,8 @@ delivery:
   plan first.
 - The checkpoint refuses any result but `green` or `unreported`.
 - `arc review status` returns `checks-pending` or `blocked` ahead of `settled`, and only `settled` moves a hosted review
-  forward. It now reads the verdict first.
+  forward. On such a branch it now answers one question, whether review is done, and only reports the checks. It does
+  not read the verdict, because the next step does.
 - The workflow that merges a design unit, `integrate-design-unit.md` today, tells the session not to merge until the
   checks shown at the ask are green. That instruction goes, since the merge command decides.
 - `run-errand.md` sends the merge after the approval only when its wait reports the checks as `green` or `not-required`.
@@ -131,8 +138,15 @@ delivery:
 The ready checkpoint shows the host's verdict on its check line, with ARC's reading as a note where it differs or is
 `unreported`. Every other reader of checks only reports.
 
-**A branch that names no required check.** There the verdict says nothing about CI, so the prerequisite's handling
-stands at each of these places and in the wait, except that a failed run no longer ends an approval (D7).
+**A branch that names no required check.** There the verdict says nothing about CI, so ARC's reading of the pull
+request's own runs still counts, as the prerequisite has it: a run in progress waits, a failed one stops, and
+`unreported` goes ahead with its note. It is read with the verdict, last in the order. This holds at each of these
+places, in the wait and in an Errand's merge act. The one change is that a failed run no longer ends an approval (D7).
+
+**Telling the two apart.** The same reading can come from either kind of branch. So a step whose reading would hold it
+asks the branch's rules (D3) whether they name a required check. On yes, the reading decides nothing. On no, it counts,
+and a reading that failed is a retry. If the rules cannot be read, the step gives a retry, which review status reports
+as `status-unavailable`.
 
 **A current base.** ARC keeps today's reading of the rule that requires one (`readGhRequiredStatusPolicy`). The verdict
 covers what it misses: GitHub's branch answer left classic protection's `strict` setting out for every account tested,
@@ -161,13 +175,14 @@ words, from the ports ARC already has for checks and the host's review and one n
 - **These readings never permit a merge.** A mistake in one costs a poor message, or a stop in place of a wait.
 - **A failed read** is reported as something ARC could not check, and gives a retry.
 
-**One reader of the branch's rules** answers in ARC's words: whether threads must be resolved, the names of the other
-rules, and the merge methods the branch allows (D6). For GitHub it is `readGhBranchRules(repository, branch)`, in the
-adapter. It reads rulesets from `rules/branches/{branch}`, sharing its parser with `readGhRequiredStatusPolicy`; a merge
-queue from the repository's `mergeQueue` for the branch, which covers one set up either way; and classic protection from
-`branchProtectionRule` where the account can see it, and `refUpdateRule` otherwise. The order matters: `refUpdateRule`
-leaves out rules the account may bypass. The required-check reader stays separate, so polling it costs no more than
-today.
+**One reader of the branch's rules** answers in ARC's words: whether the branch names a required status check (yes, no,
+or not known), whether threads must be resolved, the names of the other rules, and the merge methods the branch allows
+(D6). For GitHub it is `readGhBranchRules(repository, branch)`, in the adapter. It takes the first answer from
+`readGhRequiredStatusPolicy`, which already gathers the names from rulesets and classic protection. It reads rulesets
+from `rules/branches/{branch}`, sharing that function's parser; a merge queue from the repository's `mergeQueue` for the
+branch, which covers one set up either way; and classic protection from `branchProtectionRule` where the account can see
+it, and `refUpdateRule` otherwise. The order matters: `refUpdateRule` leaves out rules the account may bypass. The
+required-check reader stays separate, so polling it costs no more than today.
 
 **Limit.** An account that may bypass classic protection but cannot see `branchProtectionRule`, such as one with a
 custom organization role, gets only the shorter list. ARC could then make a merge commit on a branch whose classic rule
@@ -185,16 +200,17 @@ time. An approval already given stands.
 
 Each cell gives the state and next action, then the reason where one applies.
 
-| Step                      | Wait                                                      | Stop                                                                              | Retry                                              | Reconcile                                                   |
-| ------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------- |
-| `checkpointIntegration`   | `blocked / stop`, reason `host-rules-unmet`; run it again | `blocked / stop`, reason `host-rules-unmet` or D2's own                           | `blocked / stop`, reason `host-pending`, as today  | as today                                                    |
-| `resolveErrandActClosure` | `merge-not-ready / await`                                 | `merge-not-ready / stop`                                                          | `merge-not-ready / retry`                          | `merge-not-ready`, with the merge command's own next action |
-| `arc review checks await` | keeps polling; at its limit `pending / await`, as today   | `settled / complete`; a failed check `failed / stop`, as today                    | keeps polling; at its limit `unavailable / retry`  | `settled / complete`                                        |
-| `mergeIntegration`        | `awaiting-checks / retry`, as today                       | `blocked`, with `retry` or `stop` as below, reason `host-rules-unmet` or D2's own | `blocked / retry`, reason `host-pending`, as today | as today                                                    |
-| `mergeErrand`             | `awaiting-checks / retry`, as today                       | `host-rules-unmet`, with `retry` or `stop` as below, and D2's own reason if any   | `host-pending / retry`, as today                   | as today                                                    |
+| Step                      | Wait                                                      | Stop                                                                              | Retry                                                                              | Reconcile                                                   |
+| ------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `checkpointIntegration`   | `blocked / stop`, reason `host-rules-unmet`; run it again | `blocked / stop`, reason `host-rules-unmet` or D2's own                           | `blocked / stop`, reason `host-pending`, as today                                  | as today                                                    |
+| `resolveErrandActClosure` | `merge-not-ready / await`                                 | `merge-not-ready / stop`                                                          | `merge-not-ready / retry`                                                          | `merge-not-ready`, with the merge command's own next action |
+| `arc review checks await` | keeps polling; at its limit `pending / await`, as today   | `settled / complete`; a failed check `failed / stop`, as today                    | keeps polling; at its limit `unavailable / retry`; a conflict `settled / complete` | `settled / complete`                                        |
+| `mergeIntegration`        | `awaiting-checks / retry`, as today                       | `blocked`, with `retry` or `stop` as below, reason `host-rules-unmet` or D2's own | `blocked / retry`, reason `host-pending`, as today                                 | as today                                                    |
+| `mergeErrand`             | `awaiting-checks / retry`, as today                       | `host-rules-unmet`, with `retry` or `stop` as below, and D2's own reason if any   | `host-pending / retry`, as today                                                   | as today                                                    |
 
-Every stop carries the findings and the command that continues once they are cleared. A stopped checkpoint creates no
-handle.
+Every stop carries the findings and the command that continues once they are cleared. A supplied command keeps
+`--for-merge` and `--base` where the call had them, including the ones that `continueChecksAwait` and
+`mergeMethodRemedy` build. A stopped checkpoint creates no handle.
 
 **Retry or stop.** A merge command says `retry` where the same request can go through once the cause clears on the host,
 such as a failed check that is run again or a review that is given. It says `stop` where sending it again cannot help: a
@@ -205,32 +221,37 @@ stop ends the attempt. Only D7's list ends the approval.
 
 - **An Errand's ask makes its merge command's decision.** For a merge act, `resolveErrandActClosure` makes D2's three
   reads in order, using the final plan that `mergeErrand` reads. Today it reads closure alone, at a base it fetched
-  itself. `act-ready` now means that the merge command would go ahead at that moment. A conflict gives `merge-not-ready
-  / stop`, with the explanation the merge command gives. `run-errand.md` asks for this once its review step is done.
+  itself. On a branch that names no required check it also reads the pull request's own runs (D2). `act-ready` now means
+  that all of these passed. Lifting the draft lock has its own checks, which only the merge command makes, and failing
+  one keeps the approval (D7). A conflict gives `merge-not-ready / stop`, with the explanation the merge command gives.
+  `run-errand.md` asks for this once its review step is done.
 - **A needed base merge comes before an Errand's ask.** Today the ask comes first, the merge command then answers with a
   reconcile, and the new head asks again. Now `run-errand.md` reconciles before asking. The result names the action and
   the base it saw. The workflow uses the command that `mergeErrand` supplies for that action, with the merge request it
-  has already composed; that command checks the request and does not need an approval. This runs on the terms
-  `DEV-RULES.ARC.md` § Review-Increment Invariant gives a design unit, which D8 extends to Errands: only after review is
-  settled, with the overlap named in the ask, and with the new head passing `arc check new-head --from <pre-merge head>`
-  and going back through review applicability before the ask. A conflict resolved by hand follows the same section.
-- **An Errand's required checks finish before its ask.** Today `run-errand.md` asks first and waits afterwards. Now the
-  merge act's read comes first. A base merge it asks for is done at once, so CI does not run twice. On `await` the
-  workflow runs the wait and reads again, and on `act-ready` it asks. It waits once more before the merge, for whatever
-  changed in between. This matches the checkpoint, and leaves little time for the base to move between the approval and
-  the merge.
+  has already composed; that command checks the request and does not need an approval. A clean base merge runs on the
+  terms `DEV-RULES.ARC.md` § Review-Increment Invariant gives a design unit, which D8 extends to Errands: only after
+  review is settled, with the overlap named in the ask, and with the new head passing `arc check new-head --from
+  <pre-merge head>` and going back through review applicability before the ask. The extension stops there. A conflict
+  resolved by hand on an Errand still goes to the approver before its commit, as it does today.
+- **An Errand's checks finish before its ask:** the required ones, or the pull request's own runs where none is
+  required. Today `run-errand.md` asks first and waits afterwards. Now the merge act's read comes first. A base merge it
+  asks for is done at once, so CI does not run twice. On `await` the workflow runs the wait and reads again, and on
+  `act-ready` it asks. It waits once more before the merge, for whatever changed in between. This matches the
+  checkpoint, and leaves little time for the base to move between the approval and the merge.
 - **An open review thread stops the ask where the branch requires threads to be resolved,** for a design unit and an
   Errand. ARC's own review threads are settled before either ask, and settling any other needs direction first, as it
   does today. On other branches the host allows the merge, and nothing changes.
 - **A missing required review** stops both. The stop says that a person whose account may bypass the rules can merge on
-  GitHub, and what ARC closes afterwards: an Errand fully, a design unit up to its archive. For an Errand under the
-  draft lock it also offers the release-only route that `run-errand.md` has today only at the ask: on the approver's
-  direction, ARC lifts the lock so that a reviewer can be asked.
+  GitHub, and what ARC closes afterwards: an Errand fully, a design unit only as far as the Non-Goals say. Under the
+  draft lock it adds that the pull request has to be marked ready first. For an Errand it then also offers the
+  release-only route that `run-errand.md` has today only at the ask: on the approver's direction, ARC lifts the lock so
+  that a reviewer can be asked.
 
 **The wait.** `arc review checks await` gains `--for-merge`. With it, the command polls the verdict within its existing
-bounds until nothing is left that waiting can clear, or one finding needs action, and then returns `settled / complete`
-with the verdict and findings. The next command decides. A failed required check keeps today's `failed / stop` with its
-logs. `run-errand.md` passes the option both times. After the approval, `settled` leads to the merge command. Any other
+bounds. It goes on while a running check is the only thing left, or while the host cannot be read or is still computing.
+A failed check gives today's `failed / stop` with its logs, and a changed head or pull request gives today's result for
+that. Everything else ends it as `settled / complete`, with the verdict and findings, and the next command decides.
+`run-errand.md` passes the option both times. After the approval, `settled` leads to the merge command. Any other
 result, `failed / stop` included, keeps the approved request, unless it shows a change that ends the approval under D7,
 such as a new head. Without it the command reports checks exactly as it does today, which is how `code-review.md` uses
 it.
@@ -239,8 +260,8 @@ it.
 
 When a merge command has lifted the draft lock, it reads the verdict once more before `mergePinned`. Where no lock was
 lifted, the read after closure is the last one. If the last read does not allow the merge, ARC puts the lock back and
-reports as D4 says. If it shows another head or target branch, the approval no longer covers the pull request and ARC
-asks again.
+reports as D4 says. An answer that still shows a draft after the lock was lifted does not allow it either, and gives a
+retry. If it shows another head or target branch, the approval no longer covers the pull request and ARC asks again.
 
 **Limit.** The request is pinned to the exact head, and three things can still go unseen:
 
@@ -271,9 +292,11 @@ is allowed only when all of these allow it:
 - linear history, from a `required_linear_history` rule or classic protection, which rules out a merge commit. An
   account that may bypass the rule gets `allowed`, so the verdict alone does not catch this.
 
-A merge queue on the branch gives `blocked / stop` with the new reason `merge-queue`. Rules that cannot be read give
-`policy-unreadable`, as an unreadable repository does today. `arc review merge-method resolve` gains `--base <branch>`,
-which defaults to `branch.base`. Delivery's call passes no branch and reads the repository's settings as today.
+A merge queue on the branch gives `blocked / stop` with the new reason `merge-queue`. That stop says to add the pull
+request to the queue on GitHub, marked ready first where it is a draft, and what ARC closes afterwards, as D4 does for a
+missing review. Rules that cannot be read give `policy-unreadable`, as an unreadable repository does today. `arc review
+merge-method resolve` gains `--base <branch>`, which defaults to `branch.base`. Delivery's call passes no branch and
+reads the repository's settings as today.
 
 **The fingerprint no longer decides.** `policyFingerprint` digests every allowed method, so today a change to one nobody
 chose ends an approval. Outside a delivery, both merge commands stop comparing it. They already compare the repository,
@@ -290,14 +313,15 @@ changes none of them.
 
 Everything else keeps the approval, and the result carries the same checkpoint handle or merge request to send again:
 
-| What happened                                                                                | Design unit today                                           | Errand today                      | From now on                                                                                        |
-| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------- |
-| a check failed: a required one, or the pull request's own run on a branch that requires none | `invalidated / checkpoint`                                  | `invalidated / request-approval`  | retry, naming the check: reason `host-rules-unmet` for a required one, `checks-failed` otherwise   |
-| the final plan could not be read                                                             | `invalidated / checkpoint`                                  | `operation-failed / retry`        | retry                                                                                              |
-| the merge method's rules could not be read                                                   | `invalidated / checkpoint`                                  | `operation-failed / retry`        | retry                                                                                              |
-| the lock could not be lifted                                                                 | `invalidated / checkpoint`                                  | `operation-failed`, retry or stop | retry, except where an Errand's result already says a retry cannot help                            |
-| a read or the merge call failed                                                              | `blocked / stop`, reason `operation-failed`, new checkpoint | `operation-failed / retry`        | retry                                                                                              |
-| the host refused with nothing moved                                                          | `blocked / stop`, reason `host-refused`, new checkpoint     | `host-refused / stop`             | retry, or stop as D4 says, with the host's message, and D3's findings if the verdict is now `held` |
+| What happened                                                                                | Design unit today                                           | Errand today                                                   | From now on                                                                                        |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| a check failed: a required one, or the pull request's own run on a branch that requires none | `invalidated / checkpoint`                                  | `invalidated / request-approval`                               | retry, naming the check: reason `host-rules-unmet` for a required one, `checks-failed` otherwise   |
+| the final plan could not be read                                                             | `invalidated / checkpoint`                                  | `operation-failed / retry`                                     | retry                                                                                              |
+| the merge method's rules could not be read                                                   | `invalidated / checkpoint`                                  | `operation-failed / retry`                                     | retry                                                                                              |
+| the lock could not be lifted                                                                 | `invalidated / checkpoint`                                  | `operation-failed`, retry or stop                              | retry, whatever the failure, unless it shows a change that ends the approval                       |
+| the Errand's records or claims could not be read                                             | does not arise                                              | `invalidated / request-approval`, as if the Errand had changed | retry                                                                                              |
+| a read or the merge call failed                                                              | `blocked / stop`, reason `operation-failed`, new checkpoint | `operation-failed / retry`                                     | retry                                                                                              |
+| the host refused with nothing moved                                                          | `blocked / stop`, reason `host-refused`, new checkpoint     | `host-refused / stop`                                          | retry, or stop as D4 says, with the host's message, and D3's findings if the verdict is now `held` |
 
 - ARC still puts the draft lock back wherever it does today.
 - After a refusal with nothing moved, ARC reads the verdict once more to explain it. ARC sends nothing further while it
@@ -314,17 +338,20 @@ Everything else keeps the approval, and the result carries the same checkpoint h
   instruction D2 removes), `run-errand.md` (the merge act's read before the ask, which no workflow makes yet, the base
   merge and the wait that it can call for, `merge-not-ready`, the release-only route for a missing review, what follows
   the wait after the approval, and retries that keep the approval), `code-review.md` (the wait without the option only
-  reports), `strategy-integration.md` (host admission), and `DEV-RULES.ARC.md` § Review-Increment Invariant (its terms
-  for a base reconcile also cover an Errand). The prerequisite gives a design unit that is not a delivery its own
-  workflow for the merge, so the edits to `integrate-design-unit.md` go there instead.
+  reports), `strategy-integration.md` (host admission), `DEV-RULES.ARC.md` § Review-Increment Invariant (its terms for a
+  clean base reconcile also cover an Errand; one resolved by hand keeps its approval first), and
+  `strategy-concurrent-work.md` (ARC stops at a merge queue, and a person adds the pull request to it). Under the
+  prerequisite, a design unit that is not a delivery has its own workflow for the merge, so the edits to
+  `integrate-design-unit.md` go there instead.
 - **Reference:** `TECHNICAL-OVERVIEW.md` § Self-Hosting Review Gate, and the help of the two commands that gain an
   option.
-- **ADR-054,** new, records three decisions and one reason: the host's merge verdict decides and ARC's readings only
-  explain; what an approval covers and what ends it; a missing required review holds the ask; and why a reconcile no
-  longer needs the base's history explained. That rule is already gone. It dated from before ARC tested the merge
-  itself, which `observeGitMergeFeasibility` now does for the exact pair. The history evidence counts every squashed,
-  rebased or directly pushed commit outside an archived design unit as unexplained, so the rule refused sound merges and
-  caught nothing the test does not.
+- **ADR-054,** new, records four decisions and one reason: the host's merge verdict decides and ARC's readings only
+  explain; what an approval covers and what ends it; a missing required review holds the ask; an Errand is asked for
+  after its base merge and its checks, so a clean base merge needs no approval of its own; and why a reconcile no longer
+  needs the base's history explained. That rule is already gone. It dated from before ARC tested the merge itself, which
+  `observeGitMergeFeasibility` now does for the exact pair. The history evidence counts every squashed, rebased or
+  directly pushed commit outside an archived design unit as unexplained, so the rule refused sound merges and caught
+  nothing the test does not.
 - **No ADR:** the merge method follows the branch's rules, which is a fuller read behind an existing check and is plain
   from the code. The new port, module, option and reason names are tactical choices.
 
@@ -364,14 +391,19 @@ Everything else keeps the approval, and the result carries the same checkpoint h
   reading of ARC's can turn `held` into permission.
 - **Behavior changes people will notice.** An account that may bypass the rules can no longer land through ARC past an
   unmet one, so a project where one person works under a required review they bypass has to merge on GitHub or drop the
-  rule. An Errand's ask comes after its required checks, and after any base merge it needs.
+  rule. An Errand's ask comes after its checks, and after any base merge it needs.
 - **Performance.** Nothing is added to session start, `arc status`, `agenda`, `locus`, `inbox`, `save`, `sync` or a
-  projection refresh. The ask and the merge each make one more request to the host. No added read grows with a project's
-  history.
+  projection refresh. The ask and the merge each read the verdict once, which is up to three requests while the host is
+  computing. Resolving the merge method adds the reads of the branch's rules. Lifting the lock, a refusal, a `held`
+  verdict and a check reading that would hold a step each add their own. One read grows with the number of finished
+  units: making the plan reads them when the base has moved. The merge command does that today, and an Errand's merge
+  act now does it too.
 - **Compatibility.** No stored record changes shape, and an approval waiting at the upgrade stays valid.
 - **Testing.** The adapter and the rules reader are unit-tested through the existing fake runners, with recorded GitHub
   answers as fixtures. The decision, the explanation and every step are tested through a fake of the port. Both merge
-  commands get a test for each row of D7's table, and one that shows a `held` last read sends no merge.
+  commands get a test for each row of D7's table, and one each showing that a last read that is `held`, or that still
+  shows a draft, sends no merge. The two kinds of branch in D2 are tested in pairs, with the same check reading. A
+  supplied command is tested by running it as printed.
 - **Order of work.** D1 and D2 come first, since the rest uses them. D6 and D7 do not depend on each other.
 
 ## Success Criteria
@@ -385,21 +417,28 @@ Everything else keeps the approval, and the result carries the same checkpoint h
 3. Outside a delivery, on a branch that requires an approving review, no checkpoint handle is created and no `act-ready`
    is returned until the review is given.
 4. Each finding in D3 is named in the stop it causes. With nothing found, the stop names the branch's other rules.
-5. A checkpoint with a check still running and an open review reports the review.
+5. A checkpoint with a check still running and an open review reports the review. One with an open verification task
+   reports that.
 6. An Errand whose base has overlapping changes merges the base in first and is then asked once. An Errand that
-   conflicts with its base gets the base merge's result, not `closure-open`. Where the branch requires threads to be
-   resolved, an Errand with an open one gets no `act-ready` until it is closed.
+   conflicts with its base gets the base merge's result, not `closure-open`, and a resolution made by hand reaches the
+   approver before its commit. Where the branch requires threads to be resolved, an Errand with an open one gets no
+   `act-ready` until it is closed.
 7. A method that the branch forbids is blocked before the ask: for a ruleset, for a merge queue, and for classic linear
-   history read by an account that may bypass it and by one that may not.
+   history read by an account that may bypass it and by one that may not. The stop for a merge queue says how to merge.
 8. Every row of D7's table, and an Errand's wait that fails after the approval, keeps the same handle or request, and
    sending that again after the cause clears merges without a second approval. After a refusal, no second merge call is
    sent.
 9. Changing whether the repository allows a method nobody chose leaves an open approval valid.
-10. A delivery's checkpoint, merge and fingerprint make the same reads and give the same results before and after.
+10. A delivery's review status, checkpoint, merge and fingerprint make the same reads and give the same results before
+    and after.
 11. Read against live pull requests on this repository, the checkpoint and an Errand's merge act report the verdict that
     GitHub's state maps to, on a blocked one and on one that can merge.
 12. Only the GitHub adapter and its tests name GitHub's merge states. The checkpoint, both merge commands, an Errand's
     merge act and the wait are tested through a fake of the port.
+13. On a branch that names no required check, a run in progress holds review status, the checkpoint, an Errand's ask and
+    both merge commands, a failed run stops them, and an `unreported` head goes ahead with its note. On a branch that
+    names one, the same readings hold none of them once the host allows the merge. Where the rules cannot be read, each
+    gives a retry.
 
 ## Open Questions
 
