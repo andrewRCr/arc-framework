@@ -271,6 +271,7 @@ other looks as `advisory-design-review-report.md`. What was taken, and why:
   its missing opening sentence; five cases joined D1.10; two rejected alternatives restate their reasons and one joins.
 - **Trend:** Errands on the base branch drew findings in five looks running, so that part was cut back to one dating rule
   instead of repaired again. The rewritten write checks drew only minor findings.
+- **Record:** `spec-finalization` 3 repeats 2 with the folded version corrected. A record cannot be changed once written.
 - **Next looks approved:** a check of these fixes, then pass 3, over the limit, once the check's own fixes settle.
 
 ## For the specification
