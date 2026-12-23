@@ -3,6 +3,7 @@
 ## Inbound
 
 ### `[ ]` **Take `amend-design` as an early eval fixture**
+- _Shapes:_ `§ Scope — the rule-by-rule cases`
 - _WU_Target:_ `workflow-eval-harness`
 - _Created:_ `2026-09-16`
 - _Id:_ `27e9c9fe`
@@ -55,7 +56,7 @@
 - _Captured during:_ `grounded-planning-review` draft-design close, 2026-10-01 (draft at `725ddeaa9`).
 
 ### `[ ]` **Take the spec reader standard as a behavioral eval fixture**
-- _Shapes:_ `` § Proposed Direction — which behaviors become eval fixtures, beside the buffer entry "Take `amend-design` as an early eval fixture". ``
+- _Shapes:_ `§ Scope — the rule-by-rule cases`
 - _Created:_ `2026-10-09`
 - _Id:_ `743de999`
 
@@ -86,7 +87,7 @@
 - _Captured during:_ `spec-reader-standard` draft-design, procedure/knowledge strategy check, 2026-10-03.
 
 ### `[ ]` **Take the rules whose wording pins retire as candidate eval cases**
-- _Shapes:_ `` § Proposed Direction — the fixture inventory and its ranking, read with `prose-test-realignment`'s retired-pin inventory. ``
+- _Shapes:_ `§ Scope — the rule-by-rule cases`
 - _Created:_ `2026-10-09`
 - _Id:_ `efa7dd9a`
 
@@ -132,7 +133,7 @@
   Owner.
 
 ### `[ ]` **Take the ADR-disposition readiness criterion and the ADR reader check as eval fixtures**
-- _Shapes:_ `§ Proposed Direction — which behaviors become eval fixtures, beside "Take the spec reader standard as a behavioral eval fixture".`
+- _Shapes:_ `§ Scope — the rule-by-rule cases`
 - _Created:_ `2026-11-10`
 - _Id:_ `2fda84c6`
 
