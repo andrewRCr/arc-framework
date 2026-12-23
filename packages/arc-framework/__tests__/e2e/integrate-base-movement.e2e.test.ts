@@ -494,6 +494,23 @@ describe("the checkpoint's own base read", () => {
     expect(await git(fixture.repository, ["status", "--porcelain"])).toBe("");
   });
 
+  it.each(["direct", "merge"] as const)("merges in an overlapping base that a %s landing moved", async (landing) => {
+    const fixture = await publishedAtLanding({ sharedSurface: true });
+    await advanceBase({
+      cwd: fixture.repository, paths: [SHARED_SURFACE], landing,
+      contents: { [SHARED_SURFACE]: sharedSurface({ last: "moved" }) },
+    });
+
+    const result = await runCheckpoint(fixture);
+
+    expect(result, JSON.stringify(result)).toMatchObject({
+      state: "reconcile", nextAction: "reconcile-base",
+      payload: { observation: { movement: "overlapping", integrationEvidenceComplete: landing === "merge" } },
+    });
+    expect(await takeContinuation(fixture, result)).toMatchObject({ state: "merged" });
+    await git(fixture.repository, ["merge-base", "--is-ancestor", "origin/main", "HEAD"]);
+  });
+
   it("refuses when the base read goes unavailable under it", async () => {
     const fixture = await publishedAtLanding();
     const shimDir = await mkdtemp(join(tmpdir(), "arc-integrate-shim-"));

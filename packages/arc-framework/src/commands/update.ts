@@ -34,6 +34,7 @@ import {
   writeManifest,
   type FileMergeFn,
   type FileChangePlan,
+  type PlannedRemoval,
   type RenderContext,
 } from "../lib/manifest/index.js";
 import { readRaisedCopies } from "../lib/manifest/raised-copies.js";
@@ -64,6 +65,7 @@ import {
   skillGitignoreEntries,
   detectExistingSkillDirs,
 } from "../lib/skills/index.js";
+import { removeRetiredSkillCopies } from "../lib/skills/generation.js";
 
 // --- Types ---
 
@@ -239,6 +241,13 @@ export async function runUpdate(
 
   await preflightIgnoreFiles(cwd, io.readFile, io);
 
+  const skillNames = claimedSkillNames(recipe, listing);
+  const existingSkillDirs = await detectExistingSkillDirs(cwd, io.access);
+  const retiredSkills = retiredSkillHashes(plan.removals, manifest.files, skillNames);
+  const retiredSkillWarnings = await removeRetiredSkillCopies({
+    cwd, tools: ic.tools, existingSkillDirs, retiredSkills, readFile: io.readFile,
+  });
+
   const checkBootstrap = await bootstrapRetiredChecks(arcDir, plan.removals, io);
 
   // Apply change plan (I/O)
@@ -265,14 +274,13 @@ export async function runUpdate(
   );
 
   // Regenerate skills — deterministic copies, always overwrite
-  const existingSkillDirs = await detectExistingSkillDirs(cwd, io.access);
   const skillResult = await generateSkills(
     ic.tools,
     join(templateDir, "system", ".internal", "skills"),
     existingSkillDirs,
     cwd,
     { readFile: io.readFile },
-    claimedSkillNames(recipe, listing),
+    skillNames,
   );
   await writeSkillOutputs(skillResult, cwd, io.mkdir, io.writeFile);
 
@@ -308,10 +316,28 @@ export async function runUpdate(
     held: plan.held,
     previousVersion: manifest.framework_version,
     currentVersion,
-    skillWarnings: skillResult.warnings,
+    skillWarnings: [...retiredSkillWarnings, ...skillResult.warnings],
     pristineStoreError,
     hookUpgrade,
   };
+}
+
+function retiredSkillHashes(
+  removals: readonly PlannedRemoval[],
+  previousFiles: Manifest["files"],
+  skillNames: readonly string[],
+): Map<string, string> {
+  const claimed = new Set(skillNames.map((name) => name.toLowerCase()));
+  const hashes = new Map<string, string>();
+  for (const { outputPath, classification } of removals) {
+    if (classification !== "Framework") continue;
+    const name = /^system\/\.internal\/skills\/(arc-[a-z0-9-]+)\/SKILL\.md$/u.exec(outputPath)?.[1];
+    const hash = previousFiles[outputPath]?.pristine_hash;
+    if (name !== undefined && !claimed.has(name) && hash !== undefined) {
+      hashes.set(name, hash);
+    }
+  }
+  return hashes;
 }
 
 function refuseDowngrade(currentVersion: string, installedVersion: string): void {
