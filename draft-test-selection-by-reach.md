@@ -19,11 +19,11 @@ repository.
 The baseline assumes the E2E shards are evened out first: about 135 runner minutes a run and a median wait of 15.3
 minutes.
 
-| Option                                                | Runner minutes saved a run | Median wait saved |
-| ----------------------------------------------------- | -------------------------- | ----------------- |
-| Store selection, with ideal import boundaries         | 12                         | none              |
-| Integration and E2E, by traced reach                  | 22 to 30                   | 0.7 to 1.4 min    |
-| Both                                                  | 34 to 42                   | 0.9 to 2.2 min    |
+| Option                                        | Runner minutes saved a run | Median wait saved |
+| --------------------------------------------- | -------------------------- | ----------------- |
+| Store selection, with ideal import boundaries | 12                         | none              |
+| Integration and E2E, by traced reach          | 22 to 30                   | 0.7 to 1.4 min    |
+| Both                                          | 34 to 42                   | 0.9 to 2.2 min    |
 
 The lower traced figure selects on the modules a test loads, the higher on the code it executes. Both are estimates from
 45 sampled test files.
@@ -59,10 +59,10 @@ price that beside the runner minutes.
 
 ### Inbound dispositions
 
-| Entry      | Outcome                  | Where                                                               |
-| ---------- | ------------------------ | ------------------------------------------------------------------- |
-| `4aac5d71` | Errand, with `90b30429`  | Project inbox: `cb7c413f`                                          |
-| `90b30429` | Errand, with `4aac5d71`  | Project inbox: `cb7c413f`                                          |
+| Entry      | Outcome                 | Where                     |
+| ---------- | ----------------------- | ------------------------- |
+| `4aac5d71` | Errand, with `90b30429` | Project inbox: `cb7c413f` |
+| `90b30429` | Errand, with `4aac5d71` | Project inbox: `cb7c413f` |
 
 ## Test selection by reach
 
@@ -70,8 +70,9 @@ price that beside the runner minutes.
   so increment feedback reaches the tests a change affects and gates stop paying for the whole tier.
 - **From:** `test-suite-contention-hardening`'s split, 2026-12-09.
 - **Order:** builds after `test-suite-contention-hardening` lands, since both change the same runner code. Errand
-  `e61f3900` has landed: `arc check increment` runs the increment's related unit and local E2E tests. Whether a whole-suite backstop on `main` may stand in for the complete suite that
-  `strategy-quality-gates` places at the merge gate is the Owner's call.
+  `e61f3900` has landed: `arc check increment` runs the increment's related unit and local E2E tests. Whether a
+  whole-suite backstop on `main` may stand in for the complete suite that `strategy-quality-gates` places at the merge
+  gate is the Owner's call.
 
 ### Folded inbound entries
 
