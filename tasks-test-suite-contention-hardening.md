@@ -356,7 +356,14 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Note:_ The run needs at least one nightly on `main` carrying the shard record, or, while none does, a completed run
   started by hand on `main` after the known-failures change merges, read by its run ID (A2, § 7).
 
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 4.4's audit, 2026-12-23
+
     - On a throwaway branch cut from this branch, a planner that imports 4.3's reader and never reaches `main`.
+    - Stops come from the runs that carry the shard record: `51431944110`, and the first scheduled night that carries
+      it once that night has completed. Passes come from every report read, the eight kept nightlies from
+      `49092206196` and the four branch-head runs included, so a case that passed in any of them is not lifted.
+    - With the lift switched on in the throwaway branch, the unit tier runs before 4.5.a, and any test that pins an
+      unlifted value is adjusted there.
     - Selection follows § 7 "What it lifts" platform by platform: a case that never passed on the platform where it
       ended is selected there even when it passes on another, as `local-vitest-related.test.ts`'s cases pass on macOS.
     - The budget follows § 7 "The job plan": every suite hook a job's files run, at its capped lifted limit; every
@@ -376,7 +383,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           uploads under an artifact name of its own, platform and job, since every job's record names shard 1 and a
           run refuses a second artifact of one name; 4.3's reader keys on it.
         - The same commit rewires the check job that needs the shard matrix and adjusts the workflow contract tests it
-          breaks, so it passes its commit gate; all of it stays on the throwaway branch.
+          breaks and any test that pins an unlifted value, so it passes its commit and push gates; all of it stays on
+          the throwaway branch.
         - `gh workflow run full-portability.yml --ref <throwaway-branch>`.
 
     - `[ ]` **4.5.b Read and reconcile the outcomes**
