@@ -194,7 +194,7 @@
     },
     "system/.internal/githooks/pre-commit": {
       "classification": "Framework",
-      "pristine_hash": "8a869344b11fcf31f301c1fbaceed49a8156b4e25c7212ffd50ec2de1b5d8196"
+      "pristine_hash": "bfab412a654a3205d087e44f987adc25bc70d5e58a962fb1da0016e0006e28b6"
     },
     "system/.internal/githooks/pre-push": {
       "classification": "Framework",
