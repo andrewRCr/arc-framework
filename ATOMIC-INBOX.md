@@ -3659,3 +3659,19 @@
 - _Approach:_ write the failing case first: an `Active` unit whose branch is in the base. Then refuse both verbs with the
   finishing route as the remedy.
 - _Captured during:_ a read-through of the lifecycle verbs.
+
+### `[ ]` **Say when abandoning or decomposing an item drops its open conflicts**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `0e85a05f`
+
+- _Kind:_ Fix
+- _Area:_ Storage and sync
+- _Observation:_ retiring an item clears every entry of its live ref, open conflict records included
+  (`sweepRefRetirements`, `lib/store/ref/write-retirement.ts`), and no check was found that stops on or names a conflict
+  in its draft or notes. The other side's text survives only in earlier commits of the item's history ref, where nobody
+  is told to look. Read in the code, not reproduced.
+- _Approach:_ reproduce with an item holding an open conflict in its draft. Then have the impact plan name each open
+  conflict before the person confirms. `1d2bfa91` changes the same plan, so take them together. `arc decompose` needs the
+  same line in its preview.
+- _Captured during:_ a read-through of the store's write paths.
