@@ -253,6 +253,9 @@ describe("local prepare incremental reviewer instructions", () => {
     it("how to disclose what its launching session handed it, by the rules attest applies", async () => {
       const { instructions } = await preparedInstructions(...args);
       expect(instructions).toContain("the earlier findings a fix check re-examines, are `assigned` and not also `caller`");
+      expect(instructions).toContain("is `governing-documents` under `given`: list it in `sessionFiles` only where it "
+        + "also reached you another way, and without `caller`");
+      expect(instructions).toContain("Notes, session context and working memory are never governing documents");
       expect(instructions).toContain("An entry whose `origins` include `caller` has a one-line `note`");
       expect(instructions).toContain("and no other entry has one");
     });
