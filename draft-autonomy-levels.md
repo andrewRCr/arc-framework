@@ -48,9 +48,10 @@ without the agent judging what it may do or the Owner being surprised.
     - **Errand tiers.** `determinate` and `judgment` add no lever, and neither is stored. They are words for how a grant
       was given. A `determinate` Errand has a settled approach and runs under the approval of its inbox entry, alone or
       in a queue's list. A `judgment` Errand has an approach to settle and brings a plan first, and the person's answer
-      to the plan ask may grant the run. Both then run to the merge ask, and only a `determinate` one could ever pass
-      it. A session that finds an approach to settle stops and brings a plan, and nothing loosens the other way. The
-      first tier was named `routine` until it met `classify-review-risk`'s class of that name.
+      to the plan ask may grant the run. Both then run to the merge ask. Only a `determinate` list's approval can give
+      the merge ahead for the whole run; at its change gate any Errand's merge can be given ahead (§ Errands). A session
+      that finds an approach to settle stops and brings a plan, and nothing loosens the other way. The first tier was
+      named `routine` until it met `classify-review-risk`'s class of that name.
     - **First inbound set.** Six entries are folded (§ Inbound Dispositions). The stop vocabulary takes
       `review-orchestration-right-sizing`'s four kinds, with the person's approval of the spec and of the merge named
       the design approval and the merge approval. Housekeeping and grooming stay off the ladder. The success signal's
@@ -155,10 +156,10 @@ without the agent judging what it may do or the Owner being surprised.
       stop's answer differed from what the session recommended.
     - **What this model needs from `merge-approval-carry`** (that unit's inbound entry `ed1fd147`). Its carry decides
       the merge approval and a person's confirmation together, on one proof. It extends an approval a person gave and
-      makes none, so the rule that no level or grant supplies merge authority stands. A merge approval given ahead is
+      makes none, so a merge approval stays a person's own, which no level supplies. A merge approval given ahead is
       bound to no head and needs no carry. Until the carry lands, a confirmation is asked again after a clean base merge
       (§ A person's confirmation before merge).
-- **Open:**
+- **Open:** nothing in the model. What remains is the cut and the readiness checks (Next).
 - **Next:** run the extraction; then create-spec for this unit. One thing is owed before readiness for
   `interlock-release-refinement`: its starting design, which that unit holds only by pointer (`35dda44c`), so § The
   commit boundary and the release wrappers stays whole through this draft's consolidation until that unit's planning
@@ -305,9 +306,9 @@ its commits, review, in-scope fixes and publication to the merge ask.
 - **Two tiers, as words and not a field.** A `determinate` Errand has a settled approach and no design call. A
   `judgment` Errand has an approach to settle. Nothing stores the tier, since how the grant was given already says it:
   by the approval of an entry with no plan, or at a plan's approval. The tier decides two things and nothing else:
-  whether a plan is brought before the build, and whether the merge ask could ever be released. A session that finds an
-  approach to settle in a `determinate` Errand stops and brings a plan, as any design question does; nothing moves an
-  Errand the other way.
+  whether a plan is brought before the build, and whether a queue's approval can give the merge ahead for the whole run
+  (the merge given ahead, below). A session that finds an approach to settle in a `determinate` Errand stops and brings
+  a plan, as any design question does; nothing moves an Errand the other way.
 - **`judgment`: the plan ask names its recommended answer.** The session brings its approach before it builds: what it
   will change, the choice it made and what it set aside. The ask ends with one question, composed by the CLI, that names
   the answer the session recommends: the plan and a run to the merge ask, with what that hands over, or the plan alone,
@@ -609,22 +610,25 @@ Detection is identical at every level: the CLI supplies signals, and the agent c
   its `session.autonomy` ladder because that ladder ranked commit and push, which have no natural order. This model
   ranks stop boundaries that nest, lives per work unit, and widens review rather than skipping it — a reversal of a
   recorded decision, so supersession rather than amendment (`strategy-adr-methodology` § Choosing the right tier). The
-  new record carries forward what ADR-016 got right: the integration interlock always stops, quality-gate failures stop
-  at every level, push and sync timing stay mechanics settings, and the interlock vocabulary. ADR-018 takes a dated
-  amendment: its trigger-set ladder stands, its line keeping task-interlock off that ladder "per ADR-016" points to the
-  new record for where task-interlock is now released, and its half on wrapper authorization goes with ADR-017. ADR-017
-  is superseded, not amended: streamlining the wrappers reverses its decision that a wrapper is opt-in and authorized by
-  configured permission, and the record that supersedes it is written with `interlock-release-refinement`'s build.
-  ADR-030 is unchanged: a grant is the holder making the reserved decision in advance, which its rule-authority reading
-  already covers. ADR-001 takes a dated amendment and is not superseded: its co-development principle and `task` as the
-  default stand, the amendment notes that many sessions at once are now ordinary, and the new record carries the
-  reconciliation with the wider levels. No ADR file exists during planning: the spec carries these dispositions, and the
-  records are written with the first part's build.
+  new record carries forward what ADR-016 got right: a merge always takes the person's own approval, quality-gate
+  failures stop at every level, push and sync timing stay mechanics settings, and the interlock vocabulary. ADR-018
+  takes a dated amendment: its trigger-set ladder stands, its line keeping task-interlock off that ladder "per ADR-016"
+  points to the new record for where task-interlock is now released, and its half on wrapper authorization goes with
+  ADR-017. ADR-017 is superseded, not amended: streamlining the wrappers reverses its decision that a wrapper is opt-in
+  and authorized by configured permission, and the record that supersedes it is written with
+  `interlock-release-refinement`'s build. ADR-030 is unchanged: a grant is the holder making the reserved decision in
+  advance, which its rule-authority reading already covers. ADR-001 takes a dated amendment and is not superseded: its
+  co-development principle and `task` as the default stand, the amendment notes that many sessions at once are now
+  ordinary, and the new record carries the reconciliation with the wider levels. No ADR file exists during planning: the
+  spec carries these dispositions, and the records are written with the first part's build.
 - **A second record, for the merge given ahead.** It is written with that unit's build and amends `DEV-RULES.ARC` §
   Merge authority and the exact-head sentence of § Review-Increment Invariant, with `strategy-integration` § Terminal
   Integration Authority: a merge still takes the person's explicit approval, which they may give ahead for one Errand or
   for a `determinate` list, under conditions the CLI checks at the exact head. It keeps the invariant's point, that a
   merge approval is never inferred, and says why the conditions are the CLI's to check and never the session's to judge.
+  Other text says the integration interlock always stops and is read against the record when it is written: the
+  always-loaded brief's vocabulary line, `run-errand`'s integration interlock, `DEV-RULES.ARC` § Scaled Process and the
+  cohort record's floor.
 
 ### Commits and pushes inside a span
 
@@ -1052,12 +1056,13 @@ relays.
   autonomy log counts how often.
 - **Not manufactured from the grant:** an Owner-accepted review terminus (accepting residual risk after seeing the
   result stays its own decision, unless a later amendment to the Approval-Gate Invariant, separately approved, expressly
-  says otherwise), a complete pass the lane's policy does not owe, inside the ceiling or past it, and merge authority.
-  Such a pass takes one exact approval, shown with what that one pass costs, the convergence result that recommends it
-  and the session's own recommendation, and the grant then resumes. An accepted stop is a normal end to review, not a
-  failed or lesser one: once the person gives it, the run goes on as it would after a clean pass. Beyond these, a grant
-  carries a finding's disposition, new material review spend, a destructive act or merge authority only where the
-  contract that owns that boundary expressly grants it. For a finding's disposition that contract is
+  says otherwise), a complete pass the lane's policy does not owe, inside the ceiling or past it, and a merge approval
+  the person did not give. Such a pass takes one exact approval, shown with what that one pass costs, the convergence
+  result that recommends it and the session's own recommendation, and the grant then resumes. An accepted stop is a
+  normal end to review, not a failed or lesser one: once the person gives it, the run goes on as it would after a clean
+  pass. Beyond these, a grant carries a finding's disposition, new material review spend, a destructive act or merge
+  authority only where the contract that owns that boundary expressly grants it. For the merge that contract is the
+  decision record of the merge given ahead (§ Errands). For a finding's disposition that contract is
   `review-orchestration-right-sizing`'s, and § Errands' policy asks one change of it, which part 1 makes after that unit
   lands: a dispositions ask may be released while a decline or deferral of a finding the reviewer graded minor waits,
   proposed and undecided, for the merge ask.
