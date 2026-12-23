@@ -44,6 +44,11 @@ describe("former slug rule", () => {
     const original = ruleRecord("work-item/record", other, own);
     expect(await checkFormerSlug(change(other, ruleView([original]), { content: "" }))).toEqual([]);
   });
+  it("admits promoting an Errand that already has the form of a UID as its name", async () => {
+    const errand = ruleRecord("work-item/record", other, own);
+    const held: RuleLookups = new Map([[`slug:${other}`, { status: "ok", result: { reference: errand.reference } }]]);
+    expect(await checkFormerSlug(change(other, ruleView([errand], held), undefined, "work-item/meta"))).toEqual([]);
+  });
   it.each(["12345678-1234-4234-8234-123456789ab", "12345678-1234-9234-8234-123456789abc", "12345678"])("admits %s, which no command reads as a UID", async (name) => {
     expect(await checkFormerSlug(change(name))).toEqual([]);
   });

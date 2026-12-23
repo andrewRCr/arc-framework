@@ -130,7 +130,10 @@ export async function openOrdinaryErrand(
       + "Choose another slug and retry `arc errand open`.");
   }
   const uidForm = uidFormCondition(slug);
-  if (uidForm !== undefined) return openRefusal("identity-conflict", `${uidForm} Choose another slug and retry \`arc errand open\`.`);
+  const uidFormRefusal = uidForm === undefined ? null
+    : openRefusal("identity-conflict", `${uidForm} Choose another slug and retry \`arc errand open\`.`);
+  // partial protection stores no Errand to resume, so there every open takes a new name
+  if (uidFormRefusal !== null && options.protection !== "full") return uidFormRefusal;
   const originEntry = options.inbox?.title.trim() || null;
   const originEntrySourceDigest = originEntry === null ? null : options.inbox?.sourceDigest ?? null;
 
@@ -218,6 +221,7 @@ export async function openOrdinaryErrand(
         claimKind = resumed.kind;
       }
     } else {
+      if (uidFormRefusal !== null) return uidFormRefusal;
       const parsed = TransientIdentityRecordV3Schema.safeParse({
         version: 3,
         slug,
