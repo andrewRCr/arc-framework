@@ -47,22 +47,23 @@
 - _Created:_ `2026-12-23`
 - _Id:_ `e965717d`
 
-- _Observation:_ The autonomy-levels model leaves five things to this unit's spec, and they are written only in
-  `draft-autonomy-levels.md`, which is retired when that unit's spec is created. (1) This unit's spec waits for an eval
-  run of a level across both tasks of `workflow-eval-harness`'s two-task job, with its pass mark fixed first: the same
-  finished result as the run that stops at every task, with the rework recorded as the cost (that unit's inbound entry
-  `dd9523e1`). (2) The route by which a provisional decision, once the person confirms it, is written into the spec as a
-  forward amendment. (3) Under park-don't-halt, how a held task's uncommitted edits stay out of later tasks' commits,
-  how the tasks that depend on it are ordered, and how a close names its tasks and its commits while a task is held,
-  since the default close takes the cursor's task, a named parent closes every open child (`prepareTaskTargets`) and
-  default capture takes every uncaptured commit (`planTaskCaptures`); the model's default is that a task which shares a
-  file with the held edits, or whose checks would run over them, counts as dependent and waits. (4) A commit amended
-  after its task closed: the next default close attributes it to that task (`planTaskCaptures`), but after the unit's
-  last task closes no close follows and the listing of unclosed task commits is empty (`computeUnclosedTaskCommits`);
-  more cases fall outside the attribution, among them an amend in the same second as its commit, two tasks' commits that
-  share an author line (`captureRoute`), and a commit whose copy key could not be computed (`computeCopyKeys`). (5) What
-  closes a task and advances the cursor where no commit carries it: a task with no tracked change, which the model
-  closes as `--state-only` does today, a split whose close rides its last commit, a deferred task, the verification task
-  that stays open through the reads, and a span under `arc.commitInterlock: manual` that ends uncommitted.
+- _Observation:_ The autonomy-levels model leaves five things to this unit's spec, written in
+  `draft-autonomy-levels.md`, which is retired when that unit's spec is created, and in this unit's draft, § Tasks
+  inside a span. (1) This unit's spec waits for an eval run of a level across both tasks of `workflow-eval-harness`'s
+  two-task job, with its pass mark fixed first: the same finished result as the run that stops at every task, with the
+  rework recorded as the cost (that unit's inbound entry `dd9523e1`). (2) The route by which a provisional decision,
+  once the person confirms it, is written into the spec as a forward amendment. (3) Under park-don't-halt, how a held
+  task's uncommitted edits stay out of later tasks' commits, how the tasks that depend on it are ordered, and how a
+  close names its tasks and its commits while a task is held, since the default close takes the cursor's task, a named
+  parent closes every open child (`prepareTaskTargets`) and default capture takes every uncaptured commit
+  (`planTaskCaptures`); the model's default is that a task which shares a file with the held edits, or whose checks
+  would run over them, counts as dependent and waits. (4) A commit amended after its task closed: the next default close
+  attributes it to that task (`planTaskCaptures`), but after the unit's last task closes no close follows and the
+  listing of unclosed task commits is empty (`computeUnclosedTaskCommits`); more cases fall outside the attribution,
+  among them an amend in the same second as its commit, two tasks' commits that share an author line (`captureRoute`),
+  and a commit whose copy key could not be computed (`computeCopyKeys`). (5) What closes a task and advances the cursor
+  where no commit carries it: a task with no tracked change, which the model closes as `--state-only` does today, a
+  split whose close rides its last commit, a deferred task, the verification task that stays open through the reads, and
+  a span under `arc.commitInterlock: manual` that ends uncommitted.
 - _Approach:_ Settle each in this unit's spec. The eval run comes first, since its result can change the level's design.
 - _Captured during:_ `autonomy-levels` draft-design, at readiness
