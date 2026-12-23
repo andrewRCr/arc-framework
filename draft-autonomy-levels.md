@@ -95,6 +95,10 @@ without the agent judging what it may do or the Owner being surprised.
     - Whether a queue's approval carries the raise confirmation once for its list. § The grant completes a raise to
       `merge-ready` only on an explicit answer to the CLI's confirmation text, and a queue's approval is one answer for
       many raises.
+    - Whether a `judgment` Errand's plan approval is its grant with nothing more said. § Errands makes that approval the
+      grant, while the Errand design made a grant an opt-in that is never the default, and § The grant completes a raise
+      to `merge-ready` only on an explicit answer to the CLI's confirmation text. Open with it: how a person approves a
+      plan and keeps today's stops, and whether the plan ask carries that confirmation.
     - Whether the tier is a stored field at all, or is already said by how the grant was given and whether it names a
       merge release.
     - Review spend under a grant. `review.standard_max_passes` is one project-wide ceiling, and fix reads run outside
@@ -296,9 +300,10 @@ its commits, review, in-scope fixes and publication to the merge ask.
   approved before the build, and whether the merge ask could ever be released.
 - **`judgment`: the plan is approved first.** The session brings its approach before it builds: what it will change, the
   choice it made and what it set aside. The person's approval of that plan is the Errand's design approval and its
-  grant, and the run continues to the merge ask. Where review finds nothing, the asks number as today's two, the commit
-  and the merge, and the first moves to before the build, where it can still shape the work; the review-round asks today
-  adds on top are the ones the grant takes away.
+  grant, and the run continues to the merge ask; how that approval carries the raise confirmation, and how a person
+  approves a plan while keeping today's stops, are open (§ Grooming Status). Where review finds nothing, the asks number
+  as today's two, the commit and the merge, and the first moves to before the build, where it can still shape the work;
+  the review-round asks today adds on top are the ones the grant takes away.
 - **`routine`: the queue's approval is the grant.** A person approves a queue as a list of named entries, and that
   approval covers exactly those entries. An entry added later has no grant until the person approves it. An Errand
   opened outside a queue takes its grant from the person's word when it opens.
@@ -661,10 +666,11 @@ relays.
 - **Not manufactured from the grant:** an Owner-accepted review terminus (accepting residual risk after seeing the
   result stays its own decision, unless a later amendment to the Approval-Gate Invariant, separately approved, expressly
   says otherwise), a pass beyond the recorded envelope, and merge authority. A pass beyond the envelope takes one exact
-  approval, shown with its cost and the session's recommendation, and the grant then resumes. An accepted stop is a
-  normal end to review, not a failed or lesser one: once the person gives it, the run goes on as it would after a clean
-  pass. Beyond these, a grant carries a finding's disposition, new material review spend, a destructive act or merge
-  authority only where the contract that owns that boundary expressly grants it.
+  approval, shown with what that one pass costs, the convergence result that recommends it and the session's own
+  recommendation, and the grant then resumes. An accepted stop is a normal end to review, not a failed or lesser one:
+  once the person gives it, the run goes on as it would after a clean pass. Beyond these, a grant carries a finding's
+  disposition, new material review spend, a destructive act or merge authority only where the contract that owns that
+  boundary expressly grants it.
 - **The CLI computes.** Boundary verbs return a typed `continue | stop | relay | break-out` with precomposed text; `arc
   autonomy set <level>` returns a precomposed confirmation naming the concrete next stop. The results are typed
   parameters and continuations that a workflow compiler can compose (`composable-workflows`); the model adds no
@@ -949,7 +955,7 @@ only to the final interlock, never to the merge, as the invariant this one succe
 Two units of the cohort were taken into this one, section by section, and then abandoned. No cut shape retires a unit
 wholly into an existing one (`cutShapeCardinalityIssue` asks every shape for a new member), so each was folded here by
 hand, and this table is the record of where its text went. Independent readers compared both retired drafts with this
-one in six full passes. What each pass found lost or weakened was restored, and each difference it found that is
+one in seven full passes. What each pass found lost or weakened was restored, and each difference it found that is
 deliberate is named in the table. An abandoned unit's records stay readable in the store's history under its UID, at
 `refs/arc/history/work/<UID>`, in the commit before the abandon: `errand-autonomous-advance` is
 `f1934491-a788-4243-ac1a-b479fd8fb27e` and `lifecycle-advancement-provenance` is `586e784b-fefd-40b3-a3ec-b83f891187ed`.
@@ -960,7 +966,7 @@ deliberate is named in the table. An abandoned unit's records stay readable in t
 | `errand-autonomous-advance`        | Problem / Motivation                           | carried, with one change                    | § Problem / Motivation, the run that showed the problem; § Success Signal's Errand bullet. It held that an Errand carries no unsettled design; § Errands gives a `judgment` Errand a plan the person approves before it is built                                                                                                                                                                                                                                                                                                                                        |
 | `errand-autonomous-advance`        | Why This Is Its Own Work Unit                  | dropped                                     | Its case for a separate unit is reversed by § Cohort Restructure; its point that an Errand has no task axis is in § The level names where the agent next stops for the Owner, and the adapter's part in settling replies is in § Errands                                                                                                                                                                                                                                                                                                                                |
 | `errand-autonomous-advance`        | Provisional Direction                          | dropped                                     | A heading with no text of its own; its seven subsections follow                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `errand-autonomous-advance`        | One explicit grant over one exact Errand claim | carried, with two changes                   | § The grant: binding, the CLI computes. It offered a grant only after an Errand is opened; § Errands lets a queue's approval grant for its named entries first, and § Grooming Status holds what that needs. It paused only on a break-out or at the merge; a person may also name exceptions where the run stops (§ Kinds of stop)                                                                                                                                                                                                                                     |
+| `errand-autonomous-advance`        | One explicit grant over one exact Errand claim | carried, with three changes                 | § The grant: binding, the CLI computes. It offered a grant only after an Errand is opened; § Errands lets a queue's approval grant for its named entries first, and § Grooming Status holds what that needs. It paused only on a break-out or at the merge; a person may also name exceptions where the run stops (§ Kinds of stop). It made a grant an opt-in that is never the default; § Errands makes a `judgment` Errand's plan approval its grant, and what that leaves open is in § Grooming Status                                                              |
 | `errand-autonomous-advance`        | Authority included by the baseline grant       | carried, with one change and one point open | § Errands: what a grant covers, the arm in the finding mutation guard. Whether a grant's naming an act that cannot be undone clears the stop every level has is open (§ Grooming Status). A commit or push setting can still withhold inside a granted run: under `manual` each commit waits for its own approval (§ Interlock composition)                                                                                                                                                                                                                             |
 | `errand-autonomous-advance`        | Break-out triggers                             | carried, with two changes                   | § Errands: break-outs on an Errand's run; § Kinds of stop; § The grant: invalidation, the ratchet. A change to one of the grant's own coordinates suspends it whether or not it widens the grant, which is stricter than this section asked. An unavailable tool halts the run as a stall and suspends no grant (§ Detecting a break-out), where this section had any failure with no typed remedy suspend it                                                                                                                                                           |
 | `errand-autonomous-advance`        | Review spend and convergence                   | carried, with one change                    | § The grant: invalidation, not manufactured from the grant. It ruled out a second ceiling in a first design; § Grooming Status holds a tier's lower ceiling as an open proposal, with that case against it                                                                                                                                                                                                                                                                                                                                                              |
