@@ -298,13 +298,6 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Goal:_ The branch carries the known-failures change as it merged, and every later task binds to that change's merged
   contracts rather than to § 13's expectation of them.
 
-- _Note:_ The cursor stops here until that change's pull request shows merged into `main`; `arc status` can report it
-  shipped before then.
-
-- _Note:_ From here until this change lands, a failure the known-failures process hands back as a product deadline
-  under load comes here (§ Non-Goals): that case scales its concurrency to the runner on the platform where it nears
-  the deadline, in a revision parent, and twenty publishers stay covered on macOS and Linux.
-
     - `[x]` **4.2.a Merge `main` into the branch**
         - Merged `66c4003482` (#1603). 81 of the 82 conflicting files were tests in which the branch had only
           converted limits; each takes `main`'s file with its limits converted again. `DEV-RULES.PROJECT.md` keeps the
@@ -317,9 +310,15 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           erased, every merged test file reads as `main`'s, at the same values.
 
     - `[ ]` **4.2.b Re-read its merged code against § 13**
-        - The shard record and `ARC_PORTABILITY_RECORD`; `TestTimeLimitError` and the helpers that hand it back; the
-          time-limit rule; the list's schema, its `text` and cleanup rules and `portability:check`; the routing stages.
-        - A difference from § 13 goes through the amendment gate (`arc-amend-design`) before the task that binds to it.
+        - Read at `254bb07f5b`, each matching § 13: the shard record (`src/lib/portability-record.ts`), which the shard
+          action asks for on every platform, Linux included; `TestTimeLimitError`, now handed back also through
+          `execaWithTimeLimit`, `execFileWithTimeLimit` and the Git daemon's watchdog; the check's time-limit rule, on
+          the first error's message, name or causes; the list's schema (`per-file` or a capture's ID, `text` on every
+          entry), its cleanup ratchet and `portability:check`; the routing stages and the raised-limit convention, in
+          that change's spec § 2 and § 9. Nothing went to the amendment gate.
+
+- _Outcome:_ The branch carries the known-failures change as merged (`66c4003482`), and every contract § 13 expected
+  holds there, so the tasks after this one bind to it unchanged.
 
 ### `[ ]` **4.3 Read runs, samples and timeouts in the derivation script — § 6, § 8.1**
 
