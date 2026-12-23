@@ -19,10 +19,10 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** activate-design-unit Step 4 — Publish the work branch
+- **Next Action:** Start Task 1.1 — The store compares observations before it prepares a write
 
-- **State at Handoff:** `1f505bf0c8e50f3fe1732c8deb2694bef2c4c2ed`
-- **Commit at Handoff:** `03ae737e69882b749e931cf0ef2151d8a86cfe8c`
+- **State at Handoff:** `3d26e02d9d3522c4a3a85ff38b253d180f0a9da4`
+- **Commit at Handoff:** `bebb3f489fdc0f19810b038e5cda876351a58f13`
 
 ## Session Context
 
@@ -32,11 +32,7 @@
 
 ### Remaining Work Before Returning to Task List
 
-1. Bring this detached checkout up to `main` before grounding any task. It sits at `03ae737e69`, and the specification's
-   claims about code were checked there. Since then `b5f1b7fa13` (#1592) changed how entry fields are written when an
-   entry moves, which D2.2 and D3.1 build on.
-2. Ask `queue.ARC` and `primary.ARC` what goes wrong in drains before cutting the triage tasks (D1.8, D2.8). They run
-   the drains and have not been asked.
+[none]
 
 ### Blockers
 
@@ -44,12 +40,16 @@
 
 ### Additional Context
 
-- The task list is wanted before the build starts on 2026-12-28. `project-manager.ARC` asked to be told if this unit's
-  dates or size change, because `errand-queue-lists` starts after it. Its size has not changed since the design settled.
+- Nothing blocks the build. 2026-12-28 was a target, not a dependency, and the Owner chose on 2026-12-23 to activate now.
+- `review-orchestration-right-sizing` is still being built, with no landing date, and its branch changes files this unit
+  changes too. The overlap is small in Phase 1: `commit-provenance.ts` (task 1.4), and `create.ts`, `selection.ts` and
+  `ref/operation-scope.ts` (task 1.6). It is large in tasks 3.2 to 3.5, in the Errand open, close and abandon code. Its
+  last phase also rewrites workflows and rules that Phases 5 and 6 here edit.
+- Before task 3.2, run `arc status review-orchestration-right-sizing`. If it has landed, merge `main` first. If not, bring
+  the Owner the choice. Recommended: do tasks 3.1 and 3.6 first, then ask again.
 - Project inbox entries `706437a4`, `1fe44ee2` and `6948e252` stay off every queue until this unit lands, since it
   changes the code they fix. `a035ee87`, in the personal inbox, can move at a later drain.
-- `500576ea` (removing files saved by mistake) needs a written design. Proposing it as a small design unit is still to do.
-- The specification's review ended with six fixes that no independent reader has seen, all in D1.1, D1.4, D1.6, D2.8, D3.2
-  and D3.5. The author reread them before finalizing. The task list's own review should read those sections closely.
+- `500576ea` (removing files saved by mistake) needs a written design. Proposing it to the Owner as a small design unit is
+  still to do.
 
 ---
