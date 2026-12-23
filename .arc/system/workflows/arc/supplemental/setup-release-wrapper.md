@@ -11,8 +11,6 @@ arc:
 **When to use:**
 
 - Standalone — user invokes `arc release setup install` directly.
-- Onboarding — invoked from the release-wrapper section in
-  `.arc/system/workflows/arc/initial-setup/01_verify-and-configure.md`.
 - Agent-driven — agent initiates the install on the user's behalf during another workflow or
   session task (e.g., a dogfooding step). The agent surfaces the canonical install-command
   shape — `arc release setup install --harness <name> --mode <mode>` — for the user to
@@ -122,8 +120,7 @@ substance) and waits for an explicit user accept.
 **On accept** — continue to Step 3.
 
 **On decline** — halt. No state has been written; no rollback required. Surface that the choice can be
-revisited later via standalone `arc release setup install`. When invoked from
-`01_verify-and-configure.md`, return to that workflow's release-wrapper section.
+revisited later via standalone `arc release setup install`.
 
 ### Step 3: Install (default-prompt) or skip (bypass)
 
@@ -437,9 +434,7 @@ for future reads.
 
 ## Next Step
 
-- **Standalone invocation:** Run `arc release status` to confirm the engaged posture surface.
-- **Invoked from `01_verify-and-configure.md`:** Return to the calling workflow's release-wrapper
-  section.
+Run `arc release status` to confirm the engaged posture surface.
 
 ---
 
