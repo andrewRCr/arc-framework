@@ -3708,3 +3708,21 @@
 - _Approach:_ check each against the code first. Correct the overview. Bring each ADR's change as a proposal, since an
   accepted decision isn't rewritten to match what was built.
 - _Captured during:_ a read-through of the codebase's structure.
+
+### `[ ]` **Remove code that only tests reach**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `b20de83e`
+
+- _Kind:_ Improve
+- _Area:_ Review
+- _Waits on:_ `review-orchestration-right-sizing`, which changes the review engine.
+- _Observation:_ an import scan found 29 files, about 1,400 lines, that neither the CLI nor the repository's scripts
+  reach, and eight more in `review-gate/core/`, about 1,650 lines, that only tests run. Among them:
+  `pruneRemoteTrackingRefs` (whose docstring says session start runs it), `cutErrandBranch`, `resolveHostedFallback`,
+  `checkoutRefusalFromPreflight`, `lib/git/write-context.ts` (whose docstring claims a live guard),
+  `core/lifecycle-tail.ts`, and the parked position with its three edges.
+- _Approach:_ scan again once the wait ends, since much of this may be gone. For each, decide whether it should be called
+  or removed: a prune or a guard that nothing calls may be a lost behavior. Live files import types from three of the
+  eight. Split it if it outgrows one Errand. While there, test `fromFlip`, the form of an edge the store path runs.
+- _Captured during:_ a read-through of the codebase's structure.
