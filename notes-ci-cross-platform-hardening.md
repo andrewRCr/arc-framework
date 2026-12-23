@@ -549,6 +549,31 @@ temporary repository, and the removals that failed are, as in the fifth run, `lo
   test keeps its repository in a variable of its own. `34adce62b2` lists it beside its earlier entry; the file stays in
   the exposure the general stop (`1ee102bb`) holds.
 
+The whole-suite run at the head that opened the pull request (`51382071539`, 2026-12-23, head `9cc68b69f6`, attempt 1)
+was red on two Windows errors no entry held: 349 errors recorded, 106 covered, 241 in 218 time-limit cases. All 23
+shards reported and all three timing jobs passed. No prepared-copy removal failed and no hook that makes or removes one
+reached its limit. Both reds are `integrate-base-movement.e2e`'s, at file level: 13 of its 15 tests were cut at their
+30-second limits on Windows, and after the file's tests the removal sweep still found two of its temporary repositories
+busy (`EBUSY`). On `main` the same leftover fails in the cut test's own hook and is excused as an error after a time
+limit; the sweep reports it at file level, where it is red. It is read as a time limit's leftover, as
+`review-candidate-supersession`'s in run `51199414349` was, and `f12aefbd5d` lists it `per-file`, its text stopping
+before the random directory name. (That commit's message says six tests were cut; it was 13.)
+
+**Landing on this run.** The Owner chose at 10:47 am CT, through project-manager.ARC, to count this run as the fifth
+landing run was counted, and agreed this reading at 12:22 pm. That departs from spec § 1 in the same two ways: a red run
+is counted, and the list's new entry is covered without a whole-suite run. Its cover, approved at 1:16 pm with
+project-manager.ARC's refinements, is a replay of the check on run `51382071539`'s records with `f12aefbd5d`'s list in
+place of the run's own: green, with no red item and the new entry matched, where the run's own list gives two. Beside
+it, the named-file run of the file (`51407438376`, at `f12aefbd5d`) passed on macOS, which ran once, and failed on
+Windows only at time limits: the same two "a shipped singleton whose publication an overlapping base merge left stale"
+cases on both attempts. Those two have not passed on hosted Windows at the 30-second limit since the fake-program fix
+gave the file's `gh` a Windows launcher; on `main` they fail earlier, since its `gh` cannot run there. They pass at
+raised limits, in 50 to 131 seconds, so they are slow rather than hung, and time out each night until
+test-suite-contention-hardening's derived limits land. What is lost is a green whole-suite run before the merge:
+`main`'s first whole-suite run after the merge, which project-manager.ARC starts by hand, gives it back. The sweep's
+file-level report after a file's cut tests is routed to test-suite-contention-hardening's inbound list as a count at its
+Task 5.6.
+
 ## Amendments
 
 ### A1
