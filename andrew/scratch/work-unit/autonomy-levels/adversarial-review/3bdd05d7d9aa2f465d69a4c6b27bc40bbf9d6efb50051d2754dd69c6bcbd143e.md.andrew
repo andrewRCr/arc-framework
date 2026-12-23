@@ -1,0 +1,21 @@
+Goal: A design draft is being cut. Three passages leave `draft-autonomy-levels.md` for three other units' drafts, and the draft keeps the rest with pointers. Compare the draft before the cut with every file after it, and answer the five questions below. This is a comparison of text, not a review of the design's merits.
+
+Read first, whole (paths are relative to this clone; the files under review-input/ were copied in and are not committed):
+- review-input/before/draft-autonomy-levels.md: the draft before the cut.
+- review-input/after/draft-autonomy-levels.md: what that draft retains after the cut.
+- review-input/after/draft-errand-review-release.md: a new unit's draft. It receives the passage on review rounds under an Errand's grant.
+- review-input/after/draft-interlock-release-refinement.md, with review-input/before/draft-interlock-release-refinement.md: an existing draft. It receives the release-wrappers design and a table that places its own older sections.
+- review-input/after/draft-unit-scoped-review.md, with review-input/before/draft-unit-scoped-review.md: an existing draft. It receives the task mechanics.
+- review-input/after/cohort-approval-flow-refinement.md: how the units relate.
+
+Questions:
+1. Loss or weakening. Is anything the before-draft states absent from every after-file, or stated there more weakly, more broadly or with a changed meaning? That covers a rule, a decision, a condition, a number or its source, an alternative that was set aside and why, a named code symbol, a stated limit, a pointer to another record. Sentences reworded only to turn a pointer or to name a unit differently are expected; say so only where the rewording changes what is claimed.
+2. Part 1 from the retained draft alone. The retained draft's spec will cover "part 1", the grant and the Errand level. Does the retained draft now lack anything part 1 needs, still state as part 1's something that moved, depend on moved text without a pointer, or contradict a destination?
+3. References. In the moved text, does every `§` reference, every "above", "below" and "next bullet", and every "this unit", "that unit", "this draft", "here", "there" and "part 1" resolve to the right thing in its new file? In the retained draft, does any reference point at a section or bullet that is no longer there?
+4. Status. Does any after-file present as open something the before-draft decided, or as decided something it left open? Do each destination's lists of what is resolved, what is open and what was "repaired in review, not read again" agree with the moved text beside them?
+5. Additions. List every rule, claim or number in an after-file that the before-draft does not state. The cut is meant to move text and add only pointers, statements of which unit builds what, and each destination's continuity lists.
+
+Scope: read only. Write nothing but files under review-probes/ and the report. The repository is here if a named symbol needs checking, but the question is the comparison.
+Checks: none needed beyond diffs and searches of these files.
+Rubric: try to break the cut; where it holds, say so plainly and specifically, and invent nothing. Advisor: none. Do the work yourself; don't delegate.
+Report: per finding, its kind (lost, weakened, changed meaning, dangling or wrong reference, wrong status, addition), the file and heading on each side with the quoted text, and why it matters. Then what held up, and what you did not check.
