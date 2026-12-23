@@ -123,6 +123,28 @@ it("lists the inserted ID and version, refuses a stale move, and commits the ref
   expect((await refSnapshot(root))[1]).toBe(refs[1]);
 }, SEQUENCE_TIMEOUT_MS);
 
+it("refuses an entry that an open comment would hide, and adds it once the projected list is corrected and saved", async () => {
+  const root = await repository(), path = join(root, ".arc/user", identity, "INBOX.USER.md");
+  await insert(root, "personal", capture, "Errand");
+  const edit = async (from: string, to: string) => {
+    const content = await readFile(path, "utf8");
+    expect(content).toContain(from);
+    await writeFile(path, content.replace(from, to));
+    await invoke(root, ["save"]);
+  };
+  await edit("Original field notes", "Original field notes <!-- a note");
+  const added = ["route", "--to", "personal", "--section", "Errand", "--kind", "Fix"], stdin = "### **Next concern**\n\nMore notes\n";
+  const [held] = await listing(root, "personal");
+  expect(JSON.parse((await invoke(root, added, 1, { stdin })).stdout)).toMatchObject({ state: "refused", code: "invalid-text",
+    reason: expect.stringContaining(`Entry personal:${held?.id} (Survey concern) opens a comment`),
+    remedy: { text: "Close that comment in the projected list and run arc save, then retry." } });
+  expect(await listing(root, "personal")).toEqual([held]);
+
+  await edit("<!-- a note", "<!-- a note -->");
+  expect(JSON.parse((await invoke(root, added, 0, { stdin })).stdout)).toMatchObject({ state: "routed" });
+  expect(await listing(root, "personal")).toMatchObject([{ id: held?.id }, { title: "Next concern", fields: { Kind: "Fix" } }]);
+}, SEQUENCE_TIMEOUT_MS);
+
 it.skipIf(process.platform === "win32")("leaves an entry edited while its move is being written, and moves the edit at the version found", async () => {
   const root = await repository(), name = "survey-plan";
   await seedWorkUnit(root, name, { identity, meta: { owner: identity, state: "Planning", currentWorkflow: "draft-design" } });

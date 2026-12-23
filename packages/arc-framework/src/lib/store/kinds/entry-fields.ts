@@ -177,7 +177,11 @@ function attachTrailingEntryComments(header: string, body: string, newline: stri
   return { header: `${header}${newline}${body.slice(commentAt).trimEnd()}`, body: body.slice(0, commentAt) };
 }
 
-function entryFieldHeader(raw: string): { header: string; body: string } {
+/** Split an entry at the end of its heading, with any comment that runs on from the heading kept in the header.
+ * @param raw - Heading entry bytes.
+ * @returns The header without its line end, and everything after it.
+ */
+export function entryFieldHeader(raw: string): { header: string; body: string } {
   const firstBreak = raw.indexOf("\n"), bodyAt = firstBreak < 0 ? raw.length : firstBreak + 1;
   const heading = raw.slice(0, firstBreak < 0 ? raw.length : firstBreak).replace(/\r$/u, "");
   const comments = [...raw.matchAll(/<!--[\s\S]*?(?:-->|$)/gu)];

@@ -1,6 +1,7 @@
 /** one shared write-set composer for routing, Errand adoption, return, and survivor carry */
 import { sameReference } from "../store/identity.js";
 import { localCalendarDate } from "../local-calendar-date.js";
+import { applyEntryOptions, type EntryOptions } from "./entry-options.js";
 import { appendEntry, withoutEntry, entryForDestination } from "./entry-text.js";
 import { listCoordinate, readRoutingReceipts, routingReceiptMutations, sameRoutingList } from "./receipts.js";
 import type { Mutation } from "../store/write.js";
@@ -17,9 +18,11 @@ export interface EntryMoveInput {
   destination: ResolvedEntryList;
   entry: Pick<InboxRow, "id" | "raw" | "section">;
   section: string;
+  /** labels, an opening and a decision to write on the entry as it lands */
+  options?: EntryOptions;
 }
-/** companion writes join the caller's primary operation in one atomic batch */
-export interface PreparedEntryMove { writes: Mutation[]; entryId: string; destination: RoutingCoordinate; carried?: "replaced" | "cited" }
+/** companion writes join the caller's primary operation in one atomic batch. `raw` is the entry as the destination will hold it. */
+export interface PreparedEntryMove { writes: Mutation[]; entryId: string; raw: string; destination: RoutingCoordinate; carried?: "replaced" | "cited" }
 /** compose a move without performing any write
  * @param input - resolved records at their observed versions
  * @param context - complete receipt reader, clock and fresh receipt keys
@@ -47,7 +50,7 @@ export async function prepareEntryMove(input: EntryMoveInput, context: InboxCont
   const writes: Mutation[] = [{ action: "put", reference: destination.reference, content: destinationContent, expected: destination.saved?.version ?? null }];
   if (source !== null && !same && source.saved !== null) writes.push({ action: "put", reference: source.reference, content: sourceContent ?? "", expected: source.saved.version });
   writes.push(...routingReceiptMutations(source, destination, { entryId: entry.id, source: origin, destination: home, time: new Date(time).toISOString() }, context));
-  return { status: "ok", result: { writes, entryId: entry.id, destination: home } };
+  return { status: "ok", result: { writes, entryId: entry.id, raw, destination: home } };
 }
 
 /** write an entry as it stands once it is moved or added
@@ -57,9 +60,10 @@ export async function prepareEntryMove(input: EntryMoveInput, context: InboxCont
  * @returns the entry with its destination's fields, dated and attributed where it was not
  */
 export function movedEntry(input: EntryMoveInput, identity: string, now: Date): string {
-  const { source, destination, entry } = input;
-  return entryForDestination(entry.raw, destination.kind, { date: localCalendarDate(now), capturer: capturerOf(source, destination, identity) },
+  const { source, destination, entry, options } = input, date = localCalendarDate(now);
+  const landed = entryForDestination(entry.raw, destination.kind, { date, capturer: capturerOf(source, destination, identity) },
     source === null ? null : listCoordinate(source, entry.section));
+  return options === undefined ? landed : applyEntryOptions(landed, options, date);
 }
 
 // an entry in a personal inbox is that person's own, and one from any other list may be anyone's

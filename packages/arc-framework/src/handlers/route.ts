@@ -1,9 +1,10 @@
 /** CLI boundary for atomic entry routing and insertion. */
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
-import { routeEntry, RouteResultSchema, type RouteResult } from "../lib/inbox/route.js";
+import { pickEntryOptions, type EntryOptions } from "../lib/inbox/entry-options.js";
+import { routeEntry, RouteResultSchema, type RouteEntryInput, type RouteResult } from "../lib/inbox/route.js";
 import { openInboxRuntime, readInboxCommandInput, inboxOutput, type InboxHandlerPorts } from "./inbox-runtime.js";
 /** Source/version are supplied for a move; insertion reads the entry from stdin; a template request reads nothing. */
-export interface RouteOptions { from?: string; expectedVersion?: string; homeVersion?: string; to: string; section?: string; template?: boolean }
+export interface RouteOptions extends EntryOptions { from?: string; expectedVersion?: string; homeVersion?: string; to: string; section?: string; template?: boolean }
 /** Move or insert an entry after the store capability flips.
  * @param entryId - Existing entry identity, absent for insertion.
  * @param options - Source, observed version, and destination.
@@ -19,7 +20,11 @@ export async function handleRoute(entryId: string | undefined, options: RouteOpt
     emitRoute({ schemaVersion: 1, mode: "route", state: "refused", code: "input-unavailable", reason: error instanceof Error ? error.message : String(error), remedy: { text: "Supply the entry on stdin or repair the reported input failure, then retry." } }, ports);
     return;
   }
-  emitRoute(RouteResultSchema.parse(await routeEntry({ ...options, entryId, content }, context)), ports);
+  emitRoute(RouteResultSchema.parse(await routeEntry(routeInput(entryId, options, content), context)), ports);
+}
+
+function routeInput(entryId: string | undefined, { from, expectedVersion, homeVersion, to, section, template, ...rest }: RouteOptions, content: string | undefined): RouteEntryInput {
+  return { entryId, from, expectedVersion, homeVersion, to, section, template, content, options: pickEntryOptions(rest) };
 }
 
 function emitRoute(result: RouteResult, ports: InboxHandlerPorts): void {

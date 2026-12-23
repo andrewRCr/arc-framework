@@ -159,6 +159,16 @@ describe("an entry that came back, moved to any other place", () => {
   });
 });
 
+it("labels the edit that joins an Errand, and a repeat of that carry is done only with the same labels", async () => {
+  const { h, errand } = await startedAndEdited(), to = nameOf(errand);
+  const request = await moveRequest(h.context, "personal", one, to, { options: { kind: "Fix" } });
+  expect(await routeEntry(request, h.context)).toMatchObject({ state: "routed", carried: "cited" });
+  const [original, edit] = await listed(h.context, to);
+  expect([original?.fields, edit?.fields]).toEqual([expect.not.objectContaining({ Kind: "Fix" }), expect.objectContaining({ Kind: "Fix", Cites: one })]);
+  expect(await routeEntry(request, h.context)).toMatchObject({ state: "already-home", entryId: edit?.id });
+  expect(await routeEntry({ ...request, options: { kind: "Improve" } }, h.context)).toMatchObject({ state: "refused", code: "entry-gone", home: { section: "Description" } });
+});
+
 it.each(["a design unit", "an open Errand"] as const)("is taken off the queue and then carried to %s, by the remedy that the queue's offer prints", async where => {
   let h: Harness;
   if (where === "a design unit") h = await cameBack("personal", async harness => ({ to: nameOf(await harness.workUnit("target")) }));

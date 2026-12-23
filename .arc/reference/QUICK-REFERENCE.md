@@ -412,13 +412,15 @@ arc teardown <name> [--husk <absolute-path>]
 arc base sync [--json]
 
 # Inboxes — list a personal, project, or work-unit inbox; move a listed entry, print a section's entry template,
-# or insert one from stdin. --home-version names the copy at the destination that a late edit replaces
+# or insert one from stdin. --home-version names the copy at the destination that a late edit replaces.
+# <options> on a move or an insertion label the entry (--kind, --area, --waits-on, --shapes), put a sentence before its
+# text (--opening), and record today as the day a person decided it (--decided)
 arc inbox <personal|project|slug> [--json]
 arc inbox personal --target <slug> [--json]
 arc route <id> --from <list> --expected-version <version> --to <destination> [--section <name>] \
-  [--home-version <version>]
+  [--home-version <version>] [<options>]
 arc route --to <destination> [--section <name>] --template
-arc route --to <destination> [--section <name>]
+arc route --to <destination> [--section <name>] [<options>]
 
 # Past removals — find why entries were removed, by ID or since a date, in the project inbox, design-unit lists, and
 # your personal inbox

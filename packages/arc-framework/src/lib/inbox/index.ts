@@ -16,6 +16,8 @@ export { removePartialOrigin } from "./partial-origin.js";
 export { readPartialErrand, type InFlightEntry, type PartialErrandRead } from "./in-flight-entry.js";
 export { findEntryRemovals, EntryRemovalsResultSchema, type EntryRemovalsResult } from "./past-removals.js";
 export { findCameBack, judgeCameBack, leaveCameBack, type CameBack } from "./came-back.js";
+export { applyEntryOptions, EntryOptionsSchema, hasEntryOptions, keepsEntryOptions, pickEntryOptions, readEntryOptions, type EntryOptions } from "./entry-options.js";
+export { readBackLists, readBackMove, type ListChange, type UnfitEntry, type WrittenEntry } from "./list-readback.js";
 export { leaveInFlight, readInFlight, unreadInFlight } from "./in-flight-check.js";
 export { readOpenWorkInClone, type OpenPartialErrand, type OpenWorkInClone, type UnreadPartialErrand } from "./open-work.js";
 export { attemptDecision, decisionWentStale, listRecords, recordsKeptChanging, runDecision, DECISION_ATTEMPTS, type DecisionAttempt, type DecisionPlan, type InboxDecision, type LeftEntry, type ReadRecord, type SettledDecision } from "./decision.js";

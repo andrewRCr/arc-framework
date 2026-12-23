@@ -2,6 +2,8 @@
 import { ENTRY_FIELDS, drawEntryId, readRoutedFrom, writeEntryFields, writeRoutedFrom } from "../store/kinds/entry-fields.js";
 import { ENTRY_CONFIGS } from "../store/kinds/entry-configs.js";
 import { rejoinEntryList, splitEntryList } from "../store/concurrency/entries.js";
+import { localCalendarDate } from "../local-calendar-date.js";
+import { applyEntryOptions } from "./entry-options.js";
 import { appendEntry, entryHeadingForDestination } from "./entry-text.js";
 import { mayReplaceEntry } from "./admission.js";
 import { movedEntry, prepareEntryMove, type EntryMoveInput, type PreparedEntryMove } from "./mover.js";
@@ -28,11 +30,16 @@ export async function prepareSurvivorCarry(input: EntryMoveInput, held: InboxRow
   const id = replaces ? held.id : drawEntryId(new Set(splitEntryList(destination.saved?.content ?? "", ENTRY_CONFIGS[destination.kind]).parts.flatMap((part) => part.kind === "entry" && part.id !== undefined ? [part.id] : [])), context.random ?? Math.random);
   const conflict = await entryConflictRefusal(destination, id, context);
   if (conflict !== null) return conflict;
-  const raw = replaces ? replacementProse(entryHeadingForDestination(input.entry.raw, destination.kind), held)
+  const raw = replaces ? replacing(input, held, localCalendarDate(now))
     : writeEntryFields(movedEntry(input, context.identity, now), { Id: id, Cites: held.id });
   const content = replaces ? replaceEntry(destination.saved?.content ?? "", destination.kind, held.id, raw)
     : appendEntry(destination.saved?.content ?? "", input.section, raw);
-  return { status: "ok", result: { ...plan, entryId: id, carried, writes: plan.writes.map((write, index) => index === 0 && write.action === "put" ? { ...write, content } : write) } };
+  return { status: "ok", result: { ...plan, entryId: id, raw, carried, writes: plan.writes.map((write, index) => index === 0 && write.action === "put" ? { ...write, content } : write) } };
+}
+
+function replacing({ entry, destination, options }: EntryMoveInput, held: InboxRow, today: string): string {
+  const raw = replacementProse(entryHeadingForDestination(entry.raw, destination.kind), held);
+  return options === undefined ? raw : applyEntryOptions(raw, options, today);
 }
 
 function replacementProse(raw: string, held: InboxRow): string {

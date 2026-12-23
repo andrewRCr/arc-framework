@@ -6,6 +6,7 @@
  * and I/O adapters in `src/lib/io-context.ts`.
  */
 import { rejectUnsupportedReviewJson, rejectUnsupportedReviewOutputJson } from "./lib/command-input/review-json-option.js";
+import { addEntryOptions } from "./lib/command-input/entry-options.js";
 import { formatCommandPath } from "./lib/command-input/command-path.js";
 import { registerProjectionHooks } from "./lib/store/projection/command-hooks.js";
 import { projectionCommandBinding } from "./lib/store/projection/engine.js";
@@ -85,6 +86,7 @@ import type {
   ActiveRosterCliOptions,
   ActiveInFlightCliOptions,
 } from "./handlers/active.js";
+import type { RouteOptions } from "./handlers/route.js";
 import type { StatusCliOptions } from "./handlers/status.js";
 import type { AgendaCliOptions } from "./commands/agenda/index.js";
 import type { SchemaListOptions, SchemaInstallOptions } from "./handlers/schema.js";
@@ -1630,7 +1632,7 @@ program
     await (await import("./handlers/inbox.js")).handleInbox(list, opts, context);
   }));
 
-program
+const routeCommand = program
   .command("route [entry-id]")
   .description("Move a versioned entry, or insert an entry from standard input")
   .option("--from <list>", "Source list for an existing entry")
@@ -1639,9 +1641,10 @@ program
   .option("--home-version <version>", "Version of the copy at the destination that a late edit replaces")
   .option("--section <name>", "Destination section when its kind has more than one")
   .option("--template", "Print the destination section's entry template and its fields' grammar; writes nothing")
-  .action(withInteractionContext({ machineReadable: () => true }, async (context, entryId: string | undefined, opts: { from?: string; expectedVersion?: string; homeVersion?: string; to: string; section?: string; template?: boolean }) => {
+  .action(withInteractionContext({ machineReadable: () => true }, async (context, entryId: string | undefined, opts: RouteOptions) => {
     await (await import("./handlers/route.js")).handleRoute(entryId, opts, context);
   }));
+addEntryOptions(routeCommand);
 
 const entryCmd = program.command("entry").description("Work with entries in inboxes and design-unit lists");
 entryCmd
