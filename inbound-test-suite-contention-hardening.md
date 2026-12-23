@@ -44,3 +44,22 @@
   its store as § 15 states, and use the three orders as cases of the controlled-overlap test. A fix inside
   `captureHandler` would reach every file that runs a handler.
 - _Captured during:_ `ci-cross-platform-hardening`'s third code review pass, as a sibling of `9c741a69`.
+
+### `[ ]` **Count the removal sweep's file-level failures with what cut tests leave behind**
+
+- _Shapes:_ `§ 15 (the count) and Task 5.6`
+- _Created:_ `2026-12-23`
+- _Id:_ `e47cb7fa`
+
+- _Observation:_ A test cut at its limit can still hold its temporary repository when its file ends. The removal sweep
+  in `__tests__/helpers/temp-repo.ts` then fails at file level ("Failed to remove … after the file's tests"), where the
+  known-failures check reads it as red. The same `EBUSY` in the cut test's own hook is excused as an error after a time
+  limit. Seen twice on hosted Windows, each now with a list entry: `review-candidate-supersession.e2e` in run
+  `51199414349`, and `integrate-base-movement.e2e` in run `51382071539`, where 13 of its 15 tests were cut and two
+  repositories stayed busy. Section 15's count reads only the case that runs next after a cut, so it misses these.
+- _Approach:_ at Task 5.6, count these file-level failures beside the errors that follow a cut. If none remain under the
+  derived limits, close this; the two list entries then leave as their files pass. If any remain, name them in the
+  task's result: whether the check should treat one as an error after a time limit is a separate Errand, since this unit
+  leaves the check's verdict alone. That change could also hide a real leak in a file with a cut test, so it needs the
+  count first.
+- _Captured during:_ `ci-cross-platform-hardening`'s landing.
