@@ -339,6 +339,7 @@ numbers. F15 to F20 are the second reader's F1, F4, F5, F6, F7 and F8; its F2, F
 part of its F5 is F10.
 
 - **The order of decisions held.** Both readers found it sound, so the two rules from round 2 settled it.
+- **Where the majors lay:** all five in text that pass 1's fixes had added, none in the original text.
 - **Cut (F2, F6, F8):** the verdict in review status, the extension that let an Errand's conflict be resolved by hand
   without its approval, and the exception for an Errand's lock that could not be lifted. Right-sizing's specification
   (its D1.14) keeps an Errand's hand resolution with the approver.
@@ -367,6 +368,9 @@ and these five changes read by no independent reader.
   replaces that file for a singleton. The specification now names neither outcome.
 - **Text only (F2, F3, F4):** the hosted wait in `code-review.md` that ends on a failed check, "unfinished" for
   "running" in the merge wait, and a row for a lock that could not be put back.
+
+- **Stored records:** `spec-finalization` numbers 1 (pass 1) and 3 (pass 2). Number 2 is an earlier copy of 3 that gives
+  some findings the wrong origin.
 
 ### Coupling to GitHub
 
