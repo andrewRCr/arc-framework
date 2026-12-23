@@ -68,7 +68,6 @@ or a person wants more than acceptance before a merge, one opt-in record carries
 - A confirmation is never presented as independent review or as review by a second person.
 - No level releases a confirmation and no grant supplies one.
 
-
 ## Left to the Spec
 
 - the record's fields;
