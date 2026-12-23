@@ -351,8 +351,9 @@ short-listing and abandoning leave it as it is.
   already in the list is the cause, the refusal names it.
 - **A split** keeps the original ID on the one part that carries it, or on the first when none does. The other parts get
   new IDs. Every part keeps `Created`, `Captured by` and `Reviewed`. All parts land in one write.
-- `arc entry remove` replaces `arc user inbox-remove`, which goes. Rights stay with `mayRemoveEntry`: anyone may
-  remove from the project inbox or the list of a unit in the backlog, and only the owner from any other unit's list.
+- `arc entry remove` replaces `arc user inbox-remove`, which goes. It takes `--kept` when another entry covers the one
+  it removes (D1.7). Rights stay with `mayRemoveEntry`: anyone may remove from the project inbox or the list of a unit
+  in the backlog, and only the owner from any other unit's list.
 - `arc entry edit` and `arc entry split` follow the right to edit the list's file (`readProjectionEditRights`): anyone
   in the project inbox, each person in their own personal inbox, and the owner in a design unit's list, started or
   not, or in an Errand's description. Anyone else asks the owner, or moves the entry out first where a move is
@@ -608,8 +609,9 @@ another person's inbox. The reader sees "not found in either inbox or an open Er
 entry that never waited in an inbox, such as the one an Errand started from typed text holds, because it has no
 receipt (`prepareTextDescription`). A wait names that Errand instead.
 
-A line with nothing in backticks is unknown. That covers a stage short of the end, such as a spec's approval, and
-anything outside ARC. Each review asks about it.
+A line with nothing in backticks is unknown. So is a name that matches nothing while some open work cannot be read
+(D1.9). That covers a stage short of the end, such as a spec's approval, and anything outside ARC. Each review asks
+about it.
 
 | Kind               | Wait                            | Status                            |
 | ------------------ | ------------------------------- | --------------------------------- |
@@ -1032,9 +1034,10 @@ text.
 - Expectations in today's tests change with the design. Among them: that two independent reorders of the queue both
   apply, and that any set settles every conflict (`queue.test.ts`); that adding an entry writes a receipt
   (`route.test.ts`) and keeps an ID its text brings, which tests such as `source-binding.test.ts` use to set up known
-  entries; that a move and a return restamp `Created` (`mover.test.ts`, `errand-return.test.ts`); that a removal
-  reports a changed entry without refusing (`removal.test.ts`); that `Hold` keeps an entry out of the count
-  (`inbox-state.test.ts`); and the tests of `arc user inbox-remove`.
+  entries; that a move and a return restamp `Created` (`mover.test.ts`, `errand-return.test.ts`); that a removal reports
+  a changed entry without refusing (`removal.test.ts`); that `Hold` keeps an entry out of the count
+  (`inbox-state.test.ts`); the cases of `routing-workflow-contract.test.ts` that run these commands; and the tests of
+  `arc user inbox-remove`.
 - Two clones: an entry kept at a review in one and started in the other comes back, is marked while that Errand is
   open, and names the ended Errand when it is started later.
 - A review with more due entries than one batch, where the first batch is left unanswered; and one past half the cap
@@ -1044,6 +1047,7 @@ text.
 - The project inbox's template, filled in and added, shows in the view with its sentence, kind, area and wait.
 - A new text: a merge, for one entry and in a set; and texts that are empty, or that hold a field line, a heading, a
   `---` line or a comment that is never closed, each of which leaves its entry and the rest of the list as they were.
+  The same for an added entry, a wait, an opening sentence and a part of a split that leave a comment open.
 - Names in the triage read: a unit in the backlog, in planning, paused, being built and being integrated; a renamed
   one; an ended one; a cohort; and a name nothing has.
 - Waits: each row of both tables in D2.4, a renamed unit, a finished unit, and a wait on another person's entry.
