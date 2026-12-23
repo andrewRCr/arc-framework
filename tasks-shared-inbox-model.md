@@ -315,7 +315,7 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
             - an unrelated capture lands after the check: the removal goes again and lands
             - a partial close records `done` and its Errand
 
-    - `[ ]` **2.5.b Find past removals**
+    - `[x]` **2.5.b Find past removals**
         - `arc entry removals <id>...` or `--since <date>` runs on a new store read, `pastRemovals`, which searches commit
           messages in one walk over the refs it covers. Another person's ref is never read. `{ lists: "inboxes", since }`
           is the limited form for the triage and review reads. It allows one day of clock difference between clones.
