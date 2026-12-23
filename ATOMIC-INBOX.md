@@ -3460,31 +3460,6 @@
   checkout. Do not add a new refusal without a case that needs one.
 - _Captured during:_ a read-through of the store's write and sync paths.
 
-### `[ ]` **Lift `arc release commit`'s refusal of every amend where state is in the store**
-
-- _Created:_ `2026-12-23`
-- _Id:_ `8d5686fc`
-- _Kind:_ Fix
-- _Area:_ Checks and hooks
-- _In the personal inbox since:_ `2026-12-22`
-
-- _Observation:_ `arc release commit` refuses every `--amend` where state is in the store (`stateOffBranch` in
-  `runReleaseCommit`, since `d6be6d57c5`), saying it awaits additive capture remapping. That remapping landed about ten
-  hours earlier the same day (`7c118a01bf`): the next default `arc task close` attributes a commit rewritten with new
-  content to its original task by its author line (`planTaskCaptures`), and a message-only amend or a clean rebase keeps
-  its copy key. The wrapper's own close after a commit takes that default path: `createTaskCloseOperations` passes task
-  IDs and the pre-commit snapshot, and names no commit. So the refusal stops what `DEV-RULES.ARC` § Amend scope allows,
-  a same-concern fixup to the latest unpushed commit, and sends a session to a raw `git commit --amend`. The wrapper's
-  log shows 21 amend attempts in the five months before 2026-10-13. Open before lifting it: why the review that added
-  the refusal still found wrapper amends losing capture identity after the attribution had landed.
-- _Approach:_ Find what `d6be6d57c5`'s finding saw, then let the command amend an unpushed commit on the store and keep
-  its refusal for a pushed one (`readPushedHead`). The wrappers are to be streamlined, not dropped, and their fixed
-  grammar keeps an amend of an unpushed commit, so this change stands under it. Not part of this: a rewrite that writes
-  a new author line (`history-policy`'s inbound entry `81eba7e1`), and an amend after a unit's last task closes, which
-  `autonomy-levels` holds for part 2's spec.
-- _Sequencing:_ before launch, and before `interlock-release-refinement` starts, since that unit rewrites this command.
-- _Captured during:_ `autonomy-levels` draft-design, the release-wrappers comparison, 2026-12-22
-
 ### `[ ]` **Keep `arc sync` from pushing a protected base branch**
 
 - _Created:_ `2026-12-23`
