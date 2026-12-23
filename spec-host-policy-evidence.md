@@ -250,12 +250,12 @@ stop ends the attempt. Only D7's list ends the approval.
 
 **The wait.** `arc review checks await` gains `--for-merge`. With it, the command polls the verdict within its existing
 bounds. It goes on while an unfinished check, as D3 defines it, is the only thing left, or while the host cannot be read
-or is still computing. A failed check gives today's `failed / stop` with its logs, and a changed head or pull request
-gives today's result for that. Everything else ends it as `settled / complete`, with the verdict and findings, and the
-next command decides. `run-errand.md` passes the option both times. After the approval, `settled` leads to the merge
-command. Any other result, `failed / stop` included, keeps the approved request, unless it shows a change that ends the
-approval under D7, such as a new head. Without it the command reports checks exactly as it does today, which is how
-`code-review.md` uses it.
+or is still computing. A failed check that holds the merge gives today's `failed / stop` with its logs, and a changed
+head or pull request gives today's result for that. Everything else ends it as `settled / complete`, with the verdict
+and findings, and the next command decides. `run-errand.md` passes the option both times. After the approval, `settled`
+leads to the merge command. Any other result, `failed / stop` included, keeps the approved request, unless it shows a
+change that ends the approval under D7, such as a new head. Without it the command reports checks exactly as it does
+today, which is how `code-review.md` uses it.
 
 ### D5. The last read before the merge
 
