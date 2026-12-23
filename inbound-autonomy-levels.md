@@ -85,23 +85,3 @@
 
 - _Captured during:_ `review-orchestration-right-sizing` `create-spec`, after its first spec review (the Owner,
   2026-12-09, 7:10 am CT, "ok, agreed - A, with the PM's refinements"; the route, 7:42 am CT).
-
-### `[ ]` **Let a grant release the merge for a named class of Errands, under hard conditions**
-
-- _Shapes:_ `§ Kinds of stop (the merge approval, which no level releases), § Errands, and DEV-RULES.ARC's exact-head integration rule`
-- _Created:_ `2026-12-21`
-- _Id:_ `0af0ef83`
-
-- _Observation:_ the stops do not vary with the kind of work, which is a weak point today. Determinate Errands of the
-  kind the Codex runner takes are approved without real feedback by design: the person reads nothing at the merge that
-  would change it. The person would set hard conditions and let a runner carry such Errands through unattended, merge
-  included. The draft holds the merge gate at every level, and `DEV-RULES.ARC` § Review-Increment Invariant forbids
-  prospective merge authority over a head that does not yet exist, so neither allows it.
-- _Approach:_ decide whether a grant may release the merge for a named class of work. A plausible shape is "merge
-  unless": the grant names the class (an Errand from a named queue, for example) and the conditions that stop it (CI
-  not green, a review finding left open, a file outside a stated set, a diff over a stated size, anything touching
-  stored formats or concurrency), and each merge records the grant it relied on. This turns one invariant into a strong
-  default with an explicit, person-approved override, the rule for new designs in this repository. It needs an ADR, and
-  `errand-autonomous-advance` holds the Errand instance of the ladder. Pick a first class narrow enough to land before
-  the first public release.
-- _Captured during:_ the review of the release plan's scope, 2026-12-21.
