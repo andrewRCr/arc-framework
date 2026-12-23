@@ -250,6 +250,13 @@ describe("local prepare incremental reviewer instructions", () => {
       assertSchemaAccepts(CompleteEvaluatorDisclosureSchema, JSON.parse(example ?? "null"));
     });
 
+    it("how to disclose what its launching session handed it, by the rules attest applies", async () => {
+      const { instructions } = await preparedInstructions(...args);
+      expect(instructions).toContain("the earlier findings a fix check re-examines, are `assigned` and not also `caller`");
+      expect(instructions).toContain("An entry whose `origins` include `caller` has a one-line `note`");
+      expect(instructions).toContain("and no other entry has one");
+    });
+
     it("to name its run, and to refer each finding to its report by that run", async () => {
       const { instructions } = await preparedInstructions(...args);
       expect(instructions).toContain("Report a `reviewRunId` unique to this run: a letter or digit, then at most 127 "
