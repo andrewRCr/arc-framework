@@ -935,15 +935,12 @@ continuation, session start follows the split, and the asks read what they show 
           copy. A ready singleton that no launch reached copies nothing.
 
     - `[ ]` **6.2.b The publication ask and the landing asks**
-        - Build `test-first` (one behavior at a time):
-            - on a clean landing the criteria marks and both reads' results arrive in the publication ask; where the
-              code pass runs on the pull request, it reports the criteria result and the code pass still owed
-            - neither ask shows a reviewer's disclosure (A2)
-            - a clean criteria read returned after publication has its record written when it returns, under the
-              approval that called for it, and the merge ask shows it
-            - an interruption before and after that write
-            - from Task 2.4: a retry between writing the criteria pass, closing the verification task and publishing
-              completes all three
+        - The publication ask and the singleton's merge ask carry `landingReads` (`landing-reads.ts`): the last
+          launch's marks, the criteria read's result, the code pass's result, or the code pass still owed on the pull
+          request. They come from records, never a receipt, so no disclosure reaches an ask. A clean criteria read that
+          returns before publication shows as `returned` (`arc review pre-publication --criteria-result`), and the
+          approved `arc publish --criteria-result` writes its record, closes verification and publishes, each once on a
+          retry. One returned after publication is recorded when it returns, and the merge ask shows it.
 
 ### `[ ]` **6.3 Reopen, the archive and the merge's closeout — D2.10, D2.11, D2.12**
 
