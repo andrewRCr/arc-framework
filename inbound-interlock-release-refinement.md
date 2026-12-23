@@ -32,13 +32,11 @@
 
 ### `[ ]` **Settle whether the complex-commit path is workflow-emitted or off-workflow**
 
+- _Shapes:_ `Which commits use the command once the routing tags go`
 - _Created:_ `2026-12-23`
 - _Id:_ `b9b19a51`
 - _Routed from:_ project § Inbox
 
-- _Kind:_ Decide
-- _Area:_ Guidance and skills
-- _Waits on:_ whether the release wrappers remain, an open question in `autonomy-levels`' draft, which may make this moot.
 - _First captured:_ `2026-07-30`
 
 - _Observation:_ `prepare-commits.md` is the only committing workflow with no release-routing class tag, so it defaults
@@ -49,4 +47,4 @@
   callout or state the raw-routing exemption at the commit step. The always-loaded review invariant already supplies
   the gate; this is routing authority, not a missing approval rule.
 
-- _Captured during:_ `judgment-authority-model` Task 4.3; placed at the retirement of `interlock-release-refinement`.
+- _Captured during:_ `judgment-authority-model` Task 4.3.
