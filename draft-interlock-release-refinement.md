@@ -1,9 +1,9 @@
 # Draft: Interlock & Release Routing Refinement
 
-**Purpose:** Strip the release wrappers to the commit boundary an autonomy level consults: `arc release commit` and `arc
-release push` always on, with a fixed grammar, and without the opt-in, the setup marker, the routing tags, the interlock
-check, the audit entries and the pass-through of Git flags. Where a commit waits on a person's approval, the command
-refuses it until the call carries their answer.
+**Purpose:** Strip the release wrappers to the commit boundary an autonomy level consults: `arc release commit` and
+`arc release push` always on, with a fixed grammar, and without the opt-in, the setup marker, the routing tags, the
+interlock check, the audit entries and the pass-through of Git flags. Where a commit waits on a person's approval, the
+command refuses it until the call carries their answer.
 
 - **Direction:** the purpose was rewritten on 2026-12-23, when the release wrappers were kept and streamlined. The
   sections below predate it and describe routing this unit no longer refines; its planning starts from its inbound
