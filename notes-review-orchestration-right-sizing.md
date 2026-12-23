@@ -2583,6 +2583,9 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
       60 s limit and `review-accepted-stop.e2e`'s cancelled-dispatches case (its CLI call's 20 s limit), both this
       branch's files, and ten in `pre-publication-correction-proof`, `review-extra-pass-continuation`,
       `review-status-errand-correction`, `review-fan-out-lifecycle` and `errand.e2e`.
+    - The third (`51212919197`): macOS clean. Windows, `main`'s kind only: `review-status-base-movement`'s five new
+      cases fail as its twelve that fail on the nightly do, `review-status-errand-fallback`'s four are the no-token
+      `gh` call in more detail, and `status-composition`'s four carry the nightly's text.
 - **Task 5.2, first round (2026-12-22).** Built in a lane on 5.5's staged tree, where its full tiers passed.
   `arc review respond`'s first call is the ask. It carries the criteria read's dispositions beside the code read's,
   counted apart; each code fix's reader (`provisionalPassAssessment.fixReader`); closure's `cancelled` and `codeBar`;
