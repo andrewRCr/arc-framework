@@ -134,3 +134,20 @@
   draft's § Staging.
 
 - _Captured during:_ preparing this unit's planning brief.
+
+### `[ ]` **Don't let a granted Errand reach its merge on the session's own word that no review was owed**
+
+- _Shapes:_ `§ Errands (what a grant covers) and part 1's merge ask`
+- _Created:_ `2026-12-23`
+- _Id:_ `d2498c84`
+
+- _Observation:_ `arc errand merge` doesn't refuse an Errand that was never reviewed. The session declares the
+  obligation in its own request to `arc review resolve`, an `exempt` one gets `no-op`, and nothing in the merge derives
+  it again. `review-orchestration-right-sizing` keeps this: its merge treats a missing code read as a blocker only when
+  the session's request says `lane: "reviewed"`, so `lane: "auto"` merges with nothing read. Today the person's look at
+  the finished change, before its commit, covers the gap. A grant removes that look.
+- _Approach:_ the full answer is an obligation ARC derives for itself, which `review-request-contracts` owns and which
+  isn't planned before this part. A narrower rule needs none of it: `arc review status` already reports an Errand's
+  unsettled review lane as `review-required`. Under a grant, have the merge read that. If no code review has settled on
+  the head, the run stops, or the merge ask opens by saying so, and only the person can answer that none is needed.
+- _Captured during:_ a read-through of the review commands, with the review unit's answer on its own branch.
