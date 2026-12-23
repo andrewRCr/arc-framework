@@ -94,7 +94,7 @@
   its own remedy; whether an amend reads the remote itself is decided with the amend admission (entry `8d5686fc`).
 - _Captured during:_ a read-through of the checks and interlocks.
 
-### `[ ]` **Admit an amend of an unpushed commit where state is in the store, on the two conditions its refusal waits for**
+### `[ ]` **Admit an amend of an unpushed commit where state is in the store, on its refusal's two conditions**
 
 - _Created:_ `2026-12-23`
 - _Id:_ `8d5686fc`
