@@ -18,7 +18,7 @@
 
 - **Next Action:** draft-design § Draft in the resolved level — bring the results and the audit method into the draft
 
-- **State at Handoff:** `199f77f26c21af60c4472db8c2fafe21c3aef5b0`
+- **State at Handoff:** `ebcb4704e06c88f60c27e520d296e87e1c0d9cb7`
 - **Commit at Handoff:** `03ae737e69882b749e931cf0ef2151d8a86cfe8c`
 
 - **PR URL:** [none]
@@ -66,6 +66,5 @@ No task list yet. Before the draft can close:
 - Three ideas from the closing discussion are routed: the rule for where a rule loads, to `loadset-composition`'s
   inbound list (`99b485b7`); a light entry point for short tasks (`709733cd`) and a rules audit for projects
   (`bbbe60fb`), to the personal inbox.
-
 
 ---
