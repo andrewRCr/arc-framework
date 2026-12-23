@@ -2989,6 +2989,24 @@ unanswered look at the head stays open on an empty source list, old attempts on 
   names the command that moves the review, the hosted request with its input where none was made and the hosted wait
   with its handle where one is pending, tested by running the remedy to a verdict and the checkpoint again.
 
+#### Task 6.1.d's second half, as built, and the owed hosted read (2026-12-23)
+
+- **As built (first pass, at `574fe3c4ac`):** without `--json`, every inventory command prints a short reading from one
+  renderer: state and meaning, the command's own facts, `Next:`, what the Owner decides or the caller adds, and the
+  runnable line, stdin inlined. A refusal or stop goes to stderr, success to stdout, the exit status the same in both
+  modes. 24 commands read first, the checkpoint and both merges and the base merge included; four stay JSON-only.
+  `review change-request open` refused its own `--json`, now fixed. Thirteen shipped workflow and method files read
+  these results; Phase 7 adds `--json` there.
+- **The owed hosted read: the locus moved, the admission did not.** The approved remedy named
+  `arc review hosted request -`, but run as printed on the fixture it looped, since a request without a launch binds
+  nothing. Binding the owed launch inside the request was built and reverted: it refused launch-less requests that 15
+  tests admit, an admission change nobody approved. And with the owed launch recorded, the real order, the checkpoint
+  stops first at `review-closure-open` (`code-read-owed`), whose remedy reruns the checkpoint; a singleton's
+  reservation is minted only from that owed read, so `hosted-reservation-pending` is reached only in fixtures. The fix
+  goes to the closure arm instead: it names the hosted request carrying the owed launch's `launchId`, or the await with
+  its handle once requested, through one composer shared with publication and status. That is Task 6.1's own goal; a
+  change to what the request admits or to the checkpoint's order would come back to the Owner.
+
 #### Task 6.5, second pass, and its stops (2026-12-23)
 
 - **As built.** The checkpoint's own reconcile counts the overlap from the plan it merged by. `arc check new-head`
@@ -3029,6 +3047,22 @@ unanswered look at the head stays open on an empty source list, old attempts on 
   questions whose answers nothing reads, not a wrong result.
 - **Proposed:** ask the two questions only of a design unit, so an Errand's ask drops them; set aside writing them into
   an Errand's stop, which no reader consumes, and into its launch, which needs a stored field D1.16 does not list.
+
+#### The merge of `main` at `4be5266c65` (in progress, 2026-12-23)
+
+- **Before it:** `main`'s new `lint:import-cycles` check (#1601) found a loop this branch made (the lane's pass count
+  read a Candidate's ancestors through local preparation's composition, which reaches the status composition and back).
+  Broken in `72f20422fe` by giving the Candidate reader its own module; the record is pruned after the merge.
+- **Resolved:** `errand-merge.test.ts`'s imports; `manualBaseReconcile` no longer requires complete integration
+  evidence, with a case for each; two of `main`'s expectations take this branch's Errand reconcile command and `main`'s
+  new currentness reason; `main`'s base-movement case expects the checkpoint's own merge on the store.
+- **Decided: older records keep today's review, by whether the owner has a launch.** `main`'s new
+  `hosted-discharge-moved-local-review` cases (a Candidate owner with no launch) failed because the discharge reader
+  turned on its launch-only reads for any stored target without a delivery vehicle. Lineage cannot be the test: the
+  branch's fan-out case is a Candidate owner the branch seeds with launches, which carries by the head comparison. So
+  the reader keys its launch-only reads and its head comparison on the owner having a launch; an owner with none keeps
+  its own applicability projection, as on `main`. Set aside: keying on a delivery plan, which reverses the spec's rule
+  that a stack member keeps today's review.
 
 #### At the next merge of `main` (planned, 2026-12-22)
 
