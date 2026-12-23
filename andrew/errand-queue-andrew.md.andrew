@@ -12,26 +12,6 @@
 - _Rank:_ `aD`
 - _Id:_ `2f79d90a`
 
-### **Read only the resuming owner's personal history in resume's freshness check**
-- _Inbox:_ `personal`
-- _Rank:_ `aE`
-- _Id:_ `cdbc495c`
-
-### **Give a refused review root-selection read the selector-restore remedy only when its own content caused the refusal**
-- _Inbox:_ `personal`
-- _Rank:_ `aG`
-- _Id:_ `082a6d4e`
-
-### **Scope a stored path's owner-mismatch diagnostic to listings of its kind**
-- _Inbox:_ `personal`
-- _Rank:_ `aH`
-- _Id:_ `2ef94a77`
-
-### **Recover the exact selector in aggregate review reads for archived and nested selector paths**
-- _Inbox:_ `personal`
-- _Rank:_ `aI`
-- _Id:_ `dce8b4db`
-
 ### **Drop a queued entry the closing Errand finished instead of reporting it held**
 - _Inbox:_ `personal`
 - _Rank:_ `aK`
