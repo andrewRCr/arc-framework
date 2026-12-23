@@ -315,12 +315,11 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
   except a row a newer run or attempt of the same workflow and trigger replaced; the check is pending only when no
   counting row is left, and green when every counting row passed (A10).
 
-    - Build `test-first` (one behavior at a time):
-        - a required check reported by a pull request run and a push run of the same workflow, both passed, reads green
-        - a required check that runs only on push, passed, reads green
-        - a row replaced by a newer run or attempt of the same workflow and trigger is left out, and a failed counting
-          row still fails the check
-        - the empty rollup's fallback still reads only the pull request's own run
+- _Outcome:_ On the published-head path, `countPublishedRequiredChecks` (`published-head-runs.ts`) counts each row
+  the host lists for a required check: a row outside Actions, or one whose run is the newest of its workflow and trigger
+  (its job in the newest attempt); a hand dispatch or a replaced row is left out, and an Actions row naming no run at
+  the head still holds. One failed counting row fails the check, an unfinished one or none left keeps it pending. The
+  empty rollup's fallback still reads only the pull request's own run, and a witness is carried only by that run.
 
 ## **Phase 3:** Closure, the accepted stop and the held pass
 
