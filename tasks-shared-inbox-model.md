@@ -16,7 +16,7 @@ _Exit criterion:_ A write whose observation is out of date refuses without readi
 runner, the fields, a removal's record and both reads pass their tests against the ref store, and no command's behavior
 has changed yet apart from what an entry keeps when it moves.
 
-### `[ ]` **1.1 The store compares observations before it prepares a write — D1.1**
+### `[x]` **1.1 The store compares observations before it prepares a write — D1.1**
 
 - _Goal:_ A write decided from an out-of-date record refuses for the price of comparing versions, and never reads that
   list's saved versions first.
