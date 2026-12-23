@@ -273,3 +273,21 @@
   after its branch is gone; bringing base into a second branch; `arc sync` on another machine. Read or run with local
   repositories and supplied host answers, never against live GitHub.
 - _Captured during:_ project planning, from an audit of ARC on a repository that allows only squash merges.
+
+### `[ ]` **Recognize an Errand squashed on GitHub as landed before it is closed**
+
+- _Shapes:_ `§ Purpose and § Scope boundary: what proves a landing under each merge method`
+- _Created:_ `2026-12-23`
+- _Id:_ `36d472ea`
+
+- _Observation:_ session start shows an Errand of several commits as still in progress after GitHub squashes it, until
+  someone closes it. A squash matches none of the Errand's patches, and its record gets the landing commit only at close.
+  Losing work isn't the risk here; the label is wrong.
+- _Settled since `16414271`:_ #1605 decided what proves a recorded landing. A branch counts as landed when base holds
+  every patch and no missing merge holds work of its own, or when the recorded landing commit already holds everything
+  the branch would add. That covers a squash or a rewritten branch whose record names its landing commit, so that part of
+  `16414271` is done, and cleanup no longer needs `--force` or the host for it.
+- _Approach:_ for an open Errand whose branch isn't proven landed, take the landing commit from the merged pull
+  request's state on the host and give it to the same check (`isLandedInBase` in `branch-containment.ts`). Decide when
+  session start may ask the host, since it makes no network call for this today, and what it says offline.
+- _Captured during:_ "Decide correctly whether a branch has landed", which left this out (Owner-approved).
