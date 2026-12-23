@@ -86,6 +86,19 @@ text says the integration interlock always stops and is read against the record 
 always-loaded brief's vocabulary line, `run-errand`'s integration interlock, `DEV-RULES.ARC` § Scaled Process and
 the cohort record's floor.
 
+## Repaired in review, not read again
+
+`autonomy-levels`' draft review repaired these passages after its last independent read of them, so this unit's
+readiness review is the first to read the repairs. The most serious comes first.
+
+- **The overlap condition** (critical). An unsettled probe can hold a real overlap that a clean merge does not expose,
+  so no merge given ahead passes with a probe left unsettled. The replay cannot cover this condition, and § The merge
+  given ahead says so.
+- **What counts as a settled review** (major). A recorded clean look at the exact head can carry no coverage, so the
+  condition reads review's own answer, from the looks it credits.
+- **Withdrawing the word** (major). It stops the next merge, and never one the merge command has already admitted.
+- **The 43rd replayed merge** (minor). Its clean look is named: pull request #1599's.
+
 ## Scope Boundary (Won't Do)
 
 - No level and no agent supplies a merge approval. This unit lets a person give theirs early, and nothing else.
