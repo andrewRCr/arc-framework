@@ -339,6 +339,7 @@ export const PublishCommandInputSchema = z.object({
   action: z.string().trim().min(1).optional(),
   allowAdvisories: z.boolean().optional(),
   json: z.boolean().optional(),
+  criteriaResult: z.string().trim().min(1, "A criteria-result file path, or - for stdin.").optional(),
 }).strict();
 export const ReopenCommandInputSchema = OptionalLifecycleTargetSchema.extend({
   keepPr: z.boolean().optional(),
@@ -467,6 +468,7 @@ export const lifecycleCommandInputRegistrations = [
       "option.action": "action",
       "option.allow-advisories": "allowAdvisories",
       "option.json": "json",
+      "option.criteria-result": "criteriaResult",
     },
   },
   {
@@ -1207,6 +1209,7 @@ export interface PublishOptions {
   action?: string;
   allowAdvisories?: boolean;
   json?: boolean;
+  criteriaResult?: string;
 }
 
 /**

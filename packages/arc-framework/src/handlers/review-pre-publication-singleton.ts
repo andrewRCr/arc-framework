@@ -19,6 +19,9 @@ import { readStoredSubmissionBoundaryVersioned } from "../lib/store/kinds/review
 import { SingletonPublicationBoundarySchema, type SingletonPublicationBoundary } from "../lib/store/kinds/review/integration-boundary/singleton.js";
 import { readNamedVerificationTask, projectVerificationTask } from "../lib/work-unit/verification-task.js";
 import { readReviewLaunchHead } from "../scripts/review-gate/runtime/review-launch-source.js";
+import { readLandingReads } from "../scripts/review-gate/runtime/landing-reads.js";
+import { admitReturnedCriteria, publicationCriteriaAct, withoutReturnedRead } from "./review-pre-publication-criteria.js";
+import type { ReturnedCriteriaResult } from "../scripts/review-gate/core/adversarial-record-schema.js";
 import { selectWorkBranchLink, workBranchName } from "../lib/store/lifecycle-branch.js";
 import type { ReviewPrePublicationJudgment } from "./review-pre-publication-replay.js";
 import { persistSingletonPrePublication } from "./review-pre-publication-persistence.js";
@@ -39,6 +42,8 @@ type SingletonPrePublicationInput = ReviewInvocationInput & ReviewInvocationCont
   owner: OwnerIdentity;
   ownerUid: string;
   judgment: ReviewPrePublicationJudgment;
+  /** a clean criteria read's result the caller returns to this ask, which the approval of publication records */
+  returnedCriteria?: ReturnedCriteriaResult;
   resolvePolicy(request: z.infer<typeof StandardReviewPolicyCommandRequestSchema>, lineage: ReturnType<typeof singletonPublicationLineage>,
     closure?: ReviewClosure): Promise<ReviewResolveEnvelope>;
 };
@@ -66,7 +71,9 @@ export async function reviewSingletonPrePublication(input: SingletonPrePublicati
     && saved.readinessBinding === progress.digest;
   const closureInput = { cwd, exec, store, reads: input.reads, owner, workUnit, repositoryId, act: "publish" as const, expectedHeadSha: headSha,
     hostedReservationHead: saved?.reservation?.target.kind === "pinned-head" ? saved.headSha : undefined };
-  const closure = await readSingletonLandingClosure(closureInput);
+  const returned = await admitReturnedCriteria(input, await readSingletonLandingClosure(closureInput));
+  if (returned.status === "refused") return returned;
+  const { closure } = returned;
   const blocker = closure.blockers[0];
   if (blocker !== undefined && carriesReadiness) return refusal(workUnit, blocker.remedy, closure);
   if (carriesReadiness) return replaySingletonPrePublication(input, observation, saved, progress.digest, closure);
@@ -91,7 +98,7 @@ async function replaySingletonPrePublication(input: SingletonPrePublicationInput
     return (await readReviewLaunchHead(input)).headSha === headSha && boundary.version === snapshot.version
       && latest.status === "complete" && latest.digest === digest;
   });
-  return stable ? readyResult(saved, closure, input, observation.branch)
+  return stable ? readyResult(saved, closure, input, observation)
     : refusal(owner.name, "Review progress moved during pre-publication.");
 }
 
@@ -110,7 +117,7 @@ async function finishSingletonPrePublication(input: SingletonPrePublicationInput
   }
   const pending = selfReviewPending || blocker !== undefined || !resolution.ready;
   const projectedClosure = closure.comparison?.kind === "none" && policy?.state === "ready" && policy.nextAction === "local-prepare"
-    ? await readSingletonLandingClosure({ ...closureInput, expectsCodeRead: true }) : closure;
+    ? withoutReturnedRead(await readSingletonLandingClosure({ ...closureInput, expectsCodeRead: true }), input.returnedCriteria) : closure;
   const boundary = projectSingletonBoundary({ workUnit, ownerUid, headSha, branch, pending, published, selfReviewPending,
     judgment, readiness, reservation });
   if (pending && saved !== null && saved.locus !== "review-pending") {
@@ -120,7 +127,7 @@ async function finishSingletonPrePublication(input: SingletonPrePublicationInput
     expectedVersion: snapshot.version, readCoordinates: () => readReviewLaunchHead(input), branch });
   if (!stored) return refusal(workUnit, "The head or review progress moved during pre-publication.");
   return pending ? { status: "ok" as const, envelope: { ...boundary, policy, closure: projectedClosure } }
-    : readyResult(boundary, closure, input, branch);
+    : readyResult(boundary, closure, input, observation);
 }
 
 async function openSingletonPrePublication(input: SingletonPrePublicationInput) {
@@ -156,11 +163,17 @@ blocker is ReviewClosure["blockers"][number] {
 }
 
 async function readyResult(boundary: SingletonPublicationBoundary, closure: ReviewClosure, input: SingletonPrePublicationInput,
-  branch: string) {
-  const verificationTask = await projectVerificationTask(() => readNamedVerificationTask(input.store, boundary.workUnit, input.owner));
-  const continuation = boundary.locus !== "publication-claimed" ? undefined : changeRequestOpenContinuation(
-    "The design unit is published at this head.", { headRef: branch, headSha: boundary.headSha, sources: boundary.reservation?.sources });
-  return { status: "ok" as const, envelope: { ...boundary, policy: null, closure, verificationTask,
+  { branch, repositoryId }: Pick<SingletonPrePublicationObservation, "branch" | "repositoryId">) {
+  const [verificationTask, landingReads] = await Promise.all([
+    projectVerificationTask(() => readNamedVerificationTask(input.store, boundary.workUnit, input.owner)),
+    readLandingReads({ store: input.store, owner: input.owner, repositoryId, closure,
+      returnedCriteriaLaunch: input.returnedCriteria?.launchId }),
+  ]);
+  const returned = landingReads?.criteria?.state === "returned" ? input.returnedCriteria : undefined;
+  const continuation = boundary.locus === "publication-claimed" ? changeRequestOpenContinuation(
+    "The design unit is published at this head.", { headRef: branch, headSha: boundary.headSha, sources: boundary.reservation?.sources })
+    : returned === undefined ? undefined : publicationCriteriaAct(boundary.workUnit, returned);
+  return { status: "ok" as const, envelope: { ...boundary, policy: null, closure, verificationTask, landingReads,
     ...(continuation === undefined ? {} : { continuation }) } };
 }
 

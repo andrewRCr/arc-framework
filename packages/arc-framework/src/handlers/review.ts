@@ -2,6 +2,7 @@
 import { projectVerificationTask, readNamedVerificationTask } from "../lib/work-unit/verification-task.js";
 import { requireReviewWorkItem } from "../lib/store/kinds/review/access-shared.js";
 import { reviewSingletonPrePublication } from "./review-pre-publication-singleton.js";
+import { ReturnedCriteriaResultSchema, type ReturnedCriteriaResult } from "../scripts/review-gate/core/adversarial-record-schema.js";
 import { reviewChangeRequestOpenInputRegistration } from "./review-change-request-open.js";
 export { handleReviewChangeRequestOpen, type ReviewChangeRequestOpenOptions } from "./review-change-request-open.js";
 import { readSingletonPublicationOwner, refuseOlderSingletonBoundary, requireCandidateReviewVehicle, requireCurrentReviewPublication, singletonPublicationLineage, type SingletonPublicationLineage } from "../scripts/review-gate/runtime/singleton-publication.js";
@@ -552,9 +553,10 @@ export const ReviewPrePublicationInputSchema = z.strictObject({
   lanes: z.string().trim().min(1, "A JSON lane-judgment file path, or - for stdin, is required.")
     .optional(),
   resume: z.string().regex(/^[A-Za-z0-9_-]+$/u).optional(),
+  criteriaResult: z.string().trim().min(1, "A JSON criteria-result file path, or - for stdin, is required.").optional(),
 }).superRefine((input, context) => {
-  if (input.changeSet === "-" && input.lanes === "-") {
-    context.addIssue({ code: "custom", message: "Only one of --change-set and --lanes may read stdin." });
+  if ([input.changeSet, input.lanes, input.criteriaResult].filter(source => source === "-").length > 1) {
+    context.addIssue({ code: "custom", message: "Only one of --change-set, --lanes and --criteria-result may read stdin." });
   }
   if (input.resume !== undefined
     && (input.selfReview !== undefined || input.changeSet !== undefined || input.lanes !== undefined)) {
@@ -571,6 +573,7 @@ const reviewPrePublicationInputRegistration: CommandInputRegistration = {
     "option.change-set": "changeSet",
     "option.lanes": "lanes",
     "option.resume": "resume",
+    "option.criteria-result": "criteriaResult",
   },
 };
 
@@ -4078,10 +4081,11 @@ export interface ReviewPrePublicationOptions {
   changeSet?: string;
   lanes?: string;
   resume?: string;
+  criteriaResult?: string;
 }
 
 export interface ReviewPrePublicationHandlerDependencies extends PrePublicationPersistenceAccess {
-  singleton?(root: string, workUnit: string, judgment: ReviewPrePublicationJudgment):
+  singleton?(root: string, workUnit: string, judgment: ReviewPrePublicationJudgment, returnedCriteria?: ReturnedCriteriaResult):
     Promise<Awaited<ReturnType<typeof reviewSingletonPrePublication>> | null>;
   resolveRoot(cwd: string): string | null;
   readText(source: string): Promise<string>;
@@ -4160,7 +4164,7 @@ function canComposeSingletonPrePublication(overrides: Partial<ReviewPrePublicati
 
 function singletonPrePublicationReader(invocationFor: (root: string) => ReviewInvocationContext):
 NonNullable<ReviewPrePublicationHandlerDependencies["singleton"]> {
-  return async (root, name, judgment) => {
+  return async (root, name, judgment, returnedCriteria) => {
     const invocation = invocationFor(root);
     const workItem = invocation.workItem ?? (invocation.store.capabilities.stateOffBranch
       ? await readMarkedDeliveryWorkItem(invocation.store, root, name) : undefined);
@@ -4168,7 +4172,7 @@ NonNullable<ReviewPrePublicationHandlerDependencies["singleton"]> {
     const { settings } = await readConfigSettings(root);
     const owner = await readSingletonPublicationOwner(bound, name, settings["branch.base"]);
     if (owner === null || bound.workItem === undefined) return null;
-    return reviewSingletonPrePublication({ ...bound, judgment, owner: bound.workItem, ownerUid: owner.uid,
+    return reviewSingletonPrePublication({ ...bound, judgment, returnedCriteria, owner: bound.workItem, ownerUid: owner.uid,
       resolvePolicy: (request, lineage, closure) => resolveBoundReviewPolicy(request, root, bound.exec, bound, lineage, closure) });
   };
 }
@@ -4365,6 +4369,7 @@ async function composeReviewPrePublication(name: string, options: ReviewPrePubli
     ...(options.changeSet === undefined ? {} : { changeSet: options.changeSet }),
     ...(options.lanes === undefined ? {} : { lanes: options.lanes }),
     ...(options.resume === undefined ? {} : { resume: options.resume }),
+    ...(options.criteriaResult === undefined ? {} : { criteriaResult: options.criteriaResult }),
   });
   if (!input.success) {
     emitFailure(input.error, "request");
@@ -4379,7 +4384,9 @@ async function composeReviewPrePublication(name: string, options: ReviewPrePubli
     try {
       const judgment = call.replay?.candidateId === undefined ? call.judgment
         : { selfReview: undefined, changeSet: undefined, lanes: undefined };
-      const singleton = await dependencies.singleton?.(root, input.data.name, judgment);
+      const returned = input.data.criteriaResult === undefined ? undefined
+        : ReturnedCriteriaResultSchema.parse(JSON.parse(await dependencies.readText(input.data.criteriaResult)));
+      const singleton = await dependencies.singleton?.(root, input.data.name, judgment, returned);
       if (singleton !== null && singleton !== undefined) {
         const printed = projectSingletonPrePublicationResult(singleton.envelope);
         dependencies.write(`${JSON.stringify(printed)}\n`);

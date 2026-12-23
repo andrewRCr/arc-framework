@@ -24,7 +24,8 @@ import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { hostedCheckout, requestResult, seedConcludedLocalRead, branch as firstPushBranch } from "../helpers/hosted-admission-e2e.js";
 import { pullRequestRun } from "../helpers/github-published-checks.js";
 import { launchSizing, continuation, localPrepareRequest } from "../helpers/review-protocol.js";
-import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
+import { evaluatorDisclosure, recordedDisclosure } from "../fixtures/evaluator-disclosure.js";
+import { renderRecordedDisclosureLine } from "../../src/scripts/review-gate/runtime/evaluator-disclosure-line.js";
 import { readLatestReviewStartingPoint } from "../../src/lib/store/kinds/review/launch/starting-point.js";
 
 const slug = SlugSchema.parse("carried-review");
@@ -759,3 +760,26 @@ it("distinguishes review owed from an Errand's open look after sources are turne
   expect(result.exitCode, result.stdout + result.stderr).toBe(0);
   await checkOpen("findings-undisposed");
 }, 120_000);
+
+it("shows no reviewer disclosure at the Errand's merge ask", async () => {
+  const fixture = await reviewedErrand(true, "clean", "delegated-agent", false);
+  const disclosure = recordedDisclosure({ otherReviews: [{ name: "earlier-review.md", origins: ["found"] }] });
+  const line = renderRecordedDisclosureLine(disclosure);
+  const reviewed = ReviewOutcomeSchema.parse(localOutcome({ target: fixture.prior.target, disclosure,
+    rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest, vehicle: { kind: "errand", identity: slug, claimId },
+    lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: claimId, headSha: fixture.prior.target.headSha } }));
+  await fixture.outcomes.create(reviewed);
+  await seedLocalReviewLaunch(fixture.store, fixture.workItem, reviewed);
+  const { headSha } = reviewed.target;
+  const status = await fixture.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha })]);
+  const ask = await fixture.invoke(["review", "resolve"], { schemaVersion: 1, lane: "standard", target: { repository, pullRequest, headSha },
+    standardReview, completedPasses: 1, attempts: [], errandAct: "merge" });
+  expect(JSON.parse(ask.stdout), ask.stdout + ask.stderr).toMatchObject({ state: "act-ready", nextAction: "request-approval",
+    closure: { blockers: [], creditedLook: { producerId: reviewed.attemptId } } });
+  expect(status.exitCode, status.stdout + status.stderr).toBe(0);
+  if (line === null) throw new Error("Expected the recorded disclosure to render a line");
+  for (const printed of [status.stdout, ask.stdout]) {
+    expect(printed).not.toContain(line);
+    expect(printed).not.toMatch(/"disclosure(?:Line)?"/u);
+  }
+}, testTimeout);

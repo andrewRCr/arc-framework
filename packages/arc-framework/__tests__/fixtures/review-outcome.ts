@@ -9,6 +9,7 @@ import { projectHostedFinding } from "../../src/scripts/review-gate/hosted/await
 import type { LaneSubjectLineage } from "../../src/scripts/review-gate/core/lane-admission.js";
 import type { ReviewTarget } from "../../src/scripts/review-gate/core/gate-contract-v2-schema.js";
 import type { LocalReviewAuthority } from "../../src/scripts/review-gate/core/local-review-authority.js";
+import type { RecordedEvaluatorDisclosure } from "../../src/scripts/review-gate/core/evaluator-disclosure.js";
 import type { LocalReviewCoverageAdmission } from "../../src/scripts/review-gate/core/local-review-coverage.js";
 import type { ReviewScopeMode } from "../../src/scripts/review-gate/core/review-primitives.js";
 import type { DeliveryLocalReviewAdmission } from "../../src/scripts/review-gate/policy/delivery-local-review-admission.js";
@@ -75,6 +76,7 @@ export function localOutcome(options: {
   findings?: NormalizedReviewFinding[]; retrigger?: StandardReviewObligationProjection["retrigger"];
   reasons?: StandardReviewObligationProjection["reasons"]; rubricDigest?: StandardReviewObligationProjection["rubricDigest"];
   authority?: Partial<LocalReviewAuthority>; policyBindingDigest?: string; requestMechanism?: string;
+  disclosure?: RecordedEvaluatorDisclosure;
 } = {}) {
   const target = options.target ?? createHostedHandleFixture().admission.reviewTarget;
   const logicalPass = options.logicalPass ?? 1;
@@ -98,7 +100,8 @@ export function localOutcome(options: {
   const receipt = outcome === "terminal-failure" ? undefined : createReviewReceipt({ target, requirement, request: admission.carrier.request,
     applicabilityId: null, reviewRunId: "run-1", evaluatorIdentity: authority.evaluatorIdentity,
     attestingRuntimeIdentity: authority.runtimeIdentity, attestationMechanism: authority.attestationMechanism,
-    providerEventIdentity: null, result: outcome, findings: options.findings ?? [] });
+    providerEventIdentity: null, result: outcome, findings: options.findings ?? [],
+    ...(options.disclosure === undefined ? {} : { disclosure: options.disclosure }) });
   return {
     schemaVersion: 1, attemptId: admission.operationId, lane: "standard", lineage, logicalPass, retryGeneration,
     source: { sourceId: "delegated-agent", kind: "local" }, target, requestedCoverage: coverageAdmission.requestedCoverage,

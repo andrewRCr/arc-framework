@@ -96,6 +96,7 @@ import {
 } from "../review-gate/policy/hosted-reservation-discharge.js";
 import { readStoredDeliveryReviewMemberTermini } from "../review-gate/runtime/native-member-terminus.js";
 import { readSingletonLandingClosure } from "../review-gate/runtime/review-closure.js";
+import { readLandingReads } from "../review-gate/runtime/landing-reads.js";
 import type { ResolvedDeliveryReviewMemberTerminus } from
   "../review-gate/policy/review-terminus.js";
 import {
@@ -597,6 +598,10 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
       if (!reviewRecordStore.capabilities.stateOffBranch || input.workItem === undefined) return undefined;
       return readSingletonLandingClosure({ ...input, owner: input.workItem, repositoryId: await input.projectId(),
         workUnit, baseTipSha, expectedHeadSha, act: "merge" });
+    },
+    readLandingReads: async (closure) => {
+      if (!reviewRecordStore.capabilities.stateOffBranch || input.workItem === undefined) return null;
+      return readLandingReads({ store: reviewRecordStore, owner: input.workItem, repositoryId: await input.projectId(), closure });
     },
     readDrift: async (workUnit) => {
       const config = await settings();

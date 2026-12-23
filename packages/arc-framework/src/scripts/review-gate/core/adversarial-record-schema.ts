@@ -32,6 +32,22 @@ export const CriteriaResponseProposalSchema = z.strictObject({
   path: ["dispositions"], message: "Supply one disposition per criteria finding identity, remove duplicates, then retry.",
 });
 export type CriteriaResponseProposal = z.infer<typeof CriteriaResponseProposalSchema>;
+/** a clean criteria read's result returned to the ask after it, before that ask's approval writes its record */
+export const ReturnedCriteriaResultSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  launchId: z.uuid(),
+  rubric: ReviewAdversarialPassHeaderShape.rubric,
+  pass: ReviewAdversarialPassHeaderShape.pass,
+  stopReason: ReviewAdversarialPassHeaderShape.stopReason,
+  overCapApproval: ReviewAdversarialPassHeaderShape.overCapApproval,
+  report: ReviewAdversarialPassHeaderShape.report,
+});
+export type ReturnedCriteriaResult = z.infer<typeof ReturnedCriteriaResultSchema>;
+/** the publication act's input: the returned clean result and the Owner's approval of the ask that showed it */
+export const PublicationCriteriaActSchema = ReturnedCriteriaResultSchema.extend({
+  approval: z.strictObject({ approvedBy: ReviewAdversarialPassHeaderShape.approvedBy, approvedAt: ReviewAdversarialPassHeaderShape.approvedAt }),
+});
+export type PublicationCriteriaAct = z.infer<typeof PublicationCriteriaActSchema>;
 const passIdentity = { launchId: z.uuid(), attemptId: z.string().min(1) };
 export const EarlierCodePassSchema = z.discriminatedUnion("kind", [
   z.strictObject({ ...passIdentity, kind: z.literal("local"), design: ReviewLaunchArtifactsSchema.shape.design }),

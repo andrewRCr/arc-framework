@@ -30,6 +30,8 @@ import { CanonicalDigestSchema } from "../lib/kernel/schema/vocabulary.js";
 import { resolveReviewInvocation } from "../scripts/review-gate/runtime/invocation.js";
 import { RepositoryDeliveryMemberLookup } from "../scripts/review-gate/hosts/local/delivery-member-lookup.js";
 import { createReviewCompositionContext } from "../scripts/review-gate/runtime/composition-context.js";
+import { actOnPublicationCriteria } from "./publication-criteria-act.js";
+import { defaultReviewHandlerBoundary } from "./review-handler.js";
 import {
   resolveRepositoryIdentity,
   withRepositoryReviewOperationLock,
@@ -679,7 +681,12 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
     : undefined;
   if (nativeSnapshot !== undefined && await readSingletonPublicationOwner(reviewInvocation, target, settings["branch.base"]) !== null) {
     if (nativeSnapshot.boundary !== null && nativeSnapshot.boundary.schemaVersion !== 3) throw olderSingletonBoundary(target);
-    return publishSingleton({ base, input, target, executor, reviewInvocation, reference, snapshot: nativeSnapshot,
+    const acted = input.criteriaResult === undefined || reviewInvocation.workItem === undefined
+      ? { status: "acted" as const, snapshot: nativeSnapshot } : await actOnPublicationCriteria({ workUnit: target,
+        invocation: { ...reviewInvocation, workItem: reviewInvocation.workItem }, baseBranch: settings["branch.base"],
+        source: input.criteriaResult, readText: source => defaultReviewHandlerBoundary().readText(source) });
+    if (acted.status === "rejected") { await base.reads?.close(); refuseWithRemedy(acted.reason, acted.remedy, input.json === true); return; }
+    return publishSingleton({ base, input, target, executor, reviewInvocation, reference, snapshot: acted.snapshot,
       trackDesignDocs: settings["storage.track_design_docs"] });
   }
   const rawGit = base.reads?.rawExec() ?? createRawGitExec(base.cwd);

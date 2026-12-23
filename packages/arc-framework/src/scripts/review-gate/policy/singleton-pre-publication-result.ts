@@ -16,6 +16,7 @@ import { ReviewContinuationSchema, reviewContinuation, type ReviewContinuation }
 import { ReviewClosureSchema } from "../review-closure-schema.js";
 import { SpineRemedySchema } from "../../integration/spine-refusal.js";
 import { ReviewResolveEnvelopeSchema } from "./review-policy-driver.js";
+import { LandingReadsSchema } from "../runtime/landing-reads.js";
 
 const [pending, ready, claimed] = SingletonPublicationBoundarySchema.options;
 const ResultFields = {
@@ -23,7 +24,9 @@ const ResultFields = {
   closure: ReviewClosureSchema,
   diagnostics: z.array(ReviewCommandDiagnosticSchema).optional(),
 };
-const PublicationFields = { ...ResultFields, policy: z.null(), verificationTask: VerificationTaskProjectionSchema };
+const PublicationFields = { ...ResultFields, policy: z.null(), verificationTask: VerificationTaskProjectionSchema,
+  /** the marks and both reads' results the publication ask shows, null where no launch reached the unit */
+  landingReads: LandingReadsSchema.nullable() };
 
 export const SingletonPrePublicationResultSchema = z.union([
   pending.omit({ nextAction: true }).extend({ ...ResultFields,
@@ -72,8 +75,10 @@ export function projectSingletonPrePublicationResult(envelope: object): object {
       continuation: reentry(composed.data) });
   }
   if (composed.data.locus === "publication-ready") {
+    // an act that records a returned criteria read names its own input
+    const carried = ReviewContinuationSchema.safeParse(composed.data.continuation);
     return SingletonPrePublicationResultSchema.parse({ ...facts, state: "act-ready", nextAction: "publish",
-      continuation: reviewContinuation({ invariant: "Review is closed for publication at this head.",
+      continuation: carried.success ? carried.data : reviewContinuation({ invariant: "Review is closed for publication at this head.",
         correction: "Publish the design unit", argv: ["arc", "publish", composed.data.workUnit, "--json"] }) });
   }
   return SingletonPrePublicationResultSchema.parse({ ...facts, state: "act-ready", nextAction: "push" });

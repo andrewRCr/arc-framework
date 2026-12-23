@@ -573,6 +573,7 @@ program
   .option("--action <action>", "Override meta `Next Action` (default: the publication boundary's own pointer)")
   .option("--allow-advisories", "Retain every surfaced advisory-only reconcile finding and enter review")
   .option("--json", "Emit the typed publication-resume boundary as JSON")
+  .option("--criteria-result <file | ->", "The publication ask's returned criteria result and the Owner's approval as JSON")
   .action(withInteractionContext(
     { machineReadable: (opts) => opts.json === true },
     async (context, slug: string | undefined, opts: PublishOptions) => {
@@ -2350,6 +2351,7 @@ reviewCmd
     "Standard-lane scope, source invocation, pass grants, and Owner-accepted stop as JSON",
   )
   .option("--resume <token>", "Replay the exact prior pre-publication judgment inputs")
+  .option("--criteria-result <file | ->", "A clean criteria read's returned result as JSON, recorded on publication's approval")
   .addOption(new Option("--json").hideHelp())
   .on("option:json", rejectUnsupportedReviewOutputJson)
   .action(withInteractionContext(

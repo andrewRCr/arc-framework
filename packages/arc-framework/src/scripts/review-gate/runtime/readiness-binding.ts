@@ -5,6 +5,7 @@ import { reviewListingRefusal } from "../../../lib/store/kinds/review/fact-acces
 import { rethrowNativeRefusal } from "../../../lib/store/native-refusal.js";
 import { StoreRefusalError } from "../../../lib/store/refusal-error.js";
 import type { OwnerIdentity } from "../../../lib/store/identity.js";
+import type { StoreRecord } from "../../../lib/store/read.js";
 import { deriveReviewReadinessBinding, readSingletonReadinessFacts, type ReviewReadinessBinding } from
   "../../../lib/store/kinds/review/integration-boundary/readiness.js";
 import { readLaneProgressOwner } from "../lane-progress.js";
@@ -50,8 +51,10 @@ export async function readSingletonPublicationReadiness(input: {
   workItem: OwnerIdentity;
   repositoryId: string;
   inFlight: Pick<ReviewInFlightPort, "readOperationSnapshot">;
+  /** a fact left out, to read the readiness that stood before the act that wrote it */
+  omit?: (fact: StoreRecord) => boolean;
 }): Promise<ReviewReadinessBinding> {
-  const { workItem } = input;
+  const { workItem, omit } = input;
   if (workItem.type !== "work-item" || workItem.uid === undefined) {
     return { status: "incomplete", condition: "Select the design unit's exact generation, then retry." };
   }
@@ -60,10 +63,11 @@ export async function readSingletonPublicationReadiness(input: {
   ]);
   if (snapshot.status !== "complete") return { status: "incomplete", condition: snapshot.reason };
   const subjectOwner = { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: workItem.uid } as const;
+  const facts = omit === undefined ? singletonFacts : singletonFacts.filter(fact => !omit(fact));
   const inFlight = snapshot.records.flatMap(({ state }) => state.kind === "lane-progress"
     && state.repositoryId === input.repositoryId && state.lane === "standard"
     && state.lineage.kind === "head-bound" && state.lineage.vehicleKind === subjectOwner.vehicleKind
     && state.lineage.vehicleIdentity === subjectOwner.vehicleIdentity
     ? state.attempts.filter(attempt => attempt.outcome === "pending" || attempt.outcome === "ambiguous-delivery") : []);
-  return deriveReviewReadinessBinding({ singletonFacts, subjectOwner, inFlight });
+  return deriveReviewReadinessBinding({ singletonFacts: facts, subjectOwner, inFlight });
 }

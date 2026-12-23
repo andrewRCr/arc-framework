@@ -221,7 +221,8 @@ type ScenarioFinding = {
 };
 
 /** attest the reviewer payload at the exact admitted target */
-export async function attestRead(review: Review, prepared: PreparedRead, runId: string, path?: string | readonly ScenarioFinding[]) {
+export async function attestRead(review: Review, prepared: PreparedRead, runId: string, path?: string | readonly ScenarioFinding[],
+  disclosure = evaluatorDisclosure()) {
   const { target, reviewerPayload } = prepared;
   const findings = typeof path !== "string" ? path ?? [] : [{
     findingId: "fix-value", severity: "major",
@@ -230,7 +231,7 @@ export async function attestRead(review: Review, prepared: PreparedRead, runId: 
   const attested = readResult(await review(["local", "attest"], {
     schemaVersion: 1, ...continuation(prepared),
     result: { status: "complete", result: findings.length === 0 ? "clean" : "findings", findings, applicabilityId: null,
-      disclosure: evaluatorDisclosure(), reviewRunId: runId,
+      disclosure, reviewRunId: runId,
       targetId: target.targetId, headSha: target.headSha, headTree: target.headTree,
       rubricVersion: reviewerPayload.guidance.rubricVersion, rubricDigest: reviewerPayload.guidance.rubricDigest,
       sourceDigest: reviewerPayload.sourceDigest, guidanceDigest: reviewerPayload.guidanceDigest,

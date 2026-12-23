@@ -33,6 +33,7 @@ import {
 } from "../review-gate/merge-method.js";
 import { readCheckpointVerificationTask, requireClosedVerificationTask, VerificationTaskEvidenceSchema, VerificationTaskRefusal } from "../../lib/work-unit/verification-task.js";
 import { ReviewClosureSchema, standingAcceptedRisk, type ReviewClosure } from "../review-gate/review-closure-schema.js";
+import { LandingReadsSchema, type LandingReads } from "../review-gate/runtime/landing-reads.js";
 import { describeAcceptedReviewRisk } from "../../lib/store/kinds/review/decision/accepted-stop-schema.js";
 import { HEAD_CHECKS_UNREPORTED_NOTE, RequiredCheckSchema } from "../review-gate/checks-await.js";
 import { RequiredCheckStatusSchema } from "../review-gate/status.js";
@@ -781,6 +782,8 @@ export const IntegrationCheckpointResultSchema = z.union([
       mergeGate: HeadMergeGateEvidenceSchema.optional(),
       verificationTask: VerificationTaskEvidenceSchema.optional(),
       closure: ReviewClosureSchema.optional(),
+      /** a design unit's marks and both reads' results at the approved head, null where no launch reached it */
+      landingReads: LandingReadsSchema.nullable().optional(),
     }),
   }),
   z.strictObject({
@@ -972,6 +975,7 @@ export interface IntegrationCheckpointDependencies {
   mergeGate?: HeadMergeGatePort;
   verification?: Parameters<typeof readCheckpointVerificationTask>[0];
   readClosure?(workUnit: string, baseTipSha: string, headSha: string): Promise<ReviewClosure | undefined>;
+  readLandingReads?(closure: ReviewClosure | undefined): Promise<LandingReads | null>;
   classifyDeliveryDrift(workUnit: string, drift: BaseDriftResult): Promise<DeliveryDriftClassificationResult>;
   readMovementObservation(workUnit: string, drift: BaseDriftResult): Promise<{
     feasibility: GitMergeFeasibility;
@@ -1762,6 +1766,7 @@ async function finishReadyCheckpoint(input: ReadyCheckpointInput): Promise<Integ
       composition.statusSummary.changeRequest.headRef)).task : undefined;
   const mergeGate = !delivery && dependencies.mergeGate !== undefined
     ? await observeHeadMergeGate(dependencies.mergeGate, composition.approvedHead) : undefined;
+  const landingReads = await readyLandingReads(input);
   const settlementPlan = CanonicalSettlementPlanSchema.parse(await dependencies.composeSettlementPlan({
     workUnit: request.workUnit,
     baseRevision,
@@ -1775,7 +1780,14 @@ async function finishReadyCheckpoint(input: ReadyCheckpointInput): Promise<Integ
     ...(candidate === undefined && verificationTask !== undefined ? { verificationVersion: verificationTask.version } : {}),
   });
   if (handleResult.status === "recompose-required") return recomposeCheckpoint(input, handleResult);
-  return renderReadyCheckpoint(input, { handle: handleResult.handle, mergeMethod, mergeGate, verificationTask, settlementPlan, hostedReview });
+  return renderReadyCheckpoint(input, { handle: handleResult.handle, mergeMethod, mergeGate, verificationTask, settlementPlan, hostedReview,
+    landingReads });
+}
+
+/** a design unit's marks and reads at the approved head, which the Candidate and delivery paths do not show */
+function readyLandingReads({ candidate, delivery, dependencies, closure }: ReadyCheckpointInput): Promise<LandingReads | null | undefined> {
+  return candidate === undefined && !delivery ? dependencies.readLandingReads?.(closure) ?? Promise.resolve(undefined)
+    : Promise.resolve(undefined);
 }
 
 function assertReadyCheckpointBinding(input: ReadyCheckpointInput): void {
@@ -1826,10 +1838,10 @@ function recomposeCheckpoint(input: ReadyCheckpointInput,
 function renderReadyCheckpoint(input: ReadyCheckpointInput, observations: {
   handle: string; mergeMethod: Extract<MergeMethodResolveResult, { state: "validated" }>;
   mergeGate?: z.infer<typeof HeadMergeGateEvidenceSchema>; verificationTask?: z.infer<typeof VerificationTaskEvidenceSchema>;
-  settlementPlan: CanonicalSettlementPlan; hostedReview?: CheckpointRequirement;
+  settlementPlan: CanonicalSettlementPlan; hostedReview?: CheckpointRequirement; landingReads?: LandingReads | null;
 }): IntegrationCheckpointResult {
   const { base, observation, candidate, composition, closure } = input;
-  const { handle: checkpointHandle, mergeMethod, mergeGate, verificationTask, settlementPlan, hostedReview } = observations;
+  const { handle: checkpointHandle, mergeMethod, mergeGate, verificationTask, settlementPlan, hostedReview, landingReads } = observations;
   const settledDispositions = settlementDispositionIds(settlementPlan);
   const checks = composition.statusSummary.requiredChecks;
   const acceptedRisk = standingAcceptedRisk(closure);
@@ -1917,9 +1929,7 @@ function renderReadyCheckpoint(input: ReadyCheckpointInput, observations: {
       mergeMethod,
       interlockSurface,
       movementObservation: observation,
-      closure,
-      mergeGate,
-      verificationTask,
+      closure, mergeGate, verificationTask, ...(landingReads === undefined ? {} : { landingReads }),
     },
   });
 
