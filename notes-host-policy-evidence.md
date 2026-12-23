@@ -331,6 +331,29 @@ repair in place.
   approval only where D7 does. One rule says when a merge command retries or stops, which also covers a head the host
   cannot rebase. The sentence on today's refusal handling is gone.
 
+### The spec's review, pass 2
+
+Two independent readers on the same version, as in pass 1. Together 23 findings, 20 after the duplicates were merged.
+Verified grades: 5 major, 14 minor, 1 not supported. 18 were fixed and 2 left unchanged. F1 to F14 are Codex's own
+numbers. F15 to F20 are the second reader's F1, F4, F5, F6, F7 and F8; its F2, F3 and F9 are F5, F2 and F14 here, and
+part of its F5 is F10.
+
+- **The order of decisions held.** Both readers found it sound, so the two rules from round 2 settled it.
+- **Cut (F2, F6, F8):** the verdict in review status, the extension that let an Errand's conflict be resolved by hand
+  without its approval, and the exception for an Errand's lock that could not be lifted. Right-sizing's specification
+  (its D1.14) keeps an Errand's hand resolution with the approver.
+- **One new rule (F3, F15):** where a branch names no required check, the pull request's own runs count at an Errand's
+  ask too, as they do at the checkpoint. The same check reading can come from either kind of branch, so a step asks the
+  branch's rules which one it is. `readGhRequiredStatusPolicy` already gathers the names.
+- **Not supported (F1):** comparing the base in GitHub's answer with the planned one. `base.sha` does not follow the
+  branch: of 128 open pull requests on four public repositories, 22 named the current tip.
+- **Left unchanged (F9):** reading classic protection's `requiresStrictStatusChecks`. It would change a read that
+  deliveries share or copy it, to narrow a limit that only a bypassing account can meet.
+- **Named as out of scope (F5):** the regenerable reconcile, which had drawn a finding in two looks because the text
+  left it out.
+- **Right-sizing's branch, read again at `91a9fa8aca`:** the Errand's merge now closes the Errand itself, and `arc
+  review hosted await` reports the checks without holding on them. Neither changes this design.
+
 ### Coupling to GitHub
 
 - **The rule:** ADR-005 keeps shared code in host-neutral words, and ARC's host reads follow it as ports with one
@@ -341,9 +364,10 @@ repair in place.
   `conflict`, `need_rebase`, `draft_status`, and one value each for approvals, discussions, pipelines and status checks
   (read 2026-12-23). There the verdict and most of its explanation come from one field.
 - **Where ARC stands today:** GitHub is the only host with an adapter. Outside `hosts/github/` and the two process
-  wrappers, five source files also run `gh` themselves, to find, promote or withdraw a change request:
-  `withdraw-pr.ts`, `change-request-lifecycle.ts`, `promote-change-request.ts`, `work-unit-pr-source.ts` and
-  `handlers/lifecycle.ts`. This design touches none of those calls.
+  wrappers, five source files also run `gh` themselves, to find a change request, read its state or withdraw it:
+  `withdraw-pr.ts`, `change-request-lifecycle.ts`, `promote-change-request.ts` (only on right-sizing's branch),
+  `work-unit-pr-source.ts` and `handlers/lifecycle.ts`. This design touches none of those calls. They are captured as
+  separate work (`84b0f8b1`).
 - **The rule that a reconcile needs the base's history explained** is gone from `main` (#1596), so the specification no
   longer lists it as pending.
 
