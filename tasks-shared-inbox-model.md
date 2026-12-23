@@ -110,23 +110,10 @@ has changed yet apart from what an entry keeps when it moves.
 - _Goal:_ A rule can ask which open work a name or an ID belongs to, in one read whose cost does not grow with finished
   work.
 
-    - Add one store read that returns every open design unit, cohort and Errand with its type, current name, former
-      names, UID and reference. It reads the metadata files a lookup by name reads (`captureLookupTrees`), and leaves
-      the archive refs out before reading, which `selectLookupTips` does not.
-    - Every backend gains it, the in-memory one the tests use included. Where state is kept in checkout files it refuses
-      as unsupported. The store's wrappers pass on only the methods they name, so add it to each that names
-      `lookupSlugs` (`create.ts`, `selection.ts`, `ref/operation-scope.ts`, `projection/with-fan-out.ts`) and to
-      `ReadOnlyStore`.
-    - Add the partial Errand open in this clone, by the name in the primary checkout's marker.
-    - Name each open item that could not be read, so that each caller can decide what that means.
-    - Build `test-first` (one behavior at a time):
-        - a design unit in each open placement, a cohort, and an Errand that is open, paused or awaiting merge are
-          returned
-        - a renamed unit is found by its former name
-        - a completed or an abandoned item is not returned, and a reopened one is
-        - a name that two open items share returns both
-        - an item whose metadata file is damaged is named as unread, and the rest are returned
-        - the number of objects read is the same in a project with many more finished units
+- _Outcome:_ The store gains `openWork`, which returns the open items and names each one it could not read.
+  `readOpenWorkInClone` in `lib/inbox/open-work.ts` adds the clone's open partial Errand, and lists an unreadable marker
+  as unread. A name in no item is over only when nothing is unread. A name can match two items, so a caller compares
+  both `name` and `formerNames`. The read takes 15 objects with 2 finished units and 15 with 14.
 
 ## **Phase 2:** The entry commands
 
