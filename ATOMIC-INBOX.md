@@ -3562,6 +3562,10 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `8d5686fc`
+- _Kind:_ Fix
+- _Area:_ Checks and hooks
+- _Waits on:_ the release-wrappers decision in `draft-autonomy-levels.md` (§ Grooming Status, Open)
+- _In the personal inbox since:_ `2026-12-22`
 
 - _Observation:_ `arc release commit` refuses every `--amend` where state is in the store (`stateOffBranch` in
   `runReleaseCommit`, since `d6be6d57c5`), saying it awaits additive capture remapping. That remapping landed about ten
@@ -3577,4 +3581,5 @@
   (`draft-autonomy-levels.md`, § Grooming Status, Open). Not part of this: a rewrite that writes a new author line
   (`history-policy`'s inbound entry `81eba7e1`), and an amend after a unit's last task closes, which `autonomy-levels`
   holds for part 2's spec.
+- _Sequencing:_ before the prerelease, once the release-wrappers decision is made.
 - _Captured during:_ `autonomy-levels` draft-design, the release-wrappers comparison, 2026-12-22
