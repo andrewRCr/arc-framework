@@ -1,0 +1,151 @@
+# Pass 2: findings, the approved action on each, and what else changed
+
+The findings as the reviewer reported them are in `pass-2-report.md`, beside this file. Every finding was checked against
+source. The grade here is the verified one, and each action was approved before it was made.
+
+## F1 — Another person cannot follow an entry through someone's personal inbox
+
+- **Grade:** major (reported critical)
+- **Where:** D1.2, D1.5; tasks 2.1.b, 3.2.a
+- **Finding:** Pass 1's fix follows an entry's moves to the Errand that holds it. When the entry went through another person's personal inbox, that step is private. So an old edit can bring the entry back to the project inbox, and a teammate can start it while the first Errand is open.
+- **Approved action:** fix (new-design). Replace pass 1's rule with a simpler one that follows nothing. The listing already marks an entry that an edit brought back, for everyone. A marked entry cannot be started, queued or moved to a new place (`entry-moved`, naming where it went). It can be carried to the copy there, or removed. To keep the edit when no copy is there, add it as a new entry.5 promises that this start refuses.
+
+## F2 — The returned copy can be started before the real one
+
+- **Grade:** major (reported major)
+- **Where:** D1.4, D1.5; tasks 3.2.a, 4.5.b
+- **Finding:** An old edit brings an entry back to your inbox after it moved to the project inbox. Starting the returned copy by name works today, and the project copy can then be started as well.
+- **Approved action:** fix (new-design). The same rule as F1: the returned copy is marked, so a start of it refuses and names the project inbox. The queue does not take it, and the picker leaves it out.
+
+## F3 — Carrying a late edit can change where an abandoned entry returns
+
+- **Grade:** minor (reported major)
+- **Where:** D1.6; tasks 2.1.b, 3.4.b
+- **Finding:** Pass 1's rule lets an edit from your inbox be carried into an Errand that was started from the project inbox. An abandon would then return both to your inbox.
+- **Approved action:** fix (new-design). The same rule as F1 removes the case: a marked entry is carried only to the place its own inbox sent it.
+
+## F4 — An Errand can close while its entry is named as the one that stays
+
+- **Grade:** minor (reported major)
+- **Where:** D1.7; task 2.5.a
+- **Finding:** A removal can name an entry that an open Errand holds. If the Errand closes in that moment, the removal still goes through, though D1.7 says the Errand must be open.
+- **Approved action:** fix (local-correction). Drop "open" from D1.7 and say why: a closed Errand did the work, and an abandoned one returns its entry, which the check does notice.
+
+## F5 — The entry that stays can change before the other is removed
+
+- **Grade:** major (reported major)
+- **Where:** D1.1, D1.7, D2.8; tasks 2.4.b, 2.5.a
+- **Finding:** Pass 1's fix checks only that the staying entry is still listed. If someone rewrites it so that it no longer covers the other one, the removal still goes through.
+- **Approved action:** fix (local-correction). Use the design's one rule for this entry too: the removal gives the version that was compared (`--kept-version`) and refuses if it changed. An edit's result gives the new version, so a merge can pass it on. This takes out an exception.
+
+## F6 — An added entry can bring in Hold or an old answer
+
+- **Grade:** minor (reported major)
+- **Where:** D2.1, D3.1; task 2.2.a
+- **Finding:** Text pasted from an old entry can carry `Hold`, `Reviewed` or `Captured by`, and the added entry keeps them.
+- **Approved action:** fix (local-correction). Say that an added entry is new: it gets today's `Created` and its own `Captured by`, and `Hold` and `Reviewed` in its text are dropped.
+
+## F7 — Clearing a field misses two spellings that the reader accepts
+
+- **Grade:** minor (reported major)
+- **Where:** D1.6; tasks 1.3.a, 2.4.a
+- **Finding:** A field typed by hand without its bullet, or with its value on the next line, is read but not removed or replaced.
+- **Approved action:** fix (local-correction). Add to 1.3.a that a field is replaced or removed in every spelling the reader accepts.
+
+## F8 — Pass 1's count test cannot pass for retired units
+
+- **Grade:** minor (reported major)
+- **Where:** Task 5.6.a
+- **Finding:** Listing receipts already reads the whole project registry, today, in every inbox command. So the test that pass 1 added to 5.6.a, that nothing more is read with more abandoned units, would fail for a cost this unit does not add.
+- **Approved action:** fix (local-correction). Cut 5.6.a back to finished units. Task 1.1 keeps its own test for the check this unit adds, and the Performance section says that the existing read stays.
+
+## F9 — A strategy still teaches the old start and queue rules
+
+- **Grade:** major (reported major)
+- **Where:** Shipped text that changes; tasks 5.5, 6.5
+- **Finding:** `strategy-work-organization.md` § Entry path says that a start keeps the old text when an entry is edited meanwhile, and that a re-ranked queue entry stays queued. Both become wrong, and the spec's table does not list this file.
+- **Approved action:** fix (local-correction). Add the file to the table and to 5.5, and keep what stays true between clones.
+
+## F10 — Two text checks change in Phase 2, not Phase 5
+
+- **Grade:** minor (reported major)
+- **Where:** Task 2.1 note; task 2.5.c
+- **Finding:** Pass 1's note says that every case that reads shipped text changes in Phase 5. Task 2.5.c already renames the removal command in that text.
+- **Approved action:** fix (local-correction). Reword the note: a case changes with the task that changes its command or its text.5.c; normal use, one line.
+
+## F11 — Phase 3 still asks for test failures that cannot happen
+
+- **Grade:** major (reported major)
+- **Where:** Success Criterion 1; Testing; tasks 1.2.a, 3.7; Phase 3 exit
+- **Finding:** Pass 1 reworded this and it is still too wide. Some refusals come before the write, such as a queue that had already changed, and the store itself refuses two first writes. Those tests pass without the check.
+- **Approved action:** fix (local-correction). Say it once, the same way everywhere: where the store alone would merge the older write, the test of a refusal must fail without the check. This rewords success criterion 1.
+
+## F12 — No task tests what a fold's or merge's report says
+
+- **Grade:** minor (reported major)
+- **Where:** D1.10; tasks 5.3.b, 5.7
+- **Finding:** Two race cases end in a report that names both places. The command tests stop at the refusal, and only the workflow knows where the text was copied.
+- **Approved action:** fix (local-correction). Add the report to 5.3.b, and walk both cases in 5.7.
+
+## F13 — The 80% warning needs the size after the write
+
+- **Grade:** minor (reported major)
+- **Where:** D3.3; task 5.2.b
+- **Finding:** Two edits that merge can pass 80% together when neither does alone, and a write's result carries no size.
+- **Approved action:** fix (local-correction). Add to 5.2.b: measure the list as stored after the write, and test each command, `arc save`, and a refused write that says nothing.
+
+## F14 — The partial close has no test for a change during the close
+
+- **Grade:** minor (reported major)
+- **Where:** D1.1; task 3.4.c
+- **Finding:** A partial close keeps an entry that changed, where an ordinary removal refuses. Nothing tests that when the change lands during the close.
+- **Approved action:** fix (local-correction). Add two tests to 3.4.c: an edit during the close keeps the entry, ends the Errand and records no removal; an unrelated capture makes it go again and record `done` once.
+
+## F15 — An entry queued during a partial start is not taken off
+
+- **Grade:** minor (reported minor)
+- **Where:** D1.4; task 3.3
+- **Finding:** The step that takes the entry off the queue does nothing when the entry was not queued at the start.
+- **Approved action:** fix (local-correction). Add one test to 3.3: an entry queued while its Errand opens also comes off.4 already promises it.
+
+## F16 — Deleting a receipt needs its key, which the reader drops
+
+- **Grade:** minor (reported minor)
+- **Where:** D3.5; task 2.2.b
+- **Finding:** The function that reads receipts returns their content without the key and version that a deletion needs.
+- **Approved action:** reject. Leave to the build: the first deletion cannot be written without them, and the read already has both. Certain to come up, with nothing lost.
+
+## F17 — A malformed inbound entry loses its answer date
+
+- **Grade:** minor (reported minor)
+- **Where:** D3.1; task 1.3.c
+- **Finding:** Entries set aside as malformed pass on only `Created`, so one that was answered yesterday can still count as old.
+- **Approved action:** fix (local-correction). Add to 1.3.c that `setAsidePending` passes on `Reviewed` too.
+
+## F18 — A unit that starts integrating does not still get the entry
+
+- **Grade:** minor (reported minor)
+- **Where:** D2.8
+- **Finding:** D2.8 says that a unit leaving its window in the same moment still gets the entry. One that starts integrating takes no entries, so the move refuses.
+- **Approved action:** fix (local-correction). Add "unless it no longer takes entries, when the move refuses".
+
+## Another approved change
+
+- **Where:** D2.7; the race table in D1.10; task 4.4.b.
+- **What changed:** when a close picks the next offer, a queued entry that the closing Errand holds is reported as finished
+  with that Errand and passed over. The close does not write the queue. It answers a report that `arc errand close` says of
+  such an entry that the open Errand holds it and to resume it there (`inspectMember`).
+
+## Lines changed to match
+
+- D1.1: the table row for a removal, and the list of entries that a request decides about.
+- D1.2, the refusals section, and tasks 1.2.c, 3.2.c and 5.5: `entry-moved` joins the codes. An open Errand in that place
+  keeps `entry-held`.
+- D1.10: the row about a start of an entry that an edit brought back covers a queue set and a move too; a new row covers a
+  removal whose staying entry changed.
+- D2.7: a start by name does not take an entry that is in flight or marked as edited after it moved.
+- D3.1: a command that adds an entry sets `Created`.
+- Testing: the wording of success criterion 1. The same wording is in tasks 1.2.a and 3.7, the phase 3 exit criterion and
+  the task list's own criterion.
+- The decision table and the table of rejected designs: one row each for the rule in F1.
+- Task 2.1.b: the case about an entry whose Errand was abandoned is gone, because nothing follows receipts.
