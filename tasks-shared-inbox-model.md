@@ -51,9 +51,11 @@ has changed yet apart from what an entry keeps when it moves.
     - `[ ]` **1.2.a Interleave two sessions at the store's write boundary**
         - Add a test helper over the ref store that lets another session write between a command's check and its write,
           on the first attempt or on every one.
-        - Give it a switch that takes the observations out of the batch. The test of a race that must refuse runs both
-          ways and must fail without them. A race that goes again lands either way, because the store merges the older
-          write, so its test shows that the command read its lists again and that the store merged nothing.
+        - Give it a switch that takes the observations out of the batch. The test of a refusal runs both ways, and must
+          fail without them wherever the store alone would merge the older write. A refusal made before the write, and a
+          first write that the store refuses by itself, pass either way. A race that goes again lands either way too,
+          because the store merges the older write, so its test shows that the command read its lists again and that the
+          store merged nothing.
         - Have `createInboxHarness` use the production `Queue` grammar in place of the one `createReferenceFixture`
           declares.
 
@@ -72,7 +74,7 @@ has changed yet apart from what an entry keeps when it moves.
     - `[ ]` **1.2.c Say why an entry was left**
         - One result shape gives the code, the reason, the remedy and, where they apply, the version found, the new home
           or the Errand's name.
-        - The codes are `changed-entry`, `entry-gone`, `entry-held`, `entry-in-flight`, `entry-queued`,
+        - The codes are `changed-entry`, `entry-gone`, `entry-held`, `entry-in-flight`, `entry-queued`, `entry-moved`,
           `entry-conflicted` and, for a removal, `kept-gone`.
         - `entry-gone` names the new home when a receipt records one, and otherwise says that the home is not known.
 
@@ -91,6 +93,8 @@ has changed yet apart from what an entry keeps when it moves.
           and write it back with no backticks added (`fieldBullet`).
         - Accept any one-line value that is not empty, unknown kinds and areas included. The other four are read in
           backticks and hold none themselves.
+        - Replace or remove a field in every spelling the reader accepts. `writeEntryFields` misses one typed without
+          its bullet and one whose value is on the next line.
         - Build `test-first` (one behavior at a time):
             - each field survives a read and a write on every list that keeps it, and is dropped on a move to one that
               does not
@@ -100,6 +104,7 @@ has changed yet apart from what an entry keeps when it moves.
             - an empty value, a value over two lines, and a backtick in one of the four are refused with the field's
               rule
             - an entry that carries `Hold` still reads
+            - a field typed without its bullet, or with its value on the next line, is replaced and is removed
 
     - `[ ]` **1.3.b Dates and the capturer survive a move**
         - `entryForDestination` sets `Created` only on an entry that has none. `preserveCreated` then has no use and
@@ -115,6 +120,7 @@ has changed yet apart from what an entry keeps when it moves.
     - `[ ]` **1.3.c Age counts from the last answer**
         - Add one reading of an entry's date: `Reviewed` when it is a calendar date, and otherwise `Created`.
         - Use it in `inboundPendingFigures`, so that `inbound.retriage_after_days` counts the same way.
+          `setAsidePending` passes on `Reviewed` beside `Created`, so that a malformed entry counts the same.
 
 ### `[ ]` **1.4 A removal's record on its commit — D1.7**
 
@@ -195,8 +201,9 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
 - _Goal:_ A move lands only while its entry is as the mover saw it and may still leave, and an unrelated change to
   either list never stops it.
 
-- _Note:_ `routing-workflow-contract.test.ts` runs commands as well as reading shipped text. Change a case that runs a
-  command with the task that changes the command, from this one on, and a case that reads text with Phase 5.
+- _Note:_ `routing-workflow-contract.test.ts` runs commands as well as reading shipped text. Change each case with the
+  task that changes the command it runs or the text it reads, from this one on. Task 2.5.c changes text that two of them
+  read.
 
     - `[ ]` **2.1.a Check both ends of a move**
         - `routeEntry` runs on the runner. It observes both lists, the primary record of a design unit or Errand at
@@ -221,18 +228,22 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
           and gives that copy's version.
         - A held entry may be moved only into the Errand that holds it. `mayReplaceEntry` still decides who may replace
           a copy, and any other edit joins as a new entry that cites the original.
-        - Find where an entry is now by following its receipts from inbox to inbox, each later than the last, until a
-          list that still holds it or a home that is not an inbox. `openErrandHolding` and `markSurvivors` read one step
-          today.
+        - Leave an entry that the listing marks as edited after it moved (`entry-moved`), and name the place that its
+          latest receipt here says it went. It can only be carried to the copy there, or removed. When no copy is there,
+          the remedy says to add the edit as a new entry and remove this one. The runner judges this for every command
+          that starts, links, queues or moves an entry. An open Errand in that place gives `entry-held`, as above.
         - When such an entry is also in the mover's queue, the remedy that the queue's offer prints says to take it off
           the queue before carrying the edit.
         - Build `test-first` (one behavior at a time):
             - the copy changes after the comparison: the move refuses with the version found
             - the edit replaces the copy at the version given
             - a late edit of a held entry is carried into its Errand, and a move of it anywhere else refuses
-            - an entry that went through the project inbox into an open Errand comes back to a personal inbox: the
-              listing names the Errand as its home, and a move of it anywhere else refuses
-            - the same entry, once that Errand was abandoned: the listing names the project inbox
+            - an edit brought an entry back after it moved: it is carried to the copy where it went, and a move of it
+              anywhere else is left with `entry-moved`
+            - the copy has gone on from there: the move is left, and following its remedy keeps the edit as a new entry
+            - the entry went to another person's personal inbox: everyone else's move of it is left, and names that
+              inbox
+            - the place it went to has ended: it moves as any other entry does
 
     - `[ ]` **2.1.c Labels, the opening sentence and the decision in the same move**
         - Add `--kind`, `--area`, `--waits-on`, `--shapes`, `--opening` and `--decided` to `arc route`, written with the
@@ -264,11 +275,14 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
 
     - `[ ]` **2.2.a An added entry always gets a new ID**
         - `prepareInsert` draws a new ID even when the text brings one, and writes no receipt.
+        - Drop `Hold`, `Reviewed`, `Captured by` and `Created` from the text, and set that day's `Created`. Task 1.3.b
+          says who `Captured by` names. `--decided` dates the entry.
         - Remedies that say to remove `_Id:_` before inserting a copy no longer need to (`idClash`,
           `returnToDestination`).
         - Build `test-first` (one behavior at a time):
             - text that brings an ID gets a new one, and the original can still be found where it is
             - the same text added twice makes two entries
+            - an old entry's text, added to either inbox, brings none of its dates, its capturer or its `Hold`
             - a text that leaves a comment open is refused, and nothing is added
             - an added entry reads, moves, starts and returns as one with a receipt does
 
@@ -313,8 +327,8 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
     - `[ ]` **2.4.a Change an entry's labels**
         - `arc entry edit <id> --in <list> --expected-version <v>` takes the options of 2.1.c and `--clear <field>`.
           `--file` takes several entries.
-        - `--clear` takes any field a person sets, `Hold` included. It never takes the ID, `Created`, `Captured by` or
-          `Reviewed`.
+        - The result gives each changed entry's new version. `--clear` takes any field a person sets, `Hold` included.
+          It never takes the ID, `Created`, `Captured by` or `Reviewed`.
         - Follow the right to edit the list's file (`readProjectionEditRights`). Tell anyone else to ask the owner, or
           to move the entry out first where a move is allowed.
         - Build `test-first` (one behavior at a time):
@@ -361,9 +375,10 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
           `--file` takes several entries from one list, and refuses a request that names two lists.
         - It observes the list, the primary record of the unit it belongs to and, for a personal entry, the remover's
           queue. `mayRemoveEntry` decides who may remove.
-        - A removal as `duplicate` names the entry that stays with `--kept <list>:<id>`, and so does one as `folded`
-          when the text went into another entry. It observes that entry's list too, and refuses (`kept-gone`) unless the
-          entry is there and will be when the request is done.
+        - A removal as `duplicate` names the entry that stays with `--kept <list>:<id>` and `--kept-version <v>`, and so
+          does one as `folded` when the text went into another entry. It observes that entry's list too. It refuses when
+          that entry changed (`changed-entry`), and when it is not there or will not be once the request is done
+          (`kept-gone`).
         - A partial Errand's close removes its entry as `done`, with the Errand's name as the reason. It is the one
           writer that may touch an entry in flight, and it keeps an entry that changed, as today
           (`removePartialOrigin`).
@@ -376,8 +391,11 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
             - two sessions each keep the entry the other removes: the first lands, and the second refuses and names the
               entry that has gone
             - one set removes two entries that each name the other as staying: both are left
-            - the entry that stays has changed and is still there: the removal lands
-            - `duplicate` without `--kept` is refused
+            - the entry that stays changed after the two were compared: the removal refuses with the version found, and
+              a merge lands at the version its edit gave
+            - the entry that stays is in an Errand that closes meanwhile: the removal lands; in one that is abandoned,
+              it refuses
+            - `duplicate` without `--kept` or its version is refused
             - a queued personal entry is left until it is off the queue
             - an unrelated capture lands after the check: the removal goes again and lands
             - a partial close records `done` and its Errand
@@ -415,7 +433,7 @@ changed together.
 
 _Exit criterion:_ In one clone, a triage, captures and Errand starts run at the same time under full protection, and
 every entry ends in exactly one place with its text whole. Every case in the design's race table that needs no wait
-passes, and each race that must refuse fails its test when the observation is taken out.
+passes, and the test of a refusal fails without the observation wherever the store alone would merge the older write.
 
 ### `[ ]` **3.1 A queue set refuses a changed queue and settles conflicts by name — D1.3, D1.10**
 
@@ -432,7 +450,8 @@ passes, and each race that must refuse fails its test when the observation is ta
         - Build `test-first` (one behavior at a time):
             - another session changed the queue since the listing: the set refuses
             - a repair or another set lands after the check: the set refuses and does not go again
-            - an entry that joins was changed, moved or started, or is in flight here: the set refuses and names it
+            - an entry that joins was changed, moved or started, is in flight here, or came back after it moved: the set
+              refuses and names it
             - an unrelated capture lands in an inbox after the check: the set goes again and lands
 
     - `[ ]` **3.1.b Show conflicts and settle them by name**
@@ -481,8 +500,8 @@ passes, and each race that must refuse fails its test when the observation is ta
             - another session started the entry and that Errand is open: the start refuses and names it
             - that Errand has closed: the start refuses, because the entry has gone
             - that Errand was abandoned and the entry returned unchanged: the start opens
-            - the entry had gone through the project inbox into an open Errand, and an edit brought it back to a
-              personal inbox: a start of it refuses and names that Errand
+            - an edit brought the entry back after it went to the project inbox, to another person's inbox or into an
+              open Errand: a start of it refuses and names that place, whether or not the other copy has been started
             - a member in conflict is started by name: its conflict is settled and the others stay
 
     - `[ ]` **3.2.b Hand on the offer's version, and work the offer out again**
@@ -508,8 +527,8 @@ passes, and each race that must refuse fails its test when the observation is ta
         - Tasks 3.3 and 3.4 give theirs the same way.
         - Build `test-first` (one behavior at a time):
             - each refusal of a start, run through the command, gives its code: `changed-entry` with the version found,
-              `entry-gone` with any new home, `entry-held` and `entry-in-flight` with the Errand, `entry-conflicted`,
-              and `offer-changed` with the current offer
+              `entry-gone` with any new home, `entry-held` and `entry-in-flight` with the Errand, `entry-moved` with the
+              place, `entry-conflicted`, and `offer-changed` with the current offer
 
 ### `[ ]` **3.3 A partial start checks before it takes the checkout — D1.4, D1.10**
 
@@ -523,6 +542,7 @@ passes, and each race that must refuse fails its test when the observation is ta
     - Build `test-first` (one behavior at a time):
         - the offer changed: the start refuses, and leaves no marker
         - the queue changes after the Errand opens: the Errand stays open and its own member comes off
+        - the entry was not queued when the start began, and is queued while the Errand opens: its member comes off
         - the queue cannot be written: the Errand stays open, and the message says which member to take off
 
 ### `[ ]` **3.4 Link, abandon and close follow the same rule — D1.1, D1.3, D1.5, D1.10**
@@ -549,6 +569,11 @@ passes, and each race that must refuse fails its test when the observation is ta
     - `[ ]` **3.4.c Close a partial Errand**
         - The close observes its entry's inbox and goes again when only that inbox changed. It keeps an entry that
           changed, and still refuses first when the queue cannot be read (`settleStorePartialCapture`).
+        - Build `test-first` (one behavior at a time):
+            - the entry is edited after the close checked it: the entry stays, the Errand ends and frees the checkout,
+              and no removal is recorded
+            - an unrelated capture lands after the check: the close goes again, removes the entry and records `done`
+              once
 
 ### `[ ]` **3.5 What a failed start undoes, keeps and says — D1.4, D1.10**
 
@@ -606,7 +631,8 @@ passes, and each race that must refuse fails its test when the observation is ta
       starts as separate processes at the same time.
     - Afterwards every entry is in exactly one place with its text whole, and the queue holds what was queued and not
       started.
-    - Run the race tests with the observations taken out, and record that each race that must refuse fails.
+    - Run the race tests with the observations taken out. Record that the test of each refusal fails wherever the store
+      alone would merge the older write.
     - Follow the remedy of every new refusal as it is printed. The command then succeeds, and other entries, members and
       conflicts are as they were.
     - Request `arc check segment`.
@@ -712,6 +738,8 @@ review.
           (`settleStorePartialCapture`). Choose it as if that Errand had ended.
         - Build `test-first` (one behavior at a time):
             - a queued entry waits on the closing Errand: the close offers that entry, and starting from the offer works
+            - the closing Errand holds a queued entry, in either kind of close: the close reports the entry as finished
+              with it, offers the next ready one, and leaves the queue as it was
 
     - `[ ]` **4.4.c Say "queued"**
         - Replace "execute-bound" in the text a person sees, starting with `buildErrandNextResult`. State kept in
@@ -729,7 +757,8 @@ review.
         - `extractReminderEntries` also serves state kept in checkout files, which keeps its present behavior.
 
     - `[ ]` **4.5.b The picker lists every personal Errand entry**
-        - `projectErrandCaptures` lists every entry in the `Errand` section, whether or not it carries a flag.
+        - `projectErrandCaptures` lists every entry in the `Errand` section, whether or not it carries a flag, apart
+          from those marked as edited after they moved.
         - The picker hands on the version it showed, as `--expected-version`. A pick compiles the agenda a second time
           with the entry's key alone (`pickErrand`, `resolveErrandCapture`), so carry the version through that step to
           the launch.
@@ -800,7 +829,12 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
 
     - `[ ]` **5.2.b A list nearing its cap says so**
         - A write that leaves any inbox or inbound list over 80% of the cap says so and names the list. That covers
-          every command that writes one, `arc save` included.
+          every command that writes one, `arc save` included. Measure the list as stored after the write, because two
+          edits can pass 80% only once they are merged.
+        - Build `test-first` (one behavior at a time):
+            - a capture, a move that fills one of its two lists, and an `arc save` each warn and name the list
+            - a save merges with another session's capture, and only the merged list is over 80%: the save warns
+            - a refused write warns about nothing
 
 ### `[ ]` **5.3 Housekeeping asks only for decisions — D2.8, D3.2**
 
@@ -830,12 +864,14 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
           the entry waits in that unit's list.
         - Read a started unit's scope window with `arc status <slug> --json` just before each move to it.
         - Write moves, edits and removals as sets, by command. A fold moves its entry first, and a merge edits the entry
-          that stays first. The removal that ends a merge names that entry (`--kept`). A queued entry comes off the
-          queue before a late edit of it is carried.
+          that stays first. The removal that ends a merge names that entry at the version the edit gave it. A queued
+          entry comes off the queue before a late edit of it is carried.
         - Mark with `--decided` every move and edit the person answered about, and none that was made without asking.
         - An entry the person says to leave stays undecided. Entries that carry `Hold` are asked about once, as a group.
         - The report names each move made without asking, with the four answers behind it and, for an unstarted unit,
-          why nothing is lost by waiting. It also names whose list each entry joined, and what was left and why.
+          why nothing is lost by waiting. It also names whose list each entry joined, and what was left and why. When a
+          fold's or a merge's removal refuses, it names both places that now hold the text, or says that the second is
+          not known, and asks which stays.
         - Keep the rule for an outside tracker (§ 4), the offer to go through a unit's own list again, the closing step
           that lists ended design units' scratch folders, and the hand-off of chosen work to `run-errand`.
 
@@ -886,7 +922,9 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
     - Pass on `--from-offer` and the version for an offer, and the version alone for an entry picked from a listing.
     - Bring the account of a start and a late link in line (§ Launch, steps 3 and 4). An edit made meanwhile refuses the
       start, the Errand's own member comes off even when it was re-ranked, and a link takes the version.
-    - Say what to do after each refusal: `offer-changed`, `changed-entry`, `entry-gone`, `entry-held` and
+    - Bring `strategy-work-organization.md` § Entry path in line in the same way. An entry edited in another clone still
+      stays in its inbox, and a member re-ranked there still stays queued.
+    - Say what to do after each refusal: `offer-changed`, `changed-entry`, `entry-gone`, `entry-moved`, `entry-held` and
       `entry-in-flight`; and after each of the three failed starts.
 
 ### `[ ]` **5.6 Work counts, and the build before this one**
@@ -899,7 +937,7 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
           receipts. Run the view with a named wait, an offer with a queued waiting entry, a move between inboxes that
           deletes old receipts, and the triage read with a named unit.
         - Check that each command decided what it was meant to, and that none starts Git more often or reads more
-          objects in the larger project, which has more finished units and more abandoned ones.
+          objects in the larger project, which has more finished units.
         - The rows for today's commands keep their numbers. Raising one needs the Owner's approval, with both counts and
           the reason.
         - Bring `DEV-RULES.PROJECT.md` § Cost at scale in line, which says what this test covers.
@@ -921,6 +959,9 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
       first has that day in `Reviewed`, and the review that follows asks only about the second.
     - Run a triage of a mixed batch: entries that go ahead, one of each stop, one that carries `Hold`, one in flight and
       one that changes midway. It stops once and moves only what the design lets go ahead.
+    - In a triage, let another session send a fold's entry on before its removal, once to an inbox and once to another
+      unit, and start the other entry of a merge before its removal. The report names both places each time, or says
+      that the second is not known.
     - Run a review with more due entries than one batch, leaving the first unanswered, and one past half the cap where
       every entry is kept.
     - In two clones, keep an entry at a review in one and start it in the other. After a sync it is marked while that
@@ -1024,9 +1065,9 @@ area and any wait.
 
 ## Success Criteria
 
-- `[ ]` Every case in the design's race table has a passing test. A refusal caused by a change between the check and the
-  write fails that test when the observation is taken out. A command that goes again is shown to have read its lists
-  again, with nothing merged by the store.
+- `[ ]` Every case in the design's race table has a passing test. Where the store alone would merge the older write, the
+  test of a refusal fails without the observation. A command that goes again is shown to have read its lists again, with
+  nothing merged by the store.
 
 - `[ ]` In one clone under full protection, a triage, captures and Errand starts run together, and every entry ends in
   exactly one place with its text whole.
