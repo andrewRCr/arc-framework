@@ -122,7 +122,7 @@ has changed yet apart from what an entry keeps when it moves.
         - Use it in `inboundPendingFigures`, so that `inbound.retriage_after_days` counts the same way.
           `setAsidePending` passes on `Reviewed` beside `Created`, so that a malformed entry counts the same.
 
-### `[ ]` **1.4 A removal's record on its commit — D1.7**
+### `[x]` **1.4 A removal's record on its commit — D1.7**
 
 - _Goal:_ A removal's commit says who removed which entry and why, whatever the size of the set or the characters in a
   title.
