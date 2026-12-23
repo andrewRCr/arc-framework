@@ -138,12 +138,12 @@ without the agent judging what it may do or the Owner being surprised.
       (§ The grant). The merge given ahead adds a fourth for a `determinate` Errand, and there are no others. Every
       other such act stops at every level, named or not. And approval when an Errand opens is the grant itself, built in
       part 1; it does not ship ahead as rule text (§ Staging).
-    - **The merge given ahead** (`0af0ef83`; § Errands). A person may approve an Errand's merge before its head exists,
-      and the CLI checks the conditions at the exact head. Two steps share one decision record. First, as its own small
-      unit built once `review-orchestration-right-sizing` lands, the answer at an Errand's change gate can carry the
-      merge for that one change, with no grant. Then, with part 1, a queue's approval can carry the same word for
-      `determinate` Errands, which makes the merge a fourth act a grant may name. Any failed condition brings today's
-      merge ask. It rests on the Errand runner's record: 72 merge asks over 70 pull requests from 2026-12-02 to
+    - **The merge given ahead** (`0af0ef83`; § The merge given ahead). A person may approve an Errand's merge before its
+      head exists, and the CLI checks the conditions at the exact head. Two steps share one decision record. First, as
+      its own small unit built once `review-orchestration-right-sizing` lands, the answer at an Errand's change gate can
+      carry the merge for that one change, with no grant. Then, with part 1, a queue's approval can carry the same word
+      for `determinate` Errands, which makes the merge a fourth act a grant may name. Any failed condition brings
+      today's merge ask. It rests on the Errand runner's record: 72 merge asks over 70 pull requests from 2026-12-02 to
       2026-12-23, every one answered yes, and 43 of the 70 passing the conditions in replay with no later fault traced.
       Set aside: one answer for a list of merges, until use shows how many merges still fall back to an ask; and a week
       of live verdicts as the gate, since the records answer the conditions.
@@ -263,16 +263,8 @@ a matrix:
 - **`merge-ready` hands over the look's dispositions,** under the reviewer's-grade policy and the bound of two rounds of
   fix reads that § Errands states for a granted Errand, with publication, later review inside the envelope and replies
   on the host. It stops at the merge ask, or earlier where a finding the reviewer graded critical or major would be left
-  unfixed, or another stop applies.
-    - **What it rests on.** Of the 13 design units that landed from 2026-11-28 with a recorded complete look, the first
-      look was clean in 3, held minor findings only in 2, and held a critical or major finding in 8. Three needed a
-      second fix read and each found something, so two rounds would stop about as many design units as Errands.
-    - **What is not yet known.** How often a look with a critical or major finding would stop, since review outcomes
-      hold no dispositions by grade. In `review-orchestration-right-sizing`'s replay of one landing, 34 of 75
-      dispositions were kinds that stay the person's, with at least one in every look, and that replay kept no grades.
-    - **What the count decides.** Part 3's spec counts design-unit dispositions by the reviewer's grade before anything
-      is built, and the count is that spec's to make. If most looks with a critical or major finding would still stop,
-      the policy returns to the person first, since `merge-ready` would then add little beyond publication.
+  unfixed, or another stop applies. What carrying the policy over rests on, and the count that decides it, are in § Part
+  3, in `merge-ready-and-design-delegation`.
 - **The verification task closes once the reads are settled,** before the publication the level releases.
   `review-orchestration-right-sizing` closes it at the publication ask, which `merge-ready` does not ask, so part 3
   amends that sentence and the success criterion there that requires the ask. A fix committed ahead of that close is
@@ -307,8 +299,8 @@ its commits, review, in-scope fixes and publication to the merge ask.
   `judgment` Errand has an approach to settle. Nothing stores the tier, since how the grant was given already says it:
   by the approval of an entry with no plan, or at a plan's approval. The tier decides two things and nothing else:
   whether a plan is brought before the build, and whether a queue's approval can give the merge ahead for the whole run
-  (the merge given ahead, below). A session that finds an approach to settle in a `determinate` Errand stops and brings
-  a plan, as any design question does; nothing moves an Errand the other way.
+  (§ The merge given ahead). A session that finds an approach to settle in a `determinate` Errand stops and brings a
+  plan, as any design question does; nothing moves an Errand the other way.
 - **`judgment`: the plan ask names its recommended answer.** The session brings its approach before it builds: what it
   will change, the choice it made and what it set aside. The ask ends with one question, composed by the CLI, that names
   the answer the session recommends: the plan and a run to the merge ask, with what that hands over, or the plan alone,
@@ -443,41 +435,9 @@ its commits, review, in-scope fixes and publication to the merge ask.
   ever pass such a head. A stop before publication was set aside, since it would add one on changes that rightly need no
   review, such as planning text. It would be rare: by the same count, 7 of the 184 Errands closed this quarter have no
   recorded review outcome.
-- **The merge given ahead.** The merge approval is the person's, and they may give it before the head exists. A host's
-  auto-merge is the familiar form of it.
-    - **At the change gate, for one Errand.** The ask a person already answers offers it and says that it may be the
-      last ask for that Errand. The session offers it only where the change already passes the path and size conditions.
-      It needs no grant, so it works at every level and in today's flow, under `branch.protection: full`. The word is
-      written to the Errand's record by a verb when it is given and is never carried in the session's memory, so a
-      compaction can neither lose it into a merge nor invent it. Any later ask in the run ends it unless the person
-      repeats it there: a findings ask can carry it for after the fixes.
-    - **At a queue's approval, for a `determinate` list.** With the grant, the queue's confirmation text names the merge
-      among the acts it hands over (§ The grant), and two conditions join the others: nothing riding, and no stop in the
-      run. This is the run with no ask at all.
-    - **The conditions, checked by the CLI at the exact head.** A code review settled at that head with no finding open,
-      read from the store as a granted Errand's is (above) and never declared by the session; required checks green; no
-      conflict with the base; no review the host requires missing, and no confirmation owed (§ A person's confirmation
-      before merge); no file in the paths the project names; and at most the size the project sets, 400 changed lines to
-      start. Any failure brings today's merge ask, with the condition named. Each merge made this way records the word
-      it relied on and the evidence for each condition.
-    - **Stopping it.** The person withdraws the word at any time, and a suspended grant releases nothing, which is how a
-      hold on a project's merges applies.
-    - **What it rests on.** From 2026-12-02 to 2026-12-23 this project's Errand runner asked for 72 merges over 70 pull
-      requests, and every answer was yes. No run of CI on the base branch failed after them, and no later fault has been
-      traced to one (counted from the runner's session log, the host and the base branch's CI runs). Replayed over those
-      70 with the thresholds fixed first, the conditions pass 43: the paths stop 23, size 3 more, and a question asked
-      in the run 1 more. Of the 43, 42 have a clean last look recorded at the exact merged head, one has no record in
-      the copy taken as it merged, and all 43 merged without conflict. Not covered: a fault only the nightly Windows and
-      macOS run finds, and a change that is wrong yet passes its review and checks, which the merge ask does not catch
-      today either.
-    - **Before it is switched on,** the built check gives the same verdicts on those 70 from the records, with no later
-      fault among the ones it passes. The replay is rerun weekly as merges are added, and the review condition is tested
-      again on `review-orchestration-right-sizing`'s records.
-    - **Not built: one answer for a list of merges.** Once the first step is in use, the count of merges that still fall
-      back to an ask decides whether it is worth building. Lost until then: each fallback takes its own ask, as today.
-    - **Cost.** One field on an Errand's record, read at its merge, and one check over one head's review state, checks
-      and diff. Both are bounded by the one Errand, and nothing is added to session start, status or a projection
-      refresh.
+- **A queue's approval can give the merge ahead,** for a `determinate` list. With the grant, the queue's confirmation
+  text names the merge among the acts it hands over (§ The grant), and two conditions join those of § The merge given
+  ahead: nothing riding, and no stop in the run. This is the run with no ask at all.
 - **Break-outs on an Errand's run,** beside those in § Kinds of stop: work that contradicts the Errand's stated concern;
   a finding that cannot be verified, is ambiguous, conflicts with the intended design or needs work outside the Errand;
   a conflict, or any other failure with no typed remedy inside the same concern; a change outside the checkout whose
@@ -490,6 +450,41 @@ its commits, review, in-scope fixes and publication to the merge ask.
   that the grant does not name. A deterministic correction inside the same concern is repaired, rerun and recorded, and
   the run continues. A break never re-arms silently: once the person resolves it, the continuation states whether the
   same grant resumes, narrows or ends.
+
+### The merge given ahead
+
+The merge approval is the person's, and they may give it before the head exists. A host's auto-merge is the familiar
+form of it. The first step, at an Errand's change gate, is `errand-merge-release`'s to build. The second, at a queue's
+approval, lands with part 1 (§ Errands) under the same decision record (§ Interlock composition).
+
+- **At the change gate, for one Errand.** The ask a person already answers offers it and says that it may be the last
+  ask for that Errand. The session offers it only where the change already passes the path and size conditions. It needs
+  no grant, so it works at every level and in today's flow, under `branch.protection: full`. The word is written to the
+  Errand's record by a verb when it is given and is never carried in the session's memory, so a compaction can neither
+  lose it into a merge nor invent it. Any later ask in the run ends it unless the person repeats it there: a findings
+  ask can carry it for after the fixes.
+- **The conditions, checked by the CLI at the exact head.** A code review settled at that head with no finding open,
+  read from the store as a granted Errand's is (§ Errands) and never declared by the session; required checks green; no
+  conflict with the base; no review the host requires missing, and no confirmation owed (§ A person's confirmation
+  before merge); no file in the paths the project names; and at most the size the project sets, 400 changed lines to
+  start. Any failure brings today's merge ask, with the condition named. Each merge made this way records the word it
+  relied on and the evidence for each condition.
+- **Stopping it.** The person withdraws the word at any time, and a suspended grant releases nothing, which is how a
+  hold on a project's merges applies.
+- **What it rests on.** From 2026-12-02 to 2026-12-23 this project's Errand runner asked for 72 merges over 70 pull
+  requests, and every answer was yes. No run of CI on the base branch failed after them, and no later fault has been
+  traced to one (counted from the runner's session log, the host and the base branch's CI runs). Replayed over those 70
+  with the thresholds fixed first, the conditions pass 43: the paths stop 23, size 3 more, and a question asked in the
+  run 1 more. Of the 43, 42 have a clean last look recorded at the exact merged head, one has no record in the copy
+  taken as it merged, and all 43 merged without conflict. Not covered: a fault only the nightly Windows and macOS run
+  finds, and a change that is wrong yet passes its review and checks, which the merge ask does not catch today either.
+- **Before it is switched on,** the built check gives the same verdicts on those 70 from the records, with no later
+  fault among the ones it passes. The replay is rerun weekly as merges are added, and the review condition is tested
+  again on `review-orchestration-right-sizing`'s records.
+- **Not built: one answer for a list of merges.** Once the first step is in use, the count of merges that still fall
+  back to an ask decides whether it is worth building. Lost until then: each fallback takes its own ask, as today.
+- **Cost.** One field on an Errand's record, read at its merge, and one check over one head's review state, checks and
+  diff. Both are bounded by the one Errand, and nothing is added to session start, status or a projection refresh.
 
 ### Kinds of stop
 
@@ -514,8 +509,8 @@ Three things are of no kind a level releases:
 
 - **The merge approval** — the person's approval of the merge-ready change request. No level releases it. A person may
   give it ahead, for one Errand at its change gate or for a `determinate` list at a queue's approval, and the CLI then
-  checks the conditions at the exact head (§ Errands, the merge given ahead). That takes a decision record of its own,
-  which amends the exact-head rule; it is never an upper setting or a reading of "ship it". A run with a finding or an
+  checks the conditions at the exact head (§ The merge given ahead). That takes a decision record of its own, which
+  amends the exact-head rule; it is never an upper setting or a reading of "ship it". A run with a finding or an
   undecided point riding to the merge ask (§ Errands) never passes it, and neither does a head on which no code review
   settled.
 - **A confirmation a person owes before merge** (§ A person's confirmation before merge). It is given in the merge
@@ -997,8 +992,8 @@ relays.
   itself an Owner stop.
 - **What a grant may name.** Three kinds of act that cannot be undone: opening or updating the change request; review
   spend inside the envelope; and replies and thread resolutions on the host for the dispositions the policy permits. A
-  fourth, for a `determinate` Errand only, is its merge, under the conditions and the decision record of the merge given
-  ahead (§ Errands). No others. The confirmation text a person answers lists them, so they are approved knowingly, at an
+  fourth, for a `determinate` Errand only, is its merge, under the conditions and the decision record in § The merge
+  given ahead. No others. The confirmation text a person answers lists them, so they are approved knowingly, at an
   Errand's granted level and from `merge-ready` for a design unit. They are the ones `review-orchestration-right-sizing`
   classes as progress stops, or as the carrying out of a disposition already permitted. Two things are not in question:
   a push of the work's own branch and a sync of ARC's state stay mechanics at every level, under the push and sync
@@ -1062,7 +1057,7 @@ relays.
   normal end to review, not a failed or lesser one: once the person gives it, the run goes on as it would after a clean
   pass. Beyond these, a grant carries a finding's disposition, new material review spend, a destructive act or merge
   authority only where the contract that owns that boundary expressly grants it. For the merge that contract is the
-  decision record of the merge given ahead (§ Errands). For a finding's disposition that contract is
+  decision record in § The merge given ahead. For a finding's disposition that contract is
   `review-orchestration-right-sizing`'s, and § Errands' policy asks one change of it, which part 1 makes after that unit
   lands: a dispositions ask may be released while a decline or deferral of a finding the reviewer graded minor waits,
   proposed and undecided, for the merge ask.
@@ -1162,7 +1157,7 @@ Provisional until it reads right where surfaced.
 - No level releases the merge approval or the integration interlock, and none manufactures merge authority, an
   Owner-accepted review terminus, or a pass beyond the recorded envelope. A merge approval given ahead is the person's
   own, for one Errand or for a `determinate` list, and it merges nothing the CLI's conditions do not pass at the exact
-  head (§ Errands).
+  head (§ The merge given ahead).
 - No grant for an Errand under `branch.protection: partial`, the shipped default. There an Errand's one ask is the
   person's only look before the change is on the base branch, and it stays. A project gets the Errand level when it
   chooses `full`.
@@ -1227,18 +1222,9 @@ a unit outside it (§ Cohort Restructure).
   `review-source-authority`), or to `review-orchestration-right-sizing` where it has since taken one over. The Errand
   level's commit boundary is the commit command. If the wrappers' streamlining has not landed when part 1 is built, they
   are still opt-in, a grant requires the opt-in, and the raise pre-flight checks it.
-- **Part 2 — `task` through `implementation` for design units,** in `unit-scoped-review`: the task-loop changes, a task
-  closing at its commit, the `task` stop's content and its ask, which the CLI composes, bundling, temporary levels,
-  named exceptions, parking the work a break-out holds while the rest continues, and the `implementation` row as § The
-  level names reads it, with the reads inside the span and their terms shown when the level is set. The commit command,
-  which closes the tasks it names, is where task and phase stops consult the level (§ The commit boundary and the
-  release wrappers), so its authorization should stay source-neutral (`spec-seam-lifecycle.md` § 9.3 and § 9.5).
-- **Part 3 — `merge-ready` and above for design units,** in a new unit, `merge-ready-and-design-delegation`: the look's
-  dispositions and publication under `merge-ready`, `design-delegated` and `hands-off`, and the record of a spec's
-  approval that a start reads. Its spec first counts design-unit dispositions by the reviewer's grade (§ The level
-  names), and it amends `review-orchestration-right-sizing`'s close of the verification task and the success criterion
-  there that requires the publication ask. Until it lands, starting a groomed stub cannot confirm that its spec was
-  approved, as today.
+- **Part 2 — `task` through `implementation` for design units:** § Part 2, in `unit-scoped-review`.
+- **Part 3 — `merge-ready` and above for design units,** in a new unit: § Part 3, in
+  `merge-ready-and-design-delegation`.
 - **Part 4 — relays,** in `execution-delegation-doctrine`: relay automation and assignment configuration.
 - **A person's confirmation before merge is in part 1,** since part 1 is what takes away the person's look at a granted
   Errand's change before the merge ask, and nothing may release a merge ask before it exists. If part 1's forecast
@@ -1263,6 +1249,37 @@ a unit outside it (§ Cohort Restructure).
   session recommended, which a stop entry records as whether direction changed. The rate at which a person reverses
   provisional decisions is a warning only, since those are the choices the three tests already let through, and a person
   who approves quickly reverses little.
+
+### Part 2, in `unit-scoped-review`
+
+Part 2 delivers `task` through `implementation` for design units: the task-loop changes, a task closing at its commit,
+the `task` stop's content and its ask, which the CLI composes, bundling, temporary levels, named exceptions, parking the
+work a break-out holds while the rest continues, and the `implementation` row as § The level names reads it, with the
+reads inside the span and their terms shown when the level is set. The commit command, which closes the tasks it names,
+is where task and phase stops consult the level (§ The commit boundary and the release wrappers), so its authorization
+should stay source-neutral (`spec-seam-lifecycle.md` § 9.3 and § 9.5).
+
+It also builds the provisional decision above `task` (§ Detecting a break-out). `commit-increments` retires into
+`unit-scoped-review` once part 1's spec exists (§ Cohort Restructure), and that unit then depends on `autonomy-levels`.
+
+### Part 3, in `merge-ready-and-design-delegation`
+
+Part 3 delivers `merge-ready` and above for design units: the look's dispositions and publication under `merge-ready`,
+`design-delegated` and `hands-off`, and the record of a spec's approval that a start reads. Its spec first counts
+design-unit dispositions by the reviewer's grade (§ The level names), and it amends
+`review-orchestration-right-sizing`'s close of the verification task and the success criterion there that requires the
+publication ask. Until it lands, starting a groomed stub cannot confirm that its spec was approved, as today. It depends
+on `unit-scoped-review`.
+
+- **What it rests on.** Of the 13 design units that landed from 2026-11-28 with a recorded complete look, the first look
+  was clean in 3, held minor findings only in 2, and held a critical or major finding in 8. Three needed a second fix
+  read and each found something, so two rounds would stop about as many design units as Errands.
+- **What is not yet known.** How often a look with a critical or major finding would stop, since review outcomes hold no
+  dispositions by grade. In `review-orchestration-right-sizing`'s replay of one landing, 34 of 75 dispositions were
+  kinds that stay the person's, with at least one in every look, and that replay kept no grades.
+- **What the count decides.** Part 3's spec counts design-unit dispositions by the reviewer's grade before anything is
+  built, and the count is that spec's to make. If most looks with a critical or major finding would still stop, the
+  policy returns to the person first, since `merge-ready` would then add little beyond publication.
 
 ## Cohort Restructure
 
