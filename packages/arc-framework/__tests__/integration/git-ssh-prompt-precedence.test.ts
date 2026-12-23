@@ -49,8 +49,9 @@ it("preserves a helper deadline through Git error normalization", async () => {
 
 it.each([false, true])("keeps the Git process exit (output held open: %s)", async (held) => {
   launchProgram(`
+    // detached, or Windows ends the holder with this program and its output closes at once
     if (${held}) require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 6000)"],
-      { stdio: ["ignore", "inherit", "inherit"] }).unref();
+      { stdio: ["ignore", "inherit", "inherit"], detached: true }).unref();
     process.stderr.write("git diagnostic");
     process.exitCode = 7;
   `);

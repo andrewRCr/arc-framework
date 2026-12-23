@@ -105,11 +105,12 @@ export async function runRound(
     const unready = await waitForReady(barrierDir, workers.length, done, readyTimeoutMs, pollMs)
       .then(() => undefined, (error: unknown) => error instanceof Error ? error : new Error(String(error)));
     if (unready !== undefined) {
-      // a worker that already failed is the round's failure, not its slower peer's time limit, which it must not carry
+      // a worker that already failed is the round's failure, not its slower peer's time limit, so it carries neither
+      // that limit nor its message, which a failure report reads as a time limit
       const failed = await failedBeforeBarrier(results, done);
       if (failed === undefined) throw unready;
       throw new Error(`true-race worker ${String(failed.index)} ${failed.outcome} before the barrier `
-        + `while a peer never reached it (${unready.message}):\n${failed.output}`);
+        + `while a peer never reached it:\n${failed.output}`);
     }
     await writeFile(join(barrierDir, "go"), "1", "utf-8");
     return await Promise.all(results);

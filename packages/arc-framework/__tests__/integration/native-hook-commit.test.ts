@@ -7,6 +7,7 @@ import { commitThroughManager } from "../fixtures/checks/hook-manager.js";
 import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { git } from "../e2e/helpers.js";
 import { TestTimeLimitError } from "../helpers/test-time-limit-error.js";
+import { expectedRejection } from "../helpers/expected-rejection.js";
 
 const roots: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(roots.splice(0)); });
@@ -47,7 +48,7 @@ it("preserves a fixture timeout and hook diagnostics, then commits after repair"
 
 it.skipIf(process.platform === "win32")("preserves native signal termination instead of reporting a hook refusal", async () => {
   const root = await repository('process.kill(process.ppid, "SIGTERM")');
-  await expect(commitThroughManager(root)).rejects.toMatchObject({
+  expect(await expectedRejection(commitThroughManager(root))).toMatchObject({
     timedOut: false, signal: "SIGTERM", stderr: expect.stringContaining("hook diagnostic before termination"),
   });
 });

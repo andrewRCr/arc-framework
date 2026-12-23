@@ -42,7 +42,8 @@ it.each(helpers)("%s rejects with the named error and its original message", asy
 it.each(helpers)("%s returns an early exit while a descendant holds its output open", async (_name, run) => {
   launchProgram(`
     const { spawn } = require("node:child_process");
-    const holder = spawn(process.execPath, ["-e", "setTimeout(() => {}, 8000)"], { stdio: "inherit" });
+    // detached, or Windows ends the holder with this program and its output closes at once
+    const holder = spawn(process.execPath, ["-e", "setTimeout(() => {}, 8000)"], { stdio: "inherit", detached: true });
     holder.unref();
     process.stdout.write("partial stdout");
     process.stderr.write("partial stderr");

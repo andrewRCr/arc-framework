@@ -21,8 +21,10 @@ beforeAll(async () => {
     if (mode === "hang") setInterval(() => {}, 1000);
     else {
       if (mode === "held") {
+        // detached, or Windows ends the holder with this program and its output closes at once, and outside the
+        // fixture root, which Windows cannot remove while the holder runs in it
         require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 6000)"],
-          { stdio: ["ignore", "inherit", "inherit"] }).unref();
+          { stdio: ["ignore", "inherit", "inherit"], detached: true, cwd: require("node:os").tmpdir() }).unref();
       }
       process.stdout.write("partial stdout");
       process.stderr.write("partial stderr");

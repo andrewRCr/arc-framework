@@ -382,8 +382,10 @@ it.each([false, true])("keeps the gate controller exit (output held open: %s)", 
     request.environment.FORCE_COLOR = null;
     const script = join(f.scratch, "controller.cjs");
     await writeFile(script, `
+      // detached, or Windows ends the holder with this program and its output closes at once, and outside the
+      // checkout, which Windows cannot remove while the holder runs in it
       if (${held}) require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 6000)"],
-        { stdio: ["ignore", "inherit", "inherit"] }).unref();
+        { stdio: ["ignore", "inherit", "inherit"], detached: true, cwd: require("node:os").tmpdir() }).unref();
       process.stderr.write("gate exit");
       process.exitCode = 7;
     `);

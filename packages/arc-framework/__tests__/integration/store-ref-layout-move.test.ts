@@ -7,6 +7,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { TestTimeLimitError } from "../helpers/test-time-limit-error.js";
+import { expectedRejection } from "../helpers/expected-rejection.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { createReadSourceStore, createRefStore, createKindRegistry, HistoryRefSchema, PushResultSchema, MigrateReportSchema, RecordReferenceSchema, runStoreMigrate, runStoreRemote,
   type StoreCommandResult, type MigrateReport, type Store, type RecordReference, type WriteCheck } from "../../src/lib/store/index.js";
@@ -1025,12 +1026,14 @@ it("reports the layout worker process limit before it pauses", async () => {
 
 it.each([false, true])("keeps an early layout worker exit (output held open: %s)", async (held) => {
   const child = spawn(process.execPath, ["-e", `
+    // detached, or Windows ends the holder with this program and its output closes at once
     if (${held}) require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 6000)"],
-      { stdio: ["ignore", "inherit", "inherit"] }).unref();
+      { stdio: ["ignore", "inherit", "inherit"], detached: true }).unref();
     process.stderr.write("layout diagnostic");
     process.exitCode = 7;
   `], { env: { ...process.env, FORCE_COLOR: undefined }, stdio: ["pipe", "pipe", "pipe"] });
   const started = performance.now();
-  await expect(waitForLayoutWorker(child, 2_000).ready).rejects.toThrow("Layout worker exited: layout diagnostic");
+  expect(await expectedRejection(waitForLayoutWorker(child, 2_000).ready))
+    .toHaveProperty("message", expect.stringContaining("Layout worker exited: layout diagnostic"));
   expect(performance.now() - started).toBeLessThan(4_000);
 }, 10_000);

@@ -20,9 +20,10 @@ const launchProgram = (program: string) => {
     ...options, env: { ...process.env, FORCE_COLOR: undefined },
   }));
 };
+// detached, or Windows ends the holder with its parent and the output closes at once
 const holdOutput = `
   require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 6000)"],
-    { stdio: ["ignore", "inherit", "inherit"] }).unref();
+    { stdio: ["ignore", "inherit", "inherit"], detached: true }).unref();
 `;
 beforeEach(() => vi.resetAllMocks());
 
@@ -47,10 +48,10 @@ it("reports a worker that failed before the barrier, not the time limit its slow
     ["-e", 'process.stderr.write("worker error"); process.exitCode = 7;'], { ...options, env: { ...process.env, FORCE_COLOR: undefined } }));
   launch.mockImplementationOnce((_file, _args, options) => spawn(process.execPath,
     ["-e", "setInterval(() => {}, 1000)"], { ...options, env: { ...process.env, FORCE_COLOR: undefined } }));
-  const error: unknown = await runRound([[], []], { readyTimeoutMs: 500 }).catch((reason: unknown) => reason);
-  expect(error).not.toBeInstanceOf(TestTimeLimitError);
+  const error = await expectedRejection(runRound([[], []], { readyTimeoutMs: 2_000 }));
   expect(error).toMatchObject({ message: expect.stringContaining("true-race worker 0 exited 7 before the barrier") });
   expect(error).toMatchObject({ message: expect.stringContaining("worker error") });
+  expect(error).toMatchObject({ message: expect.not.stringMatching(/timed out/iu) });
   expect((error as Error).cause).toBeUndefined();
 }, 10_000);
 
@@ -59,8 +60,7 @@ it("reports a worker that could not start, not the time limit its slower peer me
   launch.mockImplementationOnce((_file, _args, options) => spawn(missing, [], options));
   launch.mockImplementationOnce((_file, _args, options) => spawn(process.execPath,
     ["-e", "setInterval(() => {}, 1000)"], { ...options, env: { ...process.env, FORCE_COLOR: undefined } }));
-  const error: unknown = await runRound([[], []], { readyTimeoutMs: 500 }).catch((reason: unknown) => reason);
-  expect(error).not.toBeInstanceOf(TestTimeLimitError);
+  const error = await expectedRejection(runRound([[], []], { readyTimeoutMs: 500 }));
   expect(error).toMatchObject({ message: expect.stringContaining("true-race worker 0 could not start before the barrier") });
   expect(error).toMatchObject({ message: expect.stringContaining(`spawn ${missing} ENOENT`) });
 }, 10_000);

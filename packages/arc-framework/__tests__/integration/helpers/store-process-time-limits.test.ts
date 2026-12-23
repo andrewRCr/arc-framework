@@ -4,6 +4,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { ProjectionProcessJobSchema } from "../../fixtures/store/projection-process-protocol.js";
+import { expectedRejection } from "../../helpers/expected-rejection.js";
 import { startProjectionWriter } from "../../helpers/store/projection-process.js";
 import { startRefWriter } from "../../helpers/store/ref-process.js";
 import { TestTimeLimitError } from "../../helpers/test-time-limit-error.js";
@@ -55,9 +56,10 @@ it("rejects projection readiness and a pending request at its limit", async () =
 });
 
 const exitLimit = 2_000;
+// detached, or Windows ends the holder with its parent and the output closes at once
 const holdOutput = `
   require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 6000)"],
-    { stdio: ["ignore", "inherit", "inherit"] }).unref();
+    { stdio: ["ignore", "inherit", "inherit"], detached: true }).unref();
 `;
 const refReport = { outcomes: [], retries: [], refusals: [] };
 const closeProjection = `
@@ -77,7 +79,8 @@ it.each([false, true])("hands back a clean ref writer exit (output held open: %s
 it.each([false, true])("hands back a failed ref writer exit (output held open: %s)", async (held) => {
   launchProgram(`${held ? holdOutput : ""} console.error("diagnostic"); process.exitCode = 7;`);
   const started = performance.now();
-  await expect(refWriter(exitLimit).result).rejects.toThrow("Writer exited 7: diagnostic");
+  expect(await expectedRejection(refWriter(exitLimit).result))
+    .toHaveProperty("message", expect.stringContaining("Writer exited 7: diagnostic"));
   expect(performance.now() - started).toBeLessThan(4_000);
 });
 
@@ -91,7 +94,8 @@ it.each([false, true])("hands back a clean projection writer exit (output held o
 it.each([false, true])("hands back a failed projection writer exit (output held open: %s)", async (held) => {
   launchProgram(`${held ? holdOutput : ""} console.error("diagnostic"); process.exitCode = 7;`);
   const started = performance.now();
-  await expect(projectionWriter(exitLimit).ready).rejects.toThrow("Projection writer exited 7: diagnostic");
+  expect(await expectedRejection(projectionWriter(exitLimit).ready))
+    .toHaveProperty("message", expect.stringContaining("Projection writer exited 7: diagnostic"));
   expect(performance.now() - started).toBeLessThan(4_000);
 }, 10_000);
 
@@ -114,9 +118,9 @@ it("rejects both ref writer promises with its first malformed report long before
 it("rejects later projection requests with the first protocol failure after the limit", async () => {
   launchProgram(`${holdOutput} console.log("{"); setInterval(() => {}, 1000);`);
   const writer = projectionWriter(exitLimit);
-  const first: unknown = await writer.ready.catch((error: unknown) => error);
+  const first = await expectedRejection(writer.ready);
   expect(first).toBeInstanceOf(SyntaxError);
   await delay(exitLimit + 100);
-  await expect(writer.send({ action: "open" })).rejects.toBe(first);
-  await expect(writer.hook(Promise.resolve())).rejects.toBe(first);
+  expect(await expectedRejection(writer.send({ action: "open" }))).toBe(first);
+  expect(await expectedRejection(writer.hook(Promise.resolve()))).toBe(first);
 }, 10_000);
