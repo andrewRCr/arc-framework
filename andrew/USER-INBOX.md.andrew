@@ -1098,6 +1098,18 @@
 - _Approach:_ say what the stage approval covers now (readiness, `Class` and the stage advance) and that amendments made during shaping are saved as they are made; check `create-spec.md` and `generate-tasks.md` for the same wording. Decide whether a draft under shaping should show that it is not yet approved.
 - _Captured during:_ `autonomy-levels` draft design, on finding a draft edit already saved.
 
+### `[ ]` **Give constitution rule paths forward slashes on Windows**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `9b270126`
+
+- _Observation:_ on Windows, `arc constitution status` and session start's domain-rules field give each rule's path with
+  backslashes, because `src/commands/constitution/status.ts` returns `relative()` unchanged. Other ARC output uses
+  repository-relative paths with forward slashes, so the same project gives different text on Windows.
+- _Approach:_ pass the path through `toForwardSlash` (`src/lib/fs.ts`). `integration/constitution.test.ts` already
+  expects forward slashes and fails on hosted Windows for this reason, so it needs no change.
+- _Captured during:_ diagnosing the per-file Windows failures in the known-failures list (hosted run `51199414349`).
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
