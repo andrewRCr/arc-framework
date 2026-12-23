@@ -907,7 +907,7 @@ continuation, session start follows the split, and the asks read what they show 
         - An Errand's entry request is composed as now until `review-request-contracts` lands; the dispatch carries
           every request after it.
 
-### `[ ]` **6.2 Publication, the change request and the landing asks — D1.2, D2.4, D2.9, D2.12**
+### `[x]` **6.2 Publication, the change request and the landing asks — D1.2, D2.4, D2.9, D2.12**
 
 - _Goal:_ One verb opens the change request, the design reaches both fresh reads through the brief with no committed
   copy by default, and the publication ask and an Errand's merge ask show the last local review's disclosure line from
@@ -934,7 +934,7 @@ continuation, session start follows the split, and the asks read what they show 
           design on the reviewed head (`singleton-publication-copy.ts`) and claims that commit once it adds only the
           copy. A ready singleton that no launch reached copies nothing.
 
-    - `[ ]` **6.2.b The publication ask and the landing asks**
+    - `[x]` **6.2.b The publication ask and the landing asks**
         - The publication ask and the singleton's merge ask carry `landingReads` (`landing-reads.ts`): the last
           launch's marks, the criteria read's result, the code pass's result, or the code pass still owed on the pull
           request. They come from records, never a receipt, so no disclosure reaches an ask. A clean criteria read that
