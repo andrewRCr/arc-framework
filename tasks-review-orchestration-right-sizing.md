@@ -990,7 +990,7 @@ continuation, session start follows the split, and the asks read what they show 
   stays off the wire. A singleton's open verification leaf reaches the first workflow once pre-publication writes the
   boundary; before that it stays in the task loop, as for every unit. Notes: § Task 6.4, as built.
 
-### `[ ]` **6.5 Measures from command results — D2.14**
+### `[x]` **6.5 Measures from command results — D2.14**
 
 - _Goal:_ The command results that already know them carry D2.14's counts — a merge approval asked again, an
   overlapping reconcile, the elapsed time of a local new-head check on a tree the host's CI also ran, and the
