@@ -86,7 +86,7 @@ export function entryMoved(entry: EntryName & { version: string }, home: EntryPl
   { home: home.coordinate, ...(carry?.homeVersion === undefined ? {} : { foundVersion: carry.homeVersion }) });
 }
 
-const KEEP_AS_NEW = "To keep the edit, add this entry's text as a new entry, without its `_Id:_` line, on standard input to `arc route --to <destination>`. Then, or to drop the edit, remove this one.";
+const KEEP_AS_NEW = "To keep the edit, add this entry's text as a new entry on standard input to `arc route --to <destination>`. Then, or to drop the edit, remove this one.";
 
 /** leave an entry whose removal rests on another entry that is not there to stay
  * @param kept - the entry that was to stay

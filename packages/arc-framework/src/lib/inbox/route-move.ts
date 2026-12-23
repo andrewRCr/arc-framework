@@ -146,5 +146,5 @@ function mayLeave(request: MoveRequest, entry: InboxRow, { source, queue, partia
  * @param destination - the list's selector
  */
 export function idClash(entry: { id: string; title: string }, held: string, destination: string): ReturnType<typeof failure> {
-  return failure("id-clash", `Entry ${entry.id} (${entry.title}) clashes with ${held} in ${destination}.`, "Insert a copy without _Id:_ to stamp a fresh identity, then remove the source at its listed version.");
+  return failure("id-clash", `Entry ${entry.id} (${entry.title}) clashes with ${held} in ${destination}.`, "Add its text as a new entry, which gets an ID of its own, on standard input to `arc route --to <destination>`, then remove the source at its listed version.");
 }

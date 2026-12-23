@@ -115,16 +115,16 @@ it("checks the resumed Errand description before accepting its retained origin",
   await resolve(h, description.reference);
   expect(await prepareErrandAdoption(input, h.context)).toMatchObject({ status: "ok", result: { writes: [] } });
 });
-it("checks a destination's missing disputed ID through the shared mover and direct insertion", async () => {
+it("checks a destination's missing disputed ID through the shared mover, and adds the same text as another entry", async () => {
   const h = createInboxHarness(); await h.inbox("personal");
   const saved = await h.inbox("project"), disputed = await hideSelected(h, await dispute(h, saved));
   const from = await resolvedList(h, "personal"), to = await resolvedList(h, "project");
   const row = await first(h, "personal"), before = success(await h.context.store.version());
   expectConflict(await prepareEntryMove({ source: from, destination: to, entry: row, section: "Inbox" }, h.context), disputed);
-  expect(await routeEntry({ to: "project", content: row.raw }, h.context)).toMatchObject({ state: "refused", code: "entry-conflicted" });
   expect(success(await h.context.store.version())).toBe(before);
+  expect(await routeEntry({ to: "project", content: row.raw }, h.context)).toMatchObject({ state: "routed", entryId: expect.not.stringMatching(row.id) });
   await resolve(h, saved.reference);
-  expect(await routeEntry({ to: "project", content: row.raw }, h.context)).toMatchObject({ state: "routed" });
+  expect(await routeEntry({ entryId: row.id, from: "personal", expectedVersion: row.version, to: "project" }, h.context)).toMatchObject({ state: "routed", entryId: row.id });
 });
 it("does not finish whole-description return from disputed absence", async () => {
   const h = createInboxHarness(), target = await h.errand("returning", entry());
@@ -207,7 +207,8 @@ it.each(["remove", "insert", "adopt", "return", "partial"] as const)("keeps conf
   const saved = operation === "return"
     ? success(await h.context.store.read({ reference: recordReferences["work-item/description"](target!.reference.owner) }))
     : await h.inbox("personal");
-  const row = await first(h, selector), disputed = await dispute(h, saved);
+  // an added entry has an ID of its own, so only a conflict about the whole document can concern it
+  const row = await first(h, selector), disputed = await dispute(h, saved, operation === "insert");
   success(await h.context.store.write({ action: "remove", reference: disputed.reference, expected: disputed.version,
     provenance: { verb: "edit", lifecycleAction: "edit" } }));
   expect(await h.context.store.read({ reference: saved.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
@@ -236,18 +237,19 @@ it.each(["remove", "insert", "adopt", "return", "partial"] as const)("keeps conf
 });
 it("retains the deleted project inbox's exact owner when unrelated insertion recreates its document", async () => {
   const h = createInboxHarness(), original = await h.inbox("project"), disputed = await dispute(h, original);
+  await h.inbox("personal"); const row = await first(h, "personal"), move = { entryId: row.id, from: "personal", expectedVersion: row.version, to: "project" };
   success(await h.context.store.write({ action: "remove", reference: disputed.reference, expected: disputed.version,
     provenance: { verb: "edit", lifecycleAction: "edit" } }));
   expect(await routeEntry({ to: "project", content: entry("87654321", "Unrelated") }, h.context)).toMatchObject({ state: "routed" });
   const before = success(await h.context.store.version());
-  expect(await routeEntry({ to: "project", content: entry() }, h.context)).toMatchObject({ state: "refused", code: "entry-conflicted" });
+  expect(await routeEntry(move, h.context)).toMatchObject({ state: "refused", code: "entry-conflicted" });
   expect(success(await h.context.store.version())).toBe(before);
   const restored = await resolvedList(h, "project");
   expect(restored.reference).toEqual(original.reference);
   expect(restored.saved?.conflicts).toEqual(disputed.conflicts);
   await resolve(h, restored.reference);
-  expect(await routeEntry({ to: "project", content: entry() }, h.context)).toMatchObject({ state: "routed" });
-  expect(await listInbox({ list: "project" }, h.context)).toMatchObject({ entries: [{ id: "87654321" }, { id: "12345678" }] });
+  expect(await routeEntry(move, h.context)).toMatchObject({ state: "routed" });
+  expect(await listInbox({ list: "project" }, h.context)).toMatchObject({ entries: [{ title: "Unrelated" }, { id: "12345678" }] });
 });
 it.each(["unreadable", "missed", "diagnostic"] as const)("withholds absence on %s conflict enumeration and retries after repair", async (condition) => {
   const h = createInboxHarness(), list = h.context.store.list.bind(h.context.store);

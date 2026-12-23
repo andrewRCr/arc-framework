@@ -73,15 +73,13 @@ export async function latestRoutingReceipt(entryId: string, list: RoutingCoordin
   return read.status === "refused" ? read : { status: "ok", result: latestReceiptFrom(read.result, entryId, list) };
 }
 /** compose receipts beside the entry mutations, one for each inbox ref touched
- * @param source - source list, null for insertion
- * @param destination - exact destination list
+ * @param lists - exact source and destination list
  * @param receipt - full provenance shared by both refs
  * @param context - fresh-key provider
  * @returns create-only receipt mutations for the mover's atomic batch
  */
-export function routingReceiptMutations(source: ResolvedEntryList | null, destination: ResolvedEntryList, receipt: RoutingReceipt, context: InboxContext): Mutation[] {
-  const lists = [source, destination].filter((list): list is ResolvedEntryList => list !== null && list.inbox !== null);
-  const unique = new Map(lists.map((list) => [`${list.inbox}:${list.reference.owner.name}`, list]));
+export function routingReceiptMutations(lists: readonly ResolvedEntryList[], receipt: RoutingReceipt, context: InboxContext): Mutation[] {
+  const unique = new Map(lists.filter(list => list.inbox !== null).map((list) => [`${list.inbox}:${list.reference.owner.name}`, list]));
   const key = (context.key ?? randomUUID)();
   return [...unique.values()].map((list) => ({ action: "put", expected: null,
     reference: list.inbox === "personal" ? recordReferences["personal/routing-receipt"](list.reference.owner, key)

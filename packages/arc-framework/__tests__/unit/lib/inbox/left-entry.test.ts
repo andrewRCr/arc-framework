@@ -63,8 +63,8 @@ it("keeps an edit that came back as a new entry, by the steps of a remedy with n
   const h = createInboxHarness(), unit = await h.workUnit();
   await seed(h.fixture, recordReferences["work-item/inbound"](unit.reference.owner), `## Inbound\n\n${entry(named.id, "Moved on")}\n`);
   const { text } = entryMoved({ ...named, version }, jane, null).refusal.remedy;
-  expect(text).toMatch(/without its `_Id:_` line, on standard input to `arc route --to <destination>`/u);
-  const added = await routeEntry({ to: unit.reference.owner.name, content: entry(named.id, "Late edit").replace(/- _Id:_ .*\n/u, "") }, h.context);
+  expect(text).toMatch(/as a new entry on standard input to `arc route --to <destination>`/u);
+  const added = await routeEntry({ to: unit.reference.owner.name, content: entry(named.id, "Late edit") }, h.context);
   expect(added).toMatchObject({ state: "routed" });
   expect(added.state === "routed" ? added.entryId : named.id).not.toBe(named.id);
 });

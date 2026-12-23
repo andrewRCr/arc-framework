@@ -2,7 +2,6 @@
 import { rm, writeFile } from "node:fs/promises";
 import { expect, it } from "vitest";
 import { resolveWorktreeMarkerPath, writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
-import { entry } from "../helpers/inbox-harness.js";
 import { partialErrandMarker } from "../helpers/primary-checkout-markers.js";
 import { cliRows, repairCli, repairCliFixture } from "../helpers/repair-cli.js";
 
@@ -13,8 +12,8 @@ it("writes the labels, opening and decision given on a move and on an insertion"
   const name = ["route", row.id, "--from", "project", "--expected-version", row.version];
   expect(await repairCli(f, [...name, "--to", "project", ...labels])).toMatchObject({ exitCode: 0, result: { state: "routed" } });
   expect(await cliRows(f, "project")).toMatchObject([{ fields: { Kind: "Fix", Area: "Storage", "Waits on": "`other-unit`", Reviewed: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/u) }, raw: expect.stringContaining("\n\nSettle this first.\n\nProse") }]);
-  expect(await repairCli(f, ["route", "--to", unit, "--shapes", "the retry rule"], { stdin: entry("aaaaaaaa", "New") })).toMatchObject({ exitCode: 0, result: { state: "routed" } });
-  expect(await cliRows(f, unit)).toMatchObject([{ id: "aaaaaaaa", fields: { Shapes: "the retry rule" } }]);
+  expect(await repairCli(f, ["route", "--to", unit, "--shapes", "the retry rule"], { stdin: "### **New**\n\nProse" })).toMatchObject({ exitCode: 0, result: { state: "routed" } });
+  expect(await cliRows(f, unit)).toMatchObject([{ title: "New", fields: { Shapes: "the retry rule" } }]);
   expect(await repairCli(f, ["route", "--to", "project", "--template", "--kind", "Fix"])).toMatchObject({ exitCode: 1, result: { state: "refused", code: "invalid-input" } });
 }, 30000);
 

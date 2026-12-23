@@ -293,7 +293,8 @@ arc teardown <name> [--husk <absolute-path>]
 arc base sync [--json]
 
 # Inboxes — list a personal, project, or work-item inbox; move a listed entry, print a section's entry template,
-# or insert one from stdin. --home-version names the copy at the destination that a late edit replaces.
+# or insert one from stdin, which always gets a new ID. --home-version names the copy at the destination that a late
+# edit replaces.
 # <options> on a move or an insertion label the entry (--kind, --area, --waits-on, --shapes), put a sentence before its
 # text (--opening), and record today as the day a person decided it (--decided)
 arc inbox <personal|project|slug> [--json]

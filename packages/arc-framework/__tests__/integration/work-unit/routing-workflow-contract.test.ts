@@ -272,14 +272,14 @@ describe("routing workflow contract", () => {
     const reads = section(workflow, "### 1. Read the inbox", "### 2.");
     const dispatch = section(workflow, "### 5. Execution transition", "### 6.");
     const h = createInboxHarness();
-    await routeEntry({ to: "personal", section: "Errand", content: entry("11223344", "Previously queued") }, h.context);
+    await h.inbox("personal", entry("11223344", "Previously queued"));
     const queued = { inbox: "personal", id: "11223344" };
     const members = [queued];
     expect(await setErrandQueue({ schemaVersion: 1, members, expectedVersion: await listedVersion(h.context) }, h.context)).toMatchObject({ state: "set", members });
-    await routeEntry({ to: "personal", section: "Errand", content: entry("55667788", "New capture") }, h.context);
+    const added = await routeEntry({ to: "personal", section: "Errand", content: "### **New capture**\n\nProse" }, h.context);
     expect(await listInbox({ list: "personal" }, h.context))
       .toMatchObject({ entries: expect.arrayContaining([expect.objectContaining({ id: queued.id }),
-        expect.objectContaining({ id: "55667788" })]) });
+        expect.objectContaining({ id: added.state === "routed" ? added.entryId : null, title: "New capture" })]) });
     expect(await listErrandQueue(h.context)).toMatchObject({ state: "listed", members });
 
     expect.soft(reads, "Read the queue before classifying captures").toContain("`arc errand queue --json`");

@@ -82,12 +82,12 @@ it("gives an unrelated collision a fresh-identity repair instead of promising su
  const h=createInboxHarness();await h.inbox("personal",entry("12345678","Unrelated capture","Keep this capture"));
  const target=await h.errand("text",entry("12345678","Errand entry","Keep the Errand work"));
  const refused=await prepareErrandReturn(target.reference.owner.name,h.context);
- expect(refused).toMatchObject({status:"refused",refusal:{code:"id-clash",remedy:{text:expect.stringContaining("without _Id:_")}}});
+ expect(refused).toMatchObject({status:"refused",refusal:{code:"id-clash",remedy:{text:expect.stringContaining("as a new entry, which gets an ID of its own")}}});
  if(refused.status!=="refused")throw new Error("Expected unrelated ID collision");
  expect(refused.refusal.remedy.text).not.toContain("Carry the survivor");
  const listed=await listInbox({list:"personal"},h.context);if(listed.state==="refused"||!listed.entries[0])throw new Error("No colliding capture");
  const row=listed.entries[0];
- expect(await routeEntry({to:"personal",section:"Errand",content:row.raw.replace(/^- _Id:_ `[^`]+`\r?\n/mu,"")},h.context)).toMatchObject({state:"routed"});
+ expect(await routeEntry({to:"personal",section:"Errand",content:row.raw},h.context)).toMatchObject({state:"routed"});
  expect(await removeInboxEntry({list:"personal",id:row.id,expectedVersion:row.version},h.context)).toMatchObject({result:{disposition:"removed"}});
  const returned=await prepareErrandReturn(target.reference.owner.name,h.context);if(returned.status!=="ok")throw new Error(returned.refusal.condition);
  success(await h.context.store.batch({writes:returned.result.writes,provenance:{verb:"errand-abandon",lifecycleAction:"abandon"}}));

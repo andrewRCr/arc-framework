@@ -84,9 +84,7 @@ it("names every entry routed to the origin after scaffolding and continues after
   let sequence = 0;
   const inbox: InboxContext = { store: h.store, identity: h.ctx.identity, now: () => new Date("2026-10-19T00:00:00Z"),
     random: () => (++sequence + 100) / 0x100000000, key: () => `move-${++sequence}` };
-  for (const id of ["1234abcd", "2345abcd"]) {
-    expect(await routeEntry({ to: "origin", content: entry(id, `Added ${id}`) }, inbox)).toMatchObject({ state: "routed", entryId: id });
-  }
+  await h.seed(recordReferences["work-item/inbound"](h.primary.reference.owner), `## Inbound\n\n${entry("1234abcd", "First")}\n\n${entry("2345abcd", "Second")}\n`);
   expect((await check(h.ctx)).status).toBe("ok");
   h.ctx.inboundGrammar = ENTRY_CONFIGS["work-item/inbound"];
   const refusal = await check(h.ctx);

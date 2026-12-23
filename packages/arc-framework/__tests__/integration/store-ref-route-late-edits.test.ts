@@ -122,10 +122,10 @@ describe("an entry that came back, moved to any other place", () => {
     for (const to of ["project", place]) {
       const refused = await routeEntry(await moveRequest(h.context, "personal", one, to), h.context);
       expect(refused).toMatchObject({ state: "refused", code: where === "a design unit" ? "entry-moved" : "entry-held", reason: expect.stringContaining(place),
-        remedy: { text: expect.stringMatching(/as a new entry, without its `_Id:_` line, on standard input to `arc route --to <destination>`.*remove this one/u) } });
+        remedy: { text: expect.stringMatching(/as a new entry on standard input to `arc route --to <destination>`.*remove this one/u) } });
     }
     const row = await listedEntry(h.context, "personal", one);
-    const added = await routeEntry({ to: "project", content: row.raw.replace(/- _Id:_.*(?:\n|$)/u, "") }, h.context);
+    const added = await routeEntry({ to: "project", content: row.raw }, h.context);
     expect(added).toMatchObject({ state: "routed" });
     expect(await removeInboxEntry({ list: "personal", id: one, expectedVersion: row.version }, h.context)).toMatchObject({ result: { disposition: "removed" } });
     expect([await titled(h.context, "project"), await titled(h.context, next)]).toEqual([["original", "edited"], ["original"]]);

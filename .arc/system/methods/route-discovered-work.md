@@ -202,7 +202,8 @@ and opens with a one-sentence Purpose. Carry out minting through the binding bel
   with the ID and version `arc inbox <list> --json` reports; `arc route --to <destination>`, with the entry on standard
   input, adds a new one. The selectors `personal` and `project` are reserved for the inboxes. For a work item, use its
   slug or UID, and use its UID for reads, `--from`, and `--to` if its slug is reserved. `--section` names the personal
-  inbox's `Errand` or `Work Unit` section. The verb stamps `_Id:_` and `_Created:_`, writes `_Routed from:_` into an
+  inbox's `Errand` or `Work Unit` section. An added entry is always a new one: the verb stamps its `_Id:_` and
+  `_Created:_`, and drops any ID, date, capturer, or hold its text brings. The verb also writes `_Routed from:_` into an
   inbound list, and drops fields the destination does not take.
 
   Before moving a `hold` entry, save any confirmed `_Shapes:_` change with `arc save`. For another person's stub,

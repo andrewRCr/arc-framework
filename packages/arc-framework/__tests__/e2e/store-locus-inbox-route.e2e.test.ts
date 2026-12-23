@@ -78,8 +78,7 @@ it("lists the inserted ID and version, refuses a stale move, and commits the ref
   expect(original).toMatchObject({ id, version: parsed.data.entries[0]?.version, sourceVersion: saved.version,
     raw: expect.stringContaining("Original field notes") });
   expect(await listing(root, "project")).toEqual([original]);
-  const insertedReceipts = await receipts(root, projectInboxRef, "receipts/");
-  expect(insertedReceipts).toMatchObject([{ entryId: id, source: null, destination: { list: "project", section: "Inbox" } }]);
+  expect(await receipts(root, projectInboxRef, "receipts/")).toEqual([]);
 
   await seedStore(root, identity, [{ reference: saved.reference, expected: saved.version,
     content: saved.content.replace("Original field notes", "Edited field notes") }]);
@@ -114,8 +113,7 @@ it("lists the inserted ID and version, refuses a stale move, and commits the ref
   expect(await readFile(personalPath, "utf8")).toContain("Edited field notes");
   const personalReceipts = await receipts(root, personalRef, `${identity}/receipts/`);
   expect(personalReceipts).toMatchObject([{ entryId: id, destination, source: { list: "project", section: "Inbox" } }]);
-  expect(await receipts(root, projectInboxRef, "receipts/")).toEqual(expect.arrayContaining([...insertedReceipts, ...personalReceipts]));
-  expect(await receipts(root, projectInboxRef, "receipts/")).toHaveLength(2);
+  expect(await receipts(root, projectInboxRef, "receipts/")).toEqual(personalReceipts);
   const batchTrailer = ["log", "-1", "--format=%(trailers:key=Arc-Batch,valueonly)"];
   const batch = await stateGit(root, [...batchTrailer, projectInboxRef]);
   expect(batch).toMatch(/^[a-f0-9-]{36}$/u);
@@ -305,14 +303,17 @@ it.each(["Integrating", "completed"] as const)("preserves both lists when the de
 it("preserves an unrelated same-ID capture through refusal and a fresh-ID copy", async () => {
   const root = await repository();
   const id = "12345678";
-  await insert(root, "personal", `### **Survey concern**\n- _Id:_ \`${id}\`\n\nOriginal field notes\n`, "Errand");
-  await insert(root, "project", `### **Unrelated concern**\n- _Id:_ \`${id}\`\n\nOther field notes\n`);
+  const personal = await readStoreRecord(root, identity, personalInbox);
+  await seedStore(root, identity, [
+    { reference: personal.reference, expected: personal.version, content: `## Errand\n\n### **Survey concern**\n- _Id:_ \`${id}\`\n\nOriginal field notes\n` },
+    { reference: projectInbox, content: `## Inbox\n\n### **Unrelated concern**\n- _Id:_ \`${id}\`\n\nOther field notes\n` },
+  ]);
   const [held] = await listing(root, "project");
   if (held === undefined) throw new Error("Missing unrelated capture");
   const { entry, result } = await refusedMove(root, "personal", "project", "id-clash");
-  expect(result).toMatchObject({ reason: expect.stringContaining(held.title), remedy: { text: expect.stringContaining("without _Id:_") } });
+  expect(result).toMatchObject({ reason: expect.stringContaining(held.title), remedy: { text: expect.stringContaining("as a new entry, which gets an ID of its own") } });
 
-  const copy = await insert(root, "project", entry.raw.replace(/^- _Id:_.*\n?/mu, ""));
+  const copy = await insert(root, "project", entry.raw);
   expect(copy).toMatchObject({ state: "routed" });
   if (copy.state !== "routed") throw new Error(JSON.stringify(copy));
   expect(copy.entryId).not.toBe(id);

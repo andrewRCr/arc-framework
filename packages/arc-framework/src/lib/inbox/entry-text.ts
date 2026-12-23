@@ -15,19 +15,24 @@ export function openCommentAt(text: string): number | null {
   return last === undefined || last[1] === "-->" ? null : last.index;
 }
 
+/** what an entry says about its own past, which a copy of its text does not bring to a new one */
+const OWN_HISTORY: readonly string[] = ["Created", "Captured by", "Reviewed", "Hold"];
+
 /** apply the destination's field rules while retaining every unowned prose descriptor
- * @param raw - existing entry bytes
+ * @param raw - existing entry bytes, or an added entry's text
  * @param kind - destination grammar
- * @param stamps - the day and, where the write names one, the capturer, each set only on an entry that has none
+ * @param stamps - the entry's ID, the day and, where the write names one, the capturer. a moved entry takes the day and
+ * the capturer only where it has none; an added one takes them always, and keeps no other history from its text
  * @param source - list and section left, null on insertion
  * @returns entry bytes ready for insertion
  */
-export function entryForDestination(raw: string, kind: EntryKind, stamps: { date: string; capturer: string | undefined }, source: RoutingCoordinate | null): string {
-  const admitted: readonly string[] = ["Id", ...ENTRY_CONFIGS[kind].managedFields];
-  const changes = Object.fromEntries(ENTRY_FIELDS.filter((field) => !admitted.includes(field) || field === "Cites").map((field) => [field, undefined])) as Record<string, string | undefined>;
-  const visible = maskComments(raw);
-  if (readEntryField(visible, "Created") === undefined) changes.Created = stamps.date;
-  if (stamps.capturer !== undefined && readEntryField(visible, "Captured by") === undefined) changes["Captured by"] = stamps.capturer;
+export function entryForDestination(raw: string, kind: EntryKind, stamps: { id: string; date: string; capturer: string | undefined }, source: RoutingCoordinate | null): string {
+  const admitted: readonly string[] = ENTRY_CONFIGS[kind].managedFields;
+  const dropped = ENTRY_FIELDS.filter((field) => !admitted.includes(field) || field === "Cites" || (source === null && OWN_HISTORY.includes(field)));
+  const changes: Record<string, string | undefined> = { ...Object.fromEntries(dropped.map((field) => [field, undefined])), Id: stamps.id };
+  const visible = maskComments(raw), lacks = (field: string): boolean => source === null || readEntryField(visible, field) === undefined;
+  if (lacks("Created")) changes.Created = stamps.date;
+  if (stamps.capturer !== undefined && lacks("Captured by")) changes["Captured by"] = stamps.capturer;
   const rewritten = writeEntryFields(writeRoutedFrom(entryHeadingForDestination(raw, kind)), changes);
   const origin = kind === "work-item/inbound" && source !== null ? describeOrigin(source) : undefined;
   return writeRoutedFrom(rewritten, origin);

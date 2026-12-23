@@ -72,7 +72,7 @@ async function returnToDestination(entry: InboxRow, source: ResolvedEntryList, d
       && sameRoutingList(receipt.result?.destination ?? null, listCoordinate(source));
     const remedy = survivor
       ? `Carry the survivor with arc route ${entry.id} --from ${destination.selector} --expected-version ${duplicate.version} --to ${listCoordinate(source).list}, then retry the abandon.`
-      : `Insert a copy of the inbox entry without _Id:_ to stamp a fresh identity, then remove its original ID ${duplicate.id} at listed version ${duplicate.version} from ${destination.selector}; retry the abandon.`;
+      : `Add the text of the inbox entry as a new entry, which gets an ID of its own, on standard input to \`arc route --to <destination>\`, then remove its original ID ${duplicate.id} at listed version ${duplicate.version} from ${destination.selector}; retry the abandon.`;
     return failure("id-clash", `Return entry ${entry.title} (${entry.id}) clashes with ${duplicate.title} in ${destination.selector}.`, remedy);
   }
   const section = previousSection ?? (destination.inbox === "project" ? "Inbox" : "Errand");

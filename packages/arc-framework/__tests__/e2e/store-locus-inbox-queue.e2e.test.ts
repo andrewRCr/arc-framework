@@ -41,9 +41,8 @@ async function listQueue(root: string, exitCode = 0) {
 async function seedCaptures(root: string) {
   const personal = await readStoreRecord(root, identity, personalInbox);
   await seedStore(root, identity, [{ reference: personal.reference, expected: personal.version,
-    content: `# User Inbox\n\n## Errand\n\n${entry(collision, "Same ID in personal")}\n${entry(conflicted, "Disputed plan")}\n${entry(later, "Next survey")}` }]);
-  // Insertion uses the same public grammar whether the project inbox already exists or is created by the command.
-  await invoke(root, ["route", "--to", "project"], 0, { stdin: entry(chosen, "Selected survey") });
+    content: `# User Inbox\n\n## Errand\n\n${entry(collision, "Same ID in personal")}\n${entry(conflicted, "Disputed plan")}\n${entry(later, "Next survey")}` },
+  { reference: projectInbox, content: `## Inbox\n\n${entry(chosen, "Selected survey")}` }]);
 }
 
 it("refuses duplicate IDs unchanged, accepts repaired stdin, and starts only the selected eligible queue member", async () => {

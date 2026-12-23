@@ -184,7 +184,7 @@ it("lets only an open Errand's owner route an entry out of its description, and 
   const refused = await routeEntry(request, bob);
   expect(refused).toMatchObject({ state: "refused", code: "owner-required", reason: expect.stringContaining("test-user"), remedy: { text: expect.stringContaining("on stdin") } });
   expect(await ids(bob, slugOf(errand))).toEqual(["55555555"]);
-  expect(await routeEntry({ to: "project", content: entry("55555555", "Held").replace(/- _Id:_.*\n/u, "") }, bob)).toMatchObject({ state: "routed" });
+  expect(await routeEntry({ to: "project", content: entry("55555555", "Held") }, bob)).toMatchObject({ state: "routed" });
   h.fixture.identity("test-user");
   expect(await routeEntry(request, h.context), "its owner may").toMatchObject({ state: "routed" });
 });
