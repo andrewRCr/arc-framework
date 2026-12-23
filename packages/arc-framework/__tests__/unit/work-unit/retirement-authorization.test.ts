@@ -57,10 +57,7 @@ function context(candidate = proof()): RetirementAuthorizationContext & {
     readLocalProjection: vi.fn(async () => ({ ...local })),
     readRemoteRef: vi.fn(async () => remoteRef.relation.kind === "absent" ? null : remoteRef.relation.oid),
     readRemoteSourceRef: vi.fn(async () => remoteRef.relation),
-    readShippedEvidence: vi.fn().mockResolvedValue({
-      evidence: shippedEvidence,
-      remoteDisposition: "retain",
-    }),
+    readShippedEvidence: vi.fn().mockResolvedValue(shippedEvidence),
     readGitTransitionProof: async () => candidateState.refusal !== null
       ? { status: "refused", reason: candidateState.refusal }
       : candidateState.value === null
@@ -201,16 +198,11 @@ describe("authorizeRetirement", () => {
   });
 
   it.each([
-    ["absent", { kind: "absent" }, "retain", null],
-    ["equal", { kind: "equal", oid: head }, "delete", { remote, oid: head, disposition: "delete" }],
-    ["equal", { kind: "equal", oid: head }, "retain", { remote, oid: head, disposition: "retain" }],
-  ] as const)("resolves a shipped remote as %s / %s", async (_label, relation, disposition, expected) => {
+    ["absent", { kind: "absent" }, null],
+    ["equal", { kind: "equal", oid: head }, { remote, oid: head, disposition: "delete" }],
+  ] as const)("resolves a shipped remote that is %s", async (_label, relation, expected) => {
     const ctx = context();
     ctx.remoteRef.relation = relation;
-    vi.mocked(ctx.readShippedEvidence).mockResolvedValue({
-      evidence: shippedEvidence,
-      remoteDisposition: disposition,
-    });
     const request = { ...workUnitRequest, requestedMode: "shipped" } as const;
 
     const decision = await authorizeRetirement(ctx, request);

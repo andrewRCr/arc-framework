@@ -2,6 +2,7 @@
 import { boundWorkUnitSubject } from "./bound-checkout.js";
 import { createLifecycleHarness, lifecycleSuccess } from "./lifecycle-harness.js";
 import { makeGitProcessError } from "../git-exec-fake.js";
+import { answerLandingCheck } from "../landing-exec-fake.js";
 import { recordReferences } from "../../../src/lib/store/identity.js";
 import { ArchiveQuarterSchema } from "../../../src/lib/kernel/index.js";
 import type { MetaRenderOverrides } from "../../../src/lib/store/kinds/meta/writers.js";
@@ -43,8 +44,8 @@ export async function createRetirementHarness(options: { harness?: ReturnType<ty
       const absent = () => { throw makeGitProcessError({ command: "git", args, exitCode: 1 }); };
       if (args[0] === "remote") return { stdout: "origin" };
       if (args[0] === "fetch") return { stdout: "" };
-      if (args[0] === "rev-parse" && args.at(-1) === `${"e".repeat(40)}^{tree}`) return { stdout: "landed-tree" };
-      if (args.includes("merge-tree")) return { stdout: options.landing === "whole" ? "landed-tree" : "later-tree" };
+      const landingCheck = answerLandingCheck(args, options.landing === "whole");
+      if (landingCheck !== undefined) return landingCheck;
       if (args[0] === "rev-parse") { const ref = (args.at(-1) ?? "").replace(/\^\{commit\}$/u, ""); const oid = refs.get(ref.startsWith("origin/") ? `refs/remotes/${ref}` : ref); return oid === undefined ? absent() : { stdout: oid }; }
       if (args[0] === "worktree" && args[1] === "list") return { stdout: roster(args.includes("-z")) };
       if (args[0] === "worktree" && args[1] === "remove" && args[2] === "/linked") { mutations.push(args); linkedPresent = false; return { stdout: "" }; }
@@ -52,7 +53,6 @@ export async function createRetirementHarness(options: { harness?: ReturnType<ty
       if (args[0] === "ls-remote") { const name = (args.at(-1) ?? "").replace("refs/heads/", ""); const oid = refs.get(`remote/${name}`); return { stdout: oid === undefined ? "" : `${oid}\trefs/heads/${name}\n` }; }
       if (args[0] === "cherry") return { stdout: options.unlanded ? `+ ${work}\n` : "" };
       if (args[0] === "rev-list") return { stdout: options.secondaryOwnWork && args.includes(errand) ? errand : "" };
-      if (args[0] === "merge-base") return { stdout: "" };
       if (args[0] === "switch") {
         mutations.push(args); const next = args[1] === "--detach" ? null : args[1] ?? null;
         if (execOptions?.cwd === "/linked") linkedBranch = next; else current = next;

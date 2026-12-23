@@ -40,7 +40,6 @@ function execWithCompletedProjection(options: { ancestry?: boolean; includeProje
     if (args[0] === "show" && (args[1] === `main:${metaPath}` || args[1] === `${baseOid}:${metaPath}`)) {
       return { stdout: meta };
     }
-    if (args[0] === "rev-parse" && args.includes("origin/feat/sample")) throw new Error("no upstream");
     if (args[0] === "rev-parse") return { stdout: `${baseOid}\n` };
     if (args[0] === "cherry" || args[0] === "rev-list") return { stdout: "" };
     throw new Error(`unexpected git command: ${args.join(" ")}`);
@@ -75,7 +74,6 @@ describe("shipped teardown retirement evidence", () => {
   it("pins the base commit before deriving shipped evidence", async () => {
     const observedBaseRefs: string[] = [];
     const exec: GitExec = async (_cmd, args) => {
-      if (args[0] === "rev-parse" && args.includes("origin/feat/sample")) throw new Error("no upstream");
       if (args[0] === "rev-parse") return { stdout: `${baseOid}\n` };
       if (args[0] === "rev-list") return { stdout: "" };
       if (args[0] === "cherry") {
@@ -204,7 +202,8 @@ describe("shipped teardown retirement evidence", () => {
     )).rejects.toThrow("transition graph unavailable");
   });
 
-  it("rejects shipped evidence copied onto an unpreserved retiring head", async () => {
+  it.each([null, { remote: "origin", oid: stamp.sha, disposition: "retain" as const }])(
+    "rejects shipped evidence for a head that has not landed, whatever the host holds (%o)", async (remote) => {
     const exec = execWithCompletedProjection();
     const digest = await readCompletedProjectionDigest(exec, "main", stamp.subject, readBlob);
     expect(digest).not.toBeNull();
@@ -214,13 +213,18 @@ describe("shipped teardown retirement evidence", () => {
       return await exec(cmd, args, options);
     };
 
-    await expect(revalidateHuskRetirementEvidence(
-      unpreserved,
-      stamp,
-      proof(digest),
-      "main",
-      readBlob,
-    )).resolves.toBe(false);
+    const evidence = { ...proof(digest), refs: { localOid: stamp.sha, remote } };
+    await expect(revalidateHuskRetirementEvidence(unpreserved, stamp, evidence, "main", readBlob)).resolves.toBe(false);
+    await expect(revalidateHuskRetirementEvidenceStrict(unpreserved, stamp, evidence, baseOid, readBlob)).resolves.toBe(false);
+  });
+
+  it("does not authorize deleting a branch that has not landed, though the host still has it", async () => {
+    const exec = execWithCompletedProjection();
+    const pushed: GitExec = async (cmd, args, options) => args[0] === "cherry" ? { stdout: `+ ${stamp.sha}\n` }
+      : args[0] === "ls-remote" ? { stdout: `${stamp.sha}\trefs/heads/${branch}\n` } : await exec(cmd, args, options);
+    const context = createGitRetirementAuthorizationContext(pushed, "main", readBlob);
+    await expect(context.readShippedEvidence({ subject: stamp.subject, branch, head: stamp.sha, remote: "origin", requestedMode: "shipped" }))
+      .resolves.toBeNull();
   });
 
   it("detects trailing-byte changes in the committed projection", async () => {

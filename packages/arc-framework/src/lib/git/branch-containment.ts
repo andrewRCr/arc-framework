@@ -1,19 +1,17 @@
 /**
- * Branch-containment oracle — "is this branch's work provably preserved, so
- * deleting the local branch loses nothing?"
+ * Branch-landing proof — "does base already hold this branch's work, so deleting
+ * the branch loses nothing?"
  *
- * The single git-native safety check the branch-reap sites share: `arc errand
- * close` and the post-merge `teardown` verb (via `reconcile-branch`'s
- * merged-safe delete). A branch is safe to reap when its commits have landed in
- * `base` (merged — the work lives there), or when its remote still has the branch
- * holding them (pushed — the work lives on the remote).
+ * The single check that every place deleting a landed branch or its leftover
+ * checkout shares ({@link isLandedInBase}). It holds for a merge, a rebase or a
+ * squash, and needs no remote. A copy of the branch on the remote proves nothing
+ * here: the remote can delete its branch at any time, and the fetched copy lasts
+ * only until the next prune.
  *
- * The base check ({@link isLandedInBase}) holds for a merge, a rebase or a squash,
- * and when the remote-tracking ref is gone, as after a host deletes a merged
- * branch. It accepts either of two proofs: every commit's patch is on base and
- * no merge commit missing from base holds work of its own, or the recorded
- * landing commit already holds everything the branch would add. A squash of
- * several commits needs the second, because it collapses their patches into one.
+ * Either of two proofs is accepted: every commit's patch is on base and no merge
+ * commit missing from base holds work of its own, or the recorded landing commit
+ * already holds everything the branch would add. A squash of several commits needs
+ * the second, because it collapses their patches into one.
  *
  * The git seam is injected (three-layer architecture).
  *
@@ -22,45 +20,21 @@
 
 import type { GitExec } from "./exec.js";
 
-/** The default remote whose upstream containment proves preservation. */
-const DEFAULT_REMOTE = "origin";
-
 /** the empty tree's ID, by the length of the repository's object IDs */
 const EMPTY_TREES: Readonly<Record<number, string>> = {
   40: "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
   64: "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321",
 };
 
-/** Result of a reap-safety assessment. */
-export interface ReapSafety {
-  /** Whether the branch's commits are provably preserved (safe to delete). */
-  safe: boolean;
-  /** Human-readable reason when `safe` is false; empty when safe. */
-  reason: string;
-}
-
-/** Operands for {@link assessReapSafety}. */
-export interface AssessReapSafetyParams {
-  /** The local branch tested for reap safety. */
-  branch: string;
-  /** The base branch a merged branch's commits have landed in. */
-  base: string;
-  /** The remote whose upstream containment proves preservation; defaults to `origin`. */
-  remote?: string;
-  /** The commit recorded as having landed the branch, when there is one; its repository need not be checked first. */
-  landing?: string;
-}
-
 /**
  * Whether every commit on `ref` is reachable from `container` — an empty
- * ahead-set (`git rev-list ref ^container`). Exact-tip reachability: the right
- * test for the *pushed* (upstream) case, where the local tip must be preserved
- * verbatim on the remote. Any exec failure reads as not-contained (the safe
- * default).
+ * ahead-set (`git rev-list ref ^container`). Exact-tip reachability, so a
+ * squashed or rebased branch is not contained in its base. Any exec failure reads
+ * as not-contained (the safe default).
  *
  * @param exec - Injected git executor.
  * @param ref - The branch (or commit) tested.
- * @param container - The ref it must be contained in (e.g. `origin/<branch>`).
+ * @param container - The ref it must be contained in (e.g. `refs/heads/<branch>`).
  * @returns Whether `ref` is fully contained in `container`.
  */
 export async function isContainedIn(exec: GitExec, ref: string, container: string): Promise<boolean> {
@@ -72,20 +46,30 @@ export async function isContainedIn(exec: GitExec, ref: string, container: strin
   }
 }
 
+/** the tree and parents of each commit that `git rev-list` selects */
+async function readCommits(exec: GitExec, selection: readonly string[]): Promise<{ tree: string; parents: string[] }[]> {
+  const { stdout } = await exec("git", ["rev-list", ...selection, "--no-commit-header", "--format=%T %P"]);
+  return stdout.split("\n").filter((line) => line.trim() !== "").map((line) => {
+    const [tree = "", ...parents] = line.trim().split(" ");
+    return { tree, parents };
+  });
+}
+
 /**
- * whether merging `theirs` into `commit`'s first parent gives exactly `commit`'s tree
+ * whether each merge, redone, gives exactly the tree expected of it
  *
- * The merge reads its attributes from an empty tree. A merge driver or a `union` rule could otherwise drop one side's
- * change without a conflict and make lost work look present. Git older than 2.41 lacks the option and fails here. A rule
- * in the repository's private `info/attributes` or in the machine's system-wide file still applies.
+ * One Git command redoes them all. It takes its attributes from an empty tree and its default driver from Git, because
+ * a merge driver or a `union` rule could drop one side's change without a conflict and make lost work look present. A
+ * rule in the repository's private `info/attributes` or in the machine's system-wide file still applies.
  */
-async function mergeGivesTree(exec: GitExec, commit: string, theirs: string): Promise<boolean> {
-  const emptyTree = EMPTY_TREES[commit.length];
-  if (emptyTree === undefined) throw new Error(`Expected a full commit ID, not '${commit}'.`);
-  const tree = (await exec("git", ["rev-parse", "--verify", `${commit}^{tree}`])).stdout.trim();
-  const withoutAttributes = [`--attr-source=${emptyTree}`, "-c", "core.attributesFile="];
-  const merged = await exec("git", [...withoutAttributes, "merge-tree", "--write-tree", `${commit}^1`, theirs]);
-  return tree !== "" && merged.stdout.trim() === tree;
+async function mergesGiveTrees(exec: GitExec, merges: readonly { ours: string; theirs: string; tree: string }[]): Promise<boolean> {
+  const emptyTree = EMPTY_TREES[merges[0]?.tree.length ?? 0];
+  if (emptyTree === undefined) return false;
+  const plainMerge = [`--attr-source=${emptyTree}`, "-c", "core.attributesFile=", "-c", "merge.default=text"];
+  const { stdout } = await exec("git", [...plainMerge, "merge-tree", "--write-tree", "--stdin"],
+    { input: merges.map(({ ours, theirs }) => `${ours} ${theirs}\n`).join("") });
+  // a merge without conflicts is reported as 1, its tree and an empty list
+  return stdout === merges.map(({ tree }) => `1\0${tree}\0\0`).join("");
 }
 
 /**
@@ -93,20 +77,20 @@ async function mergeGivesTree(exec: GitExec, commit: string, theirs: string): Pr
  *
  * `git cherry` never lists merge commits, so work that only a merge holds, such as a file added while resolving it,
  * is invisible to a patch comparison. A merge that comes out the same when it is redone added nothing, so a squash or
- * rebase that dropped it lost nothing. One that cannot be redone counts as holding work.
+ * rebase that dropped it lost nothing. One that cannot be redone counts as holding work. The number of Git commands
+ * stays the same however many merges there are, because session start runs this for every leftover branch.
  */
 export async function carriesUnlandedMerge(exec: GitExec, branch: string, base: string): Promise<boolean> {
-  const args = ["rev-list", "--min-parents=2", branch, `^${base}`];
-  let merges: string[];
+  const selection = ["--min-parents=2", branch, `^${base}`];
+  let merges: Awaited<ReturnType<typeof readCommits>>;
   try {
-    merges = (await exec("git", args)).stdout.split("\n").filter((line) => line.trim() !== "");
+    merges = await readCommits(exec, selection);
   } catch (error) {
-    throw new Error(`Merge commits on '${branch}' could not be compared with base: ${error instanceof Error ? error.message : String(error)} Run git ${args.join(" ")}, repair the Git error, then retry.`, { cause: error });
+    throw new Error(`Merge commits on '${branch}' could not be compared with base: ${error instanceof Error ? error.message : String(error)} Run git rev-list ${selection.join(" ")}, repair the Git error, then retry.`, { cause: error });
   }
-  for (const merge of merges) {
-    if (!await mergeGivesTree(exec, merge, `${merge}^2`).catch(() => false)) return true;
-  }
-  return false;
+  if (merges.length === 0) return false;
+  const redone = merges.map(({ tree, parents: [ours = "", theirs = ""] }) => ({ ours, theirs, tree }));
+  return !await mergesGiveTrees(exec, redone).catch(() => false);
 }
 
 /** whether base holds a patch equal to every commit on `branch`, saying nothing about its merge commits */
@@ -124,13 +108,15 @@ export async function patchesLandedInBase(exec: GitExec, branch: string, base: s
  *
  * True only when `landing` is on `base` and merging `branch` into the landing's first parent gives exactly the
  * landing's tree. That holds for a merge, a squash or a rebase of any number of commits, and stops holding once the
- * branch gains work the landing lacks. A conflict, a missing commit or a Git too old for the merge proves nothing, so
- * each reads as false. A landing recorded for another repository fails the same way.
+ * branch gains work the landing lacks. A conflict or a missing commit proves nothing, so each reads as false. A landing
+ * recorded for another repository fails the same way.
  */
 export async function landingHoldsBranch(exec: GitExec, branch: string, base: string, landing: string): Promise<boolean> {
   try {
     await exec("git", ["merge-base", "--is-ancestor", landing, base]);
-    return await mergeGivesTree(exec, landing, branch);
+    const [commit] = await readCommits(exec, ["--max-count=1", landing]);
+    const ours = commit?.parents[0];
+    return commit !== undefined && ours !== undefined && await mergesGiveTrees(exec, [{ ours, theirs: branch, tree: commit.tree }]);
   } catch {
     return false;
   }
@@ -201,40 +187,4 @@ export async function readAdvertisedTip(exec: GitExec, remote: string, branch: s
   // ls-remote matches the tail of each ref name, so a branch named archive/refs/heads/main also answers for main
   const row = stdout.split(/\r?\n/u).map((line) => line.split("\t")).find(([, name]) => name === ref);
   return row?.[0] || null;
-}
-
-/**
- * Whether `branch` is safe to reap — its commits are provably preserved, so a
- * local delete loses nothing.
- *
- * Safe when the branch has landed in `base` ({@link isLandedInBase}), or when the
- * remote still has it at the fetched commit and that commit contains it. Unsafe
- * when neither can be shown, which is not proof that the work is unmerged: a squash
- * of several commits with no recorded landing reads the same way.
- *
- * @param exec - Injected git executor.
- * @param params - The branch, base, and optional remote.
- * @returns The safety verdict and, when unsafe, a reason.
- */
-export async function assessReapSafety(exec: GitExec, params: AssessReapSafetyParams): Promise<ReapSafety> {
-  const { branch, base } = params;
-  const remote = params.remote ?? DEFAULT_REMOTE;
-  // a tag can share the branch's short name, and Git would pick the tag
-  const ref = `refs/heads/${branch}`;
-  if (await isLandedInBase(exec, ref, base, params.landing)) return { safe: true, reason: "" };
-
-  const unconfirmed = `could not confirm that '${branch}' landed in '${base}'`;
-  let upstream: string;
-  try {
-    upstream = (await exec("git", ["rev-parse", "--verify", "--quiet", `refs/remotes/${remote}/${branch}`])).stdout.trim();
-  } catch {
-    return { safe: false, reason: `${unconfirmed}, and it has no upstream branch; delete it by hand if its work is already there` };
-  }
-  if (!await isContainedIn(exec, ref, upstream)) {
-    return { safe: false, reason: `${unconfirmed}, and it has commits its upstream lacks` };
-  }
-  // once the host deletes the branch, the fetched copy lasts only until the next prune
-  const advertised = await readAdvertisedTip(exec, remote, branch).catch(() => null);
-  return advertised === upstream ? { safe: true, reason: "" }
-    : { safe: false, reason: `${unconfirmed}, or that ${remote} still has its commits` };
 }

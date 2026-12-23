@@ -7,6 +7,7 @@ import { DerivedCheckoutRowSchema } from "../../../src/lib/locus/derived-schema.
 import type { DerivedCheckoutRow } from "../../../src/lib/locus/derived-roster.js";
 import type { GitExec } from "../../../src/lib/git/exec.js";
 import { worktreePorcelainZ } from "../../helpers/worktree-porcelain.js";
+import { answerLandingCheck } from "../../helpers/landing-exec-fake.js";
 import { createLifecycleHarness } from "../../helpers/store/lifecycle-harness.js";
 import { boundWorkUnitSubject } from "../../helpers/store/bound-checkout.js";
 import { ArchiveQuarterSchema } from "../../../src/lib/kernel/index.js";
@@ -91,10 +92,10 @@ it.each([
   const subject = boundWorkUnitSubject(meta);
   const exec: GitExec = async (_command, args) => {
     if (args[0] === "worktree") return { stdout: worktreePorcelainZ("worktree /primary\nHEAD 1111111111111111111111111111111111111111\nbranch refs/heads/main\n") };
-    if (args[0] === "status" || args[0] === "merge-base") return { stdout: "" };
+    if (args[0] === "status") return { stdout: "" };
     if (args[0] === "cherry") return { stdout: `+ ${"d".repeat(40)}\n` };
-    if (args[0] === "rev-parse" && args.at(-1) === `${sha}^{tree}`) return { stdout: "landed-tree" };
-    if (args.includes("merge-tree")) return { stdout: landing === "whole" ? "landed-tree" : "later-tree" };
+    const landingCheck = answerLandingCheck(args, landing === "whole");
+    if (landingCheck !== undefined) return landingCheck;
     throw new Error(`Unexpected Git: ${args.join(" ")}`);
   };
   const result = await runBranchGoneRecovery({ store: h.store, currentBranch: "feat/gone", baseBranch: "main", recentBranches: [], exec,

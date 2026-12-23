@@ -2,7 +2,9 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { assessReapSafety, isLandedInBase, isLandedInBaseStrict } from "../../src/lib/git/branch-containment.js";
+import { isLandedInBase, isLandedInBaseStrict } from "../../src/lib/git/branch-containment.js";
+import type { GitExec } from "../../src/lib/git/exec.js";
+import { reconcileBranch } from "../../src/lib/work-unit/mutators/reconcile-branch.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 
@@ -52,7 +54,6 @@ describe.each<Method>(["merge", "squash", "rebase"])("a one-commit branch landed
     await land(git, method);
     expect(await isLandedInBase(exec, "feat/x", "main")).toBe(true);
     expect(await isLandedInBaseStrict(exec, "feat/x", "main")).toBe(true);
-    expect(await assessReapSafety(exec, { branch: "feat/x", base: "main" })).toEqual({ safe: true, reason: "" });
   });
 
   it("is kept when a later commit has not landed", async () => {
@@ -74,7 +75,6 @@ describe.each<Method>(["merge", "squash", "rebase"])("a one-commit branch landed
     await git("commit", "-q", "-m", "chore: merge main");
     expect(await isLandedInBase(exec, "feat/x", "main")).toBe(false);
     expect(await isLandedInBaseStrict(exec, "feat/x", "main")).toBe(false);
-    expect(await assessReapSafety(exec, { branch: "feat/x", base: "main" })).toMatchObject({ safe: false });
   });
 });
 
@@ -86,7 +86,6 @@ describe.each<Method>(["merge", "squash", "rebase"])("a three-commit branch land
     await git("commit", "-q", "-am", "chore: rewrite");
     expect(await isLandedInBase(exec, "feat/x", "main", landing)).toBe(true);
     expect(await isLandedInBaseStrict(exec, "feat/x", "main", landing)).toBe(true);
-    expect(await assessReapSafety(exec, { branch: "feat/x", base: "main", landing })).toEqual({ safe: true, reason: "" });
   });
 
   it("is safe to delete when it had merged base in before landing", async () => {
@@ -123,12 +122,11 @@ describe.each<Method>(["merge", "squash", "rebase"])("a three-commit branch land
 });
 
 describe("a squash of several commits", () => {
-  it("is kept, as unconfirmed rather than unmerged, when no landing is recorded", async () => {
+  it("is kept when no landing is recorded", async () => {
     const { exec, git } = await fixture(3);
     await land(git, "squash");
     expect(await isLandedInBase(exec, "feat/x", "main")).toBe(false);
-    expect(await assessReapSafety(exec, { branch: "feat/x", base: "main" })).toMatchObject({
-      safe: false, reason: expect.stringContaining("could not confirm that 'feat/x' landed in 'main'") });
+    expect(await isLandedInBaseStrict(exec, "feat/x", "main")).toBe(false);
   });
 
   it("is kept when the recorded landing is not on this base or names no commit here", async () => {
@@ -160,27 +158,73 @@ describe.each<Method>(["squash", "rebase"])("a branch that merged base in before
   });
 });
 
-describe("a project rule that always keeps its own version of a file", () => {
-  it.each(["squash", "rebase"] as const)("does not hide a later change to that file after a %s", async method => {
-    const { root, exec, git } = await fixture(2);
-    await git("config", "merge.ours.driver", "true");
-    await writeFile(join(root, ".gitattributes"), "base.txt merge=ours\n");
-    await writeFile(join(root, "base.txt"), "changed on main\n");
-    await git("add", ".");
-    await git("commit", "-q", "-m", "chore: keep our base.txt");
-    const landing = await land(git, method);
-    expect(await isLandedInBase(exec, "feat/x", "main", landing)).toBe(true);
+describe("a merge rule that always keeps its own version of a file", () => {
+  it.each((["squash", "rebase"] as const).flatMap(method => (["one file", "every file"] as const).map(scope => ({ method, scope }))))(
+    "does not hide a later change after a $method when it covers $scope", async ({ method, scope }) => {
+      const { root, exec, git } = await fixture(2);
+      await git("config", "merge.ours.driver", "true");
+      if (scope === "every file") await git("config", "merge.default", "ours");
+      else await writeFile(join(root, ".gitattributes"), "base.txt merge=ours\n");
+      await writeFile(join(root, "base.txt"), "changed on main\n");
+      await git("add", ".");
+      await git("commit", "-q", "-m", "chore: keep our base.txt");
+      const landing = await land(git, method);
+      expect(await isLandedInBase(exec, "feat/x", "main", landing)).toBe(true);
 
-    await git("switch", "-q", "feat/x");
-    await writeFile(join(root, "base.txt"), "changed later on the branch\n");
-    await git("commit", "-q", "-am", "fix: base");
+      await git("switch", "-q", "feat/x");
+      await writeFile(join(root, "base.txt"), "changed later on the branch\n");
+      await git("commit", "-q", "-am", "fix: base");
+      await git("switch", "-q", "main");
+      expect(await isLandedInBase(exec, "feat/x", "main", landing)).toBe(false);
+      expect(await isLandedInBaseStrict(exec, "feat/x", "main", landing)).toBe(false);
+    });
+});
+
+describe("a branch that merged base in several times before a rebase dropped those merges", () => {
+  /** feat/x after `merges` merges of a moving main, landed by rebase, and the number of Git commands its proof takes */
+  async function provenAfter(merges: number) {
+    const built = await fixture(1), { exec, git, commit } = built;
+    for (let index = 1; index <= merges; index++) {
+      await git("switch", "-q", "main");
+      await commit(`main-${index}.txt`);
+      await git("switch", "-q", "feat/x");
+      await git("merge", "-q", "--no-edit", "main");
+      await commit(`after-${index}.txt`);
+    }
     await git("switch", "-q", "main");
-    expect(await isLandedInBase(exec, "feat/x", "main", landing)).toBe(false);
-    expect(await isLandedInBaseStrict(exec, "feat/x", "main", landing)).toBe(false);
+    await land(git, "rebase");
+    let commands = 0;
+    const counting: GitExec = (command, args, options) => { commands += 1; return exec(command, args, options); };
+    return { ...built, landed: await isLandedInBase(counting, "feat/x", "main"), commands: () => commands };
+  }
+
+  it("is safe to delete, and takes as many Git commands for five merges as for one", async () => {
+    const one = await provenAfter(1), five = await provenAfter(5);
+    expect([one.landed, five.landed]).toEqual([true, true]);
+    expect(five.commands()).toBe(one.commands());
+  });
+
+  it("is kept when only the oldest of those merges holds a file that never reached base", async () => {
+    const { root, exec, git, commit, earlier } = await fixture(1);
+    await git("switch", "-q", "feat/x");
+    await git("merge", "-q", "--no-commit", "--no-ff", earlier);
+    await writeFile(join(root, "local-only.txt"), "only this merge holds it\n");
+    await git("add", "local-only.txt");
+    await git("commit", "-q", "-m", "chore: merge main");
+    await git("switch", "-q", "main");
+    await commit("newer.txt");
+    await git("cherry-pick", "feat/x^1");
+    await git("switch", "-q", "feat/x");
+    await git("merge", "-q", "--no-edit", "main");
+    expect(await isLandedInBase(exec, "feat/x", "main")).toBe(false);
+    expect(await isLandedInBaseStrict(exec, "feat/x", "main")).toBe(false);
   });
 });
 
 describe("deleting a branch", () => {
+  const remains = async (git: (...args: string[]) => Promise<string>) =>
+    await git("for-each-ref", "--format=%(refname)", "refs/heads/feat/x") !== "";
+
   it("checks the branch itself when a tag shares its name", async () => {
     const { exec, git, commit } = await fixture(1);
     await land(git, "squash");
@@ -188,12 +232,13 @@ describe("deleting a branch", () => {
     await git("switch", "-q", "-C", "feat/x", "refs/heads/feat/x");
     await commit("later.txt");
     await git("switch", "-q", "main");
-    expect(await assessReapSafety(exec, { branch: "feat/x", base: "main" })).toMatchObject({ safe: false });
+    await reconcileBranch({ exec }, { mutation: "delete-merged", branch: "feat/x", base: "main" });
+    expect(await remains(git)).toBe(true);
   });
 
   it.each((["merge", "squash", "rebase"] as const).flatMap(method => (["kept", "deleted", "pruned"] as const).map(host => ({ method, host }))))(
-    "relies on the host's copy only while the host still has it ($method, $host)", async ({ method, host }) => {
-      const { root, exec, git, commit } = await fixture(1);
+    "keeps a later commit whatever the host did with its copy of the branch ($method, $host)", async ({ method, host }) => {
+      const { exec, git, commit } = await fixture(1);
       const origin = await createTempRepoCore({ prefix: "arc-branch-landing-origin-" });
       roots.push(origin);
       await git("remote", "add", "origin", origin);
@@ -202,9 +247,9 @@ describe("deleting a branch", () => {
       await commit("later.txt");
       await git("switch", "-q", "main");
       await git("push", "-q", "origin", "feat/x");
-      expect(await git("rev-parse", "refs/remotes/origin/feat/x")).toBe(await git("rev-parse", "refs/heads/feat/x"));
       if (host !== "kept") await makeGitExec(origin)("git", ["update-ref", "-d", "refs/heads/feat/x"]);
       if (host === "pruned") await git("fetch", "-q", "--prune", "origin");
-      expect((await assessReapSafety(exec, { branch: "feat/x", base: "main" })).safe, root).toBe(host === "kept");
+      await reconcileBranch({ exec }, { mutation: "delete-merged", branch: "feat/x", base: "main" });
+      expect(await remains(git)).toBe(true);
     });
 });

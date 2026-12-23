@@ -145,7 +145,7 @@ interface ExecOptions {
   updateRefThrows?: boolean;
   /** `git cherry` body — default empty (every commit landed in base). */
   cherryOutput?: string;
-  /** `git rev-list` body — default empty (the branch is contained upstream). */
+  /** `git rev-list` body — default empty (no merge commit is missing from base). */
   revListOutput?: string;
 }
 
@@ -168,11 +168,11 @@ function buildExec(opts: ExecOptions = {}, metas: readonly MetaSpec[] = []): { e
       if (ref !== undefined && opts.unresolvableRefs?.includes(ref)) throw new Error("unknown revision");
       return { stdout: "deadbeef\n" };
     }
-    if (sub === "rev-list") return { stdout: opts.revListOutput ?? "" }; // empty → contained
+    if (sub === "rev-list") return { stdout: opts.revListOutput ?? "" };
     if (sub === "cherry") return { stdout: opts.cherryOutput ?? "" }; // default: landed in base
-    if (sub === "ls-remote") { // the host has every listed branch at the commit rev-parse answers
+    if (sub === "ls-remote") { // the host has its base and every listed branch at the commit rev-parse answers
       const ref = args.at(-1) ?? "";
-      return { stdout: branches.includes(ref.slice("refs/heads/".length)) ? `deadbeef\t${ref}\n` : "" };
+      return { stdout: ["main", ...branches].includes(ref.slice("refs/heads/".length)) ? `deadbeef\t${ref}\n` : "" };
     }
     if (sub === "ls-tree") return { stdout: [...committedFiles.keys()].join("\0") + "\0" };
     if (sub === "show") {
@@ -610,9 +610,8 @@ describe("runTeardown — branch resolution", () => {
     expect(result.reason).toMatch(/multiple local branches|ambiguous|resolve manually/i);
   });
 
-  it("surfaces a push-state refusal (branch left intact) without dropping the WU", async () => {
-    // `show-ref` reports the branch still present after the merged-safe delete →
-    // the push-state gate refused (ahead of / no upstream); surface, don't fail.
+  it("surfaces a branch it left intact without dropping the WU", async () => {
+    // `show-ref` reports the branch still present after the merged-safe delete
     const { ctx } = buildCtx([SHIPPED_META], {
       branches: ["feat/demo"],
       branchSurvivesDelete: true,
@@ -1125,27 +1124,41 @@ describe("runTeardown — detached husk replay", () => {
     expect(calls).toContainEqual(["git", "worktree", "remove", "/repo.husk"]);
   });
 
-  it("retains a branchless replay husk when its persisted remote retain proof no longer resolves", async () => {
+  it("removes a landed husk whose stamp recorded a remote head to keep, without asking for that head again", async () => {
     const porcelain =
       "worktree /repo\nHEAD abc\nbranch refs/heads/main\n\n"
       + "worktree /repo.husk\nHEAD def\ndetached\n";
     const { ctx, calls } = buildCtx([SHIPPED_META], { branches: ["main"], worktreePorcelain: porcelain });
     ctx.readMarker = async () => ({
       kind: "present",
-      marker: markerWithCurrentHusk({
-        remote: "origin",
-        oid: "def",
-        disposition: "retain",
-      }),
+      marker: markerWithCurrentHusk({ remote: "origin", oid: "def", disposition: "retain" }),
     });
 
     const result = await runTeardown(ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" });
 
-    expect(result.status).toBe("torn-down");
-    if (result.status !== "torn-down") return;
-    expect(result.worktreeRemoved).toBeNull();
-    expect(result.notices).toContainEqual(expect.stringMatching(/preservation ref.*changed/iu));
-    expect(calls.some((call) => call[1] === "worktree" && call[2] === "remove")).toBe(false);
+    expect(result).toMatchObject({ status: "torn-down", worktreeRemoved: "/repo.husk", remoteBranchDeleted: false });
+    expect(calls.some((call) => call[1] === "push" || call[1] === "ls-remote")).toBe(false);
+  });
+
+  it("keeps a husk while the base the host has now does not hold its branch, and removes it once it does", async () => {
+    const porcelain =
+      "worktree /repo\nHEAD abc\nbranch refs/heads/main\n\n"
+      + "worktree /repo.husk\nHEAD def\ndetached\n";
+    const { ctx, calls } = buildCtx([SHIPPED_META], { branches: ["main"], worktreePorcelain: porcelain });
+    ctx.readMarker = async () => ({
+      kind: "present",
+      marker: markerWithCurrentHusk({ remote: "origin", oid: "def", disposition: "delete" }),
+    });
+    const baseExec = ctx.exec;
+    ctx.exec = async (cmd, args, opts) => args[0] === "ls-remote" ? { stdout: "" } : baseExec(cmd, args, opts);
+    const run = () => runTeardown(ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" });
+
+    expect(await run()).toMatchObject({ status: "torn-down", worktreeRemoved: null, remoteBranchDeleted: false,
+      notices: expect.arrayContaining([expect.stringMatching(/left intact.*`main` that origin has now.*retry teardown/u)]) });
+    expect(calls.some((call) => call[1] === "push")).toBe(false);
+
+    ctx.exec = baseExec;
+    expect(await run()).toMatchObject({ status: "torn-down", worktreeRemoved: "/repo.husk", remoteBranchDeleted: true });
   });
 
   it("resolves a branchless replay's persisted leased delete before physical husk removal", async () => {
@@ -1301,14 +1314,14 @@ describe("runTeardown — detached husk replay", () => {
   });
 });
 
-describe("runTeardown — base refresh before the reap-safety check", () => {
+describe("runTeardown — base refresh before the landing proof", () => {
   it("fetches `origin/<base>` before the merged-safe delete (order-independent reap)", async () => {
     const { ctx, calls } = buildCtx([SHIPPED_META], { branches: ["feat/demo"] });
 
     const result = await runTeardown(ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" });
 
     expect(result.status).toBe("torn-down");
-    // The base is refreshed (fetch `origin main`) ahead of the containment-gated
+    // The base is refreshed (fetch `origin main`) ahead of the landing-gated
     // delete, so a stale local base can't false-negative a merged branch.
     const fetchIdx = calls.findIndex(
       (c) => c[1] === "fetch" && c[2] === "origin" && c[3] === "main",
@@ -1337,23 +1350,15 @@ describe("runTeardown — remote-head cleanup (shipped)", () => {
     expect(cherryIdx).toBeLessThan(deleteIdx);
   });
 
-  it("leaves the remote head when it is the sole proven preservation (upstream-only)", async () => {
-    // `cherry` reports an unlanded commit (the multi-commit-squash shape), while
-    // upstream containment still proves preservation → local delete lands, but
-    // the remote head is where the work is kept — never deleted.
-    const { ctx, calls } = buildCtx([SHIPPED_META], {
-      branches: ["feat/demo"],
-      cherryOutput: "+ deadbeef",
-    });
+  it("keeps a branch it cannot confirm landed, and its remote head, though the two are the same", async () => {
+    // `cherry` reports an unlanded commit, as it does for a squash of several commits
+    const { ctx, calls } = buildCtx([SHIPPED_META], { branches: ["feat/demo"], cherryOutput: "+ deadbeef" });
 
     const result = await runTeardown(ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" });
 
-    expect(result.status).toBe("torn-down");
-    if (result.status !== "torn-down") return;
-    expect(result.branchDeleted).toBe(true);
-    expect(result.remoteBranchDeleted).toBe(false);
-    expect(calls.some((c) => c[1] === "push")).toBe(false);
-    expect(result.notices.some((n) => /remote branch.*left intact/i.test(n))).toBe(true);
+    expect(result).toMatchObject({ status: "torn-down", branchDeleted: false, remoteBranchDeleted: false,
+      notices: [expect.stringMatching(/could not confirm that branch `feat\/demo` landed.*left intact/iu)] });
+    expect(calls.some((c) => c[1] === "push" || c[1] === "ls-remote" || (c[1] === "branch" && c[2] === "-D"))).toBe(false);
   });
 
   it("treats an already-gone remote head as the idempotent no-op (delete-on-merge)", async () => {
@@ -1461,13 +1466,13 @@ describe("runTeardown — abandoned mode (un-shipped / force)", () => {
     expect(calls.some((call) => call[1] === "push")).toBe(false);
   });
 
-  it("mode selection routes correctly: shipped uses the containment-gated delete, not force", async () => {
+  it("mode selection routes correctly: shipped uses the landing-gated delete, not force", async () => {
     const { ctx, calls } = buildCtx([SHIPPED_META], { branches: ["feat/demo"] });
 
     const result = await runTeardown(ctx, { subject: { kind: "slug", slug: "demo" }, base: "main", mode: "shipped" });
 
     expect(result.status).toBe("torn-down");
-    // The merged-safe path consults containment before any delete; the force path
+    // The merged-safe path proves the landing before any delete; the force path
     // never does. The remote head is deleted here only because the landed-in-base
     // proof holds (the spy's `cherry` reports every commit landed).
     expect(calls.some((c) => c[1] === "rev-list" || c[1] === "cherry")).toBe(true);
@@ -1650,7 +1655,7 @@ describe("runBranchTeardown — recordless cheap branches", () => {
     expect(calls).toContainEqual([
       "git",
       "for-each-ref",
-      "--format=%(refname:short)",
+      "--format=%(refname:lstrip=2)",
       "refs/heads/chore/groom-demo",
     ]);
   });

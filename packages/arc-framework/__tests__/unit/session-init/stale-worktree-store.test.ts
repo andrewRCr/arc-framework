@@ -1,5 +1,6 @@
 /** Cleanup selection follows store placement, preserving exact remote removal admission. */
 import { makeHuskStamp } from "../../helpers/worktree-husk-fixture.js";
+import { answerLandingCheck } from "../../helpers/landing-exec-fake.js";
 import { boundWorkUnitSubject } from "../../helpers/store/bound-checkout.js";
 import type { DerivedCheckoutRow } from "../../../src/lib/locus/derived-roster.js";
 import { runStoreAbandon } from "../../../src/lib/work-unit/verbs/abandon-store.js";
@@ -31,7 +32,7 @@ const checkout = { path: "/checkout", branch: null, head, detached: true, primar
 async function options(store: NonNullable<RunStaleWorktreeSweepOptions["store"]>, subject: ReturnType<typeof boundWorkUnitSubject> | undefined, merged = true, spawned = true): Promise<RunStaleWorktreeSweepOptions> {
   const exec: GitExec = async (_command, args) => {
     if (args[0] === "worktree") return { stdout: worktreePorcelainZ(`worktree /primary\nHEAD ${base}\nbranch refs/heads/main`) };
-    if (args[0] === "rev-list") { expect(args).toEqual(["rev-list", "--min-parents=2", head, `^${base}`]); return { stdout: "" }; }
+    if (args[0] === "rev-list") { expect(args.slice(0, 4)).toEqual(["rev-list", "--min-parents=2", head, `^${base}`]); return { stdout: "" }; }
     if (args[0] === "cherry") { expect(args).toEqual(["cherry", base, head]); return { stdout: merged ? "" : `+ ${head}\n` }; }
     if (args[0] === "status") return { stdout: "" };
     throw new Error(`Unexpected Git ${args.join(" ")}`);
@@ -455,13 +456,8 @@ it.each([
     { branches: [{ repository: "project", ref: "feat/done", linkedAs: "created", excluded: [] }], landingCommit: { repository: "project", sha } });
   const input = await options(h.store, boundWorkUnitSubject(primary), false);
   const exec: GitExec = async (command, args, execOptions) => {
-    if (args[0] === "merge-base") return { stdout: "" };
-    if (args[0] === "rev-parse" && args.at(-1) === `${sha}^{tree}`) return { stdout: "landed-tree" };
-    if (args.includes("merge-tree")) {
-      expect(args.slice(args.indexOf("merge-tree"))).toEqual(["merge-tree", "--write-tree", `${sha}^1`, head]);
-      return { stdout: landing === "whole" ? "landed-tree" : "later-tree" };
-    }
-    return input.exec(command, args, execOptions);
+    if (args.includes("merge-tree")) expect(execOptions?.input).toMatch(new RegExp(` ${head}\n$`, "u"));
+    return answerLandingCheck(args, landing === "whole") ?? input.exec(command, args, execOptions);
   };
   const result = await runStaleWorktreeSweep({ ...input, exec });
   expect(result.worktrees).toMatchObject([{ kind: "detached", worktreePath: checkout.path, decision }]);

@@ -1,7 +1,7 @@
 /** End-rule ref-set cleanup over version-bound operational retirement evidence. */
 import { ownerHolderRequest, type HoldingCheckoutResult } from "../locus-ports.js";
 import { resolve } from "node:path";
-import { assessReapSafety, isLandedInBase, isContainedIn, readAdvertisedTip } from "../../git/branch-containment.js";
+import { isLandedInBase, isContainedIn, readAdvertisedTip } from "../../git/branch-containment.js";
 import { deleteRemoteBranch } from "../mutators/reconcile-branch.js";
 import { localLifecycleTip, resolveLifecycleBaseWithSource } from "../../git/lifecycle-ref-refresh.js";
 import { decodeWorktreeMarkerOwnership, readWorktreeMarker, removeWorktreeMarker, resolveWorktreeMarkerPath, type WorktreeMarker } from "../../git/worktree-marker.js";
@@ -239,8 +239,10 @@ async function reapRetiringBranch(ctx: Bound, link: RetirementLink, generation: 
     if (local !== generation.localHead || tracking !== generation.trackingHead) throw new Error("The retiring branch ref generation changed; retry teardown.");
     const landed = tracking === null || await isLandedInBase(ctx.exec, tracking, ctx.baseOid, recordedLanding(ctx));
     if (ctx.evidence.rule === "landed" && local !== null) {
-      const safety = await assessReapSafety(ctx.exec, { branch, base: ctx.baseOid, landing: recordedLanding(ctx) });
-      if (!safety.safe) { ctx.notices.push(`Kept ${branch}: ${safety.reason}`); return { local: false, remote: false }; }
+      if (!await isLandedInBase(ctx.exec, `refs/heads/${branch}`, ctx.baseOid, recordedLanding(ctx))) {
+        ctx.notices.push(`Kept ${branch}: ${UNCONFIRMED_LANDING}; delete it by hand if its work is already there.`);
+        return { local: false, remote: false };
+      }
     }
     if (!await prepareCreatedBranch(ctx, branch)) return { local: false, remote: false };
     const remote = await reapRetiringRemote(ctx, branch, landed, generation.localHead);
@@ -302,8 +304,9 @@ async function readRetiringGeneration(ctx: Bound, retiring: string | null): Prom
   if (retiring === null) return { localHead: null, trackingHead: null, container: null };
   const localHead = await localLifecycleTip(ctx.exec, ctx.primaryPath, `refs/heads/${retiring}`);
   const trackingHead = await localLifecycleTip(ctx.exec, ctx.primaryPath, `refs/remotes/origin/${retiring}`);
+  // a landed end keeps what only origin's copy holds, because that copy can be gone after the next prune
   const container = localHead !== null ? { ref: `refs/heads/${retiring}`, oid: localHead }
-    : trackingHead !== null ? { ref: `refs/remotes/origin/${retiring}`, oid: trackingHead } : null;
+    : trackingHead !== null && ctx.evidence.rule === "discard" ? { ref: `refs/remotes/origin/${retiring}`, oid: trackingHead } : null;
   return { localHead, trackingHead, container };
 }
 

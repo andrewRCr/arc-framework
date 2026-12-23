@@ -946,6 +946,7 @@ describe("store retirement real Git", () => {
   it.each(["archive", "abandon"] as const)("leaves an unlocked self husk by default after native %s and removes it from outside", async end => {
     const h = await fixture(end === "archive" ? { end } : {}), path = join(h.root, "checkout-self");
     await h.exec("git", ["switch", "main"]);
+    if (end === "archive") { await h.exec("git", ["merge", "--ff-only", "feat/demo"]); await h.exec("git", ["push", "origin", "main"]); }
     await h.exec("git", ["worktree", "add", path, "feat/demo"]);
     h.marker.spawnedByArc = true; h.setHolder(path);
     await ensureWorktreeMarkerIgnored(path, h.exec, nodeWorktreeMarkerIgnoreFs);
@@ -1273,16 +1274,67 @@ it.each(["archive", "decompose"] as const)("keeps an unlanded %s husk after its 
   expect(await readFile(join(h.root, "work"), "utf8")).toBe("work\n");
 });
 
-it("revalidates stamped-commit preservation before locked husk removal and accepts a repaired upstream", async () => {
+it("revalidates stamped-commit preservation before locked husk removal and accepts a restored local branch", async () => {
   const h = await huskFixture({ end: "archive" }); const path = h.paths[0];
   const roster = await scanRegisteredWorktrees(h.exec); if (!roster.ok) throw new Error(roster.message);
   const selected = await selectStoreRetirementHusk({ ctx: h.ctx, evidence: h.terminal, baseOid: h.baseOid, path }, roster.worktrees);
-  await h.exec("git", ["push", "origin", "--delete", "feat/demo"]);
+  await h.exec("git", ["branch", "-D", "feat/demo"]);
   await expect(selected.revalidate()).rejects.toThrow(/not proven landed/iu);
   expect(await registersCheckout(h.exec, path)).toBe(true);
-  await h.exec("git", ["push", "origin", "feat/demo"]);
+  await h.exec("git", ["branch", "feat/demo", h.workOid]);
   await expect(selected.revalidate()).resolves.toBeUndefined();
 });
+
+/** delete a branch on origin only, as its host does on merge, so this clone keeps a fetched copy until its next prune */
+async function deleteOnHost(h: { root: string; exec: ReturnType<typeof makeGitExec> }, branch: string): Promise<void> {
+  await h.exec("git", ["--git-dir", join(h.root, "origin.git"), "update-ref", "-d", `refs/heads/${branch}`]);
+}
+/** the refs that still hold a commit once this clone has pruned what origin no longer has */
+async function heldAfterPrune(h: { exec: ReturnType<typeof makeGitExec> }, commit: string): Promise<string[]> {
+  await h.exec("git", ["fetch", "--prune", "origin"]);
+  return (await h.exec("git", ["for-each-ref", "--contains", commit, "--format=%(refname)"])).stdout.split("\n").filter(ref => ref !== "");
+}
+
+it("keeps an earlier branch whose commits only a fetched copy of the last one holds, and reaps it once they land", async () => {
+  const h = await fixture({ end: "archive", secondary: true });
+  await h.exec("git", ["switch", "main"]); await h.exec("git", ["branch", "-D", "feat/demo"]);
+  for (const branch of ["feat/demo", "chore/demo"]) await deleteOnHost(h, branch);
+  expect(await h.teardown()).toMatchObject({ status: "torn-down",
+    notices: expect.arrayContaining([expect.stringContaining("Kept chore/demo: the ref carries work beyond base")]) });
+  expect(await heldAfterPrune(h, h.workOid)).toEqual(["refs/heads/chore/demo"]);
+  await h.exec("git", ["merge", "--ff-only", "chore/demo"]); await h.exec("git", ["push", "origin", "main"]);
+  expect(await h.teardown()).toMatchObject({ status: "torn-down" });
+  expect(await h.local("refs/heads/chore/demo")).toBeNull();
+}, 30_000);
+
+it("keeps a leftover checkout whose commit only a fetched copy holds, and removes it once a local branch does", async () => {
+  const h = await huskFixture({ end: "archive" }), path = h.paths[0];
+  await h.exec("git", ["branch", "-D", "feat/demo"]); await deleteOnHost(h, "feat/demo");
+  const run = () => runTeardown(h.ctx, { subject: { kind: "slug", slug: "demo" }, base: "main", huskPath: path });
+  expect(await run()).toMatchObject({ status: "rejected", reason: expect.stringContaining("put that exact commit on a local branch named feat/demo") });
+  expect(await registersCheckout(h.exec, path)).toBe(true);
+  await h.exec("git", ["branch", "feat/demo", h.workOid]);
+  expect(await run()).toMatchObject({ status: "torn-down", worktreeRemoved: path, branchDeleted: false });
+  expect(await heldAfterPrune(h, h.workOid)).toEqual(["refs/heads/feat/demo"]);
+}, 30_000);
+
+it("keeps a local branch that ends in a commit the host has undone since the recorded squash", async () => {
+  const h = await fixture({ end: "archive" });
+  await h.exec("git", ["switch", "main"]); await h.exec("git", ["merge", "--squash", "feat/demo"]);
+  await h.exec("git", ["commit", "-m", "squash"]); await h.exec("git", ["push", "origin", "main"]);
+  const sha = (await h.exec("git", ["rev-parse", "main"])).stdout;
+  lifecycleSuccess(await h.store.write({ ...recordPut(h.meta, { links: { branches: [retirementLink()], landingCommit: { repository: "repo", sha } } }),
+    provenance: { verb: "link", lifecycleAction: "link" } }));
+  await h.exec("git", ["switch", "feat/demo"]); await writeFile(join(h.root, "unlanded"), "unlanded\n");
+  await h.exec("git", ["add", "unlanded"]); await h.exec("git", ["commit", "-m", "unlanded"]);
+  const unlanded = (await h.exec("git", ["rev-parse", "HEAD"])).stdout;
+  await h.exec("git", ["revert", "--no-edit", unlanded]); await h.exec("git", ["push", "origin", "feat/demo"]);
+  const undone = (await h.exec("git", ["rev-parse", "HEAD"])).stdout;
+  await h.exec("git", ["reset", "--hard", unlanded]); await h.exec("git", ["switch", "main"]);
+  expect(await h.teardown()).toMatchObject({ status: "torn-down", branchDeleted: false, remoteBranchDeleted: false });
+  expect(await h.local("refs/heads/feat/demo")).toBe(unlanded);
+  expect((await h.remote()).stdout).toContain(undone);
+}, 30_000);
 
 async function reusedNativeFixture() {
   const h = await fixture({ end: "archive" });
@@ -1326,13 +1378,13 @@ it("native UID teardown refuses an unbound namesake and completes after its owne
   expect(await h.teardownUid()).toMatchObject({ status: "torn-down", worktreeRemoved: h.archivedPath });
 }, 30_000);
 
-it("keeps a UID husk retry in its preservation refusal and completes after upstream repair", async () => {
+it("keeps a UID husk retry in its preservation refusal and completes once a local branch holds the commit", async () => {
   const h = await huskFixture({ end: "archive" }), uid = boundWorkUnitSubject(h.meta).uid, path = h.paths[0];
-  await h.exec("git", ["update-ref", "-d", "refs/remotes/origin/feat/demo"]);
+  await h.exec("git", ["branch", "-D", "feat/demo"]);
   expect(await runTeardownForOperand(h.ctx, { name: uid, base: "main", huskPath: path })).toMatchObject({ status: "rejected",
     reason: expect.stringContaining(`retry arc teardown ${uid} --husk ${path}`) });
   expect(await registersCheckout(h.exec, path)).toBe(true);
-  await h.exec("git", ["update-ref", "refs/remotes/origin/feat/demo", h.workOid]);
+  await h.exec("git", ["branch", "feat/demo", h.workOid]);
   expect(await runTeardownForOperand(h.ctx, { name: uid, base: "main", huskPath: path }))
     .toMatchObject({ status: "torn-down", worktreeRemoved: path });
 }, 30_000);

@@ -711,12 +711,13 @@ runs post-merge, since a merged branch can only be reaped once its PR lands. The
 design unit's branch and composes the cleanup deterministically, presence-guarded throughout — a resume after partial
 teardown skips completed steps:
 
-- reaps the merged branch with a **merged-safe** delete, once its commits have provably landed in the base or the
-  remote still has the branch holding them — so squash and rebase ships are handled where a reachability-from-base
-  delete would refuse, and never a force delete;
+- reaps the merged branch with a **merged-safe** delete, once its commits have provably landed in the base — so squash
+  and rebase ships are handled where a reachability-from-base delete would refuse, and never a force delete. A copy on
+  the remote is not proof, since the remote can delete it, so a branch whose landing cannot be confirmed is kept and
+  surfaced;
 - deletes the live remote head too when its own latest commit has provably landed in the base (a plain merge leaves it
-  to linger; a host's delete-on-merge already removed it — the idempotent no-op). When only the remote's copy proves
-  preservation, or it holds commits not proved landed, the remote head is left intact and surfaced;
+  to linger; a host's delete-on-merge already removed it — the idempotent no-op). A remote head whose landing cannot be
+  confirmed is left intact and surfaced;
 - from outside a distinct linked worktree, removes it after the existing clean and user-surface guards;
 - from inside that worktree, preflights cleanliness, preservation, and every user-surface reconciliation before
   detaching `HEAD`; the personal `arc.selfTeardownMode` preference defaults to `husk`, leaving an unlocked,

@@ -6,8 +6,8 @@
  * rewrites history, so the original branch tip is no longer reachable from the
  * integration base and `git branch -d` false-negatives ("not fully merged"),
  * leaving the branch to linger. Teardown's merged-safe delete instead checks
- * whether base holds the branch's patches, or whether the remote still has the
- * branch, so it reaps across squash, rebase, and merge-commit ship paths alike. The realistic
+ * whether base holds the branch's patches, so it reaps across squash, rebase, and
+ * merge-commit ship paths alike. The realistic
  * post-merge state — the platform deleted the remote branch, leaving a *stale*
  * local tracking ref until prune — is reproduced by deleting the ref in the bare
  * origin while the working clone keeps its tracking ref. The merge also lands on
@@ -26,6 +26,7 @@ import { promisify } from "node:util";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 
+import { makeGitExec } from "../helpers/integration.js";
 import { setupMultiClone, type MultiClone } from "../helpers/multi-clone.js";
 import { makeTempRoot, removeGitBackedDir } from "../helpers/temp-repo.js";
 import type { GitExec } from "../../src/lib/git/exec.js";
@@ -66,12 +67,9 @@ async function branchPresent(cwd: string, branch: string): Promise<boolean> {
   }
 }
 
-/** A real GitExec honoring `opts.cwd` (defaulting to the clone root) — the handler's shape. */
-function execFor(cloneA: string): GitExec {
-  return async (cmd, args, opts) => {
-    const { stdout, stderr } = await execFileAsync(cmd, args, { cwd: opts?.cwd ?? cloneA });
-    return { stdout: stdout.trimEnd(), stderr };
-  };
+/** a branch's commit on the bare origin, or null when origin has no such branch */
+async function hostTip(h: MultiClone, branch: string): Promise<string | null> {
+  return await git(h.origin, ["for-each-ref", "--format=%(objectname)", `refs/heads/${branch}`]) || null;
 }
 
 /** The production-shape index-scan seam over real directories. */
@@ -83,7 +81,7 @@ const indexFs: LifecycleIndexFs = {
 function teardownCtx(cloneA: string): TeardownContext {
   return {
     cwd: cloneA,
-    exec: execFor(cloneA),
+    exec: makeGitExec(cloneA),
     indexFs,
     chdir: () => {},
     readBlob: (ref, path) => readGitBlobBytes(cloneA, ref, path),
@@ -183,8 +181,7 @@ async function shipFeature(
     await git(origin, ["update-ref", "-d", `refs/heads/${branch}`]);
   }
   if (opts?.pruneLocalRef === true) {
-    // The post-`git pull`/prune state: clone A's tracking ref is gone too, so the
-    // upstream containment check can no longer prove preservation.
+    // the post-`git pull`/prune state: clone A's tracking ref is gone too
     await git(cloneA, ["update-ref", "-d", `refs/remotes/origin/${branch}`]);
   }
   await git(cloneA, ["checkout", opts?.endOn ?? "main"]);
@@ -207,8 +204,8 @@ async function shipCheapBranch(h: MultiClone, branch: string): Promise<void> {
   await git(cloneA, ["commit", "-m", `squash: ${branch}`]);
   await git(cloneA, ["push", "origin", "main"]);
 
-  // Simulate delete-on-merge plus a local prune: no upstream ref remains to prove
-  // preservation, and `git branch -d` would still reject the squash-rewritten tip.
+  // simulate delete-on-merge plus a local prune, after which `git branch -d` would
+  // still reject the squash-rewritten tip
   await git(origin, ["update-ref", "-d", `refs/heads/${branch}`]);
   await git(cloneA, ["update-ref", "-d", `refs/remotes/origin/${branch}`]);
   await git(cloneA, ["checkout", "main"]);
@@ -275,7 +272,7 @@ describe("retirement authorization remote snapshot materialization", () => {
       ).rejects.toThrow();
 
       const context = createGitRetirementAuthorizationContext(
-        execFor(h.cloneA),
+        makeGitExec(h.cloneA),
         "main",
         async () => null,
       );
@@ -383,12 +380,11 @@ describe("arc teardown — merge-strategy-independent branch reaping", () => {
     }
   });
 
-  it("leaves the live remote head when it is the sole proven preservation (multi-commit squash)", async () => {
+  it("keeps a squash of several commits, here and on the host, when no landing is recorded", async () => {
     const h = await setupMultiClone();
     try {
-      // Two commits squashed into one: the members' patch-ids cannot match the
-      // squash commit, so landed-in-base is unprovable — only upstream containment
-      // proves preservation, and the remote head is where the work is kept.
+      // two commits squashed into one: neither patch matches the squash commit, so the
+      // landing is unprovable, and the host's copy of the branch is not proof
       const branch = "feat/demo";
       await git(h.cloneA, ["checkout", "main"]);
       await git(h.cloneA, ["checkout", "-b", branch]);
@@ -409,12 +405,11 @@ describe("arc teardown — merge-strategy-independent branch reaping", () => {
 
       expect(result.status).toBe("torn-down");
       if (result.status !== "torn-down") return;
-      // Local reap lands (upstream containment), but the remote head survives.
-      expect(result.branchDeleted).toBe(true);
+      expect(result.branchDeleted).toBe(false);
       expect(result.remoteBranchDeleted).toBe(false);
-      expect(result.notices.some((n) => /remote branch.*left intact/i.test(n))).toBe(true);
-      expect(await branchPresent(h.cloneA, branch)).toBe(false);
-      expect(await git(h.origin, ["show-ref", "--verify", `refs/heads/${branch}`])).toContain(branch);
+      expect(result.notices).toContainEqual(expect.stringMatching(/could not confirm.*landed.*delete it by hand/iu));
+      expect(await branchPresent(h.cloneA, branch)).toBe(true);
+      expect(await hostTip(h, branch)).toBe(await git(h.cloneA, ["rev-parse", branch]));
     } finally {
       await h.cleanup();
     }
@@ -434,8 +429,8 @@ describe("arc teardown — merge-strategy-independent branch reaping", () => {
       ).rejects.toThrow();
       expect(await branchPresent(h.cloneA, "feat/demo")).toBe(true);
 
-      // Teardown checks containment against the branch's own upstream instead, so it
-      // reaps the branch regardless of how `main` merged it.
+      // teardown looks for the branch's patches in `main` instead, so it reaps the
+      // branch however `main` merged it
       const result = await runTeardown(teardownCtx(h.cloneA), { subject: { kind: "slug", slug: "demo" }, base: "main" });
 
       expect(result.status).toBe("torn-down");
@@ -450,9 +445,8 @@ describe("arc teardown — merge-strategy-independent branch reaping", () => {
   it("reaps a merged branch when the local tracking ref is also pruned (base patch-equivalence)", async () => {
     const h = await setupMultiClone();
     try {
-      // Squash ship + the tracking ref pruned: the upstream-only check has no ref to
-      // read, and the squashed tip is unreachable from `main`, so only patch
-      // identity (`git cherry`) proves preservation. The fault-(B) fix.
+      // squash ship + the tracking ref pruned: the squashed tip is unreachable from
+      // `main`, so only patch identity (`git cherry`) proves the landing
       await shipFeature(h, "demo", "squash", { pruneLocalRef: true });
       await writeShippedMeta(h.cloneA, "demo");
       await expect(
@@ -478,9 +472,8 @@ describe("arc teardown — merge-strategy-independent branch reaping", () => {
     try {
       // The realistic post-remote-merge state: `origin/main` carries the squash, the
       // local base is rolled back behind it (not yet pulled), and the tracking ref is
-      // pruned. The upstream leg has no ref, and a check against the *local* base
-      // false-negatives — only a fetch + landed-in-base against `origin/main` proves
-      // preservation. This refused (forcing a manual fetch + retry) before the fix.
+      // pruned. A check against the *local* base false-negatives; only a fetch and a
+      // check against `origin/main` prove the landing.
       await shipFeature(h, "demo", "squash", { staleLocalBase: true, pruneLocalRef: true });
       await writeShippedMeta(h.cloneA, "demo");
       // Local base lacks the squash; the tracking ref is gone.
@@ -576,15 +569,100 @@ describe("arc teardown --branch — recordless cheap branches over real git", ()
     }
   });
 
-  it("deletes the host's branch at the landed commit", async () => {
+  it.each([false, true])("deletes the host's branch at the landed commit, a tag shares its name=%s", async (tagged) => {
     const h = await setupMultiClone();
     const branch = "chore/groom-demo";
     try {
       await shipCheapBranch(h, branch);
       await git(h.cloneA, ["push", "origin", branch]);
+      if (tagged) await git(h.cloneA, ["tag", branch, "main"]);
+      expect(await runBranchTeardown(teardownCtx(h.cloneA), { branch, base: "main" }))
+        .toMatchObject({ status: "torn-down", branch, branchDeleted: true, remoteBranchDeleted: true });
+      expect(await branchPresent(h.cloneA, branch)).toBe(false);
+      expect(await hostTip(h, branch)).toBeNull();
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it("keeps a pushed branch that has not landed, and settles that before it asks the host anything about it", async () => {
+    const h = await setupMultiClone();
+    const branch = "chore/groom-demo";
+    try {
+      await git(h.cloneA, ["checkout", "-b", branch]);
+      await writeFile(join(h.cloneA, "unlanded.txt"), "unlanded\n");
+      await git(h.cloneA, ["add", "unlanded.txt"]);
+      await git(h.cloneA, ["commit", "-m", "chore: unlanded"]);
+      await git(h.cloneA, ["push", "-u", "origin", branch]);
+      await git(h.cloneA, ["checkout", "main"]);
+      const ctx = teardownCtx(h.cloneA), asked: string[] = [], exec = ctx.exec;
+      ctx.exec = (cmd, args, opts) => { if (args[0] === "ls-remote") asked.push(args.join(" ")); return exec(cmd, args, opts); };
+
+      expect(await runBranchTeardown(ctx, { branch, base: "main" })).toMatchObject({ status: "torn-down",
+        branchDeleted: false, remoteBranchDeleted: false, notices: [expect.stringMatching(/could not confirm.*left intact/iu)] });
+
+      expect(asked).toEqual([]);
+      expect(await branchPresent(h.cloneA, branch)).toBe(true);
+      expect(await hostTip(h, branch)).toBe(await git(h.cloneA, ["rev-parse", branch]));
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it.each(["outside", "inside"] as const)("keeps the host's branch when the host's base no longer holds it, run from %s its checkout", async (from) => {
+    const h = await setupMultiClone();
+    const branch = "chore/groom-demo";
+    const parent = await makeTempRoot("arc-teardown-rewound-base-");
+    const worktree = join(parent, "checkout");
+    try {
+      await shipCheapBranch(h, branch);
+      await git(h.cloneA, ["push", "origin", branch]);
+      const landed = await git(h.cloneA, ["rev-parse", "main"]), tip = await git(h.cloneA, ["rev-parse", branch]);
+      // a fetch of main succeeds under this setting without moving origin/main
+      await git(h.cloneA, ["config", "remote.origin.fetch", `+refs/heads/${branch}:refs/remotes/origin/${branch}`]);
+      await git(h.origin, ["update-ref", "refs/heads/main", `${landed}~1`]);
+      if (from === "inside") {
+        await git(h.cloneA, ["worktree", "add", worktree, branch]);
+        await ensureWorktreeMarkerIgnored(worktree, makeGitExec(worktree), nodeWorktreeMarkerIgnoreFs);
+        await writeWorktreeOwnershipMarker(worktree, { createdByArc: true, createdFor: { kind: "branch", ref: branch }, spawningIdentity: "clone-a" });
+      }
+
+      expect(await runBranchTeardown(teardownCtx(from === "inside" ? worktree : h.cloneA), { branch, base: "main" }))
+        .toMatchObject({ status: "torn-down", branchDeleted: from === "outside", remoteBranchDeleted: false,
+          notices: expect.arrayContaining([expect.stringMatching(/left intact.*`main` that origin has now/iu)]) });
+      expect(await hostTip(h, branch)).toBe(tip);
+
+      if (from === "outside") return;
+      // the branch waits with the checkout, so the same command finishes once the host's base holds the work again
+      expect(await branchPresent(h.cloneA, branch)).toBe(true);
+      await git(h.origin, ["update-ref", "refs/heads/main", landed]);
       expect(await runBranchTeardown(teardownCtx(h.cloneA), { branch, base: "main" }))
         .toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: true });
-      expect(await branchPresent(h.origin, branch)).toBe(false);
+      expect(await hostTip(h, branch)).toBeNull();
+    } finally {
+      await removeGitBackedDir(parent);
+      await h.cleanup();
+    }
+  });
+
+  it("says to delete the host's branch by hand when it moves during teardown, since a retry would find nothing", async () => {
+    const h = await setupMultiClone();
+    const branch = "chore/groom-demo";
+    try {
+      await shipCheapBranch(h, branch);
+      await git(h.cloneA, ["push", "origin", branch]);
+      const moved = await git(h.cloneA, ["rev-parse", "main"]);
+      const ctx = teardownCtx(h.cloneA), exec = ctx.exec;
+      ctx.exec = async (cmd, args, opts) => {
+        if (args[0] === "push") await git(h.origin, ["update-ref", `refs/heads/${branch}`, moved]);
+        return exec(cmd, args, opts);
+      };
+
+      const result = await runBranchTeardown(ctx, { branch, base: "main" });
+
+      expect(result).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: false,
+        notices: [expect.stringMatching(/left intact.*moved while teardown ran.*delete it by hand once its commits have landed/iu)] });
+      expect(await hostTip(h, branch)).toBe(moved);
     } finally {
       await h.cleanup();
     }
@@ -597,7 +675,7 @@ describe("arc teardown --branch — recordless cheap branches over real git", ()
     const worktree = join(parent, "candidate");
     try {
       await git(h.cloneA, ["worktree", "add", "-b", branch, worktree, "main"]);
-      await ensureWorktreeMarkerIgnored(worktree, execFor(worktree), nodeWorktreeMarkerIgnoreFs);
+      await ensureWorktreeMarkerIgnored(worktree, makeGitExec(worktree), nodeWorktreeMarkerIgnoreFs);
       await writeWorktreeOwnershipMarker(worktree, {
         createdByArc: true,
         createdFor: { kind: "branch", ref: branch },
@@ -632,7 +710,7 @@ describe("arc teardown --branch — recordless cheap branches over real git", ()
     const worktree = join(parent, "candidate");
     try {
       await git(h.cloneA, ["worktree", "add", "-b", branch, worktree, "main"]);
-      await ensureWorktreeMarkerIgnored(worktree, execFor(worktree), nodeWorktreeMarkerIgnoreFs);
+      await ensureWorktreeMarkerIgnored(worktree, makeGitExec(worktree), nodeWorktreeMarkerIgnoreFs);
       await writeWorktreeOwnershipMarker(worktree, {
         createdByArc: true,
         createdFor: { kind: "branch", ref: branch },
@@ -740,7 +818,7 @@ describe("arc teardown — worktree dispatch over real git", () => {
     const wtParent = await makeTempRoot("arc-teardown-husk-");
     try {
       const wtPath = await prepareSelfTeardownWorktree(h, wtParent, { marked: true });
-      const realExec = execFor(wtPath);
+      const realExec = makeGitExec(wtPath);
       let refuseDelete = true;
       const failingExec: GitExec = async (cmd, args, opts) => {
         if (refuseDelete && args[0] === "update-ref" && args[1] === "-d") {
