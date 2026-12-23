@@ -926,30 +926,16 @@ continuation, session start follows the split, and the asks read what they show 
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
 
     - `[ ]` **6.2.a The change request and the design**
-        - Build `test-first` (one behavior at a time):
-            - one verb opens the change request from a title file and a body file, wherever a result calls for it:
-              `create-change-request`, the hosted wait's `open-change-request`, the singleton's reservation and the
-              Errand's push; the reserved sources reach the first hosted request on that pull request
-            - the verb applies the live merge lock, and after host lag or an unclear create or reopen reply finds the
-              exact pull request again before creating another
-            - both fresh local reads, criteria and code, are given the stored design, both halves of a layered design
-              included; a hosted read is given the pull request, with `reviewCopyInDiff`
-            - `storage.track_design_docs` defaults to `none`, tested with the key absent, `none` and `specs` through
-              the settings read, and `specs` stays an opt-in
-            - the publication step reads each design part, commits the optional export and checks the exact tree it
-              pushes
-            - the verb finds a change request by its head branch, not by the head's SHA alone; another branch's
-              merged pull request found by the SHA counts only when this branch's local and remote refs are gone
-            - before it opens the change request, the verb runs closure and the comparison against the tip observed
-              then, and refuses as publication does; an Errand pushes only once they pass, and its change request
-              opens at the pushed exact head
-            - a promoted Errand's unit opens its own change request at the closed one's SHA, which is neither reopened
-              nor taken (Task 5.3.c)
-            - a promotion interrupted after its role write, whose closed pull request was then reopened and merged,
-              completes on its rerun, since a merged pull request is no longer a second live one
-            - under `specs`, publication exports and commits the copy before the push, a layered design included
-              (`exportWorkUnitSpec` in `src/lib/work-unit/design-export.ts`), and its removal after review needs no
-              read and no new proof
+        - `arc review change-request open` opens, reopens or reuses the pull request for an exact branch and head from
+          a title file and a body file, wherever a result calls for one. It finds the request by head branch, reads
+          the live merge lock, runs closure and the comparison against the tip it observes, and finds the exact
+          request again after any write, so an unclear reply never creates a second one.
+        - Both fresh local reads get the design versions the launch bound, as text: `payload.design` on a recorded
+          launch and `reviewerPayload.design` from `arc review local prepare`, both halves of a layered design
+          included. A missing, conflicted or changed part refuses with its remedy, and a hosted read is unchanged.
+          `storage.track_design_docs` defaults to `none`. Under `specs`, publication commits one copy of the bound
+          design on the reviewed head (`singleton-publication-copy.ts`) and claims that commit once it adds only the
+          copy. A ready singleton that no launch reached copies nothing.
 
     - `[ ]` **6.2.b The publication ask and the landing asks**
         - Build `test-first` (one behavior at a time):
