@@ -54,7 +54,8 @@ or a person wants more than acceptance before a merge, one opt-in record carries
   approvals and may not be built. Until it lands the cost is a repeated read when a base merge makes a new head: 11 of
   172 landings since 2026-12-01 ended in clean base merges (`draft-merge-approval-carry.md`, § Evidence).
 - **Levels and grants.** No level releases a confirmation and no grant supplies one, and nothing releases a merge ask
-  where one is owed.
+  where one is owed. This unit adds that to the conditions of the merge given ahead (`draft-errand-merge-release.md`):
+  no confirmation owed.
 - **Cost.** A confirmation is one record for one head of one work item, read at the merge ask and the merge. It adds
   nothing to session start or status.
 - **Build.** After `host-policy-evidence` lands: that unit settles what a merge approval covers and when it ends, which
