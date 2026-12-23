@@ -40,11 +40,12 @@ describe("native husk advisory evidence", () => {
       husk: makeHuskStamp({ sha, at: "2026-11-13T00:00:00Z", subject, branch: "feat/demo",
         authorization: "merged-preserved", evidence: { kind: "shipped", expectedLifecycle: "completed",
           resultDigest: canonicalDigest(meta.content), baseProofOid: sha } }) };
-    const exec: GitExec = async (_command, args) => {
+    const exec: GitExec = async (_command, args, execOptions) => {
+      expect(execOptions?.objectAccess, args.join(" ")).toBe("local-only");
       if (args[0] === "cherry") return { stdout: `+ ${sha}\n` };
       if (args[0] === "rev-list" && args.at(-1) === "^refs/remotes/origin/feat/demo") return { stdout: `${sha}\n` };
       if (args[0] === "rev-parse") return { stdout: "landed-tree" };
-      if (args[0] === "merge-tree") return { stdout: whole ? "landed-tree" : "later-tree" };
+      if (args.includes("merge-tree")) return { stdout: whole ? "landed-tree" : "later-tree" };
       return { stdout: "" };
     };
     await expect(validateStoreHuskEvidence({ store: h.store, exec, marker, baseOid: sha })).resolves.toBe(whole);

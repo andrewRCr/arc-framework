@@ -170,6 +170,10 @@ function buildExec(opts: ExecOptions = {}, metas: readonly MetaSpec[] = []): { e
     }
     if (sub === "rev-list") return { stdout: opts.revListOutput ?? "" }; // empty → contained
     if (sub === "cherry") return { stdout: opts.cherryOutput ?? "" }; // default: landed in base
+    if (sub === "ls-remote") { // the host has every listed branch at the commit rev-parse answers
+      const ref = args.at(-1) ?? "";
+      return { stdout: branches.includes(ref.slice("refs/heads/".length)) ? `deadbeef\t${ref}\n` : "" };
+    }
     if (sub === "ls-tree") return { stdout: [...committedFiles.keys()].join("\0") + "\0" };
     if (sub === "show") {
       const path = args[1]?.split(":", 2)[1];
@@ -1027,7 +1031,7 @@ describe("runTeardown — linked self-husk", () => {
     expect(result.branchDeleted).toBe(false);
     expect(result.husk?.outcome).toBe("created");
     expect(result.notices.some((notice) => /compare-and-delete/iu.test(notice))).toBe(true);
-    expect(calls.some((call) => call[1] === "push" && call.includes("--delete"))).toBe(false);
+    expect(calls.some((call) => call[1] === "push")).toBe(false);
     expect(calls).toContainEqual(["git", "fetch", "--prune", "origin"]);
   });
 
@@ -1325,7 +1329,7 @@ describe("runTeardown — remote-head cleanup (shipped)", () => {
     if (result.status !== "torn-down") return;
     expect(result.branchDeleted).toBe(true);
     expect(result.remoteBranchDeleted).toBe(true);
-    expect(calls).toContainEqual(["git", "push", "origin", "--delete", "feat/demo"]);
+    expect(calls).toContainEqual(["git", "push", "origin", "--force-with-lease=refs/heads/feat/demo:deadbeef", ":refs/heads/feat/demo"]);
     // The landed proof is read before the local delete consumes the branch ref.
     const cherryIdx = calls.findIndex((c) => c[1] === "cherry");
     const deleteIdx = calls.findIndex((c) => c[1] === "branch" && c[2] === "-D");
@@ -1348,7 +1352,7 @@ describe("runTeardown — remote-head cleanup (shipped)", () => {
     if (result.status !== "torn-down") return;
     expect(result.branchDeleted).toBe(true);
     expect(result.remoteBranchDeleted).toBe(false);
-    expect(calls.some((c) => c[1] === "push" && c.includes("--delete"))).toBe(false);
+    expect(calls.some((c) => c[1] === "push")).toBe(false);
     expect(result.notices.some((n) => /remote branch.*left intact/i.test(n))).toBe(true);
   });
 
@@ -1356,7 +1360,7 @@ describe("runTeardown — remote-head cleanup (shipped)", () => {
     const { ctx } = buildCtx([SHIPPED_META], { branches: ["feat/demo"] });
     const baseExec = ctx.exec;
     ctx.exec = async (cmd, args) => {
-      if (args[0] === "push" && args.includes("--delete")) {
+      if (args[0] === "push" && args.includes(":refs/heads/feat/demo")) {
         throw Object.assign(new Error("git push failed"), {
           code: 1,
           stderr: "remote ref does not exist",
@@ -1378,7 +1382,7 @@ describe("runTeardown — remote-head cleanup (shipped)", () => {
     const { ctx } = buildCtx([SHIPPED_META], { branches: ["feat/demo"] });
     const baseExec = ctx.exec;
     ctx.exec = async (cmd, args) => {
-      if (args[0] === "push" && args.includes("--delete")) throw new Error("connection refused");
+      if (args[0] === "push" && args.includes(":refs/heads/feat/demo")) throw new Error("connection refused");
       return baseExec(cmd, args);
     };
 
@@ -1454,7 +1458,7 @@ describe("runTeardown — abandoned mode (un-shipped / force)", () => {
 
     expect(result).toMatchObject({ status: "rejected", huskRefusal: "authorization-refused" });
     expect(calls.some((call) => call[1] === "branch" && call[2] === "-D")).toBe(false);
-    expect(calls.some((call) => call[1] === "push" && call.includes("--delete"))).toBe(false);
+    expect(calls.some((call) => call[1] === "push")).toBe(false);
   });
 
   it("mode selection routes correctly: shipped uses the containment-gated delete, not force", async () => {
@@ -1467,7 +1471,7 @@ describe("runTeardown — abandoned mode (un-shipped / force)", () => {
     // never does. The remote head is deleted here only because the landed-in-base
     // proof holds (the spy's `cherry` reports every commit landed).
     expect(calls.some((c) => c[1] === "rev-list" || c[1] === "cherry")).toBe(true);
-    expect(calls.some((c) => c[1] === "push" && c.includes("--delete"))).toBe(true);
+    expect(calls).toContainEqual(["git", "push", "origin", "--force-with-lease=refs/heads/feat/demo:deadbeef", ":refs/heads/feat/demo"]);
   });
 
   it("in-place arm under abandoned mode: authorizes, switches the primary, then compare-deletes", async () => {
@@ -1641,7 +1645,7 @@ describe("runBranchTeardown — recordless cheap branches", () => {
     expect(calls).toContainEqual(["git", "branch", "-D", "chore/groom-demo"]);
     // The cheap-branch path shares the shipped arm, so a lingering live remote
     // head is cleaned under the same landed-in-base proof.
-    expect(calls).toContainEqual(["git", "push", "origin", "--delete", "chore/groom-demo"]);
+    expect(calls).toContainEqual(["git", "push", "origin", "--force-with-lease=refs/heads/chore/groom-demo:deadbeef", ":refs/heads/chore/groom-demo"]);
     // Exact ref enumeration is projection-only; no lifecycle-index gate is involved.
     expect(calls).toContainEqual([
       "git",

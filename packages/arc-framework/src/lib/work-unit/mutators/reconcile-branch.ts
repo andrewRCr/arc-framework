@@ -35,8 +35,8 @@ export interface ReconcileBranchContext {
  *
  * - `rename` — rotate `branch` → `toBranch` (the `plan/ → <type>/` activate flip).
  * - `delete-merged` — a **local-only** merged-safe delete: remove `branch` only
- *   when its commits are provably preserved — contained in its upstream
- *   (`remote`/`branch`, pushed) or landed in `base` (merged), via the shared
+ *   when its commits are provably preserved — landed in `base` (merged), or held
+ *   by the branch `remote` still has (pushed), via the shared
  *   {@link assessReapSafety} oracle. The base leg holds even when the
  *   remote-tracking ref was pruned at merge. The post-merge teardown path; it
  *   never touches the remote ref itself, since preservation may rest on that ref
@@ -57,7 +57,7 @@ export type ReconcileBranchOp =
  *
  * Rotate renames locally (`git branch -m`) and clears any inherited upstream,
  * with same-name renames treated as no-ops. Merged-safe delete removes only the
- * local branch, and only when its tip is contained in its upstream. Preserve and
+ * local branch, and only when its commits are provably preserved. Preserve and
  * create perform no git operation.
  *
  * @param ctx - Injected git seam.
@@ -82,11 +82,9 @@ export async function reconcileBranch(
       return;
     }
     case "delete-merged": {
-      // Provably-preserved check via the shared oracle: contained in the upstream
-      // (pushed) or landed in `base` (merged, patch-equivalence). The base leg
-      // holds even when the remote-tracking ref was pruned at merge — the
-      // delete-on-merge case an upstream-only check false-negatives. Unsafe →
-      // refuse (no delete), leaving the branch for the caller to surface.
+      // the base leg holds even when the remote-tracking ref was pruned at merge, the
+      // delete-on-merge case an upstream-only check would refuse. An unsafe branch
+      // stays for the caller to surface.
       const safety = await assessReapSafety(ctx.exec, {
         branch: op.branch,
         base: op.base,

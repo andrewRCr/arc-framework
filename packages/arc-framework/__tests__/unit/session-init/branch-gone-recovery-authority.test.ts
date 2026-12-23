@@ -94,7 +94,7 @@ it.each([
     if (args[0] === "status" || args[0] === "merge-base") return { stdout: "" };
     if (args[0] === "cherry") return { stdout: `+ ${"d".repeat(40)}\n` };
     if (args[0] === "rev-parse" && args.at(-1) === `${sha}^{tree}`) return { stdout: "landed-tree" };
-    if (args[0] === "merge-tree") return { stdout: landing === "whole" ? "landed-tree" : "later-tree" };
+    if (args.includes("merge-tree")) return { stdout: landing === "whole" ? "landed-tree" : "later-tree" };
     throw new Error(`Unexpected Git: ${args.join(" ")}`);
   };
   const result = await runBranchGoneRecovery({ store: h.store, currentBranch: "feat/gone", baseBranch: "main", recentBranches: [], exec,

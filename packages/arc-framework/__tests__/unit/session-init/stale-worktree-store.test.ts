@@ -457,8 +457,8 @@ it.each([
   const exec: GitExec = async (command, args, execOptions) => {
     if (args[0] === "merge-base") return { stdout: "" };
     if (args[0] === "rev-parse" && args.at(-1) === `${sha}^{tree}`) return { stdout: "landed-tree" };
-    if (args[0] === "merge-tree") {
-      expect(args).toEqual(["merge-tree", "--write-tree", `${sha}^1`, head]);
+    if (args.includes("merge-tree")) {
+      expect(args.slice(args.indexOf("merge-tree"))).toEqual(["merge-tree", "--write-tree", `${sha}^1`, head]);
       return { stdout: landing === "whole" ? "landed-tree" : "later-tree" };
     }
     return input.exec(command, args, execOptions);

@@ -1,7 +1,7 @@
 /** End-rule ref-set cleanup over version-bound operational retirement evidence. */
 import { ownerHolderRequest, type HoldingCheckoutResult } from "../locus-ports.js";
 import { resolve } from "node:path";
-import { assessReapSafety, isLandedInBase, isContainedIn } from "../../git/branch-containment.js";
+import { assessReapSafety, isLandedInBase, isContainedIn, readAdvertisedTip } from "../../git/branch-containment.js";
 import { deleteRemoteBranch } from "../mutators/reconcile-branch.js";
 import { localLifecycleTip, resolveLifecycleBaseWithSource } from "../../git/lifecycle-ref-refresh.js";
 import { decodeWorktreeMarkerOwnership, readWorktreeMarker, removeWorktreeMarker, resolveWorktreeMarkerPath, type WorktreeMarker } from "../../git/worktree-marker.js";
@@ -271,13 +271,6 @@ async function hasOrigin(ctx: Bound): Promise<boolean> {
   const remotes = await ctx.exec("git", ["remote"], { cwd: ctx.cwd });
   return remotes.stdout.split(/\s+/u).includes("origin");
 }
-async function advertisedTip(ctx: Bound, branch: string): Promise<string | null> {
-  const ref = `refs/heads/${branch}`;
-  const advertised = await ctx.exec("git", ["ls-remote", "origin", ref], { cwd: ctx.cwd });
-  // ls-remote matches the tail of each ref name, so a branch named archive/refs/heads/main also answers for main
-  const row = advertised.stdout.split(/\r?\n/u).map((line) => line.split("\t")).find(([, name]) => name === ref);
-  return row?.[0] || null;
-}
 async function originUrls(ctx: Bound, flags: string[]): Promise<string[]> {
   // spaces around a URL name another repository, so only the final line ending is dropped
   const listed = await ctx.exec("git", ["remote", "get-url", ...flags, "origin"], { cwd: ctx.cwd, preserveOutput: true });
@@ -292,7 +285,7 @@ async function unboundLanding(ctx: Bound): Promise<string | null> {
   // a pushurl or pushInsteadOf sends the deletion to another repository, whose branch can hold the same tip the lease expects
   if (!await pushesWhereItFetches(ctx)) return "origin does not push to exactly the one URL it fetches from, so its landing where the deletion would go is unproven; delete it there by hand once it has landed";
   // a fetch can exit cleanly without moving its tracking ref, and a linked checkout can fetch from another origin than this one
-  if (await advertisedTip(ctx, ctx.baseBranch) !== ctx.baseOid) return `origin advertises a different ${ctx.baseBranch} from the base its landing was proved against; retry teardown`;
+  if (await readAdvertisedTip(ctx.exec, "origin", ctx.baseBranch) !== ctx.baseOid) return `origin advertises a different ${ctx.baseBranch} from the base its landing was proved against; retry teardown`;
   return null;
 }
 
@@ -325,7 +318,7 @@ async function reapRetiringRemote(ctx: Bound, branch: string, landed: boolean, l
     ctx.notices.push(`Kept origin/${branch}: the ${ctx.baseBranch} base could not be refreshed from origin, so its landing there is unproven; retry teardown once origin answers.`);
     return { deleted: false, keepTracking: true };
   }
-  const advertised = await advertisedTip(ctx, branch);
+  const advertised = await readAdvertisedTip(ctx.exec, "origin", branch);
   if (advertised === null) return { deleted: false, keepTracking: false };
   const unbound = ctx.evidence.rule === "landed" ? await unboundLanding(ctx) : null;
   if (unbound !== null) {

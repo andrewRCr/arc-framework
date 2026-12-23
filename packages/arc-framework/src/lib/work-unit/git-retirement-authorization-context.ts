@@ -270,7 +270,7 @@ export function createGitRetirementAuthorizationContext(
       });
       if (!safety.safe) return null;
       const [landed, resultDigest] = await Promise.all([
-        isLandedInBase(exec, request.branch, baseProofOid),
+        isLandedInBase(exec, `refs/heads/${request.branch}`, baseProofOid),
         readCompletedProjectionDigest(exec, baseProofOid, request.subject, readBlob),
       ]);
       if (resultDigest === null) return null;

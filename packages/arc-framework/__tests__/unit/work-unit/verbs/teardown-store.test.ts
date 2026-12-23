@@ -143,6 +143,14 @@ describe("store retirement ref sets", () => {
     expect(result.status === "torn-down" && result.notices.includes(
       "Kept origin/feat/demo: ARC could not confirm that its commits landed in base.")).toBe(!deleted);
   });
+  it("keeps an unlanded local branch once the host has deleted the copy it was pushed to", async () => {
+    const h = await fixture({ end: "archive", unlanded: true });
+    h.refs.delete("remote/feat/demo");
+    const result = await runTeardown(h.ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" });
+    expect(result).toMatchObject({ status: "torn-down", branchDeleted: false,
+      notices: expect.arrayContaining([expect.stringMatching(/^Kept feat\/demo: could not confirm .* that origin still has/u)]) });
+    expect(h.refs.has("refs/heads/feat/demo")).toBe(true);
+  });
   it("keeps an unlanded remote while its upstream preserves the local archive branch", async () => {
     const h = await fixture({ end: "archive", unlanded: true }); expect(await runTeardown(h.ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" })).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: false });
     expect(h.refs.has("remote/feat/demo")).toBe(true);

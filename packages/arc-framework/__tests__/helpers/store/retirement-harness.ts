@@ -44,7 +44,7 @@ export async function createRetirementHarness(options: { harness?: ReturnType<ty
       if (args[0] === "remote") return { stdout: "origin" };
       if (args[0] === "fetch") return { stdout: "" };
       if (args[0] === "rev-parse" && args.at(-1) === `${"e".repeat(40)}^{tree}`) return { stdout: "landed-tree" };
-      if (args[0] === "merge-tree") return { stdout: options.landing === "whole" ? "landed-tree" : "later-tree" };
+      if (args.includes("merge-tree")) return { stdout: options.landing === "whole" ? "landed-tree" : "later-tree" };
       if (args[0] === "rev-parse") { const ref = (args.at(-1) ?? "").replace(/\^\{commit\}$/u, ""); const oid = refs.get(ref.startsWith("origin/") ? `refs/remotes/${ref}` : ref); return oid === undefined ? absent() : { stdout: oid }; }
       if (args[0] === "worktree" && args[1] === "list") return { stdout: roster(args.includes("-z")) };
       if (args[0] === "worktree" && args[1] === "remove" && args[2] === "/linked") { mutations.push(args); linkedPresent = false; return { stdout: "" }; }

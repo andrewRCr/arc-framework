@@ -141,3 +141,70 @@ describe("a squash of several commits", () => {
     }
   });
 });
+
+describe.each<Method>(["squash", "rebase"])("a branch that merged base in before landing by %s, with no landing recorded", method => {
+  it("is safe to delete, though later commits edit the same lines as earlier ones", async () => {
+    const { root, exec, git } = await fixture(1);
+    await git("switch", "-q", "feat/x");
+    await git("merge", "-q", "--no-edit", "main");
+    if (method === "rebase") {
+      await writeFile(join(root, "work-1.txt"), "edited after the merge\n");
+      await git("commit", "-q", "-am", "fix: edit");
+    }
+    await git("switch", "-q", "main");
+    const landing = await land(git, method);
+    for (const recorded of [undefined, landing]) {
+      expect(await isLandedInBase(exec, "feat/x", "main", recorded)).toBe(true);
+      expect(await isLandedInBaseStrict(exec, "feat/x", "main", recorded)).toBe(true);
+    }
+  });
+});
+
+describe("a project rule that always keeps its own version of a file", () => {
+  it.each(["squash", "rebase"] as const)("does not hide a later change to that file after a %s", async method => {
+    const { root, exec, git } = await fixture(2);
+    await git("config", "merge.ours.driver", "true");
+    await writeFile(join(root, ".gitattributes"), "base.txt merge=ours\n");
+    await writeFile(join(root, "base.txt"), "changed on main\n");
+    await git("add", ".");
+    await git("commit", "-q", "-m", "chore: keep our base.txt");
+    const landing = await land(git, method);
+    expect(await isLandedInBase(exec, "feat/x", "main", landing)).toBe(true);
+
+    await git("switch", "-q", "feat/x");
+    await writeFile(join(root, "base.txt"), "changed later on the branch\n");
+    await git("commit", "-q", "-am", "fix: base");
+    await git("switch", "-q", "main");
+    expect(await isLandedInBase(exec, "feat/x", "main", landing)).toBe(false);
+    expect(await isLandedInBaseStrict(exec, "feat/x", "main", landing)).toBe(false);
+  });
+});
+
+describe("deleting a branch", () => {
+  it("checks the branch itself when a tag shares its name", async () => {
+    const { exec, git, commit } = await fixture(1);
+    await land(git, "squash");
+    await git("tag", "feat/x", "feat/x");
+    await git("switch", "-q", "-C", "feat/x", "refs/heads/feat/x");
+    await commit("later.txt");
+    await git("switch", "-q", "main");
+    expect(await assessReapSafety(exec, { branch: "feat/x", base: "main" })).toMatchObject({ safe: false });
+  });
+
+  it.each((["merge", "squash", "rebase"] as const).flatMap(method => (["kept", "deleted", "pruned"] as const).map(host => ({ method, host }))))(
+    "relies on the host's copy only while the host still has it ($method, $host)", async ({ method, host }) => {
+      const { root, exec, git, commit } = await fixture(1);
+      const origin = await createTempRepoCore({ prefix: "arc-branch-landing-origin-" });
+      roots.push(origin);
+      await git("remote", "add", "origin", origin);
+      await land(git, method);
+      await git("switch", "-q", "feat/x");
+      await commit("later.txt");
+      await git("switch", "-q", "main");
+      await git("push", "-q", "origin", "feat/x");
+      expect(await git("rev-parse", "refs/remotes/origin/feat/x")).toBe(await git("rev-parse", "refs/heads/feat/x"));
+      if (host !== "kept") await makeGitExec(origin)("git", ["update-ref", "-d", "refs/heads/feat/x"]);
+      if (host === "pruned") await git("fetch", "-q", "--prune", "origin");
+      expect((await assessReapSafety(exec, { branch: "feat/x", base: "main" })).safe, root).toBe(host === "kept");
+    });
+});

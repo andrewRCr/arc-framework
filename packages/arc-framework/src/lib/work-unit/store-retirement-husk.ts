@@ -31,7 +31,9 @@ export async function validateStoreHuskEvidence(input: { store: Store; exec: Git
     throw error;
   }
   if (!nativeHuskOwnerMatches(input.marker, evidence)) return false;
-  const context: EvidenceInput = { ctx: { exec: input.exec }, evidence, baseOid: input.baseOid };
+  // session start only looks, so a commit missing here must not start a fetch
+  const exec: GitExec = (command, args, options) => input.exec(command, args, { ...options, objectAccess: "local-only" });
+  const context: EvidenceInput = { ctx: { exec }, evidence, baseOid: input.baseOid };
   return await huskEvidenceMatches(context, stamp.evidence)
     && (evidence.rule !== "landed" || await stampedHeadPreserved(context, stamp.sha, stamp.branch));
 }

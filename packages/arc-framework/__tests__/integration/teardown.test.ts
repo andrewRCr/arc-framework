@@ -6,8 +6,8 @@
  * rewrites history, so the original branch tip is no longer reachable from the
  * integration base and `git branch -d` false-negatives ("not fully merged"),
  * leaving the branch to linger. Teardown's merged-safe delete instead checks
- * containment against the branch's own remote-tracking ref, so it reaps the branch
- * across squash, rebase, and merge-commit ship paths alike. The realistic
+ * whether base holds the branch's patches, or whether the remote still has the
+ * branch, so it reaps across squash, rebase, and merge-commit ship paths alike. The realistic
  * post-merge state — the platform deleted the remote branch, leaving a *stale*
  * local tracking ref until prune — is reproduced by deleting the ref in the bare
  * origin while the working clone keeps its tracking ref. The merge also lands on
@@ -547,6 +547,44 @@ describe("arc teardown --branch — recordless cheap branches over real git", ()
       expect(result.branch).toBe(branch);
       expect(result.branchDeleted).toBe(true);
       expect(await branchPresent(h.cloneA, branch)).toBe(false);
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it("keeps the host's branch when it has commits the landed local branch lacks", async () => {
+    const h = await setupMultiClone();
+    const branch = "chore/groom-demo";
+    try {
+      await shipCheapBranch(h, branch);
+      await git(h.cloneA, ["push", "origin", branch]);
+      await git(h.cloneB, ["fetch", "origin"]);
+      await git(h.cloneB, ["checkout", "-b", branch, `origin/${branch}`]);
+      await writeFile(join(h.cloneB, "newer.txt"), "only the host has this\n");
+      await git(h.cloneB, ["add", "newer.txt"]);
+      await git(h.cloneB, ["commit", "-m", "chore: newer"]);
+      await git(h.cloneB, ["push", "origin", branch]);
+      const newer = await git(h.cloneB, ["rev-parse", "HEAD"]);
+
+      const result = await runBranchTeardown(teardownCtx(h.cloneA), { branch, base: "main" });
+
+      expect(result).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: false,
+        notices: expect.arrayContaining([expect.stringMatching(/remote branch .*left intact.*could not confirm/iu)]) });
+      expect(await git(h.origin, ["rev-parse", `refs/heads/${branch}`])).toBe(newer);
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it("deletes the host's branch at the landed commit", async () => {
+    const h = await setupMultiClone();
+    const branch = "chore/groom-demo";
+    try {
+      await shipCheapBranch(h, branch);
+      await git(h.cloneA, ["push", "origin", branch]);
+      expect(await runBranchTeardown(teardownCtx(h.cloneA), { branch, base: "main" }))
+        .toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: true });
+      expect(await branchPresent(h.origin, branch)).toBe(false);
     } finally {
       await h.cleanup();
     }

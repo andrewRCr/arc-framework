@@ -269,12 +269,19 @@ describe("agenda orphan branch cleanup", () => {
     ]);
   });
 
+  it("says a checkout's landing could not be confirmed, not that it is unmerged", async () => {
+    const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [{ kind: "branched", branch: "feat/squashed",
+      worktreePath: "/repo/squashed", decision: { action: "blocked", reason: "unmerged" } }] })));
+    expect(JSON.stringify(steps)).toContain("could not confirm it merged; surfaced, not removed");
+    expect(JSON.stringify(steps)).not.toContain("unmerged");
+  });
+
   it("keeps unmerged and evidence-unavailable orphan branches as text", async () => {
     const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({}, false, [
       { branch: "feat/keep", merged: false, shippedWorkUnit: null, actions: [{ text: "Branch feat/keep is kept for its owner. Its owner may run git branch -D feat/keep after preserving its work." }] },
       { branch: "fix/unknown", merged: null, shippedWorkUnit: null, blockingReason: "evidence-unavailable" },
     ])));
-    expect(steps).toEqual([{ type: "render", surface: "branch-orphans", text: expect.stringContaining("not merged; surfaced, not removed") }]);
+    expect(steps).toEqual([{ type: "render", surface: "branch-orphans", text: expect.stringContaining("could not confirm it merged; surfaced, not removed") }]);
     expect(steps[0]).toMatchObject({ text: expect.stringContaining("remote evidence unavailable; no cleanup authority") });
     expect(steps[0]).toMatchObject({ text: expect.stringContaining("Branch feat/keep is kept for its owner.") });
   });

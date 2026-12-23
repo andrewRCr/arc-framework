@@ -257,7 +257,7 @@ function orphanCommands(report: OrphanBranchReport): PublishedCommand[] {
 function orphanReportLine(report: OrphanBranchReport): string {
   const disposition = report.shippedWorkUnit !== null ? "design unit shipped → clean up?"
     : report.merged === true ? "merged to base → remove?" : report.merged === null
-      ? "remote evidence unavailable; no cleanup authority" : "not merged; surfaced, not removed (never -D)";
+      ? "remote evidence unavailable; no cleanup authority" : "could not confirm it merged; surfaced, not removed (never -D)";
   const remedies = orphanRemedies(report).map(action => `\`${action.text}\``).join("; ");
   return `- \`${report.branch}\` — ${disposition}${remedies === "" ? "" : `; ${remedies}`}`;
 }
@@ -274,6 +274,7 @@ function removableWorktreeDisposition(report: WorktreeReport): string {
 function blockedReasonText(reason: string, husk: boolean): string {
   if (husk && reason === "uncommitted") return "dirty";
   if (reason === "user-surfaces") return "user surfaces not reconciled";
+  if (reason === "unmerged") return "could not confirm it merged";
   if (reason === "head-moved") return "HEAD moved";
   return reason;
 }

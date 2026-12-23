@@ -21,8 +21,8 @@
  *   WU resides in `completed/` (the `archive` transition ran), resolved from the
  *   protection-aware base ref rather than the potentially stale invoking
  *   checkout; (2) **preservation durability** — every local commit is provably
- *   preserved (contained in its upstream, or landed in `base` by
- *   patch-equivalence), enacted by the shared reap oracle ({@link
+ *   preserved (landed in `base` by patch-equivalence, or held by the branch the
+ *   remote still has), enacted by the shared reap oracle ({@link
  *   assessReapSafety}) the merged-safe delete leg uses, holding even when the
  *   remote-tracking ref was pruned at merge. The base leg checks against the
  *   freshly-fetched `origin/<base>` (see {@link refreshBase}), so a stale local
@@ -56,7 +56,7 @@ import type { Store } from "../../store/contract.js";
 import { teardownSubjectOperand, type TeardownSubject } from "../store-retirement-evidence.js";
 
 import { checkWorktreeRemoval, releaseWorktreeCheckout, describeRemovalRefusal, type ProjectionRemovalSlots } from "../../git/worktree-removal.js";
-import { isLandedInBase } from "../../git/branch-containment.js";
+import { isLandedInBase, readAdvertisedTip } from "../../git/branch-containment.js";
 import { readRefTip } from "../../git/ref-tree.js";
 import { refreshBase } from "../../git/refresh-base.js";
 import type { ProtectionMode } from "../../git/write-context.js";
@@ -361,6 +361,24 @@ async function relocatePrimaryToBase(
     }
   }
   return null;
+}
+
+/** Delete a landed branch's remote head, only at a commit that has itself landed; failures become notices. */
+async function reapLandedRemote(
+  exec: GitExec, remote: string, branch: string, baseRef: string,
+): Promise<{ deleted: boolean; notices: string[] }> {
+  const kept = (reason: string) => ({ deleted: false, notices: [`Remote branch \`${remote}/${branch}\` left intact — ${reason}.`] });
+  try {
+    const tip = await readAdvertisedTip(exec, remote, branch);
+    if (tip === null) return { deleted: false, notices: [] };
+    // the remote head can hold commits pushed after the local branch landed
+    if (!await isLandedInBase(exec, tip, baseRef)) return kept(`could not confirm that its latest commits landed in \`${baseRef}\``);
+    const outcome = await deleteRemoteBranch(exec, remote, branch, tip);
+    return outcome === "stale" ? kept("it moved while teardown ran; retry teardown") : { deleted: outcome === "deleted", notices: [] };
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    return { deleted: false, notices: [`Could not delete the remote branch \`${branch}\` (${detail}).`] };
+  }
 }
 
 async function teardownBranchProjection(
@@ -1006,12 +1024,12 @@ async function teardownBranchProjection(
         directionalObligationsResolved = remoteResolved && branchDeleted;
       }
     } else if (mode === "shipped") {
-      // The landed-in-base proof gates the remote-head delete below. The reap
-      // oracle accepts *either* preservation leg, and when only upstream
-      // containment holds (e.g. a multi-commit squash, whose patch identity
-      // cannot match), the remote head IS the preservation — deleting it would
-      // discard the work. Computed before the local delete consumes the ref.
-      const landedInBase = await isLandedInBase(exec, branchForCleanup, baseRef);
+      // the landed-in-base proof gates the remote-head delete below. The reap
+      // oracle accepts either preservation leg, and when only the remote's copy
+      // holds the work (e.g. a multi-commit squash, whose patch identity cannot
+      // match), deleting the remote head would discard it. Read before the local
+      // delete consumes the ref.
+      const landedInBase = await isLandedInBase(exec, `refs/heads/${branchForCleanup}`, baseRef);
       try {
         await reconcileBranch({ exec }, { mutation: "delete-merged", branch: branchForCleanup, base: baseRef, remote });
       } catch (err) {
@@ -1032,19 +1050,13 @@ async function teardownBranchProjection(
           );
         }
       } else if (landedInBase) {
-        // The work provably lives in base, so a live remote head is hygiene, not
-        // preservation — delete it (the platform's delete-on-merge covers this on
-        // hosts configured for it; a plain merge leaves the head to linger).
-        // Best-effort like the prune leg: an already-gone head is the idempotent
-        // no-op, and other failures degrade to a notice rather than undoing the
-        // completed local teardown.
-        try {
-          remoteBranchDeleted =
-            (await deleteRemoteBranch(exec, remote ?? "origin", branchForCleanup)) === "deleted";
-        } catch (err) {
-          const detail = err instanceof Error ? err.message : String(err);
-          notices.push(`Could not delete the remote branch \`${branchForCleanup}\` (${detail}).`);
-        }
+        // the local branch landed, so a remote head that landed too is only left over
+        // (a host that deletes on merge has already removed it). Best-effort like the
+        // prune leg: a failure becomes a notice rather than undoing the completed
+        // local teardown.
+        const reaped = await reapLandedRemote(exec, remote ?? "origin", branchForCleanup, baseRef);
+        remoteBranchDeleted = reaped.deleted;
+        notices.push(...reaped.notices);
       } else {
         notices.push(
           `Remote branch \`${remote ?? "origin"}/${branchForCleanup}\` left intact — it is the only proven ` +

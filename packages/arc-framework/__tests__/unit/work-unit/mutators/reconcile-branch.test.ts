@@ -85,16 +85,18 @@ describe("reconcileBranch", () => {
     expect(calls).toEqual([]);
   });
 
-  it("merged-safe delete removes the local branch when contained in upstream (base check not consulted)", async () => {
-    // rev-parse verifies the upstream exists; rev-list empty → contained → safe.
-    // No cherry: the upstream fast-path short-circuits. Local-only: no remote push.
-    const { ctx, calls } = buildCtx();
+  it("merged-safe delete removes an unlanded local branch the host still has", async () => {
+    // cherry shows a '+', so only the host's copy preserves the work. Local-only: no remote push.
+    const { ctx, calls } = buildCtx(undefined, undefined, (args) => args[0] === "cherry" ? "+ abc123\n"
+      : args[0] === "rev-parse" ? "abc123\n" : args[0] === "ls-remote" ? "abc123\trefs/heads/feat/demo-wu\n" : "");
 
     await reconcileBranch(ctx, { mutation: "delete-merged", branch: "feat/demo-wu", base: "main" });
 
     expect(calls).toEqual([
-      ["git", "rev-parse", "--verify", "--quiet", "origin/feat/demo-wu"],
-      ["git", "rev-list", "feat/demo-wu", "^origin/feat/demo-wu"],
+      ["git", "cherry", "main", "refs/heads/feat/demo-wu"],
+      ["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/feat/demo-wu"],
+      ["git", "rev-list", "refs/heads/feat/demo-wu", "^abc123"],
+      ["git", "ls-remote", "origin", "refs/heads/feat/demo-wu"],
       ["git", "branch", "-D", "feat/demo-wu"],
     ]);
   });
@@ -109,9 +111,8 @@ describe("reconcileBranch", () => {
     await reconcileBranch(ctx, { mutation: "delete-merged", branch: "feat/demo-wu", base: "main" });
 
     expect(calls).toEqual([
-      ["git", "rev-parse", "--verify", "--quiet", "origin/feat/demo-wu"],
-      ["git", "cherry", "main", "feat/demo-wu"],
-      ["git", "rev-list", "--min-parents=2", "feat/demo-wu", "^main"],
+      ["git", "cherry", "main", "refs/heads/feat/demo-wu"],
+      ["git", "rev-list", "--min-parents=2", "refs/heads/feat/demo-wu", "^main"],
       ["git", "branch", "-D", "feat/demo-wu"],
     ]);
   });
@@ -127,13 +128,14 @@ describe("reconcileBranch", () => {
 
     await reconcileBranch(ctx, { mutation: "delete-merged", branch: "feat/demo-wu", base: "main" });
 
-    expect(calls).toContainEqual(["git", "cherry", "main", "feat/demo-wu"]);
+    expect(calls).toContainEqual(["git", "cherry", "main", "refs/heads/feat/demo-wu"]);
     expect(calls).toContainEqual(["git", "branch", "-D", "feat/demo-wu"]);
   });
 
   it("merged-safe delete refuses when ahead of upstream and not landed in base", async () => {
     // Not contained in upstream (rev-list non-empty) and not landed (cherry '+').
     const { ctx, calls } = buildCtx(undefined, undefined, (args) => {
+      if (args[0] === "rev-parse") return "fed789\n";
       if (args[0] === "rev-list") return "abc123\ndef456\n";
       if (args[0] === "cherry") return "+ abc123\n";
       return "";
@@ -142,9 +144,9 @@ describe("reconcileBranch", () => {
     await reconcileBranch(ctx, { mutation: "delete-merged", branch: "feat/demo-wu", base: "main" });
 
     expect(calls).toEqual([
-      ["git", "rev-parse", "--verify", "--quiet", "origin/feat/demo-wu"],
-      ["git", "rev-list", "feat/demo-wu", "^origin/feat/demo-wu"],
-      ["git", "cherry", "main", "feat/demo-wu"],
+      ["git", "cherry", "main", "refs/heads/feat/demo-wu"],
+      ["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/feat/demo-wu"],
+      ["git", "rev-list", "refs/heads/feat/demo-wu", "^fed789"],
     ]);
     expect(calls).not.toContainEqual(["git", "branch", "-D", "feat/demo-wu"]);
   });
@@ -160,14 +162,15 @@ describe("reconcileBranch", () => {
     ).resolves.toBeUndefined();
 
     expect(calls).toEqual([
-      ["git", "rev-parse", "--verify", "--quiet", "origin/plan/demo-wu"],
-      ["git", "cherry", "main", "plan/demo-wu"],
+      ["git", "cherry", "main", "refs/heads/plan/demo-wu"],
+      ["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/plan/demo-wu"],
     ]);
     expect(calls).not.toContainEqual(["git", "branch", "-D", "plan/demo-wu"]);
   });
 
   it("merged-safe delete honors an explicit remote for the upstream containment", async () => {
-    const { ctx, calls } = buildCtx();
+    const { ctx, calls } = buildCtx(undefined, undefined, (args) => args[0] === "cherry" ? "+ abc123\n"
+      : args[0] === "rev-parse" ? "abc123\n" : args[0] === "ls-remote" ? "abc123\trefs/heads/feat/demo-wu\n" : "");
 
     await reconcileBranch(ctx, {
       mutation: "delete-merged",
@@ -176,9 +179,10 @@ describe("reconcileBranch", () => {
       remote: "upstream",
     });
 
-    expect(calls).toEqual([
-      ["git", "rev-parse", "--verify", "--quiet", "upstream/feat/demo-wu"],
-      ["git", "rev-list", "feat/demo-wu", "^upstream/feat/demo-wu"],
+    expect(calls.slice(1)).toEqual([
+      ["git", "rev-parse", "--verify", "--quiet", "refs/remotes/upstream/feat/demo-wu"],
+      ["git", "rev-list", "refs/heads/feat/demo-wu", "^abc123"],
+      ["git", "ls-remote", "upstream", "refs/heads/feat/demo-wu"],
       ["git", "branch", "-D", "feat/demo-wu"],
     ]);
   });
