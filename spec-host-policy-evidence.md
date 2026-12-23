@@ -294,13 +294,13 @@ Everything else keeps the approval, and the result carries the same checkpoint h
 
 ### D8. Documents and decisions
 
-- **Workflows, methods and rules,** in both copies: the workflow that merges a design unit (the checkpoint's new stops,
-  and the instruction D2 removes), which is `integrate-design-unit.md` today and which the prerequisite replaces for a
-  design unit that is not a delivery, `run-errand.md` (the merge act's read before the ask, which no workflow makes yet,
-  the base merge and the wait that it can call for, `merge-not-ready`, the release-only route for a missing review, what
-  follows the wait after the approval, and retries that keep the approval), `code-review.md` (the wait without the
-  option only reports), `strategy-integration.md` (host admission), and `DEV-RULES.ARC.md` § Review-Increment Invariant
-  (its terms for a base reconcile also cover an Errand).
+- **Workflows, methods and rules,** in both copies: `integrate-design-unit.md` (the checkpoint's new stops, and the
+  instruction D2 removes), `run-errand.md` (the merge act's read before the ask, which no workflow makes yet, the base
+  merge and the wait that it can call for, `merge-not-ready`, the release-only route for a missing review, what follows
+  the wait after the approval, and retries that keep the approval), `code-review.md` (the wait without the option only
+  reports), `strategy-integration.md` (host admission), and `DEV-RULES.ARC.md` § Review-Increment Invariant (its terms
+  for a base reconcile also cover an Errand). The prerequisite gives a design unit that is not a delivery its own
+  workflow for the merge, so the edits to `integrate-design-unit.md` go there instead.
 - **Reference:** `TECHNICAL-OVERVIEW.md` § Self-Hosting Review Gate, and the help of the two commands that gain an
   option.
 - **ADR-054,** new, records three decisions and one reason: GitHub's merge state decides and ARC's readings only
