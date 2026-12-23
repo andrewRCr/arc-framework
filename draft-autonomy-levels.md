@@ -94,7 +94,8 @@ without the agent judging what it may do or the Owner being surprised.
       the level's commit boundary, and the opt-in, the marker, the routing tags, the interlock check, the audit entries
       and the pass-through of Git flags go, each as a cut (§ The commit boundary and the release wrappers). Dropping
       them whole and leaving them as they are were both set aside. `interlock-release-refinement` is kept to make the
-      change, with its purpose rewritten, so the cohort is four units, and ADR-017 is superseded.
+      change, so the cohort is four units, and ADR-017 is superseded. That unit's purpose is rewritten, and its inbound
+      list holds the decision (`35dda44c`) and the question of which commits use the command (`b9b19a51`).
 - **Open:**
     - Whether a grant covers a finding left unfixed (`796c4af3`, `232b0d07`, `dab8a580`). In the same sample, 12 of 19
       review rounds rejected or deferred a finding, 18 rejections to 1 deferral, and 5 of the 12 followed the session
@@ -147,11 +148,9 @@ without the agent judging what it may do or the Owner being surprised.
       unit's inbound list once the grant questions settle.
     - Six inbound entries. `232b0d07`, `796c4af3`, `0af0ef83`, `7a040e87`, `dab8a580` and `7eeb8405` go with the
       grant questions.
-- **Next:** settle the six open entries with the grant questions; give `interlock-release-refinement` its rewritten
-  purpose and its starting design; run the extraction; then create-spec for this unit. The readiness ask names two
-  things: that a person's confirmation no longer carries across a clean base merge, and the result of the independent
-  comparisons in § Units Taken In.
-
+- **Next:** settle the six open entries with the grant questions; run the extraction; then create-spec for this unit.
+  The readiness ask names two things: that a person's confirmation no longer carries across a clean base merge, and the
+  result of the independent comparisons in § Units Taken In.
 ---
 
 ## Problem / Motivation
@@ -1102,7 +1101,7 @@ only to the final interlock, never to the merge, as the invariant this one succe
 | `53761bc9`, from `interlock-release-refinement`     | fold, and a hold on a neighbor        | Its gates and provenance are this model; its coverage boundary is held on `execution-delegation-doctrine`                                                                                                                                                                                                                                       | 1                                 |
 | `2888a04b`, from `interlock-release-refinement`     | errand                                | Merged into project inbox `fd27b14e`. Its audit of one-answer asks is in `f8d88b26`, with the two of its six results that may still lack a next step; the other four now carry a remedy (`checkpointAmbiguousBaseRemedy`)                                                                                                                       | none                              |
 | `f8d88b26`, from `interlock-release-refinement`     | errand                                | Project inbox, waiting on `review-orchestration-right-sizing`                                                                                                                                                                                                                                                                                   | none                              |
-| `b9b19a51`, from `interlock-release-refinement`     | errand                                | Project inbox, waiting on the release-wrappers question                                                                                                                                                                                                                                                                                         | none                              |
+| `b9b19a51`, from `interlock-release-refinement`     | hold                                  | Back in that unit's inbound list, now that it is kept                                                                                                                                                                                                                                                                                           | none                              |
 | `dab8a580`                                          | fold, in part                         | § Staging takes the build order; its question about findings left unfixed stays an entry                                                                                                                                                                                                                                                        | 1                                 |
 
 ## Units Taken In
