@@ -33,22 +33,6 @@
 
 - _Captured during:_ `grounded-planning-review` draft-design close, 2026-10-01 (draft at `725ddeaa9`).
 
-### `[ ]` **Take the rules whose wording pins retire as candidate eval cases**
-- _Shapes:_ `§ Scope — the rule-by-rule cases`
-- _Created:_ `2026-10-09`
-- _Id:_ `efa7dd9a`
-
-- _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-09).
-- _Observation:_ `prose-test-realignment` retires the tests that pin shipped guidance wording verbatim
-  (`softWrappedProse(...)` and literal `toContain` phrase assertions across about 190 Markdown-reading test files).
-  Those pins were the corpus's only guard on whether a reviewed rule survives an edit, and they never tested whether
-  an agent follows it. The rules they pinned are a ready list of judgment-layer behaviors with no instrument.
-
-- _Approach:_ at grooming, take that work unit's retired-pin inventory as candidate cases, ranked by the cost of the
-  rule's failure; neither work unit waits on the other.
-
-- _Captured during:_ `quality-gate-hooks` task generation, Pass 3 grounding audit, 2026-10-08.
-
 ### `[ ]` **Use the harness-design ablation study as a method source for the eval-harness research pass**
 - _Shapes:_ `§ Problem's ungrounded design space (fixtures, assertion versus judge scoring, drift tolerance) and § Proposed Direction step 1's survey of evaluation idioms.`
 - _Created:_ `2026-10-11`
