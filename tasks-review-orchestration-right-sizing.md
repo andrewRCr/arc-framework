@@ -1001,28 +1001,13 @@ continuation, session start follows the split, and the asks read what they show 
   integration boundary records it, and the second after, so an interruption between the approval and the push
   resumes at the push; neither asks for a Candidate, and a unit with a private delivery plan keeps today's route.
 
-- _Note:_ The two workflows' file names and their stored workflow values are the build's to choose; stored values
-  already written keep their spelling.
-
-    - Build `test-first` (one behavior at a time):
-        - one mapping from the boundary's and the task list's state to the workflow value, the installed file and its
-          first step, which Tasks 7.1.c and 7.3.d use; a unit with a private delivery plan keeps verification,
-          attestation, preparation and terminal integration through `verify-design-unit`; it keys on state, never on a
-          rendered command, and sends a unit whose terminal verification stays open through the reads to the first
-          workflow (today an open leaf routes to the task loop and `checkMetaPrepareTasks` refuses preparation), and a
-          unit merged and not yet archived to the second, at the archive (`merged-needs-archival`, A7)
-        - the singleton boundary's states and transitions, approval before the push and withdrawal after approval
-          included, select each workflow on Task 4.1.c's version; the task guard, subject resolution and the status and
-          recovery readers change together (`runStoreReopen`)
-        - `sessionTypeAcceptsWorkflow` (`src/commands/status/schema.ts`) admits each new workflow for its session type
-        - recovery reaches the first workflow without proving a Candidate (`candidatePrepublicationProjection` in
-          `src/lib/recover/audit.ts`)
-        - a session interrupted between the publication approval and the push resumes at the push, which runs closure
-          and the comparison against the tip observed then before it pushes, routes a difference or a conflicted
-          reapplication to its read, and routes only `reconcile-first` to the reconcile before publication (Task
-          7.1.a), with publication asked again
-        - a reopened unit with no task returns to the first workflow, whether or not it kept its pull request
-        - a unit with a private delivery plan keeps today's route
+- _Outcome:_ The two workflows keep today's files and stored values: the first is `verify-design-unit`
+  (`verify-work-unit`), which now runs through the reads to the publication ask, and the second `integrate-design-unit`
+  (`integrate-work-unit`). One pure mapping (`src/lib/load-set/workflow-route.ts`), keyed on the session phase, the
+  boundary's version and locus, the task cursor and the landing commit, gives the workflow, its document and its first
+  step to session start, subject resolution, the load set, the status check, recovery and the agenda. The first step
+  stays off the wire. A singleton's open verification leaf reaches the first workflow once pre-publication writes the
+  boundary; before that it stays in the task loop, as for every unit. Notes: § Task 6.4, as built.
 
 ### `[ ]` **6.5 Measures from command results — D2.14**
 
