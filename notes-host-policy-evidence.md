@@ -164,7 +164,8 @@ Where each finding went:
   rule the pass 1 fixes had added, so the fixes cut those rules back instead of repairing them.
 - **A decision it reversed:** an approver could say to ask for a merge while a required review was missing. That
   exception drew a critical or major finding in both looks, and it was the last place where ARC's reading decided
-  whether a merge is sent. A person who may bypass the rules can merge on GitHub, and ARC closes the work afterwards.
+  whether a merge is sent. A person who may bypass the rules can merge on GitHub. ARC then closes an Errand; round 2
+  found that it cannot fully close a design unit merged that way.
 - **Fix check round 2,** independent, returned 4 findings: 3 major and 1 minor, all confirmed. All four fixes are
   wording: one states what happens after a merge made on GitHub, one rewords the way out of the draft-lock stop, one
   cuts a rule ARC could not check, and one corrects the problem section.
