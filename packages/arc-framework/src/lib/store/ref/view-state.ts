@@ -19,6 +19,8 @@ export interface RefViewGroup { entries?: readonly RefTreeEntry[]; metadata?: Re
 /** All observed entries and objects without any live-ref reads during selection. */
 export interface RefViewState { refs: ReadonlyMap<string, RefViewGroup>; objects: ReadonlyMap<string, BatchObject | null>; saved?: boolean }
 
+const REGISTRY_REF = "refs/arc/project/registry";
+
 /** Read only the caller's captured tips, retaining unavailable refs for diagnostics. */
 export async function captureRefViewState(context: RefBackendContext, tips: ReadonlyMap<string, string>): Promise<RefViewState> {
   const selected = new Map([...tips].filter(([ref]) => isManifestRef(ref)));
@@ -26,24 +28,30 @@ export async function captureRefViewState(context: RefBackendContext, tips: Read
   return stateFromTrees(context, selected, trees);
 }
 
-/** Materialize a known owner's captured tree and folders without losing an intact subject to an unrelated subtree. */
+/**
+ * Materialize a known owner's captured tree and folders without losing an intact subject to an unrelated subtree.
+ * A record the project owns takes from the registry only the project's identity, beside the record itself when it lives there.
+ */
 export async function captureRefPointViewState(context: RefBackendContext, tips: ReadonlyMap<string, string>,
   reference: RecordReference): Promise<RefViewState> {
   const home = expandStoredPath(reference, { registry: context.registry });
   const archivable = ["work-item", "cohort"].includes(rootFamily(context.registry[reference.kind].family));
+  const project = reference.owner.type === "project";
   const selected = new Map([...tips].filter(([ref]) => ref === home.ref
-    || reference.owner.type === "project" && ref === "refs/arc/project/registry"
+    || project && ref === REGISTRY_REF
     || archivable && !tips.has(home.ref) && isArchiveRef(ref)));
-  const trees = await readRefTrees(context, selected);
-  const tip = selected.get(home.ref);
+  // the registry gains a file for every unit abandoned or split up, so it is never read whole for one project record
+  const trees = await readRefTrees(context, new Map([...selected].filter(([ref]) => !project || ref !== REGISTRY_REF)));
+  const tip = selected.get(home.ref), registry = selected.get(REGISTRY_REF);
   if (tip && !trees.has(home.ref)) {
-    const scoped = await readScopedPointTree(context, reference, home, tip);
+    const scoped = await readScopedPointTree(context, reference, home, tip)
+      // without readable metadata nothing scopes the read, and only the whole tree says what is wrong
+      ?? (home.ref === REGISTRY_REF && project ? (await readRefTrees(context, new Map([[home.ref, tip]]))).get(home.ref) : undefined);
     if (scoped) trees.set(home.ref, scoped);
   }
-  const registry = selected.get("refs/arc/project/registry");
-  if (reference.owner.type === "project" && registry && home.ref !== "refs/arc/project/registry" && !trees.has("refs/arc/project/registry")) {
-    const scoped = (await readRefTrees(context, new Map([["refs/arc/project/registry", registry]]), ["identity.json", "metadata-registry.json"])).get("refs/arc/project/registry");
-    if (scoped) trees.set("refs/arc/project/registry", scoped);
+  if (project && registry && home.ref !== REGISTRY_REF) {
+    const scoped = (await readRefTrees(context, new Map([[REGISTRY_REF, registry]]), ["identity.json", "metadata-registry.json"])).get(REGISTRY_REF);
+    if (scoped) trees.set(REGISTRY_REF, scoped);
   }
   const archived = archiveOwnerTrees(new Map([...trees].filter(([ref]) => isArchiveRef(ref))), [reference.owner]);
   for (const ref of trees.keys()) if (isArchiveRef(ref)) trees.set(ref, archived.get(ref) ?? []);
