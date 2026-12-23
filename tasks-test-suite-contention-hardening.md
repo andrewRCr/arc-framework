@@ -306,11 +306,15 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   the deadline, in a revision parent, and twenty publishers stay covered on macOS and Linux.
 
     - `[ ]` **4.2.a Merge `main` into the branch**
-        - Append-only, never a rebase. Both changes edit `full-portability.yml` and its contract tests, so the merge
-          reconciles the Linux leg and task locations with that change's check job and shard record.
-        - 3.1's inventory and 3.8's typing run again over everything the merge brings: the helpers that change adds,
-          `execa-with-time-limit.ts` and `exec-file-with-time-limit.ts`, take `TimeLimit`, and any bare limit is
-          converted, since the rule holds all of `__tests__/`.
+        - Merged `66c4003482` (#1603). 81 of the 82 conflicting files were tests in which the branch had only
+          converted limits; each takes `main`'s file with its limits converted again. `DEV-RULES.PROJECT.md` keeps the
+          Linux leg's sentence beside the list's account of a run's conclusion. `full-portability.yml` merged cleanly:
+          `main`'s shard action already passes `--includeTaskLocation`, and `portability:check` reads only Windows and
+          macOS jobs and records, so the Linux leg still sets no conclusion.
+        - 42 more files the merge brings take classes, and three values take new interim classes (`interim360s`,
+          `interim2760s`, `interim3000s`). `execa-with-time-limit.ts`, `exec-file-with-time-limit.ts`,
+          `RunArcOptions`, `MeasureStoreCliOptions` and the removal sweep's budget take `TimeLimit`. With conversions
+          erased, every merged test file reads as `main`'s, at the same values.
 
     - `[ ]` **4.2.b Re-read its merged code against § 13**
         - The shard record and `ARC_PORTABILITY_RECORD`; `TestTimeLimitError` and the helpers that hand it back; the
