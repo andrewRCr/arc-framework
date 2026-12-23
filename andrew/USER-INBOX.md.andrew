@@ -1203,3 +1203,21 @@
 - _Approach:_ an entry that loads only a core (the approval gate before a commit, the merge rule, verify before
   assuming) and leaves the rest to the commands it runs. Take the core from `loadset-composition`'s decision rule.
 - _Captured during:_ `workflow-eval-harness` draft-design
+
+### `[ ]` **Help a project audit its own rules to the standard ARC holds its own to**
+
+- _WU_Target:_ `TBD`
+- _Created:_ `2026-12-23`
+- _Id:_ `bbbe60fb`
+
+- _Observation:_ a project's configured rules (`DEV-RULES.PROJECT` and its peers) accrete the way ARC's do, and a rule
+  that was needed once goes unnoticed when it stops being needed. Nothing in ARC helps a team check theirs.
+- _Approach:_ three levels, cheapest first.
+    - **A static check:** dead references, rules that repeat a declared check, and the size of the always-loaded set.
+    - **A records audit:** each rule marked never arose, followed or violated, from the team's own session records. It
+      needs a reader for each harness's record format.
+    - **Scenario tests:** the team writes a planted situation and a pass mark for each rule, and ARC supplies the
+      runner that `workflow-eval-harness` builds.
+    - **The standard:** an always-loaded rule has a test that fails without it, or a named enforcement, or it moves
+      behind its trigger. Prove it on ARC's own rules first; so far they give one registered loss and one clean move.
+- _Captured during:_ `workflow-eval-harness` draft-design
