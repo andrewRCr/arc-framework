@@ -15,8 +15,11 @@ import { readWorkUnitTaskList, readWorkUnit, readLifecycleMetaFields, workUnitMe
 import { lifecycleRecordPath } from "../../store/lifecycle-record-path.js";
 import { resolveTaskListCursor } from "../../task-list/cursor.js";
 import { executeTransition, type ExecuteTransitionContext } from "../lifecycle-executor.js";
+import { finishStoreSideEffects } from "../lifecycle-store-executor.js";
+import { readHistoricalMetaState } from "../../store/kinds/meta/history.js";
+import type { StoreResult } from "../../store/refusal.js";
 import type { ReopenParams, ReopenResult } from "./reopen.js";
-/** Refuse non-integrating subjects and retain the task cursor's authority on the store arm. */
+/** reopen an Integrating design unit, or finish one whose records an earlier run saved, under the task cursor's authority */
 export async function runStoreReopen(ctx: ExecuteTransitionContext & { store: Store }, params: ReopenParams): Promise<ReopenResult> {
   const read = params.reference === undefined ? await readWorkUnit(ctx.store, params.name)
     : await ctx.store.read({ reference: params.reference });
@@ -24,20 +27,28 @@ export async function runStoreReopen(ctx: ExecuteTransitionContext & { store: St
   const primary = read.result, parsed = readLifecycleMetaFields(primary);
   if (parsed.status === "refused") return { status: "rejected", reason: parsed.refusal.condition, refusal: parsed.refusal, remedy: parsed.refusal.remedy };
   const meta = parsed.result;
+  if (meta.state === "Active") return finishStoredReopen(ctx, params, primary, meta.taskList);
   if (meta.state !== "Integrating") return { status: "rejected", reason: `Cannot reopen ${params.name}: its State is ${meta.state}.` };
+  return withdrawStoredPublication(ctx, params, primary, meta.taskList);
+}
+
+async function withdrawStoredPublication(ctx: ExecuteTransitionContext & { store: Store }, params: ReopenParams, primary: StoreRecord,
+  binding: string | null): Promise<ReopenResult> {
   const pause = await checkAdvancingPause(ctx.store, params.name, primary);
   if (pause.status === "rejected") return pause;
-  const task = await storedTaskAuthority(ctx.cwd, ctx.store, primary, meta.taskList, params.nextTask);
+  const task = await storedTaskAuthority(ctx.cwd, ctx.store, primary, binding, params.nextTask);
   if (task.status === "rejected") return task;
   const review = await storedReviewWithdrawal(ctx.store, primary);
   if (review.status === "rejected") return review;
   const requested = task.requested;
   const metaPath = await workUnitMetaPath(ctx.cwd, primary);
+  // a singleton with no task resumes at the reads of the first workflow; a private plan keeps the table's preparation
+  const workflow = requested !== undefined ? "process-task-loop" : review.singleton ? "verify-work-unit" : undefined;
   const outcome = await executeTransition(ctx, { verb: "reopen", slug: params.name, inputs: {
     storeTransition: { primary, preparedRecords: [task.record, ...review.records],
       additionalWrites: [recordPut(task.record), ...review.writes] },
     prMerged: params.prMerged, prWithdrawMode: params.withdrawMode ?? "close",
-    ...(requested === undefined ? {} : { currentWorkflowOverride: "process-task-loop" }),
+    ...(workflow === undefined ? {} : { currentWorkflowOverride: workflow }),
   } });
   return outcome.status === "ok" ? { status: "reopened", outcome, metaPath }
     : { status: "rejected", reason: outcome.message,
@@ -45,12 +56,52 @@ export async function runStoreReopen(ctx: ExecuteTransitionContext & { store: St
       ...(outcome.status === "rejected" && outcome.remedy !== undefined ? { remedy: outcome.remedy } : {}) };
 }
 
+/**
+ * finish a reopen whose records an earlier run saved: its withdrawal runs again on the pull request it selects, which
+ * the host skips where it already holds, and no record is written, so the publication is revoked once
+ */
+async function finishStoredReopen(ctx: ExecuteTransitionContext & { store: Store }, params: ReopenParams, primary: StoreRecord,
+  binding: string | null): Promise<ReopenResult> {
+  const reopened = await enteredActiveByReopen(ctx.store, primary);
+  if (reopened.status === "refused") return { status: "rejected", reason: reopened.refusal.condition, refusal: reopened.refusal };
+  if (!reopened.result) return { status: "rejected", reason: `Cannot reopen ${params.name}: its State is Active.` };
+  const pause = await checkAdvancingPause(ctx.store, params.name, primary);
+  if (pause.status === "rejected") return pause;
+  const task = await storedTaskAuthority(ctx.cwd, ctx.store, primary, binding, params.nextTask);
+  if (task.status === "rejected") return task;
+  const mode = params.withdrawMode ?? "close";
+  const remedy = { text: "Restore access to the pull request's host, then retry reopening.", argv: ["arc", "reopen", params.name,
+    ...(mode === "draft" ? ["--keep-pr"] : []), ...(task.requested === undefined ? [] : ["--task", task.requested])] };
+  if (params.prMerged === true) return { status: "rejected", remedy: { text: "Back the merged change out through a new design unit." },
+    reason: `${params.name} is reopened, but its pull request has merged, so there is no request left to withdraw.` };
+  if (params.prMerged !== false) return { status: "rejected", remedy,
+    reason: `${params.name} is reopened, but its pull request's merge state can't be confirmed, so its withdrawal cannot finish.` };
+  const outcome = await finishStoreSideEffects(ctx, { verb: "reopen", slug: params.name, primary,
+    inputs: { prMerged: false, prWithdrawMode: mode } });
+  if (outcome.status !== "ok") return { status: "rejected", remedy,
+    reason: `${params.name} is reopened, but withdrawing its pull request did not finish: ${outcome.message}` };
+  return { status: "reopened", metaPath: await workUnitMetaPath(ctx.cwd, primary), outcome: { ...outcome,
+    advisories: [...outcome.advisories, "The reopen's records were already saved; this run finished withdrawing the pull request."] } };
+}
+
+/** whether the write that made the meta Active was a reopen: newest first, the last entry of the leading Active run */
+async function enteredActiveByReopen(store: Store, primary: StoreRecord): Promise<StoreResult<boolean>> {
+  const history = await store.history({ reference: primary.reference });
+  if (history.status === "refused") return history;
+  let entered: (typeof history.result)[number] | undefined;
+  for (const entry of history.result) {
+    if (readHistoricalMetaState(entry) !== "Active") break;
+    entered = entry;
+  }
+  return { status: "ok", result: entered !== undefined && "verb" in entered.provenance && entered.provenance.verb === "reopen" };
+}
+
 async function storedReviewWithdrawal(store: Store, primary: StoreRecord): Promise<
-  { status: "ready"; records: StoreRecord[]; writes: NonNullable<StoreTransitionInputs["additionalWrites"]> }
+  { status: "ready"; records: StoreRecord[]; writes: NonNullable<StoreTransitionInputs["additionalWrites"]>; singleton: boolean }
   | Extract<ReopenResult, { status: "rejected" }>> {
   const read = await store.read({ reference: recordReferences["review/integration-boundary"](primary.reference.owner) });
   if (read.status === "refused") return read.refusal.code === "not-found"
-    ? { status: "ready", records: [], writes: [] }
+    ? { status: "ready", records: [], writes: [], singleton: false }
     : { status: "rejected", reason: read.refusal.condition, refusal: read.refusal, remedy: read.refusal.remedy };
   const saved = read.result;
   if (saved.conflicts.length > 0) return { status: "rejected",
@@ -66,7 +117,8 @@ async function storedReviewWithdrawal(store: Store, primary: StoreRecord): Promi
         candidateSubjectDigest: boundary.candidateSubjectDigest }, 2),
       ...(boundary.schemaVersion === 2 ? { terminus: boundary.terminus, deliveryReviewTermini: boundary.deliveryReviewTermini } : {}),
     });
-    return { status: "ready", records: [saved], writes: [recordPut(saved, { content: canonicalize(withdrawn) })] };
+    return { status: "ready", records: [saved], writes: [recordPut(saved, { content: canonicalize(withdrawn) })],
+      singleton: boundary.schemaVersion === 3 };
   } catch (error) {
     return { status: "rejected", reason: `Repair the integration boundary before reopening, then retry: ${String(error)}`,
       remedy: { text: "Repair the integration boundary record, then retry reopening the design unit." } };

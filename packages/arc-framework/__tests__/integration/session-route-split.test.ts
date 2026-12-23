@@ -305,7 +305,7 @@ it.each([false, true])("returns a withdrawn publication to the first workflow (p
   await publish(u, ctx);
   u.setHost("open");
   expect(await runReopen(ctx, { name, prMerged: false, withdrawMode: keepPr ? "draft" : "close" })).toHaveProperty("status", "reopened");
-  expect(await u.meta()).toMatchObject({ state: "Active", currentWorkflow: "prepare-work-unit" });
+  expect(await u.meta()).toMatchObject({ state: "Active", currentWorkflow: "verify-work-unit" });
   const withdrawn = await sessionStart(u);
   expect(selected(withdrawn)).toMatchObject({ ...firstWorkflow("review-pending"), cursor: "no-open-task" });
   expect(await audit(u, await seedFrom(u, withdrawn))).toMatchObject({ status: "ready", stopReasons: [] });

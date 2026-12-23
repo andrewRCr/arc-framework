@@ -62,6 +62,7 @@ const runs = fs.existsSync(runsFile) ? JSON.parse(fs.readFileSync(runsFile, "utf
 })) : null;
 if (command === "repo view") print({ nameWithOwner: repository, defaultBranchRef: { name: "main" } });
 else if (command === "pr ready") process.exitCode = 0;
+else if (command === "pr close") fs.writeFileSync(${JSON.stringify(join(bin, "closed"))}, "");
 else if (command === "pr list") {
   const keys = args[args.indexOf("--json") + 1]?.split(",") ?? [];
   const headFilter = args.includes("--head") ? args[args.indexOf("--head") + 1] : branch;

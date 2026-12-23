@@ -345,6 +345,28 @@ it.each([
   }
 }, adoptionTimeout);
 
+it("runs the comparison at the publication a reopen resumes, at the head the reopen left unchanged", async () => {
+  const f = await singleton({ watch: true });
+  await readyForPublish(f);
+  expect(readResult(await publish(f), 0)).toMatchObject({ status: "published" });
+  await f.open();
+  const reopened = await f.cli(["reopen", slug]);
+  expect(reopened.exitCode, reopened.stdout + reopened.stderr).toBe(0);
+  expect(await boundary(f)).toMatchObject({ boundary: { locus: "review-pending", headSha: f.head } });
+  const before = await reviewRecords(f);
+  await revertAdoptedReview(f, f.adopted, f.adopted);
+  const closure = { comparison: { kind: "difference", startingHeadSha: f.head, currentHeadSha: f.head },
+    blockers: [{ kind: "code-read-owed", headSha: f.head, remedy: expect.stringContaining("arc review local prepare") }] };
+  const refused = readResult(await readiness(f), 1);
+  expect(refused, JSON.stringify(refused)).toMatchObject({ error: { code: "review-closure-open" }, closure,
+    remedy: { argv: ["arc", "review", "pre-publication", slug] } });
+  expect(await reviewRecords(f)).toEqual(before);
+  expect(await f.git("rev-parse", "HEAD")).toBe(f.head);
+  await assertOrderedRead(f, refused.closure.comparison.trees);
+  await readyForPublish(f);
+  expect(readResult(await publish(f), 0)).toMatchObject({ status: "published", closure: { blockers: [] } });
+}, adoptionTimeout);
+
 const retainedPath = "src/retained.ts";
 
 it.each(["after", "before"] as const)("credits a singleton fix when its first read is %s growth removal", async when => {

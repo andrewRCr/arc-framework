@@ -14,12 +14,12 @@
  *    model — `draft-design` / `create-spec` keep `Design` on the draft (or
  *    `[none]` before one exists), and the `draft → spec` repoint rides
  *    create-spec finalization, so `generate-tasks` implies a `spec-*` `Design`.
- *  - under `State: Active`, `process-task-loop` names task execution and
+ *  - under `State: Active`, `process-task-loop` names task execution,
  *    `prepare-work-unit` names a Candidate in private preparation, or a
- *    singleton's withdrawn publication, which the workflow route sends back to
- *    verification. verification stays inside the `process-task-loop` stage:
- *    the route derives `verify-work-unit` from the task cursor and the
- *    integration boundary, and nothing stores it.
+ *    singleton's publication an earlier build withdrew, and `verify-work-unit`
+ *    names a singleton reopened with no task, which resumes at its reads. the
+ *    workflow route reads the task cursor and the integration boundary, not
+ *    this value, so each of them reaches the same route.
  *  - under `State: Integrating`, `integrate-work-unit` represents public
  *    integration.
  *  - any non-planning state may carry `[none]` (or an absent legacy field) when
@@ -40,6 +40,7 @@ const NONE_SENTINEL = "[none]";
 /** the lifecycle workflows carried outside planning */
 const TASK_EXECUTION_WORKFLOW = "process-task-loop";
 const PREPUBLICATION_WORKFLOW = "prepare-work-unit";
+const VERIFICATION_WORKFLOW = "verify-work-unit";
 const INTEGRATION_WORKFLOW = "integrate-work-unit";
 
 /** the closed set of planning-stage `Current Workflow` values, in stage order */
@@ -108,6 +109,7 @@ export function checkCurrentWorkflowConsistency(input: CurrentWorkflowConsistenc
       || currentWorkflow === NONE_SENTINEL
       || (state === "Active" && currentWorkflow === TASK_EXECUTION_WORKFLOW)
       || (state === "Active" && currentWorkflow === PREPUBLICATION_WORKFLOW)
+      || (state === "Active" && currentWorkflow === VERIFICATION_WORKFLOW)
       || (state === "Integrating" && currentWorkflow === INTEGRATION_WORKFLOW);
     if (!allowed) {
       diagnostics.push(

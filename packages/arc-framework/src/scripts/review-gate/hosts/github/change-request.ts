@@ -109,6 +109,7 @@ export function createGhChangeRequestOpenWrites(exec: GitExec, cwd: string, targ
     convertToDraft: async (candidate: ChangeRequestCandidate) => {
       await exec("gh", ["pr", "ready", "--undo", ...pull(candidate)], { cwd });
     },
+    markReady: async (candidate: ChangeRequestCandidate) => { await exec("gh", ["pr", "ready", ...pull(candidate)], { cwd }); },
     view: async (candidate: ChangeRequestCandidate) => ObservedCandidateSchema.parse(JSON.parse((await exec("gh", ["pr", "view",
       ...pull(candidate), "--json", "number,url,state,isDraft"], { cwd })).stdout)),
   };

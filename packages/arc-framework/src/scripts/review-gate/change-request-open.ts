@@ -83,6 +83,10 @@ export interface ChangeRequestOpenPort {
   /** find the request again by its head branch; `requireRemote` also binds the remote branch to the head */
   resolve(requireRemote: boolean): Promise<ChangeRequestResolveResult>;
   readClosure(): Promise<ChangeRequestOpenClosure>;
+  /** throw the vehicle's stop where it may not use an open request it has not published at this head */
+  requirePublished?(): Promise<void>;
+  /** mark a reused draft ready for review; a vehicle whose publication puts its request before people supplies it */
+  markReady?(candidate: ChangeRequestCandidate): Promise<void>;
   readMergeLock(): Promise<MergeLockResolveEnvelope>;
   create(request: { draft: boolean }): Promise<void>;
   reopen(candidate: ChangeRequestCandidate): Promise<void>;
@@ -106,13 +110,15 @@ type Context = { request: ChangeRequestOpenRequest; port: ChangeRequestOpenPort;
 type Opened = Extract<ChangeRequestOpenResult, { state: "open" }>;
 type Effect = Opened["effect"];
 
-const RACES: Record<Effect | "reopened-draft", string> = {
+const RACES: Record<Effect | "reopened-draft" | "reused-ready", string> = {
   created: "The lookup and the create are separate host calls; a request another writer opens between them shows as a "
     + "second request on the next lookup, which then stops.",
   reopened: "The lookup and the reopen are separate host calls; a push or close between them shows on the next lookup.",
   "reopened-draft": "The host has no reopen-as-draft: between the reopen and its conversion the request was open and "
     + "ready for review.",
   reused: "The request was observed at this head; a push or close after the lookup shows on the next lookup.",
+  "reused-ready": "The lookup and the ready conversion are separate host calls; a push or close between them shows on the "
+    + "next lookup.",
 };
 
 function message(error: unknown): string {
@@ -183,11 +189,14 @@ function aheadOfOpenRequest(resolution: ChangeRequestResolveResult): boolean {
 }
 
 /** the outcome a lookup settles without any host write, or undefined where the verb has to open the request */
-async function settledByLookup(context: Context, resolution: ChangeRequestResolveResult):
+async function settledByLookup(context: Context, resolution: ChangeRequestResolveResult, published = false):
   Promise<ChangeRequestOpenResult | undefined> {
   if (resolution.state === "open") {
+    // a request kept open, as a draft, after its publication was withdrawn is not this head's publication
+    if (!published) await context.port.requirePublished?.();
     const observed = await context.port.view(resolution.candidate);
-    return opened(context, resolution.candidate, { effect: "reused", draft: observed.isDraft,
+    const ready = await readyReusedDraft(context, resolution.candidate, observed);
+    return ready ?? opened(context, resolution.candidate, { effect: "reused", draft: observed.isDraft,
       reservedSources: context.request.sources });
   }
   if (resolution.state === "merged-at-head") {
@@ -224,7 +233,7 @@ async function openAfterClosure(context: Context): Promise<ChangeRequestOpenResu
   const exact = await context.port.resolve(true);
   if (exact.state === "blocked" && exact.reason === "head-mismatch") return pushRequired(context, closure);
   if (exact.state !== "none" && exact.state !== "closed-unmerged") {
-    return await settledByLookup(context, exact) ?? pushRequired(context, closure);
+    return await settledByLookup(context, exact, true) ?? pushRequired(context, closure);
   }
   const lock = await context.port.readMergeLock();
   if (lock.state === "blocked") return lockBlocked(context, lock);
@@ -270,7 +279,20 @@ async function reopenRequest(context: Context, candidate: ChangeRequestCandidate
     race: facts.draft ? RACES["reopened-draft"] : undefined });
 }
 
-type WriteFacts = { effect: "created" | "reopened"; draft: boolean; failure?: string; reservedSources?: readonly string[];
+/**
+ * a draft kept open through a withdrawal goes back before people with the publication that reuses it, unless a merge
+ * lock holds it as a draft; the lookup after the conversion decides the outcome
+ */
+async function readyReusedDraft(context: Context, candidate: ChangeRequestCandidate, observed: ObservedChangeRequest):
+  Promise<ChangeRequestOpenResult | undefined> {
+  const { port } = context;
+  if (!observed.isDraft || port.markReady === undefined || (await port.readMergeLock()).state !== "none") return undefined;
+  const failure = await attempt(async () => { await port.markReady?.(candidate); });
+  return confirmOpened(context, { effect: "reused", draft: false, ready: true, failure, reservedSources: context.request.sources,
+    race: RACES["reused-ready"] });
+}
+
+type WriteFacts = { effect: Effect; draft: boolean; ready?: boolean; failure?: string; reservedSources?: readonly string[];
   race?: string };
 
 /** read the exact request again after a host write; the lookup, not the write's reply, decides the outcome */
@@ -280,13 +302,14 @@ async function confirmOpened(context: Context, facts: WriteFacts): Promise<Chang
   if (seen.state !== "open") return await settledByLookup(context, seen) ?? unconfirmed(context, facts, seen);
   const observed = await context.port.view(seen.candidate);
   if (facts.draft && !(observed.state === "OPEN" && observed.isDraft)) {
-    return draftUnconfirmed(context, seen.candidate, observed, facts.failure);
+    return draftUnconfirmed(context, seen.candidate, observed, facts.failure, "draft");
   }
+  if (facts.ready === true && observed.isDraft) return draftUnconfirmed(context, seen.candidate, observed, facts.failure, "ready");
   return opened(context, seen.candidate, { ...facts, draft: observed.isDraft });
 }
 
 function unconfirmed(context: Context, facts: WriteFacts, seen: ChangeRequestResolveResult): ChangeRequestOpenResult {
-  const written = facts.effect === "created" ? "create" : "reopen";
+  const written = facts.effect === "created" ? "create" : facts.effect === "reopened" ? "reopen" : "ready conversion";
   const reply = facts.failure === undefined ? `The host accepted the ${written}` : `The ${written} reply was unclear (${facts.failure})`;
   const shown = seen.state === "closed-unmerged" ? `shows #${seen.candidate.number} still closed`
     : seen.state === "blocked" ? `failed: ${seen.detail}` : "shows no open request at this head";
@@ -297,11 +320,16 @@ function unconfirmed(context: Context, facts: WriteFacts, seen: ChangeRequestRes
 }
 
 function draftUnconfirmed(context: Context, candidate: ChangeRequestCandidate, observed: ObservedChangeRequest,
-  failure: string | undefined): ChangeRequestOpenResult {
+  failure: string | undefined, wanted: "draft" | "ready"): ChangeRequestOpenResult {
   const detail = `Pull request #${candidate.number} (${candidate.url}) is ${observed.state.toLowerCase()} and `
-    + `${observed.isDraft ? "a draft" : "not a draft"} under a draft merge lock`
+    + `${observed.isDraft ? "a draft" : "not a draft"} ${wanted === "draft" ? "under a draft merge lock"
+      : "after it was marked ready under no merge lock"}`
     + `${failure === undefined ? "" : ` after the host answered: ${failure}`}.`;
-  return blockedOpen(context.targetRef, "draft-unconfirmed", detail, spineRemedy(detail, "Convert it to a draft",
-    ["gh", "pr", "ready", "--undo", String(candidate.number), "--repo", context.targetRef.repository]),
-  { candidates: [candidate], observed, retry: retry(context, "After the conversion, the verb finds the draft and continues.") });
+  const pull = [String(candidate.number), "--repo", context.targetRef.repository];
+  return blockedOpen(context.targetRef, "draft-unconfirmed", detail, wanted === "draft"
+    ? spineRemedy(detail, "Convert it to a draft", ["gh", "pr", "ready", "--undo", ...pull])
+    : spineRemedy(detail, "Mark it ready for review", ["gh", "pr", "ready", ...pull]),
+  { candidates: [candidate], observed, retry: retry(context, wanted === "draft"
+    ? "After the conversion, the verb finds the draft and continues."
+    : "After the conversion, the verb finds the request ready and continues.") });
 }

@@ -47,6 +47,17 @@ const find = () => {
   return pull;
 };
 if (faults.includes("down")) { console.error("HTTP 503: Service Unavailable (https://api.github.com/graphql)"); process.exit(1); }
+if (args[0] === "pr" && option("--repo") === undefined && ["view", "close", "ready"].includes(args[1])) {
+  // reopen names the request by its branch, as gh resolves it from the checkout's repository
+  const pull = pulls.filter(entry => entry.headRefName === args[2]).at(-1);
+  if (!pull) { console.error("no pull requests found for branch " + args[2]); process.exit(1); }
+  if (args[1] === "view") console.log(JSON.stringify(pick(pull, option("--json").split(","))));
+  else if (args[1] === "close" && faults.includes("close-lost")) { console.error("connection reset by peer"); process.exit(1); }
+  else if (args[1] === "close") { pull.state = "CLOSED"; save(); }
+  else if (args.includes("--undo")) { pull.isDraft = true; save(); }
+  else { console.error("Unexpected gh arguments:", ...args); process.exit(1); }
+  process.exit(0);
+}
 if (args[0] !== "pr" || option("--repo") !== ${JSON.stringify(repository)}) {
   console.error("Unexpected gh arguments:", ...args); process.exit(1);
 }
@@ -69,6 +80,9 @@ if (args[1] === "list") {
 } else if (args[1] === "ready" && args.includes("--undo")) {
   if (faults.includes("convert")) { console.error("GraphQL: conversion refused"); process.exit(1); }
   find().isDraft = true; save();
+} else if (args[1] === "ready") {
+  if (faults.includes("ready")) { console.error("GraphQL: ready for review refused"); process.exit(1); }
+  find().isDraft = false; save();
 } else if (args[1] === "view") {
   console.log(JSON.stringify(pick(find(), option("--json").split(","))));
 } else { console.error("Unexpected gh arguments:", ...args); process.exit(1); }
@@ -285,4 +299,104 @@ it("opens a published singleton's draft under the lock, and reopens its closed r
   f.host.gh(stopped.remedy.argv.slice(1));
   expect(readResult(await f.follow(stopped.retry), 0)).toMatchObject({ state: "open", effect: "reused", draft: true });
   expect(await f.host.pulls()).toMatchObject([{ number: 42, state: "OPEN", isDraft: true }]);
+}, caseLimit);
+
+it.each([false, true])("puts a reopened singleton's request back before people only through a new publication (kept: %s)",
+  async keepPr => {
+    const f = await checkout("singleton");
+    const { prePublication, published } = await publishSingleton(f);
+    await writeFile(f.title, "Publish the opened unit\n");
+    await writeFile(f.body, "Adds the reviewed contribution.\n");
+    const owed = readResult(await f.follow(published.continuation), 0);
+    await f.run(...owed.continuation.argv.slice(1));
+    expect(readResult(await f.follow(owed.retry), 0)).toMatchObject({ state: "open", effect: "created", draft: false });
+    const reopened = await f.cli(["reopen", f.slug, ...(keepPr ? ["--keep-pr"] : [])]);
+    expect(reopened.exitCode, reopened.stdout + reopened.stderr).toBe(0);
+    const withdrawn = [{ number: 42, state: keepPr ? "OPEN" : "CLOSED", isDraft: keepPr }];
+    expect(await f.host.pulls()).toMatchObject(withdrawn);
+
+    // the commands the approval before the reopen ran, replayed at the head it approved
+    expect(readResult(await f.cli(["publish", f.slug, "--action", "open the PR", "--json"]), 1)).toMatchObject({
+      status: "rejected", remedy: { argv: ["arc", "review", "pre-publication", f.slug] } });
+    const unsettled = readResult(await f.follow(owed.retry), 1);
+    expect(unsettled).toMatchObject({ state: "blocked", reason: "publication-owed",
+      remedy: { argv: ["arc", "review", "pre-publication", f.slug] }, retry: { argv: owed.retry.argv } });
+    expect(readResult(await f.cli(prePublication), 0)).toMatchObject({ locus: "publication-ready" });
+    const unpublished = readResult(await f.follow(unsettled.retry), 1);
+    expect(unpublished).toMatchObject({ state: "blocked", reason: "publication-owed", remedy: { argv: ["arc", "publish", f.slug] } });
+    expect(await f.host.pulls()).toMatchObject(withdrawn);
+
+    const publication = await f.cli(unpublished.remedy.argv.slice(1));
+    expect(publication.exitCode, publication.stdout + publication.stderr).toBe(0);
+    expect(readResult(await f.follow(unpublished.retry), 0)).toMatchObject({ state: "open",
+      effect: keepPr ? "reused" : "reopened", draft: false, candidate: { number: 42, headRefOid: f.head } });
+    expect(await f.host.pulls()).toMatchObject([{ number: 42, state: "OPEN", isDraft: false }]);
+  }, caseLimit);
+
+/** publish, open the request, reopen keeping it as a draft, then publish again and return the open verb's own rerun */
+async function republishKept(f: Checkout) {
+  const { prePublication, published } = await publishSingleton(f);
+  await writeFile(f.title, "Publish the opened unit\n");
+  await writeFile(f.body, "Adds the reviewed contribution.\n");
+  const owed = readResult(await f.follow(published.continuation), 0);
+  await f.run(...owed.continuation.argv.slice(1));
+  readResult(await f.follow(owed.retry), 0);
+  const reopened = await f.cli(["reopen", f.slug, "--keep-pr"]);
+  expect(reopened.exitCode, reopened.stdout + reopened.stderr).toBe(0);
+  expect(readResult(await f.cli(prePublication), 0)).toMatchObject({ locus: "publication-ready" });
+  const publication = await f.cli(["publish", f.slug]);
+  expect(publication.exitCode, publication.stdout + publication.stderr).toBe(0);
+  expect(await f.host.pulls()).toMatchObject([{ number: 42, state: "OPEN", isDraft: true }]);
+  return owed.retry;
+}
+
+it("keeps a republished singleton's kept request a draft under the draft merge lock", async () => {
+  const f = await checkout("singleton", "draft");
+  const rerun = await republishKept(f);
+  expect(readResult(await f.follow(rerun), 0)).toMatchObject({ state: "open", effect: "reused", draft: true });
+  expect(await f.host.pulls()).toMatchObject([{ number: 42, state: "OPEN", isDraft: true }]);
+}, caseLimit);
+
+it("names the ready conversion when the host keeps a republished request a draft, and continues after it", async () => {
+  const f = await checkout("singleton");
+  const rerun = await republishKept(f);
+  await f.host.fault(["ready"]);
+  const stopped = readResult(await f.follow(rerun), 1);
+  expect(stopped).toMatchObject({ state: "blocked", reason: "draft-unconfirmed",
+    detail: expect.stringContaining(`#42 (https://github.com/${repository}/pull/42) is open and a draft`),
+    observed: { number: 42, state: "OPEN", isDraft: true },
+    remedy: { argv: ["gh", "pr", "ready", "42", "--repo", repository] }, retry: { argv: rerun.argv } });
+  await f.host.fault([]);
+  f.host.gh(stopped.remedy.argv.slice(1));
+  expect(readResult(await f.follow(stopped.retry), 0)).toMatchObject({ state: "open", effect: "reused", draft: false });
+  expect(await f.host.pulls()).toMatchObject([{ number: 42, state: "OPEN", isDraft: false }]);
+}, caseLimit);
+
+it("finishes a reopen whose close was lost after its records were saved, once the host can be read again", async () => {
+  const f = await checkout("singleton");
+  const { published } = await publishSingleton(f);
+  await writeFile(f.title, "Publish the opened unit\n");
+  await writeFile(f.body, "Adds the reviewed contribution.\n");
+  const owed = readResult(await f.follow(published.continuation), 0);
+  await f.run(...owed.continuation.argv.slice(1));
+  expect(readResult(await f.follow(owed.retry), 0)).toMatchObject({ state: "open", effect: "created" });
+  const exposed = [{ number: 42, state: "OPEN", isDraft: false }];
+
+  await f.host.fault(["close-lost"]);
+  const lost = await f.cli(["reopen", f.slug]);
+  expect(lost.exitCode, lost.stdout + lost.stderr).toBe(1);
+  expect(lost.stdout + lost.stderr).toContain("Records saved; physical step `withdraw-pr` remains");
+  expect(await f.host.pulls()).toMatchObject(exposed);
+  await f.host.fault(["down"]);
+  const unread = await f.cli(["reopen", f.slug]);
+  expect(unread.exitCode, unread.stdout + unread.stderr).toBe(1);
+  expect(unread.stdout + unread.stderr).toContain("merge state can't be confirmed");
+  expect(unread.stdout + unread.stderr).toContain(`arc reopen ${f.slug}`);
+  expect(await f.host.pulls()).toMatchObject(exposed);
+
+  await f.host.fault([]);
+  const finished = await f.cli(["reopen", f.slug]);
+  expect(finished.exitCode, finished.stdout + finished.stderr).toBe(0);
+  expect(await f.host.pulls()).toMatchObject([{ number: 42, state: "CLOSED" }]);
+  expect(readResult(await f.follow(owed.retry), 1)).toMatchObject({ state: "blocked", reason: "publication-owed" });
 }, caseLimit);

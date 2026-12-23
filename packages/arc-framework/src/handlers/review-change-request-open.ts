@@ -147,8 +147,8 @@ async function readErrandClosure(bound: Bound, request: ErrandRequest): Promise<
   return { kind: "ready", closure: result.closure, ...(deferred === undefined ? {} : { reservedSources: deferred }) };
 }
 
-async function readSingletonClosure(bound: Bound, owner: OwnerIdentity, input: ChangeRequestOpenCliInput):
-  Promise<ChangeRequestOpenClosure> {
+/** the singleton's publication claim at this head, or its stop naming the publication still owed */
+async function readSingletonPublication(bound: Bound, owner: OwnerIdentity, input: ChangeRequestOpenCliInput) {
   const { boundary } = await readStoredSubmissionBoundaryVersioned(bound.cwd, owner.name, { store: bound.store, owner });
   if (boundary?.schemaVersion !== 3 || boundary.locus !== "publication-claimed" || boundary.headSha !== input.headSha) {
     const ready = boundary?.schemaVersion === 3 && boundary.locus === "publication-ready" && boundary.headSha === input.headSha;
@@ -157,6 +157,12 @@ async function readSingletonClosure(bound: Bound, owner: OwnerIdentity, input: C
       ready ? ["arc", "publish", owner.name] : ["arc", "review", "pre-publication", owner.name]),
     spineRemedy("Once it is published at this head, the verb opens its request.", "Run the verb again", openArgv(input, false)));
   }
+  return boundary;
+}
+
+async function readSingletonClosure(bound: Bound, owner: OwnerIdentity, input: ChangeRequestOpenCliInput):
+  Promise<ChangeRequestOpenClosure> {
+  const boundary = await readSingletonPublication(bound, owner, input);
   const reservation = boundary.reservation;
   const closure = await readSingletonLandingClosure({ ...bound, owner, repositoryId: await bound.projectId(), workUnit: owner.name,
     act: "publish", expectedHeadSha: input.headSha,
@@ -199,14 +205,17 @@ async function openFromCheckout(root: string, input: ChangeRequestOpenCliInput, 
   const baseRef = settings["branch.base"];
   const resolution = createGhChangeRequestResolutionPort(bound.exec, root);
   const repository = await resolution.resolveRepository();
-  const writes = createGhChangeRequestOpenWrites(bound.exec, root, { repository, baseRef, headRef: input.headRef, title,
-    bodyFile: input.bodyFile });
+  const { markReady, ...writes } = createGhChangeRequestOpenWrites(bound.exec, root, { repository, baseRef, headRef: input.headRef,
+    title, bodyFile: input.bodyFile });
   return openChangeRequest({ headRef: input.headRef, headSha: input.headSha, sources: input.source, argv, stdin: request,
     followUp: followUp(vehicle) }, {
     ...writes,
     resolve: requireRemote => resolveChangeRequest({ headRef: input.headRef, headSha: input.headSha, baseRef, requireRemote },
       { ...resolution, resolveRepository: () => Promise.resolve(repository) }),
     readClosure: () => vehicle.kind === "errand" ? readErrandClosure(bound, vehicle.request) : readSingletonClosure(bound, vehicle.owner, input),
+    // a singleton's publication puts its request before people, so a draft it reuses is marked ready
+    ...(vehicle.kind === "singleton"
+      ? { requirePublished: async () => { await readSingletonPublication(bound, vehicle.owner, input); }, markReady } : {}),
     readMergeLock: () => resolveMergeLock({ schemaVersion: 1, treeRoot: root }, { readMergeLock: readMergeLockSetting }),
   });
 }

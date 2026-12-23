@@ -15,7 +15,7 @@ import type { Store } from "../store/contract.js";
 import type { StoreRecord } from "../store/read.js";
 import type { Mutation } from "../store/write.js";
 import type { WritePlacement } from "../store/placement.js";
-import type { TransitionRecord, Verb } from "./lifecycle-transitions.js";
+import { TRANSITIONS, type TransitionRecord, type Verb } from "./lifecycle-transitions.js";
 import { DEFAULT_GUARD_VALIDATORS, resolveTransitionEdge, transitionLookupRejection,
   type ExecuteTransitionContext, type TransitionInputs, type TransitionOutcome } from "./lifecycle-executor.js";
 import { makePauseGuard } from "./lifecycle-guards.js";
@@ -211,6 +211,20 @@ async function fireStoreSideEffects(prepared: readonly PreparedStoreSideEffect[]
     fired.push(id);
   }
   return { advisories: [], fired };
+}
+
+/** run a transition's physical side effects again for records an earlier run of it saved, writing none; a failed one refuses */
+export async function finishStoreSideEffects(ctx: ExecuteTransitionContext,
+  params: { verb: Verb; slug: string; inputs: TransitionInputs; primary: StoreRecord }): Promise<TransitionOutcome> {
+  const edges = TRANSITIONS.filter(candidate => candidate.verb === params.verb);
+  const edge = edges.length === 1 ? edges[0] : undefined;
+  if (edge === undefined) return { status: "rejected", stage: "lookup", message: `arc ${params.verb} names no single edge to finish.` };
+  const effects = await prepareStoreSideEffects(ctx, edge, params.slug, params.inputs, params.primary);
+  if ("status" in effects) return effects;
+  const { advisories, fired, continuation } = await fireStoreSideEffects(effects);
+  if (continuation !== undefined) return { status: "rejected", stage: "git", message: `${continuation.step} failed: ${continuation.reason}` };
+  return { status: "ok", verb: params.verb, from: edge.from, to: edge.to, legsFired: [], sideEffectsFired: fired, advisories,
+    softFieldsWritten: [], branchFieldWritten: null, suggestion: null };
 }
 
 async function selectPrimary(store: Store, slug: string, creation: Extract<Mutation, { action: "put" }> | undefined,
