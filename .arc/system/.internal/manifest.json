@@ -482,7 +482,7 @@
     },
     "system/rules/DEV-RULES.ARC.md": {
       "classification": "Framework",
-      "pristine_hash": "5eafaa12362baba8a1cd31e6ba043cc2c588f1d5c000d4706322e98348b9021f"
+      "pristine_hash": "8fb8d0bb845198880ac1e6cdd03aef68a530088d2083b77957eb0d823670223d"
     },
     "system/rules/DEV-RULES.PROJECT.md": {
       "classification": "Configurable",
