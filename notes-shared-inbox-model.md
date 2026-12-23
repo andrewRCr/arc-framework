@@ -274,6 +274,31 @@ other looks as `advisory-design-review-report.md`. What was taken, and why:
 - **Record:** `spec-finalization` 3 repeats 2 with the folded version corrected. A record cannot be changed once written.
 - **Next looks approved:** a check of these fixes, then pass 3, over the limit, once the check's own fixes settle.
 
+#### Fix check, round 1 since pass 2 (2026-12-22)
+
+- **Reviewed:** `5f7f020ae40d9625a9fca2f6c5f555dc0b09402f3c670a2b8334da686ec13c6e` against pass 2's version.
+- **Report:** `29ba49a1da61d67fa5a0e62aed3e228b87823e6d2c19f726f6a111e13faf0d88`; prompt
+  `0d17c5e96920a96a631653d8299cef57e288b0b39c4917b1504d3e681ac76581`.
+- **Runner:** `separation-failure`, accepted. The brief's list of actions gave the reasons for declining F13 and F28. No
+  finding concerns either.
+- **Result:** 8 findings, verified as 2 major and 6 minor. 7 fixed, 1 rejected. R1, R2, R3, R4, R6 and R7 come from pass
+  2's fixes; R5 and R8 from text those fixes changed.
+- **Folded version:** `9d3f20b32270460c0c50bc918e496cf593e1ac27897f29698ef84acde3e3e327`.
+
+| Finding | Grade | Action and tag                                                                                     |
+| ------- | ----- | -------------------------------------------------------------------------------------------------- |
+| R5      | major | Fix, local: a count test of its own runs the new lookups at both project sizes                     |
+| R6      | major | Fix, local: activation removes an absorbed entry only when the plan covers all it says now         |
+| R1      | minor | Fix, local: triage no longer removes a new unit that took no entries; the report names it          |
+| R2      | minor | Fix, local: nothing else changes the list while the one-time edit is saved                         |
+| R3      | minor | Fix, local: when a failed start cannot return its entry, the Errand keeps it and prints the remedy |
+| R4      | minor | Won't fix: adding one entry ID again and again                                                     |
+| R7      | minor | Fix, local: states what is lost if two random IDs match                                            |
+| R8      | minor | Fix, local: the one-time edit gives no counts                                                      |
+
+- **Next look:** pass 3, over the limit, without a second round. ARC's method recommends a round after a material fix. It
+  was set aside because each fix adds a sentence or two to a step without changing the step.
+
 ## For the specification
 
 ### Triage's stops, agreed with `autonomy-levels`
