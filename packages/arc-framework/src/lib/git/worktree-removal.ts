@@ -1,11 +1,11 @@
 /** Read-only removal authorization and projection-aware checkout retirement. */
 import { stat } from "node:fs/promises";
-import { resolve } from "node:path";
+import { relative, resolve } from "node:path";
 import { quoteShellArgument } from "../release/commit-message-retry.js";
 import type { Remedy } from "../store/refusal.js";
 import type { GitExec } from "./exec.js";
 import { readWorktreeMarker, type WorktreeMarkerReadResult } from "./worktree-marker.js";
-import { decodeGitQuotedText, parseGitWorktreePorcelainZ } from "./worktree-porcelain.js";
+import { decodeGitQuotedText, parseGitWorktreePorcelainZ, type GitWorktreePorcelainRecord } from "./worktree-porcelain.js";
 
 /**
  * The exact lock reason the projection owns, as distinct from a lock anyone else sets. Git prints it in its refusal of a
@@ -78,8 +78,10 @@ export interface RemoveWorktreeCheckoutOptions extends Omit<WorktreeRemovalOptio
 /** Remove exactly one checkout or stale registration. */
 export async function removeWorktreeCheckout(options: RemoveWorktreeCheckoutOptions): Promise<WorktreeRemovalResult> {
   const slots = options.slots ?? passingProjectionRemovalSlots;
-  // the check reports a failed listing itself; an unread commit matches nothing later, so the checkout stays
-  const checked = await readRegistration(options.exec, options.checkoutPath).catch(() => undefined);
+  let checked: GitWorktreePorcelainRecord | undefined;
+  // read before the clean check, so a commit made at any point after that check is seen
+  try { checked = await readRegistration(options.exec, options.checkoutPath); }
+  catch (error) { return { kind: "refused", check: { kind: "refused", reason: "unobservable", detail: message(error) } }; }
   const check = await checkWorktreeRemoval({ ...options, disposition: "remove", check: slots.check });
   if (check.kind === "refused") return { kind: "refused", check };
   if (options.onlyMissing && (check.kind !== "missing" || await (options.folderExists ?? folderExists)(options.checkoutPath))) {
@@ -100,20 +102,29 @@ export async function removeWorktreeCheckout(options: RemoveWorktreeCheckoutOpti
       unlocked = true;
     }
     step = "remove";
+    await options.beforeRetire?.();
+    // removing the checkout would lose a commit made since the check that no branch holds
+    const changed = describeCheckoutChange(options.checkoutPath, checked, await readRegistration(options.exec, options.checkoutPath));
+    if (changed !== null) return await relock(options, unlocked, { kind: "failed", step, detail: changed });
+    // last, because nothing has saved the files of a folder that has just returned
     if (options.onlyMissing && await (options.folderExists ?? folderExists)(options.checkoutPath)) {
       return await relock(options, unlocked,
         { kind: "failed", step, detail: `Checkout folder has returned at ${options.checkoutPath}; its registration was left intact.` });
     }
-    await options.beforeRetire?.();
-    // no branch may hold a commit made since the check, and removing the checkout would lose it
-    const current = await readRegistration(options.exec, options.checkoutPath);
-    if (current !== undefined && current.head !== checked?.head) {
-      return await relock(options, unlocked, { kind: "failed", step, detail: `The checkout at ${options.checkoutPath} moved to commit ${current.head} `
-        + "while ARC was removing it, so ARC kept it. If no branch holds that commit, run git switch -c <name> in that checkout to keep it, then retry." });
-    }
     await options.exec("git", ["worktree", "remove", options.checkoutPath], { cwd: options.primaryWorktreePath });
     return { kind: check.kind === "missing" ? "pruned" : "removed" };
   } catch (error) { return relock(options, unlocked, { kind: "failed", step, detail: message(error) }); }
+}
+/** why a checkout must stay after its check, with the steps that finish its removal, or null where it is unchanged */
+function describeCheckoutChange(path: string, checked: GitWorktreePorcelainRecord | undefined, current: GitWorktreePorcelainRecord | undefined): string | null {
+  if (checked === undefined || current === undefined) {
+    return `Git no longer lists a checkout at ${path}, so ARC could not confirm its commit and kept it. Run git worktree list to find it, then retry.`;
+  }
+  if (current.head === checked.head) return null;
+  const restore = checked.branch === null ? `git switch --detach ${checked.head}` : `git switch ${quoteShellArgument(checked.branch)}`;
+  const steps = current.branch === null ? `Run git branch <name> ${current.head} to keep that commit, run ${restore} in that checkout, then retry.`
+    : `Branch ${current.branch} holds that commit. ${current.branch === checked.branch ? "Retry." : `Run ${restore} in that checkout, then retry.`}`;
+  return `The checkout at ${path} moved from commit ${checked.head} to ${current.head} while ARC was removing it, so ARC kept it. ${steps}`;
 }
 /** A retirement that unlocked the projection's lock and kept the checkout locks it again before it reports failing. */
 async function relock(
@@ -194,7 +205,8 @@ async function folderExists(path: string): Promise<boolean> {
 }
 async function readRegistration(exec: GitExec, path: string) {
   const { stdout } = await exec("git", ["worktree", "list", "--porcelain", "-z"]);
-  return parseGitWorktreePorcelainZ(stdout).find((entry) => resolve(entry.path) === resolve(path));
+  // on Windows, Git and the caller can spell one path in different letter case, which relative ignores
+  return parseGitWorktreePorcelainZ(stdout).find((entry) => relative(entry.path, path) === "");
 }
 function statusPaths(stdout: string): string[] {
   return [...new Set(stdout.split("\n").filter((line) => line !== "").flatMap((line) => {
