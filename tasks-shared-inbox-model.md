@@ -183,7 +183,7 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
         - one list can be the source of some moves and the destination of others
         - a set that would take a list past its size cap writes nothing
 
-### `[ ]` **2.4 Edit and split an entry where it is — D1.6, D1.10**
+### `[x]` **2.4 Edit and split an entry where it is — D1.6, D1.10**
 
 - _Goal:_ A person's answer, a correction or the text of a duplicate lands by command, on the entry as it was when they
   saw it.
@@ -200,7 +200,7 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
         - A `####` heading counts as text. A comment at the very end is refused, because the list keeps it outside the
           entry.
 
-    - `[ ]` **2.4.c Split an entry in one write**
+    - `[x]` **2.4.c Split an entry in one write**
         - `split.ts` and `split-parts.ts`. A split needs at least two parts, and each also keeps `Routed from`. A label
           that a part leaves out is gone.
         - A queue shows the entry's old title until it is next set, because it keeps its own copy.
