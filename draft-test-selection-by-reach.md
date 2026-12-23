@@ -61,8 +61,8 @@ price that beside the runner minutes.
 
 | Entry      | Outcome                  | Where                                                               |
 | ---------- | ------------------------ | ------------------------------------------------------------------- |
-| `4aac5d71` | Errand, with `90b30429`  | Project inbox: `ERRAND_ID`                                          |
-| `90b30429` | Errand, with `4aac5d71`  | Project inbox: `ERRAND_ID`                                          |
+| `4aac5d71` | Errand, with `90b30429`  | Project inbox: `cb7c413f`                                          |
+| `90b30429` | Errand, with `4aac5d71`  | Project inbox: `cb7c413f`                                          |
 
 ## Test selection by reach
 
