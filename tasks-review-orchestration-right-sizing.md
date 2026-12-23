@@ -942,7 +942,7 @@ continuation, session start follows the split, and the asks read what they show 
           approved `arc publish --criteria-result` writes its record, closes verification and publishes, each once on a
           retry. One returned after publication is recorded when it returns, and the merge ask shows it.
 
-### `[ ]` **6.3 Reopen, the archive and the merge's closeout — D2.10, D2.11, D2.12**
+### `[x]` **6.3 Reopen, the archive and the merge's closeout — D2.10, D2.11, D2.12**
 
 - _Goal:_ A singleton reopened with no task resumes at the reads with nothing reset and asks publication again,
   completion notes are required only on a deviation, the checkpoint runs the reconcile it plans and states the review
@@ -966,7 +966,7 @@ continuation, session start follows the split, and the asks read what they show 
           today's rule, and unreadable evidence leaves the requirement undecided. The fact for a qualifying fix names
           it, with the alignment check and the refresh, before the merge; the archive reads no section.
 
-    - `[ ]` **6.3.c The checkpoint and the merge**
+    - `[x]` **6.3.c The checkpoint and the merge**
         - The checkpoint runs a singleton's planned reconcile and never pushes: a merge continues through the
           new-head check and the read before the push to a fresh checkpoint, a moved or contained base replans once,
           a conflict stops with the hand merge, and a merge left unpushed is recognized on the rerun. Every result
