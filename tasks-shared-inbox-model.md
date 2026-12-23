@@ -189,19 +189,11 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
   saw it.
 
     - `[ ]` **2.4.a Change an entry's labels**
-        - `arc entry edit <id> --in <list> --expected-version <v>` takes the options of 2.1.c and `--clear <field>`.
-          `--file` takes several entries.
-        - The result gives each changed entry's new version. `--clear` takes any field a person sets, `Hold` included.
-          It never takes the ID, `Created`, `Captured by` or `Reviewed`.
-        - Follow the right to edit the list's file (`readProjectionEditRights`). Tell anyone else to ask the owner, or
-          to move the entry out first where a move is allowed.
-        - Build `test-first` (one behavior at a time):
-            - an entry that changed is left, with the version found
-            - an unrelated capture lands after the check: the edit goes again and lands
-            - an entry in flight in this clone is left, and its Errand is named
-            - a change of labels leaves `Reviewed` alone, and `--decided` dates it
-            - each kind of list accepts the people who may edit its file and refuses the rest
-            - in a set, only the entries that fail are left
+        - `edit.ts` decides an edit, and `in-place.ts` holds what an edit and a split both read, judge and write back.
+        - `named-lists.ts`, `entry-request.ts` and `entry-set-result.ts` hold what every command that takes several
+          entries shares. A set reads the receipts once, through the `ReceiptReader` that `findNamedEntry` takes.
+        - An edit that changes nothing is `unchanged` and counts as done. `Cites` cannot be cleared, since a command
+          writes it. A queued entry may be edited, because the queue names it by its ID alone.
 
     - `[ ]` **2.4.b Replace an entry's text, for a merge**
         - `--text <file>` replaces everything below the fields. In a set it is a field of each entry. With `--opening`,
