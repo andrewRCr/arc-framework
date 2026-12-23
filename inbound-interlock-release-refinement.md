@@ -48,3 +48,23 @@
   the gate; this is routing authority, not a missing approval rule.
 
 - _Captured during:_ `judgment-authority-model` Task 4.3.
+
+### `[ ]` **Refuse a commit that waits on a person's approval until the call carries their answer**
+
+- _Shapes:_ `Purpose and the commit command: the refusal of a commit that waits on a person's approval`
+- _Created:_ `2026-12-23`
+- _Id:_ `9473b395`
+
+- _Observation:_ this unit's old draft meant to build an approval-provenance guard, after what it records as three
+  occurrences in May 2026 of a commit ahead of the approval, and wanted it with or before wider use of the wrapper. It
+  stays here, in the purpose: the unit that makes the commit command always on is the one place the check reaches every
+  commit, and the check then arrives with the wider use. Nothing checks it today, since `checkInterlock` reads
+  configuration only. Recent evidence is thin: no later occurrence is recorded, and the guard stops an agent that forgot
+  the stop, not one that wrongly believes it has approval.
+- _Approach:_ where a commit waits on a person's approval, the commit command refuses unless the call carries their
+  answer, as an argument of the commit call and not a step before it, and records it. `autonomy-levels` says where a
+  commit waits (at `task`, and for an Errand with no grant; from `phase` up commits precede the span's gate, and a
+  ceremony's commit follows from the decision that started the ceremony) and what the record is (the stop entry of its
+  autonomy log, in `draft-autonomy-levels.md` § What a stop hands the Owner). Settle with that unit where the answer is
+  recorded if this lands before its log exists. It adds a little to this unit's first size of 6 to 10 hours.
+- _Captured during:_ `autonomy-levels` draft-design, placing this unit's old draft
