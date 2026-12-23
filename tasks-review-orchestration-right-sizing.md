@@ -302,13 +302,12 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
   checkpoint and an Errand's merge ask go ahead with a note that ARC found no required status check and this head's
   checks have not reported, and the merge accepts the approval given there at that exact head (A9).
 
-    - Build `test-first` (one behavior at a time):
-        - a pull request with no required status check and no `pull_request` run for its head reaches the checkpoint's
-          ask and an Errand's merge ask with the note, never reading it as none required, and the merge then lands at
-          that head under the approval
-        - a configured required check that has not reported still holds the ask and the merge, as now
-        - a run that reports and fails before the merge stops it, and a moved head needs a fresh ask
-        - the note says what ARC read, so the host's other rules still decide the merge itself
+- _Outcome:_ The one reread now ends in its own observation, `unreported / complete`, carrying the note
+  (`HEAD_CHECKS_UNREPORTED_NOTE`, `checks-await.ts`): the checkpoint admits it beside `green`, `arc review status`
+  settles an Errand's ask with it and the waiter completes on it, and both merges proceed at the approved head, stopping
+  on a failed run or a moved head. A configured context that has not reported still reads `pending`, a failed policy read
+  stays `unavailable`, and a delivery member never meets the state. The shipped text that dispatches on the waiter's
+  states takes it in Tasks 7.2 and 7.3 (`notes-review-orchestration-right-sizing.md` § A9).
 
 ### `[ ]` **2.R2 A required check counts each row the host lists for it — D1.2 (A10)**
 
