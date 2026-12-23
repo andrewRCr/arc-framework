@@ -277,4 +277,23 @@ Where each finding went:
 | Round 2: F3     | cut: asking again for a changed diff at the same head                                                                 |
 | Round 2: F4     | the problem section and its table                                                                                     |
 
+### The spec's review, pass 1
+
+Two independent readers on the same version: Codex, whose pass counts, and a second reader. Together 31 findings, 27
+after four duplicates were merged. Verified grades: 10 major, 17 minor. All 27 were fixed, several by cutting. F1 to F16
+are Codex's own numbers. F17 to F27 are the second reader's F1, F4, F6, F7, F8, F10, F11, F12, F13, F14 and F15; its F2,
+F3, F5 and F9 are F4, F3, F7 and F13 here.
+
+- **One order of decisions (F3, F4, F17, F18).** GitHub's verdict comes last in every step, an Errand's ask makes the
+  decision its merge command will, and review status and the ask no longer hold a merge on ARC's own check reading.
+- **Cut (F2, F6):** asking while a thread is open. ARC settles its threads before the ask, so nothing used it.
+- **Cut (F27):** the new method fingerprint. Both commands compare its parts already.
+- **Cut (F5, F23):** telling a running check from one that has not reported, and the list of harmless rule kinds.
+- **A rule extended (F3):** `DEV-RULES.ARC.md` § Review-Increment Invariant lets a design unit reconcile its base before
+  the final ask. The build extends that to an Errand. #1525 is the seen case.
+- **Stated as limits (F9, F11, F19, F24):** GitHub's delay after a base move, an account that may bypass a rule it
+  cannot see, a stacked delivery's last merge, and rules the state leaves out.
+- **Corrected while grounding the fixes:** the merge act's read comes before the wait, so a needed base merge does not
+  cost a second CI run.
+
 ---
