@@ -2978,6 +2978,32 @@ unanswered look at the head stays open on an empty source list, old attempts on 
   consequence. The caller adds only the judgment; the CLI checks the ask's revision, so an altered input refuses. Packing
   each into a reference would add mechanism and churn across the policy request's shape for no harm it removes.
 
+#### The checkpoint's remedy for an owed hosted review (approved for 6.1.d, 2026-12-23)
+
+- **The finding.** The checkpoint's `hosted-reservation-pending` remedy tells a singleton to run
+  `arc review pre-publication <unit>`. Once the unit is published and nothing has moved, that command returns the saved
+  boundary and requests nothing (`ready` where the closure owes the pass on the pull request), so a session following
+  the remedy loops. Trigger: a published singleton reaching the checkpoint before its hosted pass concludes. Class:
+  normal use (6.6.b's hosted-only singleton).
+- **Approved** by the Owner, 2026-12-23, 10:49 am CT ("yes, agreed"), as proposed: in 6.1.d's second half, the remedy
+  names the command that moves the review, the hosted request with its input where none was made and the hosted wait
+  with its handle where one is pending, tested by running the remedy to a verdict and the checkpoint again.
+
+#### Task 6.5, second pass, and its stops (2026-12-23)
+
+- **As built.** The checkpoint's own reconcile counts the overlap from the plan it merged by. `arc check new-head`
+  states its time and tree and no match; the checkpoint's `statusSummary.hostRuns` states each witnessed run's tree,
+  the head's where the run's pull-request entry names a base the head contains, so a report joins them by tree. The
+  host's run record does carry `base.sha`. The count between rounds reads the stored launches through each command's
+  bindings, so a restart gives the same count.
+- **Decided for a third pass:**
+    - a singleton's re-ask is counted at the merge: a merge run with an approved handle that refuses because the head
+      must change counts 1 under that handle, once across retries; the checkpoint, which cannot tell whether an
+      approval named the head it moved, leaves it to the merge;
+    - the base merges are counted between every two looks, not only at a launch carrying a fix round, since a
+      code-only round before publication and an Errand round never write into a launch;
+    - the Errand states host-run trees only where its merge's check read already returns the runs, adding no request.
+
 #### Task 6.5: first pass held for a second (2026-12-23)
 
 - **Held, not applied.** The first pass carries the new-head check's time, the merge approval asked again and the
