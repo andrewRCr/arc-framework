@@ -8,8 +8,8 @@
 
 ## Planning Continuity
 
-- **Readiness:** rough. The model is settled in `draft-autonomy-levels.md`, and this unit's own design starts from §
-  What this unit delivers.
+- **Readiness:** rough. The model is settled in `draft-autonomy-levels.md`, and § What this unit delivers is where this
+  unit's own design starts.
 - **Resolved:** what each of the three levels hands over and where it stops, which the model states.
 - **Open:** whether the reviewer's-grade policy carries to a design unit's look, which the count in § What this unit
   delivers decides.
