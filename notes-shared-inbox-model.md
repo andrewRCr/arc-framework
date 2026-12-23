@@ -588,6 +588,12 @@ just *otherwise* deferred review".
 - Deleting a receipt needs its key and version. `readRoutingReceipts` reads both and returns only the content.
 - When two clones have each started one entry, an abandon leaves it with the other Errand (`prepareReturnEntry`), so a
   removal that names the abandoned copy as the entry that stays still lands.
+- A batch's provenance goes on the commit of every ref it writes. So a personal removal needs a batch of its own, or its
+  reason lands in a project record's history (task 2.5).
+- A write that leaves a conflict makes two commits with the same `removals` and batch ID. A search counts one batch once
+  (task 2.5).
+- The removal record's schema does not require `kept` for a `duplicate`. The command refuses that (task 2.5). A kind or a
+  field added to the record later is not readable by this build.
 
 ### Small points for the guidance
 
