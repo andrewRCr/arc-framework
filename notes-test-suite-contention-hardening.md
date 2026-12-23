@@ -368,6 +368,27 @@ cases the plan selects and the jobs' budgets. Context for the build:
 - `main`'s runs have no Linux leg, so no Linux case has a recorded stop and the plan lifts nothing on Linux.
 - 84 of the 171 stops followed a cut in their file; a lifted job runs them without a cut body beside them.
 
+## Task 4.5's audit, 2026-12-23
+
+Full-depth audit of 4.5 against the code at `51f9e5732f`, `full-portability.yml`, its shard action and 4.4's plan,
+focused on whether each planned case runs as planned and its outcome reads right. Context for the build:
+
+- A planned job runs as the shard step does: its build step, its environment (`ARC_E2E_SKIP_BUILD`,
+  `ARC_STORE_BURSTS`, `ARC_STORE_CHECK=full`, `ARC_PORTABILITY_RECORD`) and its reporter flags (`--includeTaskLocation`,
+  the JSON report as `full-portability-report.json`), so a selected case runs as it did in the stop run and its rows
+  read as 4.3's reader expects. Its timeout stays 150 minutes, and the workflow's concurrency group is keyed by ref, so
+  the run shares none with `main`'s nightly.
+- 21 selected names hold a single quote and several a non-ASCII arrow, and the longest job's files and pattern come to
+  about 1,300 characters. On Windows, `npm run` passes its arguments through `cmd.exe`.
+- `main` has moved past `66c4003482`, so a stop in the next scheduled night whose case is not at the throwaway head is
+  left out of the plan and listed. That night's estimated limits come from a collection with the lift off.
+- An inconclusive case runs again in a job of its own. That takes a second commit on the throwaway branch carrying a
+  rerun plan, and a second dispatch.
+- 4.5.b reads each case's original limit from the plan's `limitMs`, and a lifted suite hook's phases from its errors and
+  its children's states (§ Task 4.3's audit, second half).
+- The throwaway commit is made and pushed from a disposable clone with push enabled for that branch alone, and its
+  commit and push hooks run there.
+
 ## Lifted-limit run
 
 **The plan** (4.4), at `51f9e5732f` with the lift on: every class-routed limit becomes ten times its value, at most 60
