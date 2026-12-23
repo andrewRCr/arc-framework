@@ -78,9 +78,10 @@ its commit has a failure the list does not hold, and the nightly will turn red w
 6. **How the list changes.** An entry joins, or changes its cause, only in a reviewed change that shows the failure, and
    a new entry has a capture or a queued fix behind it. An entry leaves only in a reviewed change that shows why: the
    case passed with its fix in its shard's last attempt at the fix's head, it passed on three consecutive nightlies
-   without one, the case took a platform skip where the platform's filesystem cannot represent it, or its test was
-   deleted. Whoever removes or moves an entry first reads the case's current failure. The entries a cleanup red names
-   are removed by the fix in progress while the per-file fixes run, and afterwards by a queued item made for them.
+   without one, the case took a platform skip, where the platform's filesystem cannot represent the case or the platform
+   lacks a program or signal its helper or fixture needs, or its test was deleted. Whoever removes or moves an entry
+   first reads the case's current failure. The entries a cleanup red names are removed by the fix in progress while the
+   per-file fixes run, and afterwards by a queued item made for them.
 7. **Where it applies.** The check reads whole-suite runs: every `Full portability` run, and a `ci.yml` run that adds
    the whole-suite pair for measurement, outside CI's required result. Only a scheduled nightly ratchets. A run of
    named files keeps its case-by-case comparison with `main`'s newest nightly.
