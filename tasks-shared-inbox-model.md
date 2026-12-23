@@ -26,6 +26,9 @@ has changed yet apart from what an entry keeps when it moves.
 
     - Run `checkRefObservations` at the start of every attempt, against the refs that attempt captured, and keep the
       comparison inside the write. Both give the same refusal, which lists the records that changed.
+    - For a record the project owns, read only the registry's identity when comparing. `captureRefPointViewState` loads
+      the whole registry, which gains a file for every unit abandoned or split up, and reads the identity alone only
+      when that fails.
     - Build `test-first` (one behavior at a time):
         - a batch with an out-of-date observation refuses with `version-conflict`, names the record, and reads no saved
           version of the list
@@ -33,6 +36,7 @@ has changed yet apart from what an entry keeps when it moves.
         - a list observed as absent, which another session has since created, refuses
         - a record whose open conflicts changed while its version did not refuses
         - a change that lands after the first comparison is still caught before the write lands
+        - comparing a project record reads the same number of objects in a project with many more retired units
         - a batch with no observation still merges an older write
         - callers that observe records today, such as `applyTransform` and the lifecycle writes, get the refusals they
           get now
@@ -47,8 +51,9 @@ has changed yet apart from what an entry keeps when it moves.
     - `[ ]` **1.2.a Interleave two sessions at the store's write boundary**
         - Add a test helper over the ref store that lets another session write between a command's check and its write,
           on the first attempt or on every one.
-        - Give it a switch that takes the observations out of the batch. Every race test runs both ways and must fail
-          without them.
+        - Give it a switch that takes the observations out of the batch. The test of a race that must refuse runs both
+          ways and must fail without them. A race that goes again lands either way, because the store merges the older
+          write, so its test shows that the command read its lists again and that the store merged nothing.
         - Have `createInboxHarness` use the production `Queue` grammar in place of the one `createReferenceFixture`
           declares.
 
@@ -67,8 +72,8 @@ has changed yet apart from what an entry keeps when it moves.
     - `[ ]` **1.2.c Say why an entry was left**
         - One result shape gives the code, the reason, the remedy and, where they apply, the version found, the new home
           or the Errand's name.
-        - The codes are `changed-entry`, `entry-gone`, `entry-held`, `entry-in-flight`, `entry-queued` and
-          `entry-conflicted`.
+        - The codes are `changed-entry`, `entry-gone`, `entry-held`, `entry-in-flight`, `entry-queued`,
+          `entry-conflicted` and, for a removal, `kept-gone`.
         - `entry-gone` names the new home when a receipt records one, and otherwise says that the home is not known.
 
 ### `[ ]` **1.3 Entry fields and the two dates — D2.2, D3.1**
@@ -119,9 +124,9 @@ has changed yet apart from what an entry keeps when it moves.
 - _Note:_ `review-orchestration-right-sizing` adds another field to `CallerProvenanceSchema` and its trailers. Expect to
   merge with it.
 
-    - `CallerProvenanceSchema` gains `removals`: for each entry its list, ID, title, kind, reason, who captured it and
-      who removed it. The kind is `declined`, `folded`, `duplicate` or `done`. The reason is one line of at most 300
-      characters.
+    - `CallerProvenanceSchema` gains `removals`: for each entry its list, ID, title, kind, reason, the entry that stays
+      if there is one, who captured it and who removed it. The kind is `declined`, `folded`, `duplicate` or `done`. The
+      reason is one line of at most 300 characters.
     - Write it as one JSON trailer and read it back with `parseStoreCommitProvenance`.
     - Send the commit message to Git on standard input. `commitRefTreeOid` passes it as an argument today. Use the
       `input` option of the same `exec` call, because the wrappers in `ref/repository-context.ts` recognize
@@ -139,13 +144,17 @@ has changed yet apart from what an entry keeps when it moves.
 
     - Read the primary checkout's marker (`readWorktreeMarker`). Return the entry and the Errand's name, nothing, or
       that the marker or the checkout cannot be read and why.
-    - Find the primary checkout from Git's own directory files (`readGitDirectories`), and start `git worktree list`
-      only when they do not settle it, as in a repository with a separate Git directory. `store-cli-counts.e2e.test.ts`
-      holds `arc inbox project` to an exact number of Git starts, and the view reads this marker.
+    - Find the primary checkout from Git's own directory files (`readGitDirectories`). When they do not lead to one, ask
+      `git worktree list` once. A bare repository has no primary checkout, so nothing is held. Otherwise report that the
+      primary checkout cannot be found: from a linked worktree, Git lists a separate Git directory in the checkout's
+      place. `store-cli-counts.e2e.test.ts` holds `arc inbox project` to an exact number of Git starts, and the view
+      reads this marker.
     - An Errand opened before entries had IDs names its entry by title. Return the title, so that triage can match it.
     - Build `test-first` (one behavior at a time):
         - the held entry is found from the primary checkout and from a linked worktree, with no Git start
-        - it is found in a repository whose Git directory is somewhere else
+        - with a separate Git directory it is found from the primary checkout itself, and from a linked worktree the
+          checkout is reported as not found
+        - in a worktree of a bare repository nothing is held and nothing is reported
         - no marker, a design unit's marker and a full Errand's marker all give nothing
         - a marker that cannot be read is reported, and the caller can go on
 
@@ -169,7 +178,7 @@ has changed yet apart from what an entry keeps when it moves.
         - a renamed unit is found by its former name
         - a completed or an abandoned item is not returned, and a reopened one is
         - a name that two open items share returns both
-        - an item whose record is damaged is named as unread, and the rest are returned
+        - an item whose metadata file is damaged is named as unread, and the rest are returned
         - the number of objects read is the same in a project with many more finished units
 
 ## **Phase 2:** The entry commands
@@ -185,6 +194,9 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
 
 - _Goal:_ A move lands only while its entry is as the mover saw it and may still leave, and an unrelated change to
   either list never stops it.
+
+- _Note:_ `routing-workflow-contract.test.ts` runs commands as well as reading shipped text. Change a case that runs a
+  command with the task that changes the command, from this one on, and a case that reads text with Phase 5.
 
     - `[ ]` **2.1.a Check both ends of a move**
         - `routeEntry` runs on the runner. It observes both lists, the primary record of a design unit or Errand at
@@ -209,10 +221,18 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
           and gives that copy's version.
         - A held entry may be moved only into the Errand that holds it. `mayReplaceEntry` still decides who may replace
           a copy, and any other edit joins as a new entry that cites the original.
+        - Find where an entry is now by following its receipts from inbox to inbox, each later than the last, until a
+          list that still holds it or a home that is not an inbox. `openErrandHolding` and `markSurvivors` read one step
+          today.
+        - When such an entry is also in the mover's queue, the remedy that the queue's offer prints says to take it off
+          the queue before carrying the edit.
         - Build `test-first` (one behavior at a time):
             - the copy changes after the comparison: the move refuses with the version found
             - the edit replaces the copy at the version given
             - a late edit of a held entry is carried into its Errand, and a move of it anywhere else refuses
+            - an entry that went through the project inbox into an open Errand comes back to a personal inbox: the
+              listing names the Errand as its home, and a move of it anywhere else refuses
+            - the same entry, once that Errand was abandoned: the listing names the project inbox
 
     - `[ ]` **2.1.c Labels, the opening sentence and the decision in the same move**
         - Add `--kind`, `--area`, `--waits-on`, `--shapes`, `--opening` and `--decided` to `arc route`, written with the
@@ -220,6 +240,19 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
         - `--opening` puts its sentence before the entry's text. `--decided` writes today's local date as `Reviewed`,
           and nothing else does.
         - Refuse an option for a field the destination does not keep, and name the fields it keeps.
+        - Read each changed list back before writing. Leave the entry (`invalid-text`) when a text or a value opens a
+          comment and never closes it, or when the list would not hold just what was asked for, with every other entry
+          as it was. When an entry already in the list is the cause, name it. Every later command that writes an entry
+          uses the same check.
+        - A move whose entry is already at the destination counts as done only when the entry there has everything the
+          move asked for. Otherwise it is left as `entry-gone`, with that home.
+        - Build `test-first` (one behavior at a time):
+            - each option lands with the move, and `--decided` alone dates the entry
+            - a wait and an opening sentence that leave a comment open, in backticks too, are each refused, and both
+              lists are unchanged; a closed comment is accepted
+            - the destination already holds an entry that leaves a comment open: the move refuses and names that entry
+            - a request repeated as it was counts as done, and one that asks for other labels is left with the entry's
+              home
 
 ### `[ ]` **2.2 An added entry gets a new ID, and old receipts go — D1.10, D3.5**
 
@@ -236,6 +269,7 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
         - Build `test-first` (one behavior at a time):
             - text that brings an ID gets a new one, and the original can still be found where it is
             - the same text added twice makes two entries
+            - a text that leaves a comment open is refused, and nothing is added
             - an added entry reads, moves, starts and returns as one with a receipt does
 
     - `[ ]` **2.2.b Each move deletes the receipts nothing needs**
@@ -262,8 +296,8 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
       version, destination and section, with the options of a single move, `--home-version` included.
     - Plan every move over one reading of each list, so that several moves to one list become one change to it.
     - The result names each entry with its outcome and, for one that was left, its code, reason, remedy and any version
-      found. The exit code is nonzero when any entry was left. An entry that is `already-home` counts as done, as it
-      does for one move.
+      found. The exit code is nonzero when any entry was left. An entry that is `already-home` counts as done or is left
+      by the rule for one move.
     - Build `test-first` (one behavior at a time):
         - a set where one entry changed moves the others and names that one
         - a request that names one entry twice refuses, and nothing is written
@@ -294,7 +328,7 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
     - `[ ]` **2.4.b Replace an entry's text, for a merge**
         - `--text <file>` replaces everything below the fields. In a set it is a field of each entry. With `--opening`,
           the sentence goes before the new text.
-        - Read the changed list back before writing. Leave the entry (`invalid-text`) unless it holds exactly that text,
+        - The check in 2.1.c leaves the entry (`invalid-text`) unless the list reads back with exactly that text, and
           with every heading, field and other entry unchanged.
         - Build `test-first` (one behavior at a time):
             - the text is replaced, and the heading, the ID, the fields and the `Routed from` line keep their bytes
@@ -313,7 +347,8 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
         - Build `test-first` (one behavior at a time):
             - all parts land in one write, with the IDs and dates above
             - an entry that changed or is in flight is not split, and nothing is written
-            - one part that cannot be read refuses the whole split
+            - one part that cannot be read, or that leaves a comment open, refuses the whole split
+            - each kind of list accepts the people who may edit its file and refuses the rest
 
 ### `[ ]` **2.5 Remove an entry with a reason, and find it later — D1.6, D1.7, D1.10**
 
@@ -326,6 +361,9 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
           `--file` takes several entries from one list, and refuses a request that names two lists.
         - It observes the list, the primary record of the unit it belongs to and, for a personal entry, the remover's
           queue. `mayRemoveEntry` decides who may remove.
+        - A removal as `duplicate` names the entry that stays with `--kept <list>:<id>`, and so does one as `folded`
+          when the text went into another entry. It observes that entry's list too, and refuses (`kept-gone`) unless the
+          entry is there and will be when the request is done.
         - A partial Errand's close removes its entry as `done`, with the Errand's name as the reason. It is the one
           writer that may touch an entry in flight, and it keeps an entry that changed, as today
           (`removePartialOrigin`).
@@ -335,6 +373,11 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
             - another session sent a folded entry on: the removal refuses, and gives the new home when a receipt records
               it
             - someone started the other entry of a merge: the removal refuses and names the Errand
+            - two sessions each keep the entry the other removes: the first lands, and the second refuses and names the
+              entry that has gone
+            - one set removes two entries that each name the other as staying: both are left
+            - the entry that stays has changed and is still there: the removal lands
+            - `duplicate` without `--kept` is refused
             - a queued personal entry is left until it is off the queue
             - an unrelated capture lands after the check: the removal goes again and lands
             - a partial close records `done` and its Errand
@@ -348,7 +391,8 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
         - Offer the same search limited to the project inbox and the reader's own inbox over a given period, for the
           triage and review reads.
         - Build `test-first` (one behavior at a time):
-            - a removal from each kind of list is found by ID, with its list, title, kind, reason, date and people
+            - a removal from each kind of list is found by ID, with its list, title, kind, reason, date and people, and
+              the entry that stayed
             - one ID used in two lists returns both
             - a removal from a unit that has since been renamed or ended is found
             - another person's removals are never shown
@@ -371,7 +415,7 @@ changed together.
 
 _Exit criterion:_ In one clone, a triage, captures and Errand starts run at the same time under full protection, and
 every entry ends in exactly one place with its text whole. Every case in the design's race table that needs no wait
-passes, and each race between a check and its write fails its test when the observation is taken out.
+passes, and each race that must refuse fails its test when the observation is taken out.
 
 ### `[ ]` **3.1 A queue set refuses a changed queue and settles conflicts by name — D1.3, D1.10**
 
@@ -393,15 +437,20 @@ passes, and each race between a check and its write fails its test when the obse
 
     - `[ ]` **3.1.b Show conflicts and settle them by name**
         - The listing gains `conflicts`. Each gives its conflict record's key as `id`, the entry it is about, and both
-          versions with their inbox, title and rank.
+          versions with their inbox, title and rank. One that is not about a single member names no entry and gives both
+          texts.
         - The request gains `settles`. A set refuses with `queue-conflicted` while an open conflict is not named, and
           with `queue-changed` when it names one that is no longer open.
         - Build `test-first` (one behavior at a time):
             - a conflict is recorded after the listing: the set refuses
             - a conflict is open and not named: the set refuses and lists it
             - a set that names every open conflict lands and settles them
+            - a conflict about the whole queue, left by a sync with a damaged one, is listed with both texts, and a set
+              that names it settles it
             - a conflict record that cannot be read is listed with its reason and remedy, and blocks a set until
               repaired
+            - a conflict record too damaged to say what it is about: the listing and the set give the store's refusal,
+              and work again once it is repaired
 
     - `[ ]` **3.1.c Repair a damaged queue**
         - The refusal and the repair stay as they are, and the refusal also lists any conflicts. In a repair every
@@ -420,16 +469,20 @@ passes, and each race between a check and its write fails its test when the obse
 
     - `[ ]` **3.2.a Plan the entry's part again when a start goes again**
         - The open handler plans the entry's writes before `applyTransform` runs. Let that transaction plan them again,
-          so that a retry repeats no branch or checkout step.
+          so that a retry repeats no branch or checkout step. Every attempt keeps the Errand's ID that the first plan
+          drew, because the branch is named from it (`planOpenOwnerUid`).
         - Observe the entry's inbox and the queue.
         - The start takes its own member off the queue, even when it was re-ranked since. When that member is in
-          conflict it settles that one conflict, and leaves every other member and conflict alone.
+          conflict it settles each conflict about it, and leaves every other member and conflict alone.
         - Build `test-first` (one behavior at a time):
-            - an unrelated capture lands after the check: the start goes again and opens
+            - an unrelated capture lands after the check: the start goes again and opens, with one ID on its branch, its
+              record and its description
             - the entry changes after the start read it: the start refuses with the version found
             - another session started the entry and that Errand is open: the start refuses and names it
             - that Errand has closed: the start refuses, because the entry has gone
             - that Errand was abandoned and the entry returned unchanged: the start opens
+            - the entry had gone through the project inbox into an open Errand, and an edit brought it back to a
+              personal inbox: a start of it refuses and names that Errand
             - a member in conflict is started by name: its conflict is settled and the others stay
 
     - `[ ]` **3.2.b Hand on the offer's version, and work the offer out again**
@@ -446,6 +499,17 @@ passes, and each race between a check and its write fails its test when the obse
             - the queue changed and the offer is another: the start refuses and names the current offer
             - the pull brings a conflict about that entry: the start refuses and names the current offer
             - an entry started by name opens when it is not the queue's offer
+
+    - `[ ]` **3.2.c Say why a start was refused, in the command's result**
+        - `prepareHandlerErrandAdoption` throws a refusal as text, and the handler reports every one as the same general
+          error. Give the code, the remedy and any version found in the result of `arc errand open`, printed and as
+          JSON, for a refusal before the claim and for one from its transaction. The result's schemas are in
+          `errand/operation-result.ts` and `errand/result-common.ts`.
+        - Tasks 3.3 and 3.4 give theirs the same way.
+        - Build `test-first` (one behavior at a time):
+            - each refusal of a start, run through the command, gives its code: `changed-entry` with the version found,
+              `entry-gone` with any new home, `entry-held` and `entry-in-flight` with the Errand, `entry-conflicted`,
+              and `offer-changed` with the current offer
 
 ### `[ ]` **3.3 A partial start checks before it takes the checkout — D1.4, D1.10**
 
@@ -467,7 +531,8 @@ passes, and each race between a check and its write fails its test when the obse
 
     - `[ ]` **3.4.a Link an entry to an open Errand**
         - `arc errand link` takes `--expected-version`, or reads the entry then when it is not given, as a start by name
-          does. It observes the entry's inbox, the queue, and the Errand's record and description.
+          does. It observes the entry's inbox, the queue, and the Errand's record and description. A refused link gives
+          its code, remedy and version in the command's result.
         - Build `test-first` (one behavior at a time):
             - the entry changed: the link refuses with the version found
             - an unrelated capture lands after the check: the link goes again and lands
@@ -541,7 +606,7 @@ passes, and each race between a check and its write fails its test when the obse
       starts as separate processes at the same time.
     - Afterwards every entry is in exactly one place with its text whole, and the queue holds what was queued and not
       started.
-    - Run the race tests with the observations taken out, and record that each fails.
+    - Run the race tests with the observations taken out, and record that each race that must refuse fails.
     - Follow the remedy of every new refusal as it is printed. The command then succeeds, and other entries, members and
       conflicts are as they were.
     - Request `arc check segment`.
@@ -573,7 +638,7 @@ review.
         - a partial Errand open in this clone
         - an entry in the project inbox, in the reader's own inbox, in an open Errand, and in another person's inbox
         - eight hex digits that are also a unit's name are read as an entry
-        - open work that cannot be read is unknown, and never over
+        - while some open work cannot be read, a name that matches nothing is unknown, and never over
 
 ### `[ ]` **4.2 The opening sentence, kinds and areas — D2.3**
 
@@ -680,8 +745,8 @@ review.
         - Load `strategy-workflow-authoring.md` first. The steps: take ready entries and those whose wait looks over;
           prefer defects that still bite, work that unblocks other work, and groups; check each candidate against the
           code; present each with its sentence, its reason and a rough size; queue the picks in the person's order.
-        - Queue each pick at the version that was shown. Draft a missing opening sentence and show it, without saving
-          it.
+        - Queue each pick at the version that was shown. Under `external`, start a pick by its name and do not queue it.
+          Draft a missing opening sentence and show it, without saving it.
         - Recommend removing a candidate that is no longer true, and leave the removal to the person.
 
     - `[ ]` **4.6.b Reach it from the Errand picker**
@@ -723,9 +788,11 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
         - `--review` also returns how many entries arrived and left in the last 30 days; the reader's captures that
           someone else declined in that time; how many entries wait on unstarted design units, with the age of the
           oldest; and the entries set apart, with their reasons. Each is read once. The list as it stood then is a store
-          read of its own, passed on by the same wrappers: the newest version of a record saved by a given time.
+          read of its own, passed on by the same wrappers: the newest version of a record saved by a given time, found
+          by following the first parent of each commit on its ref.
         - Build `test-first` (one behavior at a time):
-            - movement compares the list with the list as its ref stood 30 days ago
+            - movement compares the list with its newest version at least 30 days old, and in a list where two clones'
+              histories meet, entries that came in from the other line since then count as arrivals
             - a younger list is compared with its first version, and the report says so
             - someone else's decline is reported from the project inbox and from an open unit's list, and the reader's
               own is not
@@ -763,7 +830,9 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
           the entry waits in that unit's list.
         - Read a started unit's scope window with `arc status <slug> --json` just before each move to it.
         - Write moves, edits and removals as sets, by command. A fold moves its entry first, and a merge edits the entry
-          that stays first.
+          that stays first. The removal that ends a merge names that entry (`--kept`). A queued entry comes off the
+          queue before a late edit of it is carried.
+        - Mark with `--decided` every move and edit the person answered about, and none that was made without asking.
         - An entry the person says to leave stays undecided. Entries that carry `Hold` are asked about once, as a group.
         - The report names each move made without asking, with the four answers behind it and, for an unstarted unit,
           why nothing is lost by waiting. It also names whose list each entry joined, and what was left and why.
@@ -829,7 +898,8 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
         - Add a second project to `store-cli-counts.e2e.test.ts`, at both sizes, with waiting entries, a queue and old
           receipts. Run the view with a named wait, an offer with a queued waiting entry, a move between inboxes that
           deletes old receipts, and the triage read with a named unit.
-        - Check that each command decided what it was meant to, and that none does more in the larger project.
+        - Check that each command decided what it was meant to, and that none starts Git more often or reads more
+          objects in the larger project, which has more finished units and more abandoned ones.
         - The rows for today's commands keep their numbers. Raising one needs the Owner's approval, with both counts and
           the reason.
         - Bring `DEV-RULES.PROJECT.md` § Cost at scale in line, which says what this test covers.
@@ -845,6 +915,10 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
 
     - Carry one entry through capture, triage, the queue, a start, an abandon, a review and a removal, in both modes,
       and check its dates, its capturer and its labels at each step.
+    - Carry a second entry through a backlog unit's list and on to the project inbox. Its labels go there, and its dates
+      and its capturer stay.
+    - Triage two entries older than the review period, one moved on the person's answer and one without asking. Only the
+      first has that day in `Reviewed`, and the review that follows asks only about the second.
     - Run a triage of a mixed batch: entries that go ahead, one of each stop, one that carries `Hold`, one in flight and
       one that changes midway. It stops once and moves only what the design lets go ahead.
     - Run a review with more due entries than one batch, leaving the first unanswered, and one past half the cap where
@@ -926,9 +1000,10 @@ area and any wait.
 
     - `[ ]` **6.4.c Hand over to the shipped rules**
         - Delete the working-memory entry `a84df9d5`, on the Owner's word.
-        - Add one project inbox entry for each of the two outcomes that show only in use. The first waits for a date a
-          month after reviews start coming due. The second says in words that it waits until every live checkout has
-          merged this.
+        - Add one project inbox entry for each of the two outcomes that show only in use, each waiting for a date. The
+          first date is a month after reviews start coming due. The second is when every live checkout should have
+          merged this, and its entry says to check that first. Queue both on the Owner's word, so that the queue's offer
+          brings each one up once its date has passed.
 
 ### `[ ]` **6.5 No old term is left** — validate exit criterion at segment scope
 
@@ -949,8 +1024,9 @@ area and any wait.
 
 ## Success Criteria
 
-- `[ ]` Every case in the design's race table has a passing test, and each race between a check and its write fails that
-  test when its observation is taken out.
+- `[ ]` Every case in the design's race table has a passing test. A refusal caused by a change between the check and the
+  write fails that test when the observation is taken out. A command that goes again is shown to have read its lists
+  again, with nothing merged by the store.
 
 - `[ ]` In one clone under full protection, a triage, captures and Errand starts run together, and every entry ends in
   exactly one place with its text whole.
@@ -986,7 +1062,8 @@ area and any wait.
 
 - `[ ]` The build before this one lists, moves and starts entries from lists this one wrote.
 
-- `[ ]` The two outcomes that show only in use are each an entry in the project inbox that waits for its date or event.
+- `[ ]` The two outcomes that show only in use are each an entry in the project inbox that waits for a date and is in
+  the maintainer's queue.
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
