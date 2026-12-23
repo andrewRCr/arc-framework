@@ -1,6 +1,7 @@
-/** the merge a ready checkpoint names next */
+/** the merge a ready checkpoint names next, and the check a merged base needs first */
 import { continuedResultSchema, reviewContinuation, type ContinuedResult } from "../review-gate/core/review-continuation.js";
 import { IntegrationCheckpointResultSchema, type IntegrationCheckpointResult } from "./checkpoint.js";
+import { reconciledCheckRemedy } from "./checkpoint-reconcile-result.js";
 
 /** the Candidate path's publication and convergence steps name their own actions */
 export const CHECKPOINT_KEPT = ["candidate-publication-required", "blocked run-convergence-verification"] as const;
@@ -9,8 +10,9 @@ export const IntegrationCheckpointPrintedResultSchema = continuedResultSchema(In
 
 const CHECKPOINT_LIFETIME = "It binds the checkpoint's base, head and review facts; the merge refuses it once any moves.";
 
-/** a ready checkpoint asks the Owner, whose approval runs the merge it binds */
+/** a ready checkpoint asks the Owner, whose approval runs the merge it binds; a merged base is checked before its review */
 export function continueCheckpoint(result: IntegrationCheckpointResult): ContinuedResult<IntegrationCheckpointResult> {
+  if (result.state === "reconciled") return { ...result, continuation: reviewContinuation(reconciledCheckRemedy(result.payload)) };
   if (result.state !== "ready") return result;
   const handle = result.payload.checkpointHandle;
   return { ...result, continuation: reviewContinuation({ invariant: "The head is ready to merge.",

@@ -1,6 +1,6 @@
 /** Strict CLI composition for delivery execution services. */
 
-import { access, mkdir, readdir, readFile, stat } from "node:fs/promises";
+import { access, mkdir, readdir, readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 
 import { z } from "zod";
@@ -44,11 +44,8 @@ import { observeGitDeliveryLandingResult } from "../lib/delivery/git-landing-res
 import {
   deleteDeliveryRemoteRef,
   deleteDeliveryLocalRef,
-  deleteDeliveryCandidateRef,
-  deleteDeliveryRefreshCandidateRef,
   observeDeliveryLocalRef,
   observeDeliveryMemberRefCheckouts,
-  observeDeliveryRefreshCandidateRefs,
   observeDeliveryRemoteRef,
   publishDeliveryMemberRef,
   publishDeliveryTopRef,
@@ -57,7 +54,7 @@ import {
   rewriteDeliveryMemberRef,
 } from "../lib/delivery/git-materialization.js";
 import { closeoutCompletedDelivery } from "../lib/delivery/closeout.js";
-import { createDeliveryRenameTransitionSource } from "../lib/delivery/plan-resolution.js";
+import { composeDeliveryCloseoutDependencies } from "../scripts/delivery/closeout-composition.js";
 import {
   bindInitialDeliveryRef,
   bindInitialDeliveryRequest,
@@ -82,8 +79,6 @@ import {
 import { RepositoryDeliveryPlanStore, RepositoryDeliveryStateStore } from "../lib/delivery/local-stores.js";
 import {
   deriveDeliveryResidueLocators,
-  observeDeliveryGateCheckout,
-  removeDeliveryGateCheckout,
 } from "../lib/delivery/residue-reaping.js";
 import {
   DeliveryCanonicalDigestSchema,
@@ -4105,52 +4100,9 @@ async function executeDeliveryCommand(
   }
   if (command === "closeout") {
     const parsed = CloseoutSchema.parse(request);
-    const host = new GhDeliveryHostPort(hostedGhRunner);
-    const baseBranch = (await readConfigSettings(cwd)).settings["branch.base"].trim();
-    const pathExists = async (path: string): Promise<boolean> => {
-      try {
-        await stat(path);
-        return true;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
-        throw error;
-      }
-    };
-    return closeoutCompletedDelivery(parsed, {
-      planStore,
-      stateStore,
-      gitCommonDir: await resolveGitCommonDir(exec, cwd),
-      renameAuthority: baseBranch === ""
-        ? { status: "unestablished" }
-        : { status: "established", ref: `refs/heads/${baseBranch}` },
-      renameTransitionSource: createDeliveryRenameTransitionSource(createRawGitExec(cwd), reviewRecordStore),
-      residue: {
-        observeRefreshCandidates: (planId) => observeDeliveryRefreshCandidateRefs(exec, planId),
-        observeCandidate: (ref) => observeDeliveryLocalRef(exec, ref),
-        observeGate: (path) => observeDeliveryGateCheckout({ exec, path, pathExists }),
-        deleteCandidate: (input) => deleteDeliveryCandidateRef({ exec, ...input }),
-        deleteRefreshCandidate: (input) => deleteDeliveryRefreshCandidateRef({ exec, ...input }),
-        removeGate: (input) => removeDeliveryGateCheckout({ exec, pathExists, ...input }),
-        deleteLocalMember: (input) => deleteDeliveryLocalRef({ exec, ...input }),
-        deleteRemoteMember: (input) => deleteDeliveryRemoteRef({
-          exec,
-          remote: parsed.remote,
-          ...input,
-        }),
-      },
-      retirement: {
-        observeLocalRef: (ref) => observeDeliveryLocalRef(exec, ref),
-        observeRemoteRef: (ref) => observeDeliveryRemoteRef(exec, parsed.remote, ref),
-        // Pinned to the resolved checkout, because the ancestry answer must come from the repository
-        // this composition root bound rather than whatever directory the process is running in.
-        readAncestry: (ancestor, descendant) => readAncestry(
-          (command, args, options) => exec(command, args, { ...options, cwd }),
-          ancestor,
-          descendant,
-        ),
-        readTerminalRequest: (repository, binding) => host.readRequest(repository, binding),
-      },
-    });
+    return closeoutCompletedDelivery(parsed, await composeDeliveryCloseoutDependencies({ cwd, exec,
+      rawExec: createRawGitExec(cwd), store: reviewRecordStore, publisher, planStore, stateStore,
+      baseBranch: (await readConfigSettings(cwd)).settings["branch.base"].trim(), remote: parsed.remote }));
   }
   const settleAppliedNativeLanding = (
     plan: z.infer<typeof DeliveryPlanV1Schema>,

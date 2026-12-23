@@ -471,9 +471,10 @@ it("reviews a hand-resolved singleton conflict before pushing the resolved head"
   const base = await pushConflictingBase(f);
   const paths = [retainedPath, reviewedPath];
   const blocked = readResult(await checkpoint(f), 0);
+  // the singleton's conflict names the hand merge of the observed base, and the rerun that re-enters at it
   expect(blocked).toMatchObject({ state: "blocked", reason: "conflict", payload: { paths },
-    remedy: { argv: ["arc", "base", "drift", "--json"] } });
-  expect(readResult(await f.cli(blocked.remedy.argv.slice(1)), 0)).toMatchObject({ baseOid: base });
+    remedy: { text: expect.stringContaining(`Merge ${base} into the branch without rebasing`),
+      argv: ["arc", "integrate", "checkpoint", slug] } });
   await expect(f.git("merge", "--no-edit", base)).rejects.toThrow();
   expect((await f.git("diff", "--name-only", "--diff-filter=U")).split("\n")).toEqual(paths);
   await f.git("checkout", "--theirs", reviewedPath);
@@ -482,6 +483,10 @@ it("reviews a hand-resolved singleton conflict before pushing the resolved head"
   await f.git("commit", "-m", "Resolve both conflicts");
   const head = await f.git("rev-parse", "HEAD");
   expect(await f.git("rev-list", "--parents", "-n", "1", "HEAD")).toBe(`${head} ${f.head} ${base}`);
+  // the rerun finds the resolution committed and unpushed, and releases it through its check and read before the push
+  expect(readResult(await f.cli(blocked.remedy.argv.slice(1)), 0)).toMatchObject({ state: "reconciled",
+    payload: { merge: "unpublished", expectedBase: base, expectedHead: f.head, mergedHead: head,
+      release: { review: ["arc", "review", "pre-publication", slug] } } });
   const refused = readResult(await publish(f), 1);
   expect(refused).toMatchObject({ status: "rejected", reason: "Review closure remains open.",
     closure: { comparison: { kind: "conflicted-reapplication", startingHeadSha: f.head, currentHeadSha: head, conflictedPaths: paths },

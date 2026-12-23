@@ -91,7 +91,7 @@ const NOT_WALKED: Record<string, string[]> = {
     "review local resume stale-target / prepare-current-target", "review reduce stale-target / prepare-current-target",
     "review respond stale-target / prepare-current-target", "review resolve stale-target / select-scope",
     "base merge base-moved / rerun-checkpoint", "base merge head-moved / rerun-checkpoint",
-    "base merge head-contained-by-base / rerun-checkpoint",
+    "base merge head-contained-by-base / rerun-checkpoint", "integrate checkpoint reconciled / run-quality-gates",
   ],
   "a reader that is unavailable, suspended, expired, cancelled or refused": [
     "review local prepare unavailable / operator-repair", "review local attest expired / rerun-review",

@@ -6,6 +6,7 @@
  */
 import type { Store } from "../../lib/store/contract.js";
 import type { StoreRecord } from "../../lib/store/read.js";
+import type { OwnerIdentity } from "../../lib/store/identity.js";
 import { storeRemedyText } from "../../lib/store/native-refusal.js";
 import { StoreRefusalError } from "../../lib/store/refusal-error.js";
 import { ReviewOwnerSelectionError } from "../../lib/store/kinds/review/errors.js";
@@ -79,6 +80,19 @@ function landingFixes(answers: readonly LandingFix[]): LandingFix[] {
       addsDeferral: answer.addsDeferral || seen?.addsDeferral === true });
   }
   return [...byFix.values()].filter(fix => fix.shippedOutcomeChanged || fix.addsDeferral);
+}
+
+/**
+ * each fix after publication whose recorded answers change a shipped outcome or add a deferral, from the unit's launches
+ * and every stop, whether or not its Completion Notes are composed
+ */
+export async function readQualifyingLandingFixes(input: { store: Store; owner: OwnerIdentity; repositoryId: string }):
+Promise<LandingFix[]> {
+  const { store, owner, repositoryId } = input;
+  const launches = (await listLiveReviewLaunches(store, owner))
+    .flatMap(({ value }) => "criteria" in value && value.repositoryId === repositoryId ? [value] : []);
+  const stopped = await listAcceptedStopFixAnswers({ store, owner, repositoryId });
+  return landingFixes([...launches.flatMap(launch => launch.postPublicationFixes ?? []), ...stopped]);
 }
 
 /** a mark met as planned is `[x]` naming no deviation; every other mark is a landing that differs from its plan */

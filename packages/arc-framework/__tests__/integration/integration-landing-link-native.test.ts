@@ -152,8 +152,10 @@ it("retains a landed merge through missing host identity and a failed link write
 it("repairs a landed merge from primary after removing the linked worktree where it was checkpointed", async () => {
   const { host, mergeCommit, run } = await landed(false, true, "linked");
   await host(mergeCommit);
-  expect(await run()).toMatchObject({ workUnit: "example", state: "merged", nextAction: "complete",
-    payload: { providerMergeId: mergeCommit, landingLink: { state: "written" } } });
+  // the default cadence archives the landed unit next, at the request the host reported
+  expect(await run()).toMatchObject({ workUnit: "example", state: "merged", nextAction: "archive",
+    payload: { providerMergeId: mergeCommit, landingLink: { state: "written" }, closeout: { state: "closed-out" } },
+    continuation: { argv: ["arc", "archive", "example", "--pr-url", "https://github.com/owner/repo/pull/42"] } });
 }, 30_000);
 
 it("reports why exact confirmation named no merge commit for a landed merge's link, and saves it once confirmed", async () => {

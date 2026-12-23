@@ -280,3 +280,20 @@ it("refuses with its remedy where the boundary names another generation, and owe
   h.store.read = read;
   expect(await h.readTwice()).toEqual({ review: [], checkpoint: [] });
 });
+
+it("gives the checkpoint each fix that changes the landing, by ID, whether or not the section exists", async () => {
+  const h = await fixture();
+  await h.launch([asPlanned], [{ fixId: "fix-outcome", shippedOutcomeChanged: true, addsDeferral: false },
+    { fixId: "fix-quiet", shippedOutcomeChanged: false, addsDeferral: false }]);
+  await h.stop([{ fixId: "fix-deferral", shippedOutcomeChanged: false, addsDeferral: true }]);
+  const lifecycleStorage = { readSnapshot: async () => ({ version: "whole-state-v1",
+    fs: { readFile: (path: string) => readFile(path, "utf8"), readdir: (path: string) => readdir(path, { withFileTypes: true }) },
+    metaVersion: () => null }) };
+  const readFixes = () => createIntegrationCheckpointDependencies({ cwd: h.cwd, exec: scriptGitExec([]).exec, store: h.store,
+    workItem: h.owner, lifecycleStorage }).readLandingFixes?.();
+  const fixes = [{ fixId: "fix-outcome", shippedOutcomeChanged: true, addsDeferral: false },
+    { fixId: "fix-deferral", shippedOutcomeChanged: false, addsDeferral: true }];
+  expect(await readFixes()).toEqual(fixes);
+  await h.compose();
+  expect(await readFixes()).toEqual(fixes);
+});

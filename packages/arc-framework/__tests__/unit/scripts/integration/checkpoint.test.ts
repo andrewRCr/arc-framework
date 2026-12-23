@@ -742,6 +742,27 @@ describe("integration checkpoint", () => {
       });
   });
 
+  it.each([
+    ["a missing artifact", [{ code: "missing-completion-notes", path: ".arc/active/meta-example.md",
+      message: "Completion Notes are owed. Compose the Completion Notes." }], { phase: "Integrating", location: "active" },
+    /Compose what the lifecycle reports missing: Completion Notes are owed\. Compose the Completion Notes, then re-run/u],
+    ["a position before integration", [], { phase: "Active", location: "active" },
+      /Publish the design unit, so it is Integrating, then re-run/u],
+  ] as const)("names a remedy keyed on %s that runs no archive, and passes the rerun once it is met", async (_case, facts, position, text) => {
+    const deps = dependencies();
+    deps.readDrift = async () => CLEAN_DRIFT;
+    const lifecycle = { workUnit: SlugSchema.parse("example"), storageVersion: oid("c"), archiveCadence: "with-integration" as const,
+      state: "integrating" as const, position, artifactFacts: [...facts], complete: false };
+    deps.readLifecycle = async () => lifecycle;
+    const blocked = await checkpointIntegration({ schemaVersion: 1, workUnit: "example" }, deps);
+    expect(blocked).toMatchObject({ reason: "lifecycle-incomplete", remedy: { text: expect.stringMatching(text),
+      argv: ["arc", "integrate", "checkpoint", "example"] } });
+    expect(JSON.stringify("remedy" in blocked ? blocked.remedy : null)).not.toMatch(/archive/iu);
+    deps.readLifecycle = async () => ({ ...lifecycle, position: { phase: "Integrating", location: "active" }, artifactFacts: [],
+      complete: true });
+    expect(await checkpointIntegration({ schemaVersion: 1, workUnit: "example" }, deps)).not.toMatchObject({ reason: "lifecycle-incomplete" });
+  });
+
   it("blocks a work unit whose meta still owes its lifecycle artifacts", async () => {
     const deps = dependencies();
     deps.readDrift = async () => CLEAN_DRIFT;

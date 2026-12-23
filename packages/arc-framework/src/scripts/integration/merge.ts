@@ -3,6 +3,8 @@
 import { LandingLinkStateSchema, recordLandingLink } from "./landing-link.js";
 import { z } from "zod";
 import { nativeRefusalText } from "../../lib/store/native-refusal.js";
+import type { DeliveryCloseoutResult } from "../../lib/delivery/closeout.js";
+import { ReviewContinuationSchema, reviewContinuation } from "../review-gate/core/review-continuation.js";
 import { FrontlineReviewWorkError } from "../../lib/store/kinds/review/stored-frontline.js";
 import { standingAcceptedRisk, type ReviewClosure } from "../review-gate/review-closure-schema.js";
 import { AcceptedReviewRiskSchema, type AcceptedReviewRisk } from "../../lib/store/kinds/review/decision/accepted-stop-schema.js";
@@ -331,19 +333,35 @@ const MergeNonSuccessShape = {
   coordinates: IntegrationMergeCoordinatesSchema,
 };
 
+/** the landed unit's delivery closeout, run by the merge once its landing link is written */
+const MergeCloseoutStateSchema = z.discriminatedUnion("state", [
+  z.strictObject({ state: z.literal("closed-out"), planIds: z.array(z.string().min(1)) }),
+  z.strictObject({ state: z.literal("not-run"), detail: DetailSchema, remedy: SpineRemedySchema }),
+  z.strictObject({ state: z.literal("blocked"), reason: z.string().min(1), detail: DetailSchema, remedy: SpineRemedySchema }),
+]);
+const MergedPayloadSchema = z.strictObject({
+  approvedHead: ObjectIdSchema,
+  pullRequest: z.number().int().positive(),
+  target: IntegrationMergeTargetSchema,
+  providerMergeId: z.string().trim().min(1).nullable(),
+  landingLink: LandingLinkStateSchema,
+  closeout: MergeCloseoutStateSchema.optional(),
+  acceptedRisk: AcceptedReviewRiskSchema.optional(),
+});
+
 export const IntegrationMergeResultSchema = z.union([
   z.strictObject({
     ...ResultBaseShape,
     state: z.literal("merged"),
     nextAction: z.literal("complete"),
-    payload: z.strictObject({
-      approvedHead: ObjectIdSchema,
-      pullRequest: z.number().int().positive(),
-      target: IntegrationMergeTargetSchema,
-      providerMergeId: z.string().trim().min(1).nullable(),
-      landingLink: LandingLinkStateSchema,
-      acceptedRisk: AcceptedReviewRiskSchema.optional(),
-    }),
+    payload: MergedPayloadSchema,
+  }),
+  z.strictObject({
+    ...ResultBaseShape,
+    state: z.literal("merged"),
+    nextAction: z.literal("archive"),
+    payload: MergedPayloadSchema,
+    continuation: ReviewContinuationSchema,
   }),
   z.strictObject({
     ...ResultBaseShape,
@@ -571,6 +589,12 @@ export interface IntegrationMergeDependencies {
     | { merged: true; providerMergeId: string | null; /** Why exact confirmation named no merge commit. */ confirmationDetail?: string }
   >;
   writeLandingCommit?(workUnit: string, sha: string, checkpoint: IntegrationCheckpointCompositionRecord): Promise<void>;
+  /** close out the landed unit's delivery records; absent where its caller closes out apart */
+  closeoutDelivery?(target: IntegrationMergeTarget, checkpoint: IntegrationCheckpointCompositionRecord):
+    Promise<DeliveryCloseoutResult | { status: "not-run"; detail: string }>;
+  /** the archive a confirmed merge leaves owed under the default cadence, or null where none is */
+  readArchiveContinuation?(target: IntegrationMergeTarget, checkpoint: IntegrationCheckpointCompositionRecord):
+    Promise<{ prUrl: string } | null>;
   refreshTarget(target: IntegrationMergeTarget): Promise<IntegrationMergeTarget>;
   releaseLock(target: IntegrationMergeTarget): Promise<{ state: string }>;
   holdLock(target?: IntegrationMergeTarget): Promise<{ state: string }>;
@@ -661,6 +685,30 @@ async function checkpointOwnershipRefusal(workUnit: string, checkpoint: Integrat
   }
 }
 
+type MergeCloseoutState = z.infer<typeof MergeCloseoutStateSchema>;
+
+/** close out a landed unit whose link is settled; an unwritten link is repaired first, by the same retry */
+async function closeoutLandedUnit(request: IntegrationMergeRequest, checkpoint: IntegrationCheckpointCompositionRecord,
+  target: IntegrationMergeTarget, landingLink: z.infer<typeof LandingLinkStateSchema>, dependencies: IntegrationMergeDependencies):
+Promise<MergeCloseoutState | undefined> {
+  if (dependencies.closeoutDelivery === undefined) return undefined;
+  const retry = (invariant: string, text: string) => spineRemedy(invariant, text,
+    ["arc", "integrate", "merge", request.workUnit, "--checkpoint", request.checkpointHandle]);
+  if (landingLink.state === "not-written") return { state: "not-run",
+    detail: "Delivery closeout waits for the landing link, which is not written yet.",
+    remedy: retry("The landed unit closes out after its landing link.",
+      "Repair the landing link's reported condition, then re-run the merge, which writes the link and closes out without merging again") };
+  // a confirmed merge stays merged whatever its closeout meets, so a failed read is reported, not raised
+  const closed = await dependencies.closeoutDelivery(target, checkpoint).catch((error: unknown) => ({ status: "not-run" as const,
+    detail: boundedDetail(error instanceof Error ? error.message : String(error), "Delivery closeout failed without detail.") }));
+  if (closed.status === "closed-out") return { state: "closed-out", planIds: [...closed.planIds] };
+  if (closed.status === "not-run") return { state: "not-run", detail: closed.detail,
+    remedy: retry("The landed unit's delivery closeout needs its records.", "Resolve the reported condition, then re-run the merge") };
+  return { state: "blocked", reason: closed.reason, detail: closed.recommendedActionText,
+    remedy: retry("The landed unit's delivery closeout stopped.",
+      "Resolve the reported condition, then re-run the merge, which resumes the closeout without merging again") };
+}
+
 async function completeMergedIntegration(request: IntegrationMergeRequest, checkpoint: IntegrationCheckpointCompositionRecord,
   target: IntegrationMergeTarget, providerMergeId: string | null,
   dependencies: IntegrationMergeDependencies, facts: { confirmationDetail?: string; acceptedRisk?: AcceptedReviewRisk } = {}):
@@ -669,9 +717,17 @@ Promise<IntegrationMergeResult> {
   const landingLink = await recordLandingLink({ workUnit: request.workUnit, checkpointHandle: request.checkpointHandle,
     providerMergeId, write: writeLandingCommit === undefined ? undefined
       : (workUnit, sha) => writeLandingCommit(workUnit, sha, checkpoint), confirmationDetail: facts.confirmationDetail });
-  return IntegrationMergeResultSchema.parse({ schemaVersion: 1, mode: "integrate-merge", workUnit: request.workUnit,
-    state: "merged", nextAction: "complete", payload: { approvedHead: checkpoint.approvedHead, pullRequest: target.pullRequest,
-      target, providerMergeId, landingLink, ...(facts.acceptedRisk === undefined ? {} : { acceptedRisk: facts.acceptedRisk }) } });
+  const closeout = await closeoutLandedUnit(request, checkpoint, target, landingLink, dependencies);
+  const payload = { approvedHead: checkpoint.approvedHead, pullRequest: target.pullRequest, target, providerMergeId, landingLink,
+    ...(closeout === undefined ? {} : { closeout }), ...(facts.acceptedRisk === undefined ? {} : { acceptedRisk: facts.acceptedRisk }) };
+  const base = { schemaVersion: 1, mode: "integrate-merge", workUnit: request.workUnit, state: "merged", payload };
+  // the archive is named only once nothing the merge owes is left; an unsettled effect keeps its own remedy first
+  const settled = landingLink.state !== "not-written" && (closeout === undefined || closeout.state === "closed-out");
+  const archive = settled ? await dependencies.readArchiveContinuation?.(target, checkpoint) ?? null : null;
+  if (archive === null) return IntegrationMergeResultSchema.parse({ ...base, nextAction: "complete" });
+  return IntegrationMergeResultSchema.parse({ ...base, nextAction: "archive", continuation: reviewContinuation({
+    invariant: "The unit landed and closed out, and the default cadence archives it with its integration.",
+    correction: "Archive it", argv: ["arc", "archive", request.workUnit, "--pr-url", archive.prUrl] }) });
 }
 
 /** Execute the exact persisted post-approval span and merge only its approved head. */

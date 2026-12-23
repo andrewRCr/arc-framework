@@ -3,6 +3,8 @@
 import type { ReviewIntegrationBoundary } from "../../lib/store/kinds/review/integration-boundary/schema.js";
 import { resolve } from "node:path";
 import { readStoredLifecycleSummary } from "./lifecycle-record.js";
+import { createBaseMergePort } from "../base/merge-composition.js";
+import { readUnpublishedCheckpointMerge } from "./checkpoint-unpublished.js";
 
 import { resolveTaskListPath } from "../../commands/active/status.js";
 import { parseMetaRecord } from "../../lib/active/meta-reader.js";
@@ -74,7 +76,7 @@ import { lifecycleArtifactFacts, type ReviewReadinessFact } from "../review-gate
 import { createGhChangeRequestResolutionPort } from "../review-gate/hosts/github/change-request.js";
 import { createGhChangeRequestMergeObservationPort } from
   "../review-gate/hosts/github/merge-observation.js";
-import { observeGhVehicleChecks } from "../review-gate/hosts/github/published-check-observation.js";
+import { observeGhVehicleChecks, observePublishedHead } from "../review-gate/hosts/github/published-check-observation.js";
 import { GitObjectIdSchema } from "../review-gate/core/gate-contract-v2-schema.js";
 import { resolveAcceptableDeliveryBaseRefs } from
   "../review-gate/core/delivery-member-lookup.js";
@@ -97,6 +99,7 @@ import {
 import { readStoredDeliveryReviewMemberTermini } from "../review-gate/runtime/native-member-terminus.js";
 import { readSingletonLandingClosure } from "../review-gate/runtime/review-closure.js";
 import { readLandingReads } from "../review-gate/runtime/landing-reads.js";
+import { readQualifyingLandingFixes } from "../review-gate/readiness-completion.js";
 import type { ResolvedDeliveryReviewMemberTerminus } from
   "../review-gate/policy/review-terminus.js";
 import {
@@ -388,8 +391,7 @@ async function readGitPaths(exec: GitExec, cwd: string, args: string[]): Promise
     .sort();
 }
 
-async function resolveOpenChangeRequest(exec: GitExec, cwd: string, store: Store) {
-  const target = await currentHead(exec, cwd);
+async function resolveHeadChangeRequest(exec: GitExec, cwd: string, store: Store, target: { branch: string; head: string }) {
   const baseRef = (await readConfigSettings(cwd)).settings["branch.base"];
   const memberLookup = new RepositoryDeliveryMemberLookup({ exec, cwd, store });
   const acceptableBaseRefs = await resolveAcceptableDeliveryBaseRefs(memberLookup, target.head);
@@ -402,6 +404,11 @@ async function resolveOpenChangeRequest(exec: GitExec, cwd: string, store: Store
     },
     createGhChangeRequestResolutionPort(exec, cwd),
   );
+  return { result, acceptableBaseRefs };
+}
+
+async function resolveOpenChangeRequest(exec: GitExec, cwd: string, store: Store) {
+  const { result, acceptableBaseRefs } = await resolveHeadChangeRequest(exec, cwd, store, await currentHead(exec, cwd));
   if (result.state !== "open") {
     throw new Error(`The exact integration head has no reusable open change request (${result.state}).`);
   }
@@ -472,13 +479,17 @@ export async function readLifecycleSummary(
 
 async function readCheckpointHostChecks(target: Parameters<typeof observeGhVehicleChecks>[0]["target"],
   delivery: boolean, readSettings: Parameters<typeof observeGhVehicleChecks>[0]["readSettings"]) {
-  const checks = await observeGhVehicleChecks({ target, runner: hostedGhRunner, readSettings, delivery });
+  // a design unit's own head reads the host's review with its checks, as status does; a delivery's members have their own
+  const observed = delivery ? { checks: await observeGhVehicleChecks({ target, runner: hostedGhRunner, readSettings, delivery }) }
+    : await observePublishedHead({ target, runner: hostedGhRunner, readSettings, delivery });
+  const { checks } = observed;
   if (checks.state === "stale-target" || checks.state === "target-mismatch") {
     throw new Error("The required-check observation belongs to a different change request or head.");
   }
   return { requiredChecks: checks.state,
     ...("detail" in checks && checks.detail !== undefined ? { requiredChecksDetail: checks.detail } : {}),
-    ...(!delivery ? { checkEvidence: checks.checks } : {}) };
+    ...(!delivery ? { checkEvidence: checks.checks } : {}),
+    ...("hostReview" in observed ? { hostReview: observed.hostReview } : {}) };
 }
 
 /**
@@ -599,10 +610,19 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
       return readSingletonLandingClosure({ ...input, owner: input.workItem, repositoryId: await input.projectId(),
         workUnit, baseTipSha, expectedHeadSha, act: "merge" });
     },
+    readLandingFixes: async () => !reviewRecordStore.capabilities.stateOffBranch || input.workItem === undefined ? null
+      : readQualifyingLandingFixes({ store: reviewRecordStore, owner: input.workItem, repositoryId: await input.projectId() }),
     readLandingReads: async (closure) => {
       if (!reviewRecordStore.capabilities.stateOffBranch || input.workItem === undefined) return null;
       return readLandingReads({ store: reviewRecordStore, owner: input.workItem, repositoryId: await input.projectId(), closure });
     },
+    openBaseMerge: async () => createBaseMergePort({ cwd: input.cwd, exec: input.exec,
+      baseBranch: (await settings()).settings["branch.base"] }),
+    readUnpublishedReconcile: async (_workUnit, drift) => drift.baseOid === null || drift.headOid === null ? null
+      : readUnpublishedCheckpointMerge({ exec: input.exec, cwd: input.cwd, baseBranch: (await settings()).settings["branch.base"],
+        baseOid: drift.baseOid, headOid: drift.headOid,
+        resolveRequest: async (branch, head) => (await resolveHeadChangeRequest(input.exec, input.cwd, reviewRecordStore,
+          { branch, head })).result }),
     readDrift: async (workUnit) => {
       const config = await settings();
       return runBaseDrift({

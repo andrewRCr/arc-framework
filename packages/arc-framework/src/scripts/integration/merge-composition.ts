@@ -71,6 +71,11 @@ import {
   type IntegrationMergeTarget,
 } from "./merge.js";
 import { executeSettlementPlan } from "./settlement-execution.js";
+import { closeoutCompletedDelivery } from "../../lib/delivery/closeout.js";
+import { composeDeliveryCloseoutDependencies } from "../delivery/closeout-composition.js";
+import { RepositoryGitCommonStatePublisher } from "../../lib/git-common-state.js";
+import { readWorkUnit } from "../../lib/store/lifecycle-write.js";
+import { WorkUnitReadPlacementSchema } from "../../lib/store/placement.js";
 import type { SettlementAction } from "./settlement-plan.js";
 import {
   readLifecycleSummary,
@@ -211,6 +216,8 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
     checkoutRoot: input.cwd,
   });
 
+  // each request's address as the host already reported it, so naming the archive asks the host nothing more
+  const requestUrls = new Map<number, string>();
   const currentTarget = async (): Promise<IntegrationMergeTarget> => {
     const branch = await getCurrentBranch(input.exec);
     if (branch === null) throw new Error("The integration merge requires an attached branch.");
@@ -242,6 +249,7 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
     if (candidate === undefined || candidate.state !== "OPEN") {
       throw new IntegrationBindingChangedError("target", "The checkpointed change request is no longer open.");
     }
+    requestUrls.set(candidate.number, candidate.url);
     return {
       repository,
       pullRequest: candidate.number,
@@ -322,7 +330,22 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
       },
       writeLandingCommit: async (workUnit, sha, checkpoint) => writeWorkUnitLandingCommit({ store: input.store,
         projectId: input.projectId, workUnit, owner: await nativeCheckpointOwner(checkpoint, input.projectId), sha }),
+      readArchiveContinuation: async (target, checkpoint) => {
+        const prUrl = requestUrls.get(target.pullRequest);
+        if (await archiveCadence() === "manual" || prUrl === undefined) return null;
+        // only a unit read as archived is spared the archive; one this read cannot place is the archive's own to refuse
+        const archived = await nativeCheckpointOwner(checkpoint, input.projectId)
+          .then(owner => readWorkUnit(input.reads?.live ?? input.store, input.workUnit, owner))
+          .then(read => read.status === "ok" && WorkUnitReadPlacementSchema.safeParse(read.result.placement).data?.kind === "completed",
+            () => false);
+        return archived ? null : { prUrl };
+      },
     } : {}),
+    closeoutDelivery: async (target) => closeoutCompletedDelivery(
+      { workUnitId: input.workUnit, repository: target.repository, remote: "origin" },
+      await composeDeliveryCloseoutDependencies({ cwd: input.cwd, exec: rootExec, rawExec, store: input.store,
+        publisher: input.reads?.publisher ?? new RepositoryGitCommonStatePublisher(rootExec, input.cwd),
+        baseBranch: (await settings()).settings["branch.base"].trim(), remote: "origin" })),
     readCheckpoint: async (workUnit, handle) => {
       const identity = await (input.reads?.identity() ?? resolveIdentity({ exec: input.exec }));
       if (identity === null) throw new Error("An ARC identity is required to read the integration checkpoint.");
@@ -388,6 +411,7 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
         || resolved.candidate.number !== target.pullRequest
         // the resolver also accepts the branch below a stacked change request, and merging there lands nothing on the base
         || resolved.candidate.baseRefName !== (await settings()).settings["branch.base"]) return { merged: false, providerMergeId: null };
+      requestUrls.set(resolved.candidate.number, resolved.candidate.url);
       if (!input.store.capabilities.stateOffBranch || input.confirmMergeIdentity === false) return { merged: true, providerMergeId: null };
       const confirmed = await confirmPinned(target);
       if (confirmed.state === "merged") return { merged: true, providerMergeId: confirmed.providerMergeId };

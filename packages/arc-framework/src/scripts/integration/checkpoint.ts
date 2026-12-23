@@ -71,6 +71,14 @@ import {
   type SpineRemedy,
 } from "./spine-refusal.js";
 import { FrontlineReviewWorkError } from "../../lib/store/kinds/review/stored-frontline.js";
+import type { BaseMergePort } from "../base/merge.js";
+import { CheckpointReviewFactsSchema } from "./checkpoint-review-facts.js";
+import { HostReviewStatusSchema } from "../review-gate/host-review.js";
+import type { LandingFix } from "../review-gate/readiness-artifact-facts.js";
+import {
+  CheckpointReconciledResultSchema, CheckpointReplanResultSchema, handMergeRemedy, reconciledCheckpointResult,
+  type CheckpointMergeFacts,
+} from "./checkpoint-reconcile-result.js";
 
 const DigestSchema = CanonicalDigestSchema;
 const ObjectIdSchema = z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u);
@@ -310,6 +318,8 @@ export const CheckpointStatusSummarySchema = z.strictObject({
   requiredChecks: RequiredCheckStatusSchema,
   requiredChecksDetail: z.string().min(1).optional(),
   checkEvidence: z.array(RequiredCheckSchema).optional(),
+  /** the host's own review, read with the checks and apart from the hosted review ARC reserved */
+  hostReview: HostReviewStatusSchema.optional(),
 });
 
 export const CheckpointReadyCompositionSchema = z.strictObject({
@@ -353,6 +363,7 @@ const ResultBaseShape = {
   schemaVersion: z.literal(1),
   mode: z.literal("integrate-checkpoint"),
   workUnit: SlugSchema,
+  reviewFacts: CheckpointReviewFactsSchema.optional(),
 };
 const CheckpointCoordinatesSchema = z.strictObject({
   observedBaseOid: ObjectIdSchema.nullable(),
@@ -615,7 +626,7 @@ const CHECKPOINT_REMEDIES: Record<CheckpointRemedyReason, (workUnit: string) => 
   ),
   "lifecycle-incomplete": (workUnit) => spineRemedy(
     "Completion Notes and the lifecycle position are verified before merge.",
-    "Compose the reported lifecycle artifacts, or publish the design unit if it is not Integrating yet, then re-run",
+    "Publish the design unit, so it is Integrating, then re-run",
     checkpointResumeArgv(workUnit),
   ),
   "candidate-missing": (workUnit) => spineRemedy(
@@ -843,6 +854,8 @@ export const IntegrationCheckpointResultSchema = z.union([
     state: z.literal("recompose-required"), nextAction: z.literal("rerun-checkpoint"),
     reason: z.literal("publication-readiness-moved"), remedy: SpineRemedySchema,
   }),
+  CheckpointReconciledResultSchema,
+  CheckpointReplanResultSchema,
   CandidatePublicationCheckpointResultSchema,
   CandidatePublicationCommitCheckpointResultSchema,
   CandidateApplicabilityCheckpointResultSchema,
@@ -976,6 +989,12 @@ export interface IntegrationCheckpointDependencies {
   verification?: Parameters<typeof readCheckpointVerificationTask>[0];
   readClosure?(workUnit: string, baseTipSha: string, headSha: string): Promise<ReviewClosure | undefined>;
   readLandingReads?(closure: ReviewClosure | undefined): Promise<LandingReads | null>;
+  /** the Git port the singleton's planned base merge runs through; absent, the plan is returned unrun */
+  openBaseMerge?(): Promise<BaseMergePort>;
+  /** each fix after publication whose answers change a shipped outcome or add a deferral, or null where none is read */
+  readLandingFixes?(): Promise<readonly LandingFix[] | null>;
+  /** a base merge an earlier checkpoint made at the local head and did not push, or null */
+  readUnpublishedReconcile?(workUnit: string, drift: BaseDriftResult): Promise<Omit<CheckpointMergeFacts, "merge"> | null>;
   classifyDeliveryDrift(workUnit: string, drift: BaseDriftResult): Promise<DeliveryDriftClassificationResult>;
   readMovementObservation(workUnit: string, drift: BaseDriftResult): Promise<{
     feasibility: GitMergeFeasibility;
@@ -1156,6 +1175,14 @@ function checkpointPostAttestContinuation(workUnit: string, reviewedHead: string
   };
 }
 
+/** the lifecycle refusal's remedy, keyed on what its read reported missing; none of it is the archive's to settle */
+function lifecycleIncompleteRemedy(workUnit: string, lifecycle: IntegrationLifecycleSummary): SpineRemedy {
+  const missing = lifecycle.artifactFacts.map(({ message }) => message.trim().replace(/\.$/u, "")).join("; ");
+  if (missing === "") return checkpointRemedy("lifecycle-incomplete", workUnit);
+  return spineRemedy("Completion Notes and the lifecycle position are verified before merge.",
+    `Compose what the lifecycle reports missing: ${missing}, then re-run`, checkpointResumeArgv(workUnit));
+}
+
 export async function checkpointIntegration(
   input: z.input<typeof IntegrationCheckpointRequestSchema>,
   dependencies: IntegrationCheckpointDependencies,
@@ -1195,6 +1222,9 @@ export async function checkpointIntegration(
   try { singleton = await dependencies.readSingleton?.(request.workUnit) ?? null; }
   catch (error) { return checkpointCompositionFailure(base, coordinates, error, true); }
   if (singleton?.olderBoundary === true) return singletonCheckpointPublicationRequired(base, coordinates);
+  // a merge made here before and left unpushed is released before anything plans against it
+  const unpublished = singleton === null ? null : await dependencies.readUnpublishedReconcile?.(request.workUnit, drift) ?? null;
+  if (unpublished !== null) return reconciledCheckpointResult(request.workUnit, { ...unpublished, merge: "unpublished" });
   let applicabilityAllowsReconcile = true;
   if (singleton === null && drift.verdict === "reconcile") {
     const deliveryDrift = await dependencies.classifyDeliveryDrift(request.workUnit, drift);
@@ -1309,6 +1339,7 @@ export async function checkpointIntegration(
       coordinates,
       remedy: movementPlan.reason === "base-unrelated"
         ? checkpointUnrelatedBaseRemedy(drift.baseOid)
+        : movementPlan.reason === "conflict" && singleton !== null ? handMergeRemedy(request.workUnit, drift.baseOid)
         : movementPlan.reason === "host-refused"
           ? checkpointHostRefusedRemedy(request.workUnit, observation.admission)
           : checkpointRemedy(movementPlan.reason, request.workUnit),
@@ -1437,7 +1468,7 @@ export async function checkpointIntegration(
       reason: "lifecycle-incomplete",
       detail: lifecycle.artifactFacts[0]?.message ?? "The design-unit lifecycle is incomplete.",
       coordinates,
-      remedy: checkpointRemedy("lifecycle-incomplete", request.workUnit),
+      remedy: lifecycleIncompleteRemedy(request.workUnit, lifecycle),
       payload: { lifecycle },
     });
   }

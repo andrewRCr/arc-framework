@@ -13,7 +13,6 @@ import { ReviewCommandReads } from "../scripts/review-gate/runtime/command-reads
 import { createGitExec } from "../lib/io-context.js";
 import { resolveArcRoot } from "../lib/paths.js";
 import {
-  checkpointIntegration,
   checkpointInputRefusal,
   checkpointOperationRefusal,
   IntegrationCheckpointRequestSchema,
@@ -21,6 +20,7 @@ import {
   type IntegrationCheckpointResult,
 } from "../scripts/integration/checkpoint.js";
 import { createIntegrationCheckpointDependencies } from "../scripts/integration/checkpoint-composition.js";
+import { runIntegrationCheckpoint } from "../scripts/integration/checkpoint-reconcile.js";
 import { continueCheckpoint, IntegrationCheckpointPrintedResultSchema } from "../scripts/integration/checkpoint-continuation.js";
 import { createIntegrationMergeDependencies } from "../scripts/integration/merge-composition.js";
 import { resolveReviewInvocation, type ReviewInvocationInput, type ReviewInvocationOptions } from "../scripts/review-gate/runtime/invocation.js";
@@ -136,7 +136,7 @@ export async function handleIntegrationCheckpoint(
     checkpoint: (root, workUnit) => commandReads.run(async () => {
       await requireUnreplacedGitObjects(exec, root, "checkpoint");
       const bound = await resolveIntegrationReviewInvocation({ ...invocation, commandReads, cwd: root, exec }, workUnit);
-      return checkpointIntegration({ schemaVersion: 1, workUnit }, {
+      return runIntegrationCheckpoint({ schemaVersion: 1, workUnit }, {
         ...createIntegrationCheckpointDependencies(bound),
         mergeGate: { run: async () => (await import("./check/run-cli.js")).runMergeGate(root), readHeadTree: (head, tree) => readCheckedOutHeadTree(bound.exec, root, head, tree) },
         verification: bound,

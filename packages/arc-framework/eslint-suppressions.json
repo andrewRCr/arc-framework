@@ -2327,7 +2327,7 @@
   },
   "src/scripts/review-gate/status-composition.ts": {
     "max-lines-per-function": {
-      "count": 4
+      "count": 3
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
