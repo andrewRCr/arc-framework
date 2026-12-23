@@ -309,8 +309,9 @@ other looks as `advisory-design-review-report.md`. What was taken, and why:
   `6a254c4601621ec593042abafcafc0266983f2d728a4acbf26ff414a94e7c32b`; second reader
   `12e4f37cf8d580a5382c95eb565b8261741e43b91a828f03af52500608ab749a`, prompt
   `005815623e71f98c64206b19b3014d16612500cd089fb4f74f659efa7d64957c`.
-- **Second reader's runner:** `separation-failure`. The list of earlier actions it was given carried a few of the
-  author's reasons. No finding rests on them, and the counting report is not affected.
+- **Runners:** the list of earlier actions that both readers were given carried a few of the author's reasons, such as
+  why a refused try costs little. The second reader labelled its run `separation-failure` for that, and the counting
+  reader labelled its run `independent`. No finding in either report rests on those reasons.
 - **Result:** 15 findings after merging one that both readers made, verified as 4 major and 11 minor. All 15 fixed. F1
   to F9 are the first reader's and F10 to F15 the second's.
 - **Folded version:** `44f9b217dbd686e7a0f121caa647f7ae07fbbea850184efed7d7ddeadf7f4651`.
