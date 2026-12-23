@@ -40,6 +40,16 @@ interface PseudoTerminalOptions {
   env: NodeJS.ProcessEnv;
 }
 
+/**
+ * refuse a missing directory before anything starts
+ *
+ * execFile and spawn would start the command in this process's own directory, the checkout the tests run from, and a
+ * case cut at its limit can resume after its afterEach cleared the directory variable it shares.
+ */
+function requireDirectory(cwd: string): void {
+  if (!cwd) throw new Error("No directory to run in: the caller passed none, so nothing was started");
+}
+
 /** capture an execFile invocation with a deadline independent of its callback */
 function execFileWithinLimit(
   file: string,
@@ -218,6 +228,7 @@ type AnchoredSequenceEntry =
  * @returns Trimmed standard output
  */
 export async function git(cwd: string, args: string[]): Promise<string> {
+  requireDirectory(cwd);
   const { stdout } = await execFileAsync(
     "git",
     ["-c", "core.hooksPath=/dev/null", ...args],
@@ -255,6 +266,7 @@ export async function runArc(
   cwd: string,
   options?: RunArcResultOptions,
 ): Promise<RunResult> {
+  requireDirectory(cwd);
   assertCliBuilt();
   // JSON contracts need a clean stdout channel. On Linux, `script` allocates a
   // pseudo-TTY whose transcript merges stderr into the captured stdout, so an
@@ -290,6 +302,7 @@ export async function runArcAnchored(
   cwd: string,
   options?: RunArcOptions,
 ): Promise<RunResult> {
+  requireDirectory(cwd);
   assertCliBuilt();
   const timeout = options?.timeout ?? CALL_LIMIT;
   recordCliInvocationForCurrentTest(timeout);
@@ -306,6 +319,7 @@ export async function runArcAnchoredSequence(
   cwd: string,
   options?: RunArcResultOptions & { anchorShellPath?: string },
 ): Promise<AnchoredSequenceResult> {
+  requireDirectory(cwd);
   assertCliBuilt();
   const timeout = options?.timeout ?? CALL_LIMIT;
   for (const entry of argsList) {
@@ -363,6 +377,7 @@ export async function runArcNoTty(
   cwd: string,
   options?: RunArcResultOptions,
 ): Promise<RunResult> {
+  requireDirectory(cwd);
   assertCliBuilt();
   const timeout = options?.timeout ?? CALL_LIMIT;
   recordCliInvocationForCurrentTest(timeout);
@@ -387,6 +402,7 @@ export async function runArcWithStdoutPipe(
   cwd: string,
   options?: RunArcResultOptions,
 ): Promise<RunResult> {
+  requireDirectory(cwd);
   assertCliBuilt();
   const timeout = options?.timeout ?? CALL_LIMIT;
   recordCliInvocationForCurrentTest(timeout);
@@ -417,6 +433,7 @@ export function runArcWithStdin(
   stdin: string,
   options?: RunArcOptions,
 ): Promise<RunResult> {
+  requireDirectory(cwd);
   assertCliBuilt();
   const timeout = options?.timeout ?? CALL_LIMIT;
   recordCliInvocationForCurrentTest(timeout);

@@ -1,4 +1,4 @@
-/** process limits exposed by the built-CLI launchers */
+/** process limits exposed by the built-CLI launchers, and their refusal to start without a directory */
 
 import { rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 import {
+  git,
   runArc,
   runArcAnchored,
   runArcAnchoredSequence,
@@ -100,4 +101,11 @@ it("runArcAnchored returns an early exit while a descendant holds its output ope
   expect(result.stdout).toContain("partial stdout");
   expect(result.stdout).toContain("partial stderr");
   expect(performance.now() - started).toBeLessThan(6_000);
+});
+
+// a case cut at its limit can resume after its afterEach cleared its shared directory and run in the worker's checkout
+it.each([undefined, ""])("git and runArc refuse a missing directory (%j) before starting anything", async (directory) => {
+  const missing = directory as string;
+  await expect(git(missing, ["status"])).rejects.toThrow("No directory to run in");
+  await expect(runArc(hanging, missing, options)).rejects.toThrow("No directory to run in");
 });
