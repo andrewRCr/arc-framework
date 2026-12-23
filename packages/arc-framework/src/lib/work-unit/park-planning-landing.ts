@@ -51,10 +51,11 @@ export async function validateCommittedParkPlanningTransitionStrict(
   const plannedRoot = resolveArcPath({ kind: "placement-root", tier: "planned" });
   const sourceDir = resolveArcPath({ kind: "placement-root", tier: "active" });
   const matcher = artifactMatcher(params.name);
-  const [plannedRootTree, sourceTree, operations] = await Promise.all([
+  const metaName = `meta-${params.name}.md`;
+  const [plannedRootTree, sourceTree, patch] = await Promise.all([
     readTreeEntries(deps, commit, plannedRoot),
     readTreeEntries(deps, parent, sourceDir),
-    readDiffOperations(deps, parent, commit),
+    readDiffOperations(deps, parent, commit, metaName),
   ]);
   const plannedCandidates = plannedRootTree.filter((entry) => matcher.test(posix.basename(entry.path)));
   if (plannedCandidates.length === 0) {
@@ -64,15 +65,14 @@ export async function validateCommittedParkPlanningTransitionStrict(
       evidence: "absent",
     };
   }
-  const plannedMetas = plannedCandidates.filter(
-    (entry) => posix.basename(entry.path) === `meta-${params.name}.md`,
-  );
+  const plannedMetas = plannedCandidates.filter((entry) => posix.basename(entry.path) === metaName);
   const plannedMeta = plannedMetas[0];
   if (plannedMetas.length !== 1 || plannedMeta === undefined) {
     return { status: "rejected", reason: "The transition does not contain a complete planning artifact group." };
   }
   const plannedDir = posix.dirname(plannedMeta.path);
-  const plannedMetaBytes = await requireBlob(deps, commit, plannedMeta.path);
+  const plannedMetaBytes = patch.writtenMetaBlobs.get(plannedMeta.path)
+    ?? await requireBlob(deps, commit, plannedMeta.path);
   const plannedRecord = parseMetaRecord(decodeUtf8(plannedMetaBytes));
   if (plannedRecord.state !== "Planning" || plannedRecord.branch !== params.branch) {
     return { status: "rejected", reason: "The planned result does not match its planning branch." };
@@ -102,7 +102,6 @@ export async function validateCommittedParkPlanningTransitionStrict(
   );
   const plannedEntries = selectExactArtifactGroup(plannedTree, plannedDir, matcher);
   const sourceEntries = selectExactArtifactGroup(sourceTree, sourceDir, matcher);
-  const metaName = `meta-${params.name}.md`;
   if (
     !plannedEntries.some((entry) => posix.basename(entry.path) === metaName)
     || !sourceEntries.some((entry) => posix.basename(entry.path) === metaName)
@@ -118,17 +117,17 @@ export async function validateCommittedParkPlanningTransitionStrict(
     parent,
     commit,
     params.name,
-    operations,
+    patch.operations,
     sourceEntries,
     plannedEntries,
   );
 
-  await Promise.all(plannedEntries.map(async (entry) => {
+  // patch coverage already established a readable write for every planned artifact
+  for (const entry of plannedEntries) {
     if (entry.mode !== "100644" || entry.type !== "blob") {
       throw new Error(`The park transition requires regular non-executable files: ${entry.path}`);
     }
-    await requireBlob(deps, commit, entry.path);
-  }));
+  }
   return {
     status: "resolved",
     transition: { commit },
@@ -270,7 +269,8 @@ async function readDiffOperations(
   deps: ParkPlanningTransitionValidationDeps,
   parent: string,
   commit: string,
-): Promise<PatchOperation[]> {
+  metaName: string,
+): Promise<{ operations: PatchOperation[]; writtenMetaBlobs: ReadonlyMap<ManagedPath, Uint8Array> }> {
   const { stdout } = await deps.exec(
     "git",
     ["diff-tree", "--no-commit-id", "--name-status", "--no-renames", "-r", "-z", parent, commit],
@@ -279,6 +279,7 @@ async function readDiffOperations(
   const fields = splitNull(stdout);
   if (fields.length % 2 !== 0) throw new Error("Malformed Git name-status output.");
   const operations: PatchOperation[] = [];
+  const writtenMetaBlobs = new Map<ManagedPath, Uint8Array>();
   for (let index = 0; index < fields.length; index += 2) {
     const status = fields[index];
     const pathText = fields[index + 1];
@@ -289,12 +290,14 @@ async function readDiffOperations(
       continue;
     }
     if (status === "A" || status === "M") {
-      operations.push(writeOperation(path, await requireBlob(deps, commit, path)));
+      const bytes = await requireBlob(deps, commit, path);
+      operations.push(writeOperation(path, bytes));
+      if (posix.basename(path) === metaName) writtenMetaBlobs.set(path, bytes);
       continue;
     }
     throw new Error(`Unsupported park transition operation ${status}: ${path}`);
   }
-  return operations;
+  return { operations, writtenMetaBlobs };
 }
 
 function gitCwd(deps: ParkPlanningTransitionValidationDeps): { cwd: string } | undefined {

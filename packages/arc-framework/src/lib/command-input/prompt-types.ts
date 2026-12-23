@@ -1,4 +1,4 @@
-/** Typed question values, renderer boundary and policy outcomes. */
+/** typed question values, renderer boundary and policy outcomes */
 import type { InteractionContext } from "./interaction-context.js";
 
 export type PromptOutcome<Value> =
@@ -42,7 +42,7 @@ export interface MultiselectQuestion<Value> extends PromptValues<Value[]> {
   readonly maxItems?: number;
 }
 
-/** Only this injected boundary may draw a question or observe terminal cancellation. */
+/** only this injected boundary may draw a question or observe terminal cancellation */
 export interface PromptRenderer {
   readonly confirm: (context: InteractionContext, question: ConfirmQuestion) => Promise<RenderedPrompt<boolean>>;
   readonly text: (context: InteractionContext, question: TextQuestion) => Promise<RenderedPrompt<string>>;

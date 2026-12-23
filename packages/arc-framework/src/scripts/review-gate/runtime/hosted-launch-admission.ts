@@ -152,19 +152,25 @@ export function selectHostedLaunchPolicyProgress(progress: LaneProgressState, id
   return { ...progress, attempts, completedPasses };
 }
 
-/** select the attempts that may count toward a head-bound lane's bar */
-export async function readLaunchedPolicyOwner(input: Pick<ReviewInvocationInput, "workItem" | "store">, repositoryId: string):
-Promise<((owner: LaneProgressState) => LaneProgressState) | undefined> {
+/** read whether the owner has a live launch, with the selection of the attempts its launches name, from one launch read */
+export async function readLaunchedPolicyView(input: Pick<ReviewInvocationInput, "workItem" | "store">, repositoryId: string):
+Promise<{ hasLaunch: boolean; select: (owner: LaneProgressState) => LaneProgressState } | undefined> {
   const { store, workItem } = input;
   if (store?.capabilities.stateOffBranch !== true || workItem === undefined) return undefined;
   const [launches, confirmed] = await Promise.all([
     listLiveReviewLaunches(store, workItem), readConfirmedLocalResults(createReviewDecisionPort(store, workItem)),
   ]);
   const ids = reviewLaunchRequestIds(launches.filter(record => record.value.repositoryId === repositoryId).map(record => record.value));
-  return owner => {
+  return { hasLaunch: launches.length > 0, select: owner => {
     const attempts = owner.attempts.filter(attempt => ids.has(reviewAttemptLaunchRequestId(attempt) ?? "")
       && (attempt.local === undefined || !attempt.terminalProducer || confirmed.has(attempt.attemptId)));
     return { ...owner, attempts, completedPasses: new Set(attempts.filter(attempt => attempt.terminalProducer)
       .map(attempt => attempt.logicalPass)).size };
-  };
+  } };
+}
+
+/** select the attempts that may count toward a head-bound lane's bar */
+export async function readLaunchedPolicyOwner(input: Pick<ReviewInvocationInput, "workItem" | "store">, repositoryId: string):
+Promise<((owner: LaneProgressState) => LaneProgressState) | undefined> {
+  return (await readLaunchedPolicyView(input, repositoryId))?.select;
 }

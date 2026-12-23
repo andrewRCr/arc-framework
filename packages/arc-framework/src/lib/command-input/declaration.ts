@@ -1,5 +1,5 @@
 /**
- * Typed policy declarations for command-owned input and interaction sites.
+ * typed policy declarations for command-owned input and interaction sites
  */
 
 import { z } from "zod";
@@ -8,7 +8,7 @@ import { ArcError } from "../kernel/index.js";
 
 const CommandPathSchema = z.string().trim().min(1).regex(/^[a-z0-9][a-z0-9-]*(?: [a-z0-9][a-z0-9-]*)*$/u);
 
-/** How a command obtains or authorizes one semantic input site. */
+/** how a command obtains or authorizes one semantic input site */
 export const AcquisitionClassSchema = z.enum([
   "supplied",
   "derived",
@@ -27,16 +27,16 @@ export const AcquisitionClassSchema = z.enum([
   "subprocess",
 ]);
 
-/** How a command obtains or authorizes one semantic input site. */
+/** how a command obtains or authorizes one semantic input site */
 export type AcquisitionClass = z.infer<typeof AcquisitionClassSchema>;
 
-/** Whether a site's value belongs to the canonical command object schema. */
+/** whether a site's value belongs to the canonical command object schema */
 export const SchemaOwnershipSchema = z.enum(["owned", "opaque", "none"]);
 
-/** Behavior when an interactive acquisition is cancelled. */
+/** behavior when an interactive acquisition is cancelled */
 export const CancellationBehaviorSchema = z.enum(["stop", "skip", "safe-default", "not-applicable"]);
 
-/** Behavior when the invocation cannot interact. */
+/** behavior when the invocation cannot interact */
 export const NoInputBehaviorSchema = z.enum([
   "same",
   "preserve-absent",
@@ -50,7 +50,7 @@ export const NoInputBehaviorSchema = z.enum([
   "disable-terminal-input",
 ]);
 
-/** Child-process interaction policy represented by an inventory site. */
+/** child-process interaction policy represented by an inventory site */
 export const SubprocessPolicySchema = z.enum([
   "none",
   "close-stdin",
@@ -61,7 +61,7 @@ export const SubprocessPolicySchema = z.enum([
   "opaque-arguments",
 ]);
 
-/** Stable source location for a syntactic or declaration-originated site. */
+/** stable source location for a syntactic or declaration-originated site */
 export const CommandInputSourceSchema = z.object({
   file: z.string().min(1),
   symbol: z.string().min(1).optional(),
@@ -73,7 +73,7 @@ export const CommandInputSourceSchema = z.object({
   }).strict().optional(),
 }).strict();
 
-/** Complete policy for one input-bearing or interaction-capable site. */
+/** complete policy for one input-bearing or interaction-capable site */
 export const CommandInputSiteSchema = z.object({
   id: z.string().min(1).regex(/^[a-z0-9][a-z0-9.-]*$/u),
   source: CommandInputSourceSchema,
@@ -94,26 +94,26 @@ export const CommandInputSiteSchema = z.object({
   subprocess: SubprocessPolicySchema,
 }).strict();
 
-/** Complete typed policy for one input-bearing or interaction-capable site. */
+/** complete typed policy for one input-bearing or interaction-capable site */
 export type CommandInputSite = z.input<typeof CommandInputSiteSchema>;
 
-/** The supported question forms carried by a prompt declaration. */
+/** the supported question forms carried by a prompt declaration */
 export type PromptForm = "confirm" | "select" | "text" | "multiselect";
 declare const promptSiteBrand: unique symbol;
 type PromptNoInputBehavior = "use-default" | "require-explicit" | "require-authority" | "proceed" | "refuse";
 
-/** A declaration-bound question whose form determines its answer type. */
+/** a declaration-bound question whose form determines its answer type */
 export type PromptSite<Form extends PromptForm> = Readonly<Omit<z.output<typeof CommandInputSiteSchema>, "origin" | "form" | "automation">>
   & { readonly automation: Readonly<Omit<z.output<typeof CommandInputSiteSchema>["automation"], "noInput">>
       & { readonly noInput: PromptNoInputBehavior }; readonly origin: "prompt"; readonly form: Form; readonly [promptSiteBrand]: Form };
 
 /**
- * Declare one exported prompt constant with a stable identity and complete policy.
- * @param id - Literal semantic site identity
- * @param form - Question form
- * @param source - Declaring module and exported constant
- * @param policy - Non-interactive and cancellation policy
- * @returns An immutable branded prompt site
+ * declare one exported prompt constant with a stable identity and complete policy
+ * @param id - literal semantic site identity
+ * @param form - question form
+ * @param source - declaring module and exported constant
+ * @param policy - non-interactive and cancellation policy
+ * @returns an immutable branded prompt site
  */
 export function declarePromptSite<const Form extends PromptForm>(id: string, form: Form,
   source: { readonly file: string; readonly symbol: string },
@@ -124,9 +124,9 @@ export function declarePromptSite<const Form extends PromptForm>(id: string, for
 }
 
 /**
- * Build a stable declaration site for one AST-discovered interaction.
+ * build a stable declaration site for one AST-discovered interaction.
  *
- * The caller supplies every semantic policy field; this helper derives only the
+ * the caller supplies every semantic policy field; this helper derives only the
  * mechanical identity used to join the declaration to the source scan.
  */
 export function declareInteractionSite(
@@ -150,7 +150,7 @@ export function declareInteractionSite(
   };
 }
 
-/** Build a declaration override for one Commander option discovered in `cli.ts`. */
+/** build a declaration override for one Commander option discovered in `cli.ts` */
 export function declareCliOptionSite(
   option: string,
   policy: Omit<CommandInputSite, "id" | "source" | "origin">,
@@ -163,7 +163,7 @@ export function declareCliOptionSite(
   };
 }
 
-/** Build a declaration override for one Commander operand discovered in `cli.ts`. */
+/** build a declaration override for one Commander operand discovered in `cli.ts` */
 export function declareCliOperandSite(
   operand: string,
   policy: Omit<CommandInputSite, "id" | "source" | "origin">,
@@ -176,7 +176,7 @@ export function declareCliOperandSite(
   };
 }
 
-/** A canonical command's complete non-syntactic input-policy declaration. */
+/** a canonical command's complete non-syntactic input-policy declaration */
 export const CommandInputDeclarationSchema = z.object({
   commandPath: CommandPathSchema,
   aliases: z.array(CommandPathSchema).default([]),
@@ -184,19 +184,19 @@ export const CommandInputDeclarationSchema = z.object({
   sites: z.array(CommandInputSiteSchema),
 }).strict();
 
-/** A canonical command's complete non-syntactic input-policy declaration. */
+/** a canonical command's complete non-syntactic input-policy declaration */
 export type CommandInputDeclaration = z.input<typeof CommandInputDeclarationSchema>;
 
 type ParsedCommandInputDeclaration = z.output<typeof CommandInputDeclarationSchema>;
 
-/** Stable declaration-validation failure variants. */
+/** stable declaration-validation failure variants */
 export type CommandInputDeclarationErrorCode =
   | "command-input.declaration.invalid"
   | "command-input.declaration.contradictory"
   | "command-input.declaration.duplicate"
   | "command-input.declaration.dangling-alias";
 
-/** Command-input declaration failure with command-domain diagnostics. */
+/** command-input declaration failure with command-domain diagnostics */
 export class CommandInputDeclarationError extends ArcError {
   override readonly code: CommandInputDeclarationErrorCode;
 
@@ -281,10 +281,10 @@ function freezeDeclaration(value: ParsedCommandInputDeclaration): ParsedCommandI
 }
 
 /**
- * Parse and validate one command-owned declaration.
+ * parse and validate one command-owned declaration
  *
- * @param input - Untrusted declaration input.
- * @returns An immutable canonical declaration.
+ * @param input - untrusted declaration input
+ * @returns an immutable canonical declaration
  */
 export function defineCommandInputDeclaration(input: CommandInputDeclaration): ParsedCommandInputDeclaration {
   const parsed = CommandInputDeclarationSchema.safeParse(input);
@@ -314,10 +314,10 @@ export function defineCommandInputDeclaration(input: CommandInputDeclaration): P
 }
 
 /**
- * Validate a complete declaration set and return it in deterministic order.
+ * validate a complete declaration set and return it in deterministic order
  *
- * @param inputs - Command-owned declarations to compose.
- * @returns Immutable declarations sorted by canonical command path.
+ * @param inputs - command-owned declarations to compose
+ * @returns immutable declarations sorted by canonical command path
  */
 export function defineCommandInputDeclarations(
   inputs: readonly CommandInputDeclaration[],

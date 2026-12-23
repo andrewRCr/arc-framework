@@ -91,7 +91,7 @@ export function archivedRecordDiagnostic(ref: string, root: string, diagnostic: 
   const key = `${ref}:${root}${diagnostic.key}`;
   const text = diagnostic.remedy.text.includes(diagnostic.key)
     ? diagnostic.remedy.text.replaceAll(diagnostic.key, key) : `${diagnostic.remedy.text} Archive entry: ${key}.`;
-  return { ...diagnostic, key, remedy: { ...diagnostic.remedy, text } };
+  return { ...diagnostic, key, storedPath: diagnostic.key, remedy: { ...diagnostic.remedy, text } };
 }
 
 /** Compare a parsed origin or conflict target with its containing ref's owner. */

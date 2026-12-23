@@ -1,8 +1,8 @@
-/** Own request-wide interruption while each selected check retains its facade lifetime. */
+/** own request-wide interruption while each selected check retains its facade lifetime */
 import { prepareSelectedCheckExecution, type CheckExecutionAttempt, type CheckExecutionPreparation,
   type PreparedCheckExecution, type RetainedCheckExecution } from "./execution.js";
 
-/** One invocation's runner attempts, including preparations that have no context yet. */
+/** one invocation's runner attempts, including preparations that have no context yet */
 export interface CheckRunnerRequestControl {
   readonly interrupted: boolean;
   readonly prepare: typeof prepareSelectedCheckExecution;
@@ -11,7 +11,7 @@ export interface CheckRunnerRequestControl {
 
 interface OwnedAttempt { attempt: CheckExecutionAttempt; completed: Promise<void>; complete(): void }
 
-/** Attach signal handling only when a configured runner is actually prepared. */
+/** attach signal handling only when a configured runner is actually prepared */
 export function createCheckRunnerRequestControl(): CheckRunnerRequestControl { return new RunnerRequestControl(); }
 
 class RunnerRequestControl implements CheckRunnerRequestControl {
@@ -90,7 +90,7 @@ class RunnerRequestControl implements CheckRunnerRequestControl {
       process.stderr.write("Stopping local adapters; retained inputs may require provider recovery. Interrupt again to exit without waiting.\n");
       for (const owned of this.active) owned.attempt.terminate();
     } else {
-      // Uncertain closures already left the active set; their recovery would otherwise print only after exit.
+      // uncertain closures already left the active set; their recovery would otherwise print only after exit
       const plans = new Set([...this.retained.map(retained => retained.planId),
         ...[...this.active].flatMap(owned => owned.attempt.retained === undefined ? [] : [owned.attempt.retained.planId])]);
       process.stderr.write(`Exiting without settlement; inspect and settle retained plans before retrying: ${[...plans].join(", ") || "none recorded"}.\n`);

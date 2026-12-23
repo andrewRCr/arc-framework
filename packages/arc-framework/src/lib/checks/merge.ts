@@ -1,21 +1,21 @@
-/** Paths authored or historically conflicted during an active merge. */
+/** paths authored or historically conflicted during an active merge */
 import { readFile as fsReadFile } from "node:fs/promises";
 import type { GitExec } from "../git/exec.js";
 import { isGitObjectId } from "../git/object-id.js";
 
-/** Active parents and the exact paths whose conclusion needs checking. */
+/** active parents and the exact paths whose conclusion needs checking */
 export interface MergeCheckPaths { merged: string[]; paths: string[]; unresolved?: true }
-/** Filesystem boundary for checkout-private merge metadata. */
+/** filesystem boundary for checkout-private merge metadata */
 export type MergeMetadataReader = (path: string) => Promise<string>;
 
 /**
- * Unite recorded conflicts with staged paths that differ from every parent.
+ * unite recorded conflicts with staged paths that differ from every parent
  * @param git - Git process boundary scoped to the checkout
- * @param root - Repository root
- * @param head - Captured first-parent commit
- * @param tree - Exact staged tree
- * @param readFile - Merge metadata filesystem boundary
- * @returns Active merge coordinates, or no observation outside a merge
+ * @param root - repository root
+ * @param head - captured first-parent commit
+ * @param tree - exact staged tree
+ * @param readFile - merge metadata filesystem boundary
+ * @returns active merge coordinates, or no observation outside a merge
  */
 export async function readMergeCheckPaths(
   git: GitExec, root: string, head: string, tree: string,
@@ -46,7 +46,7 @@ async function readRecordedConflicts(git: GitExec, root: string, message: string
   paths: string[]; unresolved?: true;
 }> {
   const lines = message.split("\n");
-  // Git comments physical lines without quoting pathnames. A newline followed by a tab can mimic another record.
+  // Git comments physical lines without quoting pathnames. a newline followed by a tab can mimic another record.
   const prefixes = [...new Set(["", ...lines.flatMap(line => {
     const header = /^(.*?) ?Conflicts:$/u.exec(line);
     return header?.[1] === undefined ? [] : [header[1]];
@@ -81,7 +81,7 @@ interface ConflictPartition { count: 1 | 2; path?: string; next?: number }
 function decodeConflictRecords(text: string, candidates: Map<string, { path: string; record: string }[]>): {
   paths: string[]; unresolved?: true;
 } {
-  // Count complete partitions, capped at two. Only a unique partition establishes exact conflict names.
+  // count complete partitions, capped at two. only a unique partition establishes exact conflict names.
   const states = new Map<number, ConflictPartition>([[text.length, { count: 1 }]]);
   const offsets = [0, ...Array.from(text.matchAll(/\n/gu), match => match.index + 1)];
   for (const offset of offsets.reverse()) {

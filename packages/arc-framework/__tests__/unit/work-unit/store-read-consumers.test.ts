@@ -27,7 +27,6 @@ import { writeMetaCohort } from "../../../src/lib/store/kinds/meta/writers.js";
 
 const quietLocusPorts: StoreLifecycleStatusPorts = {
   findHoldingCheckout: async () => ({ kind: "none" as const }),
-  readInFlightWarnings: async () => [],
 };
 
 async function checkoutClaim(name: string, uid?: string) {

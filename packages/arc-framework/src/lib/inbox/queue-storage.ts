@@ -1,4 +1,4 @@
-/** Exact queue-record reads and minimal byte-preserving whole-queue writes. */
+/** exact queue-record reads and minimal byte-preserving whole-queue writes */
 import { OwnerIdentitySchema, recordReferences, type RecordReference } from "../store/identity.js";
 import { generateRankBetween } from "../store/concurrency/rank.js";
 import { parseEntryList } from "../store/kinds/entry-list.js";
@@ -12,14 +12,14 @@ import { queueRankAssignments, type QueueReference } from "./queue-ranks.js";
 import type { InboxContext, InboxOutcome } from "./types.js";
 import type { QueueMember } from "./queue.js";
 
-/** A queue member's original raw bytes are reused unless its reference/rank changes. */
+/** a queue member's original raw bytes are reused unless its reference/rank changes */
 export interface StoredQueueMember extends QueueMember { raw: string }
-/** Queue document and all exact mutation evidence. */
+/** queue document and all exact mutation evidence */
 export interface QueueState { reference: RecordReference; saved: StoreRecord | null; members: StoredQueueMember[] }
-/** Read and validate every member, including its list qualifier and fractional rank.
- * @param context - Store bound to the person whose queue is read.
- * @param mode - Whole-queue replacement may discard malformed members at the observed version.
- * @returns Complete rank-ordered queue or refusal.
+/** read and validate every member, including its list qualifier and fractional rank
+ * @param context - store bound to the person whose queue is read
+ * @param mode - whole-queue replacement may discard malformed members at the observed version
+ * @returns complete rank-ordered queue or refusal
  */
 export async function readQueueState(context: InboxContext, mode: "list" | "replace" = "list"): Promise<InboxOutcome<QueueState>> {
   const owner = OwnerIdentitySchema.safeParse({ type: "person", name: context.identity });
@@ -28,7 +28,7 @@ export async function readQueueState(context: InboxContext, mode: "list" | "repl
   const read = await context.store.read({ reference });
   if (read.status === "refused") return read.refusal.code === "not-found" ? { status: "ok", result: { reference, saved: null, members: [] } } : { status: "refused", refusal: withProvenance(read.refusal) };
   const members = parseQueueMembers(read.result.content);
-  // A malformed queue reports the version it was read at, so a repair can replace exactly what was read.
+  // a malformed queue reports the version it was read at, so a repair can replace exactly what was read
   if (members.status === "refused" && mode === "list") return { status: "refused", refusal: { ...members.refusal, foundVersion: read.result.version } };
   return { status: "ok", result: { reference: read.result.reference, saved: read.result, members: members.status === "ok" ? members.result : [] } };
 }
@@ -49,11 +49,11 @@ function parseQueueMembers(content: string): InboxOutcome<StoredQueueMember[]> {
   return { status: "ok", result: members.sort(compareQueueMembers) };
 }
 
-/** Reassign minimal ranks and render the requested set while retaining unmodified entry bytes.
- * @param state - Existing queue at its observed record version.
- * @param desired - Requested whole-queue order.
- * @param titles - Current reference titles, keyed by qualified inbox ID.
- * @returns New document text and its rank-ordered member result.
+/** reassign minimal ranks and render the requested set while retaining unmodified entry bytes
+ * @param state - existing queue at its observed record version
+ * @param desired - requested whole-queue order
+ * @param titles - current reference titles, keyed by qualified inbox ID
+ * @returns new document text and its rank-ordered member result
  */
 export function renderQueueSet(state: QueueState, desired: readonly QueueReference[], titles: ReadonlyMap<string, string>): { content: string; members: StoredQueueMember[] } {
   const assignments = new Map(queueRankAssignments(state.members, desired).map((assignment) => [assignment.uid, assignment.rank]));

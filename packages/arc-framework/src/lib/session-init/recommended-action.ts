@@ -1,7 +1,7 @@
 /**
- * Pre-computed synchronization recommendations for session initialization.
+ * pre-computed synchronization recommendations for session initialization.
  *
- * Pure helper: takes resolved worktree and dirty signals plus the worktree
+ * pure helper: takes resolved worktree and dirty signals plus the worktree
  * pull policy and returns the action verb and prompt text for entry compilation.
  *
  * @module
@@ -35,34 +35,34 @@ type SessionBaseDistanceStatus = BaseDistanceStatusResult | BaseDistanceSnapshot
 type SessionBaseBranchStatus = BaseBranchSyncStatusResult | BaseBranchSnapshotAnalysisResult;
 
 /**
- * Recommended channel disposition consumed by entry compilation.
+ * recommended channel disposition consumed by entry compilation
  *
- * - `pull` — recommend an automatic channel action when policy and evidence permit.
- * - `prompt` — issue the prompt; a non-empty `recommendedPromptText` accompanies.
- * - `surface` — surface the channel's state in orientation; do not prompt or pull.
- * - `skip` — channel is in a no-action state.
+ * - `pull` — recommend an automatic channel action when policy and evidence permit
+ * - `prompt` — issue the prompt; a non-empty `recommendedPromptText` accompanies
+ * - `surface` — surface the channel's state in orientation; do not prompt or pull
+ * - `skip` — channel is in a no-action state
  */
 export type RecommendedAction = "pull" | "prompt" | "surface" | "skip";
 
-/** Worktree-channel pull policy. Mirrors `session.init_pull.worktree` enum (no `always`). */
+/** worktree-channel pull policy. mirrors `session.init_pull.worktree` enum (no `always`). */
 export type WorktreePullPolicy = "manual" | "prompt";
 
-/** Base-branch-channel pull policy. Mirrors `session.init_pull.base` enum. */
+/** base-branch-channel pull policy. mirrors `session.init_pull.base` enum. */
 export type BaseBranchSyncPullPolicy = "manual" | "prompt" | "always";
 
-/** Per-channel recommendation. */
+/** per-channel recommendation */
 export interface ChannelRecommendation {
   recommendedAction: RecommendedAction;
-  /** Composed prompt text when `recommendedAction === "prompt"`; empty string otherwise. */
+  /** composed prompt text when `recommendedAction === "prompt"`; empty string otherwise */
   recommendedPromptText: string;
 }
 
 /**
- * Compose the workflow-facing action and narration for branch-gone recovery.
+ * compose the workflow-facing action and narration for branch-gone recovery
  *
- * @param recovery - Evidence-qualified recovery cascade result.
- * @param dirty - Current working-tree state used to guard automatic switching.
- * @returns Recovery result enriched with one workflow-ready action and narration.
+ * @param recovery - evidence-qualified recovery cascade result
+ * @param dirty - current working-tree state used to guard automatic switching
+ * @returns recovery result enriched with one workflow-ready action and narration
  */
 export function inferBranchGoneRecovery(
   recovery: CascadeResolution,
@@ -160,20 +160,20 @@ function recoveryCandidateRepair(candidate: Extract<CascadeResolution, { kind: "
     + `Repair checkout authority at ${candidate.worktreePath} and retry recovery.`;
 }
 
-/** Inputs to {@link inferSessionInitRecommendations}. */
+/** inputs to {@link inferSessionInitRecommendations} */
 export interface RecommendationInput {
   worktree: SessionWorktreeStatus;
   worktreePullPolicy: WorktreePullPolicy;
   dirty: DirtyStateResult;
   /**
-   * Patch-equal supersession verdict for the diverged sub-state, or null when
-   * not diverged / not computed. When superseded, the worktree channel
+   * patch-equal supersession verdict for the diverged sub-state, or null when
+   * not diverged / not computed. when superseded, the worktree channel
    * downgrades its generic reconcile to the lossless-reset offer.
    */
   supersession: SupersessionResult | null;
 }
 
-/** Output of {@link inferSessionInitRecommendations}. */
+/** output of {@link inferSessionInitRecommendations} */
 export interface RecommendationOutput {
   worktree: ChannelRecommendation;
 }
@@ -181,10 +181,10 @@ export interface RecommendationOutput {
 const DIRTY_TREE_WARNING = "Working tree dirty — stash or commit before accepting.";
 
 /**
- * Compose workflow-ready guidance for approved work whose base relation is unavailable.
+ * compose workflow-ready guidance for approved work whose base relation is unavailable
  *
- * @param relation - Evidence-qualified completion-tail base relation.
- * @returns Guidance that names the required next evidence without claiming mergeability.
+ * @param relation - evidence-qualified completion-tail base relation
+ * @returns guidance that names the required next evidence without claiming mergeability
  */
 export function composeMergeabilityGuidance(relation: BehindBaseRelation): string {
   if (relation.status === "not-applicable") {
@@ -203,23 +203,23 @@ export function composeMergeabilityGuidance(relation: BehindBaseRelation): strin
 }
 
 /**
- * Compose the worktree channel recommendation.
+ * compose the worktree channel recommendation.
  *
- * State table (config × state):
- * - `remote-ahead` + `prompt` → action=prompt, channel-named + count-included prompt text.
- * - `remote-ahead` + `manual` → action=surface, prompt text empty.
- * - `diverged` + patch-equal supersession → action=surface, downgraded lossless-reset offer text.
- * - `local-ahead` / `diverged` / `branch-gone` / `remote-unavailable` → action=surface, prompt text empty.
- * - `clean` / `no-upstream` / `detached-head` / `no-remote` / `skipped` → action=skip.
+ * state table (config × state):
+ * - `remote-ahead` + `prompt` → action=prompt, channel-named + count-included prompt text
+ * - `remote-ahead` + `manual` → action=surface, prompt text empty
+ * - `diverged` + patch-equal supersession → action=surface, downgraded lossless-reset offer text
+ * - `local-ahead` / `diverged` / `branch-gone` / `remote-unavailable` → action=surface, prompt text empty
+ * - `clean` / `no-upstream` / `detached-head` / `no-remote` / `skipped` → action=skip
  *
  * `branch-gone` surfaces rather than prompts: the recovery (cascade + candidate
  * prompt) is a state-keyed workflow arm, not a new `recommendedAction` member.
  *
  * `diverged` stays `surface` in both cases — the workflow renders the generic
- * reconcile from state. When the local-ahead commits are patch-equal to a
+ * reconcile from state. when the local-ahead commits are patch-equal to a
  * rebased remote prefix (`supersession.superseded`), the channel additionally
  * carries the superseded-commits explanation, a dirty-tree warning when needed,
- * and the reset question. Genuine divergence keeps the empty text.
+ * and the reset question. genuine divergence keeps the empty text.
  */
 function inferWorktree(
   worktree: SessionWorktreeStatus,
@@ -256,13 +256,13 @@ function inferWorktree(
   }
 }
 
-/** Explain the content preserved when superseded local commits are dropped. */
+/** explain the content preserved when superseded local commits are dropped */
 export function composeSupersessionHead(branch: string | null): string {
   const remote = `origin/${branch ?? "<branch>"}`;
   return `Local commits are superseded by rebased equivalents on \`${remote}\`; dropping them loses nothing.`;
 }
 
-/** Compose the reset question with a warning about discarded working-tree edits. */
+/** compose the reset question with a warning about discarded working-tree edits */
 function composeSupersessionPromptText(branch: string | null, dirty: DirtyStateResult): string {
   const lines = [composeSupersessionHead(branch)];
   if (dirty.state === "dirty") {
@@ -274,17 +274,17 @@ function composeSupersessionPromptText(branch: string | null, dirty: DirtyStateR
 }
 
 /**
- * Compose the base-distance channel recommendation — the behind-base reconcile
+ * compose the base-distance channel recommendation — the behind-base reconcile
  * advisory.
  *
- * Only behind-base drift (`remote-ahead` / `diverged`) warrants a surface; the
+ * only behind-base drift (`remote-ahead` / `diverged`) warrants a surface; the
  * branch being merely ahead of an unmoved base (`local-ahead`), at parity
- * (`clean`), or in any degraded state surfaces nothing. The recommendation is
+ * (`clean`), or in any degraded state surfaces nothing. the recommendation is
  * always `surface` (never `prompt`): it is advisory orientation, never an
  * action gate — the workflow renders it and the developer decides whether to
  * reconcile.
  *
- * Returns skip when `baseDistance` is null (slot failed to resolve).
+ * returns skip when `baseDistance` is null (slot failed to resolve).
  */
 export function inferBaseDistance(
   baseDistance: SessionBaseDistanceStatus | null,
@@ -302,28 +302,28 @@ export function inferBaseDistance(
 }
 
 /**
- * Compose the base-branch-sync channel recommendation — the silently-stale
+ * compose the base-branch-sync channel recommendation — the silently-stale
  * local base advisory and its config-gated fast-forward offer.
  *
- * Safety model for the auto action (`git fetch origin <base>:<base>`):
- * - Base checked out **here** → `skip` (worktree channel owns pull / dirty).
- * - Base checked out **elsewhere** or locus **unknown** → never `pull` /
- *   `prompt`; degrade to a primary-aware `surface` when the base is behind.
- * - Base **not** checked out → shared {@link decideInboundPull} matrix with
- *   `tree: "clean"` always. Current-worktree dirt is irrelevant: fetch-into-ref
+ * safety model for the auto action (`git fetch origin <base>:<base>`):
+ * - base checked out **here** → `skip` (worktree channel owns pull / dirty)
+ * - base checked out **elsewhere** or locus **unknown** → never `pull` /
+ *   `prompt`; degrade to a primary-aware `surface` when the base is behind
+ * - base **not** checked out → shared {@link decideInboundPull} matrix with
+ *   `tree: "clean"` always. current-worktree dirt is irrelevant: fetch-into-ref
  *   only moves a non-checked-out branch tip.
  *
- * Decision mapping when auto is viable (not checked out):
- * - `ff-pull` → action=pull (auto-fast-forward; `always` on a behind base).
- * - `prompt` → action=prompt, with the fast-forward offer text.
- * - `block` (diverged base) → action=surface, not-fast-forwardable advisory.
+ * decision mapping when auto is viable (not checked out):
+ * - `ff-pull` → action=pull (auto-fast-forward; `always` on a behind base)
+ * - `prompt` → action=prompt, with the fast-forward offer text
+ * - `block` (diverged base) → action=surface, not-fast-forwardable advisory
  * - `surface` → action=surface with the behind advisory when the base is merely
- *   behind under `manual`; action=skip for degraded states (no actionable text).
- * - `no-op` (base current or only ahead) → action=skip.
+ *   behind under `manual`; action=skip for degraded states (no actionable text)
+ * - `no-op` (base current or only ahead) → action=skip
  *
  * `isTty` is fixed `true`: the session-init agent always owns the prompt
  * interactively, so the matrix's non-TTY auto-skip is the `arc sync` automated
- * path's concern, not this channel's. Returns skip when `baseBranchSync` is null
+ * path's concern, not this channel's. returns skip when `baseBranchSync` is null
  * (slot failed to resolve).
  */
 export function inferBaseBranchSync(
@@ -354,14 +354,14 @@ export function inferBaseBranchSync(
     }
   }
 
-  // This worktree holds the base — worktree channel owns pull, dirty, and
-  // divergence for HEAD. The base-ref channel would only double-report.
+  // this worktree holds the base — worktree channel owns pull, dirty, and
+  // divergence for HEAD. the base-ref channel would only double-report.
   if (checkout.kind === "current") {
     return { recommendedAction: "skip", recommendedPromptText: "" };
   }
 
   // fetch-into-ref never touches the current worktree's files; always pass a
-  // clean tree so the matrix's dirty-refuse arm does not gate this channel.
+  // clean tree so the matrix's dirty-refuse arm does not gate this channel
   const decision = decideInboundPull({
     compareState: baseBranchSync.state,
     tree: "clean",
@@ -369,7 +369,7 @@ export function inferBaseBranchSync(
     isTty: true,
   });
 
-  // Checked out elsewhere (or locus unknown): never auto-fire fetch-into-ref.
+  // checked out elsewhere (or locus unknown): never auto-fire fetch-into-ref
   if (checkout.kind === "elsewhere" || checkout.kind === "unknown") {
     return mapBaseBranchSyncWhenCheckedOut(baseBranchSync, checkout, decision);
   }
@@ -384,8 +384,8 @@ function mapBaseBranchRefreshRemedy(
   if (checkout.kind === "current") {
     return { recommendedAction: "skip", recommendedPromptText: "" };
   }
-  // A published remedy means the local base is absent or its advertised object is not yet
-  // present. The pull and prompt arms fast-forward with a plain fetch-into-ref, which skips
+  // a published remedy means the local base is absent or its advertised object is not yet
+  // present. the pull and prompt arms fast-forward with a plain fetch-into-ref, which skips
   // the fast-forward proof, cross-worktree checkout exclusion, and concurrent-move
   // revalidation the explicit verb performs — so these states surface that verb rather than
   // dispatching the weaker operation in its place.
@@ -395,7 +395,7 @@ function mapBaseBranchRefreshRemedy(
   };
 }
 
-/** Map the inbound-pull decision when fetch-into-ref is viable. */
+/** map the inbound-pull decision when fetch-into-ref is viable */
 function mapBaseBranchSyncWhenFree(
   baseBranchSync: SessionBaseBranchStatus,
   decision: ReturnType<typeof decideInboundPull>,
@@ -409,7 +409,7 @@ function mapBaseBranchSyncWhenFree(
         recommendedPromptText: `${composeBaseBranchSyncBehindText(baseBranchSync)}\nFast-forward base?`,
       };
     case "refuse":
-      // Unreachable with tree fixed clean; keep a defensive surface.
+      // unreachable with tree fixed clean; keep a defensive surface
       return {
         recommendedAction: "surface",
         recommendedPromptText: composeBaseBranchSyncBehindText(baseBranchSync),
@@ -420,9 +420,9 @@ function mapBaseBranchSyncWhenFree(
         recommendedPromptText: composeBaseBranchSyncDivergedText(baseBranchSync),
       };
     case "surface":
-      // A behind base under `manual` surfaces the advisory; every degraded state
+      // a behind base under `manual` surfaces the advisory; every degraded state
       // also resolves to `surface` here but carries no actionable text, so
-      // it skips.
+      // it skips
       return baseBranchSync.state === "remote-ahead"
         ? {
           recommendedAction: "surface",
@@ -435,8 +435,8 @@ function mapBaseBranchSyncWhenFree(
 }
 
 /**
- * Map the inbound-pull decision when the base is held in a worktree (or the
- * locus could not be read). Never returns `pull` / `prompt`.
+ * map the inbound-pull decision when the base is held in a worktree (or the
+ * locus could not be read). never returns `pull` / `prompt`.
  */
 function mapBaseBranchSyncWhenCheckedOut(
   baseBranchSync: SessionBaseBranchStatus,
@@ -464,7 +464,7 @@ function mapBaseBranchSyncWhenCheckedOut(
   }
 }
 
-/** Describe the stale local base without adding an execution question. */
+/** describe the stale local base without adding an execution question */
 export function composeBaseBranchSyncBehindText(baseBranchSync: SessionBaseBranchStatus): string {
   const base = baseBranchSync.base;
   return (
@@ -510,9 +510,9 @@ function composeWorktreePromptText(behind: number, dirty: DirtyStateResult): str
 }
 
 /**
- * Infer the worktree recommendation.
+ * infer the worktree recommendation.
  *
- * Pure: no IO, no side effects. Call sites supply resolved probe results;
+ * pure: no IO, no side effects. call sites supply resolved probe results;
  * this helper composes the entry-renderable strings from them.
  */
 export function inferSessionInitRecommendations(

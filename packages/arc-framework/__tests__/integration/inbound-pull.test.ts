@@ -49,7 +49,7 @@ describe("executeInboundPull (integration)", () => {
 
     const result = await executeInboundPull({
       exec: makeGitExec(mc.cloneA),
-      branch: "main",
+      remoteBranch: "main",
       policy: "always",
       isTty: false,
       fetchTimeoutMs: FETCH_TIMEOUT_MS,
@@ -66,7 +66,7 @@ describe("executeInboundPull (integration)", () => {
 
     await executeInboundPull({
       exec: makeGitExec(mc.cloneA),
-      branch: "main",
+      remoteBranch: "main",
       policy: "always",
       isTty: false,
       fetchTimeoutMs: FETCH_TIMEOUT_MS,
@@ -88,7 +88,7 @@ describe("executeInboundPull (integration)", () => {
 
     const result = await executeInboundPull({
       exec: makeGitExec(mc.cloneA),
-      branch: "main",
+      remoteBranch: "main",
       policy: "always",
       isTty: false,
       fetchTimeoutMs: FETCH_TIMEOUT_MS,
@@ -107,7 +107,7 @@ describe("executeInboundPull (integration)", () => {
 
     const result = await executeInboundPull({
       exec: makeGitExec(mc.cloneA),
-      branch: "main",
+      remoteBranch: "main",
       policy: "always",
       isTty: false,
       fetchTimeoutMs: FETCH_TIMEOUT_MS,
@@ -125,7 +125,7 @@ describe("executeInboundPull (integration)", () => {
     ]);
     const result = await executeInboundPull({
       exec,
-      branch: "main",
+      remoteBranch: "main",
       policy: "always",
       isTty: false,
       fetchTimeoutMs: FETCH_TIMEOUT_MS,

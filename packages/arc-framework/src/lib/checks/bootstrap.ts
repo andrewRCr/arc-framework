@@ -1,4 +1,4 @@
-/** Preserve retired installation sources as an inactive project check proposal. */
+/** preserve retired installation sources as an inactive project check proposal */
 import { join } from "node:path";
 import type { ApplyIO } from "../manifest/apply.js";
 import type { PlannedRemoval } from "../manifest/plan.js";
@@ -21,11 +21,11 @@ async function readOptional(path: string, readFile: ApplyIO["readFile"]): Promis
   }
 }
 /**
- * Snapshot retiring sources and write a proposal only when the project has no declaration.
- * @param arcDir - Installation directory before applying its change plan
- * @param removals - Original planned removals, before interactive keep decisions
- * @param io - Caller-owned filesystem operations
- * @returns Source report when a check surface retires, otherwise no bootstrap
+ * snapshot retiring sources and write a proposal only when the project has no declaration
+ * @param arcDir - installation directory before applying its change plan
+ * @param removals - original planned removals, before interactive keep decisions
+ * @param io - caller-owned filesystem operations
+ * @returns source report when a check surface retires, otherwise no bootstrap
  */
 export async function bootstrapRetiredChecks(
   arcDir: string, removals: readonly PlannedRemoval[], io: Pick<ApplyIO, "readFile" | "writeFile">,
@@ -48,9 +48,9 @@ export async function bootstrapRetiredChecks(
   return { written: existing === undefined, commands: proposal.commands, unextractable: proposal.unextractable };
 }
 /**
- * Render every extracted command and source requiring manual authoring.
- * @param report - Bootstrap outcome, absent when no surface retired
- * @returns Summary lines for the installing command
+ * render every extracted command and source requiring manual authoring
+ * @param report - bootstrap outcome, absent when no surface retired
+ * @returns summary lines for the installing command
  */
 export function checkBootstrapSummary(report: CheckBootstrapReport | null): string[] {
   if (report === null) return [];

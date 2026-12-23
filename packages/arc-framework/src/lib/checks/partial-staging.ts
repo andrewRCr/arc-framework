@@ -1,17 +1,17 @@
-/** Staged input paths whose worktree bytes differ from the commit. */
+/** staged input paths whose worktree bytes differ from the commit */
 import { matchTreeInputs, selectChangedInputs, type TreeMatchIO } from "./matching.js";
 import { readCheckDivergence } from "./divergence.js";
 
-/** A selected check's affected staged inputs. */
+/** a selected check's affected staged inputs */
 export interface PartiallyStagedCheck { id: string; paths: string[] }
 
 /**
- * Find overlap between staged changes and differing worktree inputs.
- * @param io - Repository matching boundaries
- * @param root - Repository root
- * @param content - Exact checked, worktree, and optional first-parent coordinates
- * @param checks - Checks selected for this commit
- * @returns Only checks containing partially staged paths
+ * find overlap between staged changes and differing worktree inputs
+ * @param io - repository matching boundaries
+ * @param root - repository root
+ * @param content - exact checked, worktree, and optional first-parent coordinates
+ * @param checks - checks selected for this commit
+ * @returns only checks containing partially staged paths
  */
 export async function findPartiallyStagedChecks(
   io: TreeMatchIO, root: string, content: { base?: string; tree: string; worktree: string; mergePaths?: string[]; mergePathsUnresolved?: true },

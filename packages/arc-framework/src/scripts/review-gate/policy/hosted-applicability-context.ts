@@ -21,7 +21,7 @@ interface HostedApplicabilityContextInput {
   readonly dispositions: ApprovedDispositionRecordReader;
   readonly repositoryId: () => Promise<string>;
   readonly compareEarlierReview?: (repositoryId: string, currentHeadSha: string) =>
-    Promise<{ kind: "observed"; producerId: string | null } | { kind: "unavailable"; detail: string }>;
+    Promise<{ kind: "observed"; producerId: string | null } | { kind: "unavailable"; detail: string } | undefined>;
   readonly args: Omit<HostedReservationDischargeReaderArgs, "workUnitId" | "reservation">;
 }
 

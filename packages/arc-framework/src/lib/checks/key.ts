@@ -1,24 +1,24 @@
-/** Content-derived identities for disposable check passes. */
+/** content-derived identities for disposable check passes */
 import { createHash } from "node:crypto";
 import type { CheckInvocationCoordinate } from "./shards.js";
 import type { CheckDeclaration } from "./declaration.js";
 import type { TreePathChange } from "./tree.js";
 import type { SourceManifestEntry } from "./runner/contract-source.js";
 
-/** Declared historical input content, including absent received paths. */
+/** declared historical input content, including absent received paths */
 export interface CheckPathContent { path: string; content: { mode: string; blob: string } | null }
 
-/** A canonical dependency label and its captured materialized presentation. */
+/** a canonical dependency label and its captured materialized presentation */
 export interface CheckMaterializedPathContent { readonly path: string; readonly entry: Readonly<SourceManifestEntry> }
 
-/** Execution-relevant qualification in fixed invocation order, without transport identifiers. */
+/** execution-relevant qualification in fixed invocation order, without transport identifiers */
 export interface CheckRuntimeIdentity {
   readonly identity: string;
   readonly globalRuntime: readonly string[];
   readonly runtime: readonly string[];
 }
 
-/** Resolved content participating in a check's execution identity. */
+/** resolved content participating in a check's execution identity */
 export interface CheckKeyInput {
   id: string;
   declaration: CheckDeclaration["checks"][string];
@@ -27,13 +27,13 @@ export interface CheckKeyInput {
   globalInputs?: readonly TreePathChange[];
   globalRuntime?: readonly string[];
   runtime?: readonly string[];
-  /** Captured value/file content identity, independent of original and transport locations. */
+  /** captured value/file content identity, independent of original and transport locations */
   environmentIdentity?: string;
-  /** Actual raw presentation for only the declared own and global dependencies. */
+  /** actual raw presentation for only the declared own and global dependencies */
   materializedInputs?: readonly CheckMaterializedPathContent[];
-  /** Qualified executors and exact applicable probe output for the complete check plan. */
+  /** qualified executors and exact applicable probe output for the complete check plan */
   preparedRuntime?: readonly CheckRuntimeIdentity[];
-  /** Canonical prepared commands; excludes wire IDs and raw content-coordinate object identities. */
+  /** canonical prepared commands; excludes wire IDs and raw content-coordinate object identities */
   preparedPlan?: readonly { readonly coordinate: CheckInvocationCoordinate; readonly argv: readonly string[];
     readonly cwd: string; readonly shell: boolean }[];
   base?: readonly CheckPathContent[];
@@ -41,9 +41,9 @@ export interface CheckKeyInput {
 }
 
 /**
- * Digest a check's declaration and the content it reads.
- * @param input - Resolved check entry, tree contents, and received paths
- * @returns A content-addressed execution key
+ * digest a check's declaration and the content it reads
+ * @param input - resolved check entry, tree contents, and received paths
+ * @returns a content-addressed execution key
  */
 export function checkContentKey(input: CheckKeyInput): string {
   const inputs = digestEntries(input.inputs);

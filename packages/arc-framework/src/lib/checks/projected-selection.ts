@@ -1,4 +1,4 @@
-/** One connection point for the projection's editable Markdown selection. */
+/** one connection point for the projection's editable Markdown selection */
 import { createStore } from "../store/create.js";
 import { createDefaultStorePorts } from "../store/default-store-ports.js";
 import { canonicalCheckoutSync } from "../store/projection/checkout-identity.js";
@@ -10,13 +10,13 @@ import type { CheckRequest } from "./request.js";
 import type { PathListSelection } from "./path-list.js";
 import { readProjectedSelectionViaCli, type ProjectedSelectionCommand } from "./projected-selection-cli.js";
 
-/** Lazy capability composition and the literal subprocess boundary used outside commands. */
+/** lazy capability composition and the literal subprocess boundary used outside commands */
 export interface ProjectedSelectionIO {
   readonly createStore: (root: string) => Pick<Store, "capabilities">;
   readonly run: ProjectedSelectionCommand;
 }
 
-/** The projected Markdown files this checkout may edit, or the part changed since its last save. */
+/** the projected Markdown files this checkout may edit, or the part changed since its last save */
 export async function readProjectedSelection(root: string, options: { changed: boolean },
   io: Partial<ProjectedSelectionIO> = {}): Promise<PathListSelection> {
   try {
@@ -43,10 +43,10 @@ function unavailableRefusal(refusal: Pick<ProjectionStartRefusal, "condition" | 
   return { status: "unavailable", reason: `${refusal.code}: ${refusal.condition}\n${refusal.remedy.text}` };
 }
 
-/** Selection acquisition shared by check execution and Markdown tooling. */
+/** selection acquisition shared by check execution and Markdown tooling */
 export type ProjectedSelectionReader = typeof readProjectedSelection;
 
-/** Acquire one request-wide scope, retaining provider refusals and thrown read failures. */
+/** acquire one request-wide scope, retaining provider refusals and thrown read failures */
 export async function requestProjectedSelection(reader: ProjectedSelectionReader, root: string,
   request: CheckRequest): Promise<PathListSelection> {
   const scope = request.scope;

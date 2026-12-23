@@ -52,7 +52,7 @@ describe("local Start target admission", () => {
     broken.content = "invalid metadata bytes";
     const output = vi.spyOn(process.stdout, "write").mockReturnValue(true);
     await handleLifecycleStatus(await createTestStatusContext({ store: h.store }), "target", { json: true }, {
-      findHoldingCheckout: async () => ({ kind: "none" }), readInFlightWarnings: async () => [],
+      findHoldingCheckout: async () => ({ kind: "none" }),
     });
     expect(JSON.parse(String(output.mock.calls[0]?.[0]))).toMatchObject({ state: "planned", warnings: [expect.stringContaining("broken")] });
     expect(await resolveAgendaStartTarget(input, "target")).toMatchObject({ kind: "resolved", slug: "target" });

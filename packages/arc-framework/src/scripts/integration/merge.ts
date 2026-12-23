@@ -523,6 +523,17 @@ function boundedDetail(value: unknown, fallback: string): string {
   return (detail || fallback).slice(0, 4_096);
 }
 
+/** say why a base the host requires was not merged in, giving the recorded reason when there is one */
+function unmergedBaseExplanation(final: IntegrationFinalPlan): string {
+  if (final.status === "unavailable") {
+    return "The host requires the current base, but ARC could not confirm the current base and head: "
+      + boundedDetail(final.detail, "The final merge state could not be read.");
+  }
+  const reason = final.plan.state === "blocked" ? final.plan.detail : undefined;
+  return "The host requires the current base, but ARC could not safely merge it in: " + boundedDetail(reason,
+    "the pull request changed, the base or the merge could not be read, the two share no history, or they conflict.");
+}
+
 const INVALIDATION_DETAILS: Record<IntegrationMergeInvalidationReason, string> = {
   "checkpoint-missing": "The persisted checkpoint composition is unavailable.",
   "settlement-invalidated": "The checkpointed settlement no longer applies to the exact approved target.",
@@ -1142,11 +1153,8 @@ async function runIntegrationMerge(
         && final.target.baseRef === target.baseRef
         && final.target.headRef === target.headRef
         && final.target.headSha === target.headSha
-        && final.observation.integrationEvidenceComplete
         && final.plan.state === "reconcile"
         && final.plan.nextAction === "reconcile-base";
-      const baseCoordinatesUnchanged = final.status === "available"
-        && final.baseOid === preMergeBaseOid;
       const relocked = await invalidated(
         base,
         "base-currentness-required",
@@ -1158,20 +1166,15 @@ async function runIntegrationMerge(
             : {}),
           ...(reconcileAuthorized
             ? {}
-            : { terminalExplanation: "Complete exact integration evidence did not authorize base reconciliation." }),
-          ...(!baseCoordinatesUnchanged
-            ? {
-                terminalExplanation:
-                  "The target base moved while the host currentness requirement was being classified.",
-                previousBaseOid: preMergeBaseOid,
-              }
-            : {}),
+            : {
+                terminalExplanation: unmergedBaseExplanation(final),
+              }),
         },
         dependencies,
         target,
       );
       if (relocked.state === "blocked") return relocked;
-      return reconcileAuthorized && baseCoordinatesUnchanged
+      return reconcileAuthorized
         ? IntegrationMergeResultSchema.parse({
             ...relocked,
             nextAction: "reconcile-base",

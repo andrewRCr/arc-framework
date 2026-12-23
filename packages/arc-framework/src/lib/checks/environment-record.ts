@@ -1,4 +1,4 @@
-/** Environment record codecs retain validated own data properties without changing object prototypes. */
+/** environment record codecs retain validated own data properties without changing object prototypes */
 import { z } from "zod";
 import { visitJsonSchemas } from "../kernel/schema/visit.js";
 
@@ -14,8 +14,8 @@ function recordProjection<Value extends z.ZodType>(record: z.ZodRecord<z.ZodStri
 }
 
 /**
- * Preserve every string key, including __proto__, as an enumerable own data property.
- * The supplied record and its values must be synchronous, with no record-level refinements or key transformations.
+ * preserve every string key, including __proto__, as an enumerable own data property.
+ * the supplied record and its values must be synchronous, with no record-level refinements or key transformations.
  */
 export function environmentRecord<Value extends z.ZodType>(
   record: z.ZodRecord<z.ZodString, Value>,

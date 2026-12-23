@@ -488,8 +488,7 @@ function manualBaseReconcile(
 ): z.infer<typeof continuation> | null {
   const { observation, plan, baseOid } = final;
   const { feasibility } = observation;
-  if (plan.state !== "blocked" || plan.reason !== "conflict"
-    || !observation.integrationEvidenceComplete || feasibility.state !== "substantive-conflict"
+  if (plan.state !== "blocked" || plan.reason !== "conflict" || feasibility.state !== "substantive-conflict"
     || feasibility.paths.length === 0 || feasibility.base !== baseOid
     || feasibility.head !== request.approvedTarget.headSha) return null;
   return {
@@ -1044,7 +1043,9 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
       operationFailedResult(
         request,
         "provider-operation-failed",
-        "Complete exact integration evidence did not authorize base reconciliation.",
+        "The host requires the current base, but ARC could not safely merge it in: "
+          + ((currentnessPlan.plan.state === "blocked" ? currentnessPlan.plan.detail : undefined)
+            ?? "the base or the merge could not be read, the two share no history, or they conflict."),
         currentnessPlan.target,
         currentnessPlan.baseOid,
         "stop",

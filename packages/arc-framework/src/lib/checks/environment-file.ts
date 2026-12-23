@@ -1,24 +1,24 @@
-/** Bounded file copying with opened-handle stability checks for frozen check inputs. */
+/** bounded file copying with opened-handle stability checks for frozen check inputs */
 import { createHash } from "node:crypto";
 import { constants, type BigIntStats } from "node:fs";
 import { mkdtemp, open, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-/** Opened input boundary retaining byte and metadata observations on the same handle. */
+/** opened input boundary retaining byte and metadata observations on the same handle */
 export interface EnvironmentInputFile {
   stat(): Promise<BigIntStats>;
   read(buffer: Buffer): Promise<number>;
   close(): Promise<void>;
 }
 
-/** Owned output boundary completing each chunk before accepting the next. */
+/** owned output boundary completing each chunk before accepting the next */
 export interface EnvironmentInputWriter {
   write(buffer: Buffer): Promise<void>;
   close(): Promise<void>;
 }
 
-/** Filesystem operations used by a frozen input scope. */
+/** filesystem operations used by a frozen input scope */
 export interface EnvironmentCaptureIO {
   createDirectory(): Promise<string>;
   openInput(path: string): Promise<EnvironmentInputFile>;
@@ -26,7 +26,7 @@ export interface EnvironmentCaptureIO {
   removeDirectory(path: string): Promise<void>;
 }
 
-/** Native private-file storage; nonblocking opens allow nonregular inputs to refuse without hanging. */
+/** native private-file storage; nonblocking opens allow nonregular inputs to refuse without hanging */
 export const nodeEnvironmentCaptureIO: EnvironmentCaptureIO = {
   createDirectory: () => mkdtemp(join(tmpdir(), "arc-check-inputs-")),
   openInput: async path => {
@@ -42,10 +42,10 @@ export const nodeEnvironmentCaptureIO: EnvironmentCaptureIO = {
   removeDirectory: path => rm(path, { recursive: true, force: true }),
 };
 
-/** Safe, path-free explanation for an explicit file that cannot be frozen. */
+/** safe, path-free explanation for an explicit file that cannot be frozen */
 export class EnvironmentFileCaptureError extends Error {}
 
-/** Private temporary storage for a frozen copy could not be created or written. */
+/** private temporary storage for a frozen copy could not be created or written */
 export class EnvironmentStorageError extends Error {}
 
 function unchanged(before: BigIntStats, after: BigIntStats, bytes: number): boolean {
@@ -82,7 +82,7 @@ async function copyOpenedInput(io: EnvironmentCaptureIO, files: OpenCaptureFiles
   return { path: destination, bytes, digest: `sha256:${hash.digest("hex")}` };
 }
 
-/** Copy and hash one regular file, closing both handles without replacing a capture failure with a close failure. */
+/** copy and hash one regular file, closing both handles without replacing a capture failure with a close failure */
 export async function captureEnvironmentFile(io: EnvironmentCaptureIO, source: string, destination: string): Promise<{
   path: string; bytes: number; digest: `sha256:${string}`;
 }> {

@@ -1,4 +1,4 @@
-/** Prepare one selected check with owned source, explicit bindings and runner lifetime. */
+/** prepare one selected check with owned source, explicit bindings and runner lifetime */
 import type { CheckDeclaration } from "../declaration.js";
 import type { CapturedEnvironmentInputs } from "../environment-inputs.js";
 import type { ResolvedCheckRequest } from "../resolve-request.js";
@@ -18,14 +18,14 @@ import { prepareCapturedCheckExecution } from "./execution-prepare.js";
 import { createExecutionAttemptControl, type ExecutionAttemptControl } from "./execution-attempt.js";
 import { interruptibleCaptureIO } from "./execution-capture-io.js";
 
-/** Captured inputs available while a consumer forms its entire immutable execution plan. */
+/** captured inputs available while a consumer forms its entire immutable execution plan */
 export interface CapturedCheckPlanContext {
   readonly source: Pick<FrozenSourcePresentation, "root" | "manifest" | "codePaths">;
   readonly environment: CapturedEnvironmentInputs["bindings"];
   readonly paths: readonly string[];
 }
 
-/** Native selection and optional consumer plan construction, before any adapter preparation. */
+/** native selection and optional consumer plan construction, before any adapter preparation */
 export interface PrepareSelectedCheckExecutionInput {
   readonly callerRoot: string;
   readonly request: ResolvedCheckRequest;
@@ -35,21 +35,21 @@ export interface PrepareSelectedCheckExecutionInput {
   readonly globalRuntimeInputs?: readonly (readonly string[])[];
   readonly environment?: NodeJS.ProcessEnv;
   readonly buildPlan?: (context: CapturedCheckPlanContext) => CheckExecutionPlan | Promise<CheckExecutionPlan>;
-  /** Best-effort parent display after required protocol output collection. */
+  /** best-effort parent display after required protocol output collection */
   readonly onOutput?: (output: { readonly invocationId: string; readonly stream: "stdout" | "stderr"; readonly bytes: Uint8Array }) => void | Promise<void>;
   readonly onDiagnostic?: (bytes: Uint8Array) => void | Promise<void>;
 }
 
-/** Source filesystem/Git operations and an injectable adapter process boundary. */
+/** source filesystem/Git operations and an injectable adapter process boundary */
 export interface CheckExecutionIO extends SourceMaterializationIO {
   readonly launch?: (input: CheckRunnerProcessInput) => CheckRunnerProcess;
 }
 
-/** Locations and provider guidance needed to settle a capture whose use remains uncertain. */
+/** locations and provider guidance needed to settle a capture whose use remains uncertain */
 export interface RetainedCheckExecution {
   readonly planId: string;
   readonly contextId?: string;
-  /** The configured adapter's complete literal argv. */
+  /** the configured adapter's complete literal argv */
   readonly adapter: readonly string[];
   readonly sourceRoot: string;
   readonly manifest: string;
@@ -57,19 +57,19 @@ export interface RetainedCheckExecution {
   readonly recovery?: string;
 }
 
-/** Disposal proof or the retained resources whose settlement still needs inspection. */
+/** disposal proof or the retained resources whose settlement still needs inspection */
 export type CheckExecutionClosure =
   | { readonly status: "closed"; readonly exit: CheckRunnerProcessExit; readonly cleanupWarning?: string;
-    /** Why the adapter never started, when no process could own the inputs. */
+    /** why the adapter never started, when no process could own the inputs */
     readonly unstarted?: string }
   | { readonly status: "uncertain"; readonly reason: string; readonly retained: RetainedCheckExecution; readonly exit?: CheckRunnerProcessExit };
 
-/** Per-request terminal observations, retaining valid outcomes when required work is incomplete. */
+/** per-request terminal observations, retaining valid outcomes when required work is incomplete */
 export type CheckExecutionRunResult =
   | { readonly status: "settled"; readonly settlement: SettledRunResult; readonly outcomes: ReadonlyMap<string, Readonly<TerminalOutcome>> }
   | { readonly status: "incomplete"; readonly reason: string; readonly outcomes: ReadonlyMap<string, Readonly<TerminalOutcome>> };
 
-/** One valid prepared context and its fixed inputs, qualification and lifetime owner. */
+/** one valid prepared context and its fixed inputs, qualification and lifetime owner */
 export interface PreparedCheckExecution {
   readonly planId: string;
   readonly contextId: string;
@@ -88,15 +88,15 @@ export interface PreparedCheckExecution {
   close(): Promise<CheckExecutionClosure>;
 }
 
-/** Preparation never grants execution authority after unavailability or uncertain lifetime. */
+/** preparation never grants execution authority after unavailability or uncertain lifetime */
 export type CheckExecutionPreparation =
   | { readonly status: "ready"; readonly execution: PreparedCheckExecution }
   | { readonly status: "unavailable"; readonly reason: string; readonly remedy: string; readonly cleanupWarning?: string;
-    /** Whether the caller's inputs or the configured runner refused before a context existed. */
+    /** whether the caller's inputs or the configured runner refused before a context existed */
     readonly origin: "inputs" | "runner" }
   | { readonly status: "uncertain"; readonly reason: string; readonly retained: RetainedCheckExecution };
 
-/** Preparation promise with interruption and inspection available before a context is granted. */
+/** preparation promise with interruption and inspection available before a context is granted */
 export interface CheckExecutionAttempt extends Promise<CheckExecutionPreparation> {
   readonly planId: string;
   readonly retained: RetainedCheckExecution | undefined;
@@ -104,7 +104,7 @@ export interface CheckExecutionAttempt extends Promise<CheckExecutionPreparation
   terminate(): void;
 }
 
-/** Capture and prepare one selected check without giving callers provider-specific ownership work. */
+/** capture and prepare one selected check without giving callers provider-specific ownership work */
 export function prepareSelectedCheckExecution(input: PrepareSelectedCheckExecutionInput,
   io: CheckExecutionIO = { git: createExecaGitExec(), gitRaw: createExecaRawGitExec(), source: nodeSourcePresentationIO }): CheckExecutionAttempt {
   const control = createExecutionAttemptControl(randomUUID());

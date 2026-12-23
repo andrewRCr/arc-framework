@@ -1,8 +1,8 @@
 /**
- * Materializable-Errand projection from exact identity and branch evidence.
+ * materializable-Errand projection from exact identity and branch evidence.
  *
- * A candidate requires both an ordinary-v3 resumable identity tail and a
- * remote-only branch observation. The identity supplies the immutable claim,
+ * a candidate requires both an ordinary-v3 resumable identity tail and a
+ * remote-only branch observation. the identity supplies the immutable claim,
  * expected head, and dispatch context; recordless branches never authorize a
  * materialization.
  *
@@ -13,28 +13,28 @@ import type { StoreIdentityAcquisition } from "../errand/store-discovery.js";
 import type { z } from "zod";
 import { MaterializableErrandSchema } from "./errand-state-schema.js";
 import type { TransientIdentityRecord } from "../errand/identity-record.js";
-/** One exact ordinary-v3 identity tail that can be materialized. */
+/** one exact ordinary-v3 identity tail that can be materialized */
 export type MaterializableErrand = z.infer<typeof MaterializableErrandSchema>;
 
 export interface FindMaterializableErrandsOptions {
-  /** Complete identity records whose exact generation authorizes resume. */
+  /** complete identity records whose exact generation authorizes resume */
   records: readonly TransientIdentityRecord[];
-  /** Live remote tips keyed by branch short-name. */
+  /** live remote tips keyed by branch short-name */
   remoteTips: ReadonlyMap<string, string>;
-  /** Branches already represented by a local head or worktree. */
+  /** branches already represented by a local head or worktree */
   locallyPresentBranches: ReadonlySet<string>;
 }
 
 export interface MaterializableErrandsResult {
-  /** Remote-only errands materializable as cross-machine resumes. */
+  /** remote-only errands materializable as cross-machine resumes */
   candidates: MaterializableErrand[];
 }
 
 /**
- * Select exact resumable identities with matching remote-only branch evidence.
+ * select exact resumable identities with matching remote-only branch evidence
  *
- * @param options - Complete identities plus advertised and local branch presence.
- * @returns Stable exact-generation materialization projections.
+ * @param options - complete identities plus advertised and local branch presence
+ * @returns stable exact-generation materialization projections
  */
 export function findMaterializableErrands(
   options: FindMaterializableErrandsOptions,
@@ -63,7 +63,7 @@ export function findMaterializableErrands(
   return { candidates: candidates.sort((left, right) => left.slug.localeCompare(right.slug)) };
 }
 
-/** Select active ordinary Errands by their record owner before resume or materialization. */
+/** select active ordinary Errands by their record owner before resume or materialization */
 export function ownedActiveErrandRecords(acquisition: StoreIdentityAcquisition, identity: string | null): TransientIdentityRecord[] {
   if (acquisition.kind !== "complete" || identity === null) return [];
   const active = new Set(acquisition.records.filter(record => record.reference.kind === "work-item/record" && record.placement?.kind === "active")

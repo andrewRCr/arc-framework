@@ -74,8 +74,8 @@ describe("Errand final-plan composition", () => {
 
   it.each([
     ["complete", { state: "reconcile", nextAction: "reconcile-base", rule: "base-currentness-required" }],
-    ["partial", { state: "blocked", reason: "unsafe-reconcile" }],
-  ] as const)("admits strict-host reconciliation only with %s integration evidence", (coverage, plan) => {
+    ["partial", { state: "reconcile", nextAction: "reconcile-base", rule: "base-currentness-required" }],
+  ] as const)("reconciles for a host that requires the current base with %s integration evidence", (coverage, plan) => {
     expect(composeErrandFinalPlan({
       drift: {
         ...drift,

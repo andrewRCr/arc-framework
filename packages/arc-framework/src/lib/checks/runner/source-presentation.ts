@@ -1,4 +1,4 @@
-/** Freeze raw caller-side source presentation independently from canonical Git tree bytes. */
+/** freeze raw caller-side source presentation independently from canonical Git tree bytes */
 import type { SourceCoordinates, SourceManifest, SourceManifestEntry } from "./contract-source.js";
 import { dirname, join, resolve } from "node:path";
 import { decodeSourcePaths } from "./source-paths.js";
@@ -9,7 +9,7 @@ import { sourceCaptureFailure, sourceEntry } from "./source-error.js";
 import { createSourceSpellingIndex } from "./source-spelling.js";
 import { identifySourceManifest } from "./source-manifest.js";
 
-/** Owned source presentation with its descriptor outside the project paths. */
+/** owned source presentation with its descriptor outside the project paths */
 export interface FrozenSourcePresentation {
   readonly root: string;
   readonly manifestPath: string;
@@ -23,7 +23,7 @@ const SOURCE_COPY_CONCURRENCY = 4;
 
 async function freezeSourceBatch(root: string, capturedRoot: string, paths: readonly string[],
   io: SourcePresentationIO): Promise<SourceManifestEntry[]> {
-  // Drain all copies before allowing the caller to remove a failed capture.
+  // drain all copies before allowing the caller to remove a failed capture
   const results = await Promise.allSettled(paths.map(async path => {
     const source = resolve(root, path);
     const destination = join(capturedRoot, path);
@@ -42,7 +42,7 @@ async function freezeSourceBatch(root: string, capturedRoot: string, paths: read
   });
 }
 
-/** Freeze a selected materialized path listing into owned source storage. */
+/** freeze a selected materialized path listing into owned source storage */
 export async function freezeSourcePresentation(root: string, paths: Uint8Array,
   coordinates: SourceCoordinates, io: SourcePresentationIO = nodeSourcePresentationIO): Promise<FrozenSourcePresentation> {
   let directory: string;
@@ -62,7 +62,7 @@ export async function freezeSourcePresentation(root: string, paths: Uint8Array,
       codePaths.set(codePath, path);
       if (presentationPaths.has(path)) continue;
       presentationPaths.add(path);
-      // A selected ancestor and descendant can affect the same destination.
+      // a selected ancestor and descendant can affect the same destination
       if (batch.length === SOURCE_COPY_CONCURRENCY
         || batch.some(other => path.startsWith(`${other}/`) || other.startsWith(`${path}/`))) {
         manifest.entries.push(...await freezeSourceBatch(root, capturedRoot, batch.splice(0), io));

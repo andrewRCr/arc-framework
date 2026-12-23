@@ -1,11 +1,11 @@
-/** Execute one complete prepared plan through optional grouping or ordered mandatory singles. */
+/** execute one complete prepared plan through optional grouping or ordered mandatory singles */
 import type { CheckDeclaration } from "../declaration.js";
 import type { TerminalOutcome } from "./contract.js";
 import type { PreparedCheckExecution } from "./execution.js";
 import { runnerDisplayText } from "../display-text.js";
 import { reduceCheckPlanOutcomes, type CheckPlanReduction } from "./parent.js";
 
-/** Collect independently retained evidence without retrying work or stopping on ordinary native failure. */
+/** collect independently retained evidence without retrying work or stopping on ordinary native failure */
 export async function executePreparedCheckPlan(execution: PreparedCheckExecution, check: Pick<CheckDeclaration["checks"][string], "shards" | "no_evidence_exit">): Promise<CheckPlanReduction> {
   const noEvidenceExit = check.no_evidence_exit;
   const ids = execution.plan.invocations.map(invocation => invocation.id);

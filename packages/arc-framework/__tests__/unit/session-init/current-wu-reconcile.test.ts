@@ -88,7 +88,7 @@ describe("runCurrentWuReconcileSessionProbe", () => {
     expect(result.recommendedPromptText).toMatch(/blocked.*ambiguous-evidence/iu);
   });
 
-  it("offers only inspection for an advisory-only pending plan", async () => {
+  it("stays quiet for read-only findings and keeps them in the result", async () => {
     const content = meta("[none]");
     const notesPath = ".arc/active/notes-dependent.md";
     const result = await runCurrentWuReconcileSessionProbe({
@@ -103,9 +103,9 @@ describe("runCurrentWuReconcileSessionProbe", () => {
       listArtifactPaths: async () => [META_PATH, notesPath],
       readFile: async (path) => path === META_PATH ? content : "The retired remains relevant context.\n",
     }, { slug: "dependent", metaPath: META_PATH, checkoutPath: "/repo" });
-    expect(result).toMatchObject({ status: "pending", actions: [
-      { text: "arc design-unit reconcile dependent --json", argv: ["arc", "design-unit", "reconcile", "dependent", "--json"] },
-    ] });
+    expect(result).toMatchObject({ status: "clean", recommendedAction: "skip", recommendedCommand: null, recommendedPromptText: "",
+      advisories: [expect.objectContaining({ path: notesPath, subject: "retired" })] });
+    expect(result).not.toHaveProperty("actions");
   });
 
   it("keeps a clean reconcile silent", async () => {

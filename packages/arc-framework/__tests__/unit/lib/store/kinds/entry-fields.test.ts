@@ -70,6 +70,29 @@ describe("shared entry fields", () => {
     expect(rewritten).toContain(comment);
     expect(maskComments(rewritten)).not.toContain("Routed from");
   });
+  it.each(["\n", "\r\n"])("replaces or removes a wrapped origin whole with %j endings", (newline) => {
+    const raw = ["### **Title**", "- _Id:_ `12345678`", "- _Routed from:_ `USER-INBOX`, housekeep drain", "  (2026-10-24); captured", "  at review.", "", "- _Observation:_ prose"].join(newline);
+    const kept = ["### **Title**", "- _Id:_ `12345678`", "", "- _Observation:_ prose"].join(newline);
+    expect(writeRoutedFrom(raw)).toBe(kept);
+    expect(writeRoutedFrom(raw, "project")).toBe(kept.replace("`12345678`", `\`12345678\`${newline}- _Routed from:_ project`));
+  });
+  it("retains inline comments on every line of a removed wrapped origin", () => {
+    const raw = "### **Title**\n- _Id:_ `12345678`\n- _Routed from:_ previous <!-- First -->\n  drain <!-- Second -->\n\nProse";
+    const rewritten = writeRoutedFrom(raw);
+    expect(rewritten).toContain("<!-- First -->");
+    expect(rewritten).toContain("<!-- Second -->");
+    expect(maskComments(rewritten)).not.toMatch(/previous|drain/u);
+  });
+  it.each(["\n", "\r\n"].flatMap(newline => ["Routed from", "Shapes"].map(field => ({ newline, field }))))(
+    "keeps a comment whole when it spans the lines of a wrapped $field with $newline endings", ({ newline, field }) => {
+      const comment = ["<!-- note", "  ends -->"].join(newline);
+      const raw = ["### **Title**", "- _Id:_ `12345678`", `- _${field}:_ previous ${comment} drain`, "  tail", "", "- _Observation:_ prose"].join(newline);
+      const rewritten = field === "Shapes" ? writeEntryFields(raw, { Shapes: undefined }) : writeRoutedFrom(raw);
+      expect(rewritten).toContain(comment);
+      expect(maskComments(rewritten)).toContain("- _Observation:_ prose");
+      expect(maskComments(rewritten)).not.toMatch(/previous|drain|tail/u);
+      expect(rewritten.replaceAll(newline, "")).not.toMatch(/[\r\n]/u);
+    });
   it("retains the complete opaque tail of an unclosed comment", () => {
     const comment = "<!--\nAn unfinished example\n\n";
     const raw = `### **Title**\n- _Id:_ \`12345678\`\n${comment}`;

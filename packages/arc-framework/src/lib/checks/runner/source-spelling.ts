@@ -1,4 +1,4 @@
-/** Relate canonical catalog names to literal stored spellings without normalizing source names. */
+/** relate canonical catalog names to literal stored spellings without normalizing source names */
 import type { BigIntStats } from "node:fs";
 import { join } from "node:path";
 import { SourceEntryPathSchema } from "./contract-source.js";
@@ -15,7 +15,7 @@ interface ParentNames {
 interface SpellingContext {
   io: SourcePresentationIO; root: string; parents: Map<string, ParentNames>; aliases: Map<string, string>;
 }
-/** A run-owned mapping proof, rechecked after all source entries have been copied. */
+/** a run-owned mapping proof, rechecked after all source entries have been copied */
 export interface SourceSpellingIndex {
   resolve(codePath: string): Promise<string>;
   recheck(): Promise<void>;
@@ -28,7 +28,7 @@ function identity(stat: BigIntStats): string {
 
 function nameKey(bytes: Uint8Array): string { return Buffer.from(bytes).toString("hex"); }
 
-/** Refuse a parent that does not physically resolve inside the source root, observing it through the capture IO. */
+/** refuse a parent that does not physically resolve inside the source root, observing it through the capture IO */
 async function assertContainedParent(context: SpellingContext, parent: string): Promise<void> {
   try { await resolveSourceCwd(context.root, parent, context.io); }
   catch (cause) { throw new SourceCaptureError("Source path parent is not a contained directory", { cause }); }
@@ -37,7 +37,7 @@ async function assertContainedParent(context: SpellingContext, parent: string): 
 async function parentNames(context: SpellingContext, parent: string): Promise<ParentNames> {
   let names = context.parents.get(parent);
   if (names === undefined) {
-    // Each parent is validated once per pass here and once more by the closing recheck.
+    // each parent is validated once per pass here and once more by the closing recheck
     await assertContainedParent(context, parent);
     names = { names: new Map((await context.io.readDirectory(parent)).map(name => [nameKey(name), name])), expected: new Set() };
     context.parents.set(parent, names);
@@ -104,7 +104,7 @@ async function recheckSpellings(context: SpellingContext): Promise<void> {
   }
 }
 
-/** Resolve catalog aliases by filesystem identity while retaining actual UTF-8 stored names. */
+/** resolve catalog aliases by filesystem identity while retaining actual UTF-8 stored names */
 export function createSourceSpellingIndex(io: SourcePresentationIO, root: string): SourceSpellingIndex {
   const context: SpellingContext = { io, root, parents: new Map(), aliases: new Map() };
   return { resolve: path => resolveSpelling(context, path), recheck: () => recheckSpellings(context) };

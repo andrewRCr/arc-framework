@@ -39,7 +39,8 @@ function repair(key: string): { text: string } {
 }
 
 function schemaCondition(...messages: string[]): string {
-  return JSON.stringify(messages.map(message => ({ code: "custom", message, path: [] })), null, 2);
+  return JSON.stringify(messages.map(message => ({ code: "custom",
+    ...message.includes("placement") ? { path: ["placement"], message } : { message, path: [] } })), null, 2);
 }
 
 it.each(["malformed", "unknown-format-version"] as const)("reports excluded content with %s", async defect => {
@@ -76,7 +77,7 @@ it.each(["missing", "invalid"] as const)("reports an excluded unit with %s place
   });
   const issues = defect === "missing" ? ["Work-item records require placement", "Invalid Errand read placement"] : ["Invalid Errand read placement"];
   await expectDiagnostic(f, { family: "work-item", kind: "work-item/record" }, {
-    kind: "malformed", key, condition: schemaCondition(...issues), remedy: repair(key),
+    kind: "malformed", key, rule: "placement", condition: schemaCondition(...issues), remedy: repair(key),
   });
 });
 

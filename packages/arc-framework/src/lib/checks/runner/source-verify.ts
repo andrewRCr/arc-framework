@@ -1,4 +1,4 @@
-/** Verify the fixed source descriptor and its captured presentation before execution. */
+/** verify the fixed source descriptor and its captured presentation before execution */
 import { PrepareParamsSchema, type PrepareParams } from "./contract-operations.js";
 import { SourceManifestSchema, type SourceCoordinates, type SourceManifest } from "./contract-source.js";
 import { nodeSourcePresentationIO, type SourcePresentationIO } from "./source-io.js";
@@ -38,7 +38,7 @@ async function confirmDescriptorLocation(source: PrepareParams["source"], io: So
   }
 }
 
-/** Verify manifest identity and every captured file or link without changing the source artifact. */
+/** verify manifest identity and every captured file or link without changing the source artifact */
 export async function verifySourcePresentation(source: PrepareParams["source"],
   io: SourcePresentationIO = nodeSourcePresentationIO): Promise<SourceManifest> {
   try {

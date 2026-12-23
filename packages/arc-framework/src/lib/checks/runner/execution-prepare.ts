@@ -1,4 +1,4 @@
-/** Validate captured inputs around adapter preparation and transfer their settled lifetime. */
+/** validate captured inputs around adapter preparation and transfer their settled lifetime */
 import { batchPortableCheckPaths } from "../batching.js";
 import { createCheckRunnerSession, type CheckRunnerSession } from "./session.js";
 import { PrepareParamsSchema, type OutputParams, type PrepareParams, type PrepareResult } from "./contract.js";
@@ -14,7 +14,7 @@ import type { CapturedCheckExecutionInputs } from "./execution-inputs.js";
 import type { CheckExecutionIO, CheckExecutionPreparation, PrepareSelectedCheckExecutionInput,
   PreparedCheckExecution, RetainedCheckExecution } from "./execution.js";
 
-/** Prepare already-owned inputs through one conversation; callers retain no parallel cleanup authority. */
+/** prepare already-owned inputs through one conversation; callers retain no parallel cleanup authority */
 export async function prepareCapturedCheckExecution(inputs: CapturedCheckExecutionInputs,
   input: PrepareSelectedCheckExecutionInput, io: CheckExecutionIO, control: ExecutionAttemptControl): Promise<CheckExecutionPreparation> {
   const planId = control.planId;
@@ -48,7 +48,7 @@ export async function prepareCapturedCheckExecution(inputs: CapturedCheckExecuti
       const manifest = await verifySourcePresentation(params.source, io.source);
       await verifyCapturedEnvironment(params.environment, io.source);
       control.signal.throwIfAborted();
-      // A protocol failure during re-verification revokes the granted context before callers can use it.
+      // a protocol failure during re-verification revokes the granted context before callers can use it
       if (session.failure !== undefined) throw session.failure;
       const execution = preparedExecution(inputs, fixed, result, session, lifetime, manifest, control);
       return { status: "ready", execution };
@@ -63,7 +63,7 @@ export async function prepareCapturedCheckExecution(inputs: CapturedCheckExecuti
   }
 }
 
-/** Settle a preparation that threw; only an uncertain adapter lifetime keeps the captured inputs. */
+/** settle a preparation that threw; only an uncertain adapter lifetime keeps the captured inputs */
 async function failedPreparation(failure: { cause: unknown; lifetime: ExecutionLifetime | undefined;
   session: CheckRunnerSession | undefined; launching: boolean; control: ExecutionAttemptControl; dispose: () => Promise<void>;
   retained: () => RetainedCheckExecution }): Promise<CheckExecutionPreparation> {
@@ -137,7 +137,7 @@ function retainedExecution(inputs: CapturedCheckExecutionInputs, input: PrepareS
 function displayOutput(input: PrepareSelectedCheckExecutionInput, output: OutputParams): void {
   const bytes = Buffer.from(output.dataBase64, "base64");
   try { void Promise.resolve(input.onOutput?.({ invocationId: output.invocationId, stream: output.stream, bytes })).catch(() => undefined); }
-  catch { /* Parent output presentation is best effort after required protocol collection. */ }
+  catch { /* parent output presentation is best effort after required protocol collection */ }
 }
 
 function preparationFailure(cause: unknown): string {

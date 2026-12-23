@@ -1,16 +1,16 @@
-/** Canonical public source-manifest encoding and whole-artifact identity. */
+/** canonical public source-manifest encoding and whole-artifact identity */
 import { createHash } from "node:crypto";
 import { SourceManifestSchema, type SourceManifest, type SourceManifestEntry } from "./contract-source.js";
 import { SourceCaptureError } from "./source-error.js";
 
-/** One normalized manifest and the exact UTF-8 encoding its digest identifies. */
+/** one normalized manifest and the exact UTF-8 encoding its digest identifies */
 export interface SourceManifestIdentity {
   manifest: SourceManifest;
   encoding: string;
   digest: `sha256:${string}`;
 }
 
-/** Order and encode a complete source manifest independently from its storage locations. */
+/** order and encode a complete source manifest independently from its storage locations */
 export function identifySourceManifest(manifest: SourceManifest): SourceManifestIdentity {
   const entries = [...manifest.entries].sort((first, second) => Buffer.compare(Buffer.from(first.path), Buffer.from(second.path)));
   const parsed = SourceManifestSchema.safeParse({ ...manifest, entries });

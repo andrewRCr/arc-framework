@@ -1,15 +1,15 @@
-/** Resolve directory coordinates used by native file-check arguments. */
+/** resolve directory coordinates used by native file-check arguments */
 import { realpath } from "node:fs/promises";
 
-/** Absolute base paths for native relative file arguments. */
+/** absolute base paths for native relative file arguments */
 export interface CheckFileCoordinates { root: string; cwd: string }
 
 /**
- * Resolve the repository and working directories without dereferencing selected file paths.
- * @param root - Absolute repository root
- * @param cwd - Absolute authored check working directory
- * @param resolveDirectory - Filesystem directory lookup
- * @returns Physical coordinates; directory-resolution errors propagate to the caller
+ * resolve the repository and working directories without dereferencing selected file paths
+ * @param root - absolute repository root
+ * @param cwd - absolute authored check working directory
+ * @param resolveDirectory - filesystem directory lookup
+ * @returns physical coordinates; directory-resolution errors propagate to the caller
  */
 export async function resolveCheckFileCoordinates(root: string, cwd: string,
   resolveDirectory: (path: string) => Promise<string> = realpath): Promise<CheckFileCoordinates> {

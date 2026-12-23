@@ -13,8 +13,12 @@ import { renderAnswered } from "./progress.js";
 import { compileSyncState, type AgendaSyncState } from "./sync-state.js";
 import type { AgendaStep } from "./schema.js";
 
-/** One surface may contain both its narration and standing remedy offers. */
-export interface OrientationSurface { id: string; steps: AgendaStep[] }
+/**
+ * one surface may contain both its narration and standing remedy offers. an informational one shows without stopping
+ * `--next`. every other surface stops it.
+ */
+export interface OrientationSurface { id: string; steps: AgendaStep[]; informational?: boolean }
+type Narration = Extract<AgendaStep, { type: "render" | "note" }>;
 
 /** Stable surface order shared by every orientation-producing row. */
 export const ORIENTATION_SURFACE_ORDER = [
@@ -48,7 +52,7 @@ export function compileCheckoutSessionOrientation(input: AgendaCompileInput, cha
   consumed: { seed?: boolean; next?: boolean; start?: boolean } = {}): OrientationSurface[] {
   const sync = compileSyncState(input, channels);
   const steps: AgendaStep[] = [renderHeader(input), ...publishedSurfaces(input)
-    .filter(step => (step.type === "render" || step.type === "note") && (step.surface === "hooks-path" || step.surface === "store-sync")),
+    .filter(surface => surface.id === "hooks-path" || surface.id === "store-sync").flatMap(surface => surface.steps),
   ...compileDomainRuleWarnings(input), ...sync.unsettled, ...compileUnconsumedSignals(input, consumed)];
   const locus = renderLocus(input.envelope);
   if (locus !== null) steps.push(locus);
@@ -64,18 +68,22 @@ export function compileCheckoutSessionOrientation(input: AgendaCompileInput, cha
 
 /** Collect core resume surfaces and findings for the shared ordered assembly. */
 export function compileCoreOrientation(input: AgendaCompileInput, findings: Extract<AgendaStep, { type: "render" | "note" }>[], sync: AgendaSyncState = compileSyncState(input), consumed: { seed?: boolean; next?: boolean; start?: boolean } = { next: true }): OrientationSurface[] {
-  const steps: AgendaStep[] = [renderHeader(input), ...publishedSurfaces(input), ...findings];
+  const steps: AgendaStep[] = [...findings];
   const locus = renderLocus(input.envelope);
   if (locus !== null) steps.push(locus);
   for (const name of RESUME_SLOTS) {
     const degraded = renderDegradedSlot(name, input.envelope[name]);
     if (degraded !== null) steps.push(degraded);
   }
-  steps.push(...compileDomainRuleWarnings(input));
+  steps.push(...compileDomainRuleWarnings(input), ...sync.unsettled);
   const answered = renderAnswered(input);
-  if (answered !== null) steps.push(answered);
-  steps.push(...sync.unsettled, ...compileUnconsumedSignals(input, consumed));
-  return steps.flatMap(step => step.type === "render" || step.type === "note" ? [{ id: step.surface, steps: [step] }] : []);
+  return [informational(renderHeader(input)), ...publishedSurfaces(input),
+    ...steps.flatMap(step => step.type === "render" || step.type === "note" ? [{ id: step.surface, steps: [step] }] : []),
+    ...(answered === null ? [] : [informational(answered)]), ...compileUnconsumedSignals(input, consumed).map(informational)];
+}
+
+function informational(step: Narration): OrientationSurface {
+  return { id: step.surface, steps: [step], informational: true };
 }
 
 function compileDomainRuleWarnings(input: AgendaCompileInput): AgendaStep[] {
@@ -83,7 +91,7 @@ function compileDomainRuleWarnings(input: AgendaCompileInput): AgendaStep[] {
   return domain.ok ? domain.value.warnings.map(text => ({ type: "note", surface: "domain-rules", text })) : [];
 }
 
-function renderHeader(input: AgendaCompileInput): AgendaStep {
+function renderHeader(input: AgendaCompileInput): Narration {
   const { worktree, dirty } = input.envelope;
   const branch = worktree.ok ? ` · \`${worktree.value.branch ?? "detached HEAD"}\`` : "";
   const linked = worktree.ok && worktree.value.identity.kind === "linked" ? ` · \`worktree: ${worktree.value.identity.path}\`` : "";
@@ -91,20 +99,29 @@ function renderHeader(input: AgendaCompileInput): AgendaStep {
   return { type: "render", surface: "header", text: `**ARC session initialized**${branch}${linked}${state}` };
 }
 
-function publishedSurfaces(input: AgendaCompileInput): AgendaStep[] {
-  const steps: AgendaStep[] = [];
+function publishedSurfaces(input: AgendaCompileInput): OrientationSurface[] {
+  const surfaces: OrientationSurface[] = [];
   const delivery = input.envelope.deliveryPosition;
-  if (delivery?.ok && delivery.value !== null) steps.push({ type: "render", surface: "delivery-position", text: delivery.value.line });
+  if (delivery?.ok && delivery.value !== null) surfaces.push(informational({ type: "render", surface: "delivery-position", text: delivery.value.line }));
   for (const [surface, slot] of [["current-wu-reconcile", input.envelope.currentWuReconcile],
     ["user-references", input.envelope.userReferenceReconcile]] as const) {
-    if (slot?.ok && slot.value.recommendedAction === "surface") steps.push({ type: "render", surface,
-      text: guidanceText(slot.value.recommendedPromptText, slot.value.actions, slot.value.recommendedCommand) });
+    if (slot?.ok && slot.value.recommendedAction === "surface") surfaces.push({ id: surface, steps: [{ type: "render", surface,
+      text: guidanceText(slot.value.recommendedPromptText, slot.value.actions, slot.value.recommendedCommand) }],
+    informational: surface === "current-wu-reconcile" && hasOnlyApplicableEdits(input) });
   }
   const hooks = input.envelope.hooksPath;
-  if (hooks.ok && hooks.value.recommendedAction === "surface") steps.push({ type: "render", surface: "hooks-path", text: hooks.value.recommendedPromptText });
-  const store = renderStoreSync(input);
-  if (store !== null) steps.push(store);
-  return steps;
+  if (hooks.ok && hooks.value.recommendedAction === "surface") surfaces.push({ id: "hooks-path",
+    steps: [{ type: "render", surface: "hooks-path", text: hooks.value.recommendedPromptText }] });
+  const store = storeSyncSurface(input);
+  if (store !== null) surfaces.push(store);
+  return surfaces;
+}
+
+/** applying offered edits is mechanical, while a held dependency edge, a blocked reconcile or a paused unit needs the person */
+function hasOnlyApplicableEdits(input: AgendaCompileInput): boolean {
+  const slot = input.envelope.currentWuReconcile;
+  return slot?.ok === true && slot.value.status === "pending" && (slot.value.dependency.held?.length ?? 0) === 0
+    && slot.value.actions?.some(action => action.argv?.includes("--apply")) === true;
 }
 
 function guidanceText(prompt: string, actions: readonly SessionAction[] | undefined, command: readonly string[] | null): string {
@@ -125,20 +142,25 @@ export function compileUnconsumedSignals(input: Pick<AgendaCompileInput, "signal
   return steps;
 }
 
-/** Permit only a requested, bare-clean resume with no compiler-known blocker. */
-export function canAutoProceed(input: AgendaCompileInput, steps: AgendaStep[], metaContent: string | null,
-  projectedMetaContent: string | null): boolean {
+/**
+ * permit only a requested, clean resume where nothing shown needs the person
+ *
+ * @param leading - synchronization prefix and context reads, where any offer or message stops
+ * @param surfaces - orientation surfaces, where only an informational one does not stop
+ */
+export function canAutoProceed(input: AgendaCompileInput, leading: AgendaStep[], surfaces: OrientationSurface[],
+  metaContent: string | null, projectedMetaContent: string | null): boolean {
   if (!input.signals.next || !input.envelope.dirty.ok || input.envelope.dirty.value.state !== "clean") return false;
   for (const content of new Set([metaContent, projectedMetaContent])) {
     if (content === null) return false;
     const meta = parseLifecycleMetaContent(content);
     if (!meta.success || meta.data.blockers !== null) return false;
   }
-  return !steps.some(step => step.type === "offer"
-    || ((step.type === "render" || step.type === "note") && step.surface !== "header" && step.surface !== "answered"));
+  return ![...leading, ...surfaces.filter(surface => !surface.informational).flatMap(surface => surface.steps)]
+    .some(step => step.type === "offer" || step.type === "render" || step.type === "note");
 }
 
-function renderStoreSync(input: AgendaCompileInput): AgendaStep | null {
+function storeSyncSurface(input: AgendaCompileInput): OrientationSurface | null {
   const slot = input.envelope.user;
   if (!slot.ok || slot.value === null || !("status" in slot.value)) return null;
   const value = slot.value;
@@ -146,5 +168,6 @@ function renderStoreSync(input: AgendaCompileInput): AgendaStep | null {
     && pullResultNotices(value).length === 0 && (value.advisories?.length ?? 0) === 0;
   if (quiet) return null;
   const text = [value.summary, ...(value.actions?.map(action => action.text) ?? [])].join("\n");
-  return { type: "note", surface: "store-sync", text };
+  return { id: "store-sync", steps: [{ type: "note", surface: "store-sync", text }],
+    informational: value.status === "pulled" && value.actions === undefined };
 }

@@ -18,6 +18,7 @@ import { getFrameworkVersion } from "./lib/version.js";
 import { applyArcHelp, configureArcHelp } from "./lib/cli-help.js";
 import { formatUnexpectedError, writeDebugErrorStack } from "./lib/errors.js";
 import { refuseLocalReviewRootCommand } from "./lib/local-review-root.js";
+import { enterRealWorkingFolder } from "./lib/real-working-folder.js";
 import {
   runDevBuildGuard,
   createDevBuildGuardDeps,
@@ -2409,6 +2410,7 @@ registerProjectionHooks(program, {
 // --- Entry ---
 
 applyArcHelp(program);
+enterRealWorkingFolder();
 program.parseAsync().catch(async (err: unknown) => {
   if (err instanceof CommanderError) {
     process.exitCode = err.exitCode;

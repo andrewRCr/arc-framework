@@ -1,7 +1,7 @@
-/** Preserve machine-readable usage failures at the native check parser boundary. */
+/** preserve machine-readable usage failures at the native check parser boundary */
 import type { CommanderError } from "commander";
 
-/** Version shared by native usage errors and declared-check result envelopes. */
+/** version shared by native usage errors and declared-check result envelopes */
 export const CHECK_REQUEST_SCHEMA_VERSION = 1 as const;
 
 function jsonRequested(): boolean {
@@ -11,18 +11,18 @@ function jsonRequested(): boolean {
 }
 
 /**
- * Keep native diagnostics on stderr for human invocations only.
- * @param message - Diagnostic emitted before the parser's exit callback
- * @returns Nothing
+ * keep native diagnostics on stderr for human invocations only
+ * @param message - diagnostic emitted before the parser's exit callback
+ * @returns nothing
  */
 export function writeCheckParserDiagnostic(message: string): void {
   if (!jsonRequested()) process.stderr.write(message);
 }
 
 /**
- * Bind native parser failures to the check exit and envelope contracts.
- * @param error - Native parser refusal, help completion, or version completion
- * @returns Never; the root error handler retains the assigned exit status
+ * bind native parser failures to the check exit and envelope contracts
+ * @param error - native parser refusal, help completion, or version completion
+ * @returns never; the root error handler retains the assigned exit status
  */
 export function throwCheckParserResult(error: CommanderError): never {
   if (error.exitCode !== 0) {

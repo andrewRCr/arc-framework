@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { chmod, mkdtemp, stat } from "node:fs/promises";
+import { chmod, mkdtemp, stat, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 
 import {
@@ -928,6 +928,57 @@ describe("update integration — file add/remove", () => {
     const manifest = await readManifestFile(tempDir);
     expect(manifest.files[EXTRA_FILE]).toBeUndefined();
     expect(manifest.files[FRAMEWORK_FILE]).toBeDefined();
+  });
+
+  it("cleans retired generated skill copies and preserves project-owned files", async () => {
+    const retiredName = "arc-retired";
+    const source = `system/.internal/skills/${retiredName}/SKILL.md`;
+    const skill = "---\nname: arc-retired\ndescription: Old skill\n---\n# Old skill\n";
+    const yaml = 'interface:\n  display_name: "ARC Retired"\n  short_description: "Old skill"\n'
+      + '  default_prompt: "Use /arc-retired — Old skill"\n';
+    await setupInitialState(tempDir, {
+      [source]: { content: skill, classification: "Framework" },
+    }, { project_name: "Skill retirement", pm_mode: "none", tools: ["claude", "codex", "cursor", "gemini"] });
+    templateDir = await createTemplateDir({ [FRAMEWORK_FILE]: "# Framework\n" });
+    const claudeCopy = join(tempDir, ".claude", "skills", retiredName);
+    const codexCopy = join(tempDir, ".codex", "skills", retiredName);
+    const localSkill = join(tempDir, ".claude", "skills", "project-skill", "SKILL.md");
+    const editedSkill = join(tempDir, ".gemini", "skills", retiredName, "SKILL.md");
+    const unrecorded = join(tempDir, ".claude", "skills", "arc-local", "SKILL.md");
+    const notes = join(claudeCopy, "notes.md");
+    const protectedDir = join(tempDir, "project-skills", retiredName);
+    const fallbackCopy = join(tempDir, ".agents", "skills", retiredName, "SKILL.md");
+    for (const [path, contents] of [
+      [join(claudeCopy, "SKILL.md"), skill],
+      [join(codexCopy, "SKILL.md"), skill],
+      [join(codexCopy, "agents", "openai.yaml"), yaml],
+      [fallbackCopy, skill],
+      [notes, "Local notes\n"],
+      [localSkill, "Project skill\n"],
+      [editedSkill, "Modified retired skill\n"],
+      [unrecorded, "Local namespaced skill\n"],
+      [join(protectedDir, "SKILL.md"), skill],
+    ] as const) {
+      await ensureDir(dirname(path));
+      await writeFile(path, contents, "utf8");
+    }
+    await ensureDir(join(tempDir, ".cursor", "skills"));
+    await symlink(protectedDir, join(tempDir, ".cursor", "skills", retiredName), "junction");
+
+    const options = { cwd: tempDir, io: makeIOContext(tempDir), templateDir, recipe: updateClaims([FRAMEWORK_FILE]) };
+    const result = await updateCommitted(options);
+
+    expect(await fileExists(join(claudeCopy, "SKILL.md"))).toBe(false);
+    expect(await fileExists(fallbackCopy)).toBe(false);
+    await expect(stat(codexCopy)).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(readFile(notes, "utf8")).resolves.toBe("Local notes\n");
+    await expect(readFile(localSkill, "utf8")).resolves.toBe("Project skill\n");
+    await expect(readFile(editedSkill, "utf8")).resolves.toBe("Modified retired skill\n");
+    expect(result.skillWarnings).toEqual([expect.stringContaining(".gemini/skills/arc-retired")]);
+    await expect(readFile(unrecorded, "utf8")).resolves.toBe("Local namespaced skill\n");
+    await expect(readFile(join(protectedDir, "SKILL.md"), "utf8")).resolves.toBe(skill);
+    expect((await readManifestFile(tempDir)).files[source]).toBeUndefined();
+    expect((await updateCommitted(options)).removed).toEqual([]);
   });
 
   it("Configurable file removed → file kept on disk, pristine deleted, reported in keptForReview", async () => {

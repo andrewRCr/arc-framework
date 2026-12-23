@@ -1,4 +1,4 @@
-/** Shared version-one wire contracts for subprocess check runners. */
+/** shared version-one wire contracts for subprocess check runners */
 export { GitObjectIdSchema, SourceRelativePathSchema, SourceCoordinatesSchema, SourceManifestEntrySchema,
   SourceManifestSchema, type SourceCoordinates, type SourceManifestEntry, type SourceManifest } from "./contract-source.js";
 export { ArtifactPathSchema, OpaqueIdSchema, NativeArgvSchema, InvocationCwdSchema, CommandContentSchema, CapturedBindingSchema,

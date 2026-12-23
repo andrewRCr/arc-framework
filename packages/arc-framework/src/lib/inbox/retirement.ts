@@ -1,4 +1,4 @@
-/** A retired work item's route refusal comes from its terminal lineage, including cut successors. */
+/** a retired work item's route refusal comes from its terminal lineage, including cut successors */
 import { StoreRefusalSchema } from "../store/refusal.js";
 import { parseLineageRecord } from "../store/kinds/lineage/parser.js";
 import type { InboxContext, InboxOutcome, InboxRefusal } from "./types.js";
@@ -6,11 +6,11 @@ import { failure, withProvenance } from "./refusals.js";
 import { readWorkUnitLineage } from "../locus/store-terminal-work-unit.js";
 import { z } from "zod";
 
-/** Explain an absent primary using lineage before treating its name as available or empty.
- * @param slug - Requested work-item name.
- * @param absent - Primary lookup's exact absence evidence.
- * @param context - Store reader.
- * @returns A terminal-home repair, original absence, or failed observation.
+/** explain an absent primary using lineage before treating its name as available or empty
+ * @param slug - requested work-item name
+ * @param absent - primary lookup's exact absence evidence
+ * @param context - store reader
+ * @returns a terminal-home repair, original absence, or failed observation
  */
 export async function retiredDestination(slug: string, absent: InboxRefusal, context: InboxContext): Promise<InboxOutcome<never>> {
   let saved;

@@ -1,20 +1,20 @@
 /**
- * Inbox-state probe — a session-init signal that counts the routable entries in
+ * inbox-state probe — a session-init signal that counts the routable entries in
  * a developer's `USER-INBOX` and derives whether housekeeping is due.
  *
- * The pure core counts well-formed (`parse.ok`) entries across the inbox's
+ * the pure core counts well-formed (`parse.ok`) entries across the inbox's
  * `## Errand` and `## Work Unit` sections, so session-init can offer housekeep
- * from a machine-resolved count rather than an agent re-scan. "Routable" means
+ * from a machine-resolved count rather than an agent re-scan. "routable" means
  * a well-formed entry that still needs routing: malformed blocks are skipped
  * (mirroring the staleness sweep skipping entries it cannot age), and so are
  * entries deliberately retained at a drain (`_Hold:_ \`true\``) or already
- * bound to execution (`_Disposition:_ \`execute-bound\``). Both are triaged,
+ * bound to execution (`_Disposition:_ \`execute-bound\``). both are triaged,
  * not pending, and must not re-trigger the housekeep offer.
  *
- * With queued entry IDs, the kind parser supplies the fields and queue membership
+ * with queued entry IDs, the kind parser supplies the fields and queue membership
  * replaces execute-bound marks for both counts.
  *
- * The caller (the session-init probe) owns identity-gating and the file read;
+ * the caller (the session-init probe) owns identity-gating and the file read;
  * this module carries no file or identity coupling of its own.
  *
  * @module
@@ -31,10 +31,10 @@ import type { EntryParse } from "../user-sync/schema.js";
 import { managedFlagIsTrue } from "./managed-field.js";
 
 const InboxSurvivorSchema = z.strictObject({ id: z.string().regex(/^[0-9a-f]{8}$/u), title: z.string(), home: RoutingListSchema });
-/** A surviving inbox edit and the home to inspect before carrying it. */
+/** a surviving inbox edit and the home to inspect before carrying it */
 export type InboxSurvivor = z.infer<typeof InboxSurvivorSchema>;
 
-/** Runtime authority for the inbox-state advisory result. */
+/** runtime authority for the inbox-state advisory result */
 export const InboxStateResultSchema = z
   .object({
     routableCount: z.number().int().nonnegative().describe(
@@ -53,19 +53,19 @@ export const InboxStateResultSchema = z
     path: ["housekeepNeeded"],
   });
 
-/** Count and derived housekeeping signal for routable inbox entries. */
+/** count and derived housekeeping signal for routable inbox entries */
 export type InboxStateResult = z.infer<typeof InboxStateResultSchema>;
 
 export interface RunInboxStateOptions {
-  /** The `USER-INBOX` file's full text. */
+  /** the `USER-INBOX` file's full text */
   content: string;
-  /** Presence selects queue membership in place of execute-bound marks. */
+  /** presence selects queue membership in place of execute-bound marks */
   queuedEntryIds?: ReadonlySet<string>;
-  /** Presence keeps derived survivor evidence visible, including an empty inventory. */
+  /** presence keeps derived survivor evidence visible, including an empty inventory */
   survivors?: readonly InboxSurvivor[];
 }
 
-/** Whether one inferred parse outcome is a routable, non-held inbox entry. */
+/** whether one inferred parse outcome is a routable, non-held inbox entry */
 function isRoutableEntry(parse: EntryParse): boolean {
   return parse.ok
     && !managedFlagIsTrue(parse.entry.raw, "Hold")
@@ -73,10 +73,10 @@ function isRoutableEntry(parse: EntryParse): boolean {
 }
 
 /**
- * Count routable `USER-INBOX` entries and derive the housekeep-needed flag.
+ * count routable `USER-INBOX` entries and derive the housekeep-needed flag
  *
- * @param options - The inbox file content.
- * @returns The routable-entry count and the housekeep-needed flag.
+ * @param options - the inbox file content
+ * @returns the routable-entry count and the housekeep-needed flag
  */
 export function runInboxState(options: RunInboxStateOptions): InboxStateResult {
   if (options.queuedEntryIds !== undefined) return queuedInboxState(options.content, options.queuedEntryIds, options.survivors);

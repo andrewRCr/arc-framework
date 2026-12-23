@@ -22,6 +22,7 @@ import { IntegrationBindingChangedError } from
 import { HEAD_CHECKS_UNREPORTED_NOTE, RequiredChecksObservationResultSchema } from
   "../../../../src/scripts/review-gate/checks-await.js";
 import { composeErrandFinalPlan, createErrandMergeDependencies } from "../../../../src/scripts/integration/errand-merge-composition.js";
+import type { CheckpointMovementPlan } from "../../../../src/scripts/integration/checkpoint.js";
 import { ReviewClosureSchema } from "../../../../src/scripts/review-gate/review-closure-schema.js";
 
 const oid = (character: string): string => character.repeat(40);
@@ -679,11 +680,17 @@ describe("Errand merge operation", () => {
       overlap: { status: "ambiguous" },
       coverage: "partial",
       expected: {
-        state: "conflict",
-        nextAction: "stop",
-        reason: "unsafe-reconcile",
-        detail: expect.stringContaining("complete integration evidence"),
-        continuation: { kind: "terminal-explanation" },
+        state: "reconcile-base",
+        nextAction: "reconcile-base",
+        reason: "base-reconcile-required",
+        detail: expect.stringContaining("ambiguous merge base"),
+        continuation: {
+          kind: "remedy",
+          remedy: {
+            argv: ["arc", "errand", "merge", identity.slug, "-", "--json"],
+            stdin: { kind: "reconcile-base", request, expectedBase: oid("b"), manual: false },
+          },
+        },
       },
     },
     {
@@ -891,11 +898,12 @@ describe("Errand merge operation", () => {
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 0 });
   });
 
-  it("routes an exact planning conflict to the manual base merge", async () => {
+  it.each([true, false])("routes an exact planning conflict to the manual base merge (integration evidence complete: %s)",
+    async (integrationEvidenceComplete) => {
     const { value, state } = dependencies();
     value.readFinalPlan = async () => ({
       ...directPlan(),
-      observation: { ...directPlan().observation, movement: "overlapping",
+      observation: { ...directPlan().observation, movement: "overlapping", integrationEvidenceComplete,
         feasibility: { state: "substantive-conflict", base: oid("b"), head: approvedTarget.headSha,
           paths: ["src/index.ts"] } },
       plan: { state: "blocked", reason: "conflict", paths: ["src/index.ts"] },
@@ -915,7 +923,7 @@ describe("Errand merge operation", () => {
       },
     });
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 0 });
-  });
+    });
 
   it("preserves approval without re-locking when the merge outcome is unknown", async () => {
     const { value, state } = dependencies();
@@ -1156,12 +1164,34 @@ describe("Errand merge operation", () => {
     expect(result).toMatchObject({
       state: "operation-failed",
       reason: "provider-operation-failed",
-      detail: "Complete exact integration evidence did not authorize base reconciliation.",
+      detail: "The host requires the current base, but ARC could not safely merge it in: Base movement is unknown.",
       continuation: { kind: "terminal-explanation" },
     });
     expect(result).not.toHaveProperty("applicability");
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 1 });
     await expect(mergeErrand(request, value)).resolves.toMatchObject({ state: "merged" });
+  });
+
+  it.each<{ plan: CheckpointMovementPlan; explanation: string }>([
+    { plan: { state: "blocked", reason: "unsafe-reconcile", detail: "Git could not read the base tree." }, explanation: "Git could not read the base tree." },
+    { plan: { state: "blocked", reason: "conflict", paths: ["a.ts"] }, explanation: "the base or the merge could not be read, the two share no history, or they conflict." },
+  ])("says why a base the host requires cannot be merged in when the plan is $plan", async ({ plan, explanation }) => {
+    const { value, state } = dependencies();
+    value.mergePinned = async (target) => {
+      state.mergeCalls += 1;
+      return { state: "base-currentness-required", target, detail: "The host requires the current base." };
+    };
+    value.readFinalPlan = async (_target, override) => override?.state === "base-currentness-required"
+      ? { ...directPlan(), plan }
+      : directPlan();
+
+    await expect(mergeErrand(request, value)).resolves.toMatchObject({
+      state: "operation-failed",
+      nextAction: "stop",
+      reason: "provider-operation-failed",
+      detail: `The host requires the current base, but ARC could not safely merge it in: ${explanation}`,
+    });
+    expect(state).toEqual({ held: true, merged: false, mergeCalls: 1 });
   });
 
   it("re-holds after a definitive provider operation failure", async () => {

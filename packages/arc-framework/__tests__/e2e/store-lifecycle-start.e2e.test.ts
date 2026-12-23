@@ -8,6 +8,7 @@ import { readWorktreeMarker, resolveWorktreeMarkerPath, writeWorktreeMarker } fr
 import { resolveArcPath } from "../../src/lib/layout/index.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { parseStampedFile } from "../../src/lib/store/projection/stamp.js";
+import { assertEditorDocumentsProvisioned, resetEditorDocumentsProvisioning } from "./editor-document-helpers.js";
 import { git } from "./helpers.js";
 import { transientContent } from "../helpers/store/in-repo-substrates.js";
 import { seedStore } from "../helpers/store/seed-store.js";
@@ -157,6 +158,7 @@ it.each(["in-place", "spawned"] as const)("refuses a second marker for a %s star
   } else {
     await expect(readdir(holder)).rejects.toMatchObject({ code: "ENOENT" });
     expect(worktrees).toBe(worktreesWithoutHolder);
+    await resetEditorDocumentsProvisioning(h.repo);
   }
   expectLifecycleResult(await h.run(args), 0, /(?:Cold-started|Started)[\s\S]*fresh/u);
   await expectPlanningClaim(h.repo, startedCheckout, "fresh", mode === "spawned");
@@ -164,6 +166,7 @@ it.each(["in-place", "spawned"] as const)("refuses a second marker for a %s star
   expect(await git(startedCheckout, ["branch", "--show-current"])).toBe(mode === "spawned" ? "" : "main");
   expect(await git(h.repo, ["rev-parse", "refs/heads/main"])).toBe(h.base);
   if (mode === "spawned") {
+    await assertEditorDocumentsProvisioned(startedCheckout);
     const projected = ".arc/active/current/meta-fresh.md";
     const record = await readLifecycleMeta(h.repo, "fresh");
     const projectedMeta = parseStampedFile(await readFile(join(startedCheckout, projected), "utf8"));

@@ -1,4 +1,4 @@
-/** Captured bindings and fixed child invocations shared by runner operations. */
+/** captured bindings and fixed child invocations shared by runner operations */
 import { z } from "zod";
 import type { CapturedBinding } from "../environment-inputs.js";
 import type { CheckContentContext } from "../environment-policy.js";
@@ -8,15 +8,15 @@ import { CanonicalDigestSchema } from "../../kernel/schema/vocabulary.js";
 import { isWellFormedUnicode } from "../../kernel/canonical/unicode.js";
 import { GitObjectIdSchema, SourceRelativePathSchema } from "./contract-source.js";
 
-/** Conversation-local opaque identifier, preserved without normalization. */
+/** conversation-local opaque identifier, preserved without normalization */
 export const OpaqueIdSchema = z.string().min(1);
-/** Literal child argv without shell expansion or NUL characters. */
+/** literal child argv without shell expansion or NUL characters */
 export const NativeArgvSchema = z.tuple([z.string().min(1).refine(value => !value.includes("\0"))])
   .rest(z.string().refine(value => !value.includes("\0")));
-/** Captured-root-relative child working directory. */
+/** captured-root-relative child working directory */
 export const InvocationCwdSchema = z.union([z.literal("."), SourceRelativePathSchema]);
 
-/** Caller-side handle to a run-owned readable source or input artifact. */
+/** caller-side handle to a run-owned readable source or input artifact */
 export const ArtifactPathSchema = z.string().min(1).refine(value => isWellFormedUnicode(value) && !value.includes("\0"));
 
 const ValueBindingSchema = z.discriminatedUnion("state", [
@@ -29,10 +29,10 @@ const FileBindingSchema = z.discriminatedUnion("state", [
     digest: CanonicalDigestSchema, bytes: z.int().nonnegative() }),
 ]);
 
-/** One captured caller binding, independent of worker ambient values. */
+/** one captured caller binding, independent of worker ambient values */
 export const CapturedBindingSchema: z.ZodType<CapturedBinding> = z.union([ValueBindingSchema, FileBindingSchema]);
 
-/** Exact captured bindings keyed by portable environment names. */
+/** exact captured bindings keyed by portable environment names */
 export const CapturedEnvironmentSchema = environmentRecord(z.record(z.string(), CapturedBindingSchema))
   .superRefine((bindings, context) => {
     const declarations = Object.fromEntries(Object.entries(bindings).map(([name, binding]) => [name, binding.kind]));
@@ -42,22 +42,22 @@ export const CapturedEnvironmentSchema = environmentRecord(z.record(z.string(), 
     }
   });
 
-/** Explicit file-check environment channels, independent of source object availability. */
+/** explicit file-check environment channels, independent of source object availability */
 export const CommandContentSchema: z.ZodType<CheckContentContext> = z.strictObject({
   tree: GitObjectIdSchema, base: GitObjectIdSchema.optional(), merged: z.array(GitObjectIdSchema).optional(),
 });
 const invocationFields = { id: OpaqueIdSchema, cwd: InvocationCwdSchema, commandContent: CommandContentSchema.optional() };
-/** One fixed native command invocation. */
+/** one fixed native command invocation */
 export const InvocationSchema = z.discriminatedUnion("shell", [
   z.strictObject({ ...invocationFields, shell: z.literal(false), argv: NativeArgvSchema }),
   z.strictObject({ ...invocationFields, shell: z.literal(true), argv: z.tuple([z.string().refine(value => !value.includes("\0"))]) }),
 ]);
-/** One execution-environment fingerprint probe. */
+/** one execution-environment fingerprint probe */
 export const ProbeSchema = z.strictObject({ id: OpaqueIdSchema, argv: NativeArgvSchema, cwd: InvocationCwdSchema });
 
-/** Fixed command and its explicit engine-owned environment policy. */
+/** fixed command and its explicit engine-owned environment policy */
 export type Invocation = z.infer<typeof InvocationSchema>;
-/** Fixed execution-runtime fingerprint probe. */
+/** fixed execution-runtime fingerprint probe */
 export type Probe = z.infer<typeof ProbeSchema>;
-/** Captured caller inputs with native presence semantics. */
+/** captured caller inputs with native presence semantics */
 export type CapturedEnvironment = z.infer<typeof CapturedEnvironmentSchema>;

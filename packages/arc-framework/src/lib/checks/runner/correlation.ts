@@ -1,4 +1,4 @@
-/** Correlate runner claims with a fixed plan before they can qualify check evidence. */
+/** correlate runner claims with a fixed plan before they can qualify check evidence */
 import type { z } from "zod";
 import { CancelResultSchema, PrepareResultSchema, ReleaseResultSchema, SettledRunResultSchema,
   type Invocation, type OutcomeParams, type OutputParams, type PrepareParams, type PrepareResult, type Probe, type QualifiedRuntime,
@@ -8,10 +8,10 @@ import { CancelResultSchema, PrepareResultSchema, ReleaseResultSchema, SettledRu
 const resultSchemas = { "check/prepare": PrepareResultSchema, "check/run": SettledRunResultSchema,
   "check/runGroup": SettledRunResultSchema, "check/cancel": CancelResultSchema, "check/release": ReleaseResultSchema };
 
-/** Operation-specific payloads after matching a reply to its request. */
+/** operation-specific payloads after matching a reply to its request */
 export type RunnerResultByMethod = { [Method in keyof typeof resultSchemas]: z.infer<(typeof resultSchemas)[Method]> };
 
-/** Match a reply to its request and validate the operation-specific result. */
+/** match a reply to its request and validate the operation-specific result */
 export function decodeRunnerReply<Request extends RunnerRequest>(
   request: Request, reply: RunnerReply,
 ): RunnerResultByMethod[Request["method"]] {
@@ -36,7 +36,7 @@ function validateReplyEcho(request: RunnerRequest, result: RunnerResultByMethod[
   if (!exactIds(new Set(expected), result.invocationIds)) throw protocolError("reply has conflicting invocation coverage");
 }
 
-/** Independently indexed invocation/probe namespaces for one caller-known attempt. */
+/** independently indexed invocation/probe namespaces for one caller-known attempt */
 export interface RunnerPlanIndex {
   readonly planId: string;
   readonly sourceDigest: string;
@@ -44,16 +44,16 @@ export interface RunnerPlanIndex {
   readonly probes: ReadonlyMap<string, Probe>;
 }
 
-/** One invocation's qualified execution environment and exact requested probe output. */
+/** one invocation's qualified execution environment and exact requested probe output */
 export interface QualifiedInvocationRuntime {
   readonly identity: string;
   readonly probes: ReadonlyMap<string, string>;
 }
 
-/** Complete known qualification in fixed invocation order. */
+/** complete known qualification in fixed invocation order */
 export type KnownRunnerRuntime = ReadonlyMap<string, QualifiedInvocationRuntime>;
 
-/** A source-confirmed context with required attempt recovery and optional reusable qualification. */
+/** a source-confirmed context with required attempt recovery and optional reusable qualification */
 export interface PreparedRunnerContext {
   readonly plan: RunnerPlanIndex;
   readonly contextId: string;
@@ -61,7 +61,7 @@ export interface PreparedRunnerContext {
   readonly runtime: KnownRunnerRuntime | undefined;
 }
 
-/** Index one fixed plan without conflating invocation and probe identity namespaces. */
+/** index one fixed plan without conflating invocation and probe identity namespaces */
 export function indexRunnerPlan(plan: PrepareParams): RunnerPlanIndex {
   return { planId: plan.planId, sourceDigest: plan.source.digest,
     invocations: uniqueById(plan.invocations, "invocation"),
@@ -69,7 +69,7 @@ export function indexRunnerPlan(plan: PrepareParams): RunnerPlanIndex {
   };
 }
 
-/** Validate claimed-known coverage, or leave execution unqualified when explicitly unknown. */
+/** validate claimed-known coverage, or leave execution unqualified when explicitly unknown */
 export function qualifyRunnerRuntime(plan: RunnerPlanIndex, runtime: QualifiedRuntime): KnownRunnerRuntime | undefined {
   if (runtime.kind === "unknown") return undefined;
   if (!exactIds(plan.invocations, runtime.bindings.map(binding => binding.invocationId))) {
@@ -88,12 +88,12 @@ export function qualifyRunnerRuntime(plan: RunnerPlanIndex, runtime: QualifiedRu
   return qualified;
 }
 
-/** Accept recovery instructions only for the caller-known attempt. */
+/** accept recovery instructions only for the caller-known attempt */
 export function validateRunnerRecovery(plan: RunnerPlanIndex, recovery: RecoveryParams): void {
   if (recovery.planId !== plan.planId) throw protocolError("recovery belongs to another attempt");
 }
 
-/** Validate the ready or unavailable arm without treating unknown runtime as unavailable execution. */
+/** validate the ready or unavailable arm without treating unknown runtime as unavailable execution */
 export function validateRunnerPreparation(plan: RunnerPlanIndex, result: PrepareResult, recovery?: RecoveryParams): PreparedRunnerContext | undefined {
   if (result.planId !== plan.planId) throw protocolError("preparation belongs to another attempt");
   if (recovery !== undefined) validateRunnerRecovery(plan, recovery);
@@ -104,7 +104,7 @@ export function validateRunnerPreparation(plan: RunnerPlanIndex, result: Prepare
     runtime: qualifyRunnerRuntime(plan, result.runtime) };
 }
 
-/** Correlate immutable outcomes and settlement for one fixed execution request. */
+/** correlate immutable outcomes and settlement for one fixed execution request */
 export class RunnerExecution {
   private readonly ids: ReadonlySet<string>;
   private readonly contextId: string;
@@ -123,20 +123,20 @@ export class RunnerExecution {
     this.ids = new Set(ids);
   }
 
-  /** Validate the source of one required output chunk. */
+  /** validate the source of one required output chunk */
   acceptOutput(output: OutputParams): void { this.assertIdentity(output); }
 
-  /** Retain one immutable terminal outcome for a requested invocation. */
+  /** retain one immutable terminal outcome for a requested invocation */
   acceptOutcome(notification: OutcomeParams): void {
     this.assertIdentity(notification);
     if (this.completed.has(notification.invocationId)) this.fail("received a duplicate terminal outcome");
     this.completed.set(notification.invocationId, Object.freeze({ ...notification.outcome }));
   }
 
-  /** Retain observed outcomes for incomplete-execution diagnostics. */
+  /** retain observed outcomes for incomplete-execution diagnostics */
   get observedOutcomes(): ReadonlyMap<string, Readonly<TerminalOutcome>> { return new Map(this.completed); }
 
-  /** Accept settlement only after the complete requested outcome set. */
+  /** accept settlement only after the complete requested outcome set */
   settle(result: SettledRunResult): ReadonlyMap<string, Readonly<TerminalOutcome>> {
     this.assertOpen();
     if (result.contextId !== this.contextId) this.fail("settlement belongs to another context");
@@ -173,7 +173,7 @@ function requiredValue<T>(indexed: ReadonlyMap<string, T>, id: string): T {
   return value;
 }
 
-/** Refuse a consumer's own malformed execution request without blaming the runner. */
+/** refuse a consumer's own malformed execution request without blaming the runner */
 export function callerRequestError(detail: string): Error {
   return new Error(`Check execution request ${detail}; correct the request and retry with a fresh attempt.`);
 }

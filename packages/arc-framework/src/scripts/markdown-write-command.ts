@@ -6,17 +6,29 @@ import { parseArgs } from "node:util";
 import { ArcError } from "../lib/kernel/index.js";
 
 import type { GitExec } from "../lib/git/index.js";
+import { recordPristineHashes, type PristineHash } from "../lib/install-check/pristine-hashes.js";
 import { gitExec } from "../lib/io-context.js";
+import { hashContent } from "../lib/manifest/hash.js";
+import { readManifest, writeManifest } from "../lib/manifest/store.js";
 import {
   createAtomicMarkdownPlanWriter,
   executeMarkdownFormatPlan,
   prepareExplicitMarkdownFormat,
   prepareFrameworkProjection,
   resolveMarkdownRepositoryRoot,
+  type ExplicitMarkdownFormatPlan,
   type MarkdownPlanExecution,
   type MarkdownPlanWriter,
   type PrepareMarkdownFormatOptions,
 } from "../lib/markdown/index.js";
+
+const COPY_PREFIX = ".arc/";
+const MANIFEST_PATH = `${COPY_PREFIX}system/.internal/manifest.json`;
+
+/** A completed plan, noting whether the manifest's recorded hashes changed with the copies it wrote. */
+export interface MarkdownWriteExecution extends MarkdownPlanExecution {
+  readonly manifestUpdated: boolean;
+}
 
 export type MarkdownWriteCommand = "format-tables" | "format-prose" | "render-framework";
 
@@ -50,13 +62,29 @@ function proseArguments(args: readonly string[]): Pick<PrepareMarkdownFormatOpti
   return { paths: positionals, prose: line === undefined ? {} : { line } };
 }
 
+/** Record the hash of each Framework copy that now holds its rendered content, so the manifest never trails a write. */
+async function recordProjectedHashes(root: string, plan: ExplicitMarkdownFormatPlan, execution: MarkdownPlanExecution,
+  readText: MarkdownWriteCommandDependencies["readText"]): Promise<boolean> {
+  const unwritten = new Set(execution.result.files.filter(({ write }) => write === "not-written").map(({ path }) => path));
+  const hashes: PristineHash[] = plan.files
+    .filter(({ path, source }) => source === "framework-projection" && !unwritten.has(path))
+    .map(({ path, bytes }) => ({ outputPath: path.slice(COPY_PREFIX.length), pristineHash: hashContent(Buffer.from(bytes).toString("utf8")) }));
+  if (hashes.length === 0) return false;
+  const manifestFile = join(root, ...MANIFEST_PATH.split("/"));
+  const manifest = await readManifest(manifestFile, readText);
+  const recorded = manifest === null ? undefined : recordPristineHashes(manifest, hashes);
+  if (recorded === undefined) return false;
+  await writeManifest(manifestFile, recorded);
+  return true;
+}
+
 /** Resolve the Git top level, validate the complete input, then execute its atomic write plan. */
 export async function runMarkdownWriteCommand(
   command: MarkdownWriteCommand,
   cwd: string,
   paths: readonly string[],
   dependencies: MarkdownWriteCommandDependencies = productionDependencies,
-): Promise<MarkdownPlanExecution> {
+): Promise<MarkdownWriteExecution> {
   const root = await resolveMarkdownRepositoryRoot({ cwd, exec: dependencies.exec, realpath: dependencies.realpath });
   const prepare = command === "render-framework" ? prepareFrameworkProjection : prepareExplicitMarkdownFormat;
   const input = command === "format-prose" ? proseArguments(paths) : { paths };
@@ -69,20 +97,22 @@ export async function runMarkdownWriteCommand(
     readText: dependencies.readText,
     readBytes: (path) => dependencies.readBytes(join(root, ...path.split("/"))),
   });
-  return executeMarkdownFormatPlan(plan, dependencies.writer(root));
+  const execution = await executeMarkdownFormatPlan(plan, dependencies.writer(root));
+  return { ...execution, manifestUpdated: await recordProjectedHashes(root, plan, execution, dependencies.readText) };
 }
 
 /** Stable human-readable result lines, including every changed source byte range. */
-export function renderMarkdownWriteExecution(execution: MarkdownPlanExecution): {
+export function renderMarkdownWriteExecution(execution: MarkdownPlanExecution & Partial<MarkdownWriteExecution>): {
   readonly stdout: string;
   readonly stderr: string;
 } {
-  const stdout = execution.result.files.map((file) => {
+  const files = execution.result.files.map((file) => {
     if (file.write === "unchanged") return `unchanged ${file.path}`;
     if (file.write === "not-written") return `not written ${file.path}`;
     const ranges = file.changedRanges.map(({ start, end }) => `[${start},${end})`).join(", ");
     return ranges === "" ? `rendered ${file.path}` : `formatted ${file.path} ${ranges}`;
-  }).join("\n");
+  });
+  const stdout = [...files, ...(execution.manifestUpdated ? [`recorded hashes in ${MANIFEST_PATH}`] : [])].join("\n");
   const stderr = execution.failure === undefined
     ? ""
     : [

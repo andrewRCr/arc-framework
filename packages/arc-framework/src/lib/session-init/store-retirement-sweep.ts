@@ -1,4 +1,4 @@
-/** Store lineage selects abandoned checkouts independently of committed Git receipts. */
+/** store lineage selects abandoned checkouts independently of committed Git receipts */
 import { LineageRecordSchema } from "../store/kinds/lineage/index.js";
 import { OwnerIdentitySchema, recordReferences, type OwnerIdentity } from "../store/identity.js";
 import { workUnitCheckoutClaim } from "../store/work-unit-claim.js";
@@ -13,7 +13,7 @@ import type { RegisteredWorktree } from "../git/worktree-roster.js";
 import type { Store } from "../store/contract.js";
 type StoreSweepOptions = RunLandedRetirementSweepOptions & { store: Store };
 type BranchedCheckout = RegisteredWorktree & { branch: string };
-/** Preserve the remote physical-removal gate while taking terminal authority from the selected lineage. */
+/** preserve the remote physical-removal gate while taking terminal authority from the selected lineage */
 export async function runStoreRetirementSweep(options: StoreSweepOptions): Promise<LandedRetirementSweepResult> {
   const remote = projectCleanupRemoteEvidence(options.baseBranch, options.baseEvidence);
   const retirements: LandedRetirementResidue[] = [];

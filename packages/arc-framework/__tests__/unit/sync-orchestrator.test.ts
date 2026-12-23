@@ -202,7 +202,7 @@ function setWorktree(state: WorktreeSyncState, ahead = 0, behind = 0, branch: st
     = ["no-upstream", "detached-head", "no-remote"].includes(state)
     ? "not-applicable"
     : "exact";
-  const result: WorktreeMaterializingInspectionResult = { state, ahead, behind, branch, remoteEvidence };
+  const result: WorktreeMaterializingInspectionResult = { state, ahead, behind, branch, remoteEvidence, upstreamBranch: branch };
   mockRunMaterializingWorktreeInspection.mockResolvedValue(result);
   mockRunWorktreeSyncStatus.mockResolvedValue({ state, ahead, behind, branch });
 }
@@ -1215,7 +1215,7 @@ describe("handleSync inbound fast-forward leg", () => {
 
     expect(mockExecuteInboundPull).toHaveBeenCalledTimes(1);
     expect(mockExecuteInboundPull).toHaveBeenCalledWith(expect.objectContaining({
-      branch: "main",
+      remoteBranch: "main",
       policy: "always",
       isTty: true,
     }));
@@ -1283,7 +1283,7 @@ describe("handleSync inbound fast-forward leg", () => {
 
     expect(mockExecuteInboundPull).toHaveBeenCalledTimes(1);
     expect(mockExecuteInboundPull).toHaveBeenCalledWith(expect.objectContaining({
-      branch: "main",
+      remoteBranch: "main",
       policy: "always",
       isTty: false,
     }));

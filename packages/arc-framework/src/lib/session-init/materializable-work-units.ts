@@ -1,5 +1,5 @@
-/** Session materialize offers over oracle membership and machine-local checkout claims.
- * Before the flip the offer uses remote-only branch discovery. With off-branch
+/** session materialize offers over oracle membership and machine-local checkout claims.
+ * before the flip the offer uses remote-only branch discovery. with off-branch
  * state it offers owned, released work independently of remote presence, leaving
  * paused work to its own slot and isolating each rejected holder lookup.
  */
@@ -18,26 +18,26 @@ import { createProjectIdentityReader } from "../store/project-identity.js";
 import type { InFlightEntry } from "../git/in-flight-derivation.js";
 import { RemoteFailureReasonSchema, SlugSchema } from "../kernel/index.js";
 
-/** Runtime authority for one remotely materializable work unit. */
+/** runtime authority for one remotely materializable work unit */
 export const MaterializableWorkUnitSchema = z.strictObject({
   name: SlugSchema,
   branch: z.string().refine((value) => value.trim().length > 0, "branch must not be empty").optional(),
   actions: SessionActionsSchema.optional(),
 });
 
-/** One remote-only work unit that can be materialized onto this machine. */
+/** one remote-only work unit that can be materialized onto this machine */
 export type MaterializableWorkUnit = z.infer<typeof MaterializableWorkUnitSchema>;
 
 export interface FindMaterializableWorkUnitsOptions {
-  /** Oracle-derived in-flight entries (work units and errands). */
+  /** oracle-derived in-flight entries (work units and errands) */
   entries: readonly InFlightEntry[];
-  /** Operator to filter to; `null` disables owner filtering. */
+  /** operator to filter to; `null` disables owner filtering */
   identity: string | null;
-  /** Advertised branches whose objects are still awaiting explicit discovery. */
+  /** advertised branches whose objects are still awaiting explicit discovery */
   pendingBranchCount?: number;
 }
 
-/** Store membership is independent of remote presence; each holder lookup can fail separately. */
+/** store membership is independent of remote presence; each holder lookup can fail separately */
 export interface FindStoreMaterializableWorkUnitsOptions extends Omit<FindMaterializableWorkUnitsOptions, "entries"> {
   entries: readonly (StoreInFlightEntry | InFlightEntry)[]; store: Store;
   findHoldingCheckout: LocusPorts["findHoldingCheckout"];
@@ -46,17 +46,17 @@ export interface FindStoreMaterializableWorkUnitsOptions extends Omit<FindMateri
   projectId?: () => Promise<string>;
 }
 
-/** Runtime authority for the materializable-work-unit advisory result. */
+/** runtime authority for the materializable-work-unit advisory result */
 export const MaterializableWorkUnitsResultSchema = z.strictObject({
   candidates: z.array(MaterializableWorkUnitSchema),
   warnings: z.array(z.string()).optional(),
   actions: SessionActionsSchema.optional(),
 });
 
-/** Remote-only owned work units and optional upstream diagnostics. */
+/** remote-only owned work units and optional upstream diagnostics */
 export type MaterializableWorkUnitsResult = z.infer<typeof MaterializableWorkUnitsResultSchema>;
 
-/** Explicit action that can materialize pending advertised discovery objects. */
+/** explicit action that can materialize pending advertised discovery objects */
 export const MaterializableDiscoveryRefreshRemedySchema = z.strictObject({
   text: z.string().min(1),
   argv: z.tuple([
@@ -73,7 +73,7 @@ const DiscoveryCommonFields = {
   actions: SessionActionsSchema.optional(),
 };
 
-/** Discovery-domain evidence contract installed into session status during composition cutover. */
+/** discovery-domain evidence contract installed into session status during composition cutover */
 export const MaterializableWorkUnitDiscoveryResultSchema = z.discriminatedUnion("remoteEvidence", [
   z.strictObject({
     ...DiscoveryCommonFields,
@@ -103,12 +103,12 @@ export const MaterializableWorkUnitDiscoveryResultSchema = z.discriminatedUnion(
   }),
 ]);
 
-/** Complete materializable-work-unit discovery domain result. */
+/** complete materializable-work-unit discovery domain result */
 export type MaterializableWorkUnitDiscoveryResult = z.infer<
   typeof MaterializableWorkUnitDiscoveryResultSchema
 >;
 
-/** Compose the exact explicit command offered for pending discovery. */
+/** compose the exact explicit command offered for pending discovery */
 export function composeMaterializableDiscoveryRefreshRemedy(): z.infer<
   typeof MaterializableDiscoveryRefreshRemedySchema
 > {
@@ -119,18 +119,18 @@ export function composeMaterializableDiscoveryRefreshRemedy(): z.infer<
 }
 
 /**
- * Select the materializable work units from the oracle's in-flight entries.
+ * select the materializable work units from the oracle's in-flight entries.
  *
- * A WU qualifies when it is remote-only (no local branch or worktree) and owned
+ * a WU qualifies when it is remote-only (no local branch or worktree) and owned
  * by the operator, or unattributed when an identity exists. Errands are never
  * WU candidates.
  *
- * @param options - The oracle entries and the operator identity to filter to.
- * @returns The operator's remote-only materializable work units.
+ * @param options - the oracle entries and the operator identity to filter to
+ * @returns the operator's remote-only materializable work units
  */
 export function findMaterializableWorkUnits(options: FindStoreMaterializableWorkUnitsOptions): Promise<MaterializableWorkUnitsResult>;
 export function findMaterializableWorkUnits(options: FindMaterializableWorkUnitsOptions): MaterializableWorkUnitsResult;
-/** Select the legacy remote-only set or the store's released, unpaused work. */
+/** select the legacy remote-only set or the store's released, unpaused work */
 export function findMaterializableWorkUnits(
   options: FindMaterializableWorkUnitsOptions | FindStoreMaterializableWorkUnitsOptions,
 ): MaterializableWorkUnitsResult | Promise<MaterializableWorkUnitsResult> {

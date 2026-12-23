@@ -15,6 +15,7 @@ export function storedLocalProducer(input: {
   lineage: LaneSubjectLineage;
   operations: Parameters<typeof prepareLocalReview>[1]["operationStore"];
   publisher: GitCommonStatePublisher;
+  reviewRisk?: "routine" | "sensitive";
 }) {
   const prepared = createLocalReviewPreparationFixture({ repositoryId: input.repositoryId });
   const { dependencies } = prepared;
@@ -34,7 +35,7 @@ export function storedLocalProducer(input: {
 
   async function prepare() {
     const result = await prepareLocalReview({ schemaVersion: 1, evaluatorIdentity: "evaluator-1",
-      routingFacts: { contentKind: "code-bearing", reviewRisk: "routine", changeDeterminacy: "ordinary",
+      routingFacts: { contentKind: "code-bearing", reviewRisk: input.reviewRisk ?? "routine", changeDeterminacy: "ordinary",
         ownership: "self", surfaceAuthority: "ordinary" }, policyJudgment: { scopeMode: "whole-target" } }, dependencies);
     if (result.state !== "ready") throw new Error(JSON.stringify(result));
     const { state } = await input.operations.readOperation(result.payload.operationId);

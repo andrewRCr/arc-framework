@@ -1,4 +1,4 @@
-/** Declaration-bound prompt policy, independent from terminal rendering and caller output. */
+/** declaration-bound prompt policy, independent from terminal rendering and caller output */
 import { CLACK_PROMPT_RENDERER } from "./prompt-renderer.js";
 import type { PromptForm, PromptSite } from "./declaration.js";
 import type { InteractionContext } from "./interaction-context.js";
@@ -14,12 +14,12 @@ export function prompt<Value>(site: PromptSite<"select">, context: InteractionCo
 export function prompt<Value>(site: PromptSite<"multiselect">, context: InteractionContext, question: MultiselectQuestion<Value>,
   renderer?: PromptRenderer): Promise<PromptOutcome<Value[]>>;
 /**
- * Answer one question from its declaration and invocation values.
- * @param site - Branded question declaration
- * @param context - Resolved invocation interaction and authority
- * @param question - Runtime values for the declared form
- * @param renderer - Injectable terminal boundary
- * @returns An answered, refused or cancelled policy outcome
+ * answer one question from its declaration and invocation values
+ * @param site - branded question declaration
+ * @param context - resolved invocation interaction and authority
+ * @param question - runtime values for the declared form
+ * @param renderer - injectable terminal boundary
+ * @returns an answered, refused or cancelled policy outcome
  */
 export async function prompt(site: PromptSite<PromptForm>, context: InteractionContext,
   question: ConfirmQuestion | TextQuestion | SelectQuestion<unknown> | MultiselectQuestion<unknown>,

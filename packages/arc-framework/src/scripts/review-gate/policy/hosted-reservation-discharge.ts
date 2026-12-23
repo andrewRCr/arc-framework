@@ -1,6 +1,5 @@
 /** Discharge evidence for a hosted-review reservation carried across publication. */
 import { latestCompletedLaneAttempt } from "./review-next-pass.js";
-import { readAcceptedStopComparison, readAttestedLocalFailure } from "../runtime/accepted-stop-policy.js";
 import type { NativeReviewFactPorts } from "../core/ports.js";
 import { createHostedTerminalDischargeProjection } from "./hosted-terminal-discharge.js";
 import { resolveHostedTerminalPolicy, type HostedTerminalProducer } from "../runtime/hosted-terminal-policy.js";
@@ -14,8 +13,8 @@ import { compareSingletonReviewProducer } from "../runtime/standing-review-compa
 import { deriveHostedReviewTarget } from "./hosted-review-target.js";
 import { deriveHostedNextPassContext } from "./hosted-next-pass-context.js";
 import { groundHostedCoverageOffer } from "./hosted-next-pass-facts.js";
-import { readReviewClosure } from "../runtime/review-closure.js";
-import { readLaunchedPolicyOwner } from "../runtime/hosted-launch-admission.js";
+import { hasAcceptedReservationStop, readReservationCodeBar, readReservationLaunchView, type LaunchOwnerSelection,
+  type ReservationLaunchView } from "./hosted-reservation-launched.js";
 
 import type { DeliveryReviewMemberVehicle } from "../../../lib/delivery/review-vehicle.js";
 import { canonicalize } from "../../../lib/kernel/canonical/canonical-json.js";
@@ -75,6 +74,7 @@ import {
   projectSelectedOwnerDischarge,
   selectedOwnerCleanAttempt,
   retainedOwnerCleanAttempt,
+  retainedLocalTerminalAttempt,
   pendingHostedReservationReview,
   retainedSafeUnavailableAttempt,
   HostedReservationDischarge,
@@ -456,7 +456,15 @@ export async function projectHostedReservationDischarge(input: {
   if (delta !== null) return await retainedFindingsBeforeRequest() ?? { ...delta, completedPasses, requestAttempts: [],
     ...(input.invocation === undefined ? {} : { invocation: input.invocation }) };
   const orderedLogicalPass = Math.max(latestTerminal?.logicalPass ?? 0, retainedTerminalLogicalPass) || activeLogicalPass;
-  for (const sourceId of requestSources) {
+  // a converged local review settles the plan past every earlier settled review, as it does at its own head, once
+  // no source has open findings, a running review or an unreadable record
+  const retainedLocal = input.invocation === undefined || input.invocation.sourceId === "delegated-agent"
+    ? retainedLocalTerminalAttempt(retainedAttempts, currentAttempts) : undefined;
+  const localReviewConverged = retainedLocal !== undefined
+    && (await input.resolveEarlierTerminalPolicy(retainedLocal)).state === "pass-complete";
+  const openWork = localReviewConverged ? await retainedFindingsBeforeRequest() : null;
+  if (openWork !== null) return openWork;
+  for (const sourceId of localReviewConverged ? [retainedLocal.sourceId] : requestSources) {
     const orderedSourceAttempts = currentAttemptHistory.filter((attempt) => (
       attempt.sourceId === sourceId && attempt.logicalPass === orderedLogicalPass
     ));
@@ -506,7 +514,8 @@ export async function projectHostedReservationDischarge(input: {
         };
       }
       const selected = earlier.attempts.filter((attempt) => attempt.sourceId === sourceId);
-      const coverageAttempts = await selectRetainedCoverageAttempts(selected, input.resolveEarlierTerminalPolicy);
+      const coverageAttempts = localReviewConverged ? [retainedLocal]
+        : await selectRetainedCoverageAttempts(selected, input.resolveEarlierTerminalPolicy);
       const standardAttempts = coverageAttempts.filter(({ requestedCoverage, effectiveCoverage, outcome }) => (
         requestedCoverage === "complete"
         || effectiveCoverage === "complete"
@@ -644,7 +653,7 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
   localCodeReaderUnavailable?: true;
   delivery?: DeliveryDischargeTargetLookup;
   host?: Pick<DeliveryHostPort, "readRequest">;
-  selectLaunchOwner?: NonNullable<Parameters<typeof readLaneProgressAcrossLineage>[1]["selectOwner"]>;
+  selectLaunchOwner?: LaunchOwnerSelection;
 }): HostedReservationDischargeReader {
   const context = createReviewCompositionContext(options);
   const input = { ...options, ...context };
@@ -668,15 +677,19 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
   const readObservedBaseTip = async () => input.observedBaseTipSha
     ?? readLocalReviewBaseTip({ ...input, baseRef: (await readConfigSettings(input.cwd)).settings["branch.base"] });
 
-  const createApplicabilityContext = (args: Omit<HostedReservationDischargeReaderArgs, "workUnitId" | "reservation">) => {
+  const createApplicabilityContext = (args: Omit<HostedReservationDischargeReaderArgs, "workUnitId" | "reservation">,
+    launches?: ReservationLaunchView) => {
     const owner = context.family.mode === "stored" ? input.workItem : undefined;
     const family = context.family;
     return createHostedApplicabilityContext({ ...input, store, dispositions, repositoryId, rawExec, args, nativeWorkItem: owner,
+      // an older record keeps today's review, where the Candidate's own applicability decides what carries
       compareEarlierReview: owner === undefined || family.mode !== "stored" || args.vehicle !== undefined ? undefined
-        : (repositoryId, currentHeadSha) => compareSingletonReviewProducer({
-          ...input, store: context.store, owner, repositoryId, currentHeadSha, outcomes: family.ports.outcomes,
-          readBaseTip: readObservedBaseTip,
-        }),
+        : async (repositoryId, currentHeadSha) => args.candidate !== undefined
+          && (launches ?? await readReservationLaunchView(input, repositoryId, args)).keepsTodaysReview
+          ? undefined : compareSingletonReviewProducer({
+            ...input, store: context.store, owner, repositoryId, currentHeadSha, outcomes: family.ports.outcomes,
+            readBaseTip: readObservedBaseTip,
+          }),
     });
   };
 
@@ -722,6 +735,7 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
       };
     }
     const span = [baseRevision, ...stdout.trim().split("\n").filter((line) => line !== "")];
+    const launches = vehicle === undefined ? await readReservationLaunchView(input, await repositoryId(), { candidate }) : undefined;
     const { currentRepositoryId, lineage, readEarlierAttemptApplicability } =
       await createApplicabilityContext({
         baseRevision,
@@ -730,7 +744,8 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
         vehicle,
         candidate,
         singletonOwnerUid,
-      });
+      }, launches);
+    const launchNamed = context.family.mode === "stored" && launches?.keepsTodaysReview === false;
     const confirmIncrementalApplicability = async (
       predecessor: ReviewResult,
       current: ReviewResult,
@@ -747,7 +762,7 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
     const readResponsePerformance = (predecessor: ReviewResult) => readLaneResponsePerformance(store, predecessor);
     const resolveTerminalPolicy = (terminal: HostedTerminalProducer) => resolveHostedTerminalPolicy({
       terminal, operationStore: store, repositoryId: currentRepositoryId, lineage, currentTarget, changeRequest,
-      launchedOnly: context.family.mode === "stored" && vehicle === undefined,
+      launchedOnly: launchNamed,
       sources: reservation.sources, standardReview: reservation.obligation, maxPasses,
       nextPassContext: launched => deriveHostedNextPassContext({ ...nextPassInputs,
         predecessorId: terminal.attemptId, completedPasses: launched?.completedPasses ?? terminal.logicalPass,
@@ -789,8 +804,7 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
         }),
       });
     };
-    const selectOwner = vehicle === undefined
-      ? input.selectLaunchOwner ?? await readLaunchedPolicyOwner(input, currentRepositoryId) : undefined;
+    const selectOwner = launches?.selectOwner;
     const nextPassInputs = {
       headBoundLaterReads,
       readLaunchedPassProgress: store.nativeFacts?.readLaunchedPassProgress,
@@ -828,7 +842,7 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
         localCodeReaderUnavailable: input.localCodeReaderUnavailable,
       }),
       singleton: singletonOwnerUid !== undefined,
-      onlyLaunched: context.family.mode === "stored" && vehicle === undefined,
+      onlyLaunched: launchNamed,
       ownerAccepted: vehicle === undefined && await hasAcceptedReservationStop({ ...input, repositoryId: currentRepositoryId,
         headSha: approvedHead, readObservedBaseTip }),
       ...(store.stateOffBranch === true ? { nativePassGrants: true as const } : {}),
@@ -1003,28 +1017,6 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
       });
     },
   });
-}
-
-async function hasAcceptedReservationStop(input: ReviewInvocationInput & {
-  store: NonNullable<ReviewInvocationInput["store"]>; repositoryId: string; headSha: string; readObservedBaseTip(): Promise<string>;
-}): Promise<boolean> {
-  const { workItem: owner, store, headSha } = input;
-  if (owner === undefined || !store.capabilities.stateOffBranch) return false;
-  const stop = await readAcceptedStopComparison({ ...input, owner });
-  return stop?.acceptedStop.kind === "holds" && await readAttestedLocalFailure({ ...input, owner, headSha }) === undefined;
-}
-async function readReservationCodeBar(input: ReviewInvocationInput & {
-  store: NonNullable<ReviewInvocationInput["store"]>; repositoryId: string; approvedHead: string;
-  singletonOwnerUid?: string; vehicle?: DeliveryReviewMemberVehicle; observedBaseTipSha?: string;
-}): Promise<boolean> {
-  const { workItem: owner } = input;
-  if (owner === undefined || !input.store.capabilities.stateOffBranch
-    || input.singletonOwnerUid === undefined || input.vehicle !== undefined) return false;
-  const closure = await readReviewClosure({ ...input, owner, expectedHeadSha: input.approvedHead,
-    compareForSelection: true, hasPullRequest: true, readOnly: true, baseTipSha: input.observedBaseTipSha });
-  const bar = closure.codeBar;
-  return closure.blockers.length === 0 && closure.owedOnPullRequest === undefined
-    && bar !== undefined && bar.throughProducerId !== bar.completeProducerId && bar.critical + bar.major === 0;
 }
 
 function retainedTerminalEvidence(onlyLaunched: boolean | undefined, attempts: EarlierApplicableAttempt[]): EarlierApplicableAttempt[] {

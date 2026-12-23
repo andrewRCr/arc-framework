@@ -1,4 +1,4 @@
-/** Shared command-input declarations, acquisition, and interaction contracts. */
+/** shared command-input declarations, acquisition, and interaction contracts */
 
 export {
   AcquisitionClassSchema,

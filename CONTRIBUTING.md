@@ -36,10 +36,14 @@ output, and runs the command again on the new bundle, noting the rebuild on stde
 bundle stale, the command exits 1 with a stderr error: fix the build, run `npm run build:fast` — the same runtime-only
 build, which takes about a second — and retry.
 
-There is no warning tier and no allowlist of safe commands, so read-only commands rebuild too. The one exception is not
-a command at all: the compaction-seed write is an option on `status`, and it proceeds on a stale build with a warning,
-so that a recovery seed still lands. The repository's `commit-msg` hook runs through the CLI as well, so a commit after
-a source edit rebuilds before it checks the message.
+A stale build has no warning tier and no allowlist of safe commands, so read-only commands rebuild too. The one
+exception is not a command at all: the compaction-seed write is an option on `status`, and it proceeds on a stale build
+with a warning, so that a recovery seed still lands. The repository's `commit-msg` hook runs through the CLI as well, so
+a commit after a source edit rebuilds before it checks the message.
+
+Another command can also publish a build while this one is still loading the previous bundle. The command then runs
+again on the new bundle, noting that on stderr. If yet another build is published during that second start, or the run
+only writes a compaction seed, it warns and carries on.
 
 The check fires only when the CLI runs as the built bundle in this development checkout.
 Invoking it from source produces no verdict at all, and published installs don't include `src/`,

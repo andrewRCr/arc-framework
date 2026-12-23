@@ -1,23 +1,23 @@
 /**
- * Branch-gone recovery cascade — resolution logic.
+ * branch-gone recovery cascade — resolution logic.
  *
- * When a session opens on a branch whose upstream was deleted (the work shipped
+ * when a session opens on a branch whose upstream was deleted (the work shipped
  * elsewhere), session-init must point the operator somewhere: another in-flight
- * worktree, a recently-active remote branch, or `main`. This module is the pure
- * decision step. Given the candidate destinations gathered from the worktree
+ * worktree, a recently-active remote branch, or `main`. this module is the pure
+ * decision step. given the candidate destinations gathered from the worktree
  * roster and from recent remote branches, it resolves to one of three outcomes:
  *
  * - `resolved` — exactly one candidate in the highest-priority non-empty tier;
- *   the workflow confirms and switches.
+ *   the workflow confirms and switches
  * - `surface` — two or more candidates in that tier; the choice is ambiguous,
- *   so every candidate is surfaced for the operator to pick rather than guessed.
+ *   so every candidate is surfaced for the operator to pick rather than guessed
  * - `main-fallback` — no candidate in any tier; fall back to `main` with
- *   explicit confirmation.
+ *   explicit confirmation
  *
- * Tiers are consulted in confidence order: local in-flight worktrees first (the
+ * tiers are consulted in confidence order: local in-flight worktrees first (the
  * strongest signal — a checked-out branch), then recently-active remote
- * branches. The first non-empty tier decides the outcome; lower tiers are not
- * consulted once a higher one yields. Pure — no git I/O; callers gather the
+ * branches. the first non-empty tier decides the outcome; lower tiers are not
+ * consulted once a higher one yields. pure — no Git I/O; callers gather the
  * signals and pass them in.
  *
  * @module
@@ -33,15 +33,15 @@ import type { WorktreeMarkerReadResult } from "../git/worktree-marker.js";
 import { RemoteFailureReasonSchema, type RemoteFailureReason } from "../kernel/index.js";
 import type { CleanupRemoteEvidence } from "./cleanup-remote-evidence.js";
 
-/** Proposed disposition for a recovery candidate's worktree. */
+/** proposed disposition for a recovery candidate's worktree */
 export const CandidateActionSchema = z.enum(["switch", "removable", "external"]);
 
-/** Proposed disposition for a recovery candidate's worktree. */
+/** proposed disposition for a recovery candidate's worktree */
 export type CandidateAction = z.infer<typeof CandidateActionSchema>;
 
 const NON_EMPTY_TEXT = z.string().refine((value) => value.trim().length > 0, "value must not be empty");
 
-/** Runtime authority for a branch-gone recovery destination. */
+/** runtime authority for a branch-gone recovery destination */
 export const CascadeCandidateSchema = z.discriminatedUnion("proposedAction", [
   z.strictObject({
     branch: NON_EMPTY_TEXT,
@@ -62,28 +62,28 @@ export const CascadeCandidateSchema = z.discriminatedUnion("proposedAction", [
   }),
 ]);
 
-/** A recovery destination the cascade can resolve to. */
+/** a recovery destination the cascade can resolve to */
 export type CascadeCandidate = z.infer<typeof CascadeCandidateSchema>;
 
-/** Structured explicit refresh for an incomplete advertised recovery tier. */
+/** structured explicit refresh for an incomplete advertised recovery tier */
 export const RecoveryRefreshRemedySchema = z.strictObject({
   argv: z.tuple([z.literal("arc"), z.literal("active"), z.literal("in-flight"), z.literal("--json")]),
   text: NON_EMPTY_TEXT,
 });
 
-/** Explicit refresh for an incomplete advertised recovery tier. */
+/** explicit refresh for an incomplete advertised recovery tier */
 export type RecoveryRefreshRemedy = z.infer<typeof RecoveryRefreshRemedySchema>;
 
 /**
- * Runtime authority for the branch-gone recovery outcomes.
+ * runtime authority for the branch-gone recovery outcomes.
  *
  * `resolved`, `surface`, and `main-fallback` are exact-evidence outcomes: each
  * states a proven candidate disposition, so none may be published from an
- * incomplete projection. Incomplete evidence routes to `pending` (an advertised
+ * incomplete projection. incomplete evidence routes to `pending` (an advertised
  * head whose object is missing, refreshable) or `unproven` (candidates exist but
  * their merged status could not be established, so the operator chooses).
  */
-/** Missing registrations corroborated by the removal check; actions remain offer-only. */
+/** missing registrations corroborated by the removal check; actions remain offer-only */
 export const RecoveryMissingFoldersSchema = z.array(z.strictObject({
   worktreePath: z.string(), branch: z.string(), actions: SessionActionsSchema,
 }));
@@ -119,9 +119,9 @@ const UnprovenCascadeResolutionSchema = z.strictObject({
   missingFolders: RecoveryMissingFoldersSchema.optional(),
   remoteEvidence: z.enum(["pending-fetch", "unreachable", "not-applicable"]),
   failureReason: RemoteFailureReasonSchema.optional(),
-  // May be empty: an incomplete projection cannot distinguish "no candidates"
+  // may be empty: an incomplete projection cannot distinguish "no candidates"
   // from "candidates the failed read never revealed", so an empty tier is
-  // reported as unproven rather than as a proven absence.
+  // reported as unproven rather than as a proven absence
   candidates: z.array(CascadeCandidateSchema),
 });
 
@@ -133,7 +133,7 @@ export const CascadeResolutionSchema = z.discriminatedUnion("kind", [
   UnprovenCascadeResolutionSchema,
 ]);
 
-/** Outcome of the recovery cascade. */
+/** outcome of the recovery cascade */
 export type CascadeResolution = z.infer<typeof CascadeResolutionSchema>;
 
 const RecoveryRecommendationFields = {
@@ -142,7 +142,7 @@ const RecoveryRecommendationFields = {
   recommendedPromptText: z.string(),
 };
 
-/** Workflow-facing recovery result with CLI-composed dispatch and narration. */
+/** workflow-facing recovery result with CLI-composed dispatch and narration */
 export const SessionInitRecoveryValueSchema = z.discriminatedUnion("kind", [
   ResolvedCascadeResolutionSchema.extend(RecoveryRecommendationFields),
   SurfaceCascadeResolutionSchema.extend(RecoveryRecommendationFields),
@@ -161,7 +161,7 @@ export const SessionInitRecoveryValueSchema = z.discriminatedUnion("kind", [
       context.addIssue({ code: "custom", path: ["failureReason"], message: "only unreachable evidence carries a reason" });
     }
   }
-  // Unproven candidates are never auto-actioned: the operator picks.
+  // unproven candidates are never auto-actioned: the operator picks
   const expectedAction = value.kind === "unproven"
     ? "surface"
     : value.kind === "resolved"
@@ -203,45 +203,45 @@ export const SessionInitRecoveryValueSchema = z.discriminatedUnion("kind", [
   }
 });
 
-/** Workflow-facing recovery result with CLI-composed dispatch and narration. */
+/** workflow-facing recovery result with CLI-composed dispatch and narration */
 export type SessionInitRecoveryValue = z.infer<typeof SessionInitRecoveryValueSchema>;
 
-/** Candidate tiers, supplied in confidence order. */
+/** candidate tiers, supplied in confidence order */
 export interface ResolveCascadeInput {
   /**
-   * Strongest tier: in-flight worktrees from the roster (identity-filtered,
-   * with the branch-gone worktree itself excluded).
+   * strongest tier: in-flight worktrees from the roster (identity-filtered,
+   * with the branch-gone worktree itself excluded)
    */
   worktreeCandidates: CascadeCandidate[];
   /**
-   * Fallback tier: recently-active remote branches within the recency window
+   * fallback tier: recently-active remote branches within the recency window
    * (with the gone branch and any branch already represented in
-   * `worktreeCandidates` excluded).
+   * `worktreeCandidates` excluded)
    */
   recentBranchCandidates: CascadeCandidate[];
-  /** Eligible advertised heads whose objects are not locally available. */
+  /** eligible advertised heads whose objects are not locally available */
   pendingBranchCount?: number;
-  /** Integration base branch short-name — the fallback destination, carried on that outcome. */
+  /** integration base branch short-name — the fallback destination, carried on that outcome */
   baseBranch: string;
   /**
-   * Advertised-base evidence the worktree tier's merged / removable facts were
-   * derived from. Anything short of `exact` means those dispositions were not
+   * advertised-base evidence the worktree tier's merged / removable facts were
+   * derived from. anything short of `exact` means those dispositions were not
    * established, so that tier surfaces for manual choice instead of resolving.
    */
   evidence: CleanupRemoteEvidence;
 }
 
 /**
- * Resolve the recovery cascade. Walks the candidate tiers in confidence order
+ * resolve the recovery cascade. walks the candidate tiers in confidence order
  * and stops at the first non-empty one: a lone candidate resolves; two or more
- * surface for an explicit choice. When every tier is empty, falls back to
+ * surface for an explicit choice. when every tier is empty, falls back to
  * `main`.
  *
- * @param input - Candidate tiers in confidence order
- * @returns The resolved outcome
+ * @param input - candidate tiers in confidence order
+ * @returns the resolved outcome
  */
 export function resolveCascade(input: ResolveCascadeInput): CascadeResolution {
-  // The worktree tier's dispositions rest on proven merge status. Without exact
+  // the worktree tier's dispositions rest on proven merge status. without exact
   // evidence they were not established, so the tier surfaces its candidates for
   // manual choice rather than publishing an unearned exact singleton.
   const unproven = projectUnprovenEvidence(input.evidence);
@@ -261,7 +261,7 @@ export function resolveCascade(input: ResolveCascadeInput): CascadeResolution {
   }
   const recentResolution = resolveTier(input.recentBranchCandidates);
   if (recentResolution !== null) return recentResolution;
-  // Both tiers are empty. Under incomplete evidence that emptiness is not a
+  // both tiers are empty. under incomplete evidence that emptiness is not a
   // proven absence — a failed read reveals no candidates either — so the
   // fallback is withheld rather than published as an exact conclusion.
   if (unproven !== null) return { kind: "unproven", ...unproven, candidates: [] };
@@ -269,8 +269,8 @@ export function resolveCascade(input: ResolveCascadeInput): CascadeResolution {
 }
 
 /**
- * Narrow cleanup evidence to the unproven outcome's fields, or `null` when the
- * evidence is exact and the ordinary tier resolution applies.
+ * narrow cleanup evidence to the unproven outcome's fields, or `null` when the
+ * evidence is exact and the ordinary tier resolution applies
  */
 type UnprovenEvidence =
   | { remoteEvidence: "pending-fetch" | "not-applicable" }
@@ -284,7 +284,7 @@ function projectUnprovenEvidence(evidence: CleanupRemoteEvidence): UnprovenEvide
   return { remoteEvidence: evidence.remoteEvidence };
 }
 
-/** Compose the exact live expansion action used by pending recovery. */
+/** compose the exact live expansion action used by pending recovery */
 export function composeRecoveryRefreshRemedy(): RecoveryRefreshRemedy {
   return {
     argv: ["arc", "active", "in-flight", "--json"],
@@ -293,9 +293,9 @@ export function composeRecoveryRefreshRemedy(): RecoveryRefreshRemedy {
 }
 
 /**
- * Resolve a single tier: `null` when empty (the caller falls through to the
+ * resolve a single tier: `null` when empty (the caller falls through to the
  * next tier), a `resolved` outcome for a lone candidate, or `surface` when the
- * tier is ambiguous.
+ * tier is ambiguous
  */
 function resolveTier(candidates: CascadeCandidate[]): CascadeResolution | null {
   if (candidates.length === 0) return null;
@@ -306,35 +306,35 @@ function resolveTier(candidates: CascadeCandidate[]): CascadeResolution | null {
   return { kind: "surface", remoteEvidence: "exact", candidates };
 }
 
-/** Signals for determining a recovery candidate's proposed action. */
+/** signals for determining a recovery candidate's proposed action */
 export interface CandidateActionInputs {
   /**
-   * Whether the worktree is the main / admin checkout (no WU). Such a worktree
+   * whether the worktree is the main / admin checkout (no WU). such a worktree
    * is always a safe switch destination, so it short-circuits the cleanup
    * decision below.
    */
   isMainOrAdmin: boolean;
-  /** Result of reading the candidate worktree's ownership marker. */
+  /** result of reading the candidate worktree's ownership marker */
   marker: WorktreeMarkerReadResult;
-  /** Read-only checkout removal observation. */
+  /** read-only checkout removal observation */
   removalCheck: RemovalCheck;
-  /** Whether ignored identity-global user surfaces are absent or safely mergeable. */
+  /** whether ignored identity-global user surfaces are absent or safely mergeable */
   userSurfacesSafe?: boolean;
-  /** Whether the candidate's branch is merged into the integration target. */
+  /** whether the candidate's branch is merged into the integration target */
   merged: boolean;
 }
 
 /**
- * Determine the proposed action for a recovery candidate's worktree.
+ * determine the proposed action for a recovery candidate's worktree.
  *
- * A main / admin worktree is always a `switch` destination. For a WU worktree,
+ * a main / admin worktree is always a `switch` destination. for a WU worktree,
  * the shared cleanup decision is mapped to a candidate action: a shipped-and-
  * clean WU (branch merged, trustworthy marker) is `removable`; a live WU
  * (uncommitted or unmerged) is a `switch` target; an untrustworthy marker
  * (absent / malformed) stays `external`.
  *
- * @param inputs - Worktree role plus marker / clean / merged signals
- * @returns The candidate action
+ * @param inputs - worktree role plus marker / clean / merged signals
+ * @returns the candidate action
  */
 export function determineCandidateAction(inputs: CandidateActionInputs): CandidateAction {
   if (inputs.removalCheck.kind === "missing"
