@@ -54,16 +54,36 @@ async function measureNode(root: string): Promise<number> {
   return elapsed;
 }
 
+/** the steps of a runner measurement, each replaceable to exercise how the measurement fails */
+export interface RunnerMeasurementSteps {
+  /** measure the fixed work once in a scratch directory */
+  readonly measure: (root: string) => Promise<RunnerWorkSample>;
+  /** remove a scratch directory */
+  readonly remove: (root: string) => Promise<void>;
+}
+
+const measurementSteps: RunnerMeasurementSteps = {
+  measure: async (root) => ({ gitMs: await measureGit(root), nodeMs: await measureNode(root) }),
+  remove: (root) => rm(root, { recursive: true, force: true, maxRetries: 3 }),
+};
+
 /** Run fixed Git and Node work in fresh scratch repositories without loading ARC. */
-export async function measureProjectionRunner(): Promise<readonly RunnerWorkSample[]> {
+export async function measureProjectionRunner(steps: Partial<RunnerMeasurementSteps> = {}): Promise<readonly RunnerWorkSample[]> {
+  const { measure, remove } = { ...measurementSteps, ...steps };
   const samples: RunnerWorkSample[] = [];
   for (let index = 0; index < 3; index++) {
     const root = await mkdtemp(join(tmpdir(), "arc-runner-speed-"));
+    let sample: RunnerWorkSample;
     try {
-      samples.push({ gitMs: await measureGit(root), nodeMs: await measureNode(root) });
-    } finally {
-      await rm(root, { recursive: true, force: true, maxRetries: 3 });
+      sample = await measure(root);
+    } catch (error) {
+      // a launch rejects at its limit before its killed process releases the directory, so a removal that then finds it
+      // busy must not take the limit's place
+      await remove(root).catch(() => undefined);
+      throw error;
     }
+    await remove(root);
+    samples.push(sample);
   }
   return samples;
 }

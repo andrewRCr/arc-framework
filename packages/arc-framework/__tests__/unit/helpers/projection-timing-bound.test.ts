@@ -1,5 +1,7 @@
+import { rm } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { summarizeRunnerWork } from "../../helpers/store/projection/runner-speed.js";
+import { measureProjectionRunner, summarizeRunnerWork } from "../../helpers/store/projection/runner-speed.js";
+import { TestTimeLimitError } from "../../helpers/test-time-limit-error.js";
 import { projectionTimingFailure } from "../../helpers/store/projection/timing-bound.js";
 
 describe("projection timing bounds", () => {
@@ -53,5 +55,24 @@ describe("projection runner workload summary", () => {
     const samples = [{ gitMs: 2, nodeMs: 3 }];
     expect(summarizeRunnerWork(samples, undefined)).toBeUndefined();
     expect(summarizeRunnerWork(undefined, samples)).toBeUndefined();
+  });
+});
+
+describe("runner measurement cleanup", () => {
+  // Windows refuses to remove a directory a killed launch still works in; the scratch directory is removed first, so
+  // none is left behind
+  const busy = async (root: string): Promise<void> => {
+    await rm(root, { recursive: true, force: true });
+    throw Object.assign(new Error("in use"), { code: "EBUSY" });
+  };
+
+  it("keeps a launch's time limit when the removal of its scratch directory then fails", async () => {
+    const measure = async (): Promise<never> => { throw new TestTimeLimitError("git timed out after 30000 ms"); };
+    await expect(measureProjectionRunner({ measure, remove: busy })).rejects.toBeInstanceOf(TestTimeLimitError);
+  });
+
+  it("fails on a removal that fails after a complete measurement", async () => {
+    const measure = async () => ({ gitMs: 1, nodeMs: 1 });
+    await expect(measureProjectionRunner({ measure, remove: busy })).rejects.toMatchObject({ code: "EBUSY" });
   });
 });
