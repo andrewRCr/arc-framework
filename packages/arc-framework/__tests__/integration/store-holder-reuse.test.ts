@@ -17,7 +17,7 @@ import { lifecycleReuseFixture } from "../fixtures/lifecycle-reuse.js";
 import { repairCli } from "../helpers/repair-cli.js";
 import { createClashDouble } from "../helpers/store/clash-double.js";
 import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
-import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
+import { lifecycleSuccess, storeUnderRefusedName } from "../helpers/store/lifecycle-harness.js";
 import type { StoreRecord } from "../../src/lib/store/read.js";
 import { SlugSchema, ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { seedImportedUserProjection } from "../helpers/store/projection/imported-user.js";
@@ -390,8 +390,8 @@ it.each(["errand", "unknown", "incomplete", "refused"] as const)("teardown refus
 
 it("an offered teardown for a UUID-shaped display name selects its own UID", async () => {
   const h = await fixture(), other = await h.seedMeta("other"), name = boundWorkUnitSubject(other).uid;
-  const archived = await h.seedMeta(name, { state: "Shipped", currentWorkflow: null },
-    { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
+  const archived = await storeUnderRefusedName(h.store, await h.seedMeta("uuid-named", { state: "Shipped", currentWorkflow: null },
+    { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") }), name);
   const path = await checkout(h, "uuid-named", archived), before = lifecycleSuccess(await h.store.version());
   const operand = await teardownOperand(h.store, archived.reference.owner);
   const result = await repairCli(h, ["teardown", operand], { store: h.store });

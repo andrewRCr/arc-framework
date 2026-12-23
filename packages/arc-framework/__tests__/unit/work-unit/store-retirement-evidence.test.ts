@@ -1,7 +1,7 @@
 /** Retirement evidence carries operational refusals across its throwing boundary without changing messages. */
 import { expect, it } from "vitest";
 import { readStoreRetirementEvidence, resolveTeardownSubject, teardownOperand } from "../../../src/lib/work-unit/store-retirement-evidence.js";
-import { createLifecycleHarness, lifecycleSuccess } from "../../helpers/store/lifecycle-harness.js";
+import { createLifecycleHarness, lifecycleSuccess, storeUnderRefusedName } from "../../helpers/store/lifecycle-harness.js";
 import { createClashDouble } from "../../helpers/store/clash-double.js";
 import { OwnerIdentitySchema, recordReferences, sameReference } from "../../../src/lib/store/identity.js";
 import { writeLineageRecord } from "../../../src/lib/store/kinds/lineage/index.js";
@@ -83,12 +83,7 @@ it("uses an ended holder's UID when its slug lookup refuses", async () => {
 });
 it("uses the owner UID even when its UUID-shaped display name selects the same owner", async () => {
   const h = createDecomposeHarness(), name = "11111111-1111-4111-8111-111111111111";
-  const seeded = await h.seedCompletedWorkUnit("example");
-  const raw = [...h.store.state.records.values()].find(record => sameReference(record.reference, seeded.reference));
-  if (raw === undefined) throw new Error("Missing stored metadata");
-  // no write takes such a name, so the record carries it as one stored by an earlier build would
-  raw.reference = { ...raw.reference, owner: { ...raw.reference.owner, name: SlugSchema.parse(name) } };
-  const archived = lifecycleSuccess(await h.store.read({ reference: raw.reference }));
+  const archived = await storeUnderRefusedName(h.store, await h.seedCompletedWorkUnit("example"), name);
   const selected = lifecycleSuccess(await h.store.lookup({ kind: "slug", slug: SlugSchema.parse(name) }));
   expect(selected.reference).toEqual(archived.reference);
   const uid = archived.reference.owner.type === "work-item" ? archived.reference.owner.uid : undefined;
