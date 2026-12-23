@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { SpineRemedySchema, spineRemedy } from "../integration/spine-refusal.js";
+import { SpineRemedySchema, spineRemedy, type SpineRemedy } from "../integration/spine-refusal.js";
 import { GitObjectIdSchema } from "./core/gate-contract-v2-schema.js";
 
 export const ChangeRequestCandidateSchema = z.object({
@@ -177,6 +177,21 @@ export const ChangeRequestTargetRefSchema = z.strictObject({
 });
 export type ChangeRequestTargetRef = z.infer<typeof ChangeRequestTargetRefSchema>;
 
+/** the opening verb's command line; files a caller composes appear as placeholders */
+export function changeRequestOpenArgv(input: { headRef: string; headSha: string; titleFile?: string; bodyFile?: string;
+  sources?: readonly string[]; withRequest?: boolean }): string[] {
+  return ["arc", "review", "change-request", "open", "--head-ref", input.headRef, "--head-sha", input.headSha,
+    "--title-file", input.titleFile ?? "<title-file>", "--body-file", input.bodyFile ?? "<body-file>",
+    ...(input.sources ?? []).flatMap(source => ["--source", source]), ...(input.withRequest === true ? ["-"] : [])];
+}
+
+/** name the opening verb as a route's continuation, with the request an Errand passes on stdin */
+export function changeRequestOpenContinuation(invariant: string,
+  input: { headRef: string; headSha: string; sources?: readonly string[] }, stdin?: unknown): SpineRemedy {
+  return spineRemedy(invariant, "Write the pull request's one-line title file and body file, then open it",
+    changeRequestOpenArgv({ ...input, withRequest: stdin !== undefined }), stdin);
+}
+
 const ChangeRequestResultBaseShape = {
   schemaVersion: z.literal(1),
   mode: z.literal("review-change-request-resolve"),
@@ -184,11 +199,13 @@ const ChangeRequestResultBaseShape = {
 };
 
 export const ChangeRequestResolveResultSchema = z.union([
-  z.strictObject({ ...ChangeRequestResultBaseShape, state: z.literal("none"), nextAction: z.literal("create-change-request") }),
+  z.strictObject({ ...ChangeRequestResultBaseShape, state: z.literal("none"), nextAction: z.literal("create-change-request"),
+    continuation: SpineRemedySchema }),
   z.strictObject({ ...ChangeRequestResultBaseShape, state: z.literal("open"), nextAction: z.literal("reuse-change-request"), candidate: ChangeRequestCandidateSchema }),
   z.strictObject({ ...ChangeRequestResultBaseShape, state: z.literal("merged-at-head"), nextAction: z.literal("complete"), candidate: ChangeRequestCandidateSchema }),
   z.strictObject({ ...ChangeRequestResultBaseShape, state: z.literal("merged-stale-head"), nextAction: z.literal("reconcile-head"), candidate: ChangeRequestCandidateSchema }),
-  z.strictObject({ ...ChangeRequestResultBaseShape, state: z.literal("closed-unmerged"), nextAction: z.literal("reopen-change-request"), candidate: ChangeRequestCandidateSchema }),
+  z.strictObject({ ...ChangeRequestResultBaseShape, state: z.literal("closed-unmerged"), nextAction: z.literal("reopen-change-request"),
+    candidate: ChangeRequestCandidateSchema, continuation: SpineRemedySchema }),
   z.strictObject({
     ...ChangeRequestResultBaseShape,
     state: z.literal("ambiguous"),
@@ -245,7 +262,10 @@ async function classifyCandidates(
       detail: `The visible change request targets a different base than ${baseRef}.`,
     };
   }
-  if (matching.length === 0) return { ...base, state: "none", nextAction: "create-change-request" };
+  if (matching.length === 0) {
+    return { ...base, state: "none", nextAction: "create-change-request",
+      continuation: changeRequestOpenContinuation("No change request carries this head.", targetRef) };
+  }
   if (matching.length !== 1) return { ...base, state: "ambiguous", nextAction: "stop", candidates: matching };
   const candidate = matching[0];
   if (candidate === undefined) return { ...base, state: "ambiguous", nextAction: "stop", candidates: matching };
@@ -259,7 +279,8 @@ async function classifyCandidates(
     return { ...base, state: "merged-stale-head", nextAction: "reconcile-head", candidate };
   }
   if (candidate.state === "CLOSED") {
-    return { ...base, state: "closed-unmerged", nextAction: "reopen-change-request", candidate };
+    return { ...base, state: "closed-unmerged", nextAction: "reopen-change-request", candidate,
+      continuation: changeRequestOpenContinuation(`Pull request #${candidate.number} is closed and unmerged.`, targetRef) };
   }
   const headAhead = await lagsOnlyNewerHead(
     observed.port,
@@ -336,7 +357,9 @@ export async function resolveChangeRequest(
     const bySha = await port.searchByHeadSha(repository, request.headSha);
     return await classifyCandidates(
       targetRef,
-      bySha.filter((candidate) => candidate.state === "MERGED" || candidate.headRefName === request.headRef),
+      bySha.filter(candidate => candidate.headRefName === request.headRef
+        || (refs.local === null && refs.remote === null && candidate.state === "MERGED"
+          && candidate.headRefOid === request.headSha)),
       request.baseRef,
       acceptableBaseRefs,
       observed,

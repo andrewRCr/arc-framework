@@ -1205,13 +1205,13 @@ describe("full Errand cadence", () => {
         state: "awaiting-change-request", nextAction: "open-change-request", payload: { waitingSources: ["codex-pr"] },
         diagnostics: expect.arrayContaining([{
           code: "source-awaits-change-request",
-          message: expect.stringMatching(/requires a pull request\. Once the pull request is open, run `arc review change-request resolve --head-ref <branch> --head-sha <sha>`.*arc review status --target <targetRef>.*review-hosted-request.*action unchanged\.$/u),
+          message: expect.stringMatching(/requires a pull request\. Open it with `arc review change-request open --head-ref <branch> --head-sha [0-9a-f]{40} --title-file <title-file> --body-file <body-file> --source codex-pr`; an Errand adds `-` and gives it this review request on stdin\. Follow the result's continuation to the first hosted request\.$/u),
         }]),
       } });
     const diagnostic = ReviewResolveCommandEnvelopeSchema.parse(waiting.result).diagnostics
       .find(entry => entry.code === "source-awaits-change-request");
-    const command = /`arc review status --target <targetRef>(?: --source ([\w-]+))?`/u.exec(diagnostic?.message ?? "");
-    if (command === null) throw new Error(`expected a status command in: ${diagnostic?.message}`);
+    const command = /`arc review change-request open [^`]*--source ([\w-]+)`/u.exec(diagnostic?.message ?? "");
+    if (command === null) throw new Error(`expected the opening verb in: ${diagnostic?.message}`);
     const source = command[1];
     await withErrandHost(errand, true, async () => {
       const { headRef, headSha } = errand.statusTarget;
@@ -1226,7 +1226,7 @@ describe("full Errand cadence", () => {
       const review = ReviewStatusCommandResultSchema.parse(JSON.parse(status.stdout));
       expect(review, status.stdout).toMatchObject({ state: "review-required", nextAction: "review-hosted-request",
         action: { provider: "codex-pr", coverage: "complete", target: { headSha, pullRequest: 42 } } });
-      expect(source).toBe(forced ? "codex-pr" : undefined);
+      expect(source).toBe("codex-pr");
       if (review.state !== "review-required" || review.nextAction !== "review-hosted-request") {
         throw new Error("expected the hosted successor action");
       }

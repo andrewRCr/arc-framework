@@ -922,8 +922,8 @@ function resolveSelectedReviewSource(request: ReviewPolicyRequest, scope: Policy
         attemptedSources: request.attempts,
         waitingSources: [reservedHostedSource],
       },
-    }, changeRequestContinuation(diagnostics, sourceDiagnostics.get(reservedHostedSource), request.completedPasses,
-      selectedSourceId === reservedHostedSource ? selectedSourceId : undefined));
+    }, changeRequestContinuation(diagnostics, sourceDiagnostics.get(reservedHostedSource),
+      { headSha: request.target.headSha, sourceId: reservedHostedSource }));
   }
   if (ineligibleSources.length === effectiveSources.length) {
     return resolveEnvelope({

@@ -1,4 +1,4 @@
-/** Git and GitHub adapters for exact-head change-request resolution. */
+/** Git and GitHub adapters for exact-head change-request resolution and opening. */
 
 import type { GitExec } from "../../../../lib/git/exec.js";
 import { isGitProcessError } from "../../../../lib/git/process-error.js";
@@ -6,6 +6,7 @@ import { resolveChangeRequestLifecycleConfiguration } from "../../../../lib/erra
 import { z } from "zod";
 import {
   ChangeRequestCandidateSchema,
+  type ChangeRequestCandidate,
   type LocalChangeRequestResolutionPort,
 } from "../../change-request.js";
 
@@ -84,5 +85,31 @@ export function createGhChangeRequestResolutionPort(
         throw error;
       }
     },
+  };
+}
+
+const ObservedCandidateSchema = z.object({
+  number: z.number().int().positive(),
+  url: z.url(),
+  state: z.enum(["OPEN", "CLOSED", "MERGED"]),
+  isDraft: z.boolean(),
+});
+
+/** Build the production GitHub writes for opening one exact head's change request. */
+export function createGhChangeRequestOpenWrites(exec: GitExec, cwd: string, target: {
+  repository: string; baseRef: string; headRef: string; title: string; bodyFile: string;
+}) {
+  const pull = (candidate: ChangeRequestCandidate) => [String(candidate.number), "--repo", target.repository];
+  return {
+    create: async ({ draft }: { draft: boolean }) => {
+      await exec("gh", ["pr", "create", "--repo", target.repository, "--base", target.baseRef, "--head", target.headRef,
+        "--title", target.title, "--body-file", target.bodyFile, ...(draft ? ["--draft"] : [])], { cwd });
+    },
+    reopen: async (candidate: ChangeRequestCandidate) => { await exec("gh", ["pr", "reopen", ...pull(candidate)], { cwd }); },
+    convertToDraft: async (candidate: ChangeRequestCandidate) => {
+      await exec("gh", ["pr", "ready", "--undo", ...pull(candidate)], { cwd });
+    },
+    view: async (candidate: ChangeRequestCandidate) => ObservedCandidateSchema.parse(JSON.parse((await exec("gh", ["pr", "view",
+      ...pull(candidate), "--json", "number,url,state,isDraft"], { cwd })).stdout)),
   };
 }

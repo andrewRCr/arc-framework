@@ -6,7 +6,7 @@ import type { OwnerIdentity } from "../../../lib/store/identity.js";
 import type { GitExec } from "../../../lib/git/exec.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import { spineRemedy } from "../../integration/spine-refusal.js";
-import { resolveChangeRequest } from "../change-request.js";
+import { changeRequestOpenContinuation, resolveChangeRequest } from "../change-request.js";
 import { createGhChangeRequestResolutionPort } from "../hosts/github/change-request.js";
 import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
 import type { ErrandReviewActSchema, StandardReviewPolicyCommandRequestSchema } from "../policy/review-policy-driver.js";
@@ -157,6 +157,8 @@ export async function resolveErrandActClosure(input: Invocation, request: Reques
   const deferredSources = errandAct === "push" ? closure.owedOnPullRequest?.sources
     ?? (deferCodeReadToPullRequest && closure.comparison?.kind !== "carries"
       ? sources.filter(source => REVIEW_SOURCE_CAPABILITIES[source]?.requiresPullRequest === true) : undefined) : undefined;
-  return { ...facts, state: "act-ready", nextAction: errandAct === "push" ? "push" : "request-approval",
-    ...(deferredSources === undefined ? {} : { deferredSources }) };
+  if (errandAct !== "push") return { ...facts, state: "act-ready", nextAction: "request-approval" };
+  return { ...facts, state: "act-ready", nextAction: "push", ...(deferredSources === undefined ? {} : { deferredSources }),
+    continuation: changeRequestOpenContinuation("The push is ready at this head; the verb returns it before opening.",
+      { headRef: branch, headSha, sources: deferredSources }, request) };
 }

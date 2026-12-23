@@ -23,6 +23,7 @@ import { selectWorkBranchLink, workBranchName } from "../lib/store/lifecycle-bra
 import type { ReviewPrePublicationJudgment } from "./review-pre-publication-replay.js";
 import { persistSingletonPrePublication } from "./review-pre-publication-persistence.js";
 import { spineRemedy } from "../scripts/integration/spine-refusal.js";
+import { changeRequestOpenContinuation } from "../scripts/review-gate/change-request.js";
 import { GitObjectIdSchema } from "../scripts/review-gate/core/gate-contract-v2-schema.js";
 import type { ReviewClosure } from "../scripts/review-gate/review-closure-schema.js";
 import { handComposedReviewStopError } from "../scripts/review-gate/policy/review-terminus.js";
@@ -90,7 +91,8 @@ async function replaySingletonPrePublication(input: SingletonPrePublicationInput
     return (await readReviewLaunchHead(input)).headSha === headSha && boundary.version === snapshot.version
       && latest.status === "complete" && latest.digest === digest;
   });
-  return stable ? readyResult(saved, closure, input) : refusal(owner.name, "Review progress moved during pre-publication.");
+  return stable ? readyResult(saved, closure, input, observation.branch)
+    : refusal(owner.name, "Review progress moved during pre-publication.");
 }
 
 async function finishSingletonPrePublication(input: SingletonPrePublicationInput, observation: SingletonPrePublicationObservation,
@@ -117,7 +119,8 @@ async function finishSingletonPrePublication(input: SingletonPrePublicationInput
   const stored = await persistSingletonPrePublication({ ...input, boundary, readReadiness, lock,
     expectedVersion: snapshot.version, readCoordinates: () => readReviewLaunchHead(input), branch });
   if (!stored) return refusal(workUnit, "The head or review progress moved during pre-publication.");
-  return pending ? { status: "ok" as const, envelope: { ...boundary, policy, closure: projectedClosure } } : readyResult(boundary, closure, input);
+  return pending ? { status: "ok" as const, envelope: { ...boundary, policy, closure: projectedClosure } }
+    : readyResult(boundary, closure, input, branch);
 }
 
 async function openSingletonPrePublication(input: SingletonPrePublicationInput) {
@@ -152,9 +155,13 @@ blocker is ReviewClosure["blockers"][number] {
   return blocker.kind !== "code-read-owed" || closure.acceptedStop?.kind !== "holds";
 }
 
-async function readyResult(boundary: SingletonPublicationBoundary, closure: ReviewClosure, input: SingletonPrePublicationInput) {
+async function readyResult(boundary: SingletonPublicationBoundary, closure: ReviewClosure, input: SingletonPrePublicationInput,
+  branch: string) {
   const verificationTask = await projectVerificationTask(() => readNamedVerificationTask(input.store, boundary.workUnit, input.owner));
-  return { status: "ok" as const, envelope: { ...boundary, policy: null, closure, verificationTask } };
+  const continuation = boundary.locus !== "publication-claimed" ? undefined : changeRequestOpenContinuation(
+    "The design unit is published at this head.", { headRef: branch, headSha: boundary.headSha, sources: boundary.reservation?.sources });
+  return { status: "ok" as const, envelope: { ...boundary, policy: null, closure, verificationTask,
+    ...(continuation === undefined ? {} : { continuation }) } };
 }
 
 async function composeSingletonReview(input: SingletonPrePublicationInput, basis: {

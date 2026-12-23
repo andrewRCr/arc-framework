@@ -226,7 +226,8 @@ const PUBLISH_RESUME_REMEDY = (name: string): SpineRemedy => spineRemedy(
 /** The outcome of a `publish` attempt, including reconcile stops before phase mutation. */
 export type PublishResult<TBoundary = ReviewIntegrationBoundary> =
   | { status: "rejected"; reason: string; remedy: SpineRemedy; refusal?: StoreRefusal }
-  | { status: "unchanged"; boundary: TBoundary; mergeGate?: HeadMergeGateEvidence; verificationTask?: VerificationTaskEvidence }
+  | { status: "unchanged"; boundary: TBoundary; mergeGate?: HeadMergeGateEvidence; verificationTask?: VerificationTaskEvidence;
+      continuation?: SpineRemedy }
   | {
       status: "published";
       outcome: TransitionOutcome;
@@ -235,6 +236,8 @@ export type PublishResult<TBoundary = ReviewIntegrationBoundary> =
       boundary: TBoundary;
       mergeGate?: HeadMergeGateEvidence;
       verificationTask?: VerificationTaskEvidence;
+      /** the verb that opens the change request once the published head is pushed */
+      continuation?: SpineRemedy;
     }
   | {
       status: "reconcile-pending";

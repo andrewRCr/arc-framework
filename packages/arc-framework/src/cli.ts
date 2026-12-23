@@ -98,6 +98,7 @@ import type {
 } from "./handlers/integration.js";
 import type {
   ReviewPrePublicationOptions,
+  ReviewChangeRequestOpenOptions,
   ReviewChangeRequestResolveOptions,
   ReviewMergeMethodResolveOptions,
   ReviewChecksAwaitOptions,
@@ -1950,9 +1951,11 @@ const reviewCmd = program
   .command("review")
   .description("Resolve and execute review workflows");
 
-reviewCmd
+const changeRequestCmd = reviewCmd
   .command("change-request")
-  .description("Exact-head change-request operations")
+  .description("Exact-head change-request operations");
+
+changeRequestCmd
   .command("resolve")
   .description("Resolve the host disposition for one exact head as JSON")
   .requiredOption("--head-ref <branch>", "Proposed branch name")
@@ -1964,6 +1967,26 @@ reviewCmd
     { machineReadable: () => true },
     async (context, options: ReviewChangeRequestResolveOptions) => {
       await (await import("./handlers/review.js")).handleReviewChangeRequestResolve(options, context);
+    },
+  ));
+
+changeRequestCmd
+  .command("open")
+  .description("Open, reopen or reuse the change request for one exact head as JSON")
+  .usage("--head-ref <branch> --head-sha <oid> --title-file <path> --body-file <path> [--source <id>...] [file | -]")
+  .argument("[input]", "An Errand's review request file, or - for stdin")
+  .requiredOption("--head-ref <branch>", "Proposed branch name")
+  .requiredOption("--head-sha <oid>", "Exact Git object ID for the proposed head")
+  .requiredOption("--title-file <path>", "File holding the one-line pull request title")
+  .requiredOption("--body-file <path>", "File holding the pull request body")
+  .option("--source <source-id>", "Reserved review source the opened request's first hosted review carries; repeatable",
+    (value: string, previous?: string[]) => [...(previous ?? []), value])
+  .addOption(new Option("--json").hideHelp())
+  .on("option:json", rejectUnsupportedReviewOutputJson)
+  .action(withInteractionContext(
+    { machineReadable: () => true },
+    async (context, input: string | undefined, options: ReviewChangeRequestOpenOptions) => {
+      await (await import("./handlers/review.js")).handleReviewChangeRequestOpen(input, options, context);
     },
   ));
 

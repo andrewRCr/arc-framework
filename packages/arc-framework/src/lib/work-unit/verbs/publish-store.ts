@@ -12,6 +12,7 @@ import { authorizeActivePublication, verifyPublicationWitnesses, type PublishPar
 import { IntegrationBoundaryLocusV2Schema, projectPublicationBoundary } from "../../../scripts/review-gate/policy/integration-boundary-locus.js";
 import type { IntegrationBoundaryLocusV2 } from "../../../scripts/review-gate/policy/integration-boundary-locus-v2.js";
 import { spineRemedy } from "../../../scripts/integration/spine-refusal.js";
+import { changeRequestOpenContinuation } from "../../../scripts/review-gate/change-request.js";
 import { recordReferences, type RecordReference } from "../../store/identity.js";
 import { CandidateManagedRecordV1Schema } from "../../store/kinds/review/candidate/schema.js";
 import { describeRecordConflicts } from "../../store/conflict-diagnostics.js";
@@ -266,7 +267,9 @@ async function claimSingletonPublication(ctx: ExecuteTransitionContext & { store
   }
   if (await params.readHead() !== boundary.headSha) return reject("The checkout moved while claiming publication.");
   const observations = verified.taskObservation === undefined ? [] : [verified.taskObservation];
-  const evidence = { mergeGate: verified.mergeGate, verificationTask: verified.verificationTask };
+  const continuation = changeRequestOpenContinuation("The design unit is published at this head.",
+    { headRef: latest.branch, headSha: boundary.headSha, sources: boundary.reservation?.sources });
+  const evidence = { mergeGate: verified.mergeGate, verificationTask: verified.verificationTask, continuation };
   if (replay) {
     const written = await ctx.store.batch({
       writes: [claim], observations: [...observations, { reference: primary.reference,

@@ -53,6 +53,7 @@ export const ReviewResolveCommandEnvelopeSchema = z.union([
     ...ErrandActResultShape,
     errandAct: z.literal("push"), state: z.literal("act-ready"), nextAction: z.literal("push"),
     deferredSources: z.array(z.string()).min(1).optional(),
+    continuation: SpineRemedySchema.describe("The verb that returns the push and then opens the change request"),
   }),
   z.strictObject({
     ...ErrandActResultShape,

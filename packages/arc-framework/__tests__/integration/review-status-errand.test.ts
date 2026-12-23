@@ -1015,7 +1015,7 @@ describe("Errand review status", () => {
     await expect(resolveStandard(errandRoot, [], null)).resolves.toMatchObject({
       state: "awaiting-change-request", nextAction: "open-change-request",
       diagnostics: expect.arrayContaining([{ code: "source-awaits-change-request",
-        message: expect.stringMatching(/first.*arc review resolve -.*Errand's own checkout.*ready \/ hosted-request.*action unchanged.*arc review status --target <targetRef>.*review-hosted-request.*action unchanged/u) }]),
+        message: expect.stringMatching(/Open it with `arc review change-request open --head-ref <branch> --head-sha [0-9a-f]{40} --title-file <title-file> --body-file <body-file> --source codex-pr`; an Errand adds `-` and gives it this review request on stdin\. Follow the result's continuation to the first hosted request\.$/u) }]),
     });
     await expect(resolveStandard(errandRoot)).resolves.toMatchObject({
       state: "ready", nextAction: "hosted-request",

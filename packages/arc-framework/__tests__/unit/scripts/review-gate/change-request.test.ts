@@ -36,13 +36,15 @@ function port(overrides: Partial<ChangeRequestResolutionPort> = {}): ChangeReque
 }
 
 describe("exact-head change-request resolution", () => {
-  it("permits creation when the host has no candidate", async () => {
+  it("permits creation when the host has no candidate and names the verb that opens it", async () => {
     await expect(resolveChangeRequest(request, port())).resolves.toEqual({
       schemaVersion: 1,
       mode: "review-change-request-resolve",
       targetRef: { repository: "owner/repo", headRef, headSha },
       state: "none",
       nextAction: "create-change-request",
+      continuation: expect.objectContaining({ argv: ["arc", "review", "change-request", "open", "--head-ref", headRef,
+        "--head-sha", headSha, "--title-file", "<title-file>", "--body-file", "<body-file>"] }),
     });
   });
 
@@ -76,13 +78,14 @@ describe("exact-head change-request resolution", () => {
     });
   });
 
-  it("offers reopening for one exact closed-unmerged change request", async () => {
+  it("offers reopening for one exact closed-unmerged change request through the verb", async () => {
     await expect(resolveChangeRequest(request, port({
       listByHead: async () => [candidate({ state: "CLOSED" })],
     }))).resolves.toMatchObject({
       state: "closed-unmerged",
       nextAction: "reopen-change-request",
       candidate: { number: 42 },
+      continuation: { argv: expect.arrayContaining(["arc", "review", "change-request", "open", "--head-sha", headSha]) },
     });
   });
 
@@ -283,6 +286,17 @@ describe("exact-head change-request resolution", () => {
       nextAction: "complete",
       candidate: { headRefName: "feat/renamed", headRefOid: headSha },
     });
+  });
+
+  it.each([
+    { local: headSha, remote: null },
+    { local: null, remote: headSha },
+    { local: headSha, remote: headSha },
+  ])("ignores a merged request on another branch while either branch ref exists (%j)", async refs => {
+    await expect(resolveChangeRequest(request, port({
+      readHeadRef: async () => refs,
+      searchByHeadSha: async () => [candidate({ state: "MERGED", headRefName: "feat/other" })],
+    }))).resolves.toMatchObject({ state: "none", nextAction: "create-change-request" });
   });
 
   it("returns a typed stop when the host lookup fails", async () => {

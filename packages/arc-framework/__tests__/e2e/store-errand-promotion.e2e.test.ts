@@ -361,6 +361,36 @@ it("rechecks the recorded closed pull request after an interrupted promotion rol
   expect(await repo.git(["rev-parse", "HEAD"], holder)).toBe(cut);
 }, PUBLISHED_PROMOTION_TIMEOUT_MS);
 
+it("finishes an interrupted promotion when its recorded pull request subsequently merges", async () => {
+  const repo = await errandRepository();
+  const slug = "merged-after-promotion";
+  const name = "recovered-after-merge";
+  const { holder, sourceBranch, cut, uid } = await promotionSource(repo, slug);
+  const branch = `feat/${name}`;
+  await repo.git(["push", "origin", sourceBranch], holder);
+  const host = await promotionHost(repo, sourceBranch, cut);
+  await host.close();
+  const args = promote(slug, name, "scale");
+  const blocker = `${branch}/blocker`;
+  await repo.git(["branch", blocker, "main"]);
+  expect(resultJson(await repo.arc(args, holder, host.env), 1)).toMatchObject({
+    outcome: "error", error: { message: expect.stringContaining(`refs/heads/${blocker}`) },
+  });
+  const role = await repo.read(metaReference(name));
+  expect(workItemUid(role)).toBe(uid);
+  await repo.git(["branch", "-d", blocker]);
+  await host.setPull({ state: "OPEN" });
+  await repo.git(["push", "origin", `${sourceBranch}:main`], holder);
+  await host.setPull({ state: "MERGED" });
+
+  expect(resultJson(await repo.arc(args, holder, host.env))).toMatchObject({
+    outcome: "applied", branch, closedChangeRequest: pullRequest,
+  });
+  expect(await repo.read(role.reference)).toEqual(role);
+  expect(await repo.git(["branch", "--show-current"], holder)).toBe(branch);
+  expect(await repo.git(["rev-parse", "HEAD"], holder)).toBe(cut);
+}, PUBLISHED_PROMOTION_TIMEOUT_MS);
+
 it("requires a closed pull request's missing and diverged head to be fetched and merged", async () => {
   const repo = await errandRepository();
   const slug = "unpreserved-pull";

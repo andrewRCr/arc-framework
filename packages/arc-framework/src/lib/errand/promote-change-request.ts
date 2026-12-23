@@ -87,7 +87,8 @@ export async function checkPromotionPull(options: PullCheckOptions): Promise<Pro
 
 async function classifyPulls(options: PullCheckOptions, exec: GitExec, repository: string,
   pulls: readonly Pull[]): Promise<PromotionPullCheck> {
-  const merged = pulls.find(pull => pull.state === "MERGED");
+  const merged = pulls.find(pull => pull.state === "MERGED"
+    && !(options.afterRoleWrite === true && options.recorded?.number === pull.number));
   if (merged !== undefined) {
     const next = mergedRemedy(options, merged);
     return { kind: "refused", reason: "change-request-unverifiable",

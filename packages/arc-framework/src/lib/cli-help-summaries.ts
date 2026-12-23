@@ -176,6 +176,7 @@ export const COMMAND_SUMMARIES: Readonly<Record<string, string>> = {
   "merge lock hold": "Lock a pull request at its exact head",
   "merge lock release": "Unlock a pull request at its exact head",
   "review": "Resolve and execute review workflows",
+  "review change-request open": "Open the change request for a head",
   "review change-request resolve": "Resolve change-request disposition for a head",
   "review change-request": "Manage change requests for exact heads",
   "review status": "Resolve target review, check, and base status",

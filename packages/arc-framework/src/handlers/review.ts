@@ -2,6 +2,8 @@
 import { projectVerificationTask, readNamedVerificationTask } from "../lib/work-unit/verification-task.js";
 import { requireReviewWorkItem } from "../lib/store/kinds/review/access-shared.js";
 import { reviewSingletonPrePublication } from "./review-pre-publication-singleton.js";
+import { reviewChangeRequestOpenInputRegistration } from "./review-change-request-open.js";
+export { handleReviewChangeRequestOpen, type ReviewChangeRequestOpenOptions } from "./review-change-request-open.js";
 import { readSingletonPublicationOwner, refuseOlderSingletonBoundary, requireCandidateReviewVehicle, requireCurrentReviewPublication, singletonPublicationLineage, type SingletonPublicationLineage } from "../scripts/review-gate/runtime/singleton-publication.js";
 import { readMarkedDeliveryWorkItem } from "../lib/store/delivery-review-fix-input.js";
 import { persistPrePublicationOutcome, type PrePublicationPersistenceAccess } from "./review-pre-publication-persistence.js";
@@ -598,6 +600,7 @@ export const reviewCommandInputRegistrations = [
     schemaFields: { "operand.input": "input", "option.schema": "schema" },
   })),
   reviewChangeRequestInputRegistration,
+  reviewChangeRequestOpenInputRegistration,
   reviewChecksAwaitInputRegistration,
   reviewStatusInputRegistration,
   reviewMergeMethodResolveInputRegistration,
