@@ -3691,3 +3691,20 @@
   (`refGitLockRefusal`), though one stopped by ARC's lock does. Read in the code, not reproduced.
 - _Approach:_ one line in each result, with a test for each. What the commands do stays the same.
 - _Captured during:_ a read-through of the lifecycle verbs and the store's write paths.
+
+### `[ ]` **Bring the technical overview and three ADRs back in line with the code**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `abb0a1da`
+
+- _Kind:_ Improve
+- _Area:_ Guidance and skills
+- _Waits on:_ `test-suite-contention-hardening`, which edits `TECHNICAL-OVERVIEW.md`.
+- _Observation:_ four statements no longer hold. `TECHNICAL-OVERVIEW.md` § 2 describes three layers and a library that
+  never reaches up, but omits `src/handlers/`, and 18 library files import `src/commands/`. ADR-020 is still Proposed,
+  though accepted ADR-023 rests on it. ADR-035 item 3 says all delivery and review records move to the store, and its
+  amendment names only checkpoints as staying local, while delivery plans, delivery state and reviews under way stay in
+  the clone too. ADR-039's 600-line bound is below the 856 lines in `examples/check-runner/README.md`.
+- _Approach:_ check each against the code first. Correct the overview. Bring each ADR's change as a proposal, since an
+  accepted decision isn't rewritten to match what was built.
+- _Captured during:_ a read-through of the codebase's structure.
