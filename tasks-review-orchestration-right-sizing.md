@@ -959,18 +959,12 @@ continuation, session start follows the split, and the asks read what they show 
           finishes the lost close or draft and writes nothing; a merge state it cannot read refuses with the retry.
 
     - `[ ]` **6.3.b Completion content on a deviation only**
-        - Build `test-first` (one behavior at a time):
-            - `missing-completion-notes` (`readiness-artifact-facts.ts`) is reported only when the unit's last launch
-              records a deviation, a supersession or a deferral, or a launch or stop since publication records a fix
-              that changes a shipped outcome or adds a deferral
-            - tested with the section missing for a walk naming a deviation, one met as planned, a fix after
-              publication with every criterion met as planned, and one given with a stop, each read again on resume
-            - otherwise the archive composes from the criteria marks and the pull request's description
-            - the rule applies at both readiness callers (`lifecycleArtifactFacts`), and malformed content still
-              refuses
-            - a fix after publication that changes a shipped outcome or adds a deferral runs the alignment check and
-              refreshes the release notes and the pull request's description before the merge, tested apart from a
-              Shipped unit's erratum
+        - Both stored readiness callers read through `readiness-completion.ts`. An absent section is owed only for
+          a singleton whose last launch marks a criterion other than met as planned, or whose launches or stops hold
+          a fix that changes a shipped outcome or adds a deferral. Every stop counts, not only the newest. A present
+          section is validated as written and reads no evidence; malformed content and a private delivery plan keep
+          today's rule, and unreadable evidence leaves the requirement undecided. The fact for a qualifying fix names
+          it, with the alignment check and the refresh, before the merge; the archive reads no section.
 
     - `[ ]` **6.3.c The checkpoint and the merge**
         - It consumes Task 2.6's gate evidence, Task 3.1's order and Task 3.5's push barrier, and names which
