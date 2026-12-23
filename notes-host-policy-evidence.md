@@ -294,6 +294,8 @@ F3, F5 and F9 are F4, F3, F7 and F13 here.
 - **Stated as limits (F9, F11, F19, F24):** GitHub's delay after a base move, an account that may bypass a rule it
   cannot see, a stacked delivery's last merge, and rules the state leaves out.
 - **Corrected while grounding the fixes:** the merge act's read comes before the wait, so a needed base merge does not
-  cost a second CI run.
+  cost a second CI run. The example in criterion 2 is a check whose Actions run ARC cannot identify, since whether
+  `gh pr checks --required` lists another app's check of the same name was not verified. Right-sizing's branch was read
+  again at `88e8628c16`, where its check-counting amendment A10 is built.
 
 ---
