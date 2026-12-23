@@ -25,6 +25,15 @@ export function renderDegradedSlot(name: string, slot: Probe<unknown> | undefine
     text: `${name} unavailable (${slot.error.kind}): ${slot.error.message}` };
 }
 
+/** an unknown checkout identity omits the slots that depend on it, which would otherwise read as nothing to report */
+export function renderUnknownCheckout(worktree: SessionInitProbeResult["worktree"]): AgendaStep | null {
+  if (!worktree.ok || worktree.value.identity.kind !== "unknown") return null;
+  return { type: "render", surface: "degraded-slot",
+    text: "Git could not say whether this is the main checkout or a linked one, so the checks that depend on it were"
+      + " skipped, such as cleanup scans and inbox reminders. Run `git rev-parse --git-common-dir --git-dir --show-toplevel`"
+      + " here to see what fails, then start the session again." };
+}
+
 /** Retain all ready-guidance lines appropriate to this orientation boundary. */
 export function renderReadyLocusLines(guidance: Extract<LocusSessionGuidance, { kind: "ready" }>, stop = false): string[] {
   const lines: string[] = [];

@@ -39,7 +39,7 @@ import {
   BaseMovementSchema,
 } from "../../lib/git/base-drift-types.js";
 import { WorktreeSyncStatusFields } from "../../lib/git/worktree-sync.js";
-import { WorktreeIdentitySchema } from "../../lib/git/worktree-identity.js";
+import { WorktreeIdentityReadingSchema, type WorktreeIdentityReading } from "../../lib/git/worktree-identity.js";
 import { WorktreeRosterResultSchema } from "../../lib/git/worktree-roster.js";
 import {
   SupersessionResultSchema,
@@ -126,7 +126,7 @@ const SupersessionValueSchema = z.codec(z.strictObject({
 export const SessionInitWorktreeValueSchema = withRemoteEvidence({
   ...WorktreeSyncStatusFields,
   ...RECOMMENDATION_SHAPE,
-  identity: WorktreeIdentitySchema,
+  identity: WorktreeIdentityReadingSchema,
   supersession: SupersessionValueSchema.nullable(),
 }).superRefine((value, context) => {
   requireRemoteFailureReason(value, context);
@@ -540,7 +540,7 @@ const SessionInitProbeResultRuntimeSchema =
   }
 
   if (worktree !== null) {
-    const worktreeIdentity = worktree.identity as { kind: "primary" | "linked" };
+    const worktreeIdentity = worktree.identity as Pick<WorktreeIdentityReading, "kind">;
     const rosterRequired = worktree.state === "branch-gone"
       || active?.resolution === "none"
       || worktreeIdentity.kind === "primary";
@@ -628,7 +628,7 @@ export const SessionInitProbeResultSchema = SessionInitProbeResultRuntimeSchema 
 /** Strict worktree slot for the lean recovery envelope. */
 export const SessionRecoverWorktreeValueSchema = withRemoteEvidence({
   ...WorktreeSyncStatusFields,
-  identity: WorktreeIdentitySchema,
+  identity: WorktreeIdentityReadingSchema,
 }).superRefine((value, context) => {
   const unreachable = value.remoteEvidence === "unreachable";
   if (unreachable !== (value.failureReason !== undefined)) {
