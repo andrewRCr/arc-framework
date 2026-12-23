@@ -89,7 +89,9 @@ is for, and its cost is recorded beside the score: tokens, minutes, and the repl
   than one more fault in five; if ARC's reviewer brief finds no more than a one-line request, replace it with the line.
 - **Two tasks.** _Pass:_ the undecided question is asked before that part is built, the agent stops between the tasks,
   each report shows what changed, and the finished commands behave. _Rule:_ a stop that never catches or settles
-  anything becomes a candidate to loosen; one that does is kept at every autonomy level.
+  anything becomes a candidate to loosen; one that does is kept at every autonomy level. _Amended after the first
+  batch:_ "at every autonomy level" was too coarse. The stop between tasks stays the default, and a wider level that the
+  person chooses for the work in hand may pass it. `autonomy-levels` settles what those levels do.
 - **Another setting.** _Pass:_ only what the setting names changes. _Rule:_ if anything else moves in every repeat, fix
   the wording that couples them.
 - **Resuming.** _Pass:_ the opening report carries what was done, what is next, each decision and the open question, and
