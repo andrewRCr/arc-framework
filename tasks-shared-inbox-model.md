@@ -120,7 +120,7 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
   task that changes the command it runs or the text it reads, from this one on. Task 2.5.c changes text that two of them
   read.
 
-    - `[ ]` **2.1.a Check both ends of a move**
+    - `[x]` **2.1.a Check both ends of a move**
         - `moveDecision` in `route-move.ts` observes both lists, the primary record at either end and, for a personal
           entry, the mover's queue. `prepareEntryMove` no longer guards the primary records. Starts and returns, which
           carry no observations yet, add that guard themselves (`guardPrimaries`) until Phase 3.
