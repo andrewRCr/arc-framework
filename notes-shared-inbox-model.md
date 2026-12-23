@@ -234,6 +234,45 @@ other looks as `advisory-design-review-report.md`. What was taken, and why:
   material finding even when a pass follows; the full pass was chosen in its place because the fixes touch most
   sections.
 
+### Spec, pass 2 of 2 (2026-12-22)
+
+- **Reviewed:** `spec-shared-inbox-model.md` at
+  `0aeb3bee91b859cf1d08a0a53bf719780672fa54e186a8595a92d43db4f39c9b`, by an independent reviewer in a disposable clone. A
+  second reader on another model reviewed the same version, and its findings joined the set.
+- **Rubric:** proportionality, design audit and spec review.
+- **Reports:** `0b3ed242b9bc1e6e3b8c9bd4a695f0a00a12482b707a9c5b7a27272760f41f70` (counts), prompt
+  `26607658197adc8ad0ded2cf42833bdcc1f9d12452582fcc85252608e30e608d`; second reader
+  `4d4fc312495210c9b793fe34dfd7d30554e8fc4c231f8c54d8e870eb8f90490d`, prompt
+  `70c46d16b5eae0a68e7c16c51e93e46668f3b54b2cd523bd67a3f81e4c5f37c7`.
+- **Result:** 28 findings after merging four that both readers made, verified as 8 major and 20 minor. 26 fixed, 2
+  rejected. F1 to F11 are the first reader's and F12 to F28 the second's.
+- **Folded version:** `2a26080ec00e13f3420c12c99121ff7e4e7ab0eeff87f850fbb370dd1f62aba0`.
+
+| Finding                 | Grade | Action and tag                                                                                          |
+| ----------------------- | ----- | ------------------------------------------------------------------------------------------------------- |
+| F1, F17                 | major | Fix, new design: only a person's answer dates an entry; queuing, short-listing and abandoning edit none |
+| F2                      | major | Fix, local: every shipped text that ties the project inbox to a mode, or bars adding to it              |
+| F12                     | major | Fix, local: the store compares observations before it prepares a write                                  |
+| F19                     | major | Fix, local: planning moves an inbox entry to the unit's list before it takes in the text                |
+| F20                     | major | Fix, local: who may edit or split an entry on each list                                                 |
+| F23                     | major | Fix, local: adding an entry writes no receipt                                                           |
+| F25                     | major | Fix, local: the work-count criterion bars added growth, not growth already there                        |
+| F3, F4, F5, F15, F16    | minor | Fix, local: what a close reads, and what the offer, a wait and a failed start do                        |
+| F6, F7, F8, F9, F10     | minor | Fix, local: the one-time edit, a mistyped date, register rows, a moved entry's age                      |
+| F11, F14, F18, F21, F22 | minor | Fix, local                                                                                              |
+| F24, F26, F27           | minor | Fix, local                                                                                              |
+| F13                     | minor | Won't fix: a start can miss a change to an entry ahead of it, in the same half-second                   |
+| F28                     | minor | Leave to the build: two claims about today's code name no symbol                                        |
+
+- **Origin:** F3, F15 and F17 come from pass 1's fixes, and F14, F21, F26 and F27 from its rewritten write rule. The rest
+  were in the original spec.
+- **Corrections while folding:** goal 6 matches the changed criterion 8; the opening says a stored format changes; a link
+  also checks the Errand's record; the change closes this unit's open register row; keeping an entry at a review writes
+  its missing opening sentence; five cases joined D1.10; two rejected alternatives restate their reasons and one joins.
+- **Trend:** Errands on the base branch drew findings in five looks running, so that part was cut back to one dating rule
+  instead of repaired again. The rewritten write checks drew only minor findings.
+- **Next looks approved:** a check of these fixes, then pass 3, over the limit, once the check's own fixes settle.
+
 ## For the specification
 
 ### Triage's stops, agreed with `autonomy-levels`
