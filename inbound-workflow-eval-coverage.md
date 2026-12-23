@@ -93,3 +93,18 @@
   check, compare an ADR body whose Context leans on a work-unit name with one using ARC terms as its subject matter.
 
 - _Captured during:_ `adr-accept-timing`'s draft-design, 2026-11-04 (Owner-approved capture).
+
+### `[ ]` **Seed scenarios from session records**
+
+- _Shapes:_ `§ Scope — scenarios seeded from session records`
+- _Created:_ `2026-12-23`
+- _Id:_ `4ae9d04a`
+
+- _Observation:_ The guidance audit read 56 session transcripts and named five situations that headless build tasks
+  never reach, each a candidate scenario: recovery after a compaction from the audit's result alone, the review chain on
+  an Errand, closing a task (commit, close, save, confirm stored), a refusal with a remedy, and a delegated build that
+  keeps planning references out of code without the brief restating the rule. `workflow-eval-harness` exercises closing
+  a task in its two-task scenario without scoring it, and takes none of the others.
+- _Approach:_ rank them by the cost of the rule's failure when this unit's scenario list is drawn up. Recovery after a
+  compaction belongs with the retest in real context.
+- _Captured during:_ `workflow-eval-harness`'s draft close, splitting its inbound entry `912ba401`.
