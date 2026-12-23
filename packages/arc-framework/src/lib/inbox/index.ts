@@ -13,3 +13,4 @@ export { prepareErrandAdoption, type ErrandAdoption } from "./errand-adoption.js
 export { prepareErrandReturn, type ErrandReturn } from "./errand-return.js";
 export { removeInboxEntry, type EntryRemoval } from "./removal.js";
 export { removePartialOrigin } from "./partial-origin.js";
+export { readPartialErrand, type InFlightEntry, type PartialErrandRead } from "./in-flight-entry.js";
