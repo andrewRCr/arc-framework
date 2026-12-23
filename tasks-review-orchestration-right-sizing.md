@@ -887,15 +887,13 @@ continuation, session start follows the split, and the asks read what they show 
           (`review-launch-captures.ts`, `review-launch-criteria.ts`), and it requests no gate run.
 
     - `[ ]` **6.1.c The fix round carried by one reference**
-        - Build `test-first` (one behavior at a time):
-            - one operation reference carries a fix round through fixing, verifying, recording and re-entering
-            - the response command prints the fix's commit message and returns the lane's earlier rejections
-            - a performed fix's two answers after publication (`postPublicationFixAnswers`, which `arc review respond`
-              returns and nothing writes today) are written once, across a restart, into the next launch at a head
-              holding the fix, re-marking alone included, or into the stop's record where no launch follows; a
-              marks-only launch takes them
-            - a concluded hosted pass on an older head, already readable and disposed against its own target, is kept
-              as a regression test through the new reference, with the current head's fix or next read computed
+        - An approving response prints a `fixRound` reference (`review-fix-round.ts`) and the fix's commit message. The
+          reference locates the approval in existing records and carries the Owner's answers after publication. Given
+          the reference, `arc review respond` rebuilds the approved request from the stored approval and names the
+          next look. Any launch at a head holding the recorded fix, or the accepted stop, writes the answers once,
+          and a finding fixed by both reads is refused before either records. The reference ends once that launch or
+          stop records the round, or the set is withdrawn. The proposal shows the lane's `earlierRejections`. An
+          Errand's round carries no answers (notes § Task 6.1.c). The older-head disposal runs through the reference.
 
     - `[ ]` **6.1.d Waits, pauses and readings**
         - Build `test-first` (one behavior at a time):
