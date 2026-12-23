@@ -32,37 +32,23 @@ has changed yet apart from what an entry keeps when it moves.
 - _Goal:_ A command goes again when only the records around its entry changed. When the entry itself changed, it leaves
   the entry alone and gives a code the caller can act on.
 
-- _Approach:_ Follow `mutatePersonalRecord`: read, judge, plan and write, up to three attempts in all.
-
     - `[ ]` **1.2.a Interleave two sessions at the store's write boundary**
-        - Add a test helper over the ref store that lets another session write between a command's check and its write,
-          on the first attempt or on every one.
-        - Give it a switch that takes the observations out of the batch. The test of a refusal runs both ways, and must
-          fail without them wherever the store alone would merge the older write. A refusal made before the write, and a
-          first write that the store refuses by itself, pass either way. A race that goes again may land without them
-          too, because the store can merge the older write, so its test shows that the command read its lists again and
-          that the store merged nothing.
-        - Have `createInboxHarness` use the production `Queue` grammar in place of the one `createReferenceFixture`
-          declares.
+        - `inbox-race.ts` runs a rival write between a command's check and its write, over the ref store, with or without
+          the observations. `expectObservationsToRefuse` proves that a refusal rests on them. `createInboxHarness` uses
+          the production `Queue` grammar. Under it, two racing sets that each add another member merge, so one race in
+          `queue.test.ts` now adds the same member at two ranks.
 
     - `[ ]` **1.2.b Read, judge and write, up to three times**
-        - A command supplies how to read its records, how to judge each entry, and how to plan the write. The runner
-          observes every record that was read and writes once for all the entries that pass.
-        - Build `test-first` (one behavior at a time):
-            - an unrelated capture that lands after the check makes the command go again, and it lands
-            - an entry that changed is left, with the version found
-            - after a third failure the command says that the records kept changing and that nothing was written
-            - entries that pass are written together, and those that fail are named
-            - a list that does not exist yet is observed as absent
-            - the project inbox before its first entry is not observed; when another session creates it first, the write
-              refuses and the command goes again
+        - `runDecision` in `lib/inbox/decision.ts` is the loop. `attemptDecision` is one attempt without the write, for a
+          start, a link and an abandon, which have a transaction of their own. A third failure gives `version-conflict`.
 
     - `[ ]` **1.2.c Say why an entry was left**
-        - One result shape gives the code, the reason, the remedy and, where they apply, the version found, the new home
-          or the Errand's name.
-        - The codes are `changed-entry`, `entry-gone`, `entry-held`, `entry-in-flight`, `entry-queued`, `entry-moved`,
-          `entry-conflicted` and, for a removal, `kept-gone`.
-        - `entry-gone` names the new home when a receipt records one, and otherwise says that the home is not known.
+        - `left-entry.ts` builds each refusal, and `findNamedEntry` finds an entry at the version named or says where it
+          went. Each command adds the checks for `entry-in-flight`, `entry-queued`, `entry-moved` and `kept-gone`.
+
+- _Outcome:_ Each race test of a refusal runs with and without the observations, and fails without them. A list in a store
+  that has no project identity record can no longer be written by a command on this runner, because the store cannot
+  observe it.
 
 ### `[x]` **1.3 Entry fields and the two dates — D2.2, D3.1**
 
