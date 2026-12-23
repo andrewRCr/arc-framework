@@ -128,7 +128,7 @@ every record the decision was read from.** An entry that has changed is left alo
 around it changed, the command reads them again and goes again.
 
 The entries a request decides about are the one it moves, edits, splits, removes or starts, the copy that a late edit
-replaces, and each entry it adds to the queue.
+replaces, the entry that stays when another is removed because of it, and each entry it adds to the queue.
 
 The store already has the check. A batch can carry `observations`, a record's version and its open conflicts, and
 `checkRecordObservations` compares them inside the write and refuses the whole batch on a mismatch. A batch may
@@ -147,7 +147,7 @@ Today it would load the whole registry, which gains a file for every unit abando
 | A move                                    | The entry                           | Both lists, the primary record of a unit either belongs to, and the mover's queue for a personal entry                     | Goes again, if the move is still allowed and the entry is not queued                                       |
 | A move that carries a late edit           | The entry, and the copy it replaces | The same                                                                                                                   | The same                                                                                                   |
 | An edit or a split                        | The entry                           | The list, and its unit's primary record                                                                                    | Goes again                                                                                                 |
-| A removal                                 | The entry                           | The list, its unit's primary record, the remover's queue for a personal entry, and the list of the entry that stays (D1.7) | Goes again, if the removal is still allowed, the entry is not queued and the one that stays is still there |
+| A removal | The entry, and the one that stays (D1.7) | The list, its unit's primary record, the remover's queue for a personal entry, and the list of the entry that stays | Goes again, if the removal is still allowed and the entry is not queued |
 | A queue set                               | Each entry that joins               | The queue, and the inbox of each entry that joins                                                                          | Goes again if only an inbox changed; refuses if the queue did                                              |
 | A full start                              | The entry                           | Its inbox, and the queue                                                                                                   | Goes again; from an offer, only while the offer is the same entry                                          |
 | `arc errand link`                         | The entry                           | Its inbox, the queue, and the Errand's record and description                                                              | Goes again, while the Errand is open                                                                       |
@@ -178,19 +178,23 @@ It writes nothing for an entry, and says why, when that entry:
 - has left the list (`entry-gone`, with its new home when a receipt records one, and otherwise that the home is not
   known: a move between two units' lists leaves no receipt, `routingReceiptMutations`);
 - is held by an open Errand (`entry-held`) or in flight (`entry-in-flight`, D1.5), naming the Errand;
+- was edited after it moved, and so came back (`entry-moved`, naming the place it went to, below);
 - is a personal entry in the queue of the person moving or removing it (`entry-queued`), who takes it off the queue
   first or leaves it;
-- is to be removed because another entry covers it, and that one has gone (`kept-gone`, naming it, D1.7);
+- is to be removed because another entry covers it, and that one has gone (`kept-gone`) or changed (`changed-entry`),
+  naming it (D1.7);
 - has an unresolved conflict of its own (`entry-conflicted`, as today).
 
 One move of a held entry is allowed: carrying a late edit into the Errand that holds it. `returnToDestination` tells
 the person to do exactly that before an abandon can go on.
 
-**Where an entry is now is found by following its receipts,** from one inbox to the next and each later than the last,
-until a list that still holds it or a home that is not an inbox. The usual path is personal inbox, project inbox,
-Errand, and each inbox's latest receipt shows only the next step. Today only that one step is read (`openErrandHolding`,
-`markSurvivors`), so an entry that an edit brought back to the first inbox looks free while its Errand is open. The
-check for a holder and the home that a listing shows both follow it to the end.
+**An entry that came back is settled before it is used.** An edit saved from an older copy can bring an entry back to an
+inbox it has left (D1.5). The listing marks it, for everyone who reads that inbox, with the place its latest receipt
+there says it went (`markSurvivors`). A marked entry is not started, linked, queued or moved to any other place. It can
+be carried to the copy in that place, or removed. When no copy is there, the edit is kept by adding it as a new entry
+and removing the marked one. The same holds when that place is an open Errand, where the code is `entry-held`. Nothing
+looks further than that one receipt, because the next step can sit in another person's inbox. Today a start and a queue
+set take a marked entry.
 
 **A set of entries** is one request and one write. Each entry is judged by these rules by itself. Those that fail are
 left where they are and named, and the rest are written together. A request that names one entry twice is refused
@@ -309,12 +313,12 @@ These checks hold between sessions that share one store and run this build. Outs
   removal's record names the other entry, and the text stays in the store's history (D1.7).
 - **A start or a removal in one clone meets an edit made in another.** The store keeps the edit (`chooseEntries`), so
   the entry comes back to its inbox. Any edit does this: a changed label, a sentence, an answer at a review. It takes
-  two people, or one person in two clones, who act on one entry before they sync. While the Errand that took the entry
-  is open, the listing marks the entry as edited after it moved, and a start of it refuses. Once that Errand ends,
-  nothing marks it and it reads as ready. Two things then stand before repeated work: the start says that an earlier
-  Errand on this entry has ended (`reportPriorErrand`), and `run-errand.md` checks the entry against the code first.
-  One that came back after a removal is found by the search in D1.7. Two different edits of one entry leave a conflict,
-  which someone settles by hand.
+  two people, or one person in two clones, who act on one entry before they sync. While the place it went to takes
+  entries, the listing marks the entry as edited after it moved, and a start of it refuses (D1.2). Once that place has
+  ended, as when an Errand closes, nothing marks the entry and it reads as ready. Two things then stand before repeated
+  work: the start says that an earlier Errand on this entry has ended (`reportPriorErrand`), and `run-errand.md` checks
+  the entry against the code first. One that came back after a removal is found by the search in D1.7. Two different
+  edits of one entry leave a conflict, which someone settles by hand.
 
 So a command edits a shared entry in place only to record a person's answer about it, or to correct it. Queuing,
 short-listing and abandoning leave it as it is.
@@ -351,9 +355,9 @@ short-listing and abandoning leave it as it is.
   already in the list is the cause, the refusal names it.
 - **A split** keeps the original ID on the one part that carries it, or on the first when none does. The other parts get
   new IDs. Every part keeps `Created`, `Captured by` and `Reviewed`. All parts land in one write.
-- `arc entry remove` replaces `arc user inbox-remove`, which goes. It takes `--kept` when another entry covers the one
-  it removes (D1.7). Rights stay with `mayRemoveEntry`: anyone may remove from the project inbox or the list of a unit
-  in the backlog, and only the owner from any other unit's list.
+- `arc entry remove` replaces `arc user inbox-remove`, which goes. It takes `--kept` and `--kept-version` when another
+  entry covers the one it removes (D1.7). Rights stay with `mayRemoveEntry`: anyone may remove from the project inbox or
+  the list of a unit in the backlog, and only the owner from any other unit's list.
 - `arc entry edit` and `arc entry split` follow the right to edit the list's file (`readProjectionEditRights`): anyone
   in the project inbox, each person in their own personal inbox, and the owner in a design unit's list, started or
   not, or in an Errand's description. Anyone else asks the owner, or moves the entry out first where a move is
@@ -362,8 +366,8 @@ short-listing and abandoning leave it as it is.
   list of a unit in the backlog, anyone's late edit replaces the copy there, which gives no new right, since anyone
   may already move that entry out. On any other unit's list only its owner's does. Anywhere else, an Errand's
   description included, the edit joins the original as a new entry that cites it (`prepareSurvivorCarry`).
-- Every command has a `--json` result. A set's result names each entry with its outcome, and for one that was left, its
-  code, reason, remedy and, where it applies, the version found.
+- Every command has a `--json` result. A set's result names each entry with its outcome, and for one that was changed,
+  its new version, and for one that was left, its code, reason, remedy and, where it applies, the version found.
 
 Saving an edited file still works as it does now, and still merges. A person's own edits belong there. Triage and
 review never save the file to record a decision, because the merge lets an edit beat a removal (`chooseEntries`): a
@@ -383,10 +387,13 @@ A removal takes a kind and a reason of one line, at most 300 characters.
 
 A partial Errand's close removes its entry as `done`, with the Errand's name as the reason, and asks nobody for one.
 
-**The entry that stays is named and checked.** A removal as `duplicate` takes `--kept <list>:<id>`, and so does one as
-`folded` when the text went into another entry. The list can be an inbox, a design unit's list or an open Errand's
-description. The removal refuses (`kept-gone`) unless that entry is still in that list and will be when the request is
-done. Otherwise two sessions that each keep the entry the other removes would together remove both.
+**The entry that stays is named and checked like the one that goes.** A removal as `duplicate` takes
+`--kept <list>:<id>` and `--kept-version <v>`, and so does one as `folded` when the text went into another entry. The
+list can be an inbox, a design unit's list or an Errand's description. The removal refuses when that entry has changed
+since that version (`changed-entry`), and when it is not in that list or will not be once the request is done
+(`kept-gone`). Otherwise two sessions that each keep the entry the other removes would together remove both. An Errand
+that closes meanwhile changes nothing, because its work is done. One that is abandoned sends its entry back to an inbox,
+so the entry reads as gone from the Errand.
 
 The write's provenance (`CallerProvenanceSchema`) gains `removals`: for each entry its list, ID, title, kind, reason,
 the entry that stays if there is one, who captured it and who removed it. It is stored as one JSON trailer on the
@@ -476,7 +483,7 @@ another one today.
 | A start, after another session started the entry, while that Errand is open                                                             | Refuses and names it                                                                                             |
 | The same, once that Errand has closed                                                                                                   | Refuses, since the entry has gone                                                                                |
 | The same, once it was abandoned and the entry returned unchanged                                                                        | Starts: the entry is free and has one home                                                                       |
-| A start of an entry that an edit brought back to a personal inbox, after it went on through the project inbox to an Errand that is open | Refuses and names the Errand                                                                                     |
+| A start, a queue set or a move to a new place, of an entry that an edit brought back to an inbox it had left | Refuses and names the place it went to |
 | A start from an offer, when the queue changed and the offer is the same                                                                 | Starts                                                                                                           |
 | A start from an offer, when the queue changed and the offer is another                                                                  | Refuses and names the current offer                                                                              |
 | A start from an offer, when its pull brings a conflict about that entry                                                                 | Refuses and names the current offer                                                                              |
@@ -486,6 +493,7 @@ another one today.
 | A full start that fails after an edit brought its entry back to the inbox                                                               | The Errand keeps its entry, and the message gives both reasons; opening it again succeeds once the first is gone |
 | A partial abandon, when its entry has left the inbox                                                                                    | Ends, and frees the checkout                                                                                     |
 | A close, when a queued entry waits on the closing Errand                                                                                | Offers that entry                                                                                                |
+| A close, when the closing Errand holds a queued entry | Reports that entry as finished with the Errand, and offers the next ready one |
 | A write whose observation is out of date                                                                                                | Refuses without reading the list's saved versions                                                                |
 | An edit of an entry in flight in this clone                                                                                             | Leaves it and names the Errand                                                                                   |
 | A set of moves where one entry changed                                                                                                  | Moves the others and names that one                                                                              |
@@ -495,6 +503,7 @@ another one today.
 | A merge, when the entry that stays changes after the two were compared                                                                  | The edit refuses with the version found, and neither entry is removed                                            |
 | A merge, when someone starts the other entry before it is removed                                                                       | The removal refuses, and the report names both                                                                   |
 | Two removals, each keeping the entry the other removes                                                                                  | The first lands; the second refuses and names the entry that has gone                                            |
+| A removal, when the entry that stays changes after the two were compared | Refuses with the version found |
 | A move that deletes a receipt another session already deleted                                                                           | Goes again and lands                                                                                             |
 
 ### Part 2 — What the places mean
@@ -559,6 +568,9 @@ Five fields join the entry grammar (`ENTRY_FIELDS`):
   reason, so an older build tolerates one that a newer build adds.
 - Nothing changes `Captured by` once it is set. An entry still in a personal inbox was captured by that inbox's
   person. Any other entry without the field counts as anyone's.
+- **An added entry is new,** whatever its text brings. `arc route` drops `Hold`, `Reviewed`, `Captured by` and `Created`
+  from the text it is given and sets that day's `Created`. Outside a personal inbox it also sets `Captured by`.
+  `--decided` dates it when a person has already answered.
 - A late edit carried onto an entry that already moved keeps the fields of the entry at its new home
   (`replacementProse`).
 
@@ -659,10 +671,11 @@ A new supplemental workflow, `choose-errands.md`, turns the view into five to te
    `external` a pick is started by its name instead (D2.1).
 
 A person reaches it by asking, from the end of housekeeping, or from the picker that `arc-session --errand` shows when
-no work is named (`pickErrand`). That picker gains one choice, "Pick from the project inbox". Beside it, it lists
-every Errand entry in the personal inbox. Today it lists only those that carry `Hold` or `Remind`, which would leave
-it almost empty once `Hold` goes. The picker hands on the version it showed, as `--expected-version` (D1.4). If the
-start's pull changed that entry, the start refuses, and the person sees the new text before choosing again.
+no work is named (`pickErrand`). That picker gains one choice, "Pick from the project inbox". Beside it, it lists every
+Errand entry in the personal inbox, apart from those marked as edited after they moved. Today it lists only those that
+carry `Hold` or `Remind`, which would leave it almost empty once `Hold` goes. The picker hands on the version it showed,
+as `--expected-version` (D1.4). If the start's pull changed that entry, the start refuses, and the person sees the new
+text before choosing again.
 
 #### D2.7 — What the queue does with this
 
@@ -673,7 +686,11 @@ start's pull changed that entry, the start refuses, and the person sees the new 
 - **The next offer a close prints treats the closing Errand as ended.** It is chosen before the Errand is retired
   (`prepareInbox`, `removeInbox`), so an entry waiting on that Errand would be passed over, and the one offered in its
   place would then refuse to start.
-- A person can still start an entry that is not ready by naming it.
+- **A queued entry that the closing Errand holds is finished with it.** The close says so, passes over the member and
+  does not write the queue (D1.3), so the member stays until the person's next set. Today the close says that the open
+  Errand holds the entry and to resume it.
+- A person can still start an entry that is not ready by naming it, but not one that is in flight or marked as edited
+  after it moved (D1.2).
 - **Queuing writes nothing to the entry.** A date there would be an edit, and would bring the entry back if someone in
   another clone had started it meanwhile (D1.5). What is lost: a teammate's review can recommend declining an entry in
   someone else's queue. It leaves only on that teammate's answer, and its member then shows as gone.
@@ -695,7 +712,8 @@ on. So stops on named outcomes replace it.
 - a move to a design unit nobody has started, under the same test, when the agent can say why nothing is lost by
   waiting. The report gives that reason for each.
 
-A unit that leaves its window in the same moment still gets the entry, in its own list, where its owner sees it.
+A unit that leaves its window in the same moment still gets the entry, in its own list, where its owner sees it, unless
+it no longer takes entries, when the move refuses.
 
 **Stops for the person: everything else.** An outcome that neither list names stops too. The ones known now are:
 
@@ -734,9 +752,9 @@ decides. None of these is a quality gate, no autonomy setting releases one, and 
 - **Duplicates.** Before a move to the project inbox, triage compares the entry with entries and open Errands in the
   same area. Two people who triage before either syncs can still each send one. When the person agrees to a merge, the
   entry that stays takes in what the other one says (`--text`, D1.6), and only then is the other removed, as `folded`,
-  naming the one that stays. If the edit refuses, nothing is removed. If the removal refuses, because someone changed or
-  started the other entry meanwhile, both still stand and the report names them. If it refuses because the one that
-  stays has gone, the other keeps its place and the report says so.
+  naming the one that stays at the version the edit gave it. If the edit refuses, nothing is removed. If the removal
+  refuses, because someone changed or started the other entry meanwhile, both still stand and the report names them. If
+  it refuses because the one that stays has changed or gone, the other keeps its place and the report says so.
 - **Messages to other sessions** keep their rule in the routing method (§ Live target).
 
 ### Part 3 — Upkeep
@@ -745,7 +763,7 @@ decides. None of these is a quality gate, no autonomy setting releases one, and 
 
 | Date       | Meaning                              | Set by                                                            |
 | ---------- | ------------------------------------ | ----------------------------------------------------------------- |
-| `Created`  | When the entry was captured          | The first write, if it has none. No command changes it afterwards |
+| `Created`  | When the entry was captured          | The first write, if it has none, and always when a command adds the entry. No command changes it afterwards |
 | `Reviewed` | When a person last answered about it | A move or an edit marked `--decided`, and nothing else            |
 
 - A move, a return, a split and a carried late edit keep both. Today a move resets `Created` (`entryForDestination`) and
@@ -810,7 +828,8 @@ There is no set number of entries. The project inbox is one record with a cap of
 - Past half the cap, `--review` also returns the entries not yet due, closest to their review date first. Housekeeping
   puts them to the person the same way, until the list is back under half, the person stops, or it has asked about
   them all. If the list is still over half then, the report says so and names the largest entries.
-- A write that leaves any inbox or inbound list over 80% of the cap says so. Today the first sign is a refused write.
+- A write that leaves any inbox or inbound list over 80% of the cap says so, going by the list as stored after any
+  merge. Today the first sign is a refused write.
 
 #### D3.4 — What housekeeping reports
 
@@ -884,6 +903,7 @@ and names this change as its end. It is then deleted.
 | `route-discovered-work.md`                                                                                           | The two drain doors' stops; removal, `_Shapes:_` and split by command; the fold order, at the planning door as well as the drain's                                                                                                                                                                         |
 | `run-errand.md`                                                                                                      | Checks the entry against the code before the Errand opens, however it was chosen, and asks to remove one already resolved as `done`; passes on `--from-offer` and the version; what a refused start means                                                                                                  |
 | `strategy-session-operations.md` § INBOX.USER                                                                        | The places; the retain flag goes                                                                                                                                                                                                                                                                           |
+| `strategy-work-organization.md` § Entry path | A start in the same clone refuses an entry that changed, and takes its own member off the queue even when it was re-ranked. What holds between clones stays |
 | `strategy-planning-module.md`                                                                                        | The project inbox serves every mode except `external`; planning moves an entry before it takes in its text                                                                                                                                                                                                 |
 | `strategy-work-planning.md`, `strategy-team-coordination.md`, `README.md`, the `pm.mode` comment in `arc-config.yml` | Stop tying the project inbox to `arc-in-git`                                                                                                                                                                                                                                                               |
 | `DEV-RULES.ARC.md` § Discovered Work Routing                                                                         | Where a decided entry goes                                                                                                                                                                                                                                                                                 |
@@ -923,7 +943,8 @@ merges with another session's in the same clone. Between clones the queue still 
 | Triage and review write by command and never save the file (D1.6)                                                                   | ADR-053                                          |
 | Only an Errand's owner takes an entry back out of it (D1.5)                                                                         | ADR-053                                          |
 | A removal takes a kind and a reason, kept in the store's history (D1.7)                                                             | ADR-053                                          |
-| A removal names the entry that stays, and refuses once it has gone (D1.7)                                                           | None: visible in the command                     |
+| A removal names the entry that stays, and refuses once that has changed or gone (D1.7)                                                           | None: visible in the command                     |
+| An entry that came back after it moved is settled before it is used (D1.2) | None: visible in the command |
 | Receipts go after 30 days once the entry is closed (D3.5)                                                                           | ADR-053                                          |
 | Several moves, edits or removals go in one request (D1.6)                                                                           | None: visible in the command                     |
 | An entry that changed stays while the rest of its set lands (D1.2)                                                                  | None: visible in the command                     |
@@ -954,6 +975,7 @@ merges with another session's in the same clone. Between clones the queue still 
 | Claim an entry by moving it to your own inbox before starting    | A start is already the claim, so the move adds a step, and other clones see neither until it is published. A claim nobody acts on hides shared work in one person's list, as `Hold` did |
 | A new record kind for removals                                   | An older build refuses every inbox listing once it meets a path it does not know (`decodeCapturedEntry`)                                                                                |
 | Keep a removal's reason in a routing receipt                     | Every listing reads every receipt, so it would add to a cost this design bounds                                                                                                         |
+| Follow an entry that came back to where it is now | A step can sit in another person's inbox, and carrying an edit past one inbox changes where an abandon returns the entry. Refusing at the mark needs neither |
 | Change the store so that a removal beats an edit                 | It affects every entry list, and could drop text someone had just written. With picks and abandons kept out of the entry, only a real edit meets this                                   |
 | Date an entry when it is queued, or when its Errand is abandoned | Each date is an edit, so it would bring back an entry started in another clone. Under partial protection it would also give the abandon a write that could leave it stuck               |
 | One command for moves, edits, splits and removals                | A mixed request needs a mixed result, and one removal's reason must not reach another list's record                                                                                     |
@@ -993,6 +1015,8 @@ merges with another session's in the same clone. Between clones the queue still 
 - A first lookup by name takes about 160 ms with finished work included. `arc inbox project` takes about 550 ms today,
   and must stay within the 1 s that ADR-049 sets.
 - The open-work read, the triage read and `--review` read no finished work.
+- Listing receipts reads the whole project registry, which grows with units abandoned or split up. Every inbox command
+  does that today, and this adds no other read of it.
 
 ### Stored shapes and older builds
 
@@ -1016,17 +1040,18 @@ branch. The queue's request and listing are read only by the build that prints t
 
 Every new refusal names the condition, the remedy and, where the caller can go again, the version to use.
 `queue-changed`, `queue-conflicted`, `offer-changed`, `changed-entry`, `entry-gone`, `entry-held`, `entry-in-flight`,
-`entry-queued` and `kept-gone` each lead to a listing or an Errand the caller can act on. `invalid-text` names what the
-text would hide or change. None is a dead end. An Errand command gives the same code, remedy and version in its own
-result, printed and as JSON. Today `prepareHandlerErrandAdoption` turns every refusal into one general error with its
-text.
+`entry-queued`, `entry-moved` and `kept-gone` each lead to a listing or an Errand the caller can act on. `invalid-text`
+names what the text would hide or change. None is a dead end. An Errand command gives the same code, remedy and version
+in its own result, printed and as JSON. Today `prepareHandlerErrandAdoption` turns every refusal into one general error
+with its text.
 
 ### Testing
 
-- Every case in D1.10, against the ref store, with two sessions interleaved at the store's write boundary. A case that
-  refuses because something changed between its check and its write has a test that fails without the observation. A
-  case that goes again passes with or without it, because the store would merge the older write. So its test shows that
-  the command read the lists again and that the store merged nothing.
+- Every case in D1.10, against the ref store, with two sessions interleaved at the store's write boundary. The test of a
+  refusal fails without the observation wherever the store alone would merge the older write. A refusal made before the
+  write, and a first write that the store refuses by itself, pass either way. A case that goes again passes with or
+  without it, for the same merge lands. So its test shows that the command read the lists again and that the store
+  merged nothing.
 - Each refusal's remedy, followed as printed, then succeeds and leaves other entries, members and conflicts as they
   were. That includes a queue that is damaged and in conflict at once.
 - Each way a full start can fail (D1.4), followed to a working end: the entry queued and started again, what was left
@@ -1091,9 +1116,9 @@ User State): it adds commands, two settings and no dependency, framework or serv
 
 ## Success Criteria
 
-1. Every case in D1.10 has a passing test. Where the result is a refusal because something changed between the check and
-   the write, that test fails without the observation. Where the command goes again, its test shows that it read the
-   lists again and that the store merged nothing.
+1. Every case in D1.10 has a passing test. Where the store alone would merge the older write, the test of a refusal
+   fails without the observation. Where the command goes again, its test shows that it read the lists again and that the
+   store merged nothing.
 2. In one clone, a triage, captures and Errand starts run together under full protection, and every entry ends in
    exactly one place, with its text whole.
 3. A triage of a mixed batch moves only what D2.8 lists as going ahead, and stops once for everything else.
