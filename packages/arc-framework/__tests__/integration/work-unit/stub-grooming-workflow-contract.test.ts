@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { appendFile, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { expect, it } from "vitest";
+import { WorkUnitStateSchema } from "../../../src/lib/kernel/schema/vocabulary.js";
 import { createProjectionEnginePorts } from "../../../src/lib/store/projection/engine-ports.js";
 import { readProjectionIndex } from "../../../src/lib/store/projection/index-file.js";
 import { locateProjection } from "../../../src/lib/store/projection/location.js";
@@ -27,6 +28,24 @@ it("resolves the capture's named Class write and checkout-scoped Design write in
   expect((await readLifecycleMeta(repo, holder)).fields).toMatchObject({ design: [`draft-${holder}.md`] });
   expect((await readLifecycleMeta(repo, stub)).fields).toMatchObject({ workClass: "Heavy", design: [] });
 }, LIFECYCLE_TIMEOUT_MS);
+
+it("drafts only on a design unit in Planning and routes a shipped name as a new idea", () => {
+  const read = (root: string): string => readFileSync(resolve(import.meta.dirname, "../../../../..", root, "system/workflows/arc/draft-design.md"), "utf8");
+  const workflow = read("packages/arc-framework/arc");
+  expect(read(".arc")).toBe(workflow);
+  const entry = workflow.slice(workflow.indexOf("## Planning entry"), workflow.indexOf("## Resolve depth & Class"));
+  const rows = [...entry.matchAll(/^- \*\*(`[^*]+)\*\* → ([^\n]*(?:\n {2}[^\n]*)*)/gmu)]
+    .map(([, states = "", action = ""]) => ({ states, action: action.replace(/\s+/gu, " ") }));
+  const actions = Object.fromEntries(WorkUnitStateSchema.options.map(state =>
+    [state, rows.filter(row => row.states.includes(`\`${state}\``)).map(row => row.action)]));
+  for (const [state, found] of Object.entries(actions)) expect(found, `one route for ${state}`).toHaveLength(1);
+
+  const continues = Object.keys(actions).filter(state => /\bcontinue\b/iu.test(actions[state]?.[0] ?? ""));
+  expect(continues).toEqual(["Planning"]);
+  expect(actions.Shipped?.[0]).toMatch(/\bno design unit yet\b/iu);
+  expect(entry.indexOf("`Shipped`"), "a shipped name reaches the developer's routing choice")
+    .toBeLessThan(entry.indexOf("**confirm with"));
+});
 
 it("keeps the checkout's draft repoint off the pre-start grooming path", () => {
   const workflow = readFileSync(resolve(import.meta.dirname,
