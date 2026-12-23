@@ -5,7 +5,7 @@
 | `Planning` | `andrew`  | [none]     | `Heavy`   | `P1`         |
 
 - **Cohort:** `review-protocol-alignment`
-- **Depends On:** [none]
+- **Depends On:** `review-orchestration-right-sizing`
 
 - **Origin:** [internal]
 - **Design:** `draft-host-policy-evidence.md`
