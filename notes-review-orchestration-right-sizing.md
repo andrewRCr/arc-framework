@@ -2869,6 +2869,40 @@ unanswered look at the head stays open on an empty source list, old attempts on 
 - **Combined, the two builds needed one change:** 6.2.a's new cases in `review-local-native-defaults.test.ts` parse with
   the printed prepare schema 6.1.a introduced.
 
+#### Task 6.4, as built (2026-12-23)
+
+- **The names.** The first workflow is `verify-design-unit.md` (`verify-work-unit`), the second
+  `integrate-design-unit.md` (`integrate-work-unit`); nothing is renamed, and Task 7.1 rewrites their text. A unit
+  with a private delivery plan keeps `prepare-work-unit`.
+- **Before the boundary exists.** A singleton's open verification leaf stays in the task loop until its first
+  pre-publication writes the boundary, as every unit's does today: telling a singleton from a private plan there needs
+  `hasSingletonReviewAuthority`, which enumerates every delivery-plan file, and DEV-RULES.PROJECT § Cost at scale bars
+  that at session start and in `arc status`. The task loop's verification phase loads the first workflow anyway. A seed
+  taken there and recovered after that first write drifts to `verify-design-unit.md` where it drifted to
+  `prepare-design-unit.md` before; no test covers it.
+- **The session type after a reopened task closes** reads `prepublication` with `verify-work-unit` where it read
+  `execution` with the same workflow; the old value held only through the literal-command check the mapping replaces
+  (`session-init.e2e`, "reopens substantial integration work to an exact task…").
+- **For Task 7.1.a: "publication asked again" after a reconcile before the push.** At the CLI, the push refuses with
+  `publication-owed` and names `arc review pre-publication`. After the read it calls for, pre-publication settles
+  `publication-claimed` at the new head with no second `arc publish`, since the meta is already Integrating (Task 3.5's
+  behavior). Whether the Owner's publication ask comes again before that push, or the resolution is disclosed at the
+  next stop (D1.14), is settled when the workflow text is written.
+- **The first step** is in the mapping (`WorkUnitRoute.step`) and its unit table, not in status output; putting it in
+  the strict derived-context schema would change about 46 tests' exact assertions.
+
+#### Task 6.1.c: an Errand's answers after publication (held for the Owner, 2026-12-23)
+
+- **What the build found.** The respond ask puts the two questions after publication (does the fix change a shipped
+  outcome, does it add a deferral) to any vehicle with a pull request (`postPublicationFixQuestions` in
+  `response-report.ts`), an Errand's included. The answers' readers are a design unit's (D2.11: readiness, completion
+  notes, the alignment check), and an Errand's launch record has no field for them, so an Errand's round carries none
+  and its answers are written nowhere, as before this task. D1.11's stop record holds them "for every vehicle".
+- **Trigger and class.** Every fix after publication on a full Errand: normal use. The harm is an ask carrying two
+  questions whose answers nothing reads, not a wrong result.
+- **Proposed:** ask the two questions only of a design unit, so an Errand's ask drops them; set aside writing them into
+  an Errand's stop, which no reader consumes, and into its launch, which needs a stored field D1.16 does not list.
+
 #### At the next merge of `main` (planned, 2026-12-22)
 
 - **Drop `integrationEvidenceComplete` from `manualBaseReconcile`** (`errand-merge.ts`, Task 3.5's Errand arm), as
