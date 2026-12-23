@@ -1,19 +1,21 @@
 /**
- * Branch-landing proof — "does base already hold this branch's work, so deleting
- * the branch loses nothing?"
+ * branch-landing proof: whether base already holds a branch's work, so that deleting the branch loses nothing
  *
- * The single check that every place deleting a landed branch or its leftover
- * checkout shares ({@link isLandedInBase}). It holds for a merge, a rebase or a
- * squash, and needs no remote. A copy of the branch on the remote proves nothing
- * here: the remote can delete its branch at any time, and the fetched copy lasts
- * only until the next prune.
+ * this is the single check shared by every place that deletes a landed branch or its leftover checkout
+ * ({@link isLandedInBase}). it holds for a merge, a rebase or a squash, and needs no remote. a copy of the branch on the
+ * remote proves nothing here: the remote can delete its branch at any time, and the fetched copy lasts only until the
+ * next prune.
  *
- * Either of two proofs is accepted: every commit's patch is on base and no merge
- * commit missing from base holds work of its own, or the recorded landing commit
- * already holds everything the branch would add. A squash of several commits needs
- * the second, because it collapses their patches into one.
+ * either of two proofs is accepted: every commit's patch is on base and no merge commit missing from base holds work of
+ * its own, or the recorded landing commit already holds everything the branch would add. a squash of several commits
+ * needs the second, because it collapses their patches into one.
  *
- * The git seam is injected (three-layer architecture).
+ * the promise has two limits. a landing covers what the branch added in the end, so commits the branch undid before it
+ * landed go with it, even where an earlier branch of the same design unit holds them. and merges are redone by this
+ * machine's Git, so a merge rule the project commits is ignored, while merge settings someone configured privately on
+ * the machine are trusted.
+ *
+ * the git seam is injected (three-layer architecture).
  *
  * @module
  */
@@ -58,9 +60,10 @@ async function readCommits(exec: GitExec, selection: readonly string[]): Promise
 /**
  * whether each merge, redone, gives exactly the tree expected of it
  *
- * One Git command redoes them all. It takes its attributes from an empty tree and its default driver from Git, because
- * a merge driver or a `union` rule could drop one side's change without a conflict and make lost work look present. A
- * rule in the repository's private `info/attributes` or in the machine's system-wide file still applies.
+ * one Git command redoes them all. it takes its attributes from an empty tree and asks for Git's text merge by default,
+ * because a merge driver or a `union` rule could drop one side's change without a conflict and make lost work look
+ * present. a rule in the repository's private `info/attributes` or in the machine's system-wide file still applies, and
+ * so does a driver configured under the name `text`.
  */
 async function mergesGiveTrees(exec: GitExec, merges: readonly { ours: string; theirs: string; tree: string }[]): Promise<boolean> {
   const emptyTree = EMPTY_TREES[merges[0]?.tree.length ?? 0];

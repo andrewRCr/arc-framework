@@ -899,10 +899,13 @@ async function teardownBranchProjection(
         let primaryRelocatedForLocalDelete = false;
         if (remoteProof?.disposition === "delete") {
           try {
-            if (directionalAuthorization.evidence.kind === "shipped"
-              && !await landedInRemoteBase(exec, remoteProof.remote, base, remoteProof.oid)) {
+            const shipped = directionalAuthorization.evidence.kind === "shipped";
+            if (shipped && await readAdvertisedTip(exec, remoteProof.remote, branchForCleanup) === null) {
+              // a host that deletes on merge leaves nothing to prove or delete, whatever its base holds now
+              remoteResolved = true;
+            } else if (shipped && !await landedInRemoteBase(exec, remoteProof.remote, base, remoteProof.oid)) {
               notices.push(`Remote branch \`${remoteProof.remote}/${branchForCleanup}\` left intact — could not confirm that its commits `
-                + `are in the \`${base}\` that ${remoteProof.remote} has now; fetch that base, then retry teardown.`);
+                + `are in the \`${base}\` that ${remoteProof.remote} has now; retry teardown once that base holds them.`);
             } else {
               const outcome = await deleteRemoteBranch(exec, remoteProof.remote, branchForCleanup, remoteProof.oid);
               remoteBranchDeleted = outcome === "deleted";

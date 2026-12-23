@@ -135,6 +135,8 @@ interface ExecOptions {
   fetchThrows?: boolean;
   /** Branches `for-each-ref` reports. */
   branches?: string[];
+  /** branches the host has beside its base, when they differ from the local ones */
+  hostBranches?: readonly string[];
   /** `git worktree list --porcelain` body. */
   worktreePorcelain?: string;
   /** Whether the branch still exists after a delete attempt (drives `branchDeleted`). */
@@ -172,7 +174,7 @@ function buildExec(opts: ExecOptions = {}, metas: readonly MetaSpec[] = []): { e
     if (sub === "cherry") return { stdout: opts.cherryOutput ?? "" }; // default: landed in base
     if (sub === "ls-remote") { // the host has its base and every listed branch at the commit rev-parse answers
       const ref = args.at(-1) ?? "";
-      return { stdout: ["main", ...branches].includes(ref.slice("refs/heads/".length)) ? `deadbeef\t${ref}\n` : "" };
+      return { stdout: ["main", ...opts.hostBranches ?? branches].includes(ref.slice("refs/heads/".length)) ? `deadbeef\t${ref}\n` : "" };
     }
     if (sub === "ls-tree") return { stdout: [...committedFiles.keys()].join("\0") + "\0" };
     if (sub === "show") {
@@ -1144,17 +1146,17 @@ describe("runTeardown — detached husk replay", () => {
     const porcelain =
       "worktree /repo\nHEAD abc\nbranch refs/heads/main\n\n"
       + "worktree /repo.husk\nHEAD def\ndetached\n";
-    const { ctx, calls } = buildCtx([SHIPPED_META], { branches: ["main"], worktreePorcelain: porcelain });
+    const { ctx, calls } = buildCtx([SHIPPED_META], { branches: ["main"], hostBranches: ["feat/demo"], worktreePorcelain: porcelain });
     ctx.readMarker = async () => ({
       kind: "present",
       marker: markerWithCurrentHusk({ remote: "origin", oid: "def", disposition: "delete" }),
     });
     const baseExec = ctx.exec;
-    ctx.exec = async (cmd, args, opts) => args[0] === "ls-remote" ? { stdout: "" } : baseExec(cmd, args, opts);
+    ctx.exec = async (cmd, args, opts) => args[0] === "ls-remote" && args.at(-1) === "refs/heads/main" ? { stdout: "" } : baseExec(cmd, args, opts);
     const run = () => runTeardown(ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" });
 
     expect(await run()).toMatchObject({ status: "torn-down", worktreeRemoved: null, remoteBranchDeleted: false,
-      notices: expect.arrayContaining([expect.stringMatching(/left intact.*`main` that origin has now.*retry teardown/u)]) });
+      notices: expect.arrayContaining([expect.stringMatching(/left intact.*`main` that origin has now.*retry teardown once that base holds them/u)]) });
     expect(calls.some((call) => call[1] === "push")).toBe(false);
 
     ctx.exec = baseExec;
@@ -1165,7 +1167,7 @@ describe("runTeardown — detached husk replay", () => {
     const porcelain =
       "worktree /repo\nHEAD abc\nbranch refs/heads/main\n\n"
       + "worktree /repo.husk\nHEAD def\ndetached\n";
-    const { ctx, calls } = buildCtx([SHIPPED_META], { branches: ["main"], worktreePorcelain: porcelain });
+    const { ctx, calls } = buildCtx([SHIPPED_META], { branches: ["main"], hostBranches: ["feat/demo"], worktreePorcelain: porcelain });
     ctx.readMarker = async () => ({
       kind: "present",
       marker: markerWithCurrentHusk({

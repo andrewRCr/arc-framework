@@ -609,7 +609,11 @@ describe("arc teardown --branch — recordless cheap branches over real git", ()
     }
   });
 
-  it.each(["outside", "inside"] as const)("keeps the host's branch when the host's base no longer holds it, run from %s its checkout", async (from) => {
+  it.each([
+    { from: "outside", then: "nothing changes" },
+    { from: "inside", then: "the host's base holds it again" },
+    { from: "inside", then: "the host deletes the branch" },
+  ] as const)("keeps the host's branch when the host's base no longer holds it, run from $from its checkout, until $then", async ({ from, then }) => {
     const h = await setupMultiClone();
     const branch = "chore/groom-demo";
     const parent = await makeTempRoot("arc-teardown-rewound-base-");
@@ -633,11 +637,12 @@ describe("arc teardown --branch — recordless cheap branches over real git", ()
       expect(await hostTip(h, branch)).toBe(tip);
 
       if (from === "outside") return;
-      // the branch waits with the checkout, so the same command finishes once the host's base holds the work again
+      // the branch waits with the checkout, so the same command finishes once the host's branch is settled either way
       expect(await branchPresent(h.cloneA, branch)).toBe(true);
-      await git(h.origin, ["update-ref", "refs/heads/main", landed]);
+      const landsAgain = then === "the host's base holds it again";
+      await git(h.origin, landsAgain ? ["update-ref", "refs/heads/main", landed] : ["update-ref", "-d", `refs/heads/${branch}`]);
       expect(await runBranchTeardown(teardownCtx(h.cloneA), { branch, base: "main" }))
-        .toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: true });
+        .toMatchObject({ status: "torn-down", worktreeRemoved: expect.any(String), branchDeleted: true, remoteBranchDeleted: landsAgain });
       expect(await hostTip(h, branch)).toBeNull();
     } finally {
       await removeGitBackedDir(parent);
