@@ -153,16 +153,17 @@ without the agent judging what it may do or the Owner being surprised.
       major finding would still stop. The verification task closes once the reads are settled. A second model's
       agreement is not a gate for a provisional decision, and the evidence for `design-delegated` is how often a design
       stop's answer differed from what the session recommended.
+    - **What this model needs from `merge-approval-carry`** (that unit's inbound entry `ed1fd147`). Its carry decides
+      the merge approval and a person's confirmation together, on one proof. It extends an approval a person gave and
+      makes none, so the rule that no level or grant supplies merge authority stands. A merge approval given ahead is
+      bound to no head and needs no carry. Until the carry lands, a confirmation is asked again after a clean base merge
+      (§ A person's confirmation before merge).
 - **Open:**
-    - What this model needs from `merge-approval-carry`, which that unit's draft asks. The lean: its carry decides the
-      merge approval and a person's confirmation together, on one proof, and its amendment extends an approval a person
-      gave and makes none, so the rule that no level or grant supplies merge authority stands. The answer goes to that
-      unit's inbound list once the grant questions settle.
-- **Next:** answer `merge-approval-carry`; run the extraction; then create-spec for this unit. One thing is owed before
-  readiness for `interlock-release-refinement`: its starting design, which that unit holds only by pointer (`35dda44c`),
-  so § The commit boundary and the release wrappers stays whole through this draft's consolidation until that unit's
-  planning takes it. The readiness ask names two things: that a person's confirmation no longer carries across a clean
-  base merge, and the result of the independent comparisons in § Units Taken In.
+- **Next:** run the extraction; then create-spec for this unit. One thing is owed before readiness for
+  `interlock-release-refinement`: its starting design, which that unit holds only by pointer (`35dda44c`), so § The
+  commit boundary and the release wrappers stays whole through this draft's consolidation until that unit's planning
+  takes it. The readiness ask names two things: that a person's confirmation no longer carries across a clean base
+  merge, and the result of the independent comparisons in § Units Taken In.
 
 ---
 
