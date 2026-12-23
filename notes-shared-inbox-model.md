@@ -343,6 +343,35 @@ other looks as `advisory-design-review-report.md`. What was taken, and why:
   and reused IDs in every look at the spec, so F1 and F4 each cut one down to a single rule.
 - **Next look approved:** one check of these fixes. Reviewing then stops, once that check's own findings are settled.
 
+#### Fix check, round 1 since pass 3 (2026-12-22, settled 2026-12-23)
+
+- **Reviewed:** `44f9b217dbd686e7a0f121caa647f7ae07fbbea850184efed7d7ddeadf7f4651` against pass 3's version. Runner
+  independent.
+- **Report:** `93be0dcaa4948c0ec309d8a4a9db085a736139bdb4ff64422722aabc9fdcc074`; prompt
+  `b166cff551613ee913e7a2a75e75e8a8b66ec5eed751f08aa90b0b25db54cad4`.
+- **Result:** 6 findings, reported as 1 critical and 5 major, verified as 6 minor: each needs an unusual or contrived
+  case, and none loses work. All 6 fixed. All come from pass 3's fixes.
+- **Folded version:** `d7d1f6913e3045f29361e6b5485e0564c9113ea2a6663b6e413c63335b1436d9`.
+
+| Finding | Grade | Action and tag                                                                                       |
+| ------- | ----- | ---------------------------------------------------------------------------------------------------- |
+| R1      | minor | Fix, new design: an added entry always gets a new ID, so the refusal of a reused one goes            |
+| R2      | minor | Fix, local: a fold whose entry was sent on is reported, not undone; the person says which text stays |
+| R3      | minor | Fix, local: a failed start's message gives both reasons                                              |
+| R4      | minor | Fix, local: a review skips a queued entry only when the queue's offer would not pass over it         |
+| R5      | minor | Fix, local: the limit on a start from an offer covers the offered entry's own wait                   |
+| R6      | minor | Fix, local: rights follow whether a unit is in the backlog, not whether it has started               |
+
+- **Corrections while folding:** goal 5 also points to D2.8; the command table, the decision table and Testing follow
+  R1; D1.5 and Authority and trust also said "started" where the code asks about the backlog.
+- **Pass 3 counts:** its runner label is accepted, although both readers were given a few of the author's reasons.
+- **Trend:** converging in severity, with 18, 8, 4, then 0 critical and major findings. The causes recur: failed starts
+  and reused IDs in all five looks, and four others in four of them. So R1 and R2 remove text, and R4 and R6 point to
+  the code that already decides.
+- **Stop reason:** Owner-accepted. ARC's default was a second round, because these fixes change the text again. It was
+  set aside because they remove or narrow rules, and the task list gets its own independent review. What stays unchecked
+  by a reviewer is these six fixes; the reread before finalizing covers them.
+
 ## For the specification
 
 ### Triage's stops, agreed with `autonomy-levels`
