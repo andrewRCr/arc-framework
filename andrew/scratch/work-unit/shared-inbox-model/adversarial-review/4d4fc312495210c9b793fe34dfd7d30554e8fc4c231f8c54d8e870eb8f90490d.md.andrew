@@ -1,0 +1,180 @@
+findings:
+  - id: F1
+    title: "A stale observed inbox write reads every revision before its retry"
+    severity: critical
+    locus: "Goal 6, D1.1–D1.2, D1.10 and Performance line 822"
+    evidence: "In packages/arc-framework/src/lib/store/ref/, write-build.ts:66–78,101–124 prepares a proposal before checkRefWrites checks observations. write-current.ts:32–57 sends a stale existing entry-list put to write-merge.ts:20–44. readRefHistoryDetails in history.ts:70–83 runs rev-list --full-history and reads snapshots of the revisions."
+    rationale: "An unrelated capture lands after an edit or project queue pick prepares its inbox put. The rejected attempt costs more with every prior revision even at fixed live size. Three attempts bound retries only. Reject stale observed writes before merge preparation while retaining the final atomic check. Exercise the race against short and long histories."
+    fails: "Design-audit efficacy and goal 6. The new project write in arc errand queue set takes history-dependent work on a specified concurrency path."
+
+  - id: F2
+    title: "A full start can miss a change to an earlier queue member in the other inbox"
+    severity: major
+    locus: "D1.1 table, D1.4 step 1, D1.10 and D2.7"
+    evidence: "packages/arc-framework/src/lib/inbox/offer.ts selectQueueExecutionOffer walks members in order and inspectMember reads each member's own inbox. D2.7 adds eligibility from waits and kinds. D1.1 lists only the selected inbox and queue. lib/store/record-observations.ts checkRecordObservations compares only supplied references."
+    rationale: "Queue project A ahead of personal B. A is a Decide so B is offered. After the post-pull check, another session changes A to Fix. Neither B nor the queue changes, so the specified checks let B start while the offer is A. Bind the facts that determined the skipped members, including the other inbox, and define the decision point for inputs the store cannot observe. Test the change between selection and publication."
+    fails: "Design-audit mechanism validity and spec-review coherence. D1.4 promises the same offer on a full start, while the observation table permits a different one."
+
+  - id: F3
+    title: "A late link reads the Errand description but its observation row omits it"
+    severity: major
+    locus: "D1.1 lines 124–142, arc errand link, and D1.2 id-clash"
+    evidence: "packages/arc-framework/src/handlers/errand.ts:777–805 uses lib/inbox/errand-adoption.ts prepareCaptureMove, which checks the existing description for conflicts and the incoming ID. lib/store/registry.ts:99 declares it entry-merged. lib/store/concurrency/entry-merge.ts:31–47 preserves simultaneous differing insertions as a conflict."
+    rationale: "After link checks an unlinked Errand, another session routes a copy with that ID into its description. The inbox and queue stay unchanged. A stale destination put can merge and remove the source instead of reporting id-clash. Explicitly observe the existing description and its conflict set on this path and reapply destination admission on retry."
+    fails: "Spec-review coherence. The specific observation table loses a decision input required by the general rule."
+
+  - id: F4
+    title: "A failed full start can retain its claim and the entry"
+    severity: major
+    locus: "D1.4 lines 233–235 and D1.10 line 385"
+    evidence: "packages/arc-framework/src/lib/errand/open.ts:444–539 rollbackIdentity and durableResidue retain a claim on marker or checkout residue or unknown provisioning evidence. open-runtime.ts:157–167 runs the return with rollbackClaim. __tests__/unit/errand/open-resume.test.ts:364–417 exercises retention."
+    rationale: "Provisioning can fail after writing a marker. The prescribed undated return and requeue notice would advertise an entry still held by a live claim. Distinguish confirmed rollback from retained or failed rollback, give the recovery for each and test both dispositions."
+    fails: "Source-grounding, design-audit failure behavior and Recovery-complete refusals. The unconditional race result would change a durable ownership safeguard."
+
+  - id: F5
+    title: "Close both forbids and needs a queue read, and can invalidate its own next offer"
+    severity: major
+    locus: "D1.3 lines 207–211, D1.4 lines 218–222 and D2.7"
+    evidence: "packages/arc-framework/src/handlers/errand-entry-storage.ts settleStorePartialCapture refuses on an unreadable queue before removal. handlers/errand.ts:1343–1352 and lib/errand/close-runtime.ts:283 prepare the full offer before lib/errand/close-locus.ts:266–290 retires the Errand. D1.3 forbids a read while D1.4 requires a versioned next offer."
+    rationale: "Queue A waiting on the closing Errand's slug, then ready B. Selecting before retirement offers B, which immediately fails --from-offer because A is now ready. A damaged queue also leaves it unclear whether closure stops. Define selection against the settled state and specify what closes, what remains, and how to continue on read failure."
+    fails: "Spec-review coherence and Recovery-complete refusals. The two paths leave different checkout and origin states."
+
+  - id: F6
+    title: "An active partial Errand has no name in the proposed open-work lookup"
+    severity: major
+    locus: "Terms, D1.9, D2.4 slug row, D2.7 and success criterion 6"
+    evidence: "ADR-042 item 6 and packages/arc-framework/src/lib/inbox/errand-adoption.ts prepareErrandAdoption give partial starts no work-item record. lib/store/ref/live-owners.ts readLiveRefOwners reads work-item and cohort refs. lib/locus/marker-occupancy.ts transientMarkerExit can see the local partial-errand slug."
+    rationale: "In default protection, an entry waiting on the slug of the Errand running in the primary will immediately look ready if only the metadata lookup is used. A marker check for the entry itself does not cover another entry waiting on that slug. Include the local partial subject in name resolution and define what a wait means when the holder is visible only in another clone, or scope the supported targets explicitly."
+    fails: "Design-audit goal coverage and spec-review coherence. The wait table and success test include open Errands without a protection-mode exception."
+
+  - id: F7
+    title: "The current queue selector has no check for a partial Errand in flight"
+    severity: major
+    locus: "D2.5 lines 521–522 and D2.7"
+    evidence: "packages/arc-framework/src/lib/inbox/offer.ts:49–70 inspectMember checks conflicts, receipt-backed holders and survivors. errand-adoption.ts:36–52 leaves the capture in place for partial protection. handlers/errand-entry-storage.ts:42–48 can fail to drop its queue member after open. D1.5 requires marker checks on writes."
+    rationale: "After the post-open queue write fails as D1.4 permits, the outstanding member still looks ready to next and the agenda. Specify a marker check in the shared selector, including legacy matching, and exercise it while the member remains queued."
+    fails: "Source-grounding and spec-review binding completeness. Treating this as existing behavior omits a necessary read from the offer implementation."
+
+  - id: F8
+    title: "Partial abandon has no successful continuation when its capture has already gone"
+    severity: major
+    locus: "D1.1 partial abandon, D1.2 entry-gone, D1.5 and D3.1 lines 621–626"
+    evidence: "packages/arc-framework/src/lib/errand/partial-settle-runtime.ts:117–139 stops before freeing the checkout on settlement refusal. handlers/errand.ts:1568 currently returns idempotent on this abandon path. lib/inbox/partial-origin.ts:14–31 already distinguishes absent captures for close."
+    rationale: "While a partial Errand is running, a different clone moves or declines its project entry and the deletion syncs back. There is nothing left to date. Repeating abandon cannot fix entry-gone, and following the ID could date another person's work. Define an absent-origin outcome that preserves the new home and lets the holder release the checkout. Test the retry after sync."
+    fails: "Recovery-complete refusals and design-audit failure behavior. The acknowledged cross-clone window does not explain how to finish abandonment."
+
+  - id: F9
+    title: "Cleanup can abandon a newly created unit after another session has taken it up"
+    severity: major
+    locus: "D2.8 lines 600–604, fold into a new unit"
+    evidence: "packages/arc-framework/src/handlers/abandon-store.ts handleStoreAbandon requires --yes and resolves the current subject. lib/work-unit/verbs/abandon-store.ts abandonmentSubject accepts Planning and Active and reads the current primary. lib/store/kinds/lineage/check.ts protects held inbound entries, not an edited draft. D2.8 conditions cleanup solely on none of this set arriving."
+    rationale: "While the new stub is visible, another session can save drafting work or start it. If every proposed move then fails, the inbound list can be empty and the specified abandon can retire that work. Bind automatic cleanup to the unchanged creation, or leave the stub and report it when that cannot be proved. Include the refusal if an unrelated inbound entry has arrived."
+    fails: "Design-audit failure modes and spec-review binding completeness. The zero-success branch grants cleanup without checking what is being removed."
+
+  - id: F10
+    title: "Activation still leaves a planning fold available for a competing start"
+    severity: major
+    locus: "D1.10 line 389, D2.8 lines 600–604 and Shipped text lines 732–737"
+    evidence: ".arc/reference/strategies/arc/strategy-planning-module.md:110–115 incorporates project or untargeted personal entries during planning and leaves them in the inbox. .arc/system/workflows/arc/design-unit-lifecycle/activate-design-unit.md:185–193 removes them after activation. The spec changes the modes and removal command but retains this order."
+    rationale: "A planner incorporates a project entry, then a teammate starts it before activation. Even an accurate entry-gone refusal comes after the work was copied. Reconcile planning with move-before-copy, including how to settle entries already incorporated under the previous order."
+    fails: "Spec-review coherence and source-grounding propagation. The same fold has opposite ordering guarantees at two workflow doors."
+
+  - id: F11
+    title: "Removal authority does not establish who may edit or split another person's inbound entries"
+    severity: major
+    locus: "D1.6, D2.8 backlog re-triage and Authority and trust line 808"
+    evidence: "ADR-035 lines 367–371 and packages/arc-framework/src/lib/store/projection/rights.ts:53–63 reserve inbound file edits to the owner. lib/inbox/admission.ts mayRemoveEntry allows anyone to move out of a backlog list. .arc/system/workflows/arc/supplemental/drain-inbox.md:195–196 calls for the owner to split there."
+    rationale: "During re-triage of a teammate's stub, one implementer can authorize an in-place split or Shapes edit using mayRemoveEntry. Another requires that teammate to perform it. Specify the authority for command edits and splits separately from removal, including the handoff when authority is missing."
+    fails: "Spec-review binding completeness and design-audit fit with repository authority boundaries. Replacing the file operation removes the step that enforced this distinction."
+
+  - id: F12
+    title: "Two distinct sources can contend for one free destination ID within a batch"
+    severity: major
+    locus: "D1.2 lines 172–176 and D1.6 multi-source route --file"
+    evidence: "D1.7 makes IDs list-local. packages/arc-framework/src/lib/inbox/route-prepare.ts:38–49,65–70 accepts supplied IDs and compares against the held destination. lib/store/write.ts:66–77 admits one mutation per record. lib/inbox/listing.ts rowsInList rejects duplicate IDs."
+    rationale: "Route two different rows with the same ID from separate lists into one empty destination, alongside an unrelated move. Neither source is repeated and neither ID is already present. Comparing against the original, applying in request order, or rejecting both contenders produces different winners and batch effects. Define collision handling within the set and test the unrelated move too."
+    fails: "Spec-review coherence and binding completeness. Rejecting repeated source entries does not determine the result for distinct entries that collide."
+
+  - id: F13
+    title: "Age review can ask for a keep or decline that the write rules prohibit"
+    severity: major
+    locus: "D1.2, D2.5 item 5 and D3.2 lines 636–656"
+    evidence: "D3.2 excludes in-flight entries only. D1.2 blocks edits and removals of conflicted entries and of survivors held by open Errands. packages/arc-framework/src/lib/inbox/errand-home.ts openErrandHolding identifies the holder. .arc/system/methods/route-discovered-work.md:227–230 gives the comparison procedure for personal survivors."
+    rationale: "A late project edit survives a full start and is overdue. The review can recommend keep or decline, but neither the date nor the removal can land. A conflict likewise cannot be cured by another age review. Give repair and comparison precedence over the ordinary recommendations, with a way to continue the batch and return the row to review."
+    fails: "Spec-review decision completeness and goal 4. The proposed housekeeping loop can keep asking for a decision the command must reject."
+
+  - id: F14
+    title: "The grammar accepts Reviewed values that have no defined review date"
+    severity: major
+    locus: "D2.2 lines 433–448 and D3.1–D3.2"
+    evidence: "D2.2 accepts any nonempty single-line value in backticks. D3.1 specifies a fallback only for absent dates. packages/arc-framework/src/lib/store/kinds/entry-fields.ts:227–236 accepts nonempty text by default. lib/inbox/pending.ts:10–19 discards unusable dates for lib/session-init/inbound-back-pressure.ts:51."
+    rationale: "A hand edit gives an old entry Reviewed set to `yesterday`. One reader may filter the date and never surface it, another may fall back to Created, another may refuse the list. Specify usable calendar dates and a shared recovery or fallback for invalid dates in review, age ordering and inbound pressure."
+    fails: "Spec-review coherence and goal 4. Valid stored entries can fall outside the aging rule."
+
+  - id: F15
+    title: "Direct captures write receipts, but the cleanup rule names only moves"
+    severity: major
+    locus: "D1.1 line 148, D1.6 additions, D3.5 and Performance line 818"
+    evidence: "packages/arc-framework/src/lib/inbox/route-prepare.ts prepareInsert calls prepareEntryMove with a null source. mover.ts:29–51 and receipts.ts routingReceiptMutations still add a destination receipt. partial-origin.ts and removal.ts remove rows without moves. survivors.ts markSurvivors reads every receipt for a nonempty inbox."
+    rationale: "A person repeatedly captures directly into personal and runs partial Errands to completion. Under the spec's distinction between adding and moving, there may be no move to sweep the resulting closed receipts. The next arc inbox personal then reads a growing history for one remaining row. Explicitly include all receipt-producing insertions in the bound or cease producing unnecessary receipts, and test this workload."
+    fails: "Design-audit mechanism coverage and Cost at scale. The two readings of move give different long-term costs on the default path."
+
+  - id: F16
+    title: "An older carry can restore stale labels and dates from the source"
+    severity: major
+    locus: "Stored shapes and older builds lines 839–846, D2.2, D3.1 and Testing line 869"
+    evidence: "packages/arc-framework/src/lib/inbox/carry.ts:40–45 removes only ENTRY_FIELDS from the source prose and restores held.fields. lib/store/kinds/entry-configs.ts declares only Created for today's project entries. A focused probe with those readers and writers retained the source's Decide and February Reviewed over the home's Improve and October Reviewed."
+    rationale: "An older checkout carries a late edit after both copies acquired new fields. A newer reader can act on the old wait, kind, attribution or review date as current. The table predicts an unlabelled row. Specify this mixed-build outcome and test the resulting readiness and date on reread, with a recovery rule for stale metadata."
+    fails: "Source-grounding and design-audit compatibility. This changes what the cross-build test must detect and which entries need reconciliation."
+
+  - id: F17
+    title: "The work-count acceptance test requires removing pre-existing archive costs from unrelated commands"
+    severity: major
+    locus: "Testing line 870 and success criterion 8, lines 914–915"
+    evidence: "packages/arc-framework/src/lib/store/projection/latency-bounds.ts:52–90,130–161 records caught-up status decodes of 151 versus 6,151 and agenda session-init of 616 versus 16,216. Even a unit inbox grows from 2 to 3,002. __tests__/e2e/store-cli-counts.e2e.test.ts:119–139 compares each fixture to its own bounds and cross-compares Git starts."
+    rationale: "Run the stated acceptance check with a larger archive and unchanged inbox work. Absolute counts already fail, while checking only Git starts misses new parsing work. Specify which commands require flat totals and which require a flat increment over the measured baseline. Cover the new paths with actual waits and review data."
+    fails: "Spec-review coherence and design proportionality (disproportionate-rigor). The literal criterion expands this unit into an unrelated store performance project."
+
+  - id: F18
+    title: "Correction — the copied inbox has two more explicit first-capture dates"
+    severity: minor
+    locus: "D3.6 lines 711–721 and success criterion 11"
+    evidence: ".arc/backlog/INBOX.PROJECT.md has 151 entries and 135 'In the personal inbox since' lines. f8d88b26 at 3502–3506 and b9b19a51 at 3529–3533 separately have 'First captured' lines, dated 2026-06-02 and 2026-07-30."
+    rationale: "A bulk edit matching only the counted spelling would leave both December dates in place and delay their reviews. The existing instruction to restore each preserved date covers both. Correct the count to 137 and name both spellings. The original store dates cannot be remeasured in this clone."
+    fails: "Source-grounding correction. The count is wrong without changing the stated rule."
+
+  - id: F19
+    title: "Correction — a project can have an owner generation before its first inbox entry"
+    severity: minor
+    locus: "D1.1 lines 150–152"
+    evidence: "packages/arc-framework/src/commands/init.ts:223 calls mintProjectIdentity for stateOffBranch. lib/store/project-identity.ts readProjectIdentityBinding exposes the UID and lib/store/ref/project-identity.ts bindProjectMutations uses that registry. lib/inbox/lists.ts absentProjectInboxReference normally returns an unqualified reference."
+    rationale: "On a newly initialized project, the missing UID is a property of the returned inbox handle. Correct the explanation. The existing first-write expected-null guard still protects creation."
+    fails: "Source-grounding correction. This distinction leaves the prescribed write intact."
+
+  - id: F20
+    title: "Correction — a shared queue ID does not prove that both conflicting choices refer to the same work"
+    severity: minor
+    locus: "D1.3 lines 207–210 and D1.7 list-local IDs"
+    evidence: "packages/arc-framework/src/lib/inbox/queue.ts duplicateMember rejects two differently qualified references with the same ID in one request. lib/store/concurrency/entry-merge.ts chooseEntries merges by bare ID. __tests__/unit/lib/inbox/queue.test.ts:82–87 exercises the distinction."
+    rationale: "One person can independently queue personal and project rows with the same ID in two clones. Sync can produce a conflict whose two inbox fields differ. Starting the visible side can discard a separate choice. If automatic settlement is retained, state the actual loss and narrow trigger instead of claiming identity is proved."
+    fails: "Source-grounding correction and design-audit rationale. The stated policy can be implemented, but its justification is false for list-local IDs."
+
+  - id: F21
+    title: "Correction — the damaged-queue and test-fixture claims lack their code references"
+    severity: minor
+    locus: "D1.3 lines 202–205 and D1.10 line 360"
+    evidence: "packages/arc-framework/src/lib/inbox/queue-storage.ts readQueueState supplies foundVersion. lib/inbox/queue.ts setErrandQueue uses replacement mode. __tests__/helpers/inbox-harness.ts createInboxHarness takes referenceDeclarations from __tests__/helpers/store/reference-fixture.ts:23 with Entries for the queue, while lib/store/kinds/entry-configs.ts ENTRY_CONFIGS declares Queue."
+    rationale: "When building the damaged-queue race tests, the existing repair path and the grammar override are the relevant sites. Name the actors inline. The claimed behavior holds."
+    fails: "Source-grounding, Name the actor. No design change is needed."
+
+withstood:
+  - "The existing observation primitive is a credible basis for strict decisions. lib/store/record-observations.ts compares presence, version and conflict references, and ref/write-build.ts checks them inside publication. The whole-queue refusal has a concrete reason to disallow forced replacement."
+  - "The revised partial-start ordering accommodates the separate queue drop after successful provisioning. handlers/errand-entry-storage.ts completePartialQueueDrop preserves evidence that the Errand opened when that write fails."
+  - "The held-entry exception supports the established survivor repair. lib/inbox/carry.ts preserves the held description and adds a cited entry, and __tests__/unit/lib/inbox/errand-return.test.ts:36–63 demonstrates successful abandonment after the carry."
+  - "The proposed removal trailer composes with the existing provenance reader. lib/store/commit-provenance.ts parseStoreCommitProvenance extracts known trailers individually. Passing the commit message on standard input also addresses the bulk argument-size issue."
+  - "The revised review sequence advances past unanswered batches, and the external-tracker guidance distinguishes existing project queue members, new personal picks and named project starts."
+  - "The live-only lookup has an existing implementation basis in lib/store/ref/live-owners.ts, which captures current metadata and former names. The clone has no refs/arc/*, so the repository-specific history, byte counts and latency measurements could not be independently repeated."
+
+verdict: "No, Andrew. The specification still leaves material concurrency, recovery, authority and cost decisions for task authors. Source-grounding scope artifact, runner independent, session files loaded none."
+
+Findings: 1 critical, 16 major, 4 minor
