@@ -1,0 +1,143 @@
+findings:
+  - id: F1
+    title: "D1.4's remedy for a failed start whose return is refused ends in an abandon that the code refuses, because that Errand never got a branch"
+    severity: major
+    locus: "/home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone-second/.arc/active/current/spec-shared-inbox-model.md D1.4 lines 243-248 ('The message then gives the reason and the remedy, which ends with abandoning the Errand'), D1.10 line 420 ('the remedy it prints then succeeds'), Testing lines 927-928"
+    evidence: |
+      All under /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone-second/packages/arc-framework/src/.
+      - lib/errand/open.ts, rollbackIdentity (496-524) and durableResidue (532-539): rollback is attempted only when the
+        provisioning evidence is `identity-only`, so no branch, checkout or marker exists. Any residue returns `retained`
+        first, which is the spec's other branch.
+      - handlers/errand.ts:611-614, rollbackCompanionWrites: throws when prepareErrandReturn refuses.
+        lib/errand/open-runtime.ts:157-159 calls it inside rollbackClaim; open.ts:521-523 turns the throw into
+        `{ kind: "failed" }`, and rollbackAfterRefusal returns the error `locus.errand-open.rollback`. The claim and its
+        description stay, with state `open`.
+      - lib/inbox/errand-return.ts:73-76, returnToDestination: the printed remedy is "Carry the survivor with arc route
+        ... --to <errand>, then retry the abandon."
+      - lib/errand/abandon-locus.ts:88: an abandon's first step is cleanupResidue. lib/errand/abandon-runtime.ts:85-87
+        runs proveOrdinaryErrandAbandonmentPreservation there, and 276-286 runs `git rev-parse --verify
+        refs/heads/<branch>^{commit}` and refuses with `preservation-unproven`, "Errand branch is absent".
+      - lib/errand/open-runtime.ts:238-256, recoverOpenIdentityBranch: a missing branch is `ready` for a re-run of
+        `arc errand open <slug>`, which resumes the retained claim. That is the route that works today.
+      - __tests__/integration/errand-open-rollback-cli.test.ts:60 confirms no branch ref exists after an identity-only
+        failure. Traced, not run: the clone has no installed dependencies.
+    rationale: |
+      In the one state this paragraph describes, the claim is open and has no branch. The person carries the late edit
+      as told, runs `arc errand abandon`, and is refused over a branch that was never created. The test row and the
+      Testing bullet both require the printed remedy to succeed, so a builder meets this while writing that test and has
+      to choose then: let an abandon end a claim that was never provisioned, or print a different remedy (run the open
+      again, which resumes). Those are different build steps in different modules, and the spec names neither.
+      In real use: a full-protection start whose provisioning fails before any local effect, such as a ref lock or a
+      refused allocation, while a stale file save or a pull brings an edited copy of the entry back into its inbox in the
+      seconds between the claim and the rollback. It is rare. The repair is one decision.
+    fails: "DEV-RULES.PROJECT § Recovery-complete refusals (the named remedy is a dead end); design-audit failure modes; source-grounding behaviour check on a claim a D1.10 result depends on."
+
+  - id: F2
+    title: "D2.3 renames, merges and splits areas by saving the project inbox file, the hazard D1.6 and D3.6 guard against, though a checked set edit exists"
+    severity: minor
+    locus: "spec D2.3 lines 512-514, against D1.6 lines 321-324, D1.5 line 279 ('Any edit does this: a changed label') and D3.6 lines 780-782"
+    evidence: |
+      /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone-second/packages/arc-framework/src/lib/store/concurrency/entry-merge.ts:40-43,
+      chooseEntries: a saved edit beats a removal. D1.6 gives `arc entry edit --file` with `--area`, checked by version.
+      The copied inbox has 28 entries in each of two areas.
+    rationale: |
+      A rename edits every entry in the area in one save. An entry that another session started or removed after the
+      file was refreshed comes back. D3.6 spells out a procedure for exactly this on the one-time edit; D2.3 gives none,
+      and inside one clone the set edit would refuse the changed entries instead. Two guidance authors would write this
+      step differently. In real use: a person renames an area while another session starts or declines one of its entries.
+    fails: "spec-review coherence (D2.3 against D1.6 and D3.6); design-audit optimality residue."
+
+  - id: F3
+    title: "Review leaves out every set-apart entry because 'no answer could be carried out', which is not so for a survivor whose home is a unit's list; nothing else visits it"
+    severity: minor
+    locus: "spec D3.2 lines 686-688, D2.5 item 5 lines 559-561, D1.2 lines 168-176, D1.8 lines 362-368, D3.4"
+    evidence: |
+      D1.2 refuses only an entry held by an open Errand, in flight, queued or in conflict.
+      /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone-second/packages/arc-framework/src/lib/inbox/survivors.ts:21-27,
+      markSurvivors: a row stays marked for as long as its home accepts entries, which for a planned unit is until it
+      integrates. The triage read covers the personal inbox only, and D3.4's three reports do not count set-apart entries.
+    rationale: |
+      A project entry moved to a design unit's list in one clone and edited in another comes back marked "edited after it
+      moved". A removal or a carry with `--home-version` would land on it, yet review skips it and housekeeping never
+      reads the project inbox's set-apart section. It then sits outside Goal 4 until someone reads the view. Entries in
+      conflict are also skipped, but the store's status already surfaces those. In real use: two clones, a move to a
+      unit's list in one and any edit of that entry in the other before they sync.
+    fails: "design-audit goal coverage (Goal 4) in one sub-case; spec-review coherence of D3.2's stated reason."
+
+  - id: F4
+    title: "Two limits accepted in earlier passes are not recorded in the spec, and its universal sentences contradict them"
+    severity: minor
+    locus: "spec D1.1 lines 127-129 and table row line 151 with D1.4 lines 228-232; D3.5 lines 749-752 against 759-760"
+    evidence: |
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone-second/packages/arc-framework/src/lib/inbox/offer.ts:37-44 and 53,
+        selectQueueExecutionOffer and inspectMember: the offer is read from each earlier member's own inbox. The row for
+        a full start checks "Its inbox, and the queue", while D1.1's rule says the write checks "every record the
+        decision was read from".
+      - D3.5 keeps a receipt for an add when the inbox already has one for that ID, and only a later move deletes
+        receipts. "The set is then bounded by the moves of the last 30 days and by the moves open entries have made"
+        does not cover those.
+    rationale: |
+      A reader of the spec alone finds a rule and a row that disagree, and a bound that one of its own exceptions escapes.
+      The losses are small: an Errand starts one place out of queue order, and receipts pile up only for repeated adds of
+      one ID with no move after. Each needs one sentence with its loss, as D3.5 already has for repeated abandons.
+      In real use: (a) a queue with an earlier member in the other inbox that becomes ready in the instant between a
+      start's offer check and its write; (b) an import that re-adds one explicit ID after each close.
+    fails: "spec-review reader independence (the acceptance lives only in the review record); the project's stated-limit rule."
+
+  - id: F5
+    title: "Correction: more than three of today's test expectations change, and a failed partial queue drop does not name the member today"
+    severity: minor
+    locus: "spec Testing lines 929-930; D1.4 line 240 ('the message says which member to take off, as now')"
+    evidence: |
+      Under /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone-second/packages/arc-framework/:
+      - __tests__/unit/lib/inbox/mover.test.ts:31 expects a move to restamp `Created`.
+      - __tests__/unit/lib/inbox/errand-return.test.ts:33 expects a return to restamp it.
+      - __tests__/unit/lib/inbox/removal.test.ts:7-22 expects `retained`, not a refusal, for a changed entry and for an
+        edit that races the removal.
+      - __tests__/unit/session-init/inbox-state.test.ts:81 and :93 expect `Hold` to keep an entry out of the count.
+      - Three files test `arc user inbox-remove`: __tests__/integration/user-inbox-remove.test.ts,
+        __tests__/e2e/user-inbox-remove.e2e.test.ts and __tests__/unit/user-inbox-remove-input.test.ts.
+      - src/handlers/errand-entry-storage.ts:44-48, completePartialQueueDrop: returns the store refusal's own condition
+        and remedy. No member is named.
+    rationale: |
+      A builder finds the tests on the first run, and has to write the member into the message either way, so no decision
+      changes. In real use: building the task list's test steps from the Testing section.
+    fails: "source-grounding: a list stated complete that is short, and one mis-stated claim. A correction."
+
+  - id: F6
+    title: "D1.8's triage read returns 'what may be done with it' for each undecided entry, with no values or rule for that field"
+    severity: minor
+    locus: "spec D1.8 lines 364-365"
+    evidence: "D1.8 puts queued, in-flight, survivor, conflicted and malformed entries in a separate group. For what remains, a person's own undecided entries, D1.2 and D1.6 allow every action."
+    rationale: |
+      The field is either constant or stands for something the spec does not say, such as whether a `WU_Target` unit's
+      scope window is open. Two builders would return different things, and `drain-inbox.md` is to be rewritten around
+      this read. In real use: writing the read's JSON contract and the workflow step that consumes it.
+    fails: "spec-review binding completeness."
+
+  - id: F7
+    title: "Two settled decisions carry no ADR disposition: owner-only removal from an Errand's description, and planning moving an entry before taking in its text"
+    severity: minor
+    locus: "spec Decision records table lines 823-841; D1.5 lines 263-266 with Authority and trust lines 873-874; D2.8 lines 649-652"
+    evidence: |
+      The table's D1.5 row covers only entries in flight. No row covers the new authority rule, which the spec makes
+      absolute, or the changed planning order, which replaces
+      /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone-second/.arc/reference/strategies/arc/strategy-planning-module.md:110-115.
+    rationale: "Advisory. Both are decisions someone could later reverse, and the table is where a task author learns what ADR-053 must say. In real use: writing ADR-053 from the table."
+    fails: "spec-review ADR dispositions (advisory)."
+
+withstood:
+  - "`arc user inbox-remove` going does not break the Non-Goal that keeps checkout-file removal: packages/arc-framework/src/handlers/user-inbox-remove-store.ts:19 and 31-34 already refuse on that backend."
+  - "D3.5, 'everything that reads receipts decides the same without' an add's receipt: checked against all six readers (survivors.ts, errand-home.ts, errand-return.ts twice, route-prepare.ts, errand-adoption.ts, mover.ts). Each treats a missing receipt as it treats an add's, and the same-ID exception covers the one case where they differ."
+  - "D1.5's limit 'one here starts in the instant a move lands': a partial start has no branch, so no base sync runs between its entry read and its marker write (lib/locus/provisioning-runtime.ts:186). The window is local work only, and the stated loss follows from removePartialOrigin."
+  - "D1.4's other two branches are today's behaviour at source: a fully undone start returns the entry and empties its queue member (errand-open-rollback-cli.test.ts), and residue keeps the claim (durableResidue)."
+  - "D1.3: entry IDs are random draws (lib/store/concurrency/stamp.ts, drawId), so the stated loss for two matching IDs is true. Settling a conflict only by naming it matches ADR-035 item 7, so it is composition, not added rigor."
+  - "The shipped-text table against a fresh sweep of `.arc/system`, `.arc/reference` and `docs` for `inbox-remove`, `_Hold`, 'execute-bound' and the drain's confirmation stop: every site found is in the table."
+  - "D2.8's grounds: `create-spec.md` § Inbound entry check and activation both stop while the inbound list holds entries; `scopeWindow` is in `arc status --json` (handlers/status/lifecycle.ts); ADR-049's 1 s bar does cover `arc inbox project`."
+  - "D2.2 and D1.6: readShapes strips a lone backticked name, managedFieldLine admits no inner backtick, and readProjectionEditRights limits an inbound list to its owner whether or not the unit has started."
+  - "Proportionality: every mechanism in D1 to D3 traces to a goal or to Cost at scale. The Movement report and the 180-day removal search are the thinnest, and removing either would not materially cut lifecycle cost. Verdict: proportionate."
+  - "Absolutes: each 'no override' and 'never' gives its reason or leaves a path (start by name, take off the queue first, waive for a named unit)."
+
+verdict: "Nearly: complete, coherent and grounded enough to build a task list from, except that F1's recovery path needs one decision first; no critical finding; source-grounding scope artifact, runner separation-failure (the supplied action accounts carried author conclusions, e.g. pass-1 F3 'running it again works', pass-2 F12 'so a refused try costs almost nothing', pass-2 F17 'so it can't get stuck'; no finding rests on them); session files loaded: none; nothing was executed because the clone has no installed dependencies, so all grounding is by reading source; store-measured figures could not be measured again; the brief said 'Advisor: none', and my harness's advisor tool was consulted once mid-pass (a second call timed out); running notes are at /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone-second/review-probes/findings.md."
+
+Findings: 0 critical, 1 major, 6 minor
