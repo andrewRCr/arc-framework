@@ -208,7 +208,8 @@ describe("Errand queue replacement against a listed version", () => {
       }
       return write(...args);
     } }) };
-    const raced = await setErrandQueue({ ...request("11111111", "33333333"), expectedVersion: first.version }, racing);
+    // both sessions add one member, each at its own rank: members only one of them adds would merge
+    const raced = await setErrandQueue({ ...request("22222222", "11111111"), expectedVersion: first.version }, racing);
     expect(competed).toBe(true);
     expect(raced).toMatchObject({ state: "refused", code: "queue-changed", reason: expect.stringContaining("part of this set may have been published"),
       remedy: { argv: ["arc", "errand", "queue", "--json"] } });

@@ -7,10 +7,17 @@ import { TransientIdentityRecordSchema } from "../../src/lib/errand/identity-rec
 import type { InboxContext } from "../../src/lib/inbox/types.js";
 import { ArchiveQuarterSchema, type WorkUnitState } from "../../src/lib/kernel/index.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
+import { ENTRY_CONFIGS } from "../../src/lib/store/kinds/entry-configs.js";
+import type { ConformanceFixture } from "./store/fixture-contract.js";
 
 /** Independently owned reference store with deterministic move keys and IDs. */
 export function createInboxHarness() {
-  const fixture = createReferenceFixture(undefined, { "work-item/meta": { parser: META_REGISTRATION.parser ?? null } });
+  // the fixture's own queue grammar names another section, under which the store merges the queue by line
+  return bindInboxHarness(createReferenceFixture({ "personal/errand-queue": ENTRY_CONFIGS["personal/errand-queue"] },
+    { "work-item/meta": { parser: META_REGISTRATION.parser ?? null } }));
+}
+/** seed lists, work units and Errands through any fixture's store, with a fixed clock and deterministic keys and IDs */
+export function bindInboxHarness<Fixture extends ConformanceFixture>(fixture: Fixture) {
   let sequence = 0;
   const context: InboxContext = { store: fixture.store, identity: "test-user", now: () => new Date("2026-02-01T12:00:00Z"), random: () => (sequence++ + 100) / 0x100000000, key: () => `move-${sequence++}` };
   return {

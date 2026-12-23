@@ -1,0 +1,101 @@
+/** why a command left an entry where it was, and what its caller can do next */
+import type { RoutingCoordinate } from "./receipts.js";
+import { failure } from "./refusals.js";
+import type { InboxRefusal } from "./types.js";
+
+/** an entry as a request names it: by its list's selector and its ID there */
+export interface EntryName { list: string; id: string }
+
+/** a refusal about one entry, with the new home or the Errand's name as data where the reason names one */
+export interface EntryRefusal extends InboxRefusal { home?: RoutingCoordinate; errand?: string }
+
+/** one entry's judgment: what its command goes on with, or why the entry is left */
+export type EntryVerdict<T> = { status: "ok"; result: T } | LeftVerdict;
+/** the refused half of a judgment */
+export interface LeftVerdict { status: "refused"; refusal: EntryRefusal }
+
+/** a place an entry went to. `selector` lists it, and is null for another person's inbox, which only they can list.
+ * `ended` marks a design unit or Errand that is over, whose list takes and gives up nothing more. */
+export interface EntryPlace { coordinate: RoutingCoordinate; label: string; selector: string | null; ended?: true }
+
+/** leave an entry that is no longer as its decider saw it */
+export function changedEntry(entry: EntryName, foundVersion: string): LeftVerdict {
+  return left("changed-entry", `Entry ${named(entry)} changed after it was read; it is now at version ${foundVersion}.`,
+    `Read it again with \`arc inbox ${entry.list}\`, then retry with that version if the decision still holds.`, { foundVersion });
+}
+
+/** leave an entry that is not in its list any more
+ * @param entry - the entry as the request names it
+ * @param home - where its receipt says it went, or null when none does
+ */
+export function entryGone(entry: EntryName, home: EntryPlace | null): LeftVerdict {
+  if (home === null) return left("entry-gone", `Entry ${named(entry)} is no longer in that list, and its new home is not known: no receipt names one.`,
+    "Leave it out of the request, or look for it with `arc inbox <list>` in each list it may have gone to.");
+  return left("entry-gone", `Entry ${named(entry)} is no longer in that list; it moved to ${home.label}.`, goneRemedy(home), { home: home.coordinate });
+}
+
+function goneRemedy({ coordinate, label, selector, ended }: EntryPlace): string {
+  if (selector === null) return `Leave it out of the request, or ask ${coordinate.identity ?? "that person"} about it.`;
+  if (ended) return `Leave it out of the request: ${label} has ended. \`arc inbox ${selector}\` still shows what it held.`;
+  return `Read it with \`arc inbox ${selector}\`, then name it there at the version listed, or leave it out of the request.`;
+}
+
+/** leave an entry that an open Errand holds
+ * @param entry - the entry as the request names it
+ * @param errand - the Errand's name and owner
+ * @param returned - an edited copy that came back to the named list: its version, and the selector that carries it
+ */
+export function entryHeld(entry: EntryName, errand: { slug: string; owner: string | null }, returned?: { version: string; to: string }): LeftVerdict {
+  const owner = errand.owner === null ? "" : `, owned by ${errand.owner}`;
+  return left("entry-held", `Entry ${named(entry)} is held by open Errand ${errand.slug}${owner}.`, returned === undefined
+    ? `Continue it in ${errand.slug}, or leave it out of the request.`
+    : `Carry the edit into that Errand with \`${carryCommand(entry, returned.version, returned.to)}\`, or leave it out of the request.`,
+  { errand: errand.slug });
+}
+
+/** leave an entry that a partial Errand open in this clone works on */
+export function entryInFlight(entry: EntryName, errand: string): LeftVerdict {
+  return left("entry-in-flight", `Entry ${named(entry)} is in flight: partial Errand ${errand} is open on it in this clone's primary checkout.`,
+    `Leave it to ${errand}, whose close removes it. If that Errand is abandoned instead, retry.`, { errand });
+}
+
+/** leave a personal entry that waits in its person's own Errand queue */
+export function entryQueued(entry: EntryName): LeftVerdict {
+  return left("entry-queued", `Entry ${named(entry)} is in your Errand queue.`,
+    "Take it off first: read the queue with `arc errand queue --json`, then set it without this entry with `arc errand queue set`. Or leave the entry queued.");
+}
+
+/** leave an entry that an edit brought back to a list it had moved out of
+ * @param entry - the entry as the request names it, at its version there
+ * @param home - where its latest receipt says it went
+ * @param carries - whether a copy is there that the caller can carry the edit to
+ */
+export function entryMoved(entry: EntryName & { version: string }, home: EntryPlace, carries: boolean): LeftVerdict {
+  return left("entry-moved", `Entry ${named(entry)} moved to ${home.label}, and an edit made since then brought it back.`,
+    carries && home.selector !== null
+      ? `Compare it with the copy there, then carry the edit with \`${carryCommand(entry, entry.version, home.selector)}\`, or remove this entry.`
+      : "To keep the edit, add this entry's text as a new entry, without its `_Id:_` line, on standard input to `arc route --to <destination>`. Then, or to drop the edit, remove this one.",
+    { home: home.coordinate });
+}
+
+/** leave an entry whose removal rests on another entry that is not there to stay
+ * @param kept - the entry that was to stay
+ * @param gone - why it is not in its list, or null when the same request takes it out
+ */
+export function keptGone(kept: EntryName, gone: EntryRefusal | null): LeftVerdict {
+  if (gone === null) return left("kept-gone", `Entry ${named(kept)} is named as the one that stays, and the same request takes it out of its list.`,
+    "Leave one of the two in place, then retry.");
+  return left("kept-gone", `The entry that was to stay is gone. ${gone.condition}`,
+    "Find what covers this entry now and name that as the one that stays, or leave this entry in place.",
+    { ...(gone.home === undefined ? {} : { home: gone.home }), ...(gone.errand === undefined ? {} : { errand: gone.errand }) });
+}
+
+function left(code: string, condition: string, remedy: string, found: Pick<EntryRefusal, "foundVersion" | "home" | "errand"> = {}): LeftVerdict {
+  return { status: "refused", refusal: { ...failure(code, condition, remedy).refusal, ...found } };
+}
+
+function named(entry: EntryName): string { return `${entry.list}:${entry.id}`; }
+
+function carryCommand(entry: EntryName, version: string, to: string): string {
+  return `arc route ${entry.id} --from ${entry.list} --expected-version ${version} --to ${to}`;
+}

@@ -15,3 +15,6 @@ export { removeInboxEntry, type EntryRemoval } from "./removal.js";
 export { removePartialOrigin } from "./partial-origin.js";
 export { readPartialErrand, type InFlightEntry, type PartialErrandRead } from "./in-flight-entry.js";
 export { readOpenWorkInClone, type OpenPartialErrand, type OpenWorkInClone, type UnreadPartialErrand } from "./open-work.js";
+export { attemptDecision, decisionWentStale, listRecords, recordsKeptChanging, runDecision, DECISION_ATTEMPTS, type DecisionAttempt, type DecisionPlan, type InboxDecision, type LeftEntry, type ReadRecord, type SettledDecision } from "./decision.js";
+export { changedEntry, entryGone, entryHeld, entryInFlight, entryMoved, entryQueued, keptGone, type EntryName, type EntryPlace, type EntryRefusal, type EntryVerdict, type LeftVerdict } from "./left-entry.js";
+export { findEntryPlace, findNamedEntry } from "./named-entry.js";
