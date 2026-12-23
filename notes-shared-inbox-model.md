@@ -514,7 +514,7 @@ Background only. `spec-shared-inbox-model.md` holds every rule and decision.
 Owner, 2026-12-23, 12:47 and 12:48 pm CT, in the build session: "you can batch all non-verification phases under deferred
 review, as per the protocol, with atomic commits as you go; use /delegate wherever applicable", then "we need to pause
 and check if other work has merged first at some point - 3.2 I think; any such instances we should still adhere to,
-just *otherwise* deferred review".
+just _otherwise_ deferred review".
 
 - **Covers:** Phases 1 to 6. Each task is committed and closed by itself once its checks pass. It ends before Phase 7.
 - **Stops that stay:**
@@ -588,8 +588,8 @@ just *otherwise* deferred review".
 - Deleting a receipt needs its key and version. `readRoutingReceipts` reads both and returns only the content.
 - When two clones have each started one entry, an abandon leaves it with the other Errand (`prepareReturnEntry`), so a
   removal that names the abandoned copy as the entry that stays still lands.
-- A batch's provenance goes on the commit of every ref it writes. So a personal removal needs a batch of its own, or its
-  reason lands in a project record's history (task 2.5).
+- A batch's provenance goes on the commit of every ref it writes. So a personal removal needs a batch of its own, or
+  its reason lands in a project record's history (task 2.5).
 - A write that leaves a conflict makes two commits with the same `removals` and batch ID. A search counts one batch once
   (task 2.5).
 - The removal record's schema does not require `kept` for a `duplicate`. The command refuses that (task 2.5). A kind or a
