@@ -1,11 +1,11 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, isAbsolute, join, sep } from "node:path";
 
 import { execa } from "execa";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { resolveRealProgram, writeFakeProgram } from "../../helpers/fake-program.js";
+import { hookCommand, resolveRealProgram, writeFakeProgram } from "../../helpers/fake-program.js";
 
 vi.mock("execa", async (importOriginal) => {
   const actual = await importOriginal<typeof import("execa")>();
@@ -85,4 +85,34 @@ it("delegates to the real Git by absolute path", async () => {
 
   const { stdout } = await execa("git", ["--version"], { env: { PATH } });
   expect(stdout.split(/\r?\n/u)).toEqual(["delegating to Git", version]);
+});
+
+it("starts an extensionless hook with its arguments and the tools it calls", async () => {
+  const hook = join(directory, "commit-msg");
+  await writeFile(hook, `#!/bin/sh\nprintf '<%s>\\n' "$@" | cat\n`);
+  await chmod(hook, 0o755);
+  const launch = await hookCommand(hook, ["message path with spaces.txt", "second"], process.env);
+
+  const { stdout } = await execa(launch.file, launch.args, { env: launch.env });
+  expect(stdout.split(/\r?\n/u)).toEqual(["<message path with spaces.txt>", "<second>"]);
+});
+
+it("starts a hook through Git's shell on Windows, keeping the caller's PATH key and putting Git's tools last", async () => {
+  const gitRoot = join(directory, "Git");
+  vi.mocked(execa).mockResolvedValueOnce({ stdout: join(gitRoot, "mingw64", "libexec", "git-core") } as never);
+  const platform = Object.getOwnPropertyDescriptor(process, "platform");
+  Object.defineProperty(process, "platform", { value: "win32" });
+  let launch: Awaited<ReturnType<typeof hookCommand>>;
+  try {
+    launch = await hookCommand("hook", ["message"], { Path: basePath, NO_COLOR: "1" });
+  } finally {
+    if (platform) Object.defineProperty(process, "platform", platform);
+  }
+
+  const usrBin = join(gitRoot, "usr", "bin");
+  expect(launch).toEqual({
+    file: join(usrBin, "sh.exe"),
+    args: ["hook", "message"],
+    env: { Path: [basePath, usrBin].join(delimiter), NO_COLOR: "1" },
+  });
 });

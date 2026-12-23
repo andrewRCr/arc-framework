@@ -34,6 +34,18 @@ export function resolveRealProgram(name: string, basePath: string): string {
   return executable;
 }
 
+/** the command that starts a hook as Git does: Windows cannot start an extensionless script, so Git's sh runs it there */
+export async function hookCommand(
+  hook: string, args: readonly string[], env: NodeJS.ProcessEnv,
+): Promise<{ file: string; args: string[]; env: NodeJS.ProcessEnv }> {
+  if (process.platform !== "win32") return { file: hook, args: [...args], env };
+  const key = Object.keys(env).find(name => name.toUpperCase() === "PATH") ?? "PATH";
+  const shell = await gitShell(env[key] ?? "");
+  // the hook calls Git's POSIX tools; last on PATH, they shadow nothing the caller put ahead of them
+  const path = [env[key], dirname(shell)].filter(Boolean).join(delimiter);
+  return { file: shell, args: [hook, ...args], env: { ...env, [key]: path } };
+}
+
 async function gitShell(basePath: string): Promise<string> {
   const { stdout } = await execa("git", ["--exec-path"], { env: { PATH: basePath } });
   // Git for Windows reports <root>/<system>/libexec/git-core

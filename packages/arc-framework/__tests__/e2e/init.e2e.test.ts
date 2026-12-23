@@ -9,6 +9,7 @@
 
 import { execFile } from "node:child_process";
 import { execFileWithTimeLimit } from "../helpers/exec-file-with-time-limit.js";
+import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
 import { expectedRejection, rethrowTestTimeLimit } from "../helpers/expected-rejection.js";
 import { readFile, access, writeFile, mkdir, symlink } from "node:fs/promises";
 import { join, resolve, dirname, delimiter } from "node:path";
@@ -297,12 +298,12 @@ describe("init", () => {
     await writeFile(join(tmpDir, ".markdownlint-cli2.jsonc"), buildLintConfig());
 
     try {
-      await execFileWithTimeLimit(MARKDOWNLINT_BIN, [], { cwd: tmpDir, timeout: 30_000 });
+      await execaWithTimeLimit(MARKDOWNLINT_BIN, [], { cwd: tmpDir, timeout: 30_000 });
     } catch (err: unknown) {
       rethrowTestTimeLimit(err);
-      const e = err as { stdout?: string; stderr?: string; code?: number | string };
+      const e = err as { stdout?: string; stderr?: string; exitCode?: number; code?: string };
       const output = (e.stdout ?? "") + (e.stderr ?? "");
-      expect.fail(`Markdown linting failed (exit ${e.code ?? "?"}) on installed .arc/ files:\n${output}`);
+      expect.fail(`Markdown linting failed (exit ${e.exitCode ?? e.code ?? "?"}) on installed .arc/ files:\n${output}`);
     }
   });
 

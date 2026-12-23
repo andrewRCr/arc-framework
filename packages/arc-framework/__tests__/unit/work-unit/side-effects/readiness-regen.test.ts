@@ -195,20 +195,22 @@ describe("reconcileRoadmap", () => {
   });
 
   it("degrades to an advisory naming the WU and move when rendering fails", async () => {
+    let rendered = false;
     const ctx: ReconcileRoadmapContext = {
-      composeView: () => Promise.reject(new Error("renderer unavailable")),
+      composeView: () => { rendered = true; return Promise.reject(new Error("renderer unavailable")); },
       mkdir: async () => undefined,
       writeFile: async () => undefined,
       stageFile: async () => undefined,
     };
 
     const advisory = await reconcileRoadmap(ctx, {
-      cwd: "/repo",
+      cwd: resolve("/repo"),
       slug: "demo-wu",
       from: null,
       to: ACTIVE,
     });
 
+    expect(rendered).toBe(true);
     expect(advisory).toContain("demo-wu");
     expect(advisory).toContain("nonexistent");
     expect(advisory).toContain("Active/active");

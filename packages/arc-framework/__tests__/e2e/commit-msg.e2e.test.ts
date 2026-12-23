@@ -22,7 +22,7 @@ import { promisify } from "node:util";
 
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { writeFakeProgram } from "../helpers/fake-program.js";
+import { hookCommand, writeFakeProgram } from "../helpers/fake-program.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 const execFileAsync = promisify(execFile);
@@ -285,12 +285,12 @@ describe("installed commit-msg CLI resolution", () => {
     const messagePath = join(fixture.root, "message path with spaces.txt");
     await writeFile(messagePath, "direct spaced path validation\n");
 
-    const result = await runProcess(
+    const launch = await hookCommand(
       join(fixture.root, ".arc/system/.internal/githooks/commit-msg"),
       [messagePath],
-      fixture.root,
       { ...process.env, ARC_TEST_CAPTURE: fixture.capturePath, NO_COLOR: "1" },
     );
+    const result = await runProcess(launch.file, launch.args, fixture.root, launch.env);
 
     expect(result.exitCode).toBe(0);
     const args = (await readFile(fixture.capturePath, "utf8")).trimEnd().split("\n");
@@ -313,12 +313,12 @@ describe("installed commit-msg CLI resolution", () => {
     const messagePath = join(fixture.root, "managed message path with spaces.txt");
     await writeFile(messagePath, "managed spaced path validation\n");
 
-    const result = await runProcess(
+    const launch = await hookCommand(
       managedHook,
       [messagePath],
-      fixture.root,
       { ...process.env, ARC_TEST_CAPTURE: fixture.capturePath, NO_COLOR: "1" },
     );
+    const result = await runProcess(launch.file, launch.args, fixture.root, launch.env);
 
     expect(result.exitCode).toBe(0);
     const args = (await readFile(fixture.capturePath, "utf8")).trimEnd().split("\n");

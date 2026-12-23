@@ -184,7 +184,7 @@ describe("staged Markdown checker alignment", () => {
     it("refuses a byte mismatch in the dependency", async () => {
       await expect(assertIndexedMarkdownCheckerAlignment({
         ...options,
-        readFile: async path => Buffer.from(path === `/repo/${first}`
+        readFile: async path => Buffer.from(fixturePath(path) === `/repo/${first}`
           ? 'const first = 9;\nexport { first, first as "first-value" };\n' : source),
       })).rejects.toThrow(`Indexed Markdown checker differs from executing worktree bytes: ${first}`);
     });
