@@ -46,7 +46,8 @@ there (#1595).
   `BLOCKED` or `DIRTY` where a review, a check or a conflict was outstanding. Another reader sampling public drafts the
   same day often found `UNKNOWN`.
 - `gh pr merge` treats `CLEAN`, `HAS_HOOKS` and `UNSTABLE` as mergeable now (`isImmediatelyMergeable`) and offers its
-  administrator override on `BLOCKED` and `BEHIND` (`allowsAdminOverride`). What the state reads for an account that may bypass is tested below.
+  administrator override on `BLOCKED` and `BEHIND` (`allowsAdminOverride`). What the state reads for an account that may
+  bypass is tested below.
 
 ## What an account that may bypass the rules sees
 
