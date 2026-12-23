@@ -8,7 +8,7 @@
 
 - **Readiness:** rough. The policy is settled. Whether it earns its cost, and how it fits a rewritten branch, are open.
 - **Resolved:** the policy and the two rules in § Direction.
-- **Open:** the three questions in § Open Questions.
+- **Open:** the four questions in § Open Questions.
 - **Next:** wait. This moves up when right-sizing's count of repeated approvals reaches three or its first five landings
   show a real cost, or when `history-policy` starts its design. The first two questions are then settled together, in
   one rule.
@@ -86,6 +86,9 @@ waits for another: whichever lands later carries the earlier change over.
    append-only history. One rule for both forms is the likely answer, and that unit holds the question as inbound entry
    `92bb23b7`.
 3. **What does `autonomy-levels` need from it?** Both change when an approval given once is enough.
+4. **When is the settlement the same at a new head?** Rule 2 compares it, but the new checkpoint composes its own
+   settlement for the head it reads, and a review can have finished in between. On one head, `host-policy-evidence`
+   keeps the approval when a response is added later. Whether a carry does too is not settled.
 
 ## Left to the Spec
 
