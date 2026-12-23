@@ -3728,7 +3728,6 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `cb7c413f`
-
 - _Kind:_ Fix
 - _Area:_ Tests and CI
 - _Combines:_ `4aac5d71` and `90b30429`, from `test-selection-by-reach`'s inbound list.
