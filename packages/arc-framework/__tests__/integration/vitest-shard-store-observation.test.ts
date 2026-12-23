@@ -1,11 +1,11 @@
 /** Native reach preflight is distinct from the one execution partition across project groups. */
 import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
-import { rm } from "node:fs/promises";
 import { expect, it } from "vitest";
 import { makeNativeReachFixture } from "../helpers/native-reach-fixture.js";
 import { readNativeShardObservations } from "../helpers/native-shard-evidence.js";
 import { qualifyNativeShardMembership, type NativeMembershipRun } from "../helpers/native-shard-qualification.js";
 import { NESTED_CALL_LIMIT, nestedRunLimit } from "../helpers/call-limit.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 it("observes reach preflight separately from actual native execution over every project group", async () => {
   const fixture = await makeNativeReachFixture();
@@ -34,5 +34,5 @@ it("observes reach preflight separately from actual native execution over every 
     expect(members).toHaveLength(9);
     expect(new Set(members.map(member => member.project)))
       .toEqual(new Set(["integration", "integration-timing", "integration-bursts"]));
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(120_000));

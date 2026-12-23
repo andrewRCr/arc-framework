@@ -1,10 +1,11 @@
 /** Native custom coverage reports distinguish initial execution from a partial public run. */
 import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeFocusedVitestFixture } from "../helpers/focused-vitest-fixture.js";
 import { NESTED_CALL_LIMIT, nestedRunLimit } from "../helpers/call-limit.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 it("reports unexecuted fixture source during supported initial coverage", async () => {
   const fixture = await makeFocusedVitestFixture();
@@ -42,5 +43,5 @@ finally { await selection.controller.close(); }
       { cwd: fixture.root, reject: false, timeout: NESTED_CALL_LIMIT });
     expect(supported, supported.stderr).toMatchObject({ exitCode: 0 });
     expect(JSON.parse(await readFile(report, "utf8"))).toEqual({ sourceFiles: [unexecuted] });
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(60_000));

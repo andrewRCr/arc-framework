@@ -1,10 +1,11 @@
 /** Mixed discovery prepares heavy setup before native shards choose executed files. */
 import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
-import { access, readFile, rm, writeFile } from "node:fs/promises";
+import { access, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeFocusedVitestFixture } from "../helpers/focused-vitest-fixture.js";
 import { NESTED_CALL_LIMIT, nestedRunLimit } from "../helpers/call-limit.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 it("retains heavy setup and artifact ownership when a native mixed shard executes only unit cases", async () => {
   const fixture = await makeFocusedVitestFixture();
@@ -42,5 +43,5 @@ it("executes owned unit shard", () => {
       await expect(access(join(fixture.packageRoot, ".arc-build.lock"))).rejects.toMatchObject({ code: "ENOENT" });
     }
     expect(sawUnitShard).toBe(true);
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(60_000));

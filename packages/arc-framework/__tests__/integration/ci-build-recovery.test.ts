@@ -11,7 +11,7 @@ import { CALL_LIMIT, NESTED_CALL_LIMIT } from "../helpers/call-limit.js";
 import { downloadCiBuild, isolateCiInstallation, runCiPreflight } from "../helpers/ci-build-fixture.js";
 import { makeVitestRuntimeFixture } from "../helpers/vitest-runtime-fixture.js";
 import { runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
-import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { removeGitBackedDir, removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 let producer: Awaited<ReturnType<typeof makeVitestRuntimeFixture>>;
 beforeAll(async () => {
@@ -102,7 +102,7 @@ it.each(["missing CLI"])(
       expect(repaired.code, repaired.stderr).toBe(0);
       expect(await readFile(join(consumer.packageRoot, ".config-loads"), "utf8")).toBe(loads);
       expect(readBuildQualification(consumer.packageRoot, "runtimeMetafile")).toEqual(qualification);
-    } finally { await rm(consumer.root, { recursive: true, force: true }); }
+    } finally { await removeGitBackedDir(consumer.root); }
   }, 4 * NESTED_CALL_LIMIT,
 );
 
@@ -129,7 +129,7 @@ it.each(["missing"])("requires installation repair for %s npm evidence before pr
     expect(repaired.code, repaired.stderr).toBe(0);
     expect(await readFile(join(consumer.packageRoot, "dist/dev-build-stamp.json"), "utf8")).toBe(stamp);
     await expect(readFile(join(consumer.packageRoot, ".config-loads"))).rejects.toMatchObject({ code: "ENOENT" });
-  } finally { await rm(consumer.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(consumer.root); }
 }, 5 * NESTED_CALL_LIMIT);
 
 it.skipIf(process.env.ARC_TEST_ALTERNATE_NODE === undefined)("repairs a real producer Node mismatch in the consuming runtime", async () => {

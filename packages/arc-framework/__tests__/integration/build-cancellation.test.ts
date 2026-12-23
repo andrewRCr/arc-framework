@@ -1,5 +1,5 @@
 /** Interrupting a queued Native builder preserves the live entry and permits a fresh retry. */
-import { readFile, rm } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { readSettledLockHolder } from "../helpers/read-lock-holder.js";
@@ -9,6 +9,7 @@ import { rethrowTestTimeLimit } from "../helpers/expected-rejection.js";
 import { withBuildArtifactOwnership } from "../../src/lib/build-ownership.js";
 import { readBuildQualification } from "../../src/lib/build-qualification.js";
 import { makeNativeBuildFixture } from "../helpers/native-build-fixture.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 it("cancels an indefinitely queued public builder and qualifies a fresh retry", async () => {
   const fixture = await makeNativeBuildFixture();
@@ -53,5 +54,5 @@ it("cancels an indefinitely queued public builder and qualifies a fresh retry", 
     expect(readBuildQualification(fixture.packageRoot, "runtimeMetafile").status).toBe("qualified");
     expect(await readFile(join(fixture.packageRoot, "dist/cli.js"), "utf8")).toContain("new-native-runtime");
     await expect(readFile(join(fixture.packageRoot, ".arc-build.lock"))).rejects.toMatchObject({ code: "ENOENT" });
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, 60_000);

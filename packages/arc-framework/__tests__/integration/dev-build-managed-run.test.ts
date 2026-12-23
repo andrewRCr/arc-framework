@@ -1,5 +1,5 @@
 /** A managed controller pins CLI children, while a tokenless re-run child still qualifies source and refuses. */
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { TEST_CONTROLLER_TOKEN_ENV } from "../../src/lib/build-ownership.js";
@@ -7,6 +7,7 @@ import { DEV_BUILD_RERUN_ENV } from "../../src/lib/dev-check.js";
 import { makeVitestRuntimeFixture } from "../helpers/vitest-runtime-fixture.js";
 import { runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
 import { nestedRunLimit } from "../helpers/call-limit.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 it("pins inherited CLI children, and a tokenless re-run child refuses source drift", async () => {
   const fixture = await makeVitestRuntimeFixture();
@@ -57,5 +58,5 @@ it("uses the controller lease after source changes", async () => {
     const outcomes: unknown = JSON.parse(await readFile(join(fixture.packageRoot, "child-outcomes.json"), "utf8"));
     expect(outcomes).toMatchObject({ inherited: { code: 0, stdout: "new-native-runtime\n", stderr: "" },
       ordinary: { code: 1, stderr: expect.stringContaining("arc dev build is stale") } });
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(60_000));

@@ -1,9 +1,10 @@
 /** Real root npm routes retain their configured tier selections and prepared setup. */
 import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeFocusedVitestFixture } from "../helpers/focused-vitest-fixture.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 const routes = [
   { command: "test", runtime: ["integration"] },
@@ -33,5 +34,5 @@ it.each(routes)("preserves native root $command tier membership and owned setup"
     for (const event of events) expect(event.owned).toBe(true);
     if (command === "test:portability") expect(result.stdout).toContain("PORTABILITY-CASE-RAN");
     if (command === "test:arc-contracts") expect(result.stdout).toContain("CONTRACT-CASE-RAN");
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, 60_000);

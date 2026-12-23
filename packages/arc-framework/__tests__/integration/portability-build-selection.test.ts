@@ -1,9 +1,10 @@
 /** The portability npm route executes build, runner, and repository environment coverage. */
 import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import { makeVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 it("executes the required build, runner, and repository environment suites", async () => {
   const fixture = await makeVitestControllerFixture();
@@ -49,5 +50,5 @@ it("executes the selected portability suite", () => appendFileSync(${JSON.string
       .filter((line) => line.startsWith("suite:")).map((line) => line.slice("suite:".length)).sort();
     expect(selected).toEqual([...required].sort());
     await expect(readFile(join(fixture.packageRoot, ".config-loads"))).rejects.toMatchObject({ code: "ENOENT" });
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, 60_000);

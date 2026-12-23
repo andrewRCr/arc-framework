@@ -1,5 +1,5 @@
 /** Real native writers serialize through closing and retain mergeable private artifacts. */
-import { access, cp, readFile, readdir, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { access, cp, readFile, readdir, realpath, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import {
@@ -7,7 +7,7 @@ import {
 } from "../helpers/native-writer-fixture.js";
 import { mergeDurationArtifacts } from "../helpers/duration-artifacts.js";
 import { NESTED_CALL_LIMIT } from "../helpers/call-limit.js";
-import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { removeGitBackedDir, removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 it.each([false, true])("holds shared-checkout writers through native closing (failure=%s)", async closingFailure => {
   const fixture = await makeNativeWriterFixture();
@@ -64,7 +64,7 @@ it.each([false, true])("holds shared-checkout writers through native closing (fa
   } finally {
     await writeFile(gate, "release");
     await Promise.allSettled([first.result, ...(second === undefined ? [] : [second.result])]);
-    await rm(fixture.root, { recursive: true, force: true });
+    await removeGitBackedDir(fixture.root);
   }
 }, 3 * NESTED_CALL_LIMIT);
 

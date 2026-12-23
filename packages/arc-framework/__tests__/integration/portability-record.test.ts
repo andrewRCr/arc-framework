@@ -1,5 +1,5 @@
 import { execFileWithTimeLimit } from "../helpers/exec-file-with-time-limit.js";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { NESTED_CALL_LIMIT } from "../helpers/call-limit.js";
@@ -8,13 +8,14 @@ import { parsePortabilityRecord, PORTABILITY_RECORD_FILE, PORTABILITY_RECORD_ENV
 import { decidePortability } from "../../src/lib/portability-check/rule.js";
 import { readKnownFailures } from "../../src/lib/portability-known-failures.js";
 import { shardRecord } from "../helpers/portability-record-fixture.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 type Fixture = Awaited<ReturnType<typeof makeVitestControllerFixture>>;
 
 async function withFixture(check: (fixture: Fixture) => Promise<void>) {
   const fixture = await makeVitestControllerFixture();
   try { await check(fixture); }
-  finally { await rm(fixture.root, { recursive: true, force: true }); }
+  finally { await removeGitBackedDir(fixture.root); }
 }
 
 async function run(fixture: Fixture, args: string[] = [], env: NodeJS.ProcessEnv = {}) {

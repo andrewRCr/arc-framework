@@ -1,13 +1,14 @@
 /** Reach empty shares qualify only with native preflight, awaited closing and zero execution. */
 import { createHash } from "node:crypto";
 import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeNativeReachFixture } from "../helpers/native-reach-fixture.js";
 import { readNativeShardObservations } from "../helpers/native-shard-evidence.js";
 import { qualifyNativeShardMembership, type NativeMembershipRun } from "../helpers/native-shard-qualification.js";
 import { NESTED_CALL_LIMIT } from "../helpers/call-limit.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 it("qualifies one closed empty Reach share without accepting ordinary empty runs or native close failures", async () => {
   const fixture = await makeNativeReachFixture(["a"]);
@@ -72,5 +73,5 @@ it("qualifies one closed empty Reach share without accepting ordinary empty runs
     expect(failedRun.observations).toEqual([]);
     expect(() => qualifyNativeShardMembership(baseline!, shards.map(run => run === emptyRun ? failedRun : run), 4))
       .toThrow("Native command failed or has incomplete run observations.");
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, 7 * NESTED_CALL_LIMIT);

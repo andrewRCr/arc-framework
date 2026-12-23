@@ -1,10 +1,11 @@
 /** Native discovery cleanup survives invalid shard duration input and admits a repaired retry. */
 import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
 import { makeVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 const sourcePackage = resolve(import.meta.dirname, "../..");
 
@@ -49,5 +50,5 @@ finally { process.exit(process.exitCode || 0); }
     const repairedEvents = (await readFile(fixture.events, "utf8")).split("\n");
     expect(repairedEvents).toContain("integration-setup");
     expect(repairedEvents.filter(event => event === "closed")).toHaveLength(3);
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, 60_000);
