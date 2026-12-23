@@ -1,0 +1,143 @@
+findings:
+  - id: R1
+    title: Automatic cleanup can retire a stub after another session adds a draft
+    severity: major
+    locus: "spec-shared-inbox-model.md, D2.8 lines 641–645"
+    evidence: >-
+      `handlers/abandon-store.ts:22–34` invokes abandonment by name. `lib/work-unit/verbs/abandon-store.ts:21–32,55–80`
+      rereads the current primary and accepts Planning and Active units. `lib/work-unit/lifecycle-store-executor.ts:116–123`
+      binds retirement to the primary's version. `lib/store/ref/record-version.ts:8–13` excludes companion contents from
+      that version, and `lib/store/kinds/lineage/check.ts:23–31` checks held inbound entries.
+    rationale: >-
+      When all of triage's moves fail, another session can save a draft after triage's unchanged-stub check and before
+      retirement publishes. The primary can still match and the inbound list can still be empty. The prescribed
+      `arc abandon` can then retire the live draft. Bind automatic retirement to the creation state, including
+      companion versions and absences, or leave the stub when that state cannot be proved.
+    fails: "Closure of F18 and new failure at the retirement boundary."
+
+  - id: R2
+    title: The one-time save can resurrect an entry during its prescribed maintenance window
+    severity: major
+    locus: "spec-shared-inbox-model.md, D3.6 lines 763–780"
+    evidence: >-
+      D3.6 pauses Errand starts and triage. D1.6 permits direct project-entry removal outside either workflow.
+      `lib/inbox/removal.ts:25–35` shows the list mutation. `review-probes/fold-check.mjs` exercised
+      `chooseEntries` in `lib/store/concurrency/entry-merge.ts:31–45` and confirmed that a stale opening-sentence
+      edit restores a concurrently removed row.
+    rationale: >-
+      After the maintainer refreshes the file, another session can remove an already-resolved project entry directly.
+      Both sessions obey the prescribed pause, and the subsequent save can restore the finished work. The window needs
+      to cover other ways of taking entries out, or the save needs a version check and a way to reapply edits to the
+      surviving entries.
+    fails: "Closure of F7 and failure behavior of the one-time edit."
+
+  - id: R3
+    title: Failed full-start rollback still lacks a recovery path for a refused return
+    severity: major
+    locus: "spec-shared-inbox-model.md, D1.4 lines 243–246 and D1.10 lines 416–417"
+    evidence: >-
+      `handlers/errand.ts:611–614` calls `prepareErrandReturn` during rollback. `lib/inbox/errand-return.ts:64–76`
+      can refuse a same-ID destination clash. `lib/errand/open.ts:444–483,496–538` distinguishes complete rollback,
+      retained or unestablished provisioning, and failed rollback. Its error prompt at lines 553–559 says to inspect
+      retained evidence. `run-errand.md:47` renders that prompt and stops.
+    rationale: >-
+      After a full start moves an entry, a concurrent edit can survive back into the origin inbox before a failed
+      provisioning attempt tries to return the entry. The return can refuse even when no checkout or marker remains.
+      The fold covers successful return and known residue, leaving this outcome without a specified continuation.
+      Preserve the specific return refusal and test that its remedy lets the caller resume or finish the rollback.
+    fails: "Closure of F15 and DEV-RULES.PROJECT's Recovery-complete refusals."
+
+  - id: R4
+    title: The same-ID capture exception can still accumulate receipts without any moves
+    severity: major
+    locus: "spec-shared-inbox-model.md, D3.5 lines 737–757 and Performance line 882"
+    evidence: >-
+      `lib/inbox/route-prepare.ts:35–50` accepts an explicit ID absent from the destination list.
+      `lib/inbox/mover.ts:35–51` and `lib/inbox/receipts.ts:82–88` use a fresh key for each receipt.
+      `lib/inbox/partial-origin.ts:14–17` removes the origin on partial close without moving it.
+      `lib/inbox/survivors.ts:13–20` reads every receipt when an inbox has rows.
+    rationale: >-
+      Start with an existing receipt, such as one written before the upgrade. If a recurring import inserts the same ID
+      after each partial close, every insertion qualifies for a new receipt and no move sweeps them. `arc inbox` can
+      therefore do more work for each past occurrence even with a fixed live list size. The exception needs a bound
+      that also holds when no move follows.
+    fails: "Closure of F23 and DEV-RULES.PROJECT's Cost at scale."
+
+  - id: R5
+    title: The revised work-count check can pass without exercising the new lookup paths
+    severity: major
+    locus: "spec-shared-inbox-model.md, Testing lines 935–941 and success criterion 8"
+    evidence: >-
+      `__tests__/helpers/store/ref-projection-timing-workload.ts:41–50,110–124` seeds a project entry with no wait
+      and no Errand queue. `__tests__/helpers/store/cli-invocations.ts:24–48` invokes plain inbox listings.
+      `__tests__/helpers/store/cli-output-evidence.ts:154–157` checks the source ID and title.
+      `lib/store/ref/lookup-trees.ts:49–51` includes archive refs in the existing name lookup.
+    rationale: >-
+      When an adopter first adds a named wait or queues an entry that needs the new open-work lookup, an implementation
+      that falls back to the archive-reading lookup can pass the specified count comparison. The existing fixtures
+      never require that work. Exercise the new view and offer paths at both archive sizes and assert that the wait
+      or eligibility decision ran before comparing counts.
+    fails: "Closure of F25 and verification of DEV-RULES.PROJECT's Cost at scale."
+
+  - id: R6
+    title: Expanded activation cleanup can remove edits made after a plan absorbed an entry
+    severity: major
+    locus: "spec-shared-inbox-model.md, Shipped text that changes, lines 797–798"
+    evidence: >-
+      `strategy-planning-module.md:110–115` describes the old absorption flow as leaving its source in the inbox
+      until activation. `activate-design-unit.md:185–193` takes the personal entry's version from the activation-time
+      listing and deletes the project row by hand. The fold keeps this cleanup and extends it to `none` and `external`.
+      `lib/inbox/removal.ts:25–35` compares the submitted version with the current row.
+    rationale: >-
+      A plan written before the change can contain the original concern while the inbox row has since gained a second
+      requirement. In a mode newly covered by cleanup, passing the current version to `arc entry remove` can remove
+      both. The cleanup needs to bind removal to the absorbed content. If the older plan cannot establish that basis,
+      the current row needs a fresh disposition.
+    fails: "Completeness of F19's legacy path and new failure in the additional modes."
+
+  - id: R7
+    title: "Correction — automatic queue conflict settlement can discard a distinct pick"
+    severity: minor
+    locus: "spec-shared-inbox-model.md, D1.3 lines 216–219"
+    evidence: >-
+      `lib/inbox/queue.ts:11–12,109–115` uses an inbox-qualified reference but enforces uniqueness by bare ID.
+      `lib/store/concurrency/entry-merge.ts:31–53` also keys by bare ID. The focused probe produced one conflict
+      from two different same-ID entries, one personal and one project.
+    rationale: >-
+      If the same identity queues those two entries independently in two clones, a named start that settles the
+      resulting conflict can discard the separate pick. The approved automatic settlement is implementable.
+      The rationale should identify this trigger and its loss explicitly.
+    fails: "Behavioral grounding of F27's rationale."
+
+  - id: R8
+    title: "Correction — the supplied inbox contains 152 entries with 137 retained dates"
+    severity: minor
+    locus: "spec-shared-inbox-model.md, D3.6 lines 763–771"
+    evidence: >-
+      The production `parseEntryList` and a heading count both found 152 entries in `.arc/backlog/INBOX.PROJECT.md`.
+      The focused probe found 137 retained date lines and confirmed the three largest date groups contain 66, 33,
+      and 19 entries. The clone has no ARC refs for reconstructing an earlier inventory or the true capture dates.
+    rationale: >-
+      The maintainer applying the one-time edit will encounter 152 rows in the supplied snapshot. Correcting the
+      snapshot denominator leaves the backfill rule and batch sizing intact.
+    fails: "Behavioral grounding of the F6 inventory correction."
+
+withstood:
+  - >-
+    Moving the observation comparison ahead of stale-merge preparation targets the expensive path in the ref backend.
+    The existing captured-view comparison can still run at publication. The reported 1,023-version, six-second,
+    1.8 GB measurement could not be repeated because the clone has no ARC refs.
+  - >-
+    Queue picks, short-list drafting, and partial abandon no longer prescribe an entry edit. The merge probe confirmed
+    that an unchanged row disappears after removal, while a genuine review edit can survive it.
+  - >-
+    The close-offer fix addresses the closing Errand as a wait dependency. Source tracing found that full close selects
+    before store retirement and partial close selects before releasing the marker, so both paths need the stated
+    closing-subject treatment.
+  - >-
+    The older-carry probe confirmed that source `Kind` and `Reviewed` can replace the home's values, or disappear when
+    absent from the source, while the older writer keeps the home's managed `Created`.
+
+verdict: No, Andrew. Material gaps remain in the fixes. Source-grounding scope `fold`, runner `separation-failure` because the supplied action account included author rationale for F13 and F28, session files loaded none.
+
+Findings: 0 critical, 6 major, 2 minor
