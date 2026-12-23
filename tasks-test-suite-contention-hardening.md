@@ -331,10 +331,11 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   matching archives itself by name for all three platforms and the lifted jobs, since the check's `parseRecord`
   (`src/lib/portability-check/records.ts`) takes only Windows and macOS shards. It exports the check's time-limit and
   entry matching (`isTimeLimit` and `matches`, private to `rule.ts`) without changing the check's verdict, and reads
-  each report row's `duration`, `location` and `meta`, which `portability-verdict`'s report parser drops. These are at
-  that change's head `65aafc463d`, unmerged; 2.1's effective-limit arithmetic is shared too.
+  each report row's `duration`, `location` and `meta`, which `portability-verdict`'s report parser drops. These stand
+  as merged at `66c4003482`; 2.1's effective-limit arithmetic is shared too.
 
-- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 4.3's audit, 2026-12-21
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 4.3's audit, 2026-12-21, and § Task 4.3's
+  audit, second half, 2026-12-23
 
     - `[x]` **4.3.a Read nights, named runs and their reports**
         - `readRunReports` (`src/lib/time-limit-derivation/runs.ts`) reads the newest completed scheduled nights on
@@ -348,10 +349,24 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           On run `50551771228` and nightly `50769072205` its counts match the reports' rows exactly.
 
     - `[ ]` **4.3.c Classify timeouts from the shard record**
+        - The port reads `full-portability-record.json` from each report's archive beside the report. One classifier
+          in `rule.ts` returns the timer a time-limit error names (case, hook or helper), and the check's
+          `isTimeLimit` is defined through it, so the check's verdict is unchanged. A lifted job uploads as
+          `full-portability-report-<platform>-<job number>-<attempt>`, which `derivationArtifact` already takes and
+          4.5.a uses; its record's shard is never compared with that name.
         - Build `test-first` (one behavior at a time):
             - § 6 "Timeouts": each failed case classified by the timer its first recorded error names
-            - § 6 "Reports without the record"
+            - a suite's or file's own hook stop, classified as a hook stop with the cases it blocks; a case that failed
+              with no error of its own under it is blocked, never a case-limit stop
+            - a case cut right after a cut case in its file, within one record, is marked with the earlier case; a cut
+              is § 15's (Vitest's case or per-case-hook stop), never a helper's limit
+            - § 6 "Reports without the record", including a run before the record, the timing reports and an archive
+              without the file
             - a case the known-failures list holds with an entry its time-limit error matches is marked listed
+        - A read-only script beside `src/scripts/portability-verdict.ts`, with its own npm script, reads a window and
+          named runs and prints the runs read, the samples by platform and the classified timeouts; it writes nothing.
+        - On run `51431944110`, every failed row of a report with a record joins its record's task, and the timeouts
+          by timer and platform go into `notes-test-suite-contention-hardening.md` § Task 4.3's audit, second half.
 
 ### `[ ]` **4.4 Plan the lifted-limit run — § 7**
 
@@ -472,6 +487,10 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
 - _Goal:_ In its first-derivation mode the script replaces the interim classes and factors with derived ones, may set a
   class below today's value, and protects each case the lifted run left unresolved with a floor.
+
+    - _Note:_ Before this task starts, the default polling deadlines (`vi.waitFor`, `expect.poll` and `vi.waitUntil`
+      without a timeout) go through the amendment gate (`notes-test-suite-contention-hardening.md` § Task 4.3's audit,
+      second half; inbound `6d42736d`).
 
     - Build `test-first` (one behavior at a time):
         - each rule of § 8.3
