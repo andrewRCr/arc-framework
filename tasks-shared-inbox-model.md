@@ -105,7 +105,7 @@ has changed yet apart from what an entry keeps when it moves.
   `.arc`. Where the real primary checkout has no `.arc`, each read starts Git once and reports the checkout as not
   found.
 
-### `[ ]` **1.6 One read of all open work — D1.9**
+### `[x]` **1.6 One read of all open work — D1.9**
 
 - _Goal:_ A rule can ask which open work a name or an ID belongs to, in one read whose cost does not grow with finished
   work.
