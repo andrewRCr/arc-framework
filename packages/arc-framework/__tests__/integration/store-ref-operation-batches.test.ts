@@ -82,6 +82,18 @@ for (const [operation, absent] of operations) {
   }));
 }
 
+it("resets before the read of open work and refreshes after it", async () => withCommandScope(async scope => {
+  const fixture = createReferenceFixture();
+  const { reference } = await seed(fixture, fixture.reference("work-item/meta"));
+  const reset = vi.spyOn(scope.batchReader, "reset");
+  const readConfig = vi.fn<() => Promise<number>>().mockResolvedValueOnce(1).mockResolvedValue(2);
+  const key = {}, config = () => scope.remember(key, "config", readConfig);
+  expect(await config()).toBe(1);
+  expect(await scope.wrapStore(fixture.store).openWork?.()).toMatchObject({ status: "ok", result: { items: [{ reference }], unread: [] } });
+  expect(reset).toHaveBeenCalledTimes(1);
+  expect(await config()).toBe(2);
+}));
+
 it("answers empty batches without yielding readers, calling the store, or refreshing configuration", async () => withCommandScope(async (scope, commandStore) => {
   const reset = vi.spyOn(scope.batchReader, "reset");
   const readMany = vi.fn(async () => []), lookupSlugs = vi.fn(async () => []);

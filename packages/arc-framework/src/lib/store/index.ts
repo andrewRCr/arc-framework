@@ -5,6 +5,7 @@ export * from "./identity.js";
 export * from "./placement.js";
 export * from "./links.js";
 export * from "./lookup.js";
+export * from "./open-work.js";
 export * from "./conflict.js";
 export * from "./refusal.js";
 export * from "./read.js";

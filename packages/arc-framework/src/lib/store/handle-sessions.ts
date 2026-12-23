@@ -53,6 +53,10 @@ export function createCommandStore(live: Store, openSession?: OpenSession): Stor
       history: input => sessions.read(store => store.history(input)),
       changes: input => sessions.read(store => store.changes(input)),
       lookup: input => sessions.read(store => store.lookup(input)),
+      ...live.openWork && { openWork: () => sessions.read(store => {
+        if (!store.openWork) throw new Error("The command's read session does not implement openWork");
+        return store.openWork();
+      }) },
       write: input => sessions.storeChange(() => live.write(input)),
       batch: input => sessions.storeChange(() => live.batch(input)),
       pull: input => sessions.storeChange(() => live.pull(input), { maintains: true,

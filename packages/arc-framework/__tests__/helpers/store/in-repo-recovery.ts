@@ -143,6 +143,14 @@ async function selectCapableBackend(fixture: ConformanceFixture, repairs: Repair
       observations: [{ reference: selected.reference("personal/document", "two"), expected: null }] });
     } };
   }
+  if (caseId === "unsupported:open-work") {
+    repairs.set(caseId, async () => { switched = true; });
+    return { run: async () => {
+      const { store } = switched ? capable : fixture;
+      if (!store.openWork) throw new Error("Expected a read of open work");
+      return store.openWork();
+    } };
+  }
   let migrated = capable.reference("work-item/meta");
   const tracked = fixture.reference("work-item/meta");
   let current = caseId === "unsupported:completed-create" ? undefined : await seed(fixture, tracked);

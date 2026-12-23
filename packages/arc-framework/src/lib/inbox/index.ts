@@ -14,3 +14,4 @@ export { prepareErrandReturn, type ErrandReturn } from "./errand-return.js";
 export { removeInboxEntry, type EntryRemoval } from "./removal.js";
 export { removePartialOrigin } from "./partial-origin.js";
 export { readPartialErrand, type InFlightEntry, type PartialErrandRead } from "./in-flight-entry.js";
+export { readOpenWorkInClone, type OpenPartialErrand, type OpenWorkInClone, type UnreadPartialErrand } from "./open-work.js";

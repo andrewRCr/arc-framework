@@ -2,7 +2,7 @@
 
 import type {
   BatchInput, BatchResult, ChangesInput, HistoryEntry, ListInput, ListingOutcome, LookupInput,
-  LookupResult, ReadInput, RecordReference, StateVersion, Store, StoreRecord, StoreResult,
+  LookupResult, OpenWork, ReadInput, RecordReference, StateVersion, Store, StoreRecord, StoreResult,
   PullInput, PullResult, PushInput, PushResult, MaintainResult, WriteInput, WriteResult,
 } from "../../../src/lib/store/index.js";
 import { currentStateVersion, type MemoryState } from "./model.js";
@@ -12,6 +12,7 @@ import { malformedChangesLimit } from "../../../src/lib/store/malformed-input.js
 import { changesReference, historyReference, listReference, readReference, checkedMemoryHistory } from "./read.js";
 import { batchReference, writeReference } from "./write.js";
 import { lookupReference } from "./lookup.js";
+import { openWorkReference } from "./open-work.js";
 import { pullReference, pushReference } from "./sync.js";
 
 /** Runtime configuration shared by reopened instances and the in-memory remote. */
@@ -80,6 +81,9 @@ export class ReferenceBackend implements Store {
 
   /** Resolve names, origins, logical claims and repository-qualified code links. */
   async lookup(input: LookupInput): Promise<StoreResult<LookupResult>> { return lookupReference(this.context, input); }
+
+  /** Return every open item, naming each one that could not be read. */
+  async openWork(): Promise<StoreResult<OpenWork>> { return openWorkReference(this.context); }
 
   /** Publish eligible families against the injected in-memory remote. */
   async push(input?: PushInput): Promise<StoreResult<PushResult>> {

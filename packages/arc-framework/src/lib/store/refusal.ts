@@ -24,6 +24,7 @@ export const UNSUPPORTED_CASES = {
   "unhomed-kind": "terminal",
   "batch-observations": "terminal",
   "projection-admission": "terminal",
+  "open-work": "terminal",
   "personal-history": "terminal",
   "links-write": "terminal",
   "placement-move": "terminal",

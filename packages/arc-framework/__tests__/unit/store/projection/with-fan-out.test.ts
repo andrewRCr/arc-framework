@@ -17,20 +17,23 @@ function interpose(store: Store, overrides: Partial<Store>): Store {
   } });
 }
 
-it("forwards each batch unchanged without capturing fan-out authority", async () => {
+it("forwards each batch and the read of open work unchanged without capturing fan-out authority", async () => {
   const fixture = createReferenceFixture();
   const reference = fixture.reference("work-item/meta");
   const slug = SlugSchema.parse(reference.owner.name);
   const slugs = [slug];
   const records = [await fixture.store.read({ reference })];
   const matches = [await fixture.store.lookup({ kind: "slug", slug })];
+  const openWork = { status: "ok" as const, result: { items: [], unread: [] } };
   const source: Store = interpose(fixture.store, {
+    openWork: vi.fn(async function (this: Store) { expect(this).toBe(source); return openWork; }),
     readMany: vi.fn(async function (this: Store) { expect(this).toBe(source); return records; }),
     lookupSlugs: vi.fn(async function (this: Store) { expect(this).toBe(source); return matches; }) });
   const capture = vi.fn(() => null);
   const wrapped = withFanOut(source, { capture, report: cause => { throw cause; } });
   expect(await wrapped.readMany?.({ references: [reference] })).toBe(records);
   expect(await wrapped.lookupSlugs?.({ slugs })).toBe(matches);
+  expect(await wrapped.openWork?.()).toBe(openWork);
   expect(source.readMany).toHaveBeenCalledExactlyOnceWith({ references: [reference] });
   expect(source.lookupSlugs).toHaveBeenCalledExactlyOnceWith({ slugs });
   expect(capture).not.toHaveBeenCalled();

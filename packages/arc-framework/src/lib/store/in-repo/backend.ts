@@ -39,6 +39,8 @@ export function createInRepoBackend(ports: StorePorts): Store {
       return malformed ? refuse(malformed) : trackedChanges(context, input);
     }),
     lookup: (input) => runOperation(() => dispatchedLookup(context, input)),
+    openWork: () => runOperation(() => unsupported("open-work",
+      "The interim backend cannot return every open item in one read", "Look each name up, or use an off-branch backend.")),
     push: () => runOperation(async () => { await refuseIfImported(context); return (await import("./sync.js")).pushInRepo(context); }),
     pull: () => runOperation(async () => { await refuseIfImported(context); return (await import("./pull.js")).pullInRepo(context); }),
     maintain: () => Promise.resolve({ status: "ok", result: { measurements: null } }),

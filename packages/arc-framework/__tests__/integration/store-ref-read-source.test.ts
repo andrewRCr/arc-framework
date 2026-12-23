@@ -100,6 +100,15 @@ describe.each(["default", "separate"] as const)("read-source store (%s)", (layou
     expect(success(await h.b.store.lookup({ kind: "slug", slug: SlugSchema.parse("local-only") })).reference.owner.name).toBe("local-only");
   });
 
+  it("returns the upstream's open work alone", async () => {
+    const h = await sourceFixture(layout);
+    await addLocalOnly(h);
+    success(await h.b.store.pull());
+    if (!h.source.openWork || !h.b.store.openWork) throw new Error("Expected a read of open work");
+    expect(success(await h.source.openWork())).toMatchObject({ items: [{ name: "alpha", reference: h.primary }], unread: [] });
+    expect(success(await h.b.store.openWork()).items.map(({ name }) => name).sort()).toEqual(["alpha", "local-only"]);
+  });
+
   it("retains the source version without replacing the main store's version", async () => {
     const h = await sourceFixture(layout);
     success(await h.b.store.pull());
