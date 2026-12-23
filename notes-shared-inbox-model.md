@@ -237,8 +237,8 @@ other looks as `advisory-design-review-report.md`. What was taken, and why:
 ### Spec, pass 2 of 2 (2026-12-22)
 
 - **Reviewed:** `spec-shared-inbox-model.md` at
-  `0aeb3bee91b859cf1d08a0a53bf719780672fa54e186a8595a92d43db4f39c9b`, by an independent reviewer in a disposable clone. A
-  second reader on another model reviewed the same version, and its findings joined the set.
+  `0aeb3bee91b859cf1d08a0a53bf719780672fa54e186a8595a92d43db4f39c9b`, by an independent reviewer in a disposable clone.
+  A second reader on another model reviewed the same version, and its findings joined the set.
 - **Rubric:** proportionality, design audit and spec review.
 - **Reports:** `0b3ed242b9bc1e6e3b8c9bd4a695f0a00a12482b707a9c5b7a27272760f41f70` (counts), prompt
   `26607658197adc8ad0ded2cf42833bdcc1f9d12452582fcc85252608e30e608d`; second reader
@@ -246,7 +246,7 @@ other looks as `advisory-design-review-report.md`. What was taken, and why:
   `70c46d16b5eae0a68e7c16c51e93e46668f3b54b2cd523bd67a3f81e4c5f37c7`.
 - **Result:** 28 findings after merging four that both readers made, verified as 8 major and 20 minor. 26 fixed, 2
   rejected. F1 to F11 are the first reader's and F12 to F28 the second's.
-- **Folded version:** `2a26080ec00e13f3420c12c99121ff7e4e7ab0eeff87f850fbb370dd1f62aba0`.
+- **Folded version:** `5f7f020ae40d9625a9fca2f6c5f555dc0b09402f3c670a2b8334da686ec13c6e`.
 
 | Finding                 | Grade | Action and tag                                                                                          |
 | ----------------------- | ----- | ------------------------------------------------------------------------------------------------------- |
