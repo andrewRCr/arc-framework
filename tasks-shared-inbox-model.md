@@ -53,9 +53,9 @@ has changed yet apart from what an entry keeps when it moves.
           on the first attempt or on every one.
         - Give it a switch that takes the observations out of the batch. The test of a refusal runs both ways, and must
           fail without them wherever the store alone would merge the older write. A refusal made before the write, and a
-          first write that the store refuses by itself, pass either way. A race that goes again lands either way too,
-          because the store merges the older write, so its test shows that the command read its lists again and that the
-          store merged nothing.
+          first write that the store refuses by itself, pass either way. A race that goes again may land without them
+          too, because the store can merge the older write, so its test shows that the command read its lists again and
+          that the store merged nothing.
         - Have `createInboxHarness` use the production `Queue` grammar in place of the one `createReferenceFixture`
           declares.
 
@@ -432,8 +432,9 @@ read it plans from. The Errand commands share the files that open, link, abandon
 changed together.
 
 _Exit criterion:_ In one clone, a triage, captures and Errand starts run at the same time under full protection, and
-every entry ends in exactly one place with its text whole. Every case in the design's race table that needs no wait
-passes, and the test of a refusal fails without the observation wherever the store alone would merge the older write.
+every entry ends in exactly one place with its text whole. Every case in the design's race table passes, apart from the
+next offer that a close prints and the report of a fold or a merge that stops, which later phases build. The test of a
+refusal fails without the observation wherever the store alone would merge the older write.
 
 ### `[ ]` **3.1 A queue set refuses a changed queue and settles conflicts by name — D1.3, D1.10**
 
@@ -735,11 +736,16 @@ review.
 
     - `[ ]` **4.4.b Treat the closing Errand as ended**
         - The next offer is chosen before the Errand is retired, in the full close (`prepareInbox`) and the partial one
-          (`settleStorePartialCapture`). Choose it as if that Errand had ended.
+          (`settleStorePartialCapture`). Work it out as the queue will stand once that Errand has ended, and print it
+          only when the close succeeds.
         - Build `test-first` (one behavior at a time):
             - a queued entry waits on the closing Errand: the close offers that entry, and starting from the offer works
             - the closing Errand holds a queued entry: the close reports the entry as finished with it, offers the next
               ready one, and leaves the queue as it was
+            - an edit brought such an entry back to its inbox: the close offers what a start from that offer then
+              accepts
+            - the close refuses after the offer was worked out: it prints no offer and calls nothing finished, and the
+              close that then succeeds does
 
     - `[ ]` **4.4.c Say "queued"**
         - Replace "execute-bound" in the text a person sees, starting with `buildErrandNextResult`. State kept in
@@ -832,7 +838,8 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
           every command that writes one, `arc save` included. Measure the list as stored after the write, because two
           edits can pass 80% only once they are merged.
         - Build `test-first` (one behavior at a time):
-            - a capture, a move that fills one of its two lists, and an `arc save` each warn and name the list
+            - a capture, a move that fills one of its two lists, an edit, a split, an abandon and an `arc save` each
+              warn and name the list
             - a save merges with another session's capture, and only the merged list is over 80%: the save warns
             - a refused write warns about nothing
 
@@ -871,7 +878,8 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
         - The report names each move made without asking, with the four answers behind it and, for an unstarted unit,
           why nothing is lost by waiting. It also names whose list each entry joined, and what was left and why. When a
           fold's or a merge's removal refuses, it names both places that now hold the text, or says that the second is
-          not known, and asks which stays.
+          not known, and asks which stays. When a merge's removal refuses because the entry that stays has changed or
+          gone, it says so, and the other keeps its place.
         - Keep the rule for an outside tracker (§ 4), the offer to go through a unit's own list again, the closing step
           that lists ended design units' scratch folders, and the hand-off of chosen work to `run-errand`.
 
@@ -934,8 +942,10 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
 
     - `[ ]` **5.6.a Count the work of the new reads**
         - Add a second project to `store-cli-counts.e2e.test.ts`, at both sizes, with waiting entries, a queue and old
-          receipts. Run the view with a named wait, an offer with a queued waiting entry, a move between inboxes that
-          deletes old receipts, and the triage read with a named unit.
+          receipts. Give both sizes the same number of abandoned and split-up units, because listing receipts already
+          reads a file for each (`projectionLatencyCounts` has more of them in the larger one). Run the view with a
+          named wait, an offer with a queued waiting entry, a move between inboxes that deletes old receipts, and the
+          triage read with a named unit.
         - Check that each command decided what it was meant to, and that none starts Git more often or reads more
           objects in the larger project, which has more finished units.
         - The rows for today's commands keep their numbers. Raising one needs the Owner's approval, with both counts and
