@@ -1,0 +1,83 @@
+findings:
+  - id: F1
+    title: "A failed full start can leave an Errand with no branch for the prescribed abandon"
+    severity: major
+    locus: "D1.4 lines 243–248 and D1.10 lines 418–420"
+    evidence: "packages/arc-framework/src/lib/errand/open.ts:244–274 claims before allocation and enters identity-only rollback on refusal, before branch creation. open-runtime.ts:157–167 invokes the rollback callback in handlers/errand.ts:611–614. Its prepareErrandReturn calls returnToDestination in lib/inbox/errand-return.ts:64–76, which prescribes a carry and retry of abandon. lib/errand/abandon-runtime.ts:85–89,276–286 requires the local branch even without a checkout."
+    rationale: "If a concurrent save restores the origin after adoption and allocation then refuses, the carry can succeed but abandon still refuses with preservation-unproven. Specify how to recover this unprovisioned claim and test the printed continuation with no branch or marker."
+    fails: "Design-audit failure behavior and Recovery-complete refusals. The repair ends at a prerequisite the failed start never established."
+
+  - id: F2
+    title: "A queued wait can miss every review even when its owner runs housekeeping regularly"
+    severity: major
+    locus: "D2.4 lines 531–544, D2.7 lines 589–599, D3.2 lines 679–707 and the outcome at line 1005"
+    evidence: "D1.2–D1.3 allow edits to queued entries and retain their membership. D2.7 passes over a waiting member and never dates a pick. D3.2 omits the reader's entire queue. packages/arc-framework/src/lib/inbox/offer.ts:35–47 selects without removing skipped references. .arc/completed/2026-q4/04_storage-contract/spec-storage-contract.md:1383–1395 requires an unrun queue to hide nothing."
+    rationale: "A solo user queues a ready entry, then records a wait on another entry's ID. When the dependency disappears its status is unknown, so the offer skips it. Even after repeated housekeeping the review that should ask about that wait never sees it. Define how outstanding picks resurface for a decision, or state the exclusion, loss and narrower success measure."
+    fails: "Design-audit goal coverage and spec-review coherence. Goal 4 and the 30-day outcome have no bound for the only reviewer in a solo project."
+
+  - id: F3
+    title: "A backlog fold can still duplicate work after the move succeeds"
+    severity: critical
+    locus: "D2.8 lines 638–652, D1.10 line 427 and success criterion 2"
+    evidence: ".arc/system/methods/route-discovered-work.md:167–168,197–199 allows a drain to fold a note into a backlog stub and another drain to re-triage it to a different home. packages/arc-framework/src/lib/inbox/admission.ts:36–41 permits that extraction. .arc/system/workflows/arc/supplemental/drain-inbox.md:144–149 saves the prose separately from removal. The save builds its own observations at submission in lib/store/projection/submission.ts:48–68. D1.1 supplies no binding to the earlier inbound read."
+    rationale: "After session A moves a note into stub X and reads it for a fold, session B moves it on to Y. A can still save the note into X. The later folded removal detects the missing row too late. Specify how the fold binds its saved prose to the inbound version or reconciles a lost race, and interleave the second route after the first move."
+    fails: "Design-audit efficacy and spec-review coherence. This breaks goal 5 within one clone under full protection. D1.10 tests only the competing start before the move."
+
+  - id: F4
+    title: "Replaying an insertion with the same ID can hide a live full Errand and permit a second start"
+    severity: major
+    locus: "D1.1 lines 157–158, D1.2 line 173 and D3.5 lines 745–752"
+    evidence: "packages/arc-framework/src/lib/inbox/route-prepare.ts:35–50 keeps the supplied ID and checks for a clash only in the destination rows. review-probes/entry-roundtrip.mjs confirms ID preservation on replay. mover.ts:38–51 orders the insertion receipt after the move. receipts.ts:61–63 and errand-home.ts:15–24 take the latest receipt and return no holder for an inbox destination. errand-adoption.ts:144–164 then admits a new start."
+    rationale: "An import retries the same project entry after a lost response. Between attempts a full Errand takes it, freeing its ID in the inbox. The retry supersedes the evidence the start checks and the same work can run again under another name. Specify how to refuse, disambiguate or make the retry idempotent while the old claim is live. Test replay before that Errand ends."
+    fails: "Design-audit efficacy and source-grounding propagation. The special receipt on insert changes the holder check within one clone without any random collision."
+
+  - id: F5
+    title: "An open Errand can contain an entry no receipt identifies, even for its owner"
+    severity: major
+    locus: "D1.9 lines 378–386, D2.4 lines 531–533 and success criterion 6"
+    evidence: "packages/arc-framework/src/lib/inbox/errand-adoption.ts:119–129 creates a description entry with an ID and a null source for a full start from text. receipts.ts:82–88 emits nothing when neither endpoint is an inbox. carry.ts:28–37 also creates a new cited ID. .arc/system/workflows/arc/supplemental/run-errand.md:103–105 exposes the description through arc inbox. The D1.9 metadata has names and UIDs, with no entry IDs."
+    rationale: "A person starts a full Errand from text, lists its description and puts that ID in a project wait. D2.4 says it is open, yet a receipt lookup cannot find it. A scan of every description exceeds the stated read plan. Define a truthful unknown result for untraceable IDs or a bounded way to locate them, and test this path before and after close."
+    fails: "Spec-review binding completeness and source-grounding behavior. The asserted link from an open description to a receipt is absent on an ordinary start."
+
+  - id: F6
+    title: "The rule for changing another owner's backlog entry misses the late-edit replacement path"
+    severity: major
+    locus: "D1.6 lines 302–317 and Authority and trust lines 873–874"
+    evidence: "Under packages/arc-framework/src/lib, work-unit/verbs/stub.ts:133 gives a Planning stub an owner. store/projection/rights.ts:57–63 reserves inbound edits to that owner. inbox/carry.ts:28–37 calls inbox/admission.ts:47–50, whose mayReplaceEntry permits replacement on any backlog unit. The storage contract D11 lines 1353–1357 describes a new citing entry for another person's unit."
+    rationale: "Ana routes to Ben's unstarted stub. An edit in another clone survives and Ana carries it with the listed home version. Keeping today's route lets her replace Ben's text. Applying the stated edit right would require a citation or Ben's action. Specify the authority on this path and test the non-owner case. Matching a version establishes freshness only."
+    fails: "Spec-review binding completeness and source-grounding propagation. The route and projection checks give different results for the same change of prose."
+
+  - id: F7
+    title: "The project capture template still leads authors to omit the opening and labels"
+    severity: major
+    locus: "D1.6, D2.1–D2.3 and Shipped text that changes lines 787–806"
+    evidence: "packages/arc-framework/src/lib/inbox/route-template.ts:48–65 builds its own field list, always starting the body with an Observation bullet. Extending ENTRY_FIELDS and the per-list configuration does not add the new fields to that list. route-prepare.ts:35–41 directs a refused insertion to this template. __tests__/unit/lib/inbox/route-template.test.ts:17–48 checks personal and inbound examples."
+    rationale: "A person adding decided work directly to the project inbox fills the printed template and gets an unlabelled, title-only row. The one-time edit cannot cover subsequent additions. Include the project template, distinguish stamped fields and author inputs, and round-trip its filled example into the new view."
+    fails: "Source-grounding propagation. The command that teaches and repairs this supported capture path can still emit the old shape after all the listed guidance changes."
+
+  - id: F8
+    title: "The personal picker can start a different version from the one selected and checked"
+    severity: major
+    locus: "D1.1 lines 127–132, D1.4 lines 228–234, D2.6 lines 582–585 and the run-errand.md change at line 794"
+    evidence: "packages/arc-framework/src/commands/agenda/errand-captures.ts:7–23 reduces the parsed row to label and key. signal-errand.ts:20–27,50–55 recompiles the key as a named seed, separately from compileQueueHead. handlers/errand-entry-storage.ts:25–34 pulls before adopting it. D1.6 lets a split keep that ID on one part."
+    rationale: "A person picks a personal row and the workflow checks it against the code. The opening pull brings a correction or split retaining the ID. A bare named start now accepts the new text. Treating every agenda pick as a queue offer would reject a valid unqueued choice. Specify the version handoff for this non-queue path, including when to recheck a changed selection."
+    fails: "Spec-review binding completeness and design-audit mechanism validity. The two launch recipes leave the picker's version and its check before starting unbound."
+
+  - id: F9
+    title: "Correction — name the damaged-queue repair and the fixture that changes the grammar"
+    severity: minor
+    locus: "D1.3 lines 211–214 and D1.10 line 393"
+    evidence: "Under packages/arc-framework, src/lib/inbox/queue-storage.ts:24–33 readQueueState supplies foundVersion and src/lib/inbox/queue.ts:42–45 setErrandQueue uses replacement mode. __tests__/helpers/inbox-harness.ts:12–13 createInboxHarness takes the referenceDeclarations default from __tests__/helpers/store/reference-fixture.ts:23,60–64. That default is Entries, whereas src/lib/store/kinds/entry-configs.ts declares Queue."
+    rationale: "When implementing the damaged-queue races, using the shared harness unchanged exercises the wrong merge section. The spec correctly calls for the production grammar. Name the existing actors alongside the two claims."
+    fails: "Source-grounding, Name the actor. Both behaviors hold and the build decision is unchanged."
+
+withstood:
+  - "The existing store can check an observed list and its conflicts during publication. lib/store/ref/write-build.ts:120–125 rechecks the captured basis under commitRefStep and lib/store/record-observations.ts:25–43 compares presence, versions and conflict references. The earlier check in D1.1 also addresses the cost of preparing a stale merge."
+  - "The removal trailer reuses existing history without introducing a record kind. lib/store/commit-provenance.ts reads known fields individually. I found no materially cheaper composition that preserves the stated removal search, compatibility and ordinary-read cost requirements."
+  - "The revised review sequence advances past unanswered batches. The explicit external-tracker transition also distinguishes existing project queue members, new personal picks and named project starts."
+  - "The one-time edit covers both earlier-date spellings. The shipped parser found 151 rows, 137 with earlier-date lines and zero backticked Kind or Area values. The probe also confirmed that older moves preserve added field lines as prose and can reset Created."
+  - "The live-only lookup has an existing implementation basis in lib/store/ref/live-owners.ts. This clone contains no refs/arc/*, so the historical throughput, receipt volumes, store sizes and latency measurements could not be independently repeated."
+
+verdict: "Andrew, no. The specification still leaves material concurrency, recovery and authority decisions to task authors. Source-grounding scope artifact, runner independent, session files loaded none."
+
+Findings: 1 critical, 7 major, 1 minor
