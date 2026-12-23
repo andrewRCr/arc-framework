@@ -17,11 +17,6 @@
 - _Rank:_ `aE`
 - _Id:_ `cdbc495c`
 
-### **Match an archived selector diagnostic only within the requested owner's archive folder**
-- _Inbox:_ `personal`
-- _Rank:_ `aF`
-- _Id:_ `afc28597`
-
 ### **Give a refused review root-selection read the selector-restore remedy only when its own content caused the refusal**
 - _Inbox:_ `personal`
 - _Rank:_ `aG`
