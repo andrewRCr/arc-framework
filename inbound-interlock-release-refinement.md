@@ -71,3 +71,21 @@
   autonomy log, in `draft-autonomy-levels.md` § What a stop hands the Owner). Settle with that unit where the answer is
   recorded if this lands before its log exists. It adds a little to this unit's first size of 6 to 10 hours.
 - _Captured during:_ `autonomy-levels` draft-design, placing this unit's old draft
+
+### `[ ]` **Settle four gaps beside the always-on commands**
+
+- _Shapes:_ `What the streamlined commands owe beside a commit and a push`
+- _Created:_ `2026-12-23`
+- _Id:_ `3674f3ef`
+
+- _Observation:_ four paths reach a commit or a push without what the wrappers check, and each is a question for the
+  record that supersedes ADR-017. `arc rename` pushes the new branch and can delete the old remote one with no interlock
+  or documented exemption (`reconcileRenameRemoteBranch`). `arc release push` and `arc sync` don't notice a checkout
+  whose hooks directory is missing, where `arc release commit` refuses, so that push runs no gate. `ARC_SKIP` and
+  `HUSKY=0` pass through both wrappers unseen, and `DEV-RULES.ARC` names only the first. Exit code 10's remedy, "Run
+  session-init to disambiguate", also answers an unbound checkout, a store conflict and a failed store read. Read in the
+  code, not reproduced.
+- _Approach:_ decide each with the fixed grammar. Leanings: rename stays exempt, since a person runs it by name and it
+  proves the old head is preserved before deleting; the push takes the commit's hooks check; each cause of code 10 gets
+  its own remedy.
+- _Captured during:_ a read-through of the checks and interlocks.
