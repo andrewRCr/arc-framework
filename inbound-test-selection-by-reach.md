@@ -17,9 +17,10 @@
   - shared test fixtures import errand, manifest and review code directly.
   Trimming the first alone leaves 48 of 80 over 90%; the first two, 45, of which 16 change `lib/store` itself and 27
   come in through the third.
-- _Approach:_ treat the three together, and state the target as a share of replayed merges. The gain is the store
-  tier's cost, about 50 of a pull request's 150 runner minutes and 5 to 7 minutes of each local merge gate. It isn't
-  the pull request's wall time, since the integration and end-to-end tiers run whole beside it at about 12 minutes.
+- _Approach:_ treat the three together, and state the target as a share of replayed merges. The gain is
+  at most about 12 of a pull request's 135 runner minutes, and about 3 if imports from `lib/git` and `lib/*.ts` stay as
+  they are; 50 is the store tier's whole cost. It takes nothing off the wait, and the local merge gate no longer runs the
+  store suites. The draft's "Measured savings" has the figures.
 - _Evidence:_ `~/dev/agents/arc-framework/runs/shared/reach-selection-2026-12-21/`.
 - _Captured during:_ `project-manager.ARC`, the Owner's question on CI time and selection, 2026-12-21.
 
