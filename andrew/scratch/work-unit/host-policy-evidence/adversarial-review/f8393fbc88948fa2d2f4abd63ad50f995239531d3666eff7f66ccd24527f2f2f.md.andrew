@@ -1,0 +1,57 @@
+findings:
+
+- title: F1. The new Errand reconcile path still depends on the base-history gate
+  severity: major  
+  locus: D4 pre-approval reconcile, D8 ADR-054, and criterion 6.  
+  evidence: At `91a9fa8aca`, `composeCheckpointMovementPlan` still checks `integrationEvidenceComplete` before returning a clean reconcile. A disposable `git merge-tree` probe combining `9da8a73150` and `91a9fa8aca` removed that check from the shared planner, but left it in `manualBaseReconcile`. The Errand merge composition sets the flag from completed-history coverage. Checkpoint planner (`prerequisite/packages/arc-framework/src/scripts/integration/checkpoint.ts#L244`), Errand conflict remedy (`prerequisite/packages/arc-framework/src/scripts/integration/errand-merge.ts#L482`), Errand plan composition (`prerequisite/packages/arc-framework/src/scripts/integration/errand-merge-composition.ts#L80`)  
+  rationale: D8 says the gate is already gone, and D4 inherits the merge command’s conflict result. Even with the shared planner’s removal present, an Errand with a substantive conflict and incomplete history receives no pinned hand-resolution command. Criterion 6 needs that route to reach the approver before commit. The specification needs to account for the remaining guard when the prerequisite lands.  
+  fails: Behavioral grounding, propagation and completeness.  
+  trigger: Unusual. An Errand conflicts with a base that includes an unclassified commit, such as a directly pushed change. The surviving guard was confirmed in the dry-merge source.
+
+- title: F2. The plain check diagnostic can still stop hosted review before the merge decision
+  severity: major  
+  locus: D2’s list of check gates, D4’s plain-wait contract, and D8’s `code-review.md` edit.  
+  evidence: D4 describes the plain wait as reporting checks, and D8 repeats that description. The prerequisite’s `code-review.md` ends the foreground hosted attempt on `unavailable / retry` and stops on `failed / stop`. Both landing workflows invoke that method while hosted review is pending. The latest prerequisite also attaches the check observation to hosted await output without using it to decide the review result. Hosted-await method (`prerequisite/packages/arc-framework/arc/system/methods/code-review.md#L337`), Design-unit caller (`prerequisite/packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md#L286`), Errand caller (`prerequisite/packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md#L335`), Hosted await observation (`prerequisite/packages/arc-framework/src/scripts/review-gate/hosted/await-checks.ts#L49`)  
+  rationale: Removing the gate from `arc review status` still leaves a route where ARC’s check reading prevents review from reaching `settled`. The spec needs to say which diagnostic outcomes let a non-delivery caller continue the retained hosted review action. The plain command can keep its existing results.  
+  fails: Closure of the reporting-only change, propagation and completeness.  
+  trigger: Normal use. A hosted review is pending while ARC reports a failed check or cannot read the checks.
+
+- title: F3. The merge wait gives two outcomes for a required check that has not reported
+  severity: major  
+  locus: D3’s “Not finished” rule and D4’s wait table and polling rule.  
+  evidence: D3 says a missing required report counts as pending and calls for waiting. `mergeConfiguredChecks` synthesizes exactly that `pending` row when a named context is absent. D4 says to keep polling only while a check is running or the host cannot be read or is computing. It sends everything else to `settled / complete`. D3 (`review-inputs/spec-host-policy-evidence.md#L169`), D4 (`review-inputs/spec-host-policy-evidence.md#L251`), Required-check projection (`prerequisite/packages/arc-framework/src/scripts/review-gate/hosts/github/checks-await.ts#L225`)  
+  rationale: A readable `held` verdict with one required context absent and no run started satisfies D3’s wait rule and D4’s exit rule. One build waits within the existing bound. Another returns `settled`, then sends the workflow back to an act that can immediately ask it to wait again. The polling rule needs to include required checks that have yet to report.  
+  fails: Closure of the unified wait rule, propagation and completeness.  
+  trigger: Normal use. An Errand reaches its merge wait before a required context first reports. The supplied bypass probe includes the missing-context state.
+
+- title: F4. A failed draft-lock restoration can still discard an unchanged approval
+  severity: major  
+  locus: D5’s final-read rejection and D7’s lock-failure and retry rules.  
+  evidence: D5 requires restoring the draft lock when the final read refuses permission. On a failed hold, `withReheldTarget` replaces the Errand’s original result with `operation-failed / stop`, whose continuation asks for fresh approval. The design-unit `restoreIntegrationMergeLock` returns a standalone hold remedy or an operation-failure remedy and omits the checkpoint handle. D7 changes failed release explicitly and leaves restoration on today’s path. Errand restoration (`prerequisite/packages/arc-framework/src/scripts/integration/errand-merge.ts#L444`), Errand failure projection (`prerequisite/packages/arc-framework/src/scripts/integration/errand-merge.ts#L354`), Design-unit restoration (`prerequisite/packages/arc-framework/src/scripts/integration/merge.ts#L637`)  
+  rationale: The new final read adds a route into these helpers before any merge is sent. If restoration fails with the approved target still intact, the workflow needs to report that the lock could not be confirmed, preserve the approved request, and give a recovery route that can resume it after the lock is repaired.  
+  fails: Closure of approval retention, propagation and new failure.  
+  trigger: Unusual. ARC releases the lock, the final verdict holds the merge, and a temporary API failure prevents confirmation of the compensating hold.
+
+- title: F5. Correction — D8 redirects edits from the workflow the prerequisite assigns to singleton merges
+  severity: minor  
+  locus: The prerequisite list and D8’s workflow edit list.  
+  evidence: The prerequisite’s D2.1 names `integrate-design-unit.md` as the singleton’s post-publication workflow through merge and archive. At `91a9fa8aca`, the existing merge instruction also lives in that file. D8 says its edits go to the separate workflow “instead.” Prerequisite workflow split (`review-inputs/spec-review-orchestration-right-sizing.md#L1266`), Existing merge instruction (`prerequisite/packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md#L640`), D8 (`review-inputs/spec-host-policy-evidence.md#L336`)  
+  rationale: Name the singleton path in `integrate-design-unit.md` as the planned edit target. The correction leaves the workflow split and merge policy intact.  
+  fails: Behavioral grounding and propagation.  
+  trigger: Normal use. Task generation locates the singleton workflow passages to amend.
+
+withstood:
+
+- For a non-delivery checkpoint, the revised order places the verdict after the verification task, merge gate, and settlement composition and immediately before handle creation. The existing singleton path supplies a distinct insertion point.
+- The Errand ask now explicitly waits for its own runs on a branch without a required check. The clean-reconcile exception preserves prior approval for hand resolutions and records both the authority and timing decisions in ADR-054.
+- The final-read rule covers an `allowed` verdict that still reports a draft. The separate finding concerns failure to confirm restoration.
+- The merge-queue stop names manual enqueueing and draft readiness. The external-closeout limit names the retained checkout and the projects that meet the limit on every design-unit landing.
+- The option-retention rule reaches both continuation builders and handler-generated recovery commands. The delivery compatibility criterion now includes review status, which has a separate legacy observation path.
+
+unchecked:
+
+- The supplied GitHub bypass landings, REST and GraphQL agreement, `base.sha` sample, and recomputation timings were not independently replayed. No live GitHub requests were made.
+- Live visibility under custom organization roles, classic and ruleset merge-queue coverage, GitHub Enterprise Server behavior, and bypass behavior for the rule kinds listed as untested in D5 remain unchecked.
+- ARC command behavior was traced through source and existing fixtures. Dependencies were absent, so verification used source inspection and the disposable Git merge probe.
+
+verdict: Andrew, the fold leaves material gaps in the approved fixes’ closure and propagation. Scope `fold`, runner `independent`, no session files loaded.
