@@ -20,14 +20,15 @@
   in about 3,100 wrapped calls, each harness's approval default, the files that name the wrappers) are in
   `draft-autonomy-levels.md` § The commit boundary and the release wrappers.
 - _Approach:_ start this unit's design from that section. This unit owns the change to the two commands, to setup and to
-  the workflows and rules that carry the routing tags, and the record that supersedes ADR-017 (ADR-018's half on wrapper
-  authorization goes with it; ask for the number first). `autonomy-levels` owns what the boundary owes a level: the
-  continue-or-stop answer before the commit, the close in the same call, the generation written by the command, and the
-  refusal when a grant is missing, stale or suspended. Order: after `review-orchestration-right-sizing`, which rewrites
-  the workflows holding most of the routing tags; project inbox `8d5686fc` (the amend refusal) lands before this starts;
-  one Errand ahead of the prerelease takes the wrapper step out of first-time setup, and this change puts the allow rule
-  and its watched call back. If this has not landed at the first public release, the wrappers ship as they are and a
-  grant requires the opt-in until it does. First size: 6 to 10 of the person's hours, in no plan yet.
+  the workflows and rules that carry the routing tags, and the record that supersedes ADR-017 and ADR-018, carrying
+  ADR-018's trigger-set values forward (ask for the number first). `autonomy-levels` owns what the boundary owes a
+  level: the continue-or-stop answer before the commit, the close in the same call, the generation written by the
+  command, and the refusal when a grant is missing, stale or suspended. Order: after
+  `review-orchestration-right-sizing`, which rewrites the workflows holding most of the routing tags; admitting an amend
+  of an unpushed commit is part of this change (entry `8d5686fc`); one Errand ahead of the prerelease takes the wrapper
+  step out of first-time setup, and this change puts the allow rule and its watched call back. If this has not landed at
+  the first public release, the wrappers ship as they are and a grant releases a commit only where it routes to the
+  wrapper until it does. First size: 6 to 10 of the person's hours, in no plan yet.
 - _Captured during:_ `autonomy-levels` draft-design, the release-wrappers decision, 2026-12-23
 
 ### `[ ]` **Settle whether the complex-commit path is workflow-emitted or off-workflow**
@@ -73,20 +74,22 @@
   recorded if this lands before its log exists. It adds a little to this unit's first size of 6 to 10 hours.
 - _Captured during:_ `autonomy-levels` draft-design, placing this unit's old draft
 
-### `[ ]` **Settle four gaps beside the always-on commands**
+### `[ ]` **Settle five gaps beside the always-on commands**
 
 - _Shapes:_ `What the streamlined commands owe beside a commit and a push`
 - _Created:_ `2026-12-23`
 - _Id:_ `3674f3ef`
 
 - _Observation:_ four paths reach a commit or a push without what the wrappers check, and each is a question for the
-  record that supersedes ADR-017. `arc rename` pushes the new branch and can delete the old remote one with no interlock
-  or documented exemption (`reconcileRenameRemoteBranch`). `arc release push` and `arc sync` don't notice a checkout
-  whose hooks directory is missing, where `arc release commit` refuses, so that push runs no gate. `ARC_SKIP` and
-  `HUSKY=0` pass through both wrappers unseen, and `DEV-RULES.ARC` names only the first. Exit code 10's remedy, "Run
-  session-init to disambiguate", also answers an unbound checkout, a store conflict and a failed store read. Read in the
-  code, not reproduced.
+  record that supersedes ADR-017 and ADR-018. `arc rename` pushes the new branch and can delete the old remote one with
+  no interlock or documented exemption (`reconcileRenameRemoteBranch`). `arc release push` and `arc sync` don't notice a
+  checkout whose hooks directory is missing, where `arc release commit` refuses, so that push runs no gate. `ARC_SKIP`
+  and `HUSKY=0` pass through both wrappers unseen, and `DEV-RULES.ARC` names only the first. Exit code 10's remedy, "Run
+  session-init to disambiguate", also answers an unbound checkout, a store conflict and a failed store read. A fifth gap
+  is in the amend check: `arc release commit` reads whether a commit is pushed from the checkout's remote-tracking refs
+  alone (`readPushedHead`), so a clone that tracks only some branches can amend a commit pushed to a branch it does not
+  track. The first four were read in the code and not reproduced; the fifth was reproduced in a scratch repository.
 - _Approach:_ decide each with the fixed grammar. Leanings: rename stays exempt, since a person runs it by name and it
   proves the old head is preserved before deleting; the push takes the commit's hooks check; each cause of code 10 gets
-  its own remedy.
+  its own remedy; whether an amend reads the remote itself is decided with the amend admission (entry `8d5686fc`).
 - _Captured during:_ a read-through of the checks and interlocks.
