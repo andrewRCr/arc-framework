@@ -42,8 +42,8 @@ or a person wants more than acceptance before a merge, one opt-in record carries
 - **It rides the merge ask.** The ask names each confirmation owed and takes two answers, recorded separately: the
   confirmation, then the merge. No stop is added, and nothing merges without the confirmation or its waiver. Feedback
   the person wants acted on is direction: the run continues, and the new head owes a new read. Where a finding or an
-  undecided point rides to the same ask (`draft-autonomy-levels.md`, § Errands), the person's word on it is asked first,
-  since a reversal makes a new head and a read given before it would be spent.
+  undecided point rides to the same ask (`draft-autonomy-levels.md`, § Errands; `draft-errand-review-release.md`), the
+  person's word on it is asked first, since a reversal makes a new head and a read given before it would be spent.
 - **Witness.** Where the host records a review, ARC reads it there: `host-policy-evidence` holds the merge ask while a
   review the host requires is missing, and names it. Otherwise the witness is the person's word in their own session,
   written by a verb on that word as the grant is. It is never a message from another session and never inferred from a
