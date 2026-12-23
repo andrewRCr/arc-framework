@@ -350,6 +350,24 @@ code at `254bb07f5b`, with inbound `1ee102bb` and `6d42736d`'s 4.3.c item as inp
   4.3.c has nothing to classify for them. § Limits a test checks already gives a polling deadline a class; that the
   inventory and the rule missed the default ones goes through the amendment gate before 5.5.
 
+## Task 4.4's audit, 2026-12-23
+
+Full-depth audit of 4.4 against the code at `51f9e5732f`, run `51431944110` and the kept reports, focused on which
+cases the plan selects and the jobs' budgets. Context for the build:
+
+- Only `51431944110` carries the shard record so far; tonight's scheduled nightly will be the first night that does.
+  Read against that run's reports alone, every case it stopped never passed: 171 stops (Windows 153 at the case limit,
+  15 at a helper's, 1 file hook; macOS 2). Read against the eight kept nightlies from `49092206196` to `50769072205`
+  and the four branch-head runs as well, 74 test stops never passed, all on Windows (66 at the case limit, 8 at a
+  helper's), led by `local-vitest-related.test.ts` (13), `verify-integrity.test.ts` (7), `integrate-base-movement.e2e`
+  (6) and `candidate-lineage.test.ts` (6); a case added since those runs counts as never passed.
+- The reader keeps every report and record of every run it reads in memory, about 40 MB of report a run before
+  parsing, so a plan reading a dozen runs reads them run by run or under a measured memory cap.
+- A selected name reaches Vitest as a name pattern, so its regular-expression characters are escaped, and it also
+  matches a case of the same name in another of the job's files, which the budget counts.
+- `main`'s runs have no Linux leg, so no Linux case has a recorded stop and the plan lifts nothing on Linux.
+- 84 of the 171 stops followed a cut in their file; a lifted job runs them without a cut body beside them.
+
 ## Task-list review, loop 1
 
 - **Pass 1 of 2** (2026-12-17; `Class` `Heavy`): one fresh headless Codex pass (gpt-6.3-astra, xhigh) through the
