@@ -3568,3 +3568,23 @@
 - _Neighbor:_ `shared-inbox-model` makes the queue's own listing show its conflicts and makes a set name the ones it
   settles. This entry is the sync's report, which that change does not cover.
 - _Captured during:_ a read-through of the store's sync path.
+
+### `[ ]` **Make the store's README and its `single-writer` rule say what the code does**
+
+- _Created:_ `2026-12-22`
+- _Id:_ `a365b681`
+
+- _Kind:_ Improve
+- _Area:_ Storage and sync
+
+- _Observation:_ two descriptions promise more than the code does, with no wrong result found from either.
+    - `lib/store/README.md` says every operation returns an `ok` result or a typed refusal. `push` and `pull` can return
+      `ok` with a failed outcome inside `publishes` or `pulls` (`PublishOutcomeSchema`, `PullOutcomeSchema`), so a caller
+      that checks only the outer status misses it.
+    - The registry declares `writerRule: "single-writer"` for metas, task lists and machine records. Nothing in the ref
+      backend reads that value: `checkRefWriterRules` tests only `write-once`, and `write-current.ts` tests `create-only`
+      and `write-once`. A stale write to these kinds is still kept from merging, by `merge: "single-writer"`.
+- _Approach:_ state the partial result in the README and check that each caller of `push` and `pull` reads the inner
+  outcomes. For the rule, either drop the value in favor of `cas`, or say beside it which layer keeps a record to its own
+  checkout. Do not add a new refusal without a case that needs one.
+- _Captured during:_ a read-through of the store's write and sync paths.
