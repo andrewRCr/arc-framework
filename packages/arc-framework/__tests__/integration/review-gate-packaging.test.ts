@@ -1,10 +1,11 @@
-import { access, mkdir, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
 import { RETIRED_HOST_POLICY_ASSETS } from "../helpers/retired-host-policy-assets.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 const root = resolve(import.meta.dirname, "../../../..");
 
@@ -39,7 +40,7 @@ describe("review-gate package boundary", () => {
       await expect(access(join(isolatedHome, ".npm"))).rejects.toMatchObject({ code: "ENOENT" });
       await expect(access(isolatedCache)).resolves.toBeUndefined();
     } finally {
-      await rm(packageState, { recursive: true, force: true });
+      await removeGitBackedDir(packageState);
     }
   });
 

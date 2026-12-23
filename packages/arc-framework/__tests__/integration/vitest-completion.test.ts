@@ -1,9 +1,10 @@
 /** Native completion distinguishes executed cases from collected skipped cases. */
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeVitestControllerFixture, runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
 import { nestedRunLimit } from "../helpers/call-limit.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 it.each([
   ["dynamic skip", 'it("dynamic", (context) => context.skip());', []],
@@ -16,7 +17,7 @@ it.each([
     expect(result.code).toBe(1);
     expect(result.stdout + result.stderr).toContain("No test cases completed");
     expect(await readFile(fixture.events, "utf8")).toContain("closed");
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(30_000));
 
 it.each([
@@ -35,5 +36,5 @@ it.each([
     expect(result.code).toBe(code);
     expect(result.stdout + result.stderr).toContain(diagnostic);
     expect(result.stdout + result.stderr).not.toContain("No test cases completed");
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(30_000));

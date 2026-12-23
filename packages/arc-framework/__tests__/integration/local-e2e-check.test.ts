@@ -1,10 +1,11 @@
 /** The path-selected E2E check runs only the named specifications, or the whole suite when support changed or went. */
 import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
-import { copyFile, mkdir, readFile, rm, unlink, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeFocusedVitestFixture } from "../helpers/focused-vitest-fixture.js";
 import { gitExec } from "../../src/lib/io-context.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 /** A committed checkout with three configured E2E specifications, two announcing their run, and a support file. */
 async function e2eCheckout(): Promise<Awaited<ReturnType<typeof makeFocusedVitestFixture>> & { base: string }> {
@@ -44,7 +45,7 @@ it("runs only the named E2E specification when every supplied path is one", asyn
     expect(result.stdout).not.toContain("THIRD-E2E-RAN");
     expect(result.stdout).toContain("1 passed");
   } finally {
-    await rm(fixture.root, { recursive: true, force: true });
+    await removeGitBackedDir(fixture.root);
   }
 }, 30_000);
 
@@ -57,7 +58,7 @@ it("runs the complete E2E suite when a supplied path is a support file", async (
     expect(result.stdout).toContain("THIRD-E2E-RAN");
     expect(result.stdout).toContain("3 passed");
   } finally {
-    await rm(fixture.root, { recursive: true, force: true });
+    await removeGitBackedDir(fixture.root);
   }
 }, 30_000);
 
@@ -70,7 +71,7 @@ it("runs the complete E2E suite when a deletion alone selected the check, which 
     expect(result.stdout).toContain("SECOND-E2E-RAN");
     expect(result.stdout).toContain("2 passed");
   } finally {
-    await rm(fixture.root, { recursive: true, force: true });
+    await removeGitBackedDir(fixture.root);
   }
 }, 30_000);
 
@@ -84,6 +85,6 @@ it("runs the complete E2E suite when a support file was deleted, though the chec
     expect(result.stdout).toContain("THIRD-E2E-RAN");
     expect(result.stdout).toContain("3 passed");
   } finally {
-    await rm(fixture.root, { recursive: true, force: true });
+    await removeGitBackedDir(fixture.root);
   }
 }, 30_000);
