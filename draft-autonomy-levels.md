@@ -454,44 +454,6 @@ its commits, review, in-scope fixes and publication to the merge ask.
   the run continues. A break never re-arms silently: once the person resolves it, the continuation states whether the
   same grant resumes, narrows or ends.
 
-### The merge given ahead
-
-The merge approval is the person's, and they may give it before the head exists. A host's auto-merge is the familiar
-form of it. The first step, at an Errand's change gate, is `errand-merge-release`'s to build. The second, at a queue's
-approval, lands with part 1 (§ Errands) under the same decision record (§ Interlock composition). If
-`errand-merge-release` has not landed when part 1 reaches the second step, that step moves to this unit as its last
-task.
-
-- **At the change gate, for one Errand.** The ask a person already answers offers it and says that it may be the last
-  ask for that Errand. The session offers it only where the change already passes the path and size conditions. It needs
-  no grant, so it works at every level and in today's flow, under `branch.protection: full`. The word is written to the
-  Errand's record by a verb when it is given and is never carried in the session's memory, so a compaction can neither
-  lose it into a merge nor invent it. Any later ask in the run ends it unless the person repeats it there: a findings
-  ask can carry it for after the fixes.
-- **The conditions, checked by the CLI at the exact head.** A code review settled at that head with no finding open,
-  read from the store as a granted Errand's is (§ Errands) and never declared by the session; required checks green; no
-  conflict with the base; no review the host requires missing, and no confirmation owed (§ A person's confirmation
-  before merge); no file in the paths the project names; and at most the size the project sets, 400 changed lines to
-  start. Any failure brings today's merge ask, with the condition named. Each merge made this way records the word it
-  relied on and the evidence for each condition.
-- **Stopping it.** The person withdraws the word at any time, and a suspended grant releases nothing, which is how a
-  hold on a project's merges applies.
-- **What it rests on.** From 2026-12-02 to 2026-12-23 this project's Errand runner asked for 72 merges over 70 pull
-  requests, and every answer was yes. No run of CI on the base branch failed after them, and no later fault has been
-  traced to one (counted from the runner's session log, the host and the base branch's CI runs). Replayed over those 70
-  with the thresholds fixed first, the conditions pass 43: the paths stop 23, size 3 more, and a question asked in the
-  run 1 more. Of the 43, 42 have a clean last look recorded at the exact merged head, one has no record in the copy
-  taken as it merged, and all 43 merged without conflict. Not covered: a fault only the nightly Windows and macOS run
-  finds, and a change that is wrong yet passes its review and checks, which the merge ask does not catch today either.
-- **Before it is switched on,** the built check gives the same verdicts on those 70 from the records, with no later
-  fault among the ones it passes. The replay is rerun weekly as merges are added, and the review condition is tested
-  again on `review-orchestration-right-sizing`'s records.
-- **Not built: one answer for a list of merges.** The project manager counts the first 30 merges where the word could
-  have been given, with the reason for each that fell back to an ask. The list is built if at least a third fell back
-  and they tend to wait in groups. Lost until then: each fallback takes its own ask, as today.
-- **Cost.** One field on an Errand's record, read at its merge, and one check over one head's review state, checks and
-  diff. Both are bounded by the one Errand, and nothing is added to session start, status or a projection refresh.
-
 ### Kinds of stop
 
 The kinds are the four that `review-orchestration-right-sizing` fixes for the stops between verification and merge,
@@ -932,44 +894,6 @@ One report shape, sized to the span; the CLI assembles the mechanical parts and 
   ARC imposed that carried no decision: those are candidates to remove, and they seed evals. A stop the person chose
   is never a candidate.
 
-### A person's confirmation before merge
-
-Approval at a stop is acceptance, and under a wide level the person did not watch the change take shape. Where a
-project or a person wants more than acceptance before a merge, one opt-in record carries it.
-
-- **One record, two statements.** A person confirms at an exact head either that they read the revision, with feedback
-  or with none, or that the team's review policy is met. ARC records the confirmation. It models no reviewers,
-  approvals or counts, and never judges a policy; who may give one is the host's to enforce. A confirmation is never
-  presented as independent review or as review by a second person.
-- **Who owes one.** Nothing is built in. A project setting names the changes that owe one, all of them or those
-  touching named paths (the pattern form a named exception uses), with the policy's text where it states one; or the
-  person says so for one work item. The agent may recommend one in its ask. It never records or waives one: a waiver
-  is the person's word, and it is recorded.
-- **It rides the merge ask.** The ask names each confirmation owed and takes two answers, recorded separately: the
-  confirmation, then the merge. No stop is added, and nothing merges without the confirmation or its waiver. Feedback
-  the person wants acted on is direction: the run continues, and the new head owes a new read. Where a finding or an
-  undecided point rides to the same ask (§ Errands), the person's word on it is asked first, since a reversal makes a
-  new head and a read given before it would be spent.
-- **Witness.** Where the host records a review, ARC reads it there: `host-policy-evidence` holds the merge ask while a
-  review the host requires is missing, and names it. Otherwise the witness is the person's word in their own session,
-  written by a verb on that word as the grant is. It is never a message from another session and never inferred from
-  a merge approval.
-- **Binding.** The confirmation binds the exact head and follows the merge approval: a new head asks for both again, in
-  the same ask, a clean base merge included. `merge-approval-carry` would change that for both together, since after a
-  clean base merge the change the person read is unchanged; that unit waits on right-sizing's counts of repeated
-  approvals and may not be built. Until it lands the cost is a repeated read when a base merge makes a new head: 11 of
-  172 landings since 2026-12-01 ended in clean base merges (`draft-merge-approval-carry.md`, § Evidence).
-- **Levels and grants.** No level releases a confirmation and no grant supplies one, and nothing releases a merge ask
-  where one is owed.
-- **Cost.** A confirmation is one record for one head of one work item, read at the merge ask and the merge. It adds
-  nothing to session start or status.
-- **Build.** `merge-confirmation` builds it, after `host-policy-evidence` lands: that unit settles what a merge approval
-  covers and when it ends, which the confirmation follows, and both change `merge.ts`. It needs neither the grant nor
-  the Errand level. A clean base merge asks for a new read unless `merge-approval-carry` is built. Left to the spec: the
-  record's fields, how a project's setting names the changes and sits beside `review-orchestration-right-sizing`'s
-  review routing, what the merge ask shows, how the draft lock's release orders with it (ADR-031), and whether a waived
-  recommended pass in that unit shares the record's shape.
-
 ### The grant
 
 The level lives in a grant: a record kind of its own rather than a meta field, because it carries more than the
@@ -1096,26 +1020,6 @@ relays.
   mode — never auto-set, and never drawn from how recent stops went.
 - **Mode awareness:** the level appears in session-init orientation, in every stop and completion report header, and
   in a status line (`status-hud`). Lower boundaries inside a span post non-blocking summaries.
-
-### Executors: relays and independence
-
-- **Independence is a floor.** Any span crossing implementation → verification gets a verifier context that did not
-  write the code. Independence governs verdicts and findings; applying fixes may stay with the author under the
-  finding mutation guard. Configuration can strengthen this, never weaken it.
-- **Relays.** Where the configured executor (harness, model, effort) differs between stages, the boundary is a relay:
-  computed from configuration, shown with the level ("autonomy: merge-ready · relays: before verification"), asking
-  nothing. The next session resumes with `arc-session --next` at the same level, without re-approval. In-harness
-  relays can run automatically through subagent profiles; a cross-vendor relay is a session launch until a headless
-  dispatcher exists.
-- **Handoff rule.** `DEV-RULES.ARC` § Handoff says handoff is human-invoked; a relay is a handoff the Owner placed in
-  advance, and that section needs one amendment line.
-- **Assignment belongs to `execution-delegation-doctrine`.** Stage role → executor, with team defaults and personal
-  overrides, is that work unit's configuration; this design names the stage roles (design, task generation,
-  implementation, verification, review) and carries `relay` in the boundary result. Its role taxonomy composes:
-  stage assignment says who drives a stage, `worker` / `peer` say what that driver may spawn. Its gap is that it is
-  subagent-centric within one harness; relays cover session-by-session, cross-vendor practice. A relay's fresh
-  session becomes the stage's primary and delegates nothing, so relays need nothing from it; verification through a
-  subagent needs its `peer` role.
 
 ### Vocabulary
 
@@ -1257,89 +1161,6 @@ a unit outside it (§ Cohort Restructure).
   session recommended, which a stop entry records as whether direction changed. The rate at which a person reverses
   provisional decisions is a warning only, since those are the choices the three tests already let through, and a person
   who approves quickly reverses little.
-
-### Part 2, in `unit-scoped-review`
-
-Part 2 delivers `task` through `implementation` for design units: the task-loop changes, a task closing at its commit,
-the `task` stop's content and its ask, which the CLI composes, bundling, temporary levels, named exceptions, parking the
-work a break-out holds while the rest continues, and the `implementation` row as § The level names reads it, with the
-reads inside the span and their terms shown when the level is set. The commit command, which closes the tasks it names,
-is where task and phase stops consult the level (§ The commit boundary and the release wrappers), so its authorization
-should stay source-neutral (`spec-seam-lifecycle.md` § 9.3 and § 9.5).
-
-It also builds the provisional decision above `task` (§ Detecting a break-out). `commit-increments` retires into
-`unit-scoped-review` once part 1's spec exists (§ Cohort Restructure), and that unit then depends on `autonomy-levels`.
-
-### Part 3, in `merge-ready-and-design-delegation`
-
-Part 3 delivers `merge-ready` and above for design units: the look's dispositions and publication under `merge-ready`,
-`design-delegated` and `hands-off`, and the record of a spec's approval that a start reads. Its spec first counts
-design-unit dispositions by the reviewer's grade (§ The level names), and it amends
-`review-orchestration-right-sizing`'s close of the verification task and the success criterion there that requires the
-publication ask. Until it lands, starting a groomed stub cannot confirm that its spec was approved, as today. It depends
-on `unit-scoped-review`.
-
-- **What it rests on.** Of the 13 design units that landed from 2026-11-28 with a recorded complete look, the first look
-  was clean in 3, held minor findings only in 2, and held a critical or major finding in 8. Three needed a second fix
-  read and each found something, so two rounds would stop about as many design units as Errands.
-- **What is not yet known.** How often a look with a critical or major finding would stop, since review outcomes hold no
-  dispositions by grade. In `review-orchestration-right-sizing`'s replay of one landing, 34 of 75 dispositions were
-  kinds that stay the person's, with at least one in every look, and that replay kept no grades.
-- **What the count decides.** Part 3's spec counts design-unit dispositions by the reviewer's grade before anything is
-  built, and the count is that spec's to make. If most looks with a critical or major finding would still stop, the
-  policy returns to the person first, since `merge-ready` would then add little beyond publication.
-
-## Cohort Restructure
-
-`approval-flow-refinement` is re-cut around this model, from six units to four, with relays in a unit outside it.
-
-| Unit                                | After the re-cut                                                                                                                                                                 | How                                                  |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `autonomy-levels`                   | Part 1                                                                                                                                                                           | Stays, as the origin of the extraction               |
-| `unit-scoped-review`                | Part 2. Its purpose is rewritten around the levels, and it depends on `autonomy-levels`                                                                                          | Kept, as an existing home of the extraction          |
-| `merge-ready-and-design-delegation` | Part 3. It depends on `unit-scoped-review`                                                                                                                                       | Minted by the extraction                             |
-| `errand-merge-release`              | The first step of the merge given ahead. It is built first, once `review-orchestration-right-sizing` lands                                                                       | Minted by the extraction                             |
-| `merge-confirmation`                | A person's confirmation before merge. It is built after `host-policy-evidence`                                                                                                   | Minted by the extraction                             |
-| `errand-autonomous-advance`         | Retired into `autonomy-levels`                                                                                                                                                   | Folded here by hand and abandoned (§ Units Taken In) |
-| `interlock-release-refinement`      | Kept, to streamline the release wrappers and build the check of approval before a commit; its grant items are folded here. It is built after `review-orchestration-right-sizing` | Its purpose is rewritten; its entries are placed     |
-| `lifecycle-advancement-provenance`  | Retired into `autonomy-levels`; its delivery-landing items go to `delivery-rebuild-continuity`                                                                                   | Folded here by hand and abandoned (§ Units Taken In) |
-| `commit-increments`                 | Retired into `unit-scoped-review`; its two vocabulary entries are folded here                                                                                                    | By hand, after part 1's spec                         |
-| `execution-delegation-doctrine`     | Takes relays and orchestration, and stays outside the cohort                                                                                                                     | An existing home of the extraction                   |
-
-- **Order.** This unit's open entries come first, since a cut's origin holds none; then the extraction, which has its
-  own distribution approval. A retirement is not a cut: no cut shape retires a unit wholly into existing ones (capture
-  `b3f0bf45` asks for one), so each runs by hand once the retiring unit's inbound entries are placed and its list is
-  empty. Its draft is folded into the receiving one, a table records where each section went, an independent reader
-  compares the two, and `arc abandon` removes the unit. `errand-autonomous-advance` and
-  `lifecycle-advancement-provenance` are retired this way. `interlock-release-refinement`'s entries are placed, and it
-  is kept. `commit-increments`' 4 entries and its retirement follow part 1's spec, once `unit-scoped-review` no longer
-  depends on it.
-- **Why `unit-scoped-review` is kept.** Its subject, how far a design unit runs between the person's looks, is part
-  2's, and keeping its slug leaves the documents that name it valid.
-- **Why `interlock-release-refinement` is kept.** It streamlines the release wrappers into the commit boundary (§ The
-  commit boundary and the release wrappers), and its purpose is rewritten to say so, since the routing it was to refine
-  goes. Its grant items are folded here, the check that a person approved before a commit stays with it (`9473b395`),
-  and its other entries and its old draft's sections are placed (§ A Unit Narrowed). It runs after
-  `review-orchestration-right-sizing`, at a first size of 6 to 10 of the person's hours that no plan holds yet; whether
-  it fits before the first public release is decided when the plan is next reviewed. The record that supersedes ADR-017
-  is written with its build.
-- **The delegation doctrine no longer precedes part 2.** `execution-delegation-doctrine`'s draft orders itself before
-  `unit-scoped-review`'s planning, for the orchestration that unit once held. Levels say when the person looks and the
-  doctrine says who executes, so part 2 depends on part 1 alone; orchestration and relays are the doctrine's.
-- **The storage register.** `cohort-state-storage.md` has three open rows that name these units, one for
-  `commit-increments` and two for `interlock-release-refinement`. The first is re-homed or closed when
-  `commit-increments` retires; the other two stay with their unit.
-- **`comprehension-preservation`** coordinates with this unit and with part 2: its orientation layer rides the stop
-  reports and their reading guide.
-- **Outside the cohort,** these records name `commit-increments`, still to retire, or `interlock-release-refinement`
-  under its old purpose: `execution-delegation-doctrine`'s draft, meta and inbound list; `review-activity-contracts`'
-  inbound list; the drafts of `instruction-optimization`, `documentation-surface-routing` and
-  `customization-arch-realign`; and `cohort-state-storage`'s register. The retirement and the rewritten purpose each
-  repoint them.
-- **The cohort document** already puts the two retired units' subjects under `autonomy-levels` and lists neither as a
-  member. Its Purpose, Coordination, Members and Closeout are rewritten whole at the extraction. `merge-approval-carry`,
-  split from `host-policy-evidence`, is a member by its meta and outside the re-cut's count; the rewrite adds it, with
-  how extending an approval a person gave fits the floor of approval at the exact head.
 
 ## Prior Art
 
