@@ -2825,7 +2825,9 @@ unanswered look at the head stays open on an empty source list, old attempts on 
   `main` (draft-design.HPE, 2:10 pm CT). The condition is false whenever base holds a squashed or directly pushed
   commit, which partial-protection Errands make, so the hand-merge remedy is withheld on a conflict a person could
   resolve. The field stays in the observation as a reported fact. Taken at the merge after that Errand lands, its tests
-  rechecked; if this unit lands first, `queue2.ARC` is told so the Errand takes this line too.
+  rechecked. It landed first, as #1596 (`37158444c0`; queue2.ARC, 6:50 pm CT): a trial merge conflicts only in
+  `errand-merge.test.ts`, and both merge commands now give the plan's recorded reason when a host requires the current
+  base and ARC cannot merge it in, listing possible causes only when there is none.
 - **#1580 (`401f0fdb30`, 2:45 pm CT; primary.ARC).** It changes `hosted-reservation-discharge.ts` (a converged local
   review of the default or `delegated-agent` source answers alone, after open work on any source; every other plan keeps
   main's earlier order, which `delivery-position.e2e`'s registered-correction case relies on and only the end-to-end tier
