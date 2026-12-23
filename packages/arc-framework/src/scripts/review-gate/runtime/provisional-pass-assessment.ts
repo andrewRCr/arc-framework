@@ -8,6 +8,7 @@ import { ProvisionalPassAssessmentSchema, type ProvisionalFixConsequence } from 
 import type { NextPassFacts } from "../policy/next-pass-facts.js";
 import type { LaterReviewSource } from "../policy/review-source-eligibility.js";
 import { projectFixConsequence } from "./fix-consequence.js";
+import type { ReviewLaneRejection } from "../lane-read-schema.js";
 
 /** Repository facts used to predict the standard lane's position and possible fix check. */
 export interface ProvisionalStandardPassFacts {
@@ -16,6 +17,8 @@ export interface ProvisionalStandardPassFacts {
   readonly delegatedAgentSelectable: boolean;
   readonly completePassSources?: readonly string[];
   readonly earlierMaterialFindings?: ReturnType<typeof countVerifiedMaterialFindings>;
+  /** the findings the lane's earlier looks' approved responses rejected */
+  readonly earlierRejections?: readonly ReviewLaneRejection[];
   readonly fixReader?: LaterReviewSource;
   readonly hasPullRequest?: boolean;
 

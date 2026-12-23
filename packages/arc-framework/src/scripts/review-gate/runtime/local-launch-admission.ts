@@ -26,6 +26,7 @@ import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
 import type { ReviewLaunchDesign } from "../core/review-launch-design.js";
 import { readBoundLaunchDesign } from "./review-launch-design.js";
+import { parseReviewFixRound } from "../core/review-fix-round.js";
 
 type LocalCodeRead = Extract<ReviewLaunchCodeRead, { kind: "local" }>;
 type LaunchContext = ReviewInvocationInput & { store: Store; workItem: OwnerIdentity; projectId: () => Promise<string> };
@@ -105,7 +106,10 @@ export function createLocalLaunchAdmissionPort(input: LaunchContext,
       const codeRead = { kind: "local" as const, requestId, baseTipSha, logicalPass, retryGeneration,
         orderedRead: orderedRead ?? null, ...(heldPass === undefined ? {} : { heldPass }) };
       if (matching !== undefined) {
-        if (request === undefined && isDeepStrictEqual(matching.codeRead, codeRead)) return;
+        // a fix round's launch is derived from the round alone, so the same round at the same request is its replay
+        const replay = request === undefined || (request.fixRound !== undefined && "postPublicationFixes" in matching
+          && isDeepStrictEqual(matching.postPublicationFixes, parseReviewFixRound(request.fixRound).answers));
+        if (replay && isDeepStrictEqual(matching.codeRead, codeRead)) return;
         throw new LocalPrepareCommandError(`launch ${matching.id} already names this request; prepare using its exact launch ID`);
       }
       if (request !== undefined) await recordReviewLaunch(request, input, { target, supersedes, codeRead });

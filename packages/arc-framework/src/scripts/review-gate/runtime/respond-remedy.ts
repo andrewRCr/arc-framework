@@ -16,6 +16,7 @@ import { spineRemedy, type SpineRemedy } from "../../integration/spine-refusal.j
 import { LocalTargetDerivationError } from "../hosts/local/repository-target.js";
 import { ReviewReportInputError } from "../core/review-report-inputs.js";
 import { ReviewAskReplyError } from "../core/review-response-ask.js";
+import { ReviewFixRoundError } from "../core/review-fix-round.js";
 import { UnchangedVerifiedFixTargetError } from "./respond-command.js";
 
 import { ErrandResponseContextError } from "./respond-errand-context.js";
@@ -48,7 +49,7 @@ function replayRequest(request: object): object {
  */
 export function reviewRespondRemedy(error: unknown, request: unknown): SpineRemedy | undefined {
   if (typeof request !== "object" || request === null) return undefined;
-  if (error instanceof ErrandResponseContextError) return error.remedy;
+  if (error instanceof ErrandResponseContextError || error instanceof ReviewFixRoundError) return error.remedy;
   if (error instanceof ReviewAskReplyError) {
     const retry = Object.fromEntries(Object.entries(request).filter(([key]) => key !== "reply" && key !== "separationReply"));
     return spineRemedy("A review reply identifies the current proposal.", error.correction, RESPOND_ARGV, retry);

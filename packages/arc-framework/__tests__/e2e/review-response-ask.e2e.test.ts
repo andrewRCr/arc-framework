@@ -19,6 +19,7 @@ import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { cleanupTempDir, createTempRepo, git, runArcNoTty, runArcWithStdin } from "./helpers.js";
 import { printedRespond } from "../helpers/printed-respond.js";
+import { bindReviewFixRound, parseReviewFixRound } from "../../src/scripts/review-gate/core/review-fix-round.js";
 
 const slug = "shared-ask";
 const branch = `feat/${slug}`;
@@ -28,7 +29,7 @@ const reviewed = "src/report.ts";
 const interruptedExit = 87;
 const caseLimitMs = 300_000;
 
-async function checkout(standardSources = "delegated-agent") {
+async function checkout(standardSources = "delegated-agent", published = false) {
   const cwd = await createTempRepo("arc-shared-ask-");
   onTestFinished(() => cleanupTempDir(cwd));
   const runGit = (...args: string[]) => git(cwd, args);
@@ -65,6 +66,10 @@ async function checkout(standardSources = "delegated-agent") {
   await runGit("commit", "-m", "Implement the report");
   const headSha = await runGit("rev-parse", "HEAD");
   const host = await installReviewScenarioHost({ directory: join(cwd, ".git", "scenario-host"), origin, branch, repository, pull: 42 });
+  if (published) {
+    await runGit("push", "-u", "origin", branch);
+    await host.open();
+  }
   const cli = (args: string[], request?: unknown, env?: NodeJS.ProcessEnv) => {
     const argv = ["--skip-projection", ...args];
     const options = { env: { ...host.env, ...env } };
@@ -87,7 +92,7 @@ function readerBarrier() {
   return { promise, release };
 }
 
-async function codeAndCriteria(f: Fixture, first: Read, codeFinding = finding) {
+async function codeAndCriteria(f: Fixture, first: Read, codeFinding = finding, criteriaFindingId = "coverage:F1") {
   const sizing = readResult(await f.review(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
     target: { kind: "change-set", baseRef: "main", diffBaseSha: f.diffBaseSha, headSha: f.headSha } }), 0);
   const request = localPrepareRequest();
@@ -109,7 +114,7 @@ async function codeAndCriteria(f: Fixture, first: Read, codeFinding = finding) {
     return output;
   }
   const { rubric, pass, report } = adversarialPassFixture("criteria");
-  const dispositions = first === "criteria" ? [] : [{ findingId: "coverage:F1", action: "fix", account: "Exercise the missing condition." }];
+  const dispositions = first === "criteria" ? [] : [{ findingId: criteriaFindingId, action: "fix", account: "Exercise the missing condition." }];
   const code = run("code", () => attestRead(f.review, prepared, "code-findings", [codeFinding]));
   const criteria = run("criteria", () => Promise.resolve({
     launchId: launch.id, dispositions, record: { rubric, pass, report, stopReason: null },
@@ -233,6 +238,37 @@ it.each(["criteria", "code"] as const)("recovers one joint reply when the %s rea
   expect(await f.git("rev-list", "--count", `${f.headSha}..HEAD`)).toBe("1");
 }, caseLimitMs);
 
+it("refuses answers one finding ID would carry for both reads before either read records them", async () => {
+  const f = await checkout(undefined, true);
+  const { criteria, source } = await codeAndCriteria(f, "code", finding, finding.findingId);
+  const request = jointProposal(source, criteria);
+  const offer = printedRespond(readResult(await f.review(["respond"], request), 0));
+  if (offer.state !== "awaiting-approval" || offer.payload.ask === undefined) throw new Error("Expected a single ask");
+  expect(offer.payload.postPublicationFixQuestions).toEqual([
+    { read: "criteria", findingId: finding.findingId }, { read: "code", findingId: finding.findingId },
+  ]);
+  const policyRequest = await responsePolicyRequest(f.cwd, source);
+  const answer = (read: Read) => ({ read, findingId: finding.findingId, shippedOutcomeChanged: read === "code", addsDeferral: false });
+  const approve = (ask: { reference: string; revision: string; groups: { groupId: string }[] }, answers: unknown[]) => ({
+    action: "approve", reference: ask.reference, revision: ask.revision, groupIds: ask.groups.map(group => group.groupId),
+    approval: { approvedBy: identity, approvedAt: "2026-11-01T18:00:00Z" }, policyRequest, postPublicationFixAnswers: answers });
+  const refused = readResult(await f.review(["respond"], { ...request, reply: approve(offer.payload.ask,
+    [answer("criteria"), answer("code")]) }), 1);
+  expect(refused.error.message).toContain(`Finding ${finding.findingId} is fixed by both the code and the criteria read`);
+  expect(await listAdversarialPasses(f.store, f.owner, "criteria")).toEqual([]);
+  expect(await f.ports.evidence.list()).toMatchObject({ status: "complete", records: [] });
+  // the remedy reissues the proposal, whose revision keeps the finding with one read
+  const reissued = printedRespond(readResult(await f.cli(refused.remedy.argv.slice(1), refused.remedy.stdin), 0));
+  if (reissued.state !== "awaiting-approval" || reissued.payload.ask === undefined) throw new Error("Expected the ask again");
+  const change = { findingId: finding.findingId, read: "criteria", disposition: "reject", account: "The code fix covers it." };
+  const revised = printedRespond(readResult(await f.review(["respond"], { ...request, reply: { action: "revise",
+    reference: reissued.payload.ask.reference, revision: reissued.payload.ask.revision, change } }), 0));
+  if (revised.state !== "awaiting-approval" || revised.payload.ask === undefined) throw new Error("Expected the revised ask");
+  const release = printedRespond(readResult(await f.review(["respond"], { ...request, edits: [change],
+    reply: approve(revised.payload.ask, [answer("code")]) }), 0));
+  expect(release).toMatchObject({ state: "ready-to-fix", payload: { fixRound: expect.any(String) } });
+}, caseLimitMs);
+
 it("shows the criteria a mixed stop waives and records the same criteria after resume", async () => {
   const f = await checkout();
   const { criteria, source } = await codeAndCriteria(f, "code");
@@ -270,6 +306,45 @@ it("shows the criteria a mixed stop waives and records the same criteria after r
     fixes: approved.payload.stopOffer.payload.offer.fixes,
   } } });
   expect(await listAdversarialPasses(f.store, f.owner, "criteria")).toHaveLength(1);
+}, caseLimitMs);
+
+it("launches the bounded criteria read and records the answers from a criteria release's fix round", async () => {
+  const f = await checkout("", true);
+  const request = await criteriaOnlyLook(f, "skipped");
+  const ask = readResult(await f.review(["respond"], request), 0);
+  expect(ask.payload.postPublicationFixQuestions).toEqual([{ read: "criteria", findingId: "coverage:F1" }]);
+  const { reference, revision } = ask.payload.ask;
+  const release = readResult(await f.review(["respond"], { ...request, reply: { action: "approve", reference, revision,
+    groupIds: ["coverage"], approval: { approvedBy: identity, approvedAt: "2026-11-01T18:00:00Z" },
+    postPublicationFixAnswers: [{ read: "criteria", findingId: "coverage:F1", shippedOutcomeChanged: false, addsDeferral: true }],
+  } }), 0);
+  const { fixRound, commitMessage } = release.payload as { fixRound: string; commitMessage: string };
+  expect(release).toMatchObject({ state: "ready-to-fix", continuation: { argv: ["arc", "review", "launch", "-"],
+    stdin: { schemaVersion: 1, purpose: "follow-up", fixRound }, supply: [{ path: ["sizedAt"] }, { path: ["marks"] }],
+    reference: { value: fixRound } } });
+  expect(commitMessage).toMatch(/^fix: apply 1 approved review fix\n\nCriteria pass 1:\n- coverage:F1: criteria \/ fix\n\nContext: tasks-shared-ask\.md \(code review\)$/u);
+  await writeFile(join(f.cwd, "src", "report-check.ts"), "export const checked = true;\n");
+  await f.git("add", "src");
+  const file = join(f.cwd, ".git", "FIX_MESSAGE");
+  await writeFile(file, `${commitMessage}\n`);
+  expect((await f.cli(["check", "commit-msg", file])).exitCode).toBe(0);
+  await f.git("commit", "-F", file);
+  const headSha = await f.git("rev-parse", "HEAD");
+  const sizing = readResult(await f.review(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
+    target: { kind: "change-set", baseRef: "main", diffBaseSha: f.diffBaseSha, headSha } }), 0);
+  const marks = [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/report-check.ts", deviation: null }];
+  // respond records no criteria fix, so the round sent there names its launch as the remedy
+  const respondRefused = readResult(await f.review(["respond"], { schemaVersion: 1, fixRound }), 1);
+  expect(respondRefused, JSON.stringify(respondRefused)).toMatchObject({
+    error: { message: expect.stringContaining("releases only criteria fixes") },
+    remedy: { argv: ["arc", "review", "launch", "-"], stdin: release.continuation.stdin },
+  });
+  const launched = readResult(await f.cli(respondRefused.remedy.argv.slice(1),
+    { ...respondRefused.remedy.stdin, ...launchSizing(sizing), marks }), 0);
+  expect(launched, JSON.stringify(launched)).toMatchObject({ state: "recorded", payload: { launch: {
+    binding: { singleton: { headSha } }, criteriaFixWitness: { pass: 1, findingIds: ["coverage:F1"] }, criteriaRead: { fixesOf: 1 },
+    postPublicationFixes: [{ fixId: "coverage:F1", shippedOutcomeChanged: false, addsDeferral: true }],
+  } } });
 }, caseLimitMs);
 
 async function criteriaOnlyLook(f: Fixture, code: "clean" | "skipped") {
@@ -373,15 +448,29 @@ it("offers the ceiling choice and an exact stop when the criteria fix needs a co
     approval: { approvedBy: hostedIdentity, approvedAt: "2026-11-01T18:00:00Z" },
     postPublicationFixAnswers: [{ read: "criteria", findingId: "coverage:F1", shippedOutcomeChanged: false, addsDeferral: false }],
   } }), 0);
-  expect(approved).toMatchObject({ state: "ready-to-fix", payload: { stopOffer: { payload: { offer: {
+  expect(approved).toMatchObject({ state: "ready-to-fix", payload: { fixRound: expect.any(String), stopOffer: { payload: { offer: {
     pair: ask.payload.stopPreview.offer.pair, fixes: [{ kind: "criteria", pass: 1, findingIds: ["coverage:F1"] }],
   } } } } });
-  expect(readResult(await f.stop({ schemaVersion: 1, action: "accept", ...approved.payload.stopOffer.payload,
-    judgment: { mode: "owner-accepted", covers: "The criteria and code reads after the fix.", reason: "Accept the unconfirmed criterion.",
-      postPublicationFixes: [{ fixId: "coverage:F1", shippedOutcomeChanged: false, addsDeferral: false }] } }), 0))
-    .toMatchObject({ state: "owner-accepted", payload: { acceptedRisk: {
-      unconfirmedCriteria: ask.payload.stopUnconfirmedCriteria,
-    } } });
+  // the stop takes the reply's answers from the round, where no launch follows the fix
+  const accept = { schemaVersion: 1, action: "accept", ...approved.payload.stopOffer.payload, fixRound: approved.payload.fixRound,
+    judgment: { mode: "owner-accepted", covers: "The criteria and code reads after the fix.", reason: "Accept the unconfirmed criterion." } };
+  const round = parseReviewFixRound(approved.payload.fixRound);
+  const otherFixes = bindReviewFixRound({ ...round, criteria: { pass: 2, findingIds: ["coverage:F1"] } });
+  const mismatched = readResult(await f.stop({ ...accept, fixRound: otherFixes }), 1);
+  expect(mismatched.error.message).toContain("The fix round names fixes or an owner this stop's offer does not.");
+  expect(mismatched.remedy.text).toContain("with that round's fixRound");
+  const differing = readResult(await f.stop({ ...accept, judgment: { ...accept.judgment,
+    postPublicationFixes: [{ fixId: "coverage:F1", shippedOutcomeChanged: true, addsDeferral: false }] } }), 1);
+  expect(differing.error.message).toContain("The judgment's postPublicationFixes differ from the fix round's answers.");
+  expect(differing.remedy.text).toContain("Leave the answers to the fix round");
+  // each remedy is the acceptance with the release's own round and no answers of its own
+  const accepted = readResult(await f.stop(accept), 0);
+  expect(accepted).toMatchObject({ state: "owner-accepted", payload: { acceptedRisk: {
+    unconfirmedCriteria: ask.payload.stopUnconfirmedCriteria,
+  } } });
+  expect(accepted.payload.decision.choice.postPublicationFixes)
+    .toEqual([{ fixId: "coverage:F1", shippedOutcomeChanged: false, addsDeferral: false }]);
+  expect(readResult(await f.stop(accept), 0)).toEqual(accepted);
 }, caseLimitMs);
 
 async function pendingRepairRead(f: Fixture) {

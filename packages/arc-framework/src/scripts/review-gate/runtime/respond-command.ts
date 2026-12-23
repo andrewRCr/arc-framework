@@ -134,6 +134,10 @@ import {
 import type { LanePolicyConfig } from "../policy/lane-policy-config.js";
 import type { CommitInterlock, PushInterlock } from "../../../lib/config/resolved-settings.js";
 import { rethrowNativeRefusal, isNativeTypedRefusal } from "../../../lib/store/native-refusal.js";
+import { fixRoundAnswers, parseReviewFixRound } from "../core/review-fix-round.js";
+import { stampFixRound } from "../core/review-fix-round-release.js";
+import { expandFixRound, fixRoundSource, namesFixRound, RespondFixRoundRequestSchema, type RespondFixRoundRequest }
+  from "./respond-fix-round.js";
 
 const AuthorDispositionFieldsSchema = z.strictObject({
   findingId: ReviewFindingIdentitySchema,
@@ -392,6 +396,8 @@ export interface RespondCommandDependencies {
   recordProposalCriteria?(criteria: CriteriaResponseProposal, approval: { approvedBy: string; approvedAt: string }):
     Promise<ReviewAdversarialRecordEnvelope["payload"]>;
   isCodeFixWithdrawn?(result: ReviewResult, set: ApprovedDispositionSet["dispositionSet"]): Promise<boolean>;
+  /** whether the result's owner has launched a look at the head */
+  readLaunchedAt?(result: ReviewResult, headSha: string): Promise<boolean>;
   dispositionStore: ApprovedDispositionRecordStore;
   confirmTarget(target: ReviewTarget): Promise<LocalTargetConfirmation>;
   confirmCorrectionTarget(
@@ -1281,6 +1287,7 @@ async function replayErrandResponse(
         dispositionRecordRef,
         fixAuthorizationId: current.fixAuthorization.fixAuthorizationId,
         dispositionReportText,
+        fixHeadSha: newTarget.headSha,
         ...continuation,
       },
     });
@@ -1343,7 +1350,7 @@ async function persistSingletonResponse(input: {
     schemaVersion: 1, mode: "review-respond", diagnostics: [],
     state: saved === undefined ? "singleton-advanced" : "singleton-current", nextAction: "continue-review",
     payload: { operationId: source.operationId, dispositionRecordRef, dispositionReportText: input.dispositionReportText,
-      fixAuthorizationId: fixAuthorization.fixAuthorizationId, ...input.continuation },
+      fixAuthorizationId: fixAuthorization.fixAuthorizationId, fixHeadSha: changedTarget.headSha, ...input.continuation },
   });
 }
 
@@ -1425,6 +1432,7 @@ async function persistErrandResponse(
       dispositionRecordRef,
       fixAuthorizationId: fixConsumption.fixAuthorizationId,
       dispositionReportText,
+      fixHeadSha: newTarget.headSha,
       ...continuation,
     },
   });
@@ -1790,16 +1798,23 @@ export async function respondToReviewCommand(
   requestInput: unknown,
   dependencies: RespondCommandDependencies,
 ): Promise<z.infer<typeof RespondEnvelopeSchema>> {
-  const request = await parseRespondRequest(requestInput, async reference => {
-    await parseSourceReference(reference, "frontline", dependencies);
-    throw new FrontlineReviewWorkError();
-  });
-  if ("policyRequest" in request) requireNativeReviewDecisionReferences(dependencies.stateOffBranch === true, request.policyRequest);
+  // the reference form names its approval, whose record holds the rest of the request
+  const input: { request: RespondRequest; fixRound?: never } | { request?: never; fixRound: RespondFixRoundRequest } =
+    namesFixRound(requestInput) ? { fixRound: RespondFixRoundRequestSchema.parse(requestInput) }
+      : { request: await parseRespondRequest(requestInput, async reference => {
+        await parseSourceReference(reference, "frontline", dependencies);
+        throw new FrontlineReviewWorkError();
+      }) };
+  const { request, fixRound } = input;
+  if (request !== undefined && "policyRequest" in request) {
+    requireNativeReviewDecisionReferences(dependencies.stateOffBranch === true, request.policyRequest);
+  }
+  const sourceRequest = input.request === undefined ? fixRoundSource(input.fixRound) : input.request.source;
   let source: ResolvedResponseSource;
   try {
-    source = request.source.kind === "attested-local"
-      ? await resolveLocalSource(request.source, dependencies)
-      : await resolveHostedSource(request.source, dependencies);
+    source = sourceRequest.kind === "attested-local"
+      ? await resolveLocalSource(sourceRequest, dependencies)
+      : await resolveHostedSource(sourceRequest, dependencies);
   } catch (error) {
     if (error instanceof RespondCommandError || isNativeTypedRefusal(error)
       || (typeof error === "object" && error !== null && "code" in error
@@ -1820,8 +1835,12 @@ export async function respondToReviewCommand(
     }),
     async () => {
       source.launchedProgress = await dependencies.readLaunchedPassProgress?.(source.result);
-      const unreferenced = await withoutResponseDecisionReferences(request, source, dependencies);
-      return respondToResolvedReviewCommand(unreferenced, source, dependencies);
+      const explicit = input.request ?? RespondRequestSchema.parse(await expandFixRound(input.fixRound, source, dependencies));
+      const unreferenced = await withoutResponseDecisionReferences(explicit, source, dependencies);
+      return stampFixRound(await respondToResolvedReviewCommand(unreferenced, source, dependencies), {
+        request: unreferenced, repositoryId: source.repositoryId, owner: source.result.workItem,
+        lineage: source.result.admission.lineage,
+        ...(fixRound === undefined ? {} : { carried: parseReviewFixRound(fixRound.fixRound) }) });
     },
   );
 }
@@ -2025,8 +2044,10 @@ async function prepareResponseProposal(
   const report = readProposedResponseReport({ proposal, release, producerFindings: source.findings,
     assessment: provisionalPassAssessment, report: request.report, standardFacts, closure, disclosure,
     result: source.result, ...hosted, ...criteriaFacts, ...stop });
+  const { earlierRejections } = standardFacts;
   const payload = {
     operationId: source.operationId, proposal, ...criteriaFacts,
+    ...(earlierRejections === undefined || earlierRejections.length === 0 ? {} : { earlierRejections }),
     ...(closure === undefined ? {} : { closure }),
     ...stop,
     ...hosted,
@@ -2084,6 +2105,8 @@ async function approveResponseOffer(input: {
   if (reply.approval.approvedBy !== source.actors.approverIdentity) {
     throw new ReviewAskReplyError(`The reply names approver ${reply.approval.approvedBy}. Reissue it with the active Owner's approval.`);
   }
+  // a finding both reads fix would store one answer for two fixes, so it refuses before either read records
+  fixRoundAnswers(reply.postPublicationFixAnswers);
   const dispositions = approveDispositionState({ proposed: proposal, ...reply.approval });
   const approved = StandardRespondApprovedRequestSchema.parse({ schemaVersion: 1, source: request.source,
     dispositions, policyRequest: reply.policyRequest, tags: request.report.tags, supersedes: request.supersedes,

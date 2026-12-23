@@ -27,6 +27,7 @@ import type { ReviewLaunchCriterionIdentity } from "../../../lib/store/kinds/rev
 import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import { resolveReviewInvocation, type ReviewInvocationInput } from "./invocation.js";
 import { retireStopPendingLooks } from "./review-closure-pending.js";
+import { fixRoundStopAnswers, requireUnlaunchedAnswers } from "./review-launch-fix-round.js";
 
 const header = { schemaVersion: 1, mode: "review-stop" } as const;
 const emptyTerms = { fixes: [], withdrawals: [] };
@@ -194,8 +195,10 @@ export function bindReviewStopOffer(offer: AcceptedStopOffer): OfferedReviewStop
 }
 
 async function acceptStop(input: StopCheckout, request: Extract<ReviewStopRequest, { action: "accept" }>): Promise<ReviewStopEnvelope> {
-  const { offer, offerId, judgment: { mode, ...answer } } = request;
+  const { offer, offerId, judgment: { mode, postPublicationFixes: given, ...words } } = request;
   void mode;
+  const postPublicationFixes = fixRoundStopAnswers(request.fixRound, offer, given);
+  const answer = { ...words, ...(postPublicationFixes === undefined ? {} : { postPublicationFixes }) };
   const { repositoryId, owner, lineage, authorIdentity } = input;
   const ownOffer = offer.repositoryId === repositoryId && sameOwner(offer.owner, owner)
     && offer.vehicle === lineage.vehicleKind && offerId === offerIdentity(offer);
@@ -210,6 +213,7 @@ async function acceptStop(input: StopCheckout, request: Extract<ReviewStopReques
   const prior = await decisions.read(reviewDecisionKey(decision));
   if (prior !== null) return recordedStop(input, prior);
   const live = { ...input, store: input.reads?.live ?? input.store };
+  if (request.fixRound !== undefined) await requireUnlaunchedAnswers(live.store, owner, postPublicationFixes);
   const unconfirmedCriteria = await requireApprovedFixes(live, offer);
   const current = await observeOffer(live, offer);
   if (offerId !== offerIdentity(current)) throw changedOffer("The checkout or review progress changed since the offer.");

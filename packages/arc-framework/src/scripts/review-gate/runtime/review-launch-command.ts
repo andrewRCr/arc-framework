@@ -21,6 +21,7 @@ import type { StoredReviewFact } from "../core/ports.js";
 import type { z } from "zod";
 import type { ReviewLaunchDesign } from "../core/review-launch-design.js";
 import { readBoundLaunchDesign } from "./review-launch-design.js";
+import { carryFixRound } from "./review-launch-fix-round.js";
 
 type LaunchInput = ReviewInvocationInput & ReturnType<typeof resolveReviewLaunchInvocation>;
 type LaunchSource = Awaited<ReturnType<typeof readReviewLaunchSource>>;
@@ -106,8 +107,11 @@ export async function prepareReviewLaunch(submitted: ReviewLaunchRequest, option
   const input = resolveReviewLaunchInvocation(options);
   const { source, target, baseTipSha, confirmHead } = await observeReviewLaunchTarget(input, submitted, admissionObservation(admission));
   await requireRoutedLaunchCaptures(input, source.basis);
-  const request = source.taskList === undefined ? submitted
-    : { ...submitted, marks: confirmReviewLaunchMarks(source.taskList.content, submitted) };
+  const carried = await carryFixRound(submitted, input, source.basis, target);
+  const { recorded } = carried;
+  if (recorded !== undefined) return async () => { await confirmHead(); return recordedEnvelope(recorded); };
+  const request = source.taskList === undefined ? carried.request
+    : { ...carried.request, marks: confirmReviewLaunchMarks(source.taskList.content, carried.request) };
   if (request.purpose === "marks-only") return prepareMarksOnlyLaunch(source, request, input, target, confirmHead, admission);
   const sizing = await sizeReviewLaunch(input, source, target, baseTipSha, request.scope);
   const resume = await resumeFollowUp(source, request, input, target, admission);
@@ -154,8 +158,10 @@ function prepareMarksOnlyLaunch(source: LaunchSource, request: ReviewLaunchReque
   if (basis.kind !== "singleton" || basis.owner.type !== "work-item" || basis.owner.uid === undefined) {
     throw invalidCriteria("A marks-only launch requires a linked design unit.");
   }
+  // a fix round's answers ride with the re-marking where no read follows the fix
+  const { postPublicationFixes } = request;
   if (admission !== undefined || request.criteriaFixesOf !== undefined || request.criteriaFixWitness !== undefined
-    || request.postPublicationFixes !== undefined || request.criteriaReaderUnavailable !== undefined
+    || (postPublicationFixes !== undefined && request.fixRound === undefined) || request.criteriaReaderUnavailable !== undefined
     || request.localCodeReaderUnavailable !== undefined || request.codeSource !== undefined) {
     throw new ReviewOwnerSelectionError("invalid-input", "A marks-only launch takes the sized head and criterion marks.",
       { text: "Submit the marks-only launch on its own. Use a follow-up launch when admitting a read or witnessing fixes." });
@@ -166,11 +172,14 @@ function prepareMarksOnlyLaunch(source: LaunchSource, request: ReviewLaunchReque
     const { latest, replay } = await observeMarksWitness(input, basis, target, request);
     await confirmHead();
     if (replay !== undefined) {
-      if (!isDeepStrictEqual(replay.value.criteria, criteria)) throw invalidCriteria("The re-marking at this head is already witnessed.");
+      if (!isDeepStrictEqual(replay.value.criteria, criteria) || !isDeepStrictEqual(replay.value.postPublicationFixes, postPublicationFixes)) {
+        throw invalidCriteria("The re-marking at this head is already witnessed.");
+      }
       return recordedEnvelope(replay);
     }
     const launch = { id: randomUUID(), schemaVersion: 1 as const, recordedAt: launchRecordedAt(latest?.recordedAt),
       repositoryId: target.repositoryId, artifacts: basis.artifacts, criteria, criteriaMarking: "re-marked" as const,
+      ...(postPublicationFixes === undefined ? {} : { postPublicationFixes }),
       binding: { kind: "singleton" as const, singleton: { workUnit, uid, headSha: target.headSha } } };
     return recordedEnvelope(await createReviewLaunch(input.store, basis.owner, launch, observed));
   }, input.reads);

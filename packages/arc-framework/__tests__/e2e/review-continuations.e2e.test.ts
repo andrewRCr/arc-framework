@@ -76,7 +76,9 @@ const NOT_WALKED: Record<string, string[]> = {
     "review local resume respond-to-findings / respond", "review reduce findings / respond",
     "review respond awaiting-approval / obtain-approval", "review respond ready-to-fix / apply-fix", "review respond settled / reduce",
     "review respond already-settled / reduce", "review respond fix-not-performed / complete-verified-fix",
-    "review respond local-result-accepted / reduce",
+    "review respond local-result-accepted / reduce", "review respond singleton-advanced / continue-review",
+    "review respond singleton-current / continue-review", "review respond errand-advanced / continue-review",
+    "review respond errand-current / continue-review",
   ],
   "a hosted source, whose provider the walks' host does not run": [
     "review hosted request requested / await", "review hosted await completion-not-observed / await", "review hosted await pending / await",

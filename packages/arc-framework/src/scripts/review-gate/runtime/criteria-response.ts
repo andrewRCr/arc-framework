@@ -12,6 +12,9 @@ import {
   criteriaResponseAsk, CriteriaAskEditSchema, requireCompleteReviewReply, requireCurrentReviewAsk,
   requirePostPublicationFixAnswers, ReviewAskApprovalReplySchema, ReviewAskIdentityShape, ReviewAskReplyError, reviewResponseGroups,
 } from "../core/review-response-ask.js";
+import { bindReviewFixRound, fixRoundAnswers } from "../core/review-fix-round.js";
+import { fixRoundCommitContext } from "../core/review-fix-round-release.js";
+import { reviewFixCommitMessage } from "../core/review-fix-commit-message.js";
 import { withRepositoryReviewOperationLock } from "../hosts/local/git-common-state.js";
 import { corroborateLocalReviewOwner, readLocalReviewLiveContext } from "../hosts/local/live-context.js";
 import { readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
@@ -212,15 +215,19 @@ async function respondToCriteria(request: CriteriaRequest, look: CriteriaLook, a
     throw new ReviewAskReplyError(`The reply names approver ${reply.approval.approvedBy}. Reissue it with the active Owner's approval.`);
   }
   const { criteria, stopPreview } = first;
+  const answers = fixRoundAnswers(reply.postPublicationFixAnswers);
   const record = ReviewAdversarialRecordRequestSchema.parse({ schemaVersion: 1, activity: "criteria",
     workUnit: look.input.owner.name, launchId: criteria.launchId, dispositions: criteria.dispositions, ...criteria.record, ...reply.approval });
   const { payload: criteriaRecord } = await recordApprovedAdversarialPass(record, input);
   const criteriaFixFindingIds = proposedCriteriaFixIds(criteria);
   const payload = { ask: first.ask, criteriaRecord, postPublicationFixAnswers: reply.postPublicationFixAnswers,
     ...(stopPreview === undefined ? {} : { stopOffer: bindResponseStopPreview(stopPreview, criteriaRecord.key.number) }) };
-  return RespondCriteriaEnvelopeSchema.parse(criteriaFixFindingIds.length === 0
-    ? { ...header, state: "settled", nextAction: "none", payload }
-    : { ...header, state: "ready-to-fix", nextAction: "apply-fix", payload: { ...payload, criteriaFixFindingIds } });
+  if (criteriaFixFindingIds.length === 0) return RespondCriteriaEnvelopeSchema.parse({ ...header, state: "settled", nextAction: "none", payload });
+  const { owner, repositoryId } = look.input;
+  const fixes = { pass: criteriaRecord.key.number, findingIds: criteriaFixFindingIds };
+  return RespondCriteriaEnvelopeSchema.parse({ ...header, state: "ready-to-fix", nextAction: "apply-fix", payload: { ...payload,
+    criteriaFixFindingIds, fixRound: bindReviewFixRound({ repositoryId, owner, criteria: fixes, ...(answers === undefined ? {} : { answers }) }),
+    commitMessage: reviewFixCommitMessage({ context: fixRoundCommitContext("singleton", owner), criteria: fixes }) } });
 }
 
 function criteriaOffer(payload: CriteriaOffer): RespondCriteriaEnvelope {

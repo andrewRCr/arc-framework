@@ -6,19 +6,21 @@ import { prepareContinuation, reduceContinuation, LOCAL_PREPARE_ARGV, RESPOND_AR
   from "./core/review-local-continuations.js";
 import { ReviewRespondCommandEnvelopeSchema } from "./review-respond-envelope.js";
 import { fixCheckCommand } from "./core/fix-not-performed-envelope.js";
+import { FIX_ROUND_LIFETIME } from "./core/review-fix-round.js";
 
 const LAUNCH_ARGV = ["arc", "review", "launch", "-"] as const;
 
 /**
  * states only another vehicle's own route reaches, each naming its next command in its own members, and the states
  * whose next request no single command line carries: a settlement of each hosted finding by its own request, a
- * settled hosted lane whose next look the vehicle's own site command resolves, a fix round's re-entry at a head the
- * response does not name, and the replay's invalidations the merge verb reads
+ * settled hosted lane whose next look the vehicle's own site command resolves, and the replay's invalidations the
+ * merge verb reads. A singleton's or Errand's recorded fix names its next look from the lane's resolution at the fix
+ * head, which the handler computes.
  */
 export const RESPOND_KEPT_STATES = [
   "candidate-advanced", "candidate-current", "delivery-member-advanced", "delivery-member-current",
-  "delivery-correction-required", "ready-to-settle", "singleton-advanced", "singleton-current", "errand-advanced",
-  "errand-current", "actor-mismatch", "missing-record", "settled continue-review", "already-settled continue-review",
+  "delivery-correction-required", "ready-to-settle", "actor-mismatch", "missing-record", "settled continue-review",
+  "already-settled continue-review",
 ] as const;
 const KEPT = new Set<string>(RESPOND_KEPT_STATES);
 
@@ -59,7 +61,27 @@ function approvalContinuation(request: Request, ask: Ask | undefined, criteria: 
     ] });
 }
 
+/** the round's later steps take its reference alone, with the judgment each adds */
+function fixRoundContinuation(fixRound: string, code: boolean, approvedHead: string | undefined): ReviewContinuation {
+  const reference = { value: fixRound, lifetime: FIX_ROUND_LIFETIME };
+  if (code) {
+    return reviewContinuation({ invariant: "The response is approved and its fix is authorized.",
+      correction: "Commit the fix with the payload's commitMessage, check it, then submit the verified fix", argv: RESPOND_ARGV,
+      stdin: { schemaVersion: 1, fixRound }, reference, supply: [{ path: ["verifiedFix", "checkResult"],
+        detail: `The JSON of \`${fixCheckCommand(approvedHead ?? "")}\` at the committed fix head.` }] });
+  }
+  return reviewContinuation({ invariant: "The criteria response is approved and its fixes are authorized.",
+    correction: "Commit the fixes with the payload's commitMessage, then launch the bounded criteria read", argv: LAUNCH_ARGV,
+    stdin: { schemaVersion: 1, purpose: "follow-up", fixRound }, reference,
+    supply: [{ path: ["sizedAt"], detail: "The sizedAt binding `arc review changeset resolve` with forLaunch returns at the fix head." },
+      { path: ["marks"], detail: "The author's marks for the criteria the fixes touched." }] });
+}
+
 function fixContinuation(request: Request, payload: Extract<Result, { state: "ready-to-fix" }>["payload"]): ReviewContinuation {
+  if (payload.fixRound !== undefined) {
+    return fixRoundContinuation(payload.fixRound, "fixAuthorization" in payload,
+      "fixAuthorization" in payload ? payload.fixAuthorization.oldHeadSha : undefined);
+  }
   if ("fixAuthorization" in payload) {
     const reply = request.reply as { policyRequest?: unknown } | undefined;
     const policyRequest = request.policyRequest ?? reply?.policyRequest;

@@ -3,30 +3,37 @@ import { laneSubjectOwnerMatches, type LaneSubjectLineage } from "./core/lane-ad
 import { currentApprovedDispositionNode, type ApprovedDispositionRecord } from "./core/advisory-records.js";
 import { deriveNextPassFacts } from "./policy/next-pass-facts.js";
 import { selectReviewSources } from "./policy/review-source-eligibility.js";
-
-
-import { ReviewLaneReadEnvelopeSchema, type ReviewLaneReadEnvelope } from "./lane-read-schema.js";
+import { ReviewLaneReadEnvelopeSchema, type ReviewLaneReadEnvelope, type ReviewLaneRejection } from "./lane-read-schema.js";
 export { ReviewLaneReadRequestSchema, ReviewLaneReadEnvelopeSchema, type ReviewLaneReadRequest, type ReviewLaneReadEnvelope } from "./lane-read-schema.js";
 
-/** Project resolved lineage history without creating or changing review records. */
-export async function projectReviewLaneRead(input: Omit<Parameters<typeof deriveNextPassFacts>[0], "dispositions"> & {
+type LaneHistoryInput = Pick<Parameters<typeof deriveNextPassFacts>[0], "progress" | "launchedLooks"> & {
   readonly lineage: LaneSubjectLineage;
   readonly inheritedLineages?: readonly LaneSubjectLineage[];
   readonly dispositions: readonly ApprovedDispositionRecord[];
-  readonly sources: readonly string[];
-  readonly policyTarget?: Parameters<typeof selectReviewSources>[0]["target"];
-  readonly localCodeReaderUnavailable?: true;
-}): Promise<ReviewLaneReadEnvelope> {
+};
+
+/** the lineage's own lane progress, the approved responses its looks produced, and the findings those rejected */
+export function projectLaneRejections(input: LaneHistoryInput) {
   const lineages = [input.lineage, ...(input.inheritedLineages ?? [])];
   const progress = input.progress.filter(owner => owner.lane === "standard"
     && lineages.some(lineage => laneSubjectOwnerMatches(owner.lineage, lineage)));
   const producers = new Set(input.launchedLooks?.map(look => look.producerId)
     ?? progress.flatMap(owner => owner.attempts.map(attempt => attempt.attemptId)));
   const dispositions = input.dispositions.filter(record => producers.has(record.operationId));
-  const rejections = dispositions.flatMap(record => currentApprovedDispositionNode(record).approvedDisposition.dispositionSet
-    .findings.filter(finding => finding.disposition === "reject").map(finding => ({ lane: "standard",
+  const rejections: ReviewLaneRejection[] = dispositions.flatMap(record => currentApprovedDispositionNode(record).approvedDisposition
+    .dispositionSet.findings.filter(finding => finding.disposition === "reject").map(finding => ({ lane: "standard" as const,
       findingId: finding.findingId, locus: finding.locus, reason: finding.rationale, sourceVerification: finding.sourceVerification,
       ...(finding.title === undefined ? {} : { title: finding.title }) })));
+  return { progress, dispositions, rejections };
+}
+
+/** Project resolved lineage history without creating or changing review records. */
+export async function projectReviewLaneRead(input: Omit<Parameters<typeof deriveNextPassFacts>[0], "dispositions"> & LaneHistoryInput & {
+  readonly sources: readonly string[];
+  readonly policyTarget?: Parameters<typeof selectReviewSources>[0]["target"];
+  readonly localCodeReaderUnavailable?: true;
+}): Promise<ReviewLaneReadEnvelope> {
+  const { progress, dispositions, rejections } = projectLaneRejections(input);
   const facts = await deriveNextPassFacts({ ...input, progress, dispositions });
   const last = facts.materialTrend.filter(look => !look.provisional).at(-1);
   const lastLook = last === undefined ? null : { producerId: last.producerId,

@@ -367,6 +367,9 @@ import {
   resumeLocalReviewCommand,
 } from "../scripts/review-gate/runtime/local-resume-command.js";
 import { createRespondDependencies } from "../scripts/review-gate/runtime/respond-composition.js";
+import { namesFixRound, RespondFixRoundRequestSchema, selectFixRoundInvocation }
+  from "../scripts/review-gate/runtime/respond-fix-round.js";
+import { continueToNextLook } from "../scripts/review-gate/review-fix-round-continuations.js";
 import {
   parseRespondRequest,
   respondToReviewCommand,
@@ -2014,16 +2017,19 @@ export async function handleReviewResolve(
     resultSchema: ReviewResolvePrintedEnvelopeSchema,
     continueWith: continueAfterResolve,
     dependencies,
-    execute: (request, root) => {
-      const parsed = StandardReviewPolicyCommandRequestSchema.parse(request);
-      return dependencies.resolve(parsed, root)
-        .catch((error: unknown) => staleReviewTargetResult(error, parsed))
-        .then(result => requireReviewSourceSelection(result, parsed))
-        .then(projectReviewResolveCommandResult)
-        .catch((error: unknown) => { throw reviewResolveError(error, request); });
-    },
+    execute: (request, root) => resolveReviewCommandResult(dependencies, StandardReviewPolicyCommandRequestSchema.parse(request), root)
+      .catch((error: unknown) => { throw reviewResolveError(error, request); }),
     remedyFor: reviewResolveRemedy,
   });
+}
+
+/** resolve one lane request into the result the resolve command prints, before its continuation */
+function resolveReviewCommandResult(dependencies: Pick<ReviewResolveHandlerDependencies, "resolve">,
+  parsed: StandardReviewPolicyCommandRequest, root: string): Promise<unknown> {
+  return dependencies.resolve(parsed, root)
+    .catch((error: unknown) => staleReviewTargetResult(error, parsed))
+    .then(result => requireReviewSourceSelection(result, parsed))
+    .then(projectReviewResolveCommandResult);
 }
 
 type HostedReviewHandlerMode =
@@ -2791,10 +2797,12 @@ export interface ReviewRespondHandlerDependencies {
 function defaultRespondDependencies(context: InteractionContext, invocation: ReviewHandlerInvocationOptions = {}) {
   const exec = invocation.exec ?? createGitExec(context.subprocess);
   const invocationFor = createReviewInvocationResolver(exec, invocation);
+  const resolver = defaultReviewResolveDependencies(exec, invocation);
   const parseRequest = async (request: unknown, root: string) => {
     if (request !== null && typeof request === "object" && "pendingLocalAttestation" in request) {
       return RespondSeparationRequestSchema.parse(request);
     }
+    if (namesFixRound(request)) return RespondFixRoundRequestSchema.parse(request);
     if (namesCriteriaResponse(request)) return RespondCriteriaRequestSchema.parse(request);
     return parseRespondRequest(request, async reference => {
       const selected = await resolveReviewSourceInvocation({ ...invocationFor(root), cwd: root }, reference, "frontline");
@@ -2812,6 +2820,14 @@ function defaultRespondDependencies(context: InteractionContext, invocation: Rev
       if ("pendingLocalAttestation" in parsed) {
         return executeResponseSeparation(parsed, { ...invocationFor(root), cwd: root });
       }
+      const resolveAt = (entry: unknown) => resolveReviewCommandResult(resolver,
+        StandardReviewPolicyCommandRequestSchema.parse(entry), root);
+      if ("fixRound" in parsed) {
+        const selected = await selectFixRoundInvocation(parsed, { ...invocationFor(root), cwd: root });
+        await requireCurrentReviewPublication({ ...selected, ...resolveReviewInvocation(selected) });
+        return continueToNextLook(await respondToReviewCommand(parsed,
+          createRespondDependencies({ ...selected, rawGit: invocation.rawGit })), resolveAt);
+      }
       const { source } = parsed;
       if (source.kind === "criteria") {
         return executeCriteriaResponse(RespondCriteriaRequestSchema.parse(parsed), { ...invocationFor(root), cwd: root });
@@ -2820,7 +2836,8 @@ function defaultRespondDependencies(context: InteractionContext, invocation: Rev
       const selected = await resolveReviewSourceInvocation({ ...invocationFor(root), cwd: root }, reference, source.kind);
       try {
         await requireCurrentReviewPublication({ ...selected.invocation, ...resolveReviewInvocation(selected.invocation) });
-        return await respondToReviewCommand(request, createRespondDependencies({ ...selected.invocation, rawGit: invocation.rawGit }));
+        return await continueToNextLook(await respondToReviewCommand(request,
+          createRespondDependencies({ ...selected.invocation, rawGit: invocation.rawGit })), resolveAt);
       } catch (error) {
         if (error instanceof FrontlineReviewWorkError) {
           await completeFrontlineReviewVehicle(error, selected.invocation.store, selected.invocation.workItem);

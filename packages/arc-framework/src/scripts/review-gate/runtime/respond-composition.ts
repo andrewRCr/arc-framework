@@ -89,6 +89,8 @@ import {
 import { withRepositoryReviewOperationLock } from "../hosts/local/git-common-state.js";
 import { readLiveReviewVehicle } from "../../../lib/store/kinds/review/live-vehicle.js";
 import { readStopsWithFixWithdrawals, stopNamesCodeFixSet } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
+import { listReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
+import { projectLaneRejections } from "../lane-read.js";
 import { RespondCommandError, type RespondCommandDependencies } from "./respond-command.js";
 import { createLocalPrepareDependencies, createLocalReviewCandidateReader } from "./local-prepare-composition.js";
 import {
@@ -525,7 +527,10 @@ async function readRespondProvisionalPassFacts(context: RespondPolicyContext,
   const earlierFindings = launched === undefined || basis.status !== "adequate" ? [] : history.dispositions
     .filter(record => record.operationId !== result.producerId && basis.producerIds.includes(record.operationId))
     .flatMap(record => currentApprovedDispositionNode(record).approvedDisposition.dispositionSet.findings);
-  return { facts, ...route, earlierMaterialFindings: countVerifiedMaterialFindings(earlierFindings),
+  // the lane read's own projection, over the looks before this one
+  const { rejections: earlierRejections } = projectLaneRejections({ ...history, lineage: result.admission.lineage,
+    launchedLooks: launched?.looks, dispositions: history.dispositions.filter(record => record.operationId !== result.producerId) });
+  return { facts, ...route, earlierRejections, earlierMaterialFindings: countVerifiedMaterialFindings(earlierFindings),
     chainAdequate: basis.status === "adequate",
     standardReviewOff: configuredSources.length === 0 && reservation == null,
     delegatedAgentSelectable: (configuredSources.length === 0 || configuredSources.includes("delegated-agent"))
@@ -586,6 +591,16 @@ function codeFixWithdrawalReader(input: ReviewInvocationContext): RespondCommand
   };
 }
 
+function fixHeadLaunchReader(input: ReviewInvocationContext): RespondCommandDependencies["readLaunchedAt"] {
+  if (!input.store.capabilities.stateOffBranch) return undefined;
+  return async (result, headSha) => {
+    const owner = result.workItem ?? input.workItem;
+    if (owner === undefined) return false;
+    return (await listReviewLaunches(input.store, owner)).some(({ value }) => value.repositoryId === result.repositoryId
+      && (value.binding.kind === "singleton" ? value.binding.singleton.headSha : value.binding.headSha) === headSha);
+  };
+}
+
 /** Share the response invocation's operational store with prepare, policy, and publication. */
 function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInvocationContext & { rawGit?: RawGitExec }): RespondCommandDependencies {
   const { publisher, family } = createReviewCompositionContext(input);
@@ -640,6 +655,7 @@ function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInv
       : prepare.operationStore.nativeFacts?.readLaunchedPassProgress?.(result.producerId) ?? Promise.resolve(undefined),
     ...responseLaunchReaders(input, family),
     isCodeFixWithdrawn: codeFixWithdrawalReader(input),
+    readLaunchedAt: fixHeadLaunchReader(input),
     parseSourceReference: async (value, kind) => {
       const owner = await selectedSourceOwner(input);
       if (owner === undefined) return parseReviewSourceReferenceForOwner(value, kind);

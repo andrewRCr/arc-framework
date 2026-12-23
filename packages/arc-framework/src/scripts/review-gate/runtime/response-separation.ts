@@ -9,6 +9,7 @@ import { requireCurrentReviewAsk, ReviewAskIdentityShape } from "../core/review-
 import { ReviewReportInputError } from "../core/review-report-inputs.js";
 import { RespondSeparationEnvelopeSchema } from "../review-respond-envelope.js";
 import { retainReviewOperationReference } from "./continuation-invocation.js";
+import { RespondFixRoundRequestSchema } from "./respond-fix-round.js";
 import { resolveReviewInvocation, type ReviewInvocationInput } from "./invocation.js";
 import { attestLocalReviewCommand, inspectLocalAttestStop, LocalAttestRequestSchema,
   type LocalAttestDependencies } from "./local-attest-command.js";
@@ -29,7 +30,8 @@ export const RespondSeparationRequestSchema = z.strictObject({
   ]).optional(),
 });
 export type RespondSeparationRequest = z.infer<typeof RespondSeparationRequestSchema>;
-export const ReviewRespondCommandRequestSchema = z.union([RespondRequestSchema, RespondSeparationRequestSchema, RespondCriteriaRequestSchema]);
+export const ReviewRespondCommandRequestSchema = z.union([RespondRequestSchema, RespondSeparationRequestSchema, RespondCriteriaRequestSchema,
+  RespondFixRoundRequestSchema]);
 
 type Attest = (request: z.infer<typeof LocalAttestRequestSchema>, mode: "inspect" | "record") =>
   Promise<z.infer<typeof LocalAttestEnvelopeSchema>>;

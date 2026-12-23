@@ -6,13 +6,16 @@ import { AcceptedStopDecisionSchema } from "../../../lib/store/kinds/review/deci
 import { RecordReferenceSchema, RecordVersionSchema } from "../../../lib/store/identity.js";
 import { ReviewLaunchCriterionIdentitySchema } from "../../../lib/store/kinds/review/launch/criteria.js";
 import { ReviewCanonicalDigestSchema } from "./gate-contract-v2-schema.js";
+import { ReviewFixRoundReferenceSchema } from "./review-fix-round.js";
 
 const exactOffer = { offer: AcceptedStopOfferSchema, offerId: ReviewCanonicalDigestSchema };
 
 export const ReviewStopRequestSchema = z.discriminatedUnion("action", [
   z.strictObject({ schemaVersion: z.literal(1), action: z.literal("offer"), terms: AcceptedStopTermsSchema.optional() }),
   z.strictObject({ schemaVersion: z.literal(1), action: z.literal("accept"), ...exactOffer,
-    judgment: AcceptedStopAnswerSchema.extend({ mode: z.literal("owner-accepted") }) }),
+    judgment: AcceptedStopAnswerSchema.extend({ mode: z.literal("owner-accepted") }),
+    fixRound: ReviewFixRoundReferenceSchema.optional()
+      .describe("The fix round whose answers the stop records, where no launch follows its fixes.") }),
 ]);
 export type ReviewStopRequest = z.infer<typeof ReviewStopRequestSchema>;
 

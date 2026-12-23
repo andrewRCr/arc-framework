@@ -8,6 +8,7 @@ import { ReviewCanonicalDigestSchema } from "./gate-contract-v2-schema.js";
 import { StandardReviewSourceIdSchema } from "../policy/review-source-id.js";
 import { ReviewLaunchCriterionIdentitySchema, ReviewLaunchMarkSchema } from "../../../lib/store/kinds/review/launch/criteria.js";
 import { ReviewLaunchDesignSchema } from "./review-launch-design.js";
+import { ReviewFixRoundReferenceSchema } from "./review-fix-round.js";
 
 export const ReviewLaunchRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
@@ -19,6 +20,8 @@ export const ReviewLaunchRequestSchema = z.strictObject({
   })),
   previousSizing: ReviewLaunchSizingBindingSchema.optional(),
   postPublicationFixes: ReviewLaunchPostPublicationFixesSchema.optional(),
+  fixRound: ReviewFixRoundReferenceSchema.optional()
+    .describe("The fix round whose criteria fixes and answers this launch records, as its response printed it."),
   criteriaFixesOf: CriteriaPassNumberSchema.optional(),
   criteriaFixWitness: CriteriaFixSelectionSchema.optional(),
   criteriaReaderUnavailable: z.literal(true).optional(),

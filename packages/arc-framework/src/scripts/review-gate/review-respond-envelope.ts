@@ -36,6 +36,10 @@ const CriteriaReleaseSchema = z.strictObject({
   criteriaFixFindingIds: z.array(z.string().min(1)).min(1).optional(),
   stopOffer: OfferedReviewStopSchema.optional(),
   postPublicationFixAnswers: z.array(ReviewFixAnswerSchema).min(1).optional(),
+  /** the fix round's one reference, which the bounded criteria read's launch takes */
+  fixRound: z.string().min(1).optional(),
+  /** the approved fixes' commit message in the project's commit format */
+  commitMessage: z.string().min(1).optional(),
 });
 export const RespondCriteriaEnvelopeSchema = z.union([
   reviewCommandEnvelopeVariant("review-respond", "awaiting-approval", "obtain-approval", z.strictObject({

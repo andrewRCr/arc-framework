@@ -447,7 +447,8 @@ it.each(["reject", "fix", "carry"] as const)("disposes a refused hosted finding 
   const dispositions = approveDispositionState({ proposed: offer.payload.proposal, approvedBy: identity, approvedAt: timestamp });
   const policyRequest = await responsePolicyRequest(fixture.cwd, source, repository);
   const response = await fixture.respond(withReviewReport({ schemaVersion: 1, source, dispositions, policyRequest }));
-  expect(JSON.parse(response.stdout), response.stdout + response.stderr).toMatchObject({ state: disposition === "fix" ? "ready-to-fix" : "settled" });
+  const released = JSON.parse(response.stdout) as { payload: { fixRound?: string }; continuation: { stdin: object } };
+  expect(released, response.stdout + response.stderr).toMatchObject({ state: disposition === "fix" ? "ready-to-fix" : "settled" });
   const resolveCurrent = async (resume = false) => {
     const headSha = await fixture.git("rev-parse", "HEAD");
     const resolved = await fixture.resolve({ ...policyRequest, target: { ...policyRequest.target, headSha },
@@ -461,19 +462,27 @@ it.each(["reject", "fix", "carry"] as const)("disposes a refused hosted finding 
   await writeFile(join(fixture.cwd, "change.ts"), `export const value = ${scenario === "carry" ? "true" : "false"};\n`);
   await fixture.git("commit", "-am", "Apply the approved finding fix");
   const checkResult = readResult(await fixture.run(["check", "new-head", "--from", fixture.headSha, "--json"]), 0);
-  const performed = await fixture.respond(withReviewReport({ schemaVersion: 1, source, dispositions, policyRequest,
-    verifiedFix: { checkResult } }));
-  expect(JSON.parse(performed.stdout), performed.stdout + performed.stderr).toMatchObject({ state: "errand-advanced" });
+  // the older head's concluded pass is answered through the release's fix round, which names the fix and the next read
+  const { fixRound } = released.payload;
+  expect(released.continuation).toMatchObject({ argv: ["arc", "review", "respond", "-"], stdin: { schemaVersion: 1, fixRound } });
+  const performed = await fixture.respond({ ...released.continuation.stdin, verifiedFix: { checkResult } });
+  const advanced = JSON.parse(performed.stdout) as { continuation: { argv: string[]; stdin: unknown } };
+  expect(advanced, performed.stdout + performed.stderr).toMatchObject({ state: "errand-advanced", payload: { fixRound } });
+  const fixHead = await fixture.git("rev-parse", "HEAD");
   const result = await fixture.dispositions.list();
   expect(result).toMatchObject({ status: "complete", records: [{ value: { performance: {
     originatingHeadSha: fixture.headSha, producedHeadSha: await fixture.git("rev-parse", "HEAD"),
   } } }] });
   if (scenario === "carry") {
-    expect(await resolveCurrent()).toMatchObject({ closure: { blockers: [
+    expect(advanced.continuation).toMatchObject({ argv: ["arc", "review", "resolve", "-"],
+      stdin: { target: { headSha: fixHead }, attempts: [] } });
+    expect(JSON.parse((await fixture.resolve(advanced.continuation.stdin)).stdout)).toMatchObject({ closure: { blockers: [
       { kind: "additional-pass-owed", producerId: prior?.attemptId },
     ] } });
     return;
   }
+  expect(advanced.continuation).toMatchObject({ argv: ["arc", "review", "hosted", "request", "-"],
+    stdin: { target: { headSha: fixHead }, provider: "codex-pr", coverage: "complete" } });
   expect(await resolveCurrent()).toMatchObject({ laterRead: { kind: "hosted", sources: ["codex-pr"], coverage: "complete" },
     closure: { blockers: [{ kind: "code-fix-read-owed" }] } });
   await writeFile(join(fixture.cwd, ".arc/system/arc-config.yml"), "branch.base: main\nreview.standard_sources: []\n");

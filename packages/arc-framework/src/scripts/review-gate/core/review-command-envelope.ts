@@ -2,6 +2,7 @@
 
 import { HostedRequestRefusalSchema } from "./hosted-request-refusal.js";
 import { ReviewClosureSchema, ReviewProposalClosureSchema } from "../review-closure-schema.js";
+import { ReviewLaneRejectionSchema } from "../lane-read-schema.js";
 import { z } from "zod";
 import { LaterReviewSourceSchema } from "../policy/review-source-eligibility.js";
 import { OrderedReviewInputSchema, ReviewDifferenceInputSchema } from "../../../lib/git/review-read-input.js";
@@ -46,6 +47,7 @@ import { ApprovalPolicyBindingSchema } from "../policy/approval-policy-binding.j
 import { FixAuthorizationSchema } from "./fix-authorization-records.js";
 import { NormalizedLocalReviewResultSchema } from "./local-review-result.js";
 import {
+  GitObjectIdSchema,
   ReviewRequestV2Schema,
   ReviewTargetSchema,
 } from "./gate-contract-v2-schema.js";
@@ -372,6 +374,12 @@ const DispositionPayloadSchema = z.strictObject({
   conditionalPassAuthorizationId: CanonicalDigestSchema.optional(),
   supersession: DispositionSupersessionResultSchema.optional(),
   hostedSettlementPlan: HostedSettlementPlanSchema.optional(),
+  /** the fix round's one reference, which every later step in the round takes in place of this payload */
+  fixRound: z.string().min(1).optional(),
+  /** the approved fix's commit message in the project's commit format */
+  commitMessage: z.string().min(1).optional(),
+  /** the committed head that holds the verified fix */
+  fixHeadSha: GitObjectIdSchema.optional(),
 });
 const DeliveryMemberResponsePayloadSchema = z.strictObject({
   ...DispositionPayloadSchema.shape,
@@ -414,6 +422,8 @@ const RespondEnvelopeVariants = z.union([
       criteria: CriteriaResponseProposalSchema.optional(),
       earlierCodePasses: z.array(EarlierCodePassSchema).min(1).optional(),
       earlierFindings: z.array(ReviewEarlierFindingSchema).min(1).optional(),
+      /** the lane's findings an earlier look's approved response rejected, as the lane read projects them */
+      earlierRejections: z.array(ReviewLaneRejectionSchema).min(1).optional(),
       closure: ReviewProposalClosureSchema.optional(),
       stopOffer: OfferedReviewStopSchema.optional(),
       stopPreview: ResponseStopPreviewSchema.optional(),
