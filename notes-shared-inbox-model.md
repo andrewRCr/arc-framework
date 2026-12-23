@@ -592,8 +592,8 @@ just _otherwise_ deferred review".
   its reason lands in a project record's history (task 2.5).
 - A write that leaves a conflict makes two commits with the same `removals` and batch ID. A search counts one batch once
   (task 2.5).
-- The removal record's schema does not require `kept` for a `duplicate`. The command refuses that (task 2.5). A kind or a
-  field added to the record later is not readable by this build.
+- The removal record's schema does not require `kept` for a `duplicate`. The command refuses that (task 2.5). A kind
+  or a field added to the record later is not readable by this build.
 
 ### Small points for the guidance
 
