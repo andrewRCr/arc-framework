@@ -1,0 +1,206 @@
+```yaml
+# Path prefixes (all absolute):
+#   CLONE = /home/andrew/dev/agents/arc-framework/runs/host-policy-evidence/review-clone-second
+#   SPEC  = CLONE/review-inputs/spec-host-policy-evidence.md
+#   SRC   = CLONE/prerequisite/packages/arc-framework/src        (commit 5eaa85b722)
+#   DOC   = CLONE/prerequisite/packages/arc-framework/arc        (commit 5eaa85b722)
+#   PROBE = CLONE/review-probes
+```
+
+findings:
+
+  - title: "F1. An Errand's merge act has no stated check reading where the branch names no required check, so two builds ask at different times"
+    severity: major
+    locus: "SPEC D2 'A branch that names no required check' (135-136) with its five bullets (122-130); D4 row `resolveErrandActClosure` (192), 'An Errand's ask makes its merge command's decision' (207-210), 'An Errand's required checks finish before its ask' (218-222); criteria 2 and 6."
+    evidence: >-
+      D2 keeps "the prerequisite's handling ... at each of these places and in the wait". The places are the five bullets:
+      both merge commands, the checkpoint, `arc review status` and two workflow instructions. The Errand's merge act is
+      not among them, and at 5eaa85b722 it reads no checks: `SRC/scripts/review-gate/runtime/errand-act-closure.ts:132-181`
+      reads closure and returns `act-ready` (line 175).
+      D4 gives the act "D2's three reads" (plan, closure, verdict). On such a branch the verdict is `allowed` whatever the
+      pull request's own runs are doing; D2 says so itself ("the verdict says nothing about CI").
+      D4 also says "`act-ready` now means that the merge command would go ahead at that moment". On that branch the merge
+      command holds: `SRC/scripts/integration/errand-merge.ts:532-555` returns `awaiting-checks / retry` on a pending
+      reading and 556-564 handles a failed one. The design unit's equivalent, the checkpoint, refuses anything but `green`
+      or `unreported` (`SRC/scripts/integration/checkpoint.ts:1767-1772`), which D2 keeps.
+      D4's table reaches `merge-not-ready / await` only through D3, and D3 runs only on `held`.
+    rationale: >-
+      Two builds follow. One makes the three reads literally: the act returns `act-ready` while the pull request's own
+      workflow is still running, the ask comes first as it does today, and the "would go ahead" sentence and Goal 2 are
+      untrue there. The other mirrors the merge command, and then needs results the spec does not list: what the act
+      returns for a pending own run, a failed one and an `unreported` head. Which is meant is a decision, since the
+      Owner's decision on ask order names required checks only. No criterion covers the case; criterion 2 covers only a
+      branch that does name a check.
+    fails: "spec-review coherence and binding completeness (the Proposed Design is not unambiguous, and no criterion distinguishes the two builds); design-audit efficacy for Goal 2 on that population."
+    trigger: "An Errand in a project whose base branch names no required status check, reaching its ask while the pull request's own workflow is running or has failed. Not met in this repository, which requires `ci-ok`. normal use"
+
+  - title: "F2. Correction: the Errand's pre-ask reconcile inherits a `reconcile-regenerable` command the CLI rejects; fix check 2's F1 is not addressed in the text"
+    severity: minor
+    locus: "SPEC D4 'A needed base merge comes before an Errand's ask' (211-217: 'that command checks the request and does not need an approval'); D4 table Reconcile cell for the act (192); criterion 6."
+    evidence: >-
+      `SRC/scripts/integration/errand-merge.ts:457-490`: for `reconcile-regenerable` the supplied remedy is
+      `arc base merge --expected-base … --expected-head … --regenerate-roadmap` (line 468), not the request-carrying
+      `arc errand merge <slug> -` input that `reconcile-base` gets. `SRC/cli.ts:1001-1012` registers only the two
+      `--expected-*` options, and `CLONE/prerequisite/packages/arc-framework/__tests__/e2e/review-cli-surfaces.e2e.test.ts:351-352`
+      asserts `unknown option '--regenerate-roadmap'`. The singleton checkpoint already stops for a hand merge instead
+      (`SRC/scripts/integration/checkpoint-reconcile.ts:54-59`). `DOC/system/workflows/arc/supplemental/run-errand.md:509`
+      tells the session to invoke the supplied remedy for both actions. The word "regenerable" does not occur in SPEC.
+      Reach is narrow: the only regenerable path is the roadmap (`SRC/lib/evidence-applicability/path-treatment.ts:23-25`),
+      under `.arc/backlog/`, and the default store refuses any checkout whose HEAD tracks that root
+      (`SRC/lib/store/selection.ts:15-16,95-98`; `SRC/lib/layout/projected-roots.ts:8`).
+    rationale: >-
+      D4's sentence is true for `reconcile-base` and false for the other action the table passes through. No decision
+      changes: one sentence saying that a regenerable reconcile stops for a hand merge, as the checkpoint does, closes it.
+      I grade it below fix check 2's `major` because that check reproduced the Git conflict only, and a supported
+      checkout cannot track the file.
+    fails: "source-grounding behavior check (a claim about shipped code that does not hold for one of two cases); closure of fix check 2 F1."
+    trigger: "A branch and its base both change a tracked `.arc/backlog/ROADMAP.md`, which a checkout on the default store may not track at all. contrived"
+
+  - title: "F3. `arc review status` gains the verdict read in D2, but D4's table and criterion 1 never say what it returns"
+    severity: minor
+    locus: "SPEC D2 third bullet (125-126: 'It now reads the verdict first'); D4 table (189-195); criteria 1, 2 and 10."
+    evidence: >-
+      `SRC/scripts/review-gate/status.ts:1736-1751` returns `checks-pending` or `blocked` ahead of `settled` on ARC's
+      reading. A separate arm does the same for a delivery member at 1546-1560. D4 lists five steps and status is not one
+      of them. Criterion 1 binds "each step in D4", and criterion 10 lists a delivery's "checkpoint, merge and
+      fingerprint" but not its status reads.
+    rationale: >-
+      The least reading is that the verdict matters to status only when it is `allowed`, and every other verdict keeps
+      today's result. That is inferable but unstated, as is what status does when the verdict read fails, and which arm a
+      delivery's status takes. One sentence and one criterion clause would bind it.
+    fails: "spec-review binding completeness (a changed surface with no stated result or criterion)."
+    trigger: "Any `arc review status` on a published head outside a delivery while the verdict is not `allowed`. normal use"
+
+  - title: "F4. The checkpoint's stated verdict position contradicts 'whatever else stops a step today still comes before the verdict'"
+    severity: minor
+    locus: "SPEC D2 order paragraph (112-114)."
+    evidence: >-
+      `SRC/scripts/integration/checkpoint.ts`: today's check gate is at 1767-1772 and the method is resolved at 1774-1793.
+      Two more stops follow before `createHandle` (1806): an open verification task (1795-1797) and the head's merge gate
+      (1798-1799). Both end the checkpoint through `checkpointCompositionFailure` (1697-1721).
+    rationale: >-
+      "Takes the place of today's check gate ..., once the merge method is resolved" puts the verdict ahead of those two
+      stops. The sentence before it says nothing ARC could already name may be hidden by a running check. A literal build
+      answers "wait for CI" over an unclosed verification task or a failing merge gate, each of which can make a new head
+      and another CI run. Placing the verdict directly before `createHandle` satisfies both sentences.
+    fails: "spec-review coherence (two rules give different orders for the same step)."
+    trigger: "A design unit's checkpoint run while CI is in flight and its verification task is open or its merge gate has not passed. unusual"
+
+  - title: "F5. Three results of the `--for-merge` wait are contradictory or unstated"
+    severity: minor
+    locus: "SPEC D2 (115-116); D2 table row `conflicted` (99); D4 table row `arc review checks await` (193); D4 'The wait' (231-237)."
+    evidence: >-
+      (a) Line 115-116 says `conflicted` ends the wait. D2 decides `conflicted` as retry, and the wait's Retry cell says
+      "keeps polling; at its limit `unavailable / retry`".
+      (b) D2 says the prerequisite's handling "stands ... in the wait" on a branch with no required check. That handling
+      returns `green`, `not-required` or `unreported / complete` (`SRC/scripts/review-gate/checks-await.ts:253-262`).
+      D4 says only `settled` leads to the merge and "any other result ... keeps the approved request".
+      (c) The wait prints its own continuation without the option:
+      `SRC/scripts/review-gate/change-request-continuations.ts:25-33` composes
+      `arc review checks await --repository … --pull-request … --head-sha …` for `pending` and `unavailable`, the two
+      results D4 keeps "as today".
+    rationale: >-
+      (a) One build ends at once on `conflicted`, another polls to the wait's limit.
+      (b) Read literally, a green run on such a branch never reaches the merge command; the option presumably maps those
+      results to `settled`, and the spec should say so.
+      (c) A session that follows the printed continuation after a wait reaches its limit re-enters the plain wait, whose
+      `green` D4 does not route to the merge. The continuation is a governed site the design does not name.
+    fails: "spec-review coherence for (a) and (b); source-grounding propagation for (c)."
+    trigger: "(a) a `dirty` state read during a wait: unusual. (b) an Errand on a branch with no required check: normal use for such a project. (c) a `--for-merge` wait that reaches its time limit: normal use"
+
+  - title: "F6. The new `merge-queue` stop names no way through, and a shipped strategy that tells teams they may enable a queue is outside D8's list"
+    severity: minor
+    locus: "SPEC D6 (275); D8 document list (314-320); Goal 3."
+    evidence: >-
+      `DOC/reference/strategies/arc/strategy-concurrent-work.md:264-265`: "Merge queues are host-side options. A team may
+      enable a host queue for ordering and test-merge behavior." After D6 every checkpoint and every Errand request on
+      such a branch stops at method resolution. The only remedy that resolution carries today is "Align merge.strategy
+      with repository policy, then re-run" (`SRC/scripts/review-gate/merge-method.ts:140-146`), which cannot clear a
+      queue. D4 spells out the way through for a missing review (merge on GitHub, and what ARC closes afterwards); D6
+      gives the queue a reason name only.
+    rationale: >-
+      Goal 3 says a hold names what clears it. For a queue that is to enqueue on GitHub by hand, after which a design unit
+      meets the same closing limit the Non-Goals record. Neither the stop's text nor the strategy edit is bound, so the
+      task list would miss both.
+    fails: "spec-review binding completeness (a failure case without its continuation); source-grounding propagation (a governed document the rule did not reach); DEV-RULES.PROJECT § Recovery-complete refusals."
+    trigger: "A project whose base branch uses a merge queue. unusual"
+
+  - title: "F7. The open limit on closing a hand-merged design unit gives its frequency for this repository only, and its stop omits the draft lock"
+    severity: minor
+    locus: "SPEC Non-Goals (54-56); D4 'A missing required review' (226-229); Cross-cutting 'Behavior changes' (366-368)."
+    evidence: >-
+      `DOC/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md:678-683`: with no approved checkpoint for
+      the landed request the workflow keeps the checkout and says to "recover the exact approved handle", which cannot
+      exist when the review hold prevented any handle. `SPEC` 366-368 names the project that meets it: one person working
+      under a required review they bypass, who "has to merge on GitHub or drop the rule". Today that project lands through
+      ARC (`CLONE/review-inputs/evidence-host-policy-evidence.md:60-62`: review missing, bypass allowed, landed).
+      Under `merge.lock: draft` the evidence table also shows GitHub refusing a draft with 405, so the person must mark the
+      pull request ready first. D4 offers the release route for an Errand only.
+    rationale: >-
+      The loss and the route to closing are stated. The frequency is not: for the named project it is every design-unit
+      landing, not a rare case, and "this repository cannot meet it" does not tell the approver that. The Owner's decision
+      to hold the ask stands; the acceptance should be made with that number in view. The stop for a design unit should
+      also say the pull request has to be marked ready before a person can merge it.
+    fails: "design-audit failure modes (an accepted limit whose frequency is unstated for the population that meets it); Goal 3 for the design unit's stop under the draft lock."
+    trigger: "A project where the only merging account bypasses a required review; then each design-unit landing. unusual"
+
+  - title: "F8. Correction: the Prerequisite list names four relied-on behaviors and the design relies on two more; the Performance count is short"
+    severity: minor
+    locus: "SPEC Prerequisite (28-32); D2 (105-106: 'the prerequisite gives the checkpoint'); D8 (319-320); Performance (369-371)."
+    evidence: >-
+      The four listed behaviors exist at 5eaa85b722 (see withstood). Two more are relied on.
+      The checkpoint's plan-then-closure order: `SRC/scripts/integration/checkpoint.ts:1629` and `1674`.
+      "Its own workflow for the merge" for a design unit that is not a delivery: no such file exists at 5eaa85b722.
+      `DOC/system/workflows/arc/design-unit-lifecycle/` holds `integrate-design-unit.md` alone, with the instruction D2
+      removes still at 640-642, and D8 does not name the file the edits "go there instead" to.
+      Performance says "the ask and the merge each make one more request". D5 adds a second verdict read after the lock
+      lifts, D6 adds branch-rule reads to each method resolution, D3 adds them on `held`, D7 adds a read after a refusal,
+      and D2 adds one to each status call.
+    rationale: >-
+      The amend-before-build clause fires only for the four. If the prerequisite lands with a different checkpoint order
+      or without the workflow split, nothing prompts the amendment, and the D8 task has no target file. No decision
+      changes. The cost rule the project applies (nothing added to session start, `arc status` and the like, nothing
+      growing with history) still holds.
+    fails: "spec-review reference boundaries (an unshipped prerequisite defined as an expected contract with its availability condition); source-grounding precision."
+    trigger: "Certain when the task list is written against the landed prerequisite. normal use"
+
+  - title: "F9. Two decisions settled beyond the draft carry no ADR disposition"
+    severity: minor
+    locus: "SPEC D8 'ADR-054' and 'No ADR' (323-330)."
+    evidence: >-
+      D8 gives ADR-054 three decisions and one reason, and `none` for the merge method and for names. The draft settled
+      neither the Errand's ask order (after its required checks and after any base merge) nor the extension of
+      `DEV-RULES.ARC.md` § Review-Increment Invariant's base-reconcile exception to Errands. That section is marked
+      `[invariant]` and today speaks of "the design unit's routed review obligation"
+      (`CLONE/prerequisite/.arc/system/rules/DEV-RULES.ARC.md:89-102`).
+    rationale: "Advisory. An amendment to an invariant rule is the kind of decision the ADR record exists for; either add it to ADR-054 or record `none` with its reason."
+    fails: "spec-review ADR dispositions (advisory)."
+    trigger: "When ADR-054 is written from D8. normal use"
+
+withstood:
+  - "The four prerequisite contracts exist at 5eaa85b722: `act-ready` and `closure-open` (`SRC/scripts/review-gate/runtime/errand-act-closure.ts:164-181`); `unreported` (`SRC/scripts/review-gate/checks-await.ts:137-159`); live closure reads in both merge commands (`SRC/scripts/integration/merge.ts:993-1003`, `errand-merge.ts:699-700`); observe-again after a base move (`merge.ts:1035-1039`, `errand-merge.ts:1010-1014`)."
+  - "D7's 'today' columns match source for all six rows in both commands (`merge.ts:816-874, 905-923, 1015-1018, 1021-1075, 1196-1240`; `errand-merge.ts:556-564, 599-621, 728-748, 830-908`). The checkpoint handle is not consumed by a failed attempt, so keeping it needs no stored change, and the stored record holds no status summary (`SRC/scripts/integration/checkpoint-composition.ts:1511-1526`), so 'no stored record changes shape' holds."
+  - "D2's list of places that hold a merge on ARC's check reading is complete outside a delivery. A sweep of every caller of `observeRequiredChecks`, `observeGhVehicleChecks`, `createGhRequiredChecksPort` and every reader of `requiredChecks` finds only those five, the wait, and delivery-only readers (`delivery-member-checks.ts`, `delivery-landing-readiness.ts:46`, the member arm at `status.ts:1546`)."
+  - "`mergePinned` is the only merge sender outside a delivery (`merge.ts:1021`, `errand-merge.ts:750`); the other senders are in `SRC/scripts/delivery/hosts/github.ts`. Goal 1's mechanism therefore covers every send, subject to D5's stated limits."
+  - "Base first, then review: `reconcile-first` arises only when the head conflicts with the base (`SRC/lib/git/review-comparison.ts:171-177`), which the plan now catches first, so the closure-blocks-reconcile case from fix check 1 F2 and the two-bases case from fix check 2 F2 are closed. The reconcile input is checked against identity and target and needs no approval (`SRC/scripts/integration/errand-base-reconcile.ts:89-97`)."
+  - "'ARC's own review threads are settled before either ask' holds through lane progress, not through closure. Closure does not require host settlement (`SRC/scripts/review-gate/runtime/review-closure.ts:313-323`), but a hosted attempt stays `findings` until every thread is settled (`SRC/scripts/review-gate/hosted-response-completion.ts:21-24, 72-76`). Where a thread is still open, the result is a named stop, never a merge."
+  - "`retry` is not a spin: both workflows end the foreground attempt on `retry` and keep the continuation for a later re-entry (`DOC/system/workflows/arc/supplemental/run-errand.md:504-507`; `integrate-design-unit.md:665-669`)."
+  - "Stated limits, graded on loss, frequency and route to closing. D3's custom-role limit has all three. D5's three have all three. For 'GitHub's own delay' the plan's own admission read precedes the verdict read by the length of a closure read, so the stale window needs the base to move between those two reads; the loss is confined to a bypassing account on a classic branch that requires a current base. I report no finding there."
+  - "Verdict table: GitHub's eight documented values are all mapped (`PROBE/schema.docs.graphql:26877-26920`). Five public draft pull requests read `clean`, `unstable` or `dirty` over anonymous REST today, none `draft` (rust-lang/cargo #17956, #17899, #17895; pnpm/pnpm #19187, #16750)."
+  - "D3's reader has the fields it needs in GitHub's published schema: `Repository.mergeQueue(branch:)`, `RefUpdateRule.requiresConversationResolution` and `.requiresLinearHistory`, and the `pull_request` rule's `allowedMergeMethods` and `requiredReviewThreadResolution` (same file)."
+  - "Host coupling: D1 follows the shape of `SRC/scripts/review-gate/host-review.ts` with its adapter in `hosts/github/host-review.ts`; `MAX_PULL_READS` and `RECOMPUTATION_PAUSE_MS` are adapter constants (`hosts/github/merge-observation.ts:16-17`); `readPolicy` already answers in ARC's words (`merge-method.ts:17-20`)."
+  - "Performance, as far as the project's cost rule goes: status composition is reached only from `arc review status` and delivery handlers (`SRC/handlers/review.ts:955-959, 1160`; `handlers/delivery-execution.ts`), not from session start, `arc status`, agenda, locus, inbox, save or sync."
+  - "This repository's own landing path holds up: `merge.lock: draft` (`CLONE/.arc/system/arc-config.yml:113`), and `CLONE/.github/workflows/ci.yml:8-16` deliberately omits `ready_for_review`, so lifting the lock restarts no required check."
+  - "Proportionality: proportionate, no finding. Each mechanism traces to a goal, and the separate verdict read is justified by deliveries sharing the admission observation."
+  - "The base-history rule is gone on `main` (`CLONE/packages/arc-framework/src/scripts/integration/checkpoint.ts:202-240`), as D8 says. ADR-054 is unused in `CLONE/.arc/reference/adr/`. ADR-005's host-neutral naming applies at code level (its amendment at line 457)."
+
+unchecked:
+  - "Everything about an account that may bypass rules: the evidence table's states and landings, `refUpdateRule` hiding bypassable rules, and what a custom-role account sees. These need a signed-in account with those rights; I made anonymous reads only."
+  - "Whether `Repository.mergeQueue` reports a queue set up through classic protection as well as through a ruleset, and whether GitHub refuses a direct merge request on a queued branch today. The schema shows the field exists; its coverage needs a live queue."
+  - "The merge state for a signed-in reader under a required review, drafts included. Anonymous reads return `clean` whatever the rules, as pass 1 found."
+  - "Whether GitHub recomputes the state after a base move without a pull-request event (D5's reason for not waiting), the 1.2 s and 2.3 s timings, and that the branch answer omits `strict` for an administrator."
+  - "`rebaseable` returning null in practice, and any GitHub Enterprise Server behavior, including whether a server still returns `draft`."
+  - "Whether ADR numbers 050, 051 and 053 are reserved elsewhere; only the directory was read."
+  - "No test, build or `npx arc` command was run (dependencies are not installed), and no Git probe was needed; every code claim above is a trace at 5eaa85b722 or `main` 9da8a73150. Nothing under `.arc/user/` or `.arc/active/` was read."
+
+verdict: "Not ready to break into tasks as written, by one finding: F1 leaves an Errand's ask on a branch with no required check to two materially different builds and needs a decision; F2 to F9 are minor corrections that change no decision, and the design is otherwise sound and proportionate for its problem — scope `artifact`, runner `independent`, no session files loaded (probes: GitHub's public GraphQL schema and five anonymous pull-request reads, kept under `/home/andrew/dev/agents/arc-framework/runs/host-policy-evidence/review-clone-second/review-probes/`)."
