@@ -309,7 +309,7 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
   stays `unavailable`, and a delivery member never meets the state. The shipped text that dispatches on the waiter's
   states takes it in Tasks 7.2 and 7.3 (`notes-review-orchestration-right-sizing.md` § A9).
 
-### `[ ]` **2.R2 A required check counts each row the host lists for it — D1.2 (A10)**
+### `[x]` **2.R2 A required check counts each row the host lists for it — D1.2 (A10)**
 
 - _Goal:_ Where the required-check rollup names a check, every row the host lists for it counts, whatever its trigger,
   except a row a newer run or attempt of the same workflow and trigger replaced; the check is pending only when no
