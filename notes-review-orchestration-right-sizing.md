@@ -2891,6 +2891,15 @@ unanswered look at the head stays open on an empty source list, old attempts on 
 - **The first step** is in the mapping (`WorkUnitRoute.step`) and its unit table, not in status output; putting it in
   the strict derived-context schema would change about 46 tests' exact assertions.
 
+#### Task 6.1.c, as built (2026-12-23)
+
+- **The answers travel in the reference** until the next launch or the accepted stop writes them, since no record holds
+  them before (D1.16 lists no ask record). A restart that still has the reference writes them once; one that lost it
+  replays the approving reply, which prints the same reference.
+- **The fix head's entry** carries no attempts and keeps the completed pass count; a scope selection, a ceiling
+  override and an extra-pass grant move with the target, since they authorize the read the fix owes.
+- **A criteria-only round sent to `arc review respond`** refuses with `arc review launch -` and the round as its remedy.
+
 #### Task 6.1.c: an Errand's answers after publication (held for the Owner, 2026-12-23)
 
 - **What the build found.** The respond ask puts the two questions after publication (does the fix change a shipped
