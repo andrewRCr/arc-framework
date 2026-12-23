@@ -475,6 +475,17 @@ describe("reserved Errand namespace protection modes", () => {
   });
 });
 
+describe("names with the form of a UID", () => {
+  it.each(["full", "partial"] as const)("refuses one under %s protection before claiming or provisioning", async protection => {
+    const fixture = newOpenFixture(), slug = "12345678-1234-4234-8234-123456789abc";
+    const result = await fixture.run({ slug, protection });
+    expect(result).toMatchObject({ outcome: "refused", reason: "identity-conflict" });
+    expect(result.recommendedPromptText).toContain(`\`${slug}\` has the form of a UID`);
+    expect(result.recommendedPromptText).toContain("Choose another slug and retry `arc errand open`.");
+    expect(fixture.read()).toEqual({ record: null, provisioned: false });
+  });
+});
+
 describe("names that group in-flight work items", () => {
   it.each(["full", "partial"] as const)("refuses them under %s protection before claiming or provisioning, and opens another name",
     async protection => {

@@ -15,6 +15,17 @@ it("admits a slug that no record holds", async () => {
   expect(await checkCreationAdmission(h.store, "unused")).toEqual({ kind: "free" });
 });
 
+it("refuses an unused name with the form of a UID, and keeps it for an owner that already has it", async () => {
+  const h = createLifecycleHarness(), name = "12345678-1234-4234-8234-123456789abc";
+  const admission = await checkCreationAdmission(h.store, name);
+  expect(admission).toEqual({ kind: "refused", cause: "uid-form", holders: [], ambiguous: false });
+  if (admission.kind === "free") throw new Error("Expected a refused name.");
+  expect(renderCreationAdmissionRefusal(name, admission)).toEqual({ remedy: { text: "Choose another name." },
+    condition: expect.stringContaining(`\`${name}\` has the form of a UID`) });
+  const holder = OwnerIdentitySchema.parse({ type: "work-item", name, uid: "abcdef01-2345-4678-9abc-def012345678" });
+  expect(await checkCreationAdmission(h.store, name, [holder])).toEqual({ kind: "free" });
+});
+
 const completed = { kind: "completed" as const, quarter: ArchiveQuarterSchema.parse("2026-q4") };
 async function errand(h: ReturnType<typeof createLifecycleHarness>, name: string, ended = true) {
   return h.seed(recordReferences["work-item/record"](OwnerIdentitySchema.parse({ type: "work-item", name })),
