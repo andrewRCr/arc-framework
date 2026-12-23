@@ -14,6 +14,8 @@ import { createSessionStatusContext } from "../../src/handlers/status/session-co
 import { composeSessionInitStatus } from "../../src/handlers/status.js";
 
 import { runStaleWorktreeSweep } from "../../src/lib/session-init/stale-worktree-sweep.js";
+import { StaleWorktreeSweepResultSchema } from "../../src/lib/session-init/stale-worktree-sweep-schema.js";
+import { makeHuskStamp } from "../helpers/worktree-husk-fixture.js";
 import { runDerivedLocusStateProbe } from "../../src/handlers/derived-locus-state-probe.js";
 import { createProjectionRemovalSlots } from "../../src/lib/store/projection/removal-slots.js";
 import { createProjectIdentityReader } from "../../src/lib/store/project-identity.js";
@@ -143,3 +145,28 @@ async function cleanupEvidence(cwd: string) {
   return sessionCleanupBaseEvidence(await createSessionRemoteContextReader({ cwd, exec: makeGitExec(cwd),
     execInput: makeGitExecInput(cwd), remoteSyncEnabled: async () => true })());
 }
+
+async function sweptHusk(h: Awaited<ReturnType<typeof target>>, path = h.checkout) {
+  const slot = (await compose(h)).sweep;
+  if (!slot?.ok) throw new Error(`Expected the sweep: ${JSON.stringify(slot)}`);
+  return StaleWorktreeSweepResultSchema.parse(slot.value).worktrees.find(report => report.worktreePath === path);
+}
+
+it("reports a manual husk's commit that no branch holds until its HEAD is back at the stamped commit", async () => {
+  const h = await target(), path = join(h.root, "checkout-pre-store");
+  await h.exec("git", ["worktree", "add", "--detach", path, h.workOid]);
+  await ensureWorktreeMarkerIgnored(path, h.exec, nodeWorktreeMarkerIgnoreFs);
+  const subject = { kind: "work-unit" as const, name: "before-the-store" };
+  await writeWorktreeMarker(path, { spawnedByArc: true, wuName: subject.name, createdFor: subject,
+    spawningIdentity: "test-user", createdAt: "2026-10-14T00:00:00Z",
+    husk: makeHuskStamp({ sha: h.workOid, at: "2026-10-14T00:00:00Z", subject, branch: "feat/before-the-store" }) });
+  await h.exec("git", ["commit", "--allow-empty", "-m", "Only this checkout holds me"], { cwd: path });
+  const current = (await h.exec("git", ["rev-parse", "HEAD"], { cwd: path })).stdout;
+  expect(await sweptHusk(h, path)).toMatchObject({ kind: "husk", stamp: { kind: "manual-only", reason: "pre-store-husk" },
+    movedHead: { stamped: h.workOid, current } });
+  await h.exec("git", ["branch", "kept", current], { cwd: path });
+  await h.exec("git", ["switch", "--detach", h.workOid], { cwd: path });
+  const returned = await sweptHusk(h, path);
+  expect(returned).toMatchObject({ kind: "husk" });
+  expect(returned).not.toHaveProperty("movedHead");
+}, 60_000);

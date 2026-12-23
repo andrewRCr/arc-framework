@@ -211,6 +211,32 @@ describe("agenda stale worktree cleanup", () => {
     expect(offers(steps)).toEqual([]);
   });
 
+  it.each([
+    { name: "errand", manual: {} },
+    { name: "pre-store", manual: { stamp: { kind: "manual-only" as const, reason: "pre-store-husk" as const } } },
+  ])("withholds a manual $name husk's removal until its moved HEAD is back at the stamped commit", async ({ manual }) => {
+    const worktreePath = "/repo/alice's husk", quotedPath = `'/repo/alice'"'"'s husk'`;
+    const stamped = "a".repeat(40), current = "b".repeat(40);
+    const report = { ...huskReport({ kind: "errand", slug: "manual" }), ...manual, worktreePath,
+      decision: { action: "blocked" as const, reason: "evidence-unavailable" as const }, actions: undefined };
+    const compile = async (moved: boolean) => orderOrientationSurfaces(compileCleanupOrientation(await sweepInput(
+      { worktrees: [moved ? { ...report, movedHead: { stamped, current } } : report] }, false, [], { storeBacked: true })));
+
+    const [held, ...rest] = await compile(true);
+    if (held?.type !== "render") throw new Error("Expected manual cleanup guidance");
+    expect(held.text).toContain("HEAD moved");
+    expect(held.text).toContain(current);
+    expect(held.text).toContain(`git -C ${quotedPath} log --oneline HEAD --not --branches`);
+    expect(held.text).toContain(`git -C ${quotedPath} switch --detach ${stamped}`);
+    expect(held.text).not.toMatch(/git worktree (?:unlock|remove)/u);
+    expect(rest).toEqual([]);
+
+    const [returned] = await compile(false);
+    if (returned?.type !== "render") throw new Error("Expected manual cleanup guidance");
+    expect(returned.text).toContain(`git worktree remove ${quotedPath}`);
+    expect(returned.text).not.toContain("HEAD moved");
+  });
+
   it("quotes manual husk commands and keeps them non-executable", async () => {
     const worktreePath = "/repo/alice's $(save) husk";
     const quotedPath = `'/repo/alice'"'"'s $(save) husk'`;

@@ -426,6 +426,22 @@ it.each([false, true])("offers only the archived holder's teardown beside live w
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
 });
 
+it("reports a pre-store husk's moved HEAD beside its manual reason", async () => {
+  const h = createLifecycleHarness(), stamped = "c".repeat(40);
+  const original = await options(h.store, undefined), readMarker = original.readMarker;
+  if (!readMarker) throw new Error("Expected marker reader");
+  const input = await withDerivedRows({ ...original, readMarker: async path => {
+    const read = await readMarker(path);
+    if (read.kind !== "present") throw new Error("Expected marker");
+    return { kind: "present", marker: { ...read.marker, spawningIdentity: "test-user", husk: makeHuskStamp({ sha: stamped, at: "2026-10-24T00:00:00Z",
+      subject: { kind: "work-unit", name: "done" }, branch: "feat/done" }) } };
+  } });
+  const result = await runStaleWorktreeSweep(input);
+  expect(result.worktrees).toEqual([expect.objectContaining({ kind: "husk", decision: { action: "blocked", reason: "pre-store-husk" },
+    movedHead: { stamped, current: head } })]);
+  expect(StaleWorktreeSweepResultSchema.safeParse(result).success).toBe(true);
+});
+
 it.each([false, true])("reports a pre-store work-unit husk blocked for manual cleanup (live namesake=%s)", async live => {
   const h = createLifecycleHarness();
   if (live) await h.seedMeta("done");

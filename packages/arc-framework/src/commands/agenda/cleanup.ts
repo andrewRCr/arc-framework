@@ -152,8 +152,20 @@ function worktreeReportLine(report: WorktreeReport, saves: boolean): string {
     ? `\`${action.text}\` in \`${action.checkout}\`` : `\`${action.text}\``).join(external ? " or " : "; ");
   const manual = report.kind === "husk" && (report.stamp.kind === "manual-only" || report.decision.action === "outside"
     || report.subject.kind === "errand");
-  return `- ${worktreeLabel(report)} — ${worktreeDisposition(report)}${remedies === "" ? "" : `; ${remedies}`}`
-    + (manual ? `; ${manualHuskCleanup(report.worktreePath, saves)}` : "");
+  const moved = manual ? report.movedHead : undefined;
+  return `- ${worktreeLabel(report)} — ${moved === undefined ? "" : "HEAD moved; "}${worktreeDisposition(report)}`
+    + (remedies === "" ? "" : `; ${remedies}`)
+    + (moved !== undefined ? `; ${movedHuskGuidance(report.worktreePath, moved)}`
+      : manual ? `; ${manualHuskCleanup(report.worktreePath, saves)}` : "");
+}
+
+/** a moved HEAD can hold commits nothing else does, so the removal steps wait until it is back at the stamped commit */
+function movedHuskGuidance(worktreePath: string, moved: { stamped: string; current: string }): string {
+  const path = quoteShellArgument(worktreePath);
+  return `Its HEAD is at \`${moved.current}\`, not the commit its teardown stamped, and removing it now could lose commits.`
+    + ` List every commit no local branch holds with \`git -C ${path} log --oneline HEAD --not --branches\`, and keep any`
+    + ` you want by creating a branch for it. Then run \`git -C ${path} switch --detach ${moved.stamped}\`; the next`
+    + " session start gives the removal steps.";
 }
 
 function manualHuskCleanup(worktreePath: string, saves: boolean): string {

@@ -137,6 +137,7 @@ export type StaleWorktreeReport = (
       stamp: DecodedWorktreeHuskStamp;
       completedWorkUnit: string | null;
       decision: HuskCleanupDecision | EvidenceUnavailableDecision | { action: "blocked"; reason: "locked" | "unobservable" };
+      movedHead?: { stamped: string; current: string };
     }) & { actions?: SessionAction[]; teardown?: TeardownCommand };
 
 export type StaleWorktreeSweepResult = z.infer<typeof StaleWorktreeSweepResultSchema>;
@@ -500,6 +501,7 @@ async function inspectHuskRemoval(context: {
         ? stamp.subject.name
         : null,
     decision,
+    ...(entry.head === stamp.sha ? {} : { movedHead: { stamped: stamp.sha, current: entry.head } }),
   };
 }
 

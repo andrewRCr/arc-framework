@@ -8,6 +8,7 @@ import {
   runStaleWorktreeSweep as runStaleWorktreeSweepCore,
   type RunStaleWorktreeSweepOptions,
 } from "../../../src/lib/session-init/stale-worktree-sweep.js";
+import { StaleWorktreeSweepResultSchema } from "../../../src/lib/session-init/stale-worktree-sweep-schema.js";
 import type { WorktreeRosterResult } from "../../../src/lib/git/worktree-roster.js";
 import type { GitExec } from "../../../src/lib/git/exec.js";
 import type { ObjectAvailabilityResult } from "../../../src/lib/git/object-availability.js";
@@ -524,6 +525,31 @@ describe("runStaleWorktreeSweep", () => {
         decision: { action: "blocked", reason: "head-moved" },
       },
     ]);
+  });
+
+  it.each([
+    { hiding: "evidence-unavailable", baseEvidence: undefined },
+    { hiding: "evidence-mismatch", baseEvidence: { remoteSyncEnabled: true,
+      snapshot: { kind: "available", scope: "all-heads", tips: { main: "b".repeat(40) } },
+      objectAvailability: { kind: "complete", commits: { ["b".repeat(40)]: true } }, history: { kind: "complete" } } },
+  ] as const)("reports a husk's moved HEAD beside the $hiding reason that hides it", async ({ hiding, baseEvidence }) => {
+    const result = await runStaleWorktreeSweep({
+      baseEvidence, revalidateEvidence: async () => false,
+      roster: { entries: [], warnings: [] }, worktreeIdentity: { kind: "primary" }, baseBranch: "main",
+      exec: buildExec({ clean: true, merged: true }),
+      readMarker: async () => stampedMarker({ kind: "errand", slug: "tidy-hooks" }),
+      scanWorktrees: async () => ({ ok: true, worktrees: [
+        { folderPresent: true, path: "/wt/moved", head: "moved", branch: null, detached: true, primary: false },
+        { folderPresent: true, path: "/wt/unmoved", head: "stamped", branch: null, detached: true, primary: false },
+      ] }),
+    });
+
+    expect(result.worktrees).toMatchObject([
+      { worktreePath: "/wt/moved", decision: { action: "blocked", reason: hiding }, movedHead: { stamped: "stamped", current: "moved" } },
+      { worktreePath: "/wt/unmoved", decision: { action: "blocked", reason: hiding } },
+    ]);
+    expect(result.worktrees[1]).not.toHaveProperty("movedHead");
+    expect(StaleWorktreeSweepResultSchema.safeParse(result).success).toBe(true);
   });
 
   it("projects a validated deferred rename move from branched topology", async () => {

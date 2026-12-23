@@ -28,6 +28,8 @@ const HuskCleanupDecisionSchema = z.discriminatedUnion("action", [
   }),
   z.strictObject({ action: z.literal("outside"), reason: z.enum(["untrusted-marker", "missing-stamp"]) }),
 ]);
+/** both commits of a husk whose HEAD left the one its teardown stamped, present whatever reason the decision gives */
+const MovedHuskHeadSchema = z.strictObject({ stamped: z.string(), current: z.string() });
 /** exact holder-selected command shared by cleanup report projections */
 export const TeardownCommandSchema = z.strictObject({
   argv: z.tuple([z.literal("arc"), z.literal("teardown"), z.string()]).readonly(), text: z.string(),
@@ -42,7 +44,8 @@ const StaleWorktreeReportSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("husk"), worktreePath: z.string(), branch: z.null(), stampedBranch: z.string(),
     completedWorkUnit: z.string().nullable(), subject: WorktreeSubjectSchema,
-    stamp: HuskStampSchema, decision: HuskCleanupDecisionSchema, actions: SessionActionsSchema.optional(),
+    stamp: HuskStampSchema, decision: HuskCleanupDecisionSchema, movedHead: MovedHuskHeadSchema.optional(),
+    actions: SessionActionsSchema.optional(),
   }),
 ]);
 const RetirementCleanupProjectionSchema = z.discriminatedUnion("status", [
