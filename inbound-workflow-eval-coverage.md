@@ -108,3 +108,18 @@
 - _Approach:_ rank them by the cost of the rule's failure when this unit's scenario list is drawn up. Recovery after a
   compaction belongs with the retest in real context.
 - _Captured during:_ `workflow-eval-harness`'s draft close, splitting its inbound entry `912ba401`.
+
+### `[ ]` **Run the scenarios on each model ARC is used with, and measure the spread between models**
+
+- _Shapes:_ `§ Scope — further models`
+- _Created:_ `2026-12-23`
+- _Id:_ `3b55d077`
+
+- _Observation:_ Every result of `workflow-eval-harness` holds for one model at one reasoning level on one coding tool.
+  A cut that is safe there may not be safe on the model a headless delegate runs, and nothing measures whether fixed
+  steps bring different models' outcomes closer together.
+- _Approach:_ run the same scenarios on the primary's model and on the delegate's before a cut ships to every
+  installation. For the spread, run one scenario on two models, with ARC's steps and with only a goal and criteria, and
+  compare how far the outcomes differ. For full-length work, use 20 to 30 tasks taken from real sessions, some that fail
+  today, and run the unchanged version several times first: a difference smaller than that spread is no result.
+- _Captured during:_ `workflow-eval-harness`'s draft close, splitting its inbound entry `d7bd305b`.
