@@ -60,6 +60,16 @@ Moved here from `shared-inbox-model`, so that one unit settles how two people av
   clones, which is enough, since nobody else can start that entry. ARC's default mode keeps no Errand record, so
   without a mark there is nothing to publish. `Started by` holds who, when and the Errand's name. Listings and the
   view name the person, and the queue's offer, triage and review pass over the entry.
+- **The first start to reach the remote should win.** Leaning, and not yet tried. Today a push that loses a race pulls,
+  merges and tries again (`publishRefAttempt`), so both starts would stand. Instead, a start publishes before it sets up
+  its checkout. When its pull brings another start's receipt for the same entry, it undoes itself, leaves the entry with
+  the other Errand, and says who started it and when. The remote's order then says which start was first, with no clocks
+  to compare. A start made offline cannot know, so the warning below stays for that case.
+- **Moving the entry may serve better than a mark.** Under partial protection, starting a project entry could move it
+  to the starter's personal inbox. A started entry then leaves the shared list in both modes, its receipt already says
+  where it went and when, and there is no new field, no period and no clash between two marks. What it costs: an
+  abandon has to move the entry back, and a session that dies leaves it in one person's inbox until they triage it,
+  where a mark lapses.
 - **The mark is written under the same check as any other change,** so a start and a move in one clone cannot both
   win. The start records the version its own mark produces (`entryVersion`), so the close still finds the entry.
 - **Closing removes the entry and abandoning clears the mark.** A close that keeps an edited entry clears it too. Each
@@ -101,12 +111,14 @@ limit of its own checks, which hold within one clone, and relies on this warning
 3. **How an Errand records several entries.** Its record names one origin today (`originEntry`). Decide where the others
    are kept, what an abandon returns when one was edited or its inbox changed meanwhile, and what partial protection
    does, where entries stay in the inbox until the close.
-4. **Which start is the later one.** Two clones' clocks can disagree, so the rule needs a tie-break both sides reach.
+4. **Which start is the later one.** If the first to reach the remote wins, its order answers this for starts made
+   online. Two made offline still need a tie-break both sides reach, since two clones' clocks can disagree.
 5. **How long a mark holds an entry.** Leaning: seven days, since an Errand under partial protection cannot be paused.
    `stalled-work-handover` uses 14 days for Errands with a record, and one period for both would be simpler.
 6. **What a start undoes when its mark is refused** after its checkout marker is written, what promotion to a design
    unit does with a marked entry, and how an Errand opened before this lands is treated, since it has a marker and no
    mark.
+7. **A mark or a move under partial protection** (§ Others see a start at once). A move makes decision 5 unnecessary.
 
 ## Order and Where to Cut
 
