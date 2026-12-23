@@ -870,14 +870,13 @@ continuation, session start follows the split, and the asks read what they show 
   Each builder gets the re-check's report.
 
     - `[ ]` **6.1.a One vocabulary for the head-bound vehicles**
-        - Build `test-first` (one behavior at a time):
-            - `arc review resolve` for an Errand, `arc review pre-publication` for a singleton and the boundary's next
-              action answer in one vocabulary; the vehicle's facts are carried and real policy differences stay
-            - a stack member keeps `arc review status --target` and its vocabulary
-            - every ordinary next action names a command line with its input
-            - an inventory pairs each result (the launch, local and hosted request and await, reduce, respond, wait,
-              the checkpoint and the merge, with their terminal and refusal arms) with the command line and input, or
-              the opaque reference and its lifetime, that it names
+        - Every printed review result whose next action is not terminal carries `continuation`
+          (`review-continuation.ts`): the remedies' argv and exact stdin, the members only the caller supplies, and an
+          opaque reference with its lifetime for the singleton's resume token and the checkpoint handle. Inner envelopes
+          and stored records keep their shape. The Errand and the singleton share `closure-open / finish-review`,
+          `act-ready / push` and `act-ready / request-approval`; the singleton's publish and the Errand's merge gate
+          keep their own arms, and a stack member's names are unchanged. The inventory test pins every continued arm
+          and the arms kept with a reason, and an end-to-end walk runs each emitted continuation in a fresh CLI process.
 
     - `[x]` **6.1.b The launch sizes its own target**
         - The launch request carries no sizing envelope: the launch derives and sizes its own target
