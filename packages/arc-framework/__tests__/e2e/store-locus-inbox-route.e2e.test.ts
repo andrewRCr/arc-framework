@@ -149,7 +149,7 @@ it.skipIf(process.platform === "win32")("lists the raced edit under its derived 
   const env = await interruptGit(root, [
     'for arg in "$@"; do',
     '  case "$arg" in',
-    '    "route "*)',
+    '    commit-tree)',
     '      if test -f "$ARC_TEST_TRIGGER"; then',
     '        git --git-dir="$ARC_TEST_STATE_DIR" update-ref "$ARC_TEST_SOURCE_REF" "$ARC_TEST_EDIT" "$ARC_TEST_OLD" || exit 1',
     '        rm "$ARC_TEST_TRIGGER" || exit 1',
