@@ -96,7 +96,8 @@ plan ignores the field.
 `observeChecks` before they read the host, and the checkpoint refuses any result but `green` or `unreported`. Now the
 final plan is read first. Where the branch names a required status check and the state allows the merge, ARC does not
 consult its own reading. Where the branch names none, the state says nothing about CI, so the prerequisite's handling
-runs as it stands.
+runs as it stands, in the wait too. Every other reader of checks, such as review status, keeps reporting them and
+decides nothing about a merge.
 
 **A current base.** ARC keeps today's reading of the rule that requires one (`readGhRequiredStatusPolicy`). The state
 covers what it misses: GitHub leaves classic protection's `strict` setting out of the branch answer that
@@ -177,7 +178,8 @@ bypass the rules, GitHub refuses a merge they forbid. For one that can, a rule t
 passed over. A base that moves, a retarget or a rule change that still allows the merge can also land unseen. Each needs
 someone, or a check, to act in the moment before the merge, so it should be rare; CI on the base is the backstop. A
 check that restarts when the lock lifts belongs here too: GitHub may accept the merge on the head's earlier pass before
-the new run appears. Closing this needs GitHub to take those facts as conditions of the merge.
+the new run appears. Only a project whose checks restart this way meets that case, and changing the trigger closes it.
+Closing the rest needs GitHub to take those facts as conditions of the merge.
 
 ### D6. The merge method follows the branch
 
@@ -218,7 +220,8 @@ Everything else keeps the approval, and the result carries the same checkpoint h
 - ARC still puts the draft lock back wherever it does today.
 - A retry reads everything afresh, so a rerun check that passes lets it through. The result names the failed attempt
   where GitHub lists it.
-- A review that goes missing after the approval is a stop of D4's kind: ARC waits for it with the approval standing.
+- A required review that goes missing after the approval stops the merge as D4 says, and the approval stands. So does a
+  review of ARC's own that is still open, which the prerequisite already handles this way.
 - `merge-outcome-unknown` keeps its own result, which confirms what happened before anything is sent again.
 
 ### D8. Documents and decisions
