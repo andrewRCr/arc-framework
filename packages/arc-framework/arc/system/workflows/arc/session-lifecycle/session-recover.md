@@ -30,8 +30,8 @@ A stop does not decide the project or work-item Owner's next action. Keep any re
 ready audit, load guessed context, or resume project work. Bounded diagnosis or repair and a retry of the exact audit
 may proceed within existing authority. A task instruction given before the stop is not authorization to resume project
 work with unresolved recovery. Subject to higher-priority harness instructions, only a fresh Owner acknowledgement of
-the disclosed stop may authorize a fresh-session re-entry or another named continuation; disclose that recovery remains
-unverified. Otherwise ask for direction.
+the disclosed stop, given in this session and not relayed by another, may authorize a fresh-session re-entry or another
+named continuation; disclose that recovery remains unverified. Otherwise ask for direction.
 
 Report each stop reason the page prints. When the command fails or its output is malformed, recovery cannot establish
 live state: report that and stop the same way. In a local review's root, recovery does not apply and every ARC command
