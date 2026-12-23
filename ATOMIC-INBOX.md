@@ -3581,5 +3581,5 @@
   (`draft-autonomy-levels.md`, § Grooming Status, Open). Not part of this: a rewrite that writes a new author line
   (`history-policy`'s inbound entry `81eba7e1`), and an amend after a unit's last task closes, which `autonomy-levels`
   holds for part 2's spec.
-- _Sequencing:_ before the prerelease, once the release-wrappers decision is made.
+- _Sequencing:_ before launch, once the release-wrappers decision is made.
 - _Captured during:_ `autonomy-levels` draft-design, the release-wrappers comparison, 2026-12-22
