@@ -3642,3 +3642,20 @@
   for overlap before opening. Each line is right under every version of `autonomy-levels`' model, whose part 2 later
   replaces the hand-chosen prefix.
 - _Captured during:_ `autonomy-levels` draft-design, placing `interlock-release-refinement`'s old draft
+
+### `[ ]` **Refuse to deactivate or abandon a design unit whose branch has already merged**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `7e2ef4c1`
+
+- _Kind:_ Fix
+- _Area:_ Design-unit lifecycle
+- _Waits on:_ `72a08fd6`, whose landing check this should use.
+- _Observation:_ ADR-026's amendment on merged units says a guard keeps `abandon` away from one, since merging is the
+  final commitment. Nothing implements it for a unit still `Active`: `resolvePrMerged` (`src/handlers/lifecycle.ts`) is
+  called only for `reopen`, and neither `handlers/abandon-store.ts` nor the deactivate path reads whether the branch has
+  landed. A unit merged on the host before `arc publish` could be recorded as abandoned, or sent back to planning, with
+  its work on the base. Read in the code, not reproduced.
+- _Approach:_ write the failing case first: an `Active` unit whose branch is in the base. Then refuse both verbs with the
+  finishing route as the remedy.
+- _Captured during:_ a read-through of the lifecycle verbs.
