@@ -1,7 +1,7 @@
 /** End-rule ref-set cleanup over version-bound operational retirement evidence. */
 import { ownerHolderRequest, type HoldingCheckoutResult } from "../locus-ports.js";
 import { resolve } from "node:path";
-import { isLandedInBase, isContainedIn, readAdvertisedTip } from "../../git/branch-containment.js";
+import { isHeldLocally, isLandedInBase, isContainedIn, readAdvertisedTip } from "../../git/branch-containment.js";
 import { deleteRemoteBranch } from "../mutators/reconcile-branch.js";
 import { localLifecycleTip, resolveLifecycleBaseWithSource } from "../../git/lifecycle-ref-refresh.js";
 import { decodeWorktreeMarkerOwnership, readWorktreeMarker, removeWorktreeMarker, resolveWorktreeMarkerPath, type WorktreeMarker } from "../../git/worktree-marker.js";
@@ -165,6 +165,16 @@ async function releaseSelectedHusk(ctx: Bound, selected: SelectedStoreRetirement
     evidence: ctx.evidence, stamp: marker.marker.husk, revalidateSelection: selected.revalidate });
 }
 
+/** a commit made while the checkout was on no branch goes with it, so base or a local branch has to hold it first */
+async function requireHeldCommit(ctx: Bound, path: string): Promise<void> {
+  // a checkout on a branch always passes, because that branch holds its commit
+  const head = await localLifecycleTip(ctx.exec, path, "HEAD");
+  if (head === null || await isHeldLocally(ctx.exec, head, ctx.baseOid)
+    || await isLandedInBase(ctx.exec, head, ctx.baseOid, recordedLanding(ctx))) return;
+  throw new Error(`The checkout at ${path} is on no branch, and ARC could not confirm that base or a local branch holds its commit ${head}. `
+    + "Run git switch -c <name> in that checkout to keep it, then retry teardown.");
+}
+
 async function retireHolder(ctx: Bound, invokingPath: string, selected?: SelectedStoreRetirementHusk): Promise<string | null> {
   const path = selected?.path ?? await holdingCheckout(ctx);
   if (path === null) return null;
@@ -182,6 +192,8 @@ async function retireHolder(ctx: Bound, invokingPath: string, selected?: Selecte
       ctx.notices.push(`Released checkout ${path}; its files were retained.`);
       return null;
     }
+    // a selected husk's own evidence already covers its commit
+    if (selected === undefined) await requireHeldCommit(ctx, path);
     const self = await isSelfTeardown(path, invokingPath);
     if (self) ctx.chdir(ctx.primaryPath);
     const removed = await removeWorktreeCheckout({ exec: ctx.exec, checkoutPath: path, primaryWorktreePath: ctx.primaryPath, slots: ctx.projectionRemovalSlots, folderExists: (target) => fs.directoryExists(target) });

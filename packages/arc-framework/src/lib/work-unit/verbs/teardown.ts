@@ -1232,7 +1232,8 @@ export async function runTeardown(ctx: TeardownContext, params: TeardownParams):
     try {
       proofTarget = await resolveParkProofTarget({
         refreshRemoteBase: async (remoteName, baseBranch) => {
-          await exec("git", ["fetch", remoteName, baseBranch]);
+          // names the tracking ref, because a clone set to fetch only some branches would otherwise leave it stale
+          await exec("git", ["fetch", remoteName, `+refs/heads/${baseBranch}:refs/remotes/${remoteName}/${baseBranch}`]);
           const head = await readRefTip(exec, `${remoteName}/${baseBranch}`);
           if (head === null) throw new Error("remote base is unavailable");
           return head;

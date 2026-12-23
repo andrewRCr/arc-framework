@@ -263,10 +263,10 @@ export function createGitRetirementAuthorizationContext(
       await readRemoteSourceRefRelation(exec, remote, branch, retiringHead),
     readShippedEvidence: async (request) => {
       const baseProofOid = await resolveCommit(exec, baseRef);
-      if (!await isLandedInBase(exec, `refs/heads/${request.branch}`, baseProofOid)) return null;
+      if (!await isLandedInBase(exec, `refs/heads/${request.branch}`, baseProofOid)) return { status: "refused", reason: "landing-unconfirmed" };
       const resultDigest = await readCompletedProjectionDigest(exec, baseProofOid, request.subject, readBlob);
-      return resultDigest === null ? null
-        : { kind: "shipped", expectedLifecycle: "completed", resultDigest, baseProofOid };
+      return resultDigest === null ? { status: "refused", reason: "evidence-missing" }
+        : { status: "proved", evidence: { kind: "shipped", expectedLifecycle: "completed", resultDigest, baseProofOid } };
     },
     readGitTransitionProof: async (request) => {
       const abandon = await (options.strict === true

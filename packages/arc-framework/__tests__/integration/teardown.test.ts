@@ -45,6 +45,7 @@ import {
   nodeWorktreeMarkerIgnoreFs,
   readWorktreeMarker,
   writeWorktreeOwnershipMarker,
+  type WorktreeSubject,
 } from "../../src/lib/git/worktree-marker.js";
 
 const execFileAsync = promisify(execFile);
@@ -187,6 +188,14 @@ async function shipFeature(
   await git(cloneA, ["checkout", opts?.endOn ?? "main"]);
 }
 
+/** give a branch its own ARC-created checkout, so teardown can run from inside it */
+async function addOwnedCheckout(h: MultiClone, worktree: string, branch: string,
+  createdFor: Exclude<WorktreeSubject, { kind: "errand" }> = { kind: "branch", ref: branch }): Promise<void> {
+  await git(h.cloneA, ["worktree", "add", worktree, branch]);
+  await ensureWorktreeMarkerIgnored(worktree, makeGitExec(worktree), nodeWorktreeMarkerIgnoreFs);
+  await writeWorktreeOwnershipMarker(worktree, { createdByArc: true, createdFor, spawningIdentity: "clone-a" });
+}
+
 /** Build the post-squash state for a recordless cheap branch. */
 async function shipCheapBranch(h: MultiClone, branch: string): Promise<void> {
   const { cloneA, origin } = h;
@@ -319,6 +328,31 @@ describe("arc teardown — merge-strategy-independent branch reaping", () => {
       }
     });
   }
+
+  it("keeps the only copy under full protection when the host's base was rewound and this clone's fetch settings leave it out", async () => {
+    const h = await setupMultiClone();
+    const parent = await makeTempRoot("arc-teardown-narrow-authority-");
+    const worktree = join(parent, "checkout");
+    try {
+      const before = await git(h.cloneA, ["rev-parse", "main"]);
+      await shipFeature(h, "demo", "merge-commit", { pruneLocalRef: true });
+      await commitShippedMeta(h, "demo");
+      const tip = await git(h.cloneA, ["rev-parse", "feat/demo"]);
+      await git(h.cloneA, ["reset", "--hard", before]);
+      await addOwnedCheckout(h, worktree, "feat/demo", { kind: "work-unit", name: "demo" });
+      // a plain fetch of main succeeds under this setting without moving origin/main, which still holds the merge
+      await git(h.cloneA, ["config", "remote.origin.fetch", "+refs/heads/feat/demo:refs/remotes/origin/feat/demo"]);
+      await git(h.origin, ["update-ref", "refs/heads/main", before]);
+
+      expect(await runTeardown(teardownCtx(worktree), { subject: { kind: "slug", slug: "demo" }, base: "main", protection: "full" }))
+        .toMatchObject({ status: "rejected" });
+
+      expect(await git(h.cloneA, ["rev-parse", "feat/demo"])).toBe(tip);
+    } finally {
+      await removeGitBackedDir(parent);
+      await h.cleanup();
+    }
+  });
 
   it("uses remote lifecycle authority from a stale feature checkout under full protection", async () => {
     const h = await setupMultiClone();
@@ -609,11 +643,38 @@ describe("arc teardown --branch — recordless cheap branches over real git", ()
     }
   });
 
+  it.each(["outside", "inside"] as const)("keeps both copies when the host's base was rewound and this clone's fetch settings leave it out, run from %s", async (from) => {
+    const h = await setupMultiClone();
+    const branch = "chore/groom-demo";
+    const parent = await makeTempRoot("arc-teardown-narrow-fetch-");
+    const worktree = join(parent, "checkout");
+    try {
+      await shipCheapBranch(h, branch);
+      await git(h.cloneA, ["push", "origin", branch]);
+      const landed = await git(h.cloneA, ["rev-parse", "main"]), tip = await git(h.cloneA, ["rev-parse", branch]);
+      // a plain fetch of main succeeds under this setting without moving origin/main
+      await git(h.cloneA, ["config", "remote.origin.fetch", `+refs/heads/${branch}:refs/remotes/origin/${branch}`]);
+      await git(h.origin, ["update-ref", "refs/heads/main", `${landed}~1`]);
+      if (from === "inside") await addOwnedCheckout(h, worktree, branch);
+
+      const result = await runBranchTeardown(teardownCtx(from === "inside" ? worktree : h.cloneA), { branch, base: "main" });
+
+      if (from === "inside") expect(result).toMatchObject({ status: "rejected", reason: expect.stringMatching(/could not confirm.*landed in base/iu) });
+      else expect(result).toMatchObject({ status: "torn-down", branchDeleted: false, remoteBranchDeleted: false,
+        notices: [expect.stringMatching(/could not confirm.*left intact/iu)] });
+      expect(await git(h.cloneA, ["rev-parse", branch])).toBe(tip);
+      expect(await hostTip(h, branch)).toBe(tip);
+    } finally {
+      await removeGitBackedDir(parent);
+      await h.cleanup();
+    }
+  });
+
   it.each([
     { from: "outside", then: "nothing changes" },
     { from: "inside", then: "the host's base holds it again" },
-    { from: "inside", then: "the host deletes the branch" },
-  ] as const)("keeps the host's branch when the host's base no longer holds it, run from $from its checkout, until $then", async ({ from, then }) => {
+    { from: "inside", then: "the host's base holds it again and the host has deleted the branch" },
+  ] as const)("keeps the host's branch when the host's base is rewound during teardown, run from $from its checkout, until $then", async ({ from, then }) => {
     const h = await setupMultiClone();
     const branch = "chore/groom-demo";
     const parent = await makeTempRoot("arc-teardown-rewound-base-");
@@ -622,16 +683,15 @@ describe("arc teardown --branch — recordless cheap branches over real git", ()
       await shipCheapBranch(h, branch);
       await git(h.cloneA, ["push", "origin", branch]);
       const landed = await git(h.cloneA, ["rev-parse", "main"]), tip = await git(h.cloneA, ["rev-parse", branch]);
-      // a fetch of main succeeds under this setting without moving origin/main
-      await git(h.cloneA, ["config", "remote.origin.fetch", `+refs/heads/${branch}:refs/remotes/origin/${branch}`]);
-      await git(h.origin, ["update-ref", "refs/heads/main", `${landed}~1`]);
-      if (from === "inside") {
-        await git(h.cloneA, ["worktree", "add", worktree, branch]);
-        await ensureWorktreeMarkerIgnored(worktree, makeGitExec(worktree), nodeWorktreeMarkerIgnoreFs);
-        await writeWorktreeOwnershipMarker(worktree, { createdByArc: true, createdFor: { kind: "branch", ref: branch }, spawningIdentity: "clone-a" });
-      }
+      if (from === "inside") await addOwnedCheckout(h, worktree, branch);
+      const ctx = teardownCtx(from === "inside" ? worktree : h.cloneA), exec = ctx.exec;
+      ctx.exec = async (cmd, args, opts) => {
+        const fetched = await exec(cmd, args, opts);
+        if (args[0] === "fetch") await git(h.origin, ["update-ref", "refs/heads/main", `${landed}~1`]);
+        return fetched;
+      };
 
-      expect(await runBranchTeardown(teardownCtx(from === "inside" ? worktree : h.cloneA), { branch, base: "main" }))
+      expect(await runBranchTeardown(ctx, { branch, base: "main" }))
         .toMatchObject({ status: "torn-down", branchDeleted: from === "outside", remoteBranchDeleted: false,
           notices: expect.arrayContaining([expect.stringMatching(/left intact.*`main` that origin has now/iu)]) });
       expect(await hostTip(h, branch)).toBe(tip);
@@ -639,11 +699,34 @@ describe("arc teardown --branch — recordless cheap branches over real git", ()
       if (from === "outside") return;
       // the branch waits with the checkout, so the same command finishes once the host's branch is settled either way
       expect(await branchPresent(h.cloneA, branch)).toBe(true);
-      const landsAgain = then === "the host's base holds it again";
-      await git(h.origin, landsAgain ? ["update-ref", "refs/heads/main", landed] : ["update-ref", "-d", `refs/heads/${branch}`]);
+      const hostKeepsBranch = then === "the host's base holds it again";
+      await git(h.origin, ["update-ref", "refs/heads/main", landed]);
+      if (!hostKeepsBranch) await git(h.origin, ["update-ref", "-d", `refs/heads/${branch}`]);
       expect(await runBranchTeardown(teardownCtx(h.cloneA), { branch, base: "main" }))
-        .toMatchObject({ status: "torn-down", worktreeRemoved: expect.any(String), branchDeleted: true, remoteBranchDeleted: landsAgain });
+        .toMatchObject({ status: "torn-down", worktreeRemoved: expect.any(String), branchDeleted: true, remoteBranchDeleted: hostKeepsBranch });
       expect(await hostTip(h, branch)).toBeNull();
+    } finally {
+      await removeGitBackedDir(parent);
+      await h.cleanup();
+    }
+  });
+
+  it("gives the same reason from inside a branch's checkout as from outside when its newest commit has not landed", async () => {
+    const h = await setupMultiClone();
+    const branch = "chore/groom-demo";
+    const parent = await makeTempRoot("arc-teardown-unlanded-inside-");
+    const worktree = join(parent, "checkout");
+    try {
+      await shipCheapBranch(h, branch);
+      await addOwnedCheckout(h, worktree, branch);
+      await writeFile(join(worktree, "later.txt"), "later\n");
+      await git(worktree, ["add", "later.txt"]);
+      await git(worktree, ["commit", "-m", "chore: later"]);
+
+      expect(await runBranchTeardown(teardownCtx(worktree), { branch, base: "main" }))
+        .toMatchObject({ status: "rejected", reason: expect.stringMatching(/could not confirm.*landed in base.*retry/iu) });
+
+      expect(await branchPresent(h.cloneA, branch)).toBe(true);
     } finally {
       await removeGitBackedDir(parent);
       await h.cleanup();

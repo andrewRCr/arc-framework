@@ -481,7 +481,7 @@ describe("runTeardown — arc-state authority gate", () => {
       "--",
       ".arc/completed/",
     ]);
-    const fetchIndex = calls.findIndex((call) => call.join(" ") === "git fetch origin main");
+    const fetchIndex = calls.findIndex((call) => call.join(" ") === "git fetch origin +refs/heads/main:refs/remotes/origin/main");
     const authorityReadIndex = calls.findIndex((call) => call[1] === "ls-tree" && call[5] === "deadbeef");
     expect(fetchIndex).toBeGreaterThanOrEqual(0);
     expect(authorityReadIndex).toBeGreaterThan(fetchIndex);
@@ -1326,7 +1326,7 @@ describe("runTeardown — base refresh before the landing proof", () => {
     // The base is refreshed (fetch `origin main`) ahead of the landing-gated
     // delete, so a stale local base can't false-negative a merged branch.
     const fetchIdx = calls.findIndex(
-      (c) => c[1] === "fetch" && c[2] === "origin" && c[3] === "main",
+      (c) => c[1] === "fetch" && c[2] === "origin" && c[3] === "+refs/heads/main:refs/remotes/origin/main",
     );
     const deleteIdx = calls.findIndex((c) => c[1] === "branch" && c[2] === "-D");
     expect(fetchIdx).toBeGreaterThanOrEqual(0);

@@ -48,6 +48,16 @@ export async function isContainedIn(exec: GitExec, ref: string, container: strin
   }
 }
 
+/** whether `base` or any local branch holds `commit` itself; an exec failure reads as not held (the safe default) */
+export async function isHeldLocally(exec: GitExec, commit: string, base: string): Promise<boolean> {
+  try {
+    const { stdout } = await exec("git", ["rev-list", "--max-count=1", commit, "--not", base, "--branches"]);
+    return stdout.trim() === "";
+  } catch {
+    return false;
+  }
+}
+
 /** the tree and parents of each commit that `git rev-list` selects */
 async function readCommits(exec: GitExec, selection: readonly string[]): Promise<{ tree: string; parents: string[] }[]> {
   const { stdout } = await exec("git", ["rev-list", ...selection, "--no-commit-header", "--format=%T %P"]);
@@ -80,8 +90,9 @@ async function mergesGiveTrees(exec: GitExec, merges: readonly { ours: string; t
  *
  * `git cherry` never lists merge commits, so work that only a merge holds, such as a file added while resolving it,
  * is invisible to a patch comparison. A merge that comes out the same when it is redone added nothing, so a squash or
- * rebase that dropped it lost nothing. One that cannot be redone counts as holding work. The number of Git commands
- * stays the same however many merges there are, because session start runs this for every leftover branch.
+ * rebase that dropped it lost nothing. One that cannot be redone counts as holding work, and so does a merge of three or
+ * more branches at once, since only two can be redone. The number of Git commands stays the same however many merges
+ * there are, because session start runs this for every leftover branch.
  */
 export async function carriesUnlandedMerge(exec: GitExec, branch: string, base: string): Promise<boolean> {
   const selection = ["--min-parents=2", branch, `^${base}`];
@@ -92,6 +103,7 @@ export async function carriesUnlandedMerge(exec: GitExec, branch: string, base: 
     throw new Error(`Merge commits on '${branch}' could not be compared with base: ${error instanceof Error ? error.message : String(error)} Run git rev-list ${selection.join(" ")}, repair the Git error, then retry.`, { cause: error });
   }
   if (merges.length === 0) return false;
+  if (merges.some(({ parents }) => parents.length > 2)) return true;
   const redone = merges.map(({ tree, parents: [ours = "", theirs = ""] }) => ({ ours, theirs, tree }));
   return !await mergesGiveTrees(exec, redone).catch(() => false);
 }

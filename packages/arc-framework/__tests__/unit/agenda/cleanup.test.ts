@@ -221,7 +221,7 @@ describe("agenda stale worktree cleanup", () => {
     if (render?.type !== "render") throw new Error("Expected manual cleanup guidance");
     expect(render.text).toContain(`git worktree unlock ${quotedPath}`);
     expect(render.text).toContain(`git worktree remove ${quotedPath}`);
-    expect(render.text).toMatch(/arc save[\s\S]*saves only the records projected there[\s\S]*if it refuses there, copy out by hand[\s\S]*status --ignored --untracked-files=all[\s\S]*log --oneline HEAD --not --branches --remotes[\s\S]*creating a branch for it[\s\S]*primary checkout/u);
+    expect(render.text).toMatch(/arc save[\s\S]*saves only the records projected there[\s\S]*if it refuses there, copy out by hand[\s\S]*status --ignored --untracked-files=all[\s\S]*every commit no local branch holds[\s\S]*log --oneline HEAD --not --branches`[\s\S]*creating a branch for it[\s\S]*primary checkout/u);
     expect(steps.every(step => step.type === "render")).toBe(true);
   });
 });
@@ -262,11 +262,20 @@ describe("agenda orphan branch cleanup", () => {
       { branch: "feat/shipped", merged: false, shippedWorkUnit: SlugSchema.parse("shipped"), teardown, actions: [{ ...teardown, argv: [...teardown.argv] }] },
       { branch: "fix/adopted", merged: true, shippedWorkUnit: null, actions: [{ text: "git branch -D fix/adopted", argv: ["git", "branch", "-D", "fix/adopted"] }] },
     ])));
+    expect(steps[0]).toMatchObject({ text: expect.stringContaining("`feat/shipped` — design unit shipped, but could not confirm this branch merged → clean up?; `arc teardown shipped`") });
     expect(steps[0]).toMatchObject({ type: "render", surface: "branch-orphans", text: expect.stringContaining("**Branch orphans:** 2") });
     expect(offers(steps)[0]?.choices).toMatchObject([
       { kind: "actions", actions: [{ argv: teardown.argv }], then: { kind: "recompile" } },
       { kind: "actions", actions: [{ argv: ["git", "branch", "-D", "fix/adopted"] }], then: { kind: "recompile" } },
     ]);
+  });
+
+  it("says nothing of an unconfirmed merge when a shipped design unit's branch did merge", async () => {
+    const teardown = { text: "arc teardown shipped", argv: ["arc", "teardown", "shipped"] as const };
+    const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({}, false, [
+      { branch: "feat/shipped", merged: true, shippedWorkUnit: SlugSchema.parse("shipped"), teardown, actions: [{ ...teardown, argv: [...teardown.argv] }] },
+    ])));
+    expect(steps[0]).toMatchObject({ text: expect.stringContaining("`feat/shipped` — design unit shipped → clean up?; `arc teardown shipped`") });
   });
 
   it("says a checkout's landing could not be confirmed, not that it is unmerged", async () => {

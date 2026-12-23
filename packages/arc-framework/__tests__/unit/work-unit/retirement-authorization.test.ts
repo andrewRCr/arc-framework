@@ -57,7 +57,7 @@ function context(candidate = proof()): RetirementAuthorizationContext & {
     readLocalProjection: vi.fn(async () => ({ ...local })),
     readRemoteRef: vi.fn(async () => remoteRef.relation.kind === "absent" ? null : remoteRef.relation.oid),
     readRemoteSourceRef: vi.fn(async () => remoteRef.relation),
-    readShippedEvidence: vi.fn().mockResolvedValue(shippedEvidence),
+    readShippedEvidence: vi.fn().mockResolvedValue({ status: "proved", evidence: shippedEvidence }),
     readGitTransitionProof: async () => candidateState.refusal !== null
       ? { status: "refused", reason: candidateState.refusal }
       : candidateState.value === null
@@ -165,6 +165,13 @@ describe("authorizeRetirement", () => {
       status: "refused",
       reason: "projection-mismatch",
     });
+  });
+
+  it.each(["landing-unconfirmed", "evidence-missing"] as const)("keeps the reason a shipped branch was refused, %s", async (reason) => {
+    const ctx = context();
+    ctx.readShippedEvidence = async () => ({ status: "refused", reason });
+
+    await expect(authorizeRetirement(ctx, { ...workUnitRequest, requestedMode: "shipped" })).resolves.toEqual({ status: "refused", reason });
   });
 
   it("refuses abandoned mode when no committed Git transition proves the result", async () => {

@@ -105,7 +105,7 @@ describe("shipped teardown retirement evidence", () => {
       head: stamp.sha,
       remote: "origin",
       requestedMode: "shipped",
-    })).resolves.not.toBeNull();
+    })).resolves.toMatchObject({ status: "proved", evidence: { kind: "shipped", baseProofOid: baseOid } });
     expect(new Set(observedBaseRefs)).toEqual(new Set([baseOid]));
   });
 
@@ -121,7 +121,7 @@ describe("shipped teardown retirement evidence", () => {
       head: stamp.sha,
       remote: "origin",
       requestedMode: "shipped",
-    })).resolves.toBeNull();
+    })).resolves.toEqual({ status: "refused", reason: "evidence-missing" });
   });
 
   it("revalidates the same exact completed artifact-group digest", async () => {
@@ -224,7 +224,7 @@ describe("shipped teardown retirement evidence", () => {
       : args[0] === "ls-remote" ? { stdout: `${stamp.sha}\trefs/heads/${branch}\n` } : await exec(cmd, args, options);
     const context = createGitRetirementAuthorizationContext(pushed, "main", readBlob);
     await expect(context.readShippedEvidence({ subject: stamp.subject, branch, head: stamp.sha, remote: "origin", requestedMode: "shipped" }))
-      .resolves.toBeNull();
+      .resolves.toEqual({ status: "refused", reason: "landing-unconfirmed" });
   });
 
   it("detects trailing-byte changes in the committed projection", async () => {

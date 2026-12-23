@@ -221,6 +221,23 @@ describe("a branch that merged base in several times before a rebase dropped tho
   });
 });
 
+describe("a branch holding one merge of three branches at once that leaves the third one's work out", () => {
+  it("is kept, though base has a patch equal to every ordinary commit", async () => {
+    const { exec, git, commit } = await fixture(1);
+    for (const side of ["side-a", "side-b"]) {
+      await git("switch", "-q", "-c", side, "main");
+      await commit(`${side}.txt`);
+    }
+    const withoutThird = await git("merge-tree", "--write-tree", "feat/x", "side-a");
+    const merge = await git("commit-tree", withoutThird, "-p", "feat/x", "-p", "side-a", "-p", "side-b", "-m", "chore: merge both sides");
+    await git("switch", "-q", "main");
+    await git("cherry-pick", "feat/x", "side-a", "side-b");
+    await git("branch", "-f", "feat/x", merge);
+    expect(await isLandedInBase(exec, "feat/x", "main")).toBe(false);
+    expect(await isLandedInBaseStrict(exec, "feat/x", "main")).toBe(false);
+  });
+});
+
 describe("deleting a branch", () => {
   const remains = async (git: (...args: string[]) => Promise<string>) =>
     await git("for-each-ref", "--format=%(refname)", "refs/heads/feat/x") !== "";
