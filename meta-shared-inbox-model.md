@@ -21,7 +21,7 @@
 
 - **Next Action:** Start Task 1.1 — The store compares observations before it prepares a write
 
-- **State at Handoff:** `3d26e02d9d3522c4a3a85ff38b253d180f0a9da4`
+- **State at Handoff:** `27cff60bb826b2849a231626158fe4915fc8aa46`
 - **Commit at Handoff:** `bebb3f489fdc0f19810b038e5cda876351a58f13`
 
 ## Session Context
@@ -49,7 +49,7 @@
   the Owner the choice. Recommended: do tasks 3.1 and 3.6 first, then ask again.
 - Project inbox entries `706437a4`, `1fe44ee2` and `6948e252` stay off every queue until this unit lands, since it
   changes the code they fix. `a035ee87`, in the personal inbox, can move at a later drain.
-- `500576ea` (removing files saved by mistake) needs a written design. Proposing it to the Owner as a small design unit is
-  still to do.
+- `500576ea` (removing files saved by mistake) needs a written design. Proposing it to the Owner as a small design unit
+  is still to do.
 
 ---
