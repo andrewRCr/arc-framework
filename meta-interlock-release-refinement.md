@@ -5,7 +5,7 @@
 | `Planning` | `andrew`  | [none]     | `Heavy`   | `P1`         |
 
 - **Cohort:** `approval-flow-refinement`
-- **Depends On:** [none]
+- **Depends On:** `review-orchestration-right-sizing`
 
 - **Origin:** [internal]
 - **Design:** `draft-interlock-release-refinement.md`
