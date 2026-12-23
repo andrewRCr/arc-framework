@@ -357,7 +357,8 @@ part of its F5 is F10.
 ### Fix check round 1 after pass 2
 
 An independent reader returned 5 findings. All were confirmed, graded minor after checking (four were reported as major)
-and fixed. None changed the design, so the review ended here as converged.
+and fixed. None changed the design. The review ended here at its pass limit as Owner-accepted, with no third full review
+and these five changes read by no independent reader.
 
 - **The base-history rule (F1):** gone from `main`, but `manualBaseReconcile` on right-sizing's branch still applies it
   to the command for a conflict resolved by hand. That unit's notes plan its removal at its next merge of `main`. The
