@@ -334,11 +334,17 @@ code at `254bb07f5b`, with inbound `1ee102bb` and `6d42736d`'s 4.3.c item as inp
   or per-case-hook stop as the record marks it, never a helper's limit.
 - A suite's or file's own errors hold its `beforeAll` and `afterAll` stops; the record does not name the phase, except
   through the around-hook message and the children's states. 4.5.b reads a lifted suite hook's phases that way.
-- Run `51431944110`, started by hand on `main` at `66c4003482` (A2), was still running at 4:30 pm CT; 4.3.c's
-  real-run check and 4.4's plan both read it once it completes.
-- **Cut after cut** (inbound `1ee102bb`). Owner, 4:17 pm CT: a case cut right after another cut case in its file may
-  still be flagged as a suspected hang; the flag names the earlier cut, so whoever writes the hang captures can tell
-  interference from a hang. Who is flagged stays as § 6 says. The entry's 5.6 half is § 15's count (A3).
+- Run `51431944110`, started by hand on `main` at `66c4003482` (A2), as 4.3.c's script reads it: Windows 41,086
+  samples and 268 failed rows, macOS 41,524 and 7, Linux 24 samples from its timing job. Every failed row joins its
+  record's task. The stops: on Windows 153 at the case limit, 15 at a helper's (11 `runScript` stops in
+  `verify-integrity.test.ts`, 4 writers in `store-ref-processes.test.ts`) and 1 hook, the file-level `beforeAll` of
+  `markdown-file-lint.test.ts`, which blocks 26 cases; on macOS 2 at the case limit. 84 stops follow a cut in their
+  file, 12 of them `local-vitest-related.test.ts`'s, whose first case is the one unmarked. None is listed, since no
+  entry's text matches a stop's time-limit error. 4.4's plan reads this run.
+- **Cut after cut** (inbound `1ee102bb`). A case cut right after another cut case in its file may still be flagged as
+  a suspected hang, and the flag names the earlier cut, so whoever writes the hang captures can tell interference from
+  a hang while a hang that follows another stays flagged. Who is flagged stays as § 6 says. The entry's 5.6 half is
+  § 15's count (A3).
 - `6d42736d`'s other items wait at their own tasks (5.1, 5.4, 6.3). Its default polls (`vi.waitFor`, `expect.poll`
   and `vi.waitUntil` without a timeout, about 25 calls) end as ordinary failures, which no timer reading can see, so
   4.3.c has nothing to classify for them. § Limits a test checks already gives a polling deadline a class; that the
