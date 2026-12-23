@@ -196,7 +196,9 @@ async function retireHolder(ctx: Bound, invokingPath: string, selected?: Selecte
     if (selected === undefined) await requireHeldCommit(ctx, path);
     const self = await isSelfTeardown(path, invokingPath);
     if (self) ctx.chdir(ctx.primaryPath);
-    const removed = await removeWorktreeCheckout({ exec: ctx.exec, checkoutPath: path, primaryWorktreePath: ctx.primaryPath, slots: ctx.projectionRemovalSlots, folderExists: (target) => fs.directoryExists(target) });
+    const removed = await removeWorktreeCheckout({ exec: ctx.exec, checkoutPath: path, primaryWorktreePath: ctx.primaryPath, slots: ctx.projectionRemovalSlots, folderExists: (target) => fs.directoryExists(target),
+      // saving the checkout's files takes time, and a commit could be made in it meanwhile
+      beforeRetire: () => selected === undefined ? requireHeldCommit(ctx, path) : selected.revalidate() });
     if (removed.kind === "refused") throw new Error(describeRemovalRefusal(removed.check));
     if (removed.kind === "failed") throw new Error(`Checkout removal failed at ${removed.step}: ${removed.detail}`);
     if (self) ctx.notices.push(`The invoking shell or agent session is now in a deleted directory; start any next command from ${ctx.primaryPath}.`);
