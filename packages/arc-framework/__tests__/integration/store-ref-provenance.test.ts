@@ -2,11 +2,17 @@ import { describe, expect, it } from "vitest";
 import { createRefStore } from "../../src/lib/store/create.js";
 import { RecordReferenceSchema } from "../../src/lib/store/identity.js";
 import { parseStoreCommitProvenance } from "../../src/lib/store/commit-provenance.js";
+import type { CallerProvenance } from "../../src/lib/store/links.js";
+import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { createRefReadFixture } from "../helpers/store/ref-read.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 
 const provenance = { verb: "capture", lifecycleAction: "update", codeHead: "a".repeat(40) };
 const counter = RecordReferenceSchema.parse({ owner: { type: "project", name: "project" }, kind: "project-registry/counter", key: "capture" });
+
+const inbox = RecordReferenceSchema.parse({ owner: { type: "project", name: "project" }, kind: "project-inbox/inbox" });
+const unit = RecordReferenceSchema.parse({ owner: { type: "work-item", name: "alpha", uid: "00000000-0000-4000-8000-000000000001" }, kind: "work-item/meta" });
+const cohort = RecordReferenceSchema.parse({ owner: { type: "cohort", name: "beta", uid: "00000000-0000-4000-8000-000000000002" }, kind: "cohort/document" });
 
 describe.each(["files", "reftable"] as const)("ref commit provenance (%s)", (format) => {
   it("records one batch ID across refs with the configured Git author and clone actor", async () => {
@@ -73,5 +79,35 @@ describe.each(["files", "reftable"] as const)("ref commit provenance (%s)", (for
     expect(message.split("\n")[0]).toBe(`${JSON.stringify(caller.verb)} project`);
     expect(message.split("\n").filter((line) => line.startsWith("Arc-Batch:"))).toEqual([`Arc-Batch: ${result.result.batchId}`]);
     expect(parseStoreCommitProvenance(message, counter)).toEqual({ ...caller, reference: counter, batchId: result.result.batchId });
+  });
+  it.each<[string, CallerProvenance, string, string]>([
+    ["a plain verb", { verb: "capture", lifecycleAction: "update" }, "capture", "Arc-Lifecycle-Action: update\n"],
+    ["quoted and non-Latin values", { verb: '"保存', lifecycleAction: "update\nArc-Batch: forged" }, '"\\"保存"',
+      'Arc-Lifecycle-Action: "update\\nArc-Batch: forged"\n'],
+    ["every other optional fact", { verb: "archive", lifecycleAction: "complete", codeHead: "a".repeat(40), archiveInventory: true,
+      archiveOperand: SlugSchema.parse("old-alpha"), cohortCloseout: { member: unit, cohorts: [cohort] } }, "archive",
+    `Arc-Lifecycle-Action: complete\nArc-Code-Head: ${"a".repeat(40)}\nArc-Archive-Inventory: required\nArc-Archive-Operand: old-alpha\n`
+      + `Arc-Cohort-Closeout: ${JSON.stringify({ member: unit, cohorts: [cohort] })}\n`],
+  ])("stores the exact message bytes of a write that removes nothing: %s", async (_case, caller, verb, facts) => {
+    const f = await createRefReadFixture(format);
+    const result = await f.store.batch({ provenance: caller, writes: [{ action: "put", reference: counter, expected: null, content: "{}" }] });
+    if (result.status !== "ok") throw new Error("No committed batch");
+    const { stdout } = await f.ports.rawExec(["cat-file", "commit", "refs/arc/project/registry"], { cwd: f.root });
+    const raw = Buffer.from(stdout), { batchId } = result.result;
+    expect(raw.subarray(raw.indexOf("\n\n") + 2)).toEqual(Buffer.from(`${verb} project\n\n${facts}Arc-Batch: ${batchId}\nArc-Actor: unused\n`
+      + `Arc-Creation-Receipt: {"batchId":"${batchId}","createdOwners":[],"schemaVersion":1}\n`));
+  });
+  it("writes and reads back a set of removals too long for one command argument", async () => {
+    const f = await createRefReadFixture(format);
+    const removals = Array.from({ length: 400 }, (_, index) => ({ list: inbox, id: index.toString(16).padStart(8, "0"),
+      title: `Entry ${index}: "整理する"`, kind: "declined" as const, reason: "x".repeat(300), removedBy: "andrew" }));
+    // past Windows' 32,767 characters for a whole command line and Linux's 128 KiB for one argument
+    expect(JSON.stringify(removals).length).toBeGreaterThan(128 * 1024);
+    const caller = { verb: "inbox-remove", lifecycleAction: "remove", removals };
+    const result = await f.store.write({ action: "put", reference: counter, expected: null, content: "{}", provenance: caller });
+    if (result.status !== "ok") throw new Error("No committed removal");
+    const history = await f.store.history({ reference: counter });
+    if (history.status !== "ok") throw new Error("No readable history");
+    expect(history.result.map((entry) => entry.provenance)).toEqual([{ ...caller, reference: counter, batchId: expect.any(String) }]);
   });
 });

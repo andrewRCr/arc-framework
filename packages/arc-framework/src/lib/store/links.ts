@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { RecordReferenceSchema, StoredUidSchema } from "./identity.js";
+import { RemovalRecordSchema } from "./removal-record.js";
 import { SlugSchema } from "../kernel/index.js";
 
 /** Git object identity used at repository lookup seams. */
@@ -55,6 +56,8 @@ export const CallerProvenanceSchema = z.strictObject({
     member: RecordReferenceSchema.refine(reference => reference.kind === "work-item/meta"),
     cohorts: z.array(RecordReferenceSchema.refine(reference => reference.kind === "cohort/document")).min(1),
   }).optional(),
+  /** the list entries this write removes, each with who removed it and why */
+  removals: z.array(RemovalRecordSchema).min(1).optional(),
 });
 /** The provenance supplied by a verb. */
 export type CallerProvenance = z.infer<typeof CallerProvenanceSchema>;

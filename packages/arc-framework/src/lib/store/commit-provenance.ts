@@ -23,6 +23,7 @@ function renderMessage(provenance: CallerProvenance, subject: string, batchId: s
     ...(provenance.archiveInventory ? ["Arc-Archive-Inventory: required"] : []),
     ...(provenance.archiveOperand ? [`Arc-Archive-Operand: ${provenance.archiveOperand}`] : []),
     ...(provenance.cohortCloseout ? [`Arc-Cohort-Closeout: ${JSON.stringify(provenance.cohortCloseout)}`] : []),
+    ...(provenance.removals ? [`Arc-Removals: ${JSON.stringify(provenance.removals)}`] : []),
     ...(ownerUid ? [`Arc-Owner: ${ownerUid}`] : []),
     `Arc-Batch: ${batchId}`,
     ...(actor ? [`Arc-Actor: ${actor}`] : []),
@@ -46,6 +47,7 @@ export function parseStoreCommitProvenance(message: string, reference: RecordRef
       ...(trailers.get("Archive-Inventory") === "required" ? { archiveInventory: true } : {}),
       ...(trailers.has("Archive-Operand") ? { archiveOperand: trailers.get("Archive-Operand") } : {}),
       ...(trailers.has("Cohort-Closeout") ? { cohortCloseout: JSON.parse(trailers.get("Cohort-Closeout") ?? "") as unknown } : {}),
+      ...(trailers.has("Removals") ? { removals: JSON.parse(trailers.get("Removals") ?? "") as unknown } : {}),
       reference, ...("uid" in owner && owner.uid ? { ownerUid: owner.uid } : {}),
       batchId: trailers.get("Batch") ?? "",
     });
