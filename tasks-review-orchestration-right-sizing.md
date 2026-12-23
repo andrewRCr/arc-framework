@@ -296,7 +296,7 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
           version through the write. A full Errand, and a planned delivery without a reservation, take no verification
           task. The fixtures that publish carry a closed terminal Verification phase (`aa4d38dfab`).
 
-### `[ ]` **2.R An empty rollup with no required status check reaches the ask — D1.2 (A9)**
+### `[x]` **2.R An empty rollup with no required status check reaches the ask — D1.2 (A9)**
 
 - _Goal:_ Where ARC finds no required status check and no run reports for the head after the one reread, the
   checkpoint and an Errand's merge ask go ahead with a note that ARC found no required status check and this head's
