@@ -40,7 +40,7 @@ import type {
   SessionInitWorktreeValue,
   StatusIdentity,
   StatusResult,
-  WorktreeIdentity,
+  WorktreeIdentityReading,
 } from "./types.js";
 import {
   buildSessionRemoteContextSlot,
@@ -165,22 +165,15 @@ export async function runSessionInitStatus(
     && derivedLocusState.value.active?.subject.kind === "work-unit"
       ? derivedLocusState.value.active.subject.key
       : null;
-  // Worktree identity is non-critical and always-on: a failed probe degrades
-  // to "primary" (surface nothing) rather than masking the whole worktree slot.
-  const worktreeIdentity: WorktreeIdentity = worktreeIdentitySlot.ok
-    ? worktreeIdentitySlot.value
-    : { kind: "primary" };
+  const worktreeIdentity = readWorktreeIdentity(worktreeIdentitySlot);
 
-  // the scans across other checkouts, branches, paused work, and personal references are primary-only. they follow
-  // the published worktree identity, as the envelope's presence rules do, so a failed
-  // worktreeIdentity probe runs them on its `{ kind: "primary" }` coerce rather than publishing an envelope that
-  // omits slots its own identity requires.
-  const primaryCheckout = worktree.ok && worktreeIdentity.kind === "primary";
-  // Identity-global hygiene is primary-only too, so session-init neither reads USER-INBOX nor consumes the
-  // once-per-day nudge markers in a linked worktree. It requires a successfully resolved primary identity and
-  // must not leak onto that coerce.
-  const primaryIdentity = identity !== null && primaryCheckout && worktreeIdentitySlot.ok ? identity : null;
-  const dormantState = await probeDormantSessionState(probes, primaryCheckout ? identity : null, owningWorkUnitId);
+  // the scans across other checkouts and branches run only in a confirmed primary. they follow the published worktree
+  // identity, as the envelope's presence rules do, so an unknown one omits them instead of scanning from a checkout
+  // that may be linked.
+  const primaryCheckout = worktree.ok && worktreeIdentity.kind === "primary" ? worktreeIdentity : null;
+  // the user's inbox, stale Errands, paused work and personal references are primary-only too, and need a known user
+  const primaryIdentity = primaryCheckout === null ? null : identity;
+  const dormantState = await probeDormantSessionState(probes, primaryIdentity, owningWorkUnitId);
   const deliveryPositionProbe = probes.deliveryPosition;
   const deliveryPosition = owningWorkUnitId === null
     ? undefined
@@ -275,7 +268,7 @@ export async function runSessionInitStatus(
         probes.currentWuReconcile({ slug: activeWuName, metaPath: activePath }))
       : undefined;
   const userReferenceReconcile =
-    identity !== null && primaryCheckout
+    primaryIdentity !== null
       ? await remote.run("userReferenceReconcile", probes.userReferenceReconcile)
       : undefined;
   // Two-stage orchestration seam. The eager `Promise.all` above is the first
@@ -325,20 +318,20 @@ export async function runSessionInitStatus(
 
   // Residue sweep — consumes the roster in the primary worktree only.
   const sweep =
-    primaryCheckout && roster?.ok
+    primaryCheckout !== null && roster?.ok
       ? await remote.run(
         "sweep",
-        (context) => probes.sweep(context, roster.value, worktreeIdentity),
+        (context) => probes.sweep(context, roster.value, primaryCheckout),
       )
       : undefined;
 
   // Orphan-branch sweep — local branch hygiene from the primary worktree only.
   // It consumes no roster and performs no network operation.
   const orphanBranchSweep =
-    primaryCheckout
+    primaryCheckout !== null
       ? await remote.run(
         "orphanBranchSweep",
-        (context) => probes.orphanBranchSweep(context, worktreeIdentity),
+        (context) => probes.orphanBranchSweep(context, primaryCheckout),
       )
       : undefined;
   const errandState: RawErrandState | undefined =
@@ -347,7 +340,7 @@ export async function runSessionInitStatus(
         currentBranch: worktree.value.branch,
         hasBackingMeta: active.value.resolution === "single",
         includeDiscovery: active.value.resolution === "none",
-        includeNudge: worktreeIdentitySlot.ok && worktreeIdentity.kind === "primary",
+        includeNudge: primaryCheckout !== null,
       }))
       : undefined;
 
@@ -683,7 +676,7 @@ export async function runSessionHandoffStatus(
 
   const enrichedWorktree = mapSlot(worktree, (value) => ({
     ...value,
-    identity: worktreeIdentitySlot.ok ? worktreeIdentitySlot.value : { kind: "primary" },
+    identity: readWorktreeIdentity(worktreeIdentitySlot),
   } satisfies SessionHandoffWorktreeValue));
 
   const branch = worktree.ok ? worktree.value.branch : null;
@@ -765,6 +758,11 @@ function composeHandoffPathSet(options: {
   })));
 }
 
+
+/** a failed identity probe reads as unknown, so it neither masks the worktree slot nor passes for a primary */
+function readWorktreeIdentity(slot: SessionResult<WorktreeIdentityReading>): WorktreeIdentityReading {
+  return slot.ok ? slot.value : { kind: "unknown" };
+}
 
 async function probeDormantSessionState(
   probes: SessionInitProbes,
