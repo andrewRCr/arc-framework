@@ -1,4 +1,5 @@
 /** Native bundling respects shared dynamic-import configuration. */
+import { toForwardSlash } from "../../src/lib/fs.js";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,7 +28,7 @@ describe("shared build options", () => {
 
     await build({
       ...baseOptions,
-      entry: [entry],
+      entry: [toForwardSlash(entry)],
       outDir,
       dts: false,
       sourcemap: false,

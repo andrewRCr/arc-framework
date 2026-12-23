@@ -1,3 +1,5 @@
+import { resolve } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { renderMetaFile } from "../../../src/lib/active/meta-reader.js";
@@ -116,6 +118,7 @@ function dependencies(options: {
 
 describe("prepareGitGraduationTransaction", () => {
   it("captures and revalidates exact stored, destination, branch, worktree, and index facts", async () => {
+    const worktreePath = resolve("/wt");
     const result = await prepareGitGraduationTransaction(dependencies({ forbidWriteTree: true }), {
       cwd: "/repo",
       slug: "widget",
@@ -124,7 +127,7 @@ describe("prepareGitGraduationTransaction", () => {
       sourceDirectory: SOURCE,
       targetDirectory: TARGET,
       mode: "spawned",
-      worktreePath: "/wt",
+      worktreePath,
       classResolution: { kind: "preserved", value: "Heavy" },
       spawn: {
         locationTemplate: "../{repo}.{name}",
@@ -145,13 +148,13 @@ describe("prepareGitGraduationTransaction", () => {
       mode: "spawned",
       baseHead: HEAD,
       branch: { kind: "absent", ref: "refs/heads/plan/widget" },
-      worktree: { kind: "absent", path: "/wt" },
+      worktree: { kind: "absent", path: worktreePath },
       indexTree: TREE,
       operation: {
         kind: "spawned",
         branch: "plan/widget",
         base: HEAD,
-        worktreePath: "/wt",
+        worktreePath,
         locationTemplate: "../{repo}.{name}",
         repo: "repo",
         wuName: "widget",

@@ -1,10 +1,11 @@
 /** Native custom coverage reports distinguish initial execution from a partial public run. */
-import { execa } from "execa";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeFocusedVitestFixture } from "../helpers/focused-vitest-fixture.js";
 import { NESTED_CALL_LIMIT, nestedRunLimit } from "../helpers/call-limit.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 it("reports unexecuted fixture source during supported initial coverage", async () => {
   const fixture = await makeFocusedVitestFixture();
@@ -34,13 +35,13 @@ const selection = await discoverVitestSelection(["__tests__/unit/named.test.mjs"
 try { await selection.controller.runTestSpecifications(selection.specifications); }
 finally { await selection.controller.close(); }
 `);
-    const native = await execa(process.execPath, ["--import", "tsx", "tests/coverage-control.mjs"],
+    const native = await execaWithTimeLimit(process.execPath, ["--import", "tsx", "tests/coverage-control.mjs"],
       { cwd: fixture.packageRoot, reject: false, timeout: NESTED_CALL_LIMIT });
     expect(native, native.stderr).toMatchObject({ exitCode: 0 });
     expect(JSON.parse(await readFile(report, "utf8"))).toEqual({ sourceFiles: [] });
-    const supported = await execa("npm", ["run", "-s", "test:unit", "-w", "packages/arc-framework", "--", "__tests__/unit/named.test.mjs"],
+    const supported = await execaWithTimeLimit("npm", ["run", "-s", "test:unit", "-w", "packages/arc-framework", "--", "__tests__/unit/named.test.mjs"],
       { cwd: fixture.root, reject: false, timeout: NESTED_CALL_LIMIT });
     expect(supported, supported.stderr).toMatchObject({ exitCode: 0 });
     expect(JSON.parse(await readFile(report, "utf8"))).toEqual({ sourceFiles: [unexecuted] });
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(60_000));

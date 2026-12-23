@@ -3,6 +3,7 @@ import { basename, dirname } from "node:path";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { onTestFinished } from "vitest";
+import { TestTimeLimitError } from "../test-time-limit-error.js";
 
 export async function readOnlyGitEndpoint(directory: string): Promise<string> {
   const reservation = createServer();
@@ -20,7 +21,7 @@ export async function readOnlyGitEndpoint(directory: string): Promise<string> {
   });
   await new Promise<void>((resolve, reject) => {
     let output = "";
-    const timeout = setTimeout(() => { reject(new Error(`Git daemon did not become ready: ${output}`)); }, 5_000);
+    const timeout = setTimeout(() => { reject(new TestTimeLimitError(`Git daemon did not become ready: ${output}`)); }, 5_000);
     const done = (error?: Error): void => { clearTimeout(timeout); if (error) reject(error); else resolve(); };
     daemon.once("error", done);
     daemon.once("exit", () => { done(new Error(`Git daemon exited before readiness: ${output}`)); });

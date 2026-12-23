@@ -1,5 +1,6 @@
 /** Prebuilt CI refusals preserve output until an authorized local preflight repairs it. */
 import { execFile } from "node:child_process";
+import { execFileWithTimeLimit } from "../helpers/exec-file-with-time-limit.js";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -10,6 +11,7 @@ import { CALL_LIMIT, NESTED_CALL_LIMIT } from "../helpers/call-limit.js";
 import { downloadCiBuild, isolateCiInstallation, runCiPreflight } from "../helpers/ci-build-fixture.js";
 import { makeVitestRuntimeFixture } from "../helpers/vitest-runtime-fixture.js";
 import { runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
+import { removeGitBackedDir, removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 let producer: Awaited<ReturnType<typeof makeVitestRuntimeFixture>>;
 beforeAll(async () => {
@@ -100,7 +102,7 @@ it.each(["missing CLI"])(
       expect(repaired.code, repaired.stderr).toBe(0);
       expect(await readFile(join(consumer.packageRoot, ".config-loads"), "utf8")).toBe(loads);
       expect(readBuildQualification(consumer.packageRoot, "runtimeMetafile")).toEqual(qualification);
-    } finally { await rm(consumer.root, { recursive: true, force: true }); }
+    } finally { await removeGitBackedDir(consumer.root); }
   }, 4 * NESTED_CALL_LIMIT,
 );
 
@@ -127,7 +129,7 @@ it.each(["missing"])("requires installation repair for %s npm evidence before pr
     expect(repaired.code, repaired.stderr).toBe(0);
     expect(await readFile(join(consumer.packageRoot, "dist/dev-build-stamp.json"), "utf8")).toBe(stamp);
     await expect(readFile(join(consumer.packageRoot, ".config-loads"))).rejects.toMatchObject({ code: "ENOENT" });
-  } finally { await rm(consumer.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(consumer.root); }
 }, 5 * NESTED_CALL_LIMIT);
 
 it.skipIf(process.env.ARC_TEST_ALTERNATE_NODE === undefined)("repairs a real producer Node mismatch in the consuming runtime", async () => {
@@ -139,7 +141,7 @@ it.skipIf(process.env.ARC_TEST_ALTERNATE_NODE === undefined)("repairs a real pro
     const execute = promisify(execFile);
     const version = await execute(alternate, ["--version"]);
     expect(version.stdout.trim()).not.toBe(process.version);
-    await execute(alternate, ["--import", "tsx", "src/scripts/run-build.ts", "fast"],
+    await execFileWithTimeLimit(alternate, ["--import", "tsx", "src/scripts/run-build.ts", "fast"],
       { cwd: other.packageRoot, env: { ...process.env, ARC_E2E_SKIP_BUILD: "" }, timeout: CALL_LIMIT });
     consumer = await downloadCiBuild(other.packageRoot, "integration");
     const original = await readFile(join(consumer.packageRoot, "dist/dev-build-stamp.json"), "utf8");
@@ -155,7 +157,6 @@ it.skipIf(process.env.ARC_TEST_ALTERNATE_NODE === undefined)("repairs a real pro
     expect(await readFile(join(consumer.packageRoot, ".config-loads"), "utf8")).toBe(loads);
     expect(await readFile(join(consumer.packageRoot, "dist/dev-build-stamp.json"), "utf8")).not.toBe(original);
   } finally {
-    if (consumer !== undefined) await rm(consumer.root, { recursive: true, force: true });
-    await rm(other.root, { recursive: true, force: true });
+    await removeGitBackedDirs([...(consumer === undefined ? [] : [consumer.root]), other.root]);
   }
 }, 5 * NESTED_CALL_LIMIT);

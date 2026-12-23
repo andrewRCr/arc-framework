@@ -11,6 +11,7 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
+import { toForwardSlash } from "../../src/lib/fs.js";
 import { LocusAbsolutePathSchema } from "../../src/lib/locus/schema/limits.js";
 import { assertSchemaAccepts } from "../helpers/schema-assertion.js";
 import {
@@ -299,9 +300,11 @@ describe("recovery-audit wire compatibility", () => {
     fixture = await prepareSessionEnvelopeFixture("active-resume");
     const missing = await capture(fixture, ["recover", "audit", "--json"]);
     expect(missing).toMatchObject({
-      seedPath: `${WORKTREE_TOKEN}/.arc/user/test-user/.internal/compaction-seed.json`,
       verdict: { status: "stop", ready: false, stopReasons: [{ kind: "seed-missing" }] },
     });
+    // the seed path joins its tail below the redacted root with the platform's separator
+    expect(typeof missing.seedPath === "string" ? toForwardSlash(missing.seedPath) : missing.seedPath)
+      .toBe(`${WORKTREE_TOKEN}/.arc/user/test-user/.internal/compaction-seed.json`);
 
     const seedDir = join(fixture.cwd, ".arc", "user", "test-user", ".internal");
     await mkdir(seedDir, { recursive: true });

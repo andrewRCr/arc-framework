@@ -6,10 +6,10 @@ import { readConfigSettings } from "../../src/lib/config/status-reader.js";
 import { createRawGitExec } from "../../src/lib/io-context.js";
 import { resolveDeliveryMemberScopeSelection } from "../../src/scripts/review-gate/status-delivery-scope.js";
 import { makeGitExec } from "../helpers/integration.js";
-import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 const roots: string[] = [];
-afterEach(async () => { await Promise.all(roots.splice(0).map(root => removeGitBackedDir(root))); });
+afterEach(async () => { await removeGitBackedDirs(roots.splice(0)); });
 
 it("measures a small fix independently of the member's complete contribution", async () => {
   const cwd = await createTempRepoCore({ prefix: "arc-review-delivery-scope-" });

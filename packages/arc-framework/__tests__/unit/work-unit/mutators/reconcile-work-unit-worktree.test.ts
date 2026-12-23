@@ -8,7 +8,7 @@
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdir, mkdtemp, readFile, readlink, realpath, rm, symlink, writeFile } from "node:fs/promises";
-import { isAbsolute, join } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
 import {
@@ -564,7 +564,7 @@ describe("reconcileWorkUnitWorktree — rename move", () => {
     })).resolves.toEqual({
       status: "move",
       from: registered,
-      to: "/custom/workspaces/project.new-name",
+      to: join(dirname(registered), "project.new-name"),
     });
   });
 
@@ -581,7 +581,7 @@ describe("reconcileWorkUnitWorktree — rename move", () => {
     })).resolves.toEqual({
       status: "move",
       from: registered,
-      to: "/custom/workspaces/old-name-tools.new-name",
+      to: join(dirname(registered), "old-name-tools.new-name"),
     });
   });
 
@@ -598,7 +598,7 @@ describe("reconcileWorkUnitWorktree — rename move", () => {
     })).resolves.toEqual({
       status: "already-moved",
       worktreePath: registered,
-      sourceWorktreePath: "/custom/workspaces/project.foo",
+      sourceWorktreePath: join(dirname(registered), "project.foo"),
     });
   });
 
@@ -615,7 +615,7 @@ describe("reconcileWorkUnitWorktree — rename move", () => {
     })).resolves.toEqual({
       status: "already-moved",
       worktreePath: registered,
-      sourceWorktreePath: "/custom/workspaces/project.old-name",
+      sourceWorktreePath: join(dirname(registered), "project.old-name"),
     });
   });
 
@@ -632,7 +632,7 @@ describe("reconcileWorkUnitWorktree — rename move", () => {
     })).resolves.toEqual({
       status: "move",
       from: registered,
-      to: "/custom/workspaces/project.foo",
+      to: join(dirname(registered), "project.foo"),
     });
   });
 
@@ -649,7 +649,7 @@ describe("reconcileWorkUnitWorktree — rename move", () => {
     })).resolves.toEqual({
       status: "move",
       from: registered,
-      to: "/custom/workspaces/foo-bar-tools.foo-bar",
+      to: join(dirname(registered), "foo-bar-tools.foo-bar"),
     });
   });
 
@@ -792,10 +792,12 @@ describe("reconcileWorkUnitWorktree — teardown", () => {
     const { ctx, events } = buildCtx({ worktreeList: porcelain(primary, worktreePath) });
     const directory = (name: string) => ({ name, isDirectory: () => true, isFile: () => false });
     const file = (name: string) => ({ name, isDirectory: () => false, isFile: () => true });
-    ctx.fs.readDir = async (path) => path.endsWith("/.arc/user")
+    const linkedUserRoot = resolve(worktreePath, ".arc", "user");
+    const linkedFile = join(linkedUserRoot, "andrew", "FUTURE.md");
+    ctx.fs.readDir = async (path) => resolve(path) === linkedUserRoot
       ? [directory("andrew")]
       : [file("FUTURE.md")];
-    ctx.fs.readFile = async (path) => path.startsWith(worktreePath) ? "linked\n" : "primary\n";
+    ctx.fs.readFile = async (path) => resolve(path) === linkedFile ? "linked\n" : "primary\n";
 
     await expect(
       reconcileWorkUnitWorktree(ctx, {

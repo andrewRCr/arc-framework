@@ -2,7 +2,7 @@
 import { evaluatorDisclosureFor } from "./evaluator-disclosure.js";
 import { withReviewReport } from "./review-report-input.js";
 import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { expect } from "vitest";
 import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
 import { responsePolicyRequest } from "./review-response-policy.js";
@@ -57,6 +57,7 @@ import { deliveryStackPlanFixture } from "./delivery-plan.js";
 import { deliveryStateFixture } from "./delivery-state.js";
 import { createTempRepo, makeGitExec } from "../helpers/integration.js";
 import { stageUnrelatedTransitionRecord } from "../helpers/delivery-transition-record.js";
+import { runWithPath } from "../helpers/process-path.js";
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 
@@ -633,15 +634,10 @@ export async function completeLocalReviewThroughHandlers(
         retrigger: "full-final" as const,
         count: 1 as const,
       };
-    } : async (admission: DeliveryLocalReviewAdmission) => {
-      const previousPath = process.env.PATH;
-      process.env.PATH = `${productionHostBin}:${previousPath ?? ""}`;
-      try { return await basePrepare.validateDeliveryAdmission(admission); }
-      finally {
-        if (previousPath === undefined) delete process.env.PATH;
-        else process.env.PATH = previousPath;
-      }
-    },
+    } : (admission: DeliveryLocalReviewAdmission) => runWithPath(
+      [productionHostBin, process.env.PATH ?? ""].join(delimiter),
+      () => basePrepare.validateDeliveryAdmission(admission),
+    ),
   };
   const prepareOutput: string[] = [];
   const prepareExitCodes: number[] = [];

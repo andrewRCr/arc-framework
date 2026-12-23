@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { RawGitExec } from "../../src/lib/git/exec.js";
 import { closeDeliveryEligibility } from "../../src/lib/delivery/eligibility.js";
 import { proveGitDeliveryContribution } from "../../src/lib/delivery/git-contribution-proof.js";
-import { createTempRepoCore } from "../helpers/temp-repo.js";
+import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import {
   advanceProtectedBase,
   arrangeCandidateChain,
@@ -26,7 +26,6 @@ import {
   SHARED_PATH,
   type CandidateChainArrangement,
 } from "../helpers/delivery-eligibility-arrangement.js";
-import { removeGitBackedDir } from "../helpers/temp-repo.js";
 import { expectPinnedObservation } from "../helpers/pinned-observation.js";
 
 const execFileAsync = promisify(execFile);
@@ -34,7 +33,7 @@ const ORIGINATING_TOP = "refs/heads/candidate/top";
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map(async (root) => removeGitBackedDir(root)));
+  await removeGitBackedDirs(roots.splice(0));
 });
 
 async function arrange(): Promise<CandidateChainArrangement> {

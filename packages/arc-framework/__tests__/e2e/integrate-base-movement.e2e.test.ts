@@ -7,18 +7,20 @@
  */
 
 import { execFile } from "node:child_process";
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, join, sep } from "node:path";
 import { promisify } from "node:util";
 
 import { afterEach, describe, expect, it } from "vitest";
 
 import { DeliveryStateV1Schema } from "../../src/lib/delivery/schema.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
+import { quoteShellArgument } from "../../src/lib/release/commit-message-retry.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { deliveryStackPlanForWorkUnitFixture } from "../fixtures/delivery-plan.js";
-import { cleanupTempDir, createTempRepo, git, runArc } from "./helpers.js";
+import { createTempRepo, git, runArc } from "./helpers.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import {
   advanceBase,
   arrangeBranchSide,
@@ -26,6 +28,7 @@ import {
   writeUnavailableBaseReadShim,
   type BaseMovementKind,
 } from "../helpers/base-advance.js";
+import { resolveRealProgram, writeFakeProgram } from "../helpers/fake-program.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
@@ -53,10 +56,7 @@ function sharedSurface(edits: { readonly first?: string; readonly last?: string 
 }
 
 afterEach(async () => {
-  while (cleanups.length > 0) {
-    const path = cleanups.pop();
-    if (path !== undefined) await cleanupTempDir(path);
-  }
+  await removeGitBackedDirs(cleanups.splice(0));
 });
 
 const META = `${makeMetaFixture(WORK_UNIT, {
@@ -82,7 +82,7 @@ async function installHost(
   repository: string,
   remote: string,
   predecessor: { readonly ref: string; readonly head: string; readonly number: number } | null,
-): Promise<{ bin: string; headFile: string }> {
+): Promise<{ PATH: string; headFile: string }> {
   const bin = join(repository, ".arc-fixture", "bin");
   const headFile = join(repository, ".arc-fixture", "head-sha");
   // The host remembers its own merge: exact confirmation re-reads the pull request and requires it to report
@@ -113,16 +113,16 @@ async function installHost(
   const settings = '{"allow_merge_commit":true,"allow_squash_merge":false,"allow_rebase_merge":false}';
   const repositoryView = `{"nameWithOwner":"${REPOSITORY}","defaultBranchRef":{"name":"main"}}`;
   await mkdir(bin, { recursive: true });
-  const script = join(bin, "gh");
-  await writeFile(script, [
-    "#!/bin/sh",
-    `head=$(cat '${headFile}')`,
-    // The host reports the base it actually has, so the stub reads the remote rather than pinning a value that
-    // every advance would invalidate.
-    `base=$(git --git-dir='${remote}' rev-parse refs/heads/main)`,
-    `merged=$(cat '${mergedFile}' 2>/dev/null || true)`,
-    `mergeable=$(cat '${join(repository, ".arc-fixture", "mergeable")}' 2>/dev/null || printf true)`,
-    `test_base=$(cat '${join(repository, ".arc-fixture", "test-base")}' 2>/dev/null || printf '%s' "$base")`,
+  const basePath = process.env.PATH ?? "";
+  const shellPath = (file: string) => quoteShellArgument(file.split(sep).join("/"));
+  const realGit = shellPath(resolveRealProgram("git", basePath));
+  const body = [
+    `head=$(cat ${shellPath(headFile)})`,
+    // the host reads the live remote so that every advance is visible
+    `base=$(${realGit} --git-dir=${shellPath(remote)} rev-parse refs/heads/main)`,
+    `merged=$(cat ${shellPath(mergedFile)} 2>/dev/null || true)`,
+    `mergeable=$(cat ${shellPath(join(repository, ".arc-fixture", "mergeable"))} 2>/dev/null || printf true)`,
+    `test_base=$(cat ${shellPath(join(repository, ".arc-fixture", "test-base"))} 2>/dev/null || printf '%s' "$base")`,
     'case "$1:$2" in',
     `  repo:view) printf '%s\\n' '${repositoryView}' ;;`,
     "  pr:ready) exit 0 ;;",
@@ -153,23 +153,22 @@ async function installHost(
     // Landing the change request really moves the base, so everything downstream of the merge reads a
     // repository in the state the host claims rather than a response with nothing behind it.
     `  api:repos/${REPOSITORY}/pulls/${String(PULL_REQUEST)}/merge)`,
-    `    if [ -f '${join(repository, ".arc-fixture", "refuse-merge")}' ]; then`,
+    `    if [ -f ${shellPath(join(repository, ".arc-fixture", "refuse-merge"))} ]; then`,
     "      echo 'gh: Pull Request is not mergeable (HTTP 405)' >&2; exit 1; fi",
-    `    git --git-dir='${remote}' update-ref refs/heads/main "$head"`,
-    `    printf '%s' "$head" > '${mergedFile}'`,
+    `    ${realGit} --git-dir=${shellPath(remote)} update-ref refs/heads/main "$head"`,
+    `    printf '%s' "$head" > ${shellPath(mergedFile)}`,
     `    printf '{"sha":"%s","merged":true,"message":"merged"}\\n' "$head"`,
     "    ;;",
     '  *) echo "unexpected host invocation: $*" >&2; exit 1 ;;',
     "esac",
     "",
-  ].join("\n"), "utf8");
-  await chmod(script, 0o755);
-  return { bin, headFile };
+  ].join("\n");
+  const PATH = await writeFakeProgram(bin, "gh", { runtime: "shell", basePath, body });
+  return { PATH, headFile };
 }
 
 interface LandingFixture {
   readonly repository: string;
-  readonly bin: string;
   readonly env: Record<string, string>;
   /** The branch's first commit, which a bound delivery plan reads as the terminal member's base. */
   readonly implementationHead: string;
@@ -279,7 +278,7 @@ async function publishedAtLanding(
   };
   await publishHead();
   const env = {
-    PATH: `${host.bin}${delimiter}${process.env["PATH"] ?? ""}`,
+    PATH: host.PATH,
     GIT_TERMINAL_PROMPT: "0",
   };
 
@@ -307,7 +306,7 @@ async function publishedAtLanding(
   await publishHead();
   await git(repository, ["push", "-u", "origin", HEAD_REF]);
 
-  return { repository, bin: host.bin, env, implementationHead, predecessorHead };
+  return { repository, env, implementationHead, predecessorHead };
 }
 
 /**
@@ -520,7 +519,7 @@ describe("the checkpoint's own base read", () => {
 
     const result = await runCheckpoint(fixture, {
       ...fixture.env,
-      PATH: `${shimDir}${delimiter}${fixture.bin}${delimiter}${process.env["PATH"] ?? ""}`,
+      PATH: [shimDir, fixture.env.PATH].join(delimiter),
       [shim.armVariable]: "1",
     });
 

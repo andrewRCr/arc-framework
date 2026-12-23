@@ -1,5 +1,6 @@
 /** Remaining npm run-mode entries enforce the shared native completion contract. */
 import { execa } from "execa";
+import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
@@ -20,7 +21,7 @@ it.each(["test:unit", "test:changed", "test:portability:macos"])(
       await writeFile(test, 'import { it } from "vitest"; it.skip("changed unfinished native case", () => {});');
     }
     const operand = command === "test:changed" ? "__tests__/unit/rename.test.mjs" : "rename.test.mjs";
-    const result = await execa("npm", ["run", "-s", command, "--", operand],
+    const result = await execaWithTimeLimit("npm", ["run", "-s", command, "--", operand],
       { cwd: fixture.root, reject: false, timeout: 30_000, maxBuffer: 16 * 1024 * 1024 });
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain("No test cases completed");
@@ -35,7 +36,7 @@ import { it } from "vitest";
 it("selected -- literal value", () => { console.log("NATIVE-TIER-CASE-RAN"); });
 it("unselected case", () => { throw new Error("name filter was lost"); });
 `);
-  const result = await execa("npm", ["run", "-s", command, "--", "__tests__/unit/named.test.mjs", "-t", "selected -- literal value"],
+  const result = await execaWithTimeLimit("npm", ["run", "-s", command, "--", "__tests__/unit/named.test.mjs", "-t", "selected -- literal value"],
     { cwd: fixture.root, reject: false, timeout: 30_000 });
   expect(result, result.stderr).toMatchObject({ exitCode: 0 });
   expect(result.stdout).toContain("NATIVE-TIER-CASE-RAN");

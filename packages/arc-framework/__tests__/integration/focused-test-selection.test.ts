@@ -1,9 +1,10 @@
 /** Every root operand contributes exact native project membership before preparation. */
-import { access, readFile, rm } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeFocusedVitestFixture, runFocusedDiscoveryFixture } from "../helpers/focused-vitest-fixture.js";
 import { nestedRunLimit } from "../helpers/call-limit.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 const tree = "packages/arc-framework/__tests__/";
 
@@ -17,7 +18,7 @@ it.each([
     expect(result.stdout.split("\n").find((line) => line.startsWith("SELECTION:")))
       .toBe("SELECTION:" + JSON.stringify(expected));
     expect(result.stdout).toContain("RUNTIME:false");
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(30_000));
 
 it.each(["unit/excluded.test.mjs"])("rejects %s even beside a valid operand", async (operand) => {
@@ -33,7 +34,7 @@ it.each(["unit/excluded.test.mjs"])("rejects %s even beside a valid operand", as
     expect(events).toContain("closed");
     expect(events).not.toContain("unit-setup");
     expect(await readFile(join(fixture.packageRoot, "dist/cli.js"), "utf8")).toContain("previous-live-runtime");
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(30_000));
 
 it("requires each target to contribute after native project filtering", async () => {
@@ -45,7 +46,7 @@ it("requires each target to contribute after native project filtering", async ()
     expect(result.stdout + result.stderr).toContain("unit/named.test.mjs");
     await expect(access(join(fixture.packageRoot, ".config-loads"))).rejects.toMatchObject({ code: "ENOENT" });
     expect(await readFile(fixture.events, "utf8")).not.toContain('"stage":"integration:setup"');
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(30_000));
 
 it("retains every eligible operand and its native project after explicit filtering", async () => {
@@ -60,5 +61,5 @@ it("retains every eligible operand and its native project after explicit filteri
     expect(result.stdout).toContain("RUNTIME:true");
     expect(await readFile(fixture.events, "utf8")).not.toContain('"stage":"integration:setup"');
     await expect(access(join(fixture.packageRoot, ".config-loads"))).rejects.toMatchObject({ code: "ENOENT" });
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(30_000));

@@ -1,16 +1,16 @@
-import { execFile, type ExecFileException } from "node:child_process";
+import type { ExecFileException } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
-import { promisify } from "node:util";
 import { CLI_PATH, assertCliBuilt } from "../cli-spawn.js";
+import { execFileWithTimeLimit } from "../exec-file-with-time-limit.js";
 import { recordCliInvocationForCurrentTest } from "../test-cost-timeout.js";
+import { TestTimeLimitError } from "../test-time-limit-error.js";
 import type {
   ContentParseEvent, DecodeEvent, MetadataParseEvent, ProjectionStartEvent, PullEvent,
 } from "../../../src/lib/store/diagnostics.js";
 
-const execFileAsync = promisify(execFile);
 const preload = new URL("./measure-cli-preload.mjs", import.meta.url).href;
 
 interface StoreEvents {
@@ -65,13 +65,15 @@ async function runFixtureCli(args: readonly string[], options: MeasureStoreCliOp
   const execution = { cwd: options.cwd, env, timeout: options.timeout, killSignal: "SIGKILL" as const };
   try {
     const start = performance.now();
-    const output = await execFileAsync(process.execPath, argv, execution);
+    const output = await execFileWithTimeLimit(process.execPath, argv, execution);
     const wallMs = performance.now() - start;
     return { trace, diagnostics, wallMs, ...output };
   } catch (error) {
     const failure = error as ExecFileException & { stdout?: string; stderr?: string };
-    const status = typeof failure.code === "number" ? `exit ${failure.code}` : failure.code ?? failure.signal ?? "spawn error";
-    throw new Error(`arc ${JSON.stringify(args)} ${phase} failed (${status})\nstdout:\n${failure.stdout ?? ""}\nstderr:\n${failure.stderr ?? ""}`,
+    const limited = error instanceof TestTimeLimitError;
+    const status = limited ? `over its ${options.timeout}ms limit`
+      : typeof failure.code === "number" ? `exit ${failure.code}` : failure.code ?? failure.signal ?? "spawn error";
+    throw new (limited ? TestTimeLimitError : Error)(`arc ${JSON.stringify(args)} ${phase} failed (${status})\nstdout:\n${failure.stdout ?? ""}\nstderr:\n${failure.stderr ?? ""}`,
       { cause: error });
   }
 }

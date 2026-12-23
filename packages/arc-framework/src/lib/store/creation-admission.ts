@@ -4,11 +4,12 @@ import { SlugSchema } from "../kernel/index.js";
 import type { Store } from "./contract.js";
 import { sameOwner, type OwnerIdentity, type RecordReference } from "./identity.js";
 import type { StoreRefusal, Remedy } from "./refusal.js";
+import { uidFormCondition } from "./uid-form-name.js";
 
 /** A resolved or tied holder and the name through which it holds the requested slug. */
 export interface CreationAdmissionHolder { reference: RecordReference; name: "current" | "former" }
-/** Why a completed or unreadable namespace cannot admit creation. */
-export type CreationAdmissionCause = "completed-holder" | "completed-former-name" | "completed-tie" | "lookup" | "read" | "conflicts";
+/** why a completed or unreadable namespace, or the name's own form, cannot admit creation */
+export type CreationAdmissionCause = "completed-holder" | "completed-former-name" | "completed-tie" | "lookup" | "read" | "conflicts" | "uid-form";
 interface AdmissionEvidence { holders: readonly CreationAdmissionHolder[]; ambiguous: boolean; refusal?: StoreRefusal }
 /** Admission preserves lookup evidence without selecting a repair for another lifecycle operation. */
 export type CreationAdmission = { kind: "free" }
@@ -18,6 +19,10 @@ export type CreationAdmission = { kind: "free" }
 /** Ask the shared namespace whether the requested slug can be acquired by a writing owner. */
 export async function checkCreationAdmission(ports: Pick<Store, "lookup" | "read">, slug: string,
   writingOwners: readonly OwnerIdentity[] = []): Promise<CreationAdmission> {
+  // an owner that already has such a name keeps it, so its other writes stay possible
+  if (uidFormCondition(slug) !== undefined && !writingOwners.some(owner => owner.name === slug)) {
+    return { kind: "refused", cause: "uid-form", holders: [], ambiguous: false };
+  }
   const lookup = await ports.lookup({ kind: "slug", slug: SlugSchema.parse(slug) });
   if (lookup.status === "refused") return lookupAdmission(lookup.refusal, slug);
   const read = await ports.read({ reference: lookup.result.reference });
@@ -62,9 +67,11 @@ export function renderCreationAdmissionRefusal(slug: string, admission: Exclude<
   return { condition, remedy: { text: wait ? "Choose another name, or wait for the holders of the current name to complete." : "Choose another name." } };
 }
 
-/** Describe the exact holders of a name without choosing a namespace remedy. */
+/** describe the exact holders of a name, or the form that refuses it, without choosing a namespace remedy */
 export function holderCondition(slug: string, admission: Exclude<CreationAdmission, { kind: "free" }>): string {
   const state = admission.kind === "held" ? "live " : admission.cause.startsWith("completed") ? "completed " : "";
+  const uidForm = admission.kind === "refused" && admission.cause === "uid-form" ? uidFormCondition(slug) : undefined;
+  if (uidForm !== undefined) return uidForm;
   const holders = admission.holders.map(({ reference, name }) => {
     const type = reference.kind === "work-item/meta" ? "design unit" : reference.kind === "work-item/record" ? "Errand"
       : reference.kind === "cohort/document" ? "cohort" : reference.kind;

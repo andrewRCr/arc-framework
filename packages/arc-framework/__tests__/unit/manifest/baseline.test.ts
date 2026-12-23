@@ -1,4 +1,5 @@
 import { describe, test, expect } from "vitest";
+import { fixturePath } from "../../helpers/fixture-path.js";
 import { resolveMissingBaselines, missingBaselineError } from "../../../src/lib/manifest/baseline.js";
 import { hashContent } from "../../../src/lib/manifest/hash.js";
 import type { FileChangePlan, PlannedMerge } from "../../../src/lib/manifest/plan.js";
@@ -26,9 +27,10 @@ function installed(content: string): Manifest {
 }
 
 /** Read from a fixed file map, throwing ENOENT for anything else. */
-function reader(files: Record<string, string>): (path: string) => Promise<string> {
+function reader(contents: Record<string, string>): (path: string) => Promise<string> {
+  const files = Object.fromEntries(Object.entries(contents).map(([path, content]) => [fixturePath(path), content]));
   return async (path: string) => {
-    const value = files[path];
+    const value = files[fixturePath(path)];
     if (value !== undefined) return value;
     const err = new Error(`ENOENT: ${path}`) as NodeJS.ErrnoException;
     err.code = "ENOENT";

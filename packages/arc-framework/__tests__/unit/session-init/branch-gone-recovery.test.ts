@@ -9,6 +9,7 @@ import type {
 } from "../../../src/lib/git/worktree-roster.js";
 import type { WorktreeMarkerReadResult } from "../../../src/lib/git/worktree-marker.js";
 import type { UserSurfaceMigrationFs } from "../../../src/lib/user-surface-migration.js";
+import { fixturePath } from "../../helpers/fixture-path.js";
 import { worktreePorcelainZ } from "../../helpers/worktree-porcelain.js";
 
 const folderExists = vi.fn<() => Promise<boolean>>();
@@ -43,6 +44,7 @@ function buildExec(opts: { dirty?: Set<string>; merged?: Set<string> } = {}): Gi
       const cwd = options?.cwd ?? "";
       return { stdout: opts.dirty?.has(cwd) ? " M file.ts\n" : "", stderr: "" };
     }
+    if (args[0] === "rev-list" && args[1] === "--min-parents=2") return { stdout: "", stderr: "" };
     if (args[0] === "cherry") {
       const branch = args[2];
       if (branch !== undefined && opts.merged?.has(branch)) return { stdout: "", stderr: "" };
@@ -79,15 +81,15 @@ const emptyUserSurfaceFs: UserSurfaceMigrationFs = {
 
 const divergentUnknownUserSurfaceFs: UserSurfaceMigrationFs = {
   readDir: async (path) => {
-    if (path === "/wt/a/.arc/user") {
+    if (fixturePath(path) === "/wt/a/.arc/user") {
       return [{ name: "andrew", isDirectory: () => true, isFile: () => false }];
     }
-    if (path === "/wt/a/.arc/user/andrew") {
+    if (fixturePath(path) === "/wt/a/.arc/user/andrew") {
       return [{ name: "FUTURE.md", isDirectory: () => false, isFile: () => true }];
     }
     return [];
   },
-  readFile: async (path) => path.startsWith("/primary/") ? "primary\n" : "linked\n",
+  readFile: async (path) => fixturePath(path).startsWith("/primary/") ? "primary\n" : "linked\n",
   writeFile: async () => {},
   mkdir: async () => {},
 };
@@ -152,7 +154,8 @@ describe("runBranchGoneRecovery", () => {
         };
       }
       if (args[0] === "status") return { stdout: "", stderr: "" };
-      if (args[0] === "cherry" && args[1] === baseOid && args[2] === "feat/a") {
+      if ((args[0] === "cherry" && args[1] === baseOid && args[2] === "feat/a")
+        || (args[0] === "rev-list" && args[1] === "--min-parents=2" && args[2] === "feat/a" && args[3] === `^${baseOid}`)) {
         if (options?.objectAccess !== "local-only") throw new Error("object access was not local-only");
         return { stdout: "", stderr: "" };
       }

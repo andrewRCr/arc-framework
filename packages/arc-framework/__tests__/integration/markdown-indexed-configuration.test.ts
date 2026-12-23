@@ -1,12 +1,12 @@
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { makeGitExec } from "../helpers/integration.js";
+import { makeGitExec, removeGitBackedDir } from "../helpers/integration.js";
 import { readGitBlobBytes } from "../../src/lib/io-context.js";
 import {
   loadIndexedMarkdownConfigurationGroups,
@@ -38,7 +38,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await rm(root, { recursive: true, force: true });
+  await removeGitBackedDir(root);
 });
 
 describe("indexed Markdown configuration", () => {

@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { afterEach, expect, it } from "vitest";
 import { restrictedGitPath } from "../helpers/restricted-git-path.js";
 import { CLI_PATH } from "../helpers/cli-spawn.js";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 const exec = promisify(execFile);
@@ -13,11 +14,20 @@ const repositories: string[] = [];
 const source = resolve(import.meta.dirname, "../../arc/system/.internal");
 afterEach(async () => { await removeGitBackedDirs(repositories.splice(0)); });
 const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
+const cliBody = `exec ${quote(process.execPath)} ${quote(CLI_PATH)} "$@"\n`;
 
-async function installCli(cwd: string, path = join(cwd, "node_modules/.bin/arc")): Promise<void> {
+async function installCli(cwd: string): Promise<void> {
+  const path = join(cwd, "node_modules/.bin/arc");
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(CLI_PATH)} "$@"\n`);
+  await writeFile(path, `#!/bin/sh\n${cliBody}`);
   await chmod(path, 0o755);
+}
+
+async function installGlobalCli(cwd: string, body: string): Promise<string> {
+  const bin = join(cwd, "tools/bin");
+  await mkdir(bin, { recursive: true });
+  await writeFakeProgram(bin, "arc", { runtime: "shell", basePath: process.env.PATH ?? "", body });
+  return bin;
 }
 
 async function fixture(options: { disabled?: boolean; absent?: boolean; missingCli?: boolean; failed?: boolean } = {}): Promise<string> {
@@ -107,8 +117,7 @@ it("commits without a CLI when no declaration is present", async () => {
 
 it("dispatches through a global CLI when no repository-local CLI is installed", async () => {
   const cwd = await fixture({ missingCli: true });
-  const globalBin = join(cwd, "tools/bin");
-  await installCli(cwd, join(globalBin, "arc"));
+  const globalBin = await installGlobalCli(cwd, cliBody);
   const result = await commit(cwd, [globalBin]);
   expect(result.exitCode, result.output).toBe(0);
   expect(result.output).toContain("Checks: 1 passed.");
@@ -117,10 +126,7 @@ it("dispatches through a global CLI when no repository-local CLI is installed", 
 
 it("prefers the repository-local CLI over a failing global executable", async () => {
   const cwd = await fixture();
-  const globalBin = join(cwd, "tools/bin");
-  await mkdir(globalBin, { recursive: true });
-  await writeFile(join(globalBin, "arc"), "#!/bin/sh\nexit 1\n");
-  await chmod(join(globalBin, "arc"), 0o755);
+  const globalBin = await installGlobalCli(cwd, "exit 1\n");
   const result = await commit(cwd, [globalBin]);
   expect(result.exitCode, result.output).toBe(0);
   expect(result.output).toContain("Checks: 1 passed.");

@@ -1,4 +1,5 @@
 /** Invocation-owned credentials stay isolated while native Git keeps cwd and object policy. */
+import { resolve } from "node:path";
 import { Buffer } from "node:buffer";
 import { expect, it } from "vitest";
 import { createExecaGitExec, createExecaGitExecInput, createExecaRawGitExec } from "../../../src/lib/git/process-executor.js";
@@ -24,7 +25,7 @@ it("keeps concurrent principals in their own environment across all three native
     ]);
     expect(text).toContain(`username=${name}\n`);
     expect(Buffer.from(bytes.stdout).toString()).toContain(`username=${name}\n`);
-    expect(root.stdout).toBe(h.a.root);
+    expect(resolve(root.stdout)).toBe(resolve(h.a.root));
     expect(principal.stdout).toBe(name);
   }));
   expect(process.env.ARC_EXECUTOR_PRINCIPAL).toBe(ambient);

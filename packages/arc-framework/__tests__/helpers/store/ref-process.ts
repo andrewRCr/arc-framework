@@ -4,7 +4,9 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { onTestFinished } from "vitest";
 import { RefProcessJobSchema, RefProcessReportSchema, type RefProcessJob, type RefProcessReport } from "../../fixtures/store/ref-process-protocol.js";
+import { TestTimeLimitError } from "../test-time-limit-error.js";
 
+/** start an independent ref writer and expose its readiness and report */
 export function startRefWriter(root: string, input: RefProcessJob, timeoutMs = 60_000) {
   const job = RefProcessJobSchema.parse(input);
   const env = { ...process.env };
@@ -15,24 +17,55 @@ export function startRefWriter(root: string, input: RefProcessJob, timeoutMs = 6
   let announce: () => void = () => {};
   let failReady: (error: Error) => void = () => {};
   const ready = new Promise<void>((resolve, reject) => { announce = resolve; failReady = reject; });
-  // A lifecycle writer has no pause; callers need only its result.
+  // a lifecycle writer has no pause; callers need only its result
   void ready.catch(() => {});
   child.stderr.on("data", (data: Buffer) => { errors += data.toString(); });
   const lines = createInterface({ input: child.stdout });
-  let parseFailure: unknown;
-  lines.on("line", (line) => {
-    if (line === "READY") { announce(); return; }
-    try { payload = RefProcessReportSchema.parse(JSON.parse(line)); } catch (error) { parseFailure = error; }
-  });
   const result = new Promise<RefProcessReport>((resolve, reject) => {
-    const timeout = setTimeout(() => { child.kill(); reject(new Error(`Writer exceeded ${timeoutMs}ms: ${errors}`)); }, timeoutMs);
-    child.on("error", (error) => { clearTimeout(timeout); failReady(error); reject(error); });
-    child.on("close", (code) => {
+    function fail(error: Error): void { failReady(error); reject(error); }
+    let exitCode: number | null | undefined;
+    function settleExit(code: number | null): void {
       clearTimeout(timeout);
-      const error = new Error(`Writer exited ${code}: ${errors}${parseFailure ? String(parseFailure) : ""}`);
+      const error = new Error(`Writer exited ${code}: ${errors}`);
       failReady(error);
-      if (code !== 0 || !payload || parseFailure) reject(error); else resolve(payload);
+      if (code !== 0 || !payload) reject(error); else resolve(payload);
+    }
+    // stop waiting on the writer and let go of output a descendant could hold open
+    function release(): void {
+      clearTimeout(timeout);
+      child.removeListener("close", settleExit);
+      lines.close();
+      child.stdout.destroy();
+      child.stderr.destroy();
+    }
+    const timeout = setTimeout(() => {
+      if (exitCode !== undefined) settleExit(exitCode);
+      else {
+        fail(new TestTimeLimitError(`Writer exceeded ${timeoutMs}ms: ${errors}`));
+        child.kill();
+      }
+      release();
+    }, timeoutMs);
+    let malformed = false;
+    // a malformed report settles the writer at once, so no later line, exit or limit can stand in for it
+    lines.on("line", (line) => {
+      if (malformed) return;
+      if (line === "READY") { announce(); return; }
+      try { payload = RefProcessReportSchema.parse(JSON.parse(line)); } catch (error) {
+        malformed = true;
+        fail(new Error(`Writer returned a malformed report: ${errors}${String(error)}`, { cause: error }));
+        child.kill();
+        release();
+      }
     });
+    child.on("error", (error) => {
+      if (exitCode !== undefined) return;
+      clearTimeout(timeout);
+      child.removeListener("close", settleExit);
+      fail(error);
+    });
+    child.once("exit", (code) => { exitCode = code; });
+    child.once("close", settleExit);
   });
   void result.catch(() => {});
   onTestFinished(() => { if (child.exitCode === null) child.kill(); });

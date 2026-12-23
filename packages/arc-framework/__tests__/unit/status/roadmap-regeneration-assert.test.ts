@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import { describe, it, expect, vi } from "vitest";
 
 import {
@@ -145,7 +147,7 @@ describe("createIndexProjectViewFs", () => {
       ["meta-real.md", true, false],
     ]);
     await expect(collectLifecycleMetaFiles("/repo", fs)).resolves.toEqual([
-      { location: "active", path: `/repo/${real}` },
+      { location: "active", path: join("/repo", real) },
     ]);
   });
 });

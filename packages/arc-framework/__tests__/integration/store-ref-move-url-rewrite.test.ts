@@ -2,6 +2,7 @@
 import { writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
+import { toForwardSlash } from "../../src/lib/fs.js";
 import { oppositeMoveFixture, oppositeMoveIntoCodeFixture, createRemoteMover } from "../helpers/store/remote-move.js";
 import { followFixture } from "../helpers/store/follow.js";
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
@@ -11,7 +12,7 @@ import { success } from "../helpers/store/suite-tools.js";
 /** Rewrite `prefix` to the directory holding `repository` for every Git command, as a person's global rule does. */
 async function rewriteUrls(root: string, prefix: string, repository: string): Promise<string> {
   const config = join(root, "global.gitconfig");
-  await writeFile(config, `[url "${dirname(repository)}/"]\n\tinsteadOf = ${prefix}\n`);
+  await writeFile(config, `[url "${toForwardSlash(dirname(repository))}/"]\n\tinsteadOf = ${prefix}\n`);
   vi.stubEnv("GIT_CONFIG_GLOBAL", config); onTestFinished(() => { vi.unstubAllEnvs(); });
   return `${prefix}${basename(repository)}`;
 }

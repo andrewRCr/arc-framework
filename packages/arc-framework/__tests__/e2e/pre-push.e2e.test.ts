@@ -18,8 +18,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { removeGitBackedDir } from "../helpers/temp-repo.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { restrictedGitPath } from "../helpers/restricted-git-path.js";
+import { toForwardSlash } from "../../src/lib/fs.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -80,16 +81,15 @@ async function commit(dir: string, content: string): Promise<string> {
   return git(["rev-parse", "HEAD"], dir);
 }
 
-let repos: string[] = [];
+const repos: string[] = [];
 
 beforeAll(() => {
   // The hook must be present in the canonical location for this suite to mean anything.
-  expect(HOOK_PATH).toContain(".arc/system/.internal/githooks/pre-push");
+  expect(toForwardSlash(HOOK_PATH)).toContain(".arc/system/.internal/githooks/pre-push");
 });
 
 afterEach(async () => {
-  await Promise.all(repos.map((d) => removeGitBackedDir(d)));
-  repos = [];
+  await removeGitBackedDirs(repos.splice(0));
 });
 
 describe("pre-push force-push advisory hook", () => {

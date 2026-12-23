@@ -5,7 +5,9 @@ import { createLifecycleHarness } from "../../helpers/store/lifecycle-harness.js
 import { scriptGitExec } from "../../helpers/git-exec-fake.js";
 import type { CleanupBaseEvidence } from "../../../src/lib/session-init/cleanup-remote-evidence.js";
 
-const base = "a".repeat(40), branch = "feat/orphan", merge = "b".repeat(40);
+const base = "a".repeat(40), branch = "feat/orphan";
+/** one merge commit's tree and parents, which redoing it does not give back */
+const merge = `${"b".repeat(40)} ${"c".repeat(40)} ${"d".repeat(40)}`;
 const evidence: CleanupBaseEvidence = { remoteSyncEnabled: true,
   snapshot: { kind: "available", scope: "all-heads", tips: { main: base } },
   objectAvailability: { kind: "complete", commits: { [base]: true } }, history: { kind: "complete" } };
@@ -19,6 +21,7 @@ it.each(["compatibility", "snapshot-run", "snapshot", "store-compatibility", "st
       { match: { prefix: ["ls-tree"] }, responses: [{ stdout: "" }] },
       { match: { prefix: ["cherry"] }, responses: [{ stdout: "" }] },
       { match: { prefix: ["rev-list", "--min-parents=2"] }, responses: [{ stdout: `${merge}\n` }, { stdout: "" }] },
+      { match: { predicate: (args) => args.includes("merge-tree") }, responses: [{ stdout: `1\0${"e".repeat(40)}\0\0` }] },
     ]);
     const options = { exec: fake.exec, baseBranch: "main", branches: [branch],
       ...(mode.startsWith("store") ? { store: h.store, projectId: async () => "project", identity: "alice",

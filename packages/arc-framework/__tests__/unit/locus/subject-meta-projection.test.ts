@@ -30,6 +30,7 @@ import type { CandidateTargetProjector } from
 import { createReviewTarget } from "../../../src/scripts/review-gate/core/gate-contract-v2.js";
 
 import { FrontlineReviewWorkError } from "../../../src/lib/store/kinds/review/stored-frontline.js";
+import { fixturePath } from "../../helpers/fixture-path.js";
 
 const resolverInputs = vi.hoisted(() => [] as LoadSetProjectionInput[]);
 
@@ -47,11 +48,11 @@ vi.mock("../../../src/lib/load-set/projection.js", async (importOriginal) => {
 function subjectIO(files: ReadonlyMap<string, string>): SubjectMetaIO {
   return {
     readFile: async (path) => {
-      const content = files.get(path);
+      const content = files.get(fixturePath(path));
       if (content === undefined) throw Object.assign(new Error("missing"), { code: "ENOENT" });
       return content;
     },
-    pathExists: async (path) => files.has(path),
+    pathExists: async (path) => files.has(fixturePath(path)),
     realpath: async (path) => posix.normalize(path),
     lstat: async () => ({ isSymbolicLink: () => false }),
     projectDeliveryCorrection: async () => ({ status: "none" }),

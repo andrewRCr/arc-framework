@@ -23,9 +23,10 @@ import type { HostedProcessRunner } from "../../src/scripts/review-gate/hosted/g
 import { readResolveNextPassContext } from "../../src/handlers/review-next-pass-context.js";
 import { createRepositoryReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js";
 import { execFile } from "node:child_process";
-import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
-import { delimiter, join } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { promisify } from "node:util";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -72,7 +73,8 @@ import { STANDARD_REVIEW_RUBRIC_IDENTITY } from
   "../../src/scripts/review-gate/policy/standard-review.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { runHandlerAt } from "../helpers/handler.js";
-import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { runWithPath } from "../helpers/process-path.js";
+import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 
 // Every Errand here is an in-repo identity ref, its reviews in the repository's own operation stores.
@@ -82,7 +84,7 @@ const execFileAsync = promisify(execFile);
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => removeGitBackedDir(root)));
+  await removeGitBackedDirs(roots.splice(0));
 });
 
 async function git(cwd: string, args: readonly string[]): Promise<string> {
@@ -509,8 +511,7 @@ async function withErrandHost<T>(errand: { root: string; statusTarget: { headRef
   } } } };
   const comment = { node_id: "request-successor", html_url: "https://example.test/request-successor", user: { id: 1 },
     body: "@codex review", created_at: "2026-10-18T00:00:00Z", updated_at: "2026-10-18T00:00:00Z" };
-  const script = join(bin, "gh");
-  await writeFile(script, ["#!/bin/sh", 'case "$1:$2" in',
+  const body = ['case "$1:$2" in',
     `repo:view) printf '%s\\n' '{"nameWithOwner":"owner/repo"}' ;;`,
     `pr:list) printf '%s\\n' '${JSON.stringify(open ? [candidate] : [])}' ;;`,
     "pr:checks) echo 'no required checks reported' >&2; exit 1 ;;",
@@ -521,17 +522,17 @@ async function withErrandHost<T>(errand: { root: string; statusTarget: { headRef
     "api:--paginate) printf '%s\\n' '[[]]' ;;",
     "api:repos/owner/repo/pulls/42/reviews*|api:repos/owner/repo/issues/42/comments\\?*) printf '%s\\n' '[[]]' ;;",
     `api:repos/owner/repo/issues/42/comments) printf '%s\\n' '${JSON.stringify(comment)}' ;;`,
-    '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n"));
-  await chmod(script, 0o755);
-  const priorPath = process.env.PATH; const priorCwd = process.cwd();
-  process.env.PATH = `${bin}${delimiter}${priorPath ?? ""}`;
-  process.chdir(root);
-  try {
-    return await run();
-  } finally {
-    process.chdir(priorCwd);
-    if (priorPath === undefined) delete process.env.PATH; else process.env.PATH = priorPath;
-  }
+    '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n");
+  const path = await writeFakeProgram(bin, "gh", { runtime: "shell", basePath: process.env.PATH ?? "", body });
+  return await runWithPath(path, async () => {
+    const priorCwd = process.cwd();
+    process.chdir(root);
+    try {
+      return await run();
+    } finally {
+      process.chdir(priorCwd);
+    }
+  });
 }
 
 /** Settle the Errand's approved fix through the settle command against a host that accepts the reply. */

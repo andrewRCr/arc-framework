@@ -17,10 +17,9 @@ import { usesOffBranchState } from "../store/lifecycle-write.js";
 import type { z } from "zod";
 import { StaleWorktreeSweepResultSchema, type TeardownCommand } from "./stale-worktree-sweep-schema.js";
 import { teardownOperand } from "../work-unit/store-retirement-evidence.js";
-import type { OwnerIdentity } from "../store/identity.js";
 import type { Store } from "../store/contract.js";
 import { readStoreCompletedEvidence } from "../store/lifecycle-completed.js";
-import { selectStoreCleanupTopology, selectStoreWorktreeCleanup } from "./store-worktree-selection.js";
+import { selectStoreCleanupTopology, selectStoreWorktreeCleanup, type EndedCheckout } from "./store-worktree-selection.js";
 import type { GitExec } from "../git/exec.js";
 import { isLandedInBaseStrict } from "../git/branch-containment.js";
 import { validateStoreHuskEvidence } from "../work-unit/store-retirement-husk.js";
@@ -419,7 +418,7 @@ async function pendingRenameMoves(context: {
 
 async function inspectBranchedRemoval(entry: WorktreeRosterEntry & { branch: string }, context: {
   options: RunStaleWorktreeSweepOptions;
-  ended?: readonly { checkout: RegisteredWorktree; owner: OwnerIdentity }[];
+  ended?: readonly EndedCheckout[];
   readMarker: (path: string) => Promise<WorktreeMarkerReadResult>;
   userSurfaceFs: UserSurfaceMigrationFs;
   primaryWorktreePath: string | null;
@@ -429,12 +428,13 @@ async function inspectBranchedRemoval(entry: WorktreeRosterEntry & { branch: str
 }): Promise<Extract<StaleWorktreeReport, { kind: "branched" }>> {
   const { options, readMarker, userSurfaceFs, primaryWorktreePath, exactBaseOid, analysisExec, mergeBase } = context;
   const { exec } = options;
+  const ended = context.ended?.find(item => item.checkout.path === entry.worktreePath);
   const [marker, removalCheck, merged, userSurfacesSafe] = await Promise.all([
     readMarker(entry.worktreePath),
     checkWorktreeRemoval({ exec, checkoutPath: entry.worktreePath, disposition: "remove", check: options.projectionRemovalSlots?.check, folderExists: options.folderExists }),
     exactBaseOid === null
       ? Promise.resolve(false)
-      : isLandedInBaseStrict(analysisExec, entry.branch, mergeBase),
+      : isLandedInBaseStrict(analysisExec, entry.branch, mergeBase, ended?.landing),
     usesOffBranchState(options.store) ? true : linkedIdentityGlobalUserSurfacesAreSafe({
       primaryWorktreePath,
       worktreePath: entry.worktreePath,
@@ -447,7 +447,7 @@ async function inspectBranchedRemoval(entry: WorktreeRosterEntry & { branch: str
     && localDecision.reason === "unmerged"
     ? { action: "blocked" as const, reason: "evidence-unavailable" as const }
     : localDecision.action === "missing" ? { action: "external" as const } : localDecision;
-  const owner = context.ended?.find(item => item.checkout.path === entry.worktreePath)?.owner;
+  const owner = ended?.owner;
   const operand = owner === undefined || options.store === undefined ? undefined : await teardownOperand(options.store, owner);
   const teardown = operand === undefined ? undefined : { argv: ["arc", "teardown", operand] as const, text: `arc teardown ${operand}` };
   const report = { kind: "branched" as const, worktreePath: entry.worktreePath, branch: entry.branch, decision,
