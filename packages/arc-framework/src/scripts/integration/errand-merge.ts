@@ -27,6 +27,9 @@ import {
   type PinnedMergeResult,
 } from "./merge.js";
 import { SpineRemedySchema, spineRemedy } from "./spine-refusal.js";
+import type { ReconcilePlan } from "../base/reconcile-measure.js";
+import { approvalAskedAgain, ERRAND_MERGE_PRODUCER, ErrandApprovalAskedAgainSchema, errandApprovalAskedAgain,
+  errandApprovalBinding } from "./merge-approval-measure.js";
 
 const DigestSchema = CanonicalDigestSchema;
 const ErrandMergeIdentitySchema = z.strictObject({
@@ -71,6 +74,7 @@ const resultCommon = {
   identity: ErrandMergeIdentitySchema,
   approvedTarget: IntegrationMergeTargetSchema,
   lane: z.enum(["auto", "reviewed"]),
+  approvalAskedAgain: ErrandApprovalAskedAgainSchema.optional(),
 };
 const DetailSchema = z.string().trim().min(1).max(4_096);
 const coordinates = z.strictObject({
@@ -324,8 +328,10 @@ function invalidatedResult(
   detail: string,
   observedTarget: IntegrationMergeTarget | null,
   observedBaseOid: string | null,
+  observedMethod?: MergeMethodResolveResult,
 ): Extract<ErrandMergeResult, { state: "invalidated" }> {
   const result = ErrandMergeResultSchema.parse({
+    approvalAskedAgain: errandApprovalAskedAgain(request, { reason, observedTarget, observedMethod }),
     schemaVersion: 1,
     mode: "errand-merge",
     state: "invalidated",
@@ -415,13 +421,9 @@ export function errandMergeOperationRefusal(
   detail: string,
 ): ErrandMergeResult {
   const request = ErrandMergeRequestSchema.parse(requestInput);
-  return operationFailedResult(
-    request,
-    "provider-operation-failed",
-    detail,
-    request.approvedTarget,
-    null,
-  );
+  return { ...operationFailedResult(request, "provider-operation-failed", detail, request.approvedTarget, null),
+    approvalAskedAgain: approvalAskedAgain(ERRAND_MERGE_PRODUCER, errandApprovalBinding(request),
+      { unavailable: "The merge stopped before it compared the approved binding." }) };
 }
 
 function finalPlanIsExact(
@@ -474,9 +476,10 @@ function errandBaseReconcileRemedy(
   manual: boolean,
   invariant: string,
   correction: string,
+  plan?: ReconcilePlan,
 ) {
   return spineRemedy(invariant, correction, ["arc", "errand", "merge", request.identity.slug, "-", "--json"],
-    { kind: "reconcile-base", request, expectedBase, manual });
+    { kind: "reconcile-base", request, expectedBase, manual, ...(plan === undefined ? {} : { plan }) });
 }
 
 function manualBaseReconcile(
@@ -529,7 +532,9 @@ function reconcileResult(
         argv,
       ) : errandBaseReconcileRemedy(request, final.baseOid, false,
         "The base reconcile must preserve the exact observed base and approved Errand head.",
-        "Apply the typed reconcile, then compose a fresh approved merge request"),
+        "Apply the typed reconcile, then compose a fresh approved merge request",
+        // the reconcile hands the plan's overlap on, so its result can join it to the endpoints it merges
+        { rule: plan.rule, movement: final.observation.movement }),
     },
   });
 }
@@ -539,7 +544,10 @@ export async function mergeErrand(
   requestInput: ErrandMergeRequest,
   dependencies: ErrandMergeDependencies,
 ): Promise<ErrandMergeResult> {
-  return runErrandMerge(ErrandMergeRequestSchema.parse(requestInput), dependencies);
+  const request = ErrandMergeRequestSchema.parse(requestInput);
+  const result = await runErrandMerge(request, dependencies);
+  return result.approvalAskedAgain !== undefined ? result
+    : ErrandMergeResultSchema.parse({ ...result, approvalAskedAgain: errandApprovalAskedAgain(request) });
 }
 
 async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandMergeDependencies,
@@ -658,6 +666,7 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
       "The configured merge method no longer matches the approved policy binding.",
       target,
       null,
+      mergeMethod,
     );
   }
   const final = await dependencies.readFinalPlan(target);

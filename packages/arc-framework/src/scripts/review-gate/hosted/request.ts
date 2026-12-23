@@ -1,6 +1,7 @@
 /** Typed request contract for hosted pull-request review sources. */
 
 import { z } from "zod";
+import { BaseMergesBetweenFixRoundsSchema } from "../core/fix-round-measure.js";
 import { NativeReviewOperationRefSchema, nativeReviewOperationReferenceMatches } from "../core/review-operation-reference.js";
 
 import { canonicalDigest, canonicalize } from "../../../lib/kernel/index.js";
@@ -434,6 +435,7 @@ const HostedRequestResultBaseShape = {
   mode: z.literal("review-hosted-request"),
   requestedCoverage: HostedReviewCoverageSchema,
   attemptedProviders: z.array(HostedProviderIdSchema).min(1),
+  baseMergesBetweenFixRounds: BaseMergesBetweenFixRoundsSchema.optional(),
 };
 
 export const HostedRequestResultSchema = z.union([

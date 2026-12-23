@@ -7,6 +7,8 @@ import { createGitExec } from "../lib/io-context.js";
 import type { GitExec } from "../lib/git/exec.js";
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
 import { recordReviewLaunch } from "../scripts/review-gate/runtime/review-launch-command.js";
+import { resolveReviewInvocation } from "../scripts/review-gate/runtime/invocation.js";
+import { fixRoundMergesMember } from "../scripts/review-gate/runtime/fix-round-base-merges.js";
 
 /** size the checkout and record the review inputs it binds */
 export async function handleReviewLaunch(source: string, overrides: Partial<ReviewHandlerBoundary> = {},
@@ -16,6 +18,14 @@ export async function handleReviewLaunch(source: string, overrides: Partial<Revi
   await executeReviewHandler({ commandReads, mode: "review-launch", source, requestSchema: ReviewLaunchRequestSchema,
     resultSchema: ReviewLaunchEnvelopeSchema, dependencies: { ...defaultReviewHandlerBoundary(), ...overrides },
     checkRepository: root => requireReviewRepository(exec, root),
-    execute: (request, root) => recordReviewLaunch(ReviewLaunchRequestSchema.parse(request), { ...invocation, commandReads, cwd: root, exec }),
+    execute: async (request, root) => {
+      const parsed = ReviewLaunchRequestSchema.parse(request);
+      const options = { ...invocation, commandReads, cwd: root, exec };
+      const result = await recordReviewLaunch(parsed, options);
+      if (result.state !== "recorded" || parsed.fixRound === undefined) return result;
+      const counted = await fixRoundMergesMember({ ...resolveReviewInvocation(options), cwd: root,
+        owner: result.payload.reference.owner, producer: "arc review launch" }, parsed.fixRound, result.payload.launch.id);
+      return { ...result, payload: { ...result.payload, ...counted } };
+    },
   });
 }

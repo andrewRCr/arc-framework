@@ -26,6 +26,7 @@ import { renderDeclaredChecks, renderNonPassingCheck } from "./run-output.js";
 import { readMachineCheckRunner } from "../../lib/checks/runner/machine-config.js";
 import { createCheckRunnerRequestControl, type CheckRunnerRequestControl } from "../../lib/checks/runner/request-control.js";
 import { retainedRunnerRemedy } from "./runner-recovery.js";
+import { newHeadElapsed } from "./new-head-measure.js";
 
 import { CheckIncrementInputSchema, CheckPreCommitInputSchema, CheckPrePushInputSchema, CheckGateInputSchema, CheckRunInputSchema,
   CheckSegmentInputSchema, CheckNewHeadInputSchema, type CheckScopeOptions, type CheckIncrementOptions } from "./request-input.js";
@@ -211,6 +212,7 @@ function parseRequestOptions(options: CheckScopeOptions, form: CheckForm) {
 }
 
 async function handleDeclaredRequest(options: CheckScopeOptions, interaction: InteractionContext, form: CheckForm, overrides: Partial<CheckHandlerDependencies> = {}): Promise<void> {
+  const startedAt = performance.now();
   const control = createCheckRunnerRequestControl();
   const reported = new Set<DeclaredCheckResult>();
   const onCheckResult = options.json || options.ci || options.dryRun || isCheckHookForm(form)
@@ -220,10 +222,19 @@ async function handleDeclaredRequest(options: CheckScopeOptions, interaction: In
       process.stdout.write(row);
       reported.add(check);
     };
-  const outcome = await runDeclaredCliRequest(options, interaction, form, control, overrides, onCheckResult);
-  report(await finishRunnerRequest(control, outcome), options.json === true, reported,
+  const outcome = withNewHeadElapsed(form, options, await finishRunnerRequest(control,
+    await runDeclaredCliRequest(options, interaction, form, control, overrides, onCheckResult)), startedAt);
+  report(outcome, options.json === true, reported,
     { form: form.kind === "gate" ? `gate-${form.gate}` : form.kind,
       dryRun: options.dryRun === true, scoped: scopeRequest(options) !== undefined });
+}
+
+/** a new-head result names the time from the command's entry to its result, taken once the request has finished */
+function withNewHeadElapsed(form: CheckForm, options: CheckScopeOptions, outcome: RunDeclaredChecksResult,
+  startedAt: number): RunDeclaredChecksResult {
+  if (form.kind !== "new-head" || outcome.kind === "error") return outcome;
+  const elapsed = newHeadElapsed({ elapsedMs: performance.now() - startedAt, dryRun: options.dryRun === true, result: outcome.result });
+  return elapsed === undefined ? outcome : { ...outcome, result: { ...outcome.result, elapsed } };
 }
 
 /** Run the ordinary unforced merge gate without emitting a separate command result. */

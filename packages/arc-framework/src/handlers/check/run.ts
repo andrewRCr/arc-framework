@@ -37,6 +37,7 @@ import { prepareSelectedCheckExecution, type CheckExecutionClosure,
 import { createCheckOutputCollector } from "../../lib/checks/runner/output.js";
 import { executePreparedCheckPlan } from "../../lib/checks/runner/dispatch.js";
 import { retainedRunnerRemedy } from "./runner-recovery.js";
+import type { NewHeadElapsed } from "./new-head-measure.js";
 import { runnerDisplayText } from "../../lib/checks/display-text.js";
 import type { CheckInvocationDetail } from "../../lib/checks/runner/parent.js";
 import { composePreparedCheckKey } from "../../lib/checks/runner/key.js";
@@ -76,7 +77,9 @@ export interface DeclaredCheckResult extends Partial<CheckForecast> {
 export type RunDeclaredChecksResult = {
   kind: "result";
   exitCode: 0 | 1 | 2;
-  result: { status: "completed" | "none declared"; checks: DeclaredCheckResult[]; verification?: string; ci?: boolean; base?: string; tree?: string; merged?: string[]; ignoredSkips?: string[]; pushRefs?: PushRefDisposition[] };
+  result: { status: "completed" | "none declared"; checks: DeclaredCheckResult[]; verification?: string; ci?: boolean; base?: string; tree?: string; merged?: string[]; ignoredSkips?: string[]; pushRefs?: PushRefDisposition[];
+    /** the elapsed time of a new-head invocation, which only that form's command result carries */
+    elapsed?: NewHeadElapsed };
 } | { kind: "error"; exitCode: 2; error: { kind: "invalid" | "refused"; message: string }
   | { kind: "usage"; code: string; message: string } };
 

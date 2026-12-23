@@ -162,3 +162,15 @@ it("does not count a required row linked to an Actions job in another repository
   });
   await expect(observe(host)).resolves.toMatchObject({ state: "pending", checks: [{ name: "Lint", state: "pending" }] });
 });
+
+it("carries the base revision the run's pull-request entry names, and none where the entry names none", async () => {
+  const base = "b".repeat(40);
+  const entry = { number: publishedTarget.pullRequest, head: { sha: publishedTarget.headSha }, base: { sha: base, repo: { id: 49 } } };
+  const row = { name: "Lint", state: "SUCCESS", bucket: "pass", link: "https://github.com/owner/repo/actions/runs/151/job/123" };
+  for (const rows of [[row], []]) {
+    const named = publishedCheckHost({ rows: () => rows, runs: () => [pullRequestRun({ pull_requests: [entry] })] });
+    await expect(observe(named)).resolves.toMatchObject({ state: "green", checks: [{ witness: { ...witness, baseSha: base } }] });
+    const unnamed = await observe(publishedCheckHost({ rows: () => rows, runs: () => [pullRequestRun()] }));
+    expect(unnamed.state === "green" && unnamed.checks[0]?.witness).not.toHaveProperty("baseSha");
+  }
+});

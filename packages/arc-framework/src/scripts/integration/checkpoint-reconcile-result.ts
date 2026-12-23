@@ -2,6 +2,8 @@
 import { z } from "zod";
 import { SlugSchema } from "../../lib/kernel/schema/slug.js";
 import { MergedBaseResultSchema } from "../base/merge.js";
+import { OverlappingReconcileSchema, performedReconcile, type ReconcilePlan } from "../base/reconcile-measure.js";
+import { approvalAskedAgain, CHECKPOINT_PRODUCER, CheckpointApprovalAskedAgainSchema } from "./merge-approval-measure.js";
 import { CheckpointReviewFactsSchema } from "./checkpoint-review-facts.js";
 import { SpineRemedySchema, checkpointResumeArgv, spineRemedy, type SpineRemedy } from "./spine-refusal.js";
 
@@ -26,6 +28,8 @@ export const CheckpointReconciledResultSchema = z.strictObject({
   ...Base,
   state: z.literal("reconciled"),
   nextAction: z.literal("run-quality-gates"),
+  overlappingReconcile: OverlappingReconcileSchema.optional(),
+  approvalAskedAgain: CheckpointApprovalAskedAgainSchema.optional(),
   payload: z.strictObject({
     expectedBase: ObjectIdSchema,
     expectedHead: ObjectIdSchema,
@@ -57,6 +61,24 @@ export interface CheckpointMergeFacts {
   readonly mergedHead: string;
   readonly dependencyChange: CheckpointReconciledResult["payload"]["dependencyChange"];
   readonly merge: CheckpointReconciledResult["payload"]["merge"];
+  /** the rule and overlap of the plan this run merged by; a merge found already made carries none */
+  readonly plan?: ReconcilePlan;
+}
+
+const UNPLANNED = "This run found the merge already made and not pushed, by an earlier checkpoint or by hand, and Git keeps "
+  + "no plan with it, so the overlap is not observed here. A checkpoint's own merge carried it under this identity.";
+
+/** the two landing counts a merge of the planned pair carries */
+function reconcileCounts(workUnit: string, facts: CheckpointMergeFacts) {
+  const { expectedBase, expectedHead, mergedHead } = facts;
+  return {
+    overlappingReconcile: performedReconcile(CHECKPOINT_PRODUCER, { base: expectedBase, head: expectedHead, mergedHead },
+      facts.merge === "made" ? facts.plan : undefined, UNPLANNED),
+    // an approval is a merge run with a checkpoint's handle, and nothing this run reads says one named the head it moved
+    approvalAskedAgain: approvalAskedAgain(CHECKPOINT_PRODUCER, { workUnit, approvedHead: expectedHead }, { unavailable:
+      `The merge moved the head from ${expectedHead} to ${mergedHead}, and the checkpoint reads no approval, so whether one `
+      + "named the earlier head is unknown." }),
+  };
 }
 
 /** the merged head's check, with the reinstall a changed lockfile needs first */
@@ -79,7 +101,7 @@ export function reconciledCheckpointResult(workUnit: string, facts: CheckpointMe
       + `pushed. ${facts.dependencyChange === null ? "" : `${facts.dependencyChange.detail} `}Check the merged head, review it `
       + `with \`${review.join(" ")}\` before its push, push it under the push interlock, then re-run the checkpoint.`,
     coordinates: { observedBaseOid: facts.expectedBase, observedHeadOid: facts.mergedHead },
-    state: "reconciled", nextAction: "run-quality-gates",
+    state: "reconciled", nextAction: "run-quality-gates", ...reconcileCounts(workUnit, facts),
     payload: { expectedBase: facts.expectedBase, expectedHead: facts.expectedHead, mergedHead: facts.mergedHead,
       dependencyChange: facts.dependencyChange, merge: facts.merge,
       release: { check: reconciledCheckRemedy(facts).argv, review, reenter: [...checkpointResumeArgv(workUnit)] } },

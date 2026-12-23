@@ -4,6 +4,7 @@ import { HostedRequestRefusalSchema } from "./hosted-request-refusal.js";
 import { ReviewClosureSchema, ReviewProposalClosureSchema } from "../review-closure-schema.js";
 import { ReviewLaneRejectionSchema } from "../lane-read-schema.js";
 import { z } from "zod";
+import { BaseMergesBetweenFixRoundsSchema } from "./fix-round-measure.js";
 import { LaterReviewSourceSchema } from "../policy/review-source-eligibility.js";
 import { OrderedReviewInputSchema, ReviewDifferenceInputSchema } from "../../../lib/git/review-read-input.js";
 import { NextPassFactsSchema } from "../policy/next-pass-facts-schema.js";
@@ -235,6 +236,7 @@ export const LocalPrepareEnvelopeSchema = z.union([
       ...OperationPayloadShape,
       target: ReviewTargetSchema,
       readInput: OrderedReviewInputSchema.optional(),
+      baseMergesBetweenFixRounds: BaseMergesBetweenFixRoundsSchema.optional(),
     }),
   ),
   envelopeVariant(
@@ -248,6 +250,7 @@ export const LocalPrepareEnvelopeSchema = z.union([
       reviewerPayload: LocalReviewerPayloadSchema,
       sourceRef: DurableReferenceSchema,
       sourceDigest: CanonicalDigestSchema,
+      baseMergesBetweenFixRounds: BaseMergesBetweenFixRoundsSchema.optional(),
     }),
   ),
   envelopeVariant("review-local-prepare", "unavailable", "operator-repair", z.strictObject({ laterRead: LaterReviewSourceSchema.optional() })),

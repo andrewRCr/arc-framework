@@ -38,6 +38,8 @@ import {
   type SpineRemedy,
 } from "./spine-refusal.js";
 import type { SettlementExecutionResult } from "./settlement-execution.js";
+import { approvalAskedAgain, INTEGRATE_MERGE_PRODUCER, integrationApprovalAskedAgain,
+  IntegrationApprovalAskedAgainSchema } from "./merge-approval-measure.js";
 
 const ObjectIdSchema = z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u);
 const CheckpointHandleSchema = z.string().regex(
@@ -322,6 +324,7 @@ const ResultBaseShape = {
   schemaVersion: z.literal(1),
   mode: z.literal("integrate-merge"),
   workUnit: SlugSchema,
+  approvalAskedAgain: IntegrationApprovalAskedAgainSchema.optional(),
 };
 const IntegrationMergeCoordinatesSchema = z.strictObject({
   approvedTarget: IntegrationMergeTargetSchema.nullable(),
@@ -510,6 +513,8 @@ export function mergeOperationRefusal(workUnit: string, failure: string | Frontl
     coordinates: { approvedTarget: null, observedTarget: null, observedBaseOid: null },
     remedy,
     payload: { detail: stableDetail },
+    ...(checkpointHandle === undefined ? {} : { approvalAskedAgain: approvalAskedAgain(INTEGRATE_MERGE_PRODUCER,
+      { checkpointHandle }, { unavailable: "The merge stopped before it compared the approved binding." }) }),
   });
 }
 
@@ -735,7 +740,10 @@ export async function mergeIntegration(
   input: z.input<typeof IntegrationMergeRequestSchema>,
   dependencies: IntegrationMergeDependencies,
 ): Promise<IntegrationMergeResult> {
-  return runIntegrationMerge(IntegrationMergeRequestSchema.parse(input), dependencies);
+  const request = IntegrationMergeRequestSchema.parse(input);
+  const result = await runIntegrationMerge(request, dependencies);
+  return result.approvalAskedAgain !== undefined || result.workUnit === null ? result : IntegrationMergeResultSchema.parse({
+    ...result, approvalAskedAgain: integrationApprovalAskedAgain(request.checkpointHandle, result) });
 }
 
 async function runIntegrationMerge(
@@ -913,7 +921,7 @@ async function runIntegrationMerge(
       || mergeMethod.method !== checkpoint.mergeMethod.method
       || mergeMethod.policyFingerprint !== checkpoint.mergeMethod.policyFingerprint
     ) {
-      return await invalidated(base, "merge-method-moved", { mergeMethod }, dependencies, target);
+      return await invalidated(base, "merge-method-moved", { mergeMethod, approvedMergeMethod: checkpoint.mergeMethod }, dependencies, target);
     }
 
     {

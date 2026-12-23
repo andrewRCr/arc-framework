@@ -17,6 +17,8 @@ import {
 import { ErrandMergeRequestSchema, validateErrandMergeBinding, type ErrandMergeDependencies } from "./errand-merge.js";
 import { planErrandConflictReview, ResolvedErrandConflictSchema } from "./errand-base-review.js";
 import { spineRemedy, type SpineRemedy } from "./spine-refusal.js";
+import { performedReconcile, ReconcilePlanSchema, skippedReconcile, type ReconcilePlan } from "../base/reconcile-measure.js";
+import { approvalAskedAgain, ERRAND_MERGE_PRODUCER, errandApprovalBinding } from "./merge-approval-measure.js";
 
 const reconcileCommon = { request: ErrandMergeRequestSchema, expectedBase: BaseMergeInputSchema.shape.expectedBase };
 const ConflictResumeSchema = z.strictObject({
@@ -30,7 +32,8 @@ const ConflictRecordSchema = z.strictObject({ version: z.literal(1), resume: Con
 type ConflictResume = z.infer<typeof ConflictResumeSchema>;
 type ConflictContinue = Exclude<ErrandBaseReconcileInput, { kind: "reconcile-base" }>;
 export const ErrandBaseReconcileInputSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ ...reconcileCommon, kind: z.literal("reconcile-base"), manual: z.boolean() }),
+  z.strictObject({ ...reconcileCommon, kind: z.literal("reconcile-base"), manual: z.boolean(),
+    plan: ReconcilePlanSchema.optional() }),
   ConflictResumeSchema.extend(extendResume),
   AfterConflictPushSchema,
 ]);
@@ -78,6 +81,21 @@ async function conflictRecordPath({ exec, cwd }: ReconcileContext): Promise<stri
   return join(await resolveCheckoutGitDir(exec, cwd), "arc-errand-base-conflict.json");
 }
 
+/**
+ * a merged reconcile names the overlap its plan observed and, since it moved the approved head, the approval asked again
+ *
+ * @param plan - the overlap the planning merge handed on, absent where it was not kept
+ * @param unavailable - why the plan is absent
+ */
+function reconcileMeasures(request: ErrandBaseReconcileInput["request"], merged: { expectedBase: string; expectedHead: string;
+  actualHead: string }, plan: ReconcilePlan | undefined, unavailable?: string) {
+  return {
+    overlappingReconcile: performedReconcile(ERRAND_MERGE_PRODUCER, { base: merged.expectedBase, head: merged.expectedHead,
+      mergedHead: merged.actualHead }, plan, unavailable),
+    approvalAskedAgain: approvalAskedAgain(ERRAND_MERGE_PRODUCER, errandApprovalBinding(request), ["head"]),
+  };
+}
+
 async function readConflictRecord(path: string): Promise<ConflictResume | null> {
   try {
     return ConflictRecordSchema.parse(JSON.parse(await readFile(path, "utf8"))).resume;
@@ -105,6 +123,12 @@ async function startReconcile(input: Extract<ErrandBaseReconcileInput, { kind: "
   const result = await mergeExpectedBase({ expectedBase: input.expectedBase,
     expectedHead: input.request.approvedTarget.headSha }, port);
   if (result.state === "blocked") return blocked(input, result.detail, result.actualHead ?? undefined);
+  if (result.state === "merged") {
+    return { ...result, ...reconcileMeasures(request, result, input.plan, "The reconcile's request names no plan.") };
+  }
+  if (result.state === "skipped-clean") {
+    return { ...result, overlappingReconcile: skippedReconcile(ERRAND_MERGE_PRODUCER, result.expectedBase, result.expectedHead) };
+  }
   if (result.state !== "conflict" || result.conflictedPaths === undefined) return result;
   const resume = ConflictResumeSchema.parse({ kind: "continue-conflict", request, expectedBase: input.expectedBase,
     conflictedPaths: result.conflictedPaths });
@@ -191,6 +215,8 @@ async function continueConflict(input: ConflictContinue, context: ReconcileConte
     expectedHead, expectedBase: input.expectedBase, actualHead, observedBase, target, conflictedPaths: input.conflictedPaths,
     qualityGate: ["arc", "check", "new-head", "--from", expectedHead], review,
     dependencyChange: await readBaseMergeDependencyChange(port, expectedHead, actualHead),
+    ...reconcileMeasures(input.request, { expectedBase: input.expectedBase, expectedHead, actualHead }, undefined,
+      "The stored conflict keeps no plan across its hand resolution, so the overlap it answers is not observed here."),
   };
 }
 

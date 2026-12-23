@@ -1,5 +1,6 @@
 /** JSON command envelopes for binding an exact review launch */
 import { z } from "zod";
+import { BaseMergesBetweenFixRoundsSchema } from "./fix-round-measure.js";
 import { ReviewLaunchSizingBindingSchema } from "./review-launch-basis.js";
 import { reviewCommandEnvelopeVariant } from "./review-command-envelope-base.js";
 import { RecordReferenceSchema, RecordVersionSchema } from "../../../lib/store/identity.js";
@@ -59,6 +60,7 @@ export const RecordedReviewLaunchEnvelopeSchema = reviewCommandEnvelopeVariant("
   chunkedCodeRead: ChunkedCodeReadChoicesSchema.optional(),
   /** the bound design as text, given to the criteria read the launch admits */
   design: ReviewLaunchDesignSchema.optional(),
+  baseMergesBetweenFixRounds: BaseMergesBetweenFixRoundsSchema.optional(),
 }));
 export const ReviewLaunchEnvelopeSchema = z.discriminatedUnion("state", [
   RecordedReviewLaunchEnvelopeSchema,

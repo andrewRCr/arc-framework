@@ -280,7 +280,8 @@ it.each([false, true])("returns the exact reconcile for two merge bases (base mo
       coordinates: { observedBaseOid: tip, observedTarget: approved.approvedTarget },
       continuation: { kind: "remedy", remedy: {
         argv: ["arc", ...mergeArgv],
-        stdin: { kind: "reconcile-base", request: approved, expectedBase: tip, manual: false },
+        stdin: { kind: "reconcile-base", request: approved, expectedBase: tip, manual: false,
+          plan: { rule: "ambiguous-merge-base", movement: "unknown" } },
       } },
     });
     expect(result).not.toHaveProperty("applicability");
@@ -290,6 +291,10 @@ it.each([false, true])("returns the exact reconcile for two merge bases (base mo
     const reconciled = readResult(await f.cli(remedy.argv.slice(1), remedy.stdin), 0);
     expect(reconciled).toMatchObject({
       mode: "base-merge", state: "merged", expectedBase: tip, expectedHead: approved.approvedTarget.headSha,
+      overlappingReconcile: { producer: "arc errand merge", status: "observed", value: 0,
+        plan: { rule: "ambiguous-merge-base", movement: "unknown" },
+        endpoints: { base: tip, head: approved.approvedTarget.headSha, mergedHead: reconciled.actualHead } },
+      approvalAskedAgain: { producer: "arc errand merge", status: "observed", value: 1, changed: ["head"] },
     });
     expect(await f.git("rev-list", "--parents", "-n", "1", "HEAD"))
       .toBe([reconciled.actualHead, approved.approvedTarget.headSha, tip].join(" "));

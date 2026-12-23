@@ -1,8 +1,10 @@
 /** a design unit's checkpoint, running the base merge it plans for a singleton */
 import type { z } from "zod";
 import { mergeExpectedBase, type BaseMergePort, type BaseMergeResult } from "../base/merge.js";
+import type { ReconcilePlan } from "../base/reconcile-measure.js";
 import {
   checkpointIntegration,
+  composeCheckpointMovementPlan,
   checkpointOperationRefusal,
   IntegrationCheckpointResultSchema,
   type IntegrationCheckpointDependencies,
@@ -35,6 +37,14 @@ function handMergeStop(plan: SingletonPlan, paths: readonly string[], detail: st
     remedy: handMergeRemedy(plan.workUnit, observation.feasibility.base), payload: { observation, paths: [...paths] } });
 }
 
+/** the rule and overlap the merged plan observed, from the reducer that planned it over the observation it kept */
+function executedPlan(plan: SingletonPlan): ReconcilePlan | undefined {
+  const { observation } = plan.payload;
+  const planned = composeCheckpointMovementPlan(observation);
+  return planned.state === "reconcile" && planned.nextAction === "reconcile-base"
+    ? { rule: planned.rule, movement: observation.movement } : undefined;
+}
+
 function mergedOutcome(plan: SingletonPlan, pair: PlannedPair, merged: BaseMergeResult): IntegrationCheckpointResult {
   const { workUnit } = plan;
   if (merged.state === "conflict") return handMergeStop(plan, merged.conflictedPaths ?? [], merged.detail);
@@ -45,7 +55,7 @@ function mergedOutcome(plan: SingletonPlan, pair: PlannedPair, merged: BaseMerge
   }
   if (merged.state === "merged") {
     return reconciledCheckpointResult(workUnit, { ...pair, mergedHead: merged.actualHead,
-      dependencyChange: merged.dependencyChange, merge: "made" });
+      dependencyChange: merged.dependencyChange, merge: "made", plan: executedPlan(plan) });
   }
   return replanCheckpointResult(workUnit, { reason: merged.state, ...pair,
     actualBase: "actualBase" in merged ? merged.actualBase : null, actualHead: "actualHead" in merged ? merged.actualHead : null });

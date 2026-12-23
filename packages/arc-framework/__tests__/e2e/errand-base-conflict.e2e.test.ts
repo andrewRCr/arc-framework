@@ -146,7 +146,10 @@ it("refuses a resolution with the wrong parents and resumes once it is repaired"
   await beginConflict(fixture);
   const actualHead = await commitConflictResolution(fixture);
   const resumed = await fixture.errandMerge(continuation);
-  expect(JSON.parse(resumed.stdout)).toMatchObject({ state: "merged", actualHead });
+  expect(JSON.parse(resumed.stdout)).toMatchObject({ state: "merged", actualHead,
+    overlappingReconcile: { status: "unavailable", reason: expect.stringContaining("conflict"),
+      endpoints: { base: fixture.expectedBase, head: fixture.headSha, mergedHead: actualHead } },
+    approvalAskedAgain: { status: "observed", value: 1, changed: ["head"] } });
 }, testTimeout);
 
 it("compares the committed resolution and supplies its conflicted paths before any push", async () => {

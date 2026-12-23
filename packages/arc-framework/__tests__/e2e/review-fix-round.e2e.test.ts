@@ -254,6 +254,10 @@ it("carries a published fix round from its approval through the fix to the next 
   const prepared = entry.payload;
   const atFix = (await f.launches()).filter(launch => launch.binding.kind === "singleton" && launch.binding.singleton.headSha === fixedHead);
   expect(atFix).toMatchObject([{ postPublicationFixes: storedAnswers }]);
+  // the preparation run again after its launch was written counts from the stored looks, the base unmoved between them
+  expect(prepared.baseMergesBetweenFixRounds, JSON.stringify(prepared.baseMergesBetweenFixRounds)).toMatchObject({
+    measure: "overlapping-base-merges-between-fix-rounds", producer: "arc review local prepare", status: "observed", value: 0,
+    merges: [], launches: { current: atFix[0]?.id } });
 
   const ended = readResult(await follow(f, release.continuation, { "verifiedFix.checkResult": checkResult }), 1);
   expect(ended, JSON.stringify(ended)).toMatchObject({ error: { message: expect.stringContaining("has ended") },
@@ -304,6 +308,12 @@ it("writes a published fix's answers into its next launch once, and ends the rou
   expect(recorded, JSON.stringify(recorded)).toMatchObject({ state: "recorded", payload: { launch: {
     postPublicationFixes: storedAnswers, binding: { singleton: { headSha: fixedHead } },
   } } });
+  // the launch run again after its write counts the same rounds under the same identity
+  expect(recorded.payload.baseMergesBetweenFixRounds, JSON.stringify(recorded.payload)).toMatchObject({
+    producer: "arc review launch", status: "observed", value: 0, merges: [],
+    launches: { current: recorded.payload.launch.id } });
+  expect(readResult(await f.review(["launch"], launch), 0).payload.baseMergesBetweenFixRounds)
+    .toEqual(recorded.payload.baseMergesBetweenFixRounds);
   expect((await f.launches()).filter(entry => "postPublicationFixes" in entry)).toHaveLength(1);
 
   await writeFile(join(f.cwd, reviewed), "export const report = null;\n");

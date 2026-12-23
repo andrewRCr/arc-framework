@@ -31,6 +31,8 @@ const PullRequestRunWitnessSchema = RequiredChecksObservationInputSchema.extend(
   runId: z.number().int().positive(),
   workflowId: z.number().int().positive(),
   attempt: z.number().int().positive(),
+  /** the base revision the run's pull-request entry names, where the host names one */
+  baseSha: GitObjectIdSchema.optional(),
 });
 
 export const RequiredCheckSchema = z.strictObject({

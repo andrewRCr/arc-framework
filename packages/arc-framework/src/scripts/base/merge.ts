@@ -3,6 +3,8 @@
 import { z } from "zod";
 
 import { SpineRemedySchema, spineRemedy } from "../integration/spine-refusal.js";
+import { ErrandApprovalAskedAgainSchema } from "../integration/merge-approval-measure.js";
+import { OverlappingReconcileSchema, performedReconcile, skippedReconcile } from "./reconcile-measure.js";
 
 const ObjectIdSchema = z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u);
 
@@ -58,6 +60,8 @@ export const MergedBaseResultSchema = z.strictObject({
   expectedHead: ObjectIdSchema,
   actualHead: ObjectIdSchema,
   dependencyChange: DependencyChangeSchema,
+  overlappingReconcile: OverlappingReconcileSchema.optional(),
+  approvalAskedAgain: ErrandApprovalAskedAgainSchema.optional(),
 });
 
 export const BaseMergeResultSchema = z.discriminatedUnion("state", [
@@ -68,6 +72,7 @@ export const BaseMergeResultSchema = z.discriminatedUnion("state", [
     nextAction: z.literal("continue-reconcile"),
     expectedBase: ObjectIdSchema,
     expectedHead: ObjectIdSchema,
+    overlappingReconcile: OverlappingReconcileSchema.optional(),
   }),
   z.strictObject({
     ...BaseMergeNonSuccessCommon,
@@ -203,8 +208,21 @@ function endpointMovement(
   return null;
 }
 
-/** Merge only the base revision approved by the preceding checkpoint. */
-export async function mergeExpectedBase(
+/**
+ * Merge only the base revision approved by the preceding checkpoint. Its result names the endpoints of a reconcile it
+ * performed; the plan that called for the reconcile is not among its inputs, so the overlap it answers is the caller's.
+ */
+export async function mergeExpectedBase(input: BaseMergeInput, port: BaseMergePort): Promise<BaseMergeResult> {
+  const result = await mergeExactBase(input, port);
+  if (result.state === "skipped-clean") {
+    return { ...result, overlappingReconcile: skippedReconcile("arc base merge", result.expectedBase, result.expectedHead) };
+  }
+  return result.state !== "merged" ? result : { ...result, overlappingReconcile: performedReconcile("arc base merge",
+    { base: result.expectedBase, head: result.expectedHead, mergedHead: result.actualHead }, undefined,
+    "This merge is given its two commits and not the plan that called for it, so the overlap it answers is not observed here.") };
+}
+
+async function mergeExactBase(
   input: BaseMergeInput,
   port: BaseMergePort,
 ): Promise<BaseMergeResult> {

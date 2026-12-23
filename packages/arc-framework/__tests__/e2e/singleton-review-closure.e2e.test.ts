@@ -282,6 +282,22 @@ it.each([
   expect(await f.host.merges()).toHaveLength(1);
 }, testTimeout);
 
+it("states the tree the pull request's own run exercised, from the base its entry names", async () => {
+  const f = await singleton({ config: "review.checks_await_initial_poll_interval_seconds: 1\n" });
+  await f.host.reportRuns([]);
+  await readyForPublish(f);
+  expect(readResult(await publish(f), 0)).toMatchObject({ status: "published" });
+  await f.open();
+  // the base the run ran against is one the published head already contains
+  const [head, base] = [await f.git("rev-parse", "HEAD"), await f.git("merge-base", "HEAD", "origin/main")];
+  await f.host.reportRuns([{ pull_requests: [{ number: pull, head: { sha: head }, base: { sha: base, repo: { id: 49 } } }] }]);
+  const ready = readResult(await checkpoint(f), 0);
+  expect(ready, JSON.stringify(ready)).toMatchObject({ state: "ready", payload: { statusSummary: {
+    checkEvidence: [{ name: "CI", witness: { runId: 151, baseSha: base } }],
+    hostRuns: [{ runId: 151, checks: ["CI"], baseSha: base, tree: { state: "head", oid: await f.git("rev-parse", "HEAD^{tree}") } }],
+  } } });
+}, testTimeout);
+
 it.each([false, true])("blocks publication and landing on a pending look (resumed publication: %s)", async resumed => {
   const f = await singleton();
   const handle = await startPublication(f, resumed);

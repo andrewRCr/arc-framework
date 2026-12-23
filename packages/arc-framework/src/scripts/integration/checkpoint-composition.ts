@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import { readStoredLifecycleSummary } from "./lifecycle-record.js";
 import { createBaseMergePort } from "../base/merge-composition.js";
 import { readUnpublishedCheckpointMerge } from "./checkpoint-unpublished.js";
+import { observeHostRunTrees } from "./checkpoint-host-runs.js";
 
 import { resolveTaskListPath } from "../../commands/active/status.js";
 import { parseMetaRecord } from "../../lib/active/meta-reader.js";
@@ -1550,12 +1551,14 @@ async function composeSingletonCheckpoint(input: {
     } }),
     readCheckpointHostChecks(target, false, async () => (await input.settings()).settings),
   ]);
+  const hostRuns = await observeHostRunTrees({ exec: input.exec, cwd: input.cwd, headSha: approvedHead, checks: checks.checkEvidence ?? [] });
   return CheckpointReadyCompositionSchema.parse({
     approvedHead, approvedBase: baseRevision,
     requirementSummary: { conclusion: discharge.discharged ? "satisfied" : "pending",
       requirements: [{ id: HOSTED_REVIEW_REQUIREMENT_ID, state: discharge.discharged ? "satisfied" : "pending",
         detail: discharge.detail }] },
-    statusSummary: { lifecycle, changeRequest: { ...target, baseRef: observed.baseRefName, headRef: targetRef.headRef, state: "open" }, ...checks },
+    statusSummary: { lifecycle, changeRequest: { ...target, baseRef: observed.baseRefName, headRef: targetRef.headRef, state: "open" }, ...checks,
+      ...(hostRuns.length === 0 ? {} : { hostRuns }) },
   });
 }
 

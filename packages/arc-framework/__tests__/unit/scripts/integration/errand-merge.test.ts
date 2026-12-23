@@ -344,6 +344,7 @@ describe("Errand merge operation", () => {
       state: "merged",
       nextAction: "complete",
       providerMergeId: "merge-123",
+      approvalAskedAgain: { producer: "arc errand merge", status: "observed", value: 0, changed: [] },
     });
     expect(state).toEqual({ held: true, merged: true, mergeCalls: 0 });
   });
@@ -448,6 +449,7 @@ describe("Errand merge operation", () => {
       state: "invalidated",
       nextAction: "request-approval",
       reason: "identity-moved",
+      approvalAskedAgain: { status: "observed", value: 1, changed: ["target"] },
     });
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 0 });
   });
@@ -462,6 +464,7 @@ describe("Errand merge operation", () => {
       state: "invalidated",
       nextAction: "request-approval",
       reason: "target-moved",
+      approvalAskedAgain: { status: "observed", value: 1, changed: ["target"] },
     });
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 0 });
   });
@@ -504,6 +507,7 @@ describe("Errand merge operation", () => {
       availabilityCause: null,
       checks: [{ name: "merge-ok", state: "pending" }],
       diagnosticFailures: [{ name: "E2E shard 3", state: "failed" }],
+      approvalAskedAgain: { status: "observed", value: 0 },
       continuation: {
         kind: "remedy",
         remedy: {
@@ -576,6 +580,7 @@ describe("Errand merge operation", () => {
       state: "invalidated",
       nextAction: "request-approval",
       reason: "merge-method-moved",
+      approvalAskedAgain: { status: "observed", value: 1, changed: ["method", "policy"] },
     });
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 0 });
   });
@@ -752,7 +757,8 @@ describe("Errand merge operation", () => {
         kind: "remedy",
         remedy: {
           argv: ["arc", "errand", "merge", identity.slug, "-", "--json"],
-          stdin: { kind: "reconcile-base", request, expectedBase: oid("b"), manual: false },
+          stdin: { kind: "reconcile-base", request, expectedBase: oid("b"), manual: false,
+            plan: { rule: "overlapping", movement: "overlapping" } },
         },
       },
     });
@@ -780,7 +786,7 @@ describe("Errand merge operation", () => {
       admission: await host.observe(),
     });
     const result = await mergeErrand(request, value);
-    expect(result).toMatchObject({ state: "merged", approvedTarget });
+    expect(result).toMatchObject({ state: "merged", approvedTarget, approvalAskedAgain: { value: 0 } });
     expect(state).toEqual({ held: false, merged: true, mergeCalls: 1 });
     expect(host.reads()).toBe(1);
   });
@@ -929,6 +935,7 @@ describe("Errand merge operation", () => {
       reason: "mutation-outcome-unknown",
       mutationDetail: "The host request timed out.",
       confirmationDetail: "Exact merge confirmation was unavailable.",
+      approvalAskedAgain: { status: "observed", value: 0 },
       continuation: {
         kind: "remedy",
         remedy: {
@@ -961,6 +968,7 @@ describe("Errand merge operation", () => {
         observedTarget: { ...approvedTarget, headSha: oid("f") },
         observedBaseOid: oid("b"),
       },
+      approvalAskedAgain: { status: "observed", value: 1, changed: ["head"] },
     });
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 1 });
   });
@@ -1108,7 +1116,8 @@ describe("Errand merge operation", () => {
         kind: "remedy",
         remedy: {
           argv: ["arc", "errand", "merge", identity.slug, "-", "--json"],
-          stdin: { kind: "reconcile-base", request, expectedBase: oid("b"), manual: false },
+          stdin: { kind: "reconcile-base", request, expectedBase: oid("b"), manual: false,
+            plan: { rule: "base-currentness-required", movement: "overlapping" } },
         },
       },
     });

@@ -14,7 +14,7 @@ const RunSchema = z.object({
   pull_requests: z.array(z.object({
     number: Id,
     head: z.object({ sha: z.string() }),
-    base: z.object({ repo: z.object({ id: Id }) }),
+    base: z.object({ sha: z.string().optional(), repo: z.object({ id: Id }) }),
   })),
   run_number: Id,
   run_attempt: Id,
@@ -23,11 +23,16 @@ const RunSchema = z.object({
 });
 type WorkflowRun = z.infer<typeof RunSchema>;
 
+/** the run's own entry for the pull request at the head, which a run of that pull request carries */
+function ownEntry(run: WorkflowRun, target: RequiredChecksObservationInput): WorkflowRun["pull_requests"][number] | undefined {
+  if (run.event !== "pull_request" || run.head_sha !== target.headSha
+    || run.repository.full_name.toLowerCase() !== target.repository.toLowerCase()) return undefined;
+  return run.pull_requests.find(pr => pr.number === target.pullRequest && pr.head.sha === target.headSha
+    && pr.base.repo.id === run.repository.id);
+}
+
 function ownsRun(run: WorkflowRun, target: RequiredChecksObservationInput): boolean {
-  return run.event === "pull_request" && run.head_sha === target.headSha
-    && run.repository.full_name.toLowerCase() === target.repository.toLowerCase()
-    && run.pull_requests.some(pr => pr.number === target.pullRequest && pr.head.sha === target.headSha
-      && pr.base.repo.id === run.repository.id);
+  return ownEntry(run, target) !== undefined;
 }
 
 function latestRuns<K>(runs: readonly WorkflowRun[], key: (run: WorkflowRun) => K): Map<K, WorkflowRun> {
@@ -72,7 +77,9 @@ export async function readPublishedHeadRuns(runner: HostedProcessRunner, target:
 }
 
 function witnessForRun(target: RequiredChecksObservationInput, run: WorkflowRun): NonNullable<RequiredCheck["witness"]> {
-  return { ...target, event: "pull_request", runId: run.id, workflowId: run.workflow_id, attempt: run.run_attempt };
+  const baseSha = ownEntry(run, target)?.base.sha;
+  return { ...target, event: "pull_request", runId: run.id, workflowId: run.workflow_id, attempt: run.run_attempt,
+    ...(baseSha !== undefined && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(baseSha) ? { baseSha } : {}) };
 }
 
 /** project the pull request's own newest run of each workflow when the required rollup has no names */

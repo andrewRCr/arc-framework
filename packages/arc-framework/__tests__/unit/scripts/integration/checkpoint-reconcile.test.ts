@@ -160,3 +160,57 @@ describe("the singleton checkpoint's own base merge", () => {
       continuation: { argv: ["arc", "check", "new-head", "--from", HEAD], text: expect.stringContaining("Reinstall dependencies") } });
   });
 });
+
+describe("the landing counts the checkpoint's own base merge carries", () => {
+  const request = { schemaVersion: 1, workUnit: "example" } as const;
+  const unpublished = { readUnpublishedReconcile: async () => ({ expectedBase: BASE, expectedHead: HEAD, mergedHead: MERGED, dependencyChange: null }),
+    readMovementObservation: async () => { throw new Error("an unpushed head has no open request at it"); } };
+
+  it("counts the overlap the plan it merged observed, under the pair it merged and the head it made", async () => {
+    const result = await runIntegrationCheckpoint(request, singleton(checkout({})));
+    expect(result).toMatchObject({ state: "reconciled", overlappingReconcile: {
+      measure: "overlapping-reconcile", producer: "arc integrate checkpoint", event: "base merged into the head", units: "reconciles",
+      status: "observed", value: 1, plan: { rule: "overlapping", movement: "overlapping" },
+      endpoints: { base: BASE, head: HEAD, mergedHead: MERGED }, identity: expect.stringMatching(/^sha256:/u) } });
+  });
+
+  it("counts zero for a merge the host's currentness rule called for over disjoint movement, naming that rule", async () => {
+    const deps = singleton(checkout({}));
+    const { readDrift, readMovementObservation } = deps;
+    deps.readDrift = async workUnit => ({ ...await readDrift(workUnit), movement: "disjoint",
+      overlap: { status: "available", substantivePaths: [], regenerablePaths: [] } } as Drift);
+    deps.readMovementObservation = async (workUnit, drift) => {
+      const observed = await readMovementObservation(workUnit, drift);
+      return { ...observed, admission: { ...observed.admission, state: "base-currentness-required",
+        detail: "The host requires the head to be current with its base." } } as typeof observed;
+    };
+    await expect(runIntegrationCheckpoint(request, deps)).resolves.toMatchObject({ state: "reconciled", overlappingReconcile: {
+      status: "observed", value: 0, plan: { rule: "base-currentness-required", movement: "disjoint" } } });
+  });
+
+  it("reports the overlap unavailable at a merge an earlier run made, under that merge's identity", async () => {
+    const made = await runIntegrationCheckpoint(request, singleton(checkout({})));
+    const reentered = await runIntegrationCheckpoint(request, singleton(checkout({ merges: [] }), unpublished));
+    expect(reentered).toMatchObject({ state: "reconciled", payload: { merge: "unpublished" }, overlappingReconcile: {
+      producer: "arc integrate checkpoint", status: "unavailable", reason: expect.stringContaining("earlier"),
+      endpoints: { base: BASE, head: HEAD, mergedHead: MERGED } } });
+    expect(reentered.state === "reconciled" && reentered.overlappingReconcile?.identity)
+      .toBe(made.state === "reconciled" && made.overlappingReconcile?.identity);
+  });
+
+  it("reports the re-ask unavailable, since it reads no approval of the head its merge moved", async () => {
+    for (const result of [await runIntegrationCheckpoint(request, singleton(checkout({}))),
+      await runIntegrationCheckpoint(request, singleton(checkout({ merges: [] }), unpublished))]) {
+      expect(result).toMatchObject({ state: "reconciled", approvalAskedAgain: {
+        measure: "merge-approval-asked-again", producer: "arc integrate checkpoint", units: "asks",
+        status: "unavailable", reason: expect.stringContaining("approval") } });
+    }
+  });
+
+  it("carries neither count where no merge was made", async () => {
+    const result = await runIntegrationCheckpoint(request, singleton(checkout({ heads: [oid("f")], merges: [] })));
+    expect(result).toMatchObject({ state: "replan-required" });
+    expect(result).not.toHaveProperty("overlappingReconcile");
+    expect(result).not.toHaveProperty("approvalAskedAgain");
+  });
+});

@@ -74,6 +74,7 @@ import { FrontlineReviewWorkError } from "../../lib/store/kinds/review/stored-fr
 import type { BaseMergePort } from "../base/merge.js";
 import { CheckpointReviewFactsSchema } from "./checkpoint-review-facts.js";
 import { HostReviewStatusSchema } from "../review-gate/host-review.js";
+import { HostRunTreeSchema } from "./checkpoint-host-runs.js";
 import type { LandingFix } from "../review-gate/readiness-artifact-facts.js";
 import {
   CheckpointReconciledResultSchema, CheckpointReplanResultSchema, handMergeRemedy, reconciledCheckpointResult,
@@ -320,6 +321,8 @@ export const CheckpointStatusSummarySchema = z.strictObject({
   checkEvidence: z.array(RequiredCheckSchema).optional(),
   /** the host's own review, read with the checks and apart from the hosted review ARC reserved */
   hostReview: HostReviewStatusSchema.optional(),
+  /** the tree each pull-request run that reported a required check exercised */
+  hostRuns: z.array(HostRunTreeSchema).optional(),
 });
 
 export const CheckpointReadyCompositionSchema = z.strictObject({
