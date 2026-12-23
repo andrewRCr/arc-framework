@@ -116,10 +116,6 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
 - _Goal:_ A move lands only while its entry is as the mover saw it and may still leave, and an unrelated change to
   either list never stops it.
 
-- _Note:_ `routing-workflow-contract.test.ts` runs commands as well as reading shipped text. Change each case with the
-  task that changes the command it runs or the text it reads, from this one on. Task 2.5.c changes text that two of them
-  read.
-
     - `[x]` **2.1.a Check both ends of a move**
         - `moveDecision` in `route-move.ts` observes both lists, the primary record at either end and, for a personal
           entry, the mover's queue. `prepareEntryMove` no longer guards the primary records. Starts and returns, which
@@ -137,24 +133,15 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
         - No listing marks an entry on a work item's list, so one that came back there moves as any other does.
 
     - `[ ]` **2.1.c Labels, the opening sentence and the decision in the same move**
-        - Add `--kind`, `--area`, `--waits-on`, `--shapes`, `--opening` and `--decided` to `arc route`, written with the
-          move.
-        - `--opening` puts its sentence before the entry's text. `--decided` writes today's local date as `Reviewed`,
-          and nothing else does.
-        - Refuse an option for a field the destination does not keep, and name the fields it keeps.
-        - Read each changed list back before writing. Leave the entry (`invalid-text`) when a text or a value opens a
-          comment and never closes it, or when the list would not hold just what was asked for, with every other entry
-          as it was. When an entry already in the list is the cause, name it. Every later command that writes an entry
-          uses the same check.
-        - A move whose entry is already at the destination counts as done only when the entry there has everything the
-          move asked for. Otherwise it is left as `entry-gone`, with that home.
-        - Build `test-first` (one behavior at a time):
-            - each option lands with the move, and `--decided` alone dates the entry
-            - a wait and an opening sentence that leave a comment open, in backticks too, are each refused, and both
-              lists are unchanged; a closed comment is accepted
-            - the destination already holds an entry that leaves a comment open: the move refuses and names that entry
-            - a request repeated as it was counts as done, and one that asks for other labels is left with the entry's
-              home
+        - `entry-options.ts` reads, checks, writes and compares the options, and `addEntryOptions` declares the flags for
+          any command that takes them.
+        - `list-readback.ts` checks each changed list before the write. `arc route` calls it, not `prepareEntryMove`, so
+          no start or abandon is stopped by it. Added text with lines outside its one entry is now refused.
+        - A repeat of a move within one list is left as `changed-entry`, since the entry there has a new version.
+
+- _Outcome:_ `came-back.ts`, `in-flight-check.ts`, `entry-options.ts` and `list-readback.ts` hold the rules that every
+  later command shares. `prepareEntryMove` no longer guards the primary records, so a write that carries no observations
+  has to call `guardPrimaries` itself.
 
 ### `[ ]` **2.2 An added entry gets a new ID, and old receipts go — D1.10, D3.5**
 
