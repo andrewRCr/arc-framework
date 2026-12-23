@@ -1,0 +1,335 @@
+findings:
+  - title: "F1. The last read can observe a retargeted pull request and still authorize the merge"
+    severity: critical
+    locus: "D1 lines 70–71, D5 lines 173–183, D7 lines 204–208"
+    evidence: >-
+      In `prerequisite/packages/arc-framework/src/`, `scripts/review-gate/hosts/github/merge-observation.ts:163–179`
+      checks the PR number, base ref and head. The proposed light read requires only head agreement.
+      `scripts/review-gate/hosts/github/merge-lock.ts:79–94` drops the base ref, and
+      `scripts/review-gate/merge-lock.ts:337–370` confirms the transition by head.
+      `scripts/integration/merge-composition.ts:474–491` sends only the head SHA and method to the PR merge endpoint.
+      `confirmPinned` checks the base ref afterwards at lines 253–273. Both merge commands share that mutation.
+    rationale: >-
+      Retarget the PR from A to B during release, retaining the approved head. The last read can already show B
+      and a clean verdict. The specified head check passes and the mutation can land on B. Confirmation comes
+      too late to protect the approval. D5's limit covers changes after the last read. This change is observable
+      before it. Reuse the existing coordinate checks on the light read, restore the lock on mismatch and
+      recompose against the new target. Keep base-tip movement distinct from changing the authorized target ref.
+    fails: "Design-audit efficacy, D7's approval boundary, and DEV-RULES.PROJECT's external-seam enforcement test. Proportionality kind `adequacy-regression`."
+    trigger: "Unusual. Someone retargets an approved PR between final planning and the post-release read without changing its head."
+
+  - title: "F2. The thread exception cannot establish that the approval clears the only remaining blocker"
+    severity: critical
+    locus: "D3 lines 109–126, D4 lines 159–164, Alternatives lines 246–247, success criteria 3 and 5"
+    evidence: >-
+      D3 enumerates check, review and thread observations and considers unread rule kinds only when it finds
+      nothing. `prerequisite/packages/arc-framework/src/scripts/review-gate/hosts/github/checks-await.ts:147–223`
+      reads status-check policy. `hosts/github/host-review.ts:63–78` projects the PR's review decision.
+      `hosted/gh-process.ts:432–454` reads conversations. None establishes deployment completion.
+      [GitHub's rules documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-deployments-to-succeed-before-merging)
+      confirms that successful deployments can independently be required. The RFC itself acknowledges that
+      `blocked` does not reveal the number of unmet rules.
+    rationale: >-
+      An open thread plus a successful required deployment and the same thread plus a failed deployment
+      can produce identical inputs to the proposed decision. A check from the wrong app creates the same
+      ambiguity. One implementation will ask whenever threads are the only findings, another will withhold
+      the ask whenever another blocker remains possible. Define the evidence sufficient for the exception
+      and the result when exclusivity cannot be established. Preserve the prohibition on asking over a
+      missing review and on sending any blocked merge.
+    fails: "Design-audit efficacy and load-bearing assumptions, spec-review binding completeness. The second goal and criterion 5 lack a sufficient decision mechanism."
+    trigger: "Unusual. An Errand has an approval-addressable conversation alongside an independently enforced rule that D3 cannot evaluate."
+
+  - title: "F3. An Errand can request approval for a head already known to need replacement"
+    severity: critical
+    locus: "D1 lines 70–71, D2 lines 91–94, D4 lines 146 and 154–158"
+    evidence: >-
+      `prerequisite/packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md:388–395`
+      accepts `clean` or `reconcile` regardless of overlap before the ask.
+      `src/scripts/review-gate/runtime/errand-act-closure.ts:49–58,130–161` retains only the base OID from drift.
+      `src/lib/git/review-comparison.ts:163–188` can return `carries` for equal composed trees.
+      `src/scripts/integration/checkpoint.ts:248–255` nevertheless requires reconciliation for substantive
+      overlap, as exercised by `__tests__/unit/scripts/integration/errand-merge.test.ts:656–687`.
+      My disposable Git probe changed separate lines of the same file on the two branches. Both merge-tree
+      compositions produced the identical clean tree `f54573be9977055c918985f1c1d46f79b6a57988`,
+      and the reconcile changed the head.
+    rationale: >-
+      A clean host verdict and settled review can yield `act-ready` even though the subsequent planner
+      necessarily returns a reconcile and D7 requires a fresh approval. No race is needed. Apply the existing
+      movement decision before the Errand ask and define its pre-approval continuation, including which
+      authority permits the reconcile, the new-head checks and review re-entry. Today's typed remedy takes
+      an approved request in `src/scripts/integration/errand-base-reconcile.ts:21–34,89–106`.
+      This leaves approval carry to its separate unit.
+    fails: "Design-audit efficacy and system coherence, spec-review binding completeness, and the Review-Increment Invariant's commit authority boundary."
+    trigger: "Seen. `review-inputs/inbound-host-policy-evidence.md:50–59` records the overlapping reconcile and repeated ask on #1525. The clean overlap was reproduced locally."
+
+  - title: "F4. Review status and the integration interlock retain independent check gates"
+    severity: critical
+    locus: "D2 lines 96–101, D8 lines 230–233, success criterion 2"
+    evidence: >-
+      `prerequisite/packages/arc-framework/src/scripts/review-gate/status-composition.ts:776–796,912`
+      reads ordinary PR checks, and `status.ts:1736–1751` returns `checks-pending` or `blocked` before
+      `settled`. `arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md:163–178,306–307,332–340`
+      requires the settled reduction to advance an ordinary singleton with a hosted reservation.
+      Lines 640–645 separately forbid invoking merge when the interlock reports checks as not green.
+      `src/scripts/integration/checkpoint.ts:299–312,1884–1889` requires and renders a check status,
+      including an `unreported` note.
+    rationale: >-
+      A settled hosted review can remain stuck before the checkpoint when GitHub permits the merge and
+      ARC's check projection says pending, failed or unavailable. Even a ready checkpoint needs a defined
+      interlock presentation when the local reading is skipped or `unreported` is accepted. Specify the
+      singleton status transition and interlock evidence that allow the authoritative host decision to
+      govern, preserving delivery behavior. Test the workflow from review completion through merge.
+    fails: "Source-grounding propagation, design-audit efficacy and system coherence, spec-review coherence with criterion 2."
+    trigger: "Normal use. A hosted singleton finishes review with a locally pending or unavailable check that GitHub already accepts, or reaches the interlock with no reported run."
+
+  - title: "F5. The proposed check reader loses distinctions D3 needs for its remedies"
+    severity: major
+    locus: "D3 lines 113–115 and 134–139, D4 lines 166–169, D7 lines 222–223"
+    evidence: >-
+      `prerequisite/packages/arc-framework/src/scripts/review-gate/hosts/github/checks-await.ts:225–237`
+      represents an absent configured context as `{name, state: pending}`. Lines 239–266 also project
+      running and conflicting rows to pending. Lines 352–362 return before adding missing contexts when
+      any observed row is non-green. `published-head-runs.ts:26–31,89–98` can project a failed push
+      run to pending without a witness. `checks-await.ts:29–40` restricts witnesses to pull-request runs.
+      `handlers/review.ts:1314–1326` retrieves logs only on failure or diagnostic failure.
+    rationale: >-
+      D3 cannot reliably distinguish a missing report from an active run or enumerate missing contexts
+      alongside a running one. A failed push-only check can repeatedly take the wait path without failure
+      logs. The prerequisite's proposed A10 may change row eligibility, but the RFC does not require the
+      diagnostic distinctions it needs. Specify what presence, failure and attempt evidence survives
+      aggregation for explanations, including ambiguity. GitHub can remain the sole authority for admission.
+    fails: "Spec-review binding completeness and source-grounding propagation, design-audit failure behavior, recovery-complete refusals."
+    trigger: "Normal use. A required job has not started alongside another running job, a draft suppresses its trigger, or a required Actions run fails outside the PR trigger."
+
+  - title: "F6. The Errand thread exception lacks a defined source of eligible final settlements"
+    severity: major
+    locus: "D4 lines 159–162, D7 lines 204–208, success criterion 5"
+    evidence: >-
+      `prerequisite/packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md:335–347`
+      requires hosted settlement before review re-entry. `arc/system/methods/code-review.md:373–398`
+      requires completion of all supplied phases. `src/scripts/review-gate/hosted-response-completion.ts:72–97`
+      keeps an incomplete attempt in `findings`, and `status-errand.ts:959–964` requires a completed
+      outcome. `run-errand.md:437–463` separately permits directed thread actions and speaks of remaining
+      final dispositions. `src/scripts/integration/errand-merge.ts:48–65` carries no final settlement list.
+    rationale: >-
+      The existing hosted response path normally finishes these actions before the ask. A remaining
+      conversation could instead be reopened, unrelated to an ARC finding, or subject to separate Owner
+      direction. Define which of these can enter the final approval, where its executable action and
+      authority come from, and how an interrupted settlement resumes. Otherwise implementations can
+      disagree on whether any real thread qualifies or whether merely listing a thread authorizes closing it.
+    fails: "Design-audit mechanism validity and fit, spec-review reader independence and binding completeness."
+    trigger: "Unusual. A conversation remains or is reopened after ordinary hosted response completion, or an Errand resumes between approval and final settlement."
+
+  - title: "F7. The no-required-check fallback conflicts with D7's approval lifetime"
+    severity: major
+    locus: "D2 lines 98–100, D7 lines 204–216, success criterion 7"
+    evidence: >-
+      `prerequisite/packages/arc-framework/src/scripts/review-gate/hosts/github/checks-await.ts:358–362`
+      falls back to `projectPublishedHeadRuns` when no context is configured.
+      `published-head-runs.ts:60–66` maps an unsuccessful completed run to `failed`.
+      `src/scripts/integration/merge.ts:817–819` and `errand-merge.ts:556–564` invalidate on that result.
+      D2 retains this handling as it stands. D7 changes the failed-required-check row and says everything
+      outside the approval's binding keeps it.
+    rationale: >-
+      A PR's own run can fail after approval and subsequently pass on the same head even where no check
+      is required. Retaining the existing failure handling and retaining the approval produce different
+      results. Specify whether the fallback's admission requirement and its invalidation behavior are
+      both retained, and cover failure followed by a same-head recovery on both commands.
+    fails: "Spec-review coherence and exhaustive failure coverage, design-audit efficacy for approval retention."
+    trigger: "Normal use. A repository names no required check and a PR workflow fails or reruns after the ask."
+
+  - title: "F8. A definitive host refusal has no specified fresh observation from which to produce D3's findings"
+    severity: major
+    locus: "D3 line 109, D7 lines 218–223"
+    evidence: >-
+      `prerequisite/packages/arc-framework/src/scripts/integration/merge.ts:966–1019` and
+      `errand-merge.ts:828–906` classify a refusal by supplying a `refused` admission override.
+      `merge-composition.ts:467–472` and `errand-merge-composition.ts:277–282` consequently skip the host
+      observation. The last successful admission before the mutation permitted the merge. D3 applies only
+      to `blocked`.
+    rationale: >-
+      Neither existing observation supplies the blocked state needed for D7's promised explanation.
+      Specify a fresh exact-target observation for the unchanged-target refusal, what to return if it
+      still permits the merge or is unavailable, and how to preserve the original refusal and retry
+      without resending during classification. Keep the prerequisite's moved-base path separate.
+    fails: "Spec-review binding completeness, source-grounding propagation and recovery-complete refusals."
+    trigger: "Normal use. GitHub definitively refuses a merge that passed admission while the target and base remain unchanged."
+
+  - title: "F9. D5's stated race omits a stale verdict returned after an already observed base move"
+    severity: major
+    locus: "D1 lines 73–75, D2 lines 103–105, D5 lines 177–183, Open Questions lines 299–300"
+    evidence: >-
+      `review-inputs/evidence-host-policy-evidence.md:86–88` records `clean`, then `unknown`, then `clean`
+      after a base move. `prerequisite/packages/arc-framework/src/scripts/review-gate/hosts/github/merge-observation.ts:102–129`
+      can identify the previous base in the test merge. `src/scripts/integration/checkpoint.ts:164–205`
+      deliberately accepts that lag for known movement because local Git answers the conflict question.
+      `arc/reference/strategies/arc/strategy-integration.md:97–106` documents the same exception.
+    rationale: >-
+      Exact Git feasibility cannot establish the currency of a policy verdict. A stale permissive answer
+      can precede the first `unknown`, including where the classic strict rule was invisible to the branch
+      reader. D5 addresses changes after the read. Define the reread behavior when lag is observable and
+      describe the remaining stale-answer window with its potential loss, expected frequency and route
+      to closing. The recorded timing demonstrates lag, not an observed forbidden landing.
+    fails: "Design-audit failure modes and load-bearing assumptions, the project's stated-limit rule, and external-seam enforcement."
+    trigger: "Seen for lag in the supplied timing probe. Unusual for material loss, which requires admission during lag and a newly unmet rule that the account can bypass."
+
+  - title: "F10. The specified classic-protection reads do not establish whether a merge queue is required"
+    severity: major
+    locus: "D3 lines 128–132, D6 lines 194–196"
+    evidence: >-
+      [GitHub documents merge queues under both branch protection and rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue).
+      The [published GraphQL schema](https://github.com/octokit/graphql-schema/blob/master/schema.graphql)
+      exposes neither queue field on `BranchProtectionRule` nor `RefUpdateRule`. It separately exposes
+      `PullRequest.isMergeQueueEnabled` and `Repository.mergeQueue`.
+      D3 assigns classic protection to those two rule objects and rulesets to the REST rules endpoint.
+      `prerequisite/packages/arc-framework/src/scripts/review-gate/hosts/github/merge-method.ts:37–44`
+      has no existing queue observation.
+    rationale: >-
+      The reader has no established source for a classic-only queue. A generic blocked explanation
+      cannot guarantee D6's named pre-approval stop. Specify how the branch-scoped resolver detects that
+      queue, including when no PR number is supplied, and test it separately from a ruleset queue.
+    fails: "Design-audit mechanism validity and spec-review grounding of an external interface."
+    trigger: "Unusual. An organization enables a merge queue through classic branch protection without a corresponding ruleset rule."
+
+  - title: "F11. The classic-rule fallback assumes bypass authority and rule visibility always coincide"
+    severity: major
+    locus: "D3 lines 128–132, D6 lines 189–195, success criterion 6"
+    evidence: >-
+      `review-inputs/evidence-host-policy-evidence.md:18–22,77–81` reports a reader without access to
+      `branchProtectionRule` and, separately, an administrator whose `refUpdateRule` hid a bypassable
+      linear-history rule. [GitHub permits custom roles to bypass branch protection](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches#about-branch-protection-rules).
+      The [GraphQL schema](https://github.com/octokit/graphql-schema/blob/master/schema.graphql) makes both
+      ref rule objects nullable. The supplied probes do not establish visibility for a non-administrator
+      with bypass permission.
+    rationale: >-
+      If that account sees only the filtered fallback, the RFC's own example permits a merge commit
+      despite linear history and a clean aggregate verdict. Establish the visibility guarantee or
+      specify the unreadable-policy outcome when ARC cannot distinguish a hidden restriction from its
+      absence. Include this account combination in the evidence for criterion 6.
+    fails: "Design-audit load-bearing assumptions and external-seam enforcement. The claimed coverage exceeds the demonstrated account combinations."
+    trigger: "Unusual. A custom-role account can bypass classic protection and cannot read the unfiltered rule. I could not establish that combination live."
+
+  - title: "F12. Valid partial GitHub answers have no unambiguous admission or method decision"
+    severity: major
+    locus: "D1 lines 62–75, D2 lines 81–89, D6 lines 187–196"
+    evidence: >-
+      The [GitHub REST schema](https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.json)
+      makes `pull-request.rebaseable` nullable and optional, and `draft` optional.
+      `repository-rule-pull-request` requires only `type`, and its parameters do not require
+      `allowed_merge_methods`. The existing adapter in
+      `prerequisite/packages/arc-framework/src/scripts/review-gate/hosts/github/merge-observation.ts:47–69`
+      explicitly handles nullable `mergeable`. `hosts/github/merge-method.ts:22–44` rejects missing
+      repository booleans.
+    rationale: >-
+      A clean answer with null rebaseability on a rebase project can proceed under the literal false-only
+      rule or retry under a strict parser. An omitted method list can mean unrestricted or unreadable
+      to different implementers. Specify the treatment of absent, null and malformed fields when the
+      decision requires them, and the precedence of method-specific refusals when a reconcile is also needed.
+    fails: "Spec-review detailed interface completeness and design-audit failure behavior."
+    trigger: "Unusual. GitHub returns a schema-permitted omission or null while computing rebaseability, or a pull-request rule omits its method list."
+
+  - title: "F13. The reason ADR-054 must record remains only in the retiring draft"
+    severity: major
+    locus: "Non-Goals lines 55–56, D8 lines 235–237"
+    evidence: >-
+      `review-inputs/draft-host-policy-evidence.md:174–183` explains why incomplete base-history
+      attribution no longer justifies refusing a reconcile.
+      `prerequisite/packages/arc-framework/src/lib/git/base-integration-evidence.ts:18,31–44,79–116`
+      limits the history scan and marks unclassified commits or truncation partial.
+      `src/scripts/integration/checkpoint-composition.ts:793–827` independently tests Git feasibility
+      for the exact pair. `checkpoint.ts:235–262` applies the separate history requirement.
+      The RFC requests the reason but never supplies it.
+    rationale: >-
+      Once the draft retires, an engineer writing the required ADR must reconstruct why a reporting
+      limitation ceased to be a safety condition. Preserve that decisive rationale in D8 while leaving
+      removal of the gate to the preceding Errand.
+    fails: "Spec-review reader independence and binding completeness for decisive rationale."
+    trigger: "Normal use. The approved draft is retired and the ADR task is implemented from the final specification."
+
+  - title: "F14. Correction — D1 conflates two admission types and understates the existing GitHub observation"
+    severity: minor
+    locus: "D1 lines 62–69 and Alternatives line 254"
+    evidence: >-
+      `prerequisite/packages/arc-framework/src/scripts/review-gate/hosts/github/merge-observation.ts:47–69,163–221`
+      retains and uses the PR number, base ref, head, mergeability and test-merge commit.
+      `scripts/review-gate/change-request.ts:42–86` defines flat observation coordinates.
+      `lib/evidence-applicability/schema.ts:114–150` instead defines a distinct `HostMergeAdmission`
+      with nested coordinates, consumed by `lib/evidence-applicability/compose.ts:76–97,156–179`.
+      I found no production caller passing the integration observation to `normalizeHostAdmission`.
+    rationale: >-
+      Correct the existing data-flow description. Keeping policy verdicts distinct from Git feasibility
+      and review applicability remains understandable without claiming that consumer relationship.
+    fails: "Source-grounding behavior-grade accuracy. The correction does not require changing the separate-field decision."
+    trigger: "Normal use. An implementer follows D1's stated consumer to determine which schemas need changing."
+
+  - title: "F15. Correction — the result tables mix reasons with states and overstate the absence of classic strictness"
+    severity: minor
+    locus: "D2 lines 103–105, D4 lines 145–149, D7 lines 218–219"
+    evidence: >-
+      `prerequisite/packages/arc-framework/src/scripts/integration/merge.ts:883–908,1001–1017,1145–1157`
+      returns `blocked` with reasons `host-pending`, `host-refused` and `operation-failed`.
+      `checkpoint.ts:1293–1317` returns `blocked / stop` with reason `host-pending`.
+      `scripts/review-gate/hosts/github/checks-await.ts:134–145` reads classic `strict` when supplied.
+      `review-inputs/evidence-host-policy-evidence.md:18–22` documents its omission for sampled
+      non-administrator readers. The [REST schema](https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.json)
+      permits the field on `protected-branch-required-status-check`.
+    rationale: >-
+      Label the existing state, next action and reason separately, and qualify the observed omission
+      of `strict`. The underlying retry direction and need for host-state coverage stand.
+    fails: "Source-grounding precision and spec-review reference boundaries. No substantive decision changes."
+    trigger: "Normal use. A caller matches the existing typed envelopes, or a reader receives classic protection with the optional field present."
+
+  - title: "F16. Correction — the specification replaces the approved draft's recorded origin"
+    severity: minor
+    locus: "Specification line 4"
+    evidence: >-
+      `review-inputs/draft-host-policy-evidence.md:4–6` records `USER-INBOX § Work Unit` and the
+      2026-08-20 housekeep drain. The RFC records only `[internal]`.
+    rationale: >-
+      Restore the established origin so the reference survives retirement of the draft. This does not
+      alter the proposed behavior.
+    fails: "Spec-review common reader checks explicitly require preservation of Origin."
+    trigger: "Normal use. A later reader traces the final specification back to its originating request."
+
+withstood:
+  - >-
+    Using GitHub's aggregate verdict for required-check admission is proportionate to the problem.
+    The duplicate and superseded rows in `review-inputs/inbound-host-policy-evidence.md:10–22` and
+    the divergent projections in `prerequisite/packages/arc-framework/src/scripts/review-gate/hosts/github/`
+    give a concrete reason to avoid building a second authority for attempts, apps and triggers.
+  - >-
+    The chosen-method fingerprint can preserve an approval across an unused-method change without
+    rewriting stored checkpoints. `src/scripts/integration/checkpoint-store.ts:110–128,236–261`
+    authenticates the saved composition against itself. `merge.ts:849–861` and `errand-merge.ts:599–620`
+    compare the live method and fingerprint. The separate delivery binding in
+    `src/handlers/delivery-execution.ts:2170–2205` justifies retaining delivery's existing inputs.
+  - >-
+    The prerequisite does observe again on the ordinary stored-work paths when the base moves during
+    refusal classification. `src/scripts/integration/merge.ts:980–984,1062–1066` and
+    `errand-merge.ts:880–882,1021–1024` support the stated dependency. Rebuilding that behavior here
+    would duplicate work.
+  - >-
+    The separate unknown-mutation outcome has a real recovery path. `merge-composition.ts:491–520`
+    attempts confirmation, and `merge.ts:700–715` and `errand-merge.ts:516–519` check for an existing
+    merge before another attempt. D5 also adequately states the loss, expected frequency and route to
+    closing for changes genuinely occurring after the last observation.
+  - >-
+    The exclusion of approval carry across a changed head agrees with the existing Review-Increment
+    Invariant and the separate carry draft. The manual design-unit landing limitation is supported by
+    `integrate-design-unit.md:648–655,678–683`, including its distinction between archival and closeout.
+
+unchecked:
+  - >-
+    I could inspect public GitHub schemas and documentation, but could not independently reproduce the
+    archived private repository's bypass results, its timing measurements, or the reported REST and
+    GraphQL comparisons across live PRs. I did not perform a live merge or change any GitHub state.
+  - >-
+    I could not establish current bypass permissions on this repository, the custom-role visibility
+    combination in F11, GitHub Enterprise Server behavior, or the live blocked and mergeable comparisons
+    required by criterion 10.
+  - >-
+    The unmerged prerequisite was checked at `e31d662409`. Its remaining planned changes, including the
+    A10 check-row amendment, and the preceding history-gate Errand cannot be verified as landed behavior.
+    I traced source and ran a disposable Git probe. No dependency installation or test suite was run.
+
+verdict: "Andrew, the complete detailed host-policy-evidence RFC needs revision before task breakdown. Artifact scope, independent runner, no session files loaded."
