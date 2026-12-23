@@ -152,17 +152,10 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
   `source-binding.test.ts` add entries that way to set up known IDs. The second kind should seed the list directly.
 
     - `[ ]` **2.2.a An added entry always gets a new ID**
-        - `prepareInsert` draws a new ID even when the text brings one, and writes no receipt.
-        - Drop `Hold`, `Reviewed`, `Captured by` and `Created` from the text, and set that day's `Created`. Task 1.3.b
-          says who `Captured by` names. `--decided` dates the entry.
-        - Remedies that say to remove `_Id:_` before inserting a copy no longer need to (`idClash`,
-          `returnToDestination`).
-        - Build `test-first` (one behavior at a time):
-            - text that brings an ID gets a new one, and the original can still be found where it is
-            - the same text added twice makes two entries
-            - an old entry's text, added to either inbox, brings none of its dates, its capturer or its `Hold`
-            - a text that leaves a comment open is refused, and nothing is added
-            - an added entry reads, moves, starts and returns as one with a receipt does
+        - `readNewEntry` never uses the ID a text brings, even when it is drawn by chance. `entryForDestination` drops
+          the text's `Created`, `Captured by`, `Reviewed` and `Hold`, and dates the entry that day.
+        - An added entry reads and writes no receipt, so adding one works while the receipts cannot be read.
+        - Adding the text of an entry in conflict is no longer refused, since the new entry is another one.
 
     - `[ ]` **2.2.b Each move deletes the receipts nothing needs**
         - Delete a receipt that is more than 30 days old, when its entry is in neither the project inbox nor the mover's
