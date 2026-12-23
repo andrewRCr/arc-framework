@@ -686,10 +686,12 @@ both statements back to what the code does and stating the residuals (2026-12-23
 moving the callers that remove a nested run's directory after a time-limited launch to the deferring remover, so a
 caller's own cleanup no longer replaces the limit.
 
-The superseded text:
+The superseded text, from § 4:
 
 > Every promise a helper returns settles on its first terminal reason: an exit or a failure the process showed before the
 > limit, such as a malformed report, handed back as it would be without a limit, or else the limit.
+
+From § 6's failed removals:
 
 > A teardown that removes several roots waits for every removal and reports every failure, so a prepared copy's failed
 > removal never hides behind another root's,
