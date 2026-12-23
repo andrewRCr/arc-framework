@@ -218,4 +218,21 @@ describe("portability summary", () => {
       `  - macos · ${file} · test "closes a worktree" (shard 1, attempt 1, task worktree)`,
     ].join("\n"));
   });
+
+  it("masks a quoted path whole whatever follows its first separator", () => {
+    const output = summary({
+      windows: [fileTask(), testTask("copy", "reuses a prepared copy", [limit,
+        error(String.raw`EPERM: operation not permitted, rmdir 'C:\Users\RUNNER~1\AppData\Local\Temp\arc-prepared-copy-Ab12Cd\repo'`),
+        error(String.raw`EPERM: operation not permitted, rmdir '\\?\C:\Users\RUNNER~1\AppData\Local\Temp\arc-prepared-copy-Cs3dE4\repo'`),
+        error("ENOENT: no such file or directory, open '/[repo]/.arc/active/state.json'"),
+      ])],
+    });
+    const later = output.split("## Errors recorded after a time limit\n\n")[1];
+    expect(later).toBe([
+      "- 2 errors", "", "      EPERM: operation not permitted, rmdir '<path:arc-prepared-copy->'", "",
+      `  - windows · ${file} · test "reuses a prepared copy" (shard 1, attempt 1, task copy) — 2 errors`,
+      "- 1 error", "", "      ENOENT: no such file or directory, open '<path>'", "",
+      `  - windows · ${file} · test "reuses a prepared copy" (shard 1, attempt 1, task copy)`,
+    ].join("\n"));
+  });
 });

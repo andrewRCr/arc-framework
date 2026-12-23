@@ -105,11 +105,14 @@ function formatEntryStatuses(entries: PortabilityResult["entries"]): string[] {
     .map(({ entry }) => `- ${label} · ${identityLabel(entry)} · text ${JSON.stringify(entry.text)}`));
 }
 
-// a bare separator starts a path only with a path character after it, so the `//` in `// Object.is equality` stays
-const pathStart = String.raw`(?:file:\/\/\/?(?:[a-z]:[\\/])?|[a-z]:[\\/]|[\\/]{1,2}(?=[^\s"'\x60<>()\u005b\u005d{},;:!?\\/])|[\p{L}\p{N}_.@~+-]+[\\/])`;
+const pathStart = (separator: string) => String.raw`(?:file:\/\/\/?(?:[a-z]:[\\/])?|[a-z]:[\\/]|${separator}|[\p{L}\p{N}_.@~+-]+[\\/])`;
+const quotedPathStart = pathStart(String.raw`[\\/]{1,2}`);
+// outside quotes a separator starts a path only with a path character after it, so the `//` in `// Object.is equality`
+// stays; inside them it starts one whatever follows, as in `\\?\C:\` and `/[repo]/`
+const barePathStart = pathStart(String.raw`[\\/]{1,2}(?=[^\s"'\x60<>()\u005b\u005d{},;:!?\\/])`);
 const barePathEnd = String.raw`[^\s"'\x60<>()\u005b\u005d{},;:!?]*(?<!\.)`;
 const messageParts = new RegExp(
-  String.raw`(["'\x60])(${pathStart}.*?)\1|(?<![\p{L}\p{N}_\\/])(${pathStart}${barePathEnd})|\d+`, "giu",
+  String.raw`(["'\x60])(${quotedPathStart}.*?)\1|(?<![\p{L}\p{N}_\\/])(${barePathStart}${barePathEnd})|\d+`, "giu",
 );
 const tempStem = /(?:^|[\\/])(arc-[\w.-]+-)[a-z\d]+(?=[\\/]|$)/iu;
 
