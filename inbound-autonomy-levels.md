@@ -2,24 +2,6 @@
 
 ## Inbound
 
-### `[ ]` **Bound fix-check rounds when a level lets the agent approve review fixes**
-- _Shapes:_ `Kinds of stop and recorded spend envelope: fix-check rounds when agent approves fixes`
-- _Created:_ `2026-10-19`
-- _Id:_ `232b0d07`
-
-- _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-19).
-
-- _Observation:_ `review-coverage-cadence` D4 counts only complete passes against the pass ceiling. Fix checks sit
-  outside it, bounded as adversarial review bounds its rounds: no round cap, each round approved, the approval riding
-  the fix round's complete-set disposition approval. D5's next-pass recommendation rides the same approval. Today the
-  Owner approves every disposition set, so every fix-check round passes an Owner stop; at a level where the agent
-  approves fixes, fix-check rounds would run with no stop and no ceiling.
-
-- _Approach:_ when grooming the grant, decide whether such a level needs a lever on fix-check rounds — a round cap, or
-  rounds counted as spend — so a long fix loop still reaches the Owner.
-
-- _Captured during:_ `review-coverage-cadence` draft-design, 2026-10-16.
-
 ### `[ ]` **Let a person's decision be taken provisionally during an absence and confirmed on return**
 - _Shapes:_ `§ The grant and § Kinds of stop, with the question of findings left unfixed (dab8a580)`
 - _Created:_ `2026-11-16`
@@ -123,20 +105,3 @@
   `errand-autonomous-advance` holds the Errand instance of the ladder. Pick a first class narrow enough to land before
   the first public release.
 - _Captured during:_ the review of the release plan's scope, 2026-12-21.
-
-### `[ ]` **Don't let a granted Errand reach its merge on the session's own word that no review was owed**
-
-- _Shapes:_ `§ Errands (what a grant covers) and part 1's merge ask`
-- _Created:_ `2026-12-23`
-- _Id:_ `d2498c84`
-
-- _Observation:_ `arc errand merge` doesn't refuse an Errand that was never reviewed. The session declares the
-  obligation in its own request to `arc review resolve`, an `exempt` one gets `no-op`, and nothing in the merge derives
-  it again. `review-orchestration-right-sizing` keeps this: its merge treats a missing code read as a blocker only when
-  the session's request says `lane: "reviewed"`, so `lane: "auto"` merges with nothing read. Today the person's look at
-  the finished change, before its commit, covers the gap. A grant removes that look.
-- _Approach:_ the full answer is an obligation ARC derives for itself, which `review-request-contracts` owns and which
-  isn't planned before this part. A narrower rule needs none of it: `arc review status` already reports an Errand's
-  unsettled review lane as `review-required`. Under a grant, have the merge read that. If no code review has settled on
-  the head, the run stops, or the merge ask opens by saying so, and only the person can answer that none is needed.
-- _Captured during:_ a read-through of the review commands, with the review unit's answer on its own branch.
