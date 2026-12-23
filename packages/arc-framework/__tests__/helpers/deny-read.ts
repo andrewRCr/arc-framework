@@ -2,18 +2,22 @@
 import { execFile } from "node:child_process";
 import { access, chmod, open, readdir, stat } from "node:fs/promises";
 import { promisify } from "node:util";
-import { TestRunner } from "vitest";
+import { TestRunner, type RunnerTask } from "vitest";
 
 const execute = promisify(execFile);
 /** the well-known security identifier for Everyone */
 const EVERYONE = "*S-1-1-0";
+/** how Vitest's own test or hook time limit begins its message: it records the limit as a plain error */
+const VITEST_TIME_LIMIT = /^(?:Test|Hook) timed out in \d+ms\./u;
 const READS_PAST_DENIAL = "this process reads past a Windows read denial: its backup privilege is enabled, as Git Bash does for an administrator";
 
 /**
  * deny reads of a file, or listing and reads beneath a directory, until the returned function restores them
  *
  * on Windows a process with the backup privilege enabled reads past the denial, so the test that asked for it is
- * skipped there, naming why, with the access restored. once that test has ended, the denial throws the same reason.
+ * skipped there, naming why, with the access restored. it is skipped only while it is still running and nothing in its
+ * file has ended at a time limit: a test cut at its limit can ask for a denial later, from its abandoned continuation,
+ * while another runs, and that call cannot tell the test it came from. otherwise the denial throws the same reason.
  * @param path - the file or directory to deny
  * @returns a function that restores the access the denial took
  */
@@ -23,12 +27,20 @@ export async function denyRead(path: string): Promise<() => Promise<void>> {
   const restore = await placeReadDenial(path);
   if (process.platform === "win32" && await readable(path)) {
     await restore();
-    if (test !== undefined && TestRunner.getCurrentTest() === test && test.result?.state === "run") {
+    if (test !== undefined && TestRunner.getCurrentTest() === test && test.result?.state === "run"
+      && !endedAtTimeLimit(test.file)) {
       test.context.skip(READS_PAST_DENIAL);
     }
     throw new Error(READS_PAST_DENIAL);
   }
   return restore;
+}
+
+/** whether a task, or one beneath it, failed first at Vitest's own test or hook time limit or a helper's */
+function endedAtTimeLimit(task: RunnerTask): boolean {
+  const first = task.result?.state === "fail" ? task.result.errors?.[0] : undefined;
+  if (first?.name === "TestTimeLimitError" || VITEST_TIME_LIMIT.test(first?.message ?? "")) return true;
+  return "tasks" in task && task.tasks.some(endedAtTimeLimit);
 }
 
 /**

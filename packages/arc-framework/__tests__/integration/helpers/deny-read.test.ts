@@ -1,28 +1,14 @@
 /** read denial and its restoration on fixture paths, through each platform's own access control */
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, describe, expect, it, vi, type RunnerTestCase } from "vitest";
+import { join, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it } from "vitest";
 
+import { NESTED_CALL_LIMIT } from "../../helpers/call-limit.js";
 import { denyRead, placeReadDenial } from "../../helpers/deny-read.js";
 import { execFileWithTimeLimit } from "../../helpers/exec-file-with-time-limit.js";
 import { expectedRejection } from "../../helpers/expected-rejection.js";
-
-// a held icacls lets a case end while its denial is still restoring; every other call runs the real program
-const icacls = vi.hoisted(() => ({ hold: undefined as { reached: () => void; released: Promise<void> } | undefined }));
-vi.mock("node:child_process", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("node:child_process")>();
-  const { promisify } = await import("node:util");
-  const execute = promisify(actual.execFile);
-  const held = async (args: readonly string[]) => {
-    if (args.includes("/remove:d")) { icacls.hold?.reached(); await icacls.hold?.released; }
-    return { stdout: "", stderr: "" };
-  };
-  return { ...actual, execFile: Object.assign(actual.execFile.bind(undefined), {
-    [promisify.custom]: (file: string, args: readonly string[], options?: Parameters<typeof execute>[2]) =>
-      icacls.hold !== undefined && file === "icacls" ? held(args) : execute(file, args, options),
-  }) };
-});
 
 const refused = process.platform === "win32" ? "EPERM" : "EACCES";
 const roots: string[] = [];
@@ -89,34 +75,80 @@ it.runIf(process.platform === "win32")("refuses an ordinary program a denied fil
   expect(await expectedRejection(type(child))).toMatchObject({ code: 1 });
 });
 
-// with icacls held no denial is placed, so the path stays readable and the skip path runs on every platform
-describe("a denial whose restore finishes after its case ended", () => {
-  let denial: Promise<unknown> = Promise.resolve();
+// a case cut at its limit can ask for a denial later, from its abandoned continuation, while another case runs
+it("rejects a denial that finishes after its case was cut and skips no other case", async () => {
+  const root = await mkdtemp(join(tmpdir(), "arc-deny-read-late-"));
+  roots.push(root);
+  const helper = fileURLToPath(new URL("../../helpers/deny-read.ts", import.meta.url)).split(sep).join("/");
+  await writeFile(join(root, "record.md"), "record\n");
+  await writeFile(join(root, "vitest.config.mjs"),
+    'export default { test: { include: ["late.test.mjs"], reporters: ["json"], outputFile: "report.json" } };\n');
+  await writeFile(join(root, "late.test.mjs"), `
+import { it, vi } from "vitest";
+import { denyRead } from ${JSON.stringify(helper)};
+
+// no icacls runs, so nothing is denied and every denial takes the read-past path; a restore waits for its release
+const icacls = vi.hoisted(() => {
   let release = () => {};
-  let next: RunnerTestCase | undefined;
-
-  it("ends while its restore is still running", async () => {
-    const { file } = await fixture();
-    const platform = Object.getOwnPropertyDescriptor(process, "platform");
-    Object.defineProperty(process, "platform", { value: "win32" });
-    try {
-      const released = new Promise<void>((resolve) => { release = resolve; });
-      const reached = new Promise<void>((resolve) => { icacls.hold = { reached: resolve, released }; });
-      denial = denyRead(file).catch((error: unknown) => error);
-      await reached;
-    } finally {
-      icacls.hold = undefined;
-      if (platform) Object.defineProperty(process, "platform", platform);
-    }
-  });
-
-  it("does not skip the case running when it finishes", async ({ task }) => {
-    next = task;
-    release();
-    expect(await denial).toHaveProperty("message", expect.stringContaining("reads past a Windows read denial"));
-  });
-
-  it("leaves that case recorded as passed", () => {
-    expect(next?.result?.state).toBe("pass");
-  });
+  const released = new Promise((resolve) => { release = resolve; });
+  return { restoring: () => {}, release, released };
 });
+vi.mock("node:child_process", async (importOriginal) => {
+  const { promisify } = await import("node:util");
+  const actual = await importOriginal();
+  return { ...actual, execFile: Object.assign(actual.execFile.bind(undefined), {
+    [promisify.custom]: async (_file, args) => {
+      if (args.includes("/remove:d")) { icacls.restoring(); await icacls.released; }
+      return { stdout: "", stderr: "" };
+    },
+  }) };
+});
+
+const file = ${JSON.stringify(join(root, "record.md"))};
+const platform = Object.getOwnPropertyDescriptor(process, "platform");
+const asWindows = () => Object.defineProperty(process, "platform", { value: "win32" });
+const asItself = () => Object.defineProperty(process, "platform", platform);
+// each cut case's denial, settled to what it rejected with
+const late = [];
+let resume = () => {};
+const resumed = new Promise((resolve) => { resume = resolve; });
+
+it("is cut at its limit before it asks for a denial", async () => {
+  const denial = resumed.then(() => denyRead(file));
+  late.push(denial.catch((error) => error));
+  await denial;
+}, 1_000);
+
+it("is cut at its limit while its restore is held", async () => {
+  const restoring = new Promise((resolve) => { icacls.restoring = resolve; });
+  asWindows();
+  const denial = denyRead(file);
+  late.push(denial.catch((error) => error));
+  try { await restoring; } finally { asItself(); }
+  await denial;
+}, 1_000);
+
+it("passes while both late denials finish", async ({ task }) => {
+  icacls.release();
+  asWindows();
+  try {
+    resume();
+    task.meta.late = (await Promise.all(late)).map((error) => error.message);
+  } finally { asItself(); }
+});
+`);
+  const vitest = fileURLToPath(new URL("../vitest.mjs", import.meta.resolve("vitest/node")));
+  const run = await expectedRejection(execFileWithTimeLimit(process.execPath, [vitest, "run"],
+    { cwd: root, timeout: NESTED_CALL_LIMIT })) as { code?: number; stderr?: string };
+  expect(run.code, run.stderr).toBe(1);
+
+  const report = JSON.parse(await readFile(join(root, "report.json"), "utf8")) as {
+    testResults: Array<{ assertionResults: unknown[] }>;
+  };
+  const readsPast = expect.stringContaining("reads past a Windows read denial");
+  expect(report.testResults[0]?.assertionResults).toMatchObject([
+    { title: "is cut at its limit before it asks for a denial", status: "failed" },
+    { title: "is cut at its limit while its restore is held", status: "failed" },
+    { title: "passes while both late denials finish", status: "passed", meta: { late: [readsPast, readsPast] } },
+  ]);
+}, 2 * NESTED_CALL_LIMIT);
