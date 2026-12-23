@@ -1,71 +1,155 @@
-[
-  [
-    "packages/arc-framework/src/lib/session-init/missing-worktree-folders.ts",
+{
+  "packages/arc-framework/src/lib/session-init/missing-worktree-folders.ts": [
     "packages/arc-framework/src/lib/session-init/missing-worktree-store.ts"
   ],
-  [
+  "packages/arc-framework/src/lib/session-init/missing-worktree-store.ts": [
+    "packages/arc-framework/src/lib/session-init/missing-worktree-folders.ts"
+  ],
+  "packages/arc-framework/src/lib/store/kinds/review/evidence/composed-record.ts": [
+    "packages/arc-framework/src/scripts/review-gate/lane-progress.ts"
+  ],
+  "packages/arc-framework/src/lib/store/lifecycle-index.ts": [
+    "packages/arc-framework/src/lib/store/lifecycle-write.ts"
+  ],
+  "packages/arc-framework/src/lib/store/lifecycle-storage.ts": [
+    "packages/arc-framework/src/lib/store/lifecycle-index.ts"
+  ],
+  "packages/arc-framework/src/lib/store/lifecycle-write.ts": [
+    "packages/arc-framework/src/lib/store/lifecycle-storage.ts"
+  ],
+  "packages/arc-framework/src/lib/store/projection/admission-planner.ts": [
+    "packages/arc-framework/src/lib/store/projection/write-back.ts"
+  ],
+  "packages/arc-framework/src/lib/store/projection/submission.ts": [
+    "packages/arc-framework/src/lib/store/projection/admission-planner.ts"
+  ],
+  "packages/arc-framework/src/lib/store/projection/write-back.ts": [
+    "packages/arc-framework/src/lib/store/projection/submission.ts"
+  ],
+  "packages/arc-framework/src/lib/store/ref/batch-read.ts": [
+    "packages/arc-framework/src/lib/store/ref/tree-enumeration.ts"
+  ],
+  "packages/arc-framework/src/lib/store/ref/lookup-trees.ts": [
+    "packages/arc-framework/src/lib/store/ref/read.ts",
+    "packages/arc-framework/src/lib/store/ref/view-state.ts"
+  ],
+  "packages/arc-framework/src/lib/store/ref/manifest.ts": [
+    "packages/arc-framework/src/lib/store/ref/repository.ts",
+    "packages/arc-framework/src/lib/store/ref/session-movement.ts"
+  ],
+  "packages/arc-framework/src/lib/store/ref/read.ts": [
+    "packages/arc-framework/src/lib/store/ref/reference-resolution.ts"
+  ],
+  "packages/arc-framework/src/lib/store/ref/reference-resolution.ts": [
+    "packages/arc-framework/src/lib/store/ref/lookup-trees.ts"
+  ],
+  "packages/arc-framework/src/lib/store/ref/repository.ts": [
+    "packages/arc-framework/src/lib/store/ref/manifest.ts"
+  ],
+  "packages/arc-framework/src/lib/store/ref/session-movement.ts": [
+    "packages/arc-framework/src/lib/store/ref/manifest.ts",
+    "packages/arc-framework/src/lib/store/ref/repository.ts"
+  ],
+  "packages/arc-framework/src/lib/store/ref/sync-label.ts": [
+    "packages/arc-framework/src/lib/store/ref/sync-placement.ts"
+  ],
+  "packages/arc-framework/src/lib/store/ref/sync-placement.ts": [
+    "packages/arc-framework/src/lib/store/ref/sync-label.ts"
+  ],
+  "packages/arc-framework/src/lib/store/ref/tree-enumeration.ts": [
+    "packages/arc-framework/src/lib/store/ref/batch-read.ts"
+  ],
+  "packages/arc-framework/src/lib/store/ref/view-state.ts": [
+    "packages/arc-framework/src/lib/store/ref/read.ts"
+  ],
+  "packages/arc-framework/src/lib/work-unit/lifecycle-executor.ts": [
+    "packages/arc-framework/src/lib/work-unit/lifecycle-store-executor.ts"
+  ],
+  "packages/arc-framework/src/lib/work-unit/lifecycle-store-executor.ts": [
+    "packages/arc-framework/src/lib/work-unit/lifecycle-executor.ts"
+  ],
+  "packages/arc-framework/src/lib/work-unit/verbs/publish-store.ts": [
+    "packages/arc-framework/src/lib/work-unit/verbs/publish.ts"
+  ],
+  "packages/arc-framework/src/lib/work-unit/verbs/publish.ts": [
+    "packages/arc-framework/src/lib/work-unit/verbs/publish-store.ts"
+  ],
+  "packages/arc-framework/src/scripts/review-gate/core/pre-publication-remedy.ts": [
+    "packages/arc-framework/src/scripts/review-gate/core/review-command-envelope.ts"
+  ],
+  "packages/arc-framework/src/scripts/review-gate/core/review-command-envelope-registry.ts": [
+    "packages/arc-framework/src/scripts/review-gate/core/review-command-envelope.ts"
+  ],
+  "packages/arc-framework/src/scripts/review-gate/core/review-command-envelope.ts": [
+    "packages/arc-framework/src/scripts/review-gate/core/pre-publication-remedy.ts",
+    "packages/arc-framework/src/scripts/review-gate/core/review-command-envelope-registry.ts"
+  ],
+  "packages/arc-framework/src/scripts/review-gate/hosted-response-completion.ts": [
+    "packages/arc-framework/src/scripts/review-gate/lane-progress-conditional.ts"
+  ],
+  "packages/arc-framework/src/scripts/review-gate/hosts/local/lane-outcome-composition.ts": [
     "packages/arc-framework/src/lib/store/kinds/review/evidence/composed-record.ts",
+    "packages/arc-framework/src/scripts/review-gate/lane-progress.ts"
+  ],
+  "packages/arc-framework/src/scripts/review-gate/hosts/local/stored-result-reader.ts": [
+    "packages/arc-framework/src/scripts/review-gate/hosts/local/lane-outcome-composition.ts"
+  ],
+  "packages/arc-framework/src/scripts/review-gate/lane-progress-conditional.ts": [
+    "packages/arc-framework/src/scripts/review-gate/lane-progress.ts",
+    "packages/arc-framework/src/scripts/review-gate/runtime/native-conditional-transitions.ts"
+  ],
+  "packages/arc-framework/src/scripts/review-gate/lane-progress-hosted-request.ts": [
+    "packages/arc-framework/src/scripts/review-gate/lane-progress-conditional.ts",
+    "packages/arc-framework/src/scripts/review-gate/lane-progress.ts"
+  ],
+  "packages/arc-framework/src/scripts/review-gate/lane-progress-hosted-settlement.ts": [
+    "packages/arc-framework/src/scripts/review-gate/lane-progress.ts",
+    "packages/arc-framework/src/scripts/review-gate/runtime/native-hosted-settlement.ts",
+    "packages/arc-framework/src/scripts/review-gate/runtime/native-response-transitions.ts"
+  ],
+  "packages/arc-framework/src/scripts/review-gate/lane-progress-supersession.ts": [
+    "packages/arc-framework/src/scripts/review-gate/lane-progress.ts"
+  ],
+  "packages/arc-framework/src/scripts/review-gate/lane-progress.ts": [
     "packages/arc-framework/src/scripts/review-gate/hosted-response-completion.ts",
-    "packages/arc-framework/src/scripts/review-gate/hosts/local/lane-outcome-composition.ts",
-    "packages/arc-framework/src/scripts/review-gate/hosts/local/stored-result-reader.ts",
     "packages/arc-framework/src/scripts/review-gate/lane-progress-conditional.ts",
     "packages/arc-framework/src/scripts/review-gate/lane-progress-hosted-request.ts",
     "packages/arc-framework/src/scripts/review-gate/lane-progress-hosted-settlement.ts",
     "packages/arc-framework/src/scripts/review-gate/lane-progress-supersession.ts",
+    "packages/arc-framework/src/scripts/review-gate/runtime/native-response-transitions.ts"
+  ],
+  "packages/arc-framework/src/scripts/review-gate/policy/hosted-reservation-discharge.ts": [
+    "packages/arc-framework/src/scripts/review-gate/runtime/lane-pass-counts.ts"
+  ],
+  "packages/arc-framework/src/scripts/review-gate/runtime/lane-pass-counts.ts": [
+    "packages/arc-framework/src/scripts/review-gate/runtime/local-prepare-composition.ts"
+  ],
+  "packages/arc-framework/src/scripts/review-gate/runtime/local-prepare-composition.ts": [
+    "packages/arc-framework/src/scripts/review-gate/runtime/local-prepare-delivery-admission.ts"
+  ],
+  "packages/arc-framework/src/scripts/review-gate/runtime/local-prepare-delivery-admission.ts": [
+    "packages/arc-framework/src/scripts/review-gate/status-composition.ts"
+  ],
+  "packages/arc-framework/src/scripts/review-gate/runtime/native-conditional-pass.ts": [
+    "packages/arc-framework/src/scripts/review-gate/hosts/local/stored-result-reader.ts"
+  ],
+  "packages/arc-framework/src/scripts/review-gate/runtime/native-conditional-transitions.ts": [
     "packages/arc-framework/src/scripts/review-gate/lane-progress.ts",
-    "packages/arc-framework/src/scripts/review-gate/runtime/native-conditional-pass.ts",
-    "packages/arc-framework/src/scripts/review-gate/runtime/native-conditional-transitions.ts",
-    "packages/arc-framework/src/scripts/review-gate/runtime/native-hosted-settlement.ts",
-    "packages/arc-framework/src/scripts/review-gate/runtime/native-response-transitions.ts",
+    "packages/arc-framework/src/scripts/review-gate/runtime/native-conditional-pass.ts"
+  ],
+  "packages/arc-framework/src/scripts/review-gate/runtime/native-hosted-settlement.ts": [
+    "packages/arc-framework/src/scripts/review-gate/hosts/local/stored-result-reader.ts"
+  ],
+  "packages/arc-framework/src/scripts/review-gate/runtime/native-response-transitions.ts": [
+    "packages/arc-framework/src/lib/store/kinds/review/evidence/composed-record.ts",
+    "packages/arc-framework/src/scripts/review-gate/hosts/local/stored-result-reader.ts",
+    "packages/arc-framework/src/scripts/review-gate/lane-progress.ts",
     "packages/arc-framework/src/scripts/review-gate/runtime/native-review-performance.ts"
   ],
-  [
-    "packages/arc-framework/src/lib/store/lifecycle-index.ts",
-    "packages/arc-framework/src/lib/store/lifecycle-storage.ts",
-    "packages/arc-framework/src/lib/store/lifecycle-write.ts"
+  "packages/arc-framework/src/scripts/review-gate/runtime/native-review-performance.ts": [
+    "packages/arc-framework/src/scripts/review-gate/hosts/local/stored-result-reader.ts"
   ],
-  [
-    "packages/arc-framework/src/lib/store/projection/admission-planner.ts",
-    "packages/arc-framework/src/lib/store/projection/submission.ts",
-    "packages/arc-framework/src/lib/store/projection/write-back.ts"
-  ],
-  [
-    "packages/arc-framework/src/lib/store/ref/batch-read.ts",
-    "packages/arc-framework/src/lib/store/ref/tree-enumeration.ts"
-  ],
-  [
-    "packages/arc-framework/src/lib/store/ref/lookup-trees.ts",
-    "packages/arc-framework/src/lib/store/ref/read.ts",
-    "packages/arc-framework/src/lib/store/ref/reference-resolution.ts",
-    "packages/arc-framework/src/lib/store/ref/view-state.ts"
-  ],
-  [
-    "packages/arc-framework/src/lib/store/ref/manifest.ts",
-    "packages/arc-framework/src/lib/store/ref/repository.ts",
-    "packages/arc-framework/src/lib/store/ref/session-movement.ts"
-  ],
-  [
-    "packages/arc-framework/src/lib/store/ref/sync-label.ts",
-    "packages/arc-framework/src/lib/store/ref/sync-placement.ts"
-  ],
-  [
-    "packages/arc-framework/src/lib/work-unit/lifecycle-executor.ts",
-    "packages/arc-framework/src/lib/work-unit/lifecycle-store-executor.ts"
-  ],
-  [
-    "packages/arc-framework/src/lib/work-unit/verbs/publish-store.ts",
-    "packages/arc-framework/src/lib/work-unit/verbs/publish.ts"
-  ],
-  [
-    "packages/arc-framework/src/scripts/review-gate/core/pre-publication-remedy.ts",
-    "packages/arc-framework/src/scripts/review-gate/core/review-command-envelope-registry.ts",
-    "packages/arc-framework/src/scripts/review-gate/core/review-command-envelope.ts"
-  ],
-  [
-    "packages/arc-framework/src/scripts/review-gate/policy/hosted-reservation-discharge.ts",
-    "packages/arc-framework/src/scripts/review-gate/runtime/lane-pass-counts.ts",
-    "packages/arc-framework/src/scripts/review-gate/runtime/local-prepare-composition.ts",
-    "packages/arc-framework/src/scripts/review-gate/runtime/local-prepare-delivery-admission.ts",
-    "packages/arc-framework/src/scripts/review-gate/status-composition.ts"
+  "packages/arc-framework/src/scripts/review-gate/status-composition.ts": [
+    "packages/arc-framework/src/scripts/review-gate/policy/hosted-reservation-discharge.ts"
   ]
-]
+}

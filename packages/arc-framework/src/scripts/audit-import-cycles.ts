@@ -3,9 +3,9 @@
  *
  * modules in a loop load in an order none of them chose, so a value one reads while it loads can still be unset. the
  * audit follows the imports that load code. it leaves out an import or re-export marked `type`, and an `import()`,
- * which loads only when it is called. the record holds the loops that predate the audit, as groups of files that all
- * reach each other. a group may lose files and never gain one, and `--prune` only drops what no longer loops, so the
- * record never admits a file. an import added between two files of one recorded group goes unreported.
+ * which loads only when it is called. the record holds the imports that make up the loops that predate the audit. any
+ * other import in a loop fails, even one between two files that already loop, and `--prune` only drops imports that no
+ * longer loop, so it never admits one.
  *
  * @module
  */
@@ -18,7 +18,7 @@ import ts from "typescript";
 import { isMainModule } from "../lib/main-module.mjs";
 import { resolveRepoRoot } from "./repo-root.js";
 
-/** repository-relative location of the recorded groups */
+/** repository-relative location of the recorded imports */
 export const IMPORT_CYCLE_RECORD = "packages/arc-framework/import-cycles.json";
 
 const SOURCE_ROOT = "packages/arc-framework/src";
@@ -27,11 +27,11 @@ const PRUNE_COMMAND = "npm run -s lint:import-cycles -- --prune";
 /** each module's repository-relative path with the modules it loads */
 export type ImportGraph = ReadonlyMap<string, readonly string[]>;
 
-/** audit outcome: what fails, and the groups `--prune` would write */
+/** audit outcome: what fails, and the record `--prune` would write */
 export interface ImportCycleResult {
   pass: boolean;
   diagnostics: string[];
-  pruned: string[][];
+  pruned: ImportGraph;
 }
 
 function loadsCode(statement: ts.ImportDeclaration | ts.ExportDeclaration): boolean {
@@ -91,72 +91,70 @@ export function cycleGroups(graph: ImportGraph): string[][] {
   return groups.sort(([left = ""], [right = ""]) => (left < right ? -1 : 1));
 }
 
-/** the shortest walk of one or more imports from a module to any target, leaving out the start */
-function walkTo(graph: ImportGraph, start: string, targets: readonly string[]): string[] {
-  const walks: string[][] = [[]];
-  const seen = new Set<string>();
-  for (const walk of walks) {
-    for (const next of graph.get(walk.at(-1) ?? start) ?? []) {
-      if (targets.includes(next)) return [...walk, next];
+/** keep only the imports between modules of one cycle, so every import kept is part of a loop */
+export function loopingImports(graph: ImportGraph): ImportGraph {
+  return new Map(cycleGroups(graph).flatMap((group) => group.map((path): [string, string[]] =>
+    [path, (graph.get(path) ?? []).filter((next) => group.includes(next)).sort()])).sort(([left], [right]) => (left < right ? -1 : 1)));
+}
+
+/** the shortest walk of imports from one module to another, both included */
+function walk(graph: ImportGraph, start: string, end: string): string[] {
+  const walks = [[start]];
+  const seen = new Set([start]);
+  for (const taken of walks) {
+    if (taken.at(-1) === end) return taken;
+    for (const next of graph.get(taken.at(-1) ?? end) ?? []) {
       if (seen.has(next)) continue;
       seen.add(next);
-      walks.push([...walk, next]);
+      walks.push([...taken, next]);
     }
   }
   return [];
 }
 
-function describeGrowth(graph: ImportGraph, joined: readonly string[], home: readonly string[], missing: readonly string[]): string {
-  const [first = ""] = joined;
-  const out = walkTo(graph, first, home.length === 0 ? [first] : home);
-  const loop = out.at(-1) === first ? out : [...out, ...walkTo(graph, out.at(-1) ?? first, [first])];
-  const others = joined.length === 1 ? "" : ` and ${joined.length - 1} more`;
-  return [
-    home.length === 0 ? `New import cycle of ${joined.length} files:` : `${first}${others} joined a recorded import cycle:`,
-    `  ${[first, ...loop].join("\n  -> ")}`,
-    "  Break it: move what the files share into a module that imports none of them, or mark an import that only brings in"
-      + " types `type`.",
-    ...missing.length === 0 ? [] : [`  If files were only renamed, give their new paths in ${IMPORT_CYCLE_RECORD} before any`
-      + ` --prune. Recorded but missing: ${missing.join(", ")}`],
-  ].join("\n");
+/** list the imports one graph holds and the other lacks */
+function importsMissingFrom(other: ImportGraph, graph: ImportGraph): [string, string][] {
+  return [...graph].flatMap(([path, targets]) => targets.filter((next) => !other.get(path)?.includes(next))
+    .map((next): [string, string] => [path, next]));
 }
 
-/** compare the graph's cycles with the recorded groups */
-export function auditImportCycles(graph: ImportGraph, recorded: readonly (readonly string[])[]): ImportCycleResult {
-  const diagnostics: string[] = [];
-  const groups = cycleGroups(graph);
-  const missing = recorded.flat().filter((path) => !graph.has(path));
-  for (const group of groups) {
-    const home = recorded.map((held) => held.filter((path) => group.includes(path)))
-      .reduce((largest, held) => (held.length > largest.length ? held : largest), []);
-    const joined = group.filter((path) => !home.includes(path));
-    if (joined.length > 0) diagnostics.push(describeGrowth(graph, joined, home, missing));
-  }
-  const pruned = recorded.flatMap((held) => {
-    const kept = groups.map((group) => held.filter((path) => group.includes(path))).filter((paths) => paths.length > 1);
-    if (kept.length !== 1 || kept[0]?.length !== held.length) {
-      const gone = held.filter((path) => !kept.flat().includes(path));
-      diagnostics.push(`The recorded import cycle of ${held.length} files from ${held[0]} is smaller now`
-        + `${gone.length === 0 ? "" : `, without ${gone.join(", ")}`}. Lower the record so it cannot grow back: ${PRUNE_COMMAND}`);
-    }
-    return kept;
+/** compare the graph's looping imports with the recorded ones */
+export function auditImportCycles(graph: ImportGraph, recorded: ImportGraph): ImportCycleResult {
+  const looping = loopingImports(graph);
+  const moved = [...recorded.keys()].filter((path) => !graph.has(path));
+  const diagnostics = cycleGroups(graph).flatMap((group) => {
+    const added = importsMissingFrom(recorded, looping).filter(([path]) => group.includes(path));
+    const [first] = added;
+    return first === undefined ? [] : [[
+      `New import cycle${added.length === 1 ? "" : `, with ${added.length} imports the record does not hold`}:`,
+      `  ${[first[0], ...walk(looping, first[1], first[0])].join("\n  -> ")}`,
+      "  Break it: move what the files share into a module that imports none of them, or mark an import that only brings in"
+        + " types `type`.",
+      ...moved.length === 0 ? [] : [`  If files were only renamed, give their new paths in ${IMPORT_CYCLE_RECORD} before any`
+        + ` --prune. Recorded but missing: ${moved.join(", ")}`],
+    ].join("\n")];
   });
+  const gone = importsMissingFrom(looping, recorded);
+  if (gone.length > 0) diagnostics.push(["Recorded imports that no longer loop:", ...gone.map((pair) => `  ${pair.join(" -> ")}`),
+    `  Lower the record so they cannot return: ${PRUNE_COMMAND}`].join("\n"));
+  const pruned = new Map([...recorded].map(([path, targets]): [string, string[]] =>
+    [path, targets.filter((next) => looping.get(path)?.includes(next))]).filter(([, targets]) => targets.length > 0));
   return { pass: diagnostics.length === 0, diagnostics, pruned };
 }
 
-/** parse the recorded groups, or explain why they cannot be used */
-export function parseImportCycleRecord(text: string): string[][] | string {
+/** parse the recorded imports, or explain why they cannot be used */
+export function parseImportCycleRecord(text: string): ImportGraph | string {
   let value: unknown;
   try {
     value = JSON.parse(text);
   } catch (error) {
     return `not JSON (${(error as Error).message})`;
   }
-  const isGroup = (group: unknown): group is string[] =>
-    Array.isArray(group) && group.length > 1 && group.every((path) => typeof path === "string");
-  if (!Array.isArray(value) || !value.every(isGroup)) return "not a list of groups of two or more file paths";
-  const paths = value.flat();
-  return new Set(paths).size === paths.length ? value : "a file is listed twice";
+  const isPaths = (paths: unknown): paths is string[] => Array.isArray(paths) && paths.every((path) => typeof path === "string");
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return "not a map of files to the files they import";
+  const entries = Object.entries(value);
+  return entries.every((entry): entry is [string, string[]] => isPaths(entry[1])) ? new Map(entries)
+    : "not a map of files to the files they import";
 }
 
 /** read every source module under the repository root, keyed by repository-relative path */
@@ -179,7 +177,7 @@ function main(): void {
   let recorded = parsed;
   if (process.argv.includes("--prune")) {
     recorded = auditImportCycles(graph, parsed).pruned;
-    writeFileSync(join(root, IMPORT_CYCLE_RECORD), `${JSON.stringify(recorded, null, 2)}\n`);
+    writeFileSync(join(root, IMPORT_CYCLE_RECORD), `${JSON.stringify(Object.fromEntries(recorded), null, 2)}\n`);
     process.stdout.write(`audit-import-cycles: wrote the pruned record; stage ${IMPORT_CYCLE_RECORD}.\n`);
   }
   const result = auditImportCycles(graph, recorded);
@@ -187,8 +185,8 @@ function main(): void {
     for (const diagnostic of result.diagnostics) process.stderr.write(`${diagnostic}\n`);
     process.exit(1);
   }
-  process.stdout.write(`audit-import-cycles: ${graph.size} modules checked; ${recorded.length} recorded cycles hold`
-    + ` ${recorded.flat().length} files\n`);
+  process.stdout.write(`audit-import-cycles: ${graph.size} modules checked; the record holds`
+    + ` ${[...recorded.values()].flat().length} looping imports\n`);
 }
 
 if (await isMainModule(import.meta, process.argv[1])) {
