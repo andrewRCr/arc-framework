@@ -26,8 +26,16 @@ From GitHub's published REST description and GraphQL introspection.
   there: it adds the review verdict, open threads and `viewerCanMergeAsAdmin`, and still cost one point. That pull
   request read `BLOCKED` with `REVIEW_REQUIRED`.
 
+- `PullRequest.canBeRebased`, 2026-12-22: on the three public repositories sampled that allow rebasing (`cli/cli`,
+  `pnpm/pnpm`, `rust-lang/cargo`), it was true for all 85 mergeable pull requests with a linear history and for two of
+  three that contain a merge commit. Where a repository does not allow rebasing it read false throughout. A rebase that
+  conflicts on an earlier commit while the final merge is clean was reproduced with Git; what the field says for that
+  case was not tested.
+
 **This repository's `main`:** one ruleset, no classic protection. It requires `ci-ok` from integration 15368, does not
-require a current base, allows only merge commits, and requires review threads to be resolved.
+require a current base, allows only merge commits, and requires review threads to be resolved. No account may bypass it
+(`current_user_can_bypass: never`), and `viewerCanMergeAsAdmin` read false for an administrator on a draft pull request
+there (#1595).
 
 **The merge state in practice,** 2026-12-22:
 
@@ -144,5 +152,26 @@ Where each finding went:
 | Round 2: F2, F5, F7                     | cut: ARC no longer decides which result satisfies a check                    |
 | Round 2: F6                             | the general limit                                                            |
 | Round 2: F8                             | cut: ARC does not lift the draft lock early                                  |
+
+### Loop 2
+
+- Pass 1, a full review of the reshaped draft, independent, returned 12 findings. All were accepted as fixes: 1
+  critical, 7 major and 4 minor as verified. The reviewer graded F2 critical, and F9 and F10 major.
+- **From an earlier cause:** F2. A fallback had made ARC's reading of the checks decide again, so it was cut. F7 is
+  close to it, and its fix also stops that reading from deciding.
+- **A decision it narrowed:** "ask anyway" was open to any account and is now only for one that may bypass the rules
+  (F1).
+
+| Finding    | Where it went                                                                                                         |
+| ---------- | --------------------------------------------------------------------------------------------------------------------- |
+| F1         | § A review the host still waits for holds the ask                                                                     |
+| F2         | cut: the fallback in § Unknowns and Assumptions                                                                       |
+| F3, F4, F5 | § GitHub's merge state decides: the cases under `BLOCKED`                                                             |
+| F6, F7     | § GitHub's merge state decides: every step that admits a merge                                                        |
+| F8         | § GitHub's merge state decides: the `DIRTY` row                                                                       |
+| F9         | § An approval ends only when something it covers has changed; the question at a new head is in `merge-approval-carry` |
+| F10        | § The merge method follows the branch                                                                                 |
+| F11        | the problem table, and § An approval ends only when something it covers has changed                                   |
+| F12        | § Cost                                                                                                                |
 
 ---
