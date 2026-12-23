@@ -17,9 +17,9 @@
 
 ## Problem / Motivation
 
-Under `branch.protection: full` an Errand asks its person twice, at its change gate and at its merge, and the second
-answer rarely changes anything (§ The merge given ahead, what it rests on). The merge still has to be the person's own
-decision. What can change is when they give it.
+Under `branch.protection: full` an Errand asks the person twice, at its change gate and at its merge. In this project's
+record the second answer changed nothing: all 72 merge asks were answered yes (§ The merge given ahead, what it rests
+on). The merge still has to be the person's own decision. What can change is when they give it.
 
 ## Success Signal
 
