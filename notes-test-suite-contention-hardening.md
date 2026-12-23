@@ -317,6 +317,30 @@ their file.
 known-failures change lands after a third review pass, 12-23 at the earliest, so the lifted run's dispatch (4.5.a)
 moves to the first evening after 4.4; 12-24 suits, with the Owner away from about 3 to 8 pm CT.
 
+## Task 4.3's audit, second half, 2026-12-23
+
+Full-depth audit of the rest of 4.3 (4.3.c, reading shard records, the script and its npm script) against the merged
+code at `254bb07f5b`, with inbound `1ee102bb` and `6d42736d`'s 4.3.c item as inputs. Context for the build:
+
+- `isTimeLimit` and `matches` are still private to `src/lib/portability-check/rule.ts`, `parsePortabilityRecord` is
+  exported, and `records.ts`'s `parseRecord` still takes only Windows and macOS archives and refuses a record whose
+  shard differs from its archive's name. A lifted job's record names shard 1 of 1 under a name carrying its job, so the
+  reader keeps its own name check and never compares the two.
+- The record is a second file in the report's archive (`full-portability-record.json`); `githubDerivationPort`'s
+  download reads only the report file today. Runs before `66c4003482`, the timing archives and every report without
+  the file take § 6's "Reports without the record" path.
+- A record's tasks keep each file's definition order, which is the order its cases ran unless they run concurrently,
+  so "the case right after a cut case" is read within one record, one shard attempt. A cut is § 15's: Vitest's case
+  or per-case-hook stop as the record marks it, never a helper's limit.
+- A suite's or file's own errors hold its `beforeAll` and `afterAll` stops; the record does not name the phase, except
+  through the around-hook message and the children's states. 4.5.b reads a lifted suite hook's phases that way.
+- Run `51431944110`, started by hand on `main` at `66c4003482` (A2), was still running at 4:30 pm CT; 4.3.c's
+  real-run check and 4.4's plan both read it once it completes.
+- `6d42736d`'s other items wait at their own tasks (5.1, 5.4, 6.3). Its default polls (`vi.waitFor`, `expect.poll`
+  and `vi.waitUntil` without a timeout, about 25 calls) end as ordinary failures, which no timer reading can see, so
+  4.3.c has nothing to classify for them. § Limits a test checks already gives a polling deadline a class; that the
+  inventory and the rule missed the default ones goes through the amendment gate before 5.5.
+
 ## Task-list review, loop 1
 
 - **Pass 1 of 2** (2026-12-17; `Class` `Heavy`): one fresh headless Codex pass (gpt-6.3-astra, xhigh) through the
