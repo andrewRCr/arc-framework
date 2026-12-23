@@ -20,6 +20,7 @@ import { createLocalPrepareDependencies } from "../../src/scripts/review-gate/ru
 import { prepareLocalReview } from "../../src/scripts/review-gate/runtime/local-prepare.js";
 import { createLocalAttestDependencies } from "../../src/scripts/review-gate/runtime/local-attest-composition.js";
 import { attestLocalReviewCommand } from "../../src/scripts/review-gate/runtime/local-attest-command.js";
+import { HEAD_CHECKS_UNREPORTED_NOTE as unreported } from "../../src/scripts/review-gate/checks-await.js";
 import { createReviewStatusPort } from "../../src/scripts/review-gate/status-composition.js";
 import { resolveReviewStatus, ReviewStatusCommandResultSchema } from "../../src/scripts/review-gate/status.js";
 import { readErrandRoutedObligation } from "../../src/scripts/review-gate/status-errand.js";
@@ -95,7 +96,7 @@ async function withHost<T>(bin: string, run: () => Promise<T>): Promise<T> {
 }
 
 async function installHost(root: string, headSha: string, remote: string, branch: string,
-  event: "pull_request" | "workflow_dispatch" | null = "pull_request"): Promise<string> {
+  event: "pull_request" | "workflow_dispatch" | null = "pull_request", contexts: string[] = []): Promise<string> {
   const bin = join(root, ".arc-fixture", "bin");
   await mkdir(bin, { recursive: true });
   const candidate = {
@@ -128,7 +129,8 @@ else if (command === "api repos/${repository}/pulls/${pullRequest}") {
     ["--git-dir", ${JSON.stringify(remote)}, "rev-parse", "refs/heads/main"], { encoding: "utf8" }).trim();
   print({ ...pull, base: { ...pull.base, sha } });
 }
-else if (command === "api repos/${repository}/branches/main") print({});
+else if (command === "api repos/${repository}/branches/main")
+  print(${JSON.stringify(contexts.length === 0 ? {} : { protection: { required_status_checks: { contexts } } })});
 else if (command === "api repos/${repository}") print({ allow_merge_commit: true, allow_squash_merge: false, allow_rebase_merge: false });
 else if (command === "api graphql") print(${JSON.stringify(hostReview)});
 else if (command === "api --paginate")
@@ -376,7 +378,8 @@ async function reviewedErrand(
       expect(result.exitCode, result.stdout + result.stderr).toBe(expectedExitCode);
       return JSON.parse(result.stdout) as unknown;
     }),
-    setHostRun: (event: "pull_request" | "workflow_dispatch" | null) => installHost(root, headSha, remote, branch, event) };
+    setHostRun: (event: "pull_request" | "workflow_dispatch" | null, contexts: string[] = []) =>
+      installHost(root, headSha, remote, branch, event, contexts) };
 }
 
 /** Publish one base-side edit to an existing file, leaving the checkout untouched. */
@@ -775,28 +778,31 @@ describe("Errand review carry across an approved base merge", () => {
 
 
 it.each([
-  [null, "checks-pending", "pending"],
-  ["workflow_dispatch", "checks-pending", "pending"],
-  ["pull_request", "settled", "green"],
-] as const)("projects an Errand's merge ask from %s checks", async (event, state, requiredChecks) => {
+  [null, [], "settled", "unreported"],
+  ["workflow_dispatch", [], "settled", "unreported"],
+  [null, ["ci-ok"], "checks-pending", "pending"],
+  ["pull_request", [], "settled", "green"],
+] as const)("projects an Errand's merge ask from %s checks with %j configured", async (event, contexts, state, requiredChecks) => {
   const fixture = await reviewedErrand("hosted", "disjoint", { config: "review.checks_await_initial_poll_interval_seconds: 1\n" });
-  await fixture.setHostRun(event);
+  await fixture.setHostRun(event, [...contexts]);
   await advanceBase({ cwd: fixture.root, paths: fixture.paths.base });
-  expect(await fixture.status()).toMatchObject({
-    state, requiredChecks, ...(requiredChecks === "pending" ? { requiredChecksDetail: "This head's checks have not reported." } : {}),
-  });
+  const status = await fixture.status();
+  expect(status).toMatchObject({ state, requiredChecks });
+  expect("requiredChecksDetail" in status ? status.requiredChecksDetail : undefined)
+    .toBe(requiredChecks === "unreported" ? unreported : undefined);
 });
 
 
 it.each([
-  [null, "pending"], ["workflow_dispatch", "pending"], ["pull_request", "green"],
-] as const)("waits for the Errand's own run with %s checks", async (event, state) => {
+  [null, [], "unreported"], ["workflow_dispatch", [], "unreported"], [null, ["ci-ok"], "pending"], ["pull_request", [], "green"],
+] as const)("waits for the Errand's own run with %s checks and %j configured", async (event, contexts, state) => {
   const fixture = await reviewedErrand("hosted", "disjoint");
-  await fixture.setHostRun(event);
-  expect(await fixture.awaitChecks()).toMatchObject({
-    state, ...(state === "pending" ? { nextAction: "await", detail: "This head's checks have not reported." }
-      : { checks: [{ witness: { repository, headSha: fixture.target.headSha, pullRequest, event: "pull_request", runId: 151 } }] }),
-  });
+  await fixture.setHostRun(event, [...contexts]);
+  expect(await fixture.awaitChecks()).toMatchObject({ state, ...{
+    unreported: { nextAction: "complete", checks: [], detail: unreported },
+    pending: { nextAction: "await", checks: [{ name: "ci-ok", state: "pending" }] },
+    green: { checks: [{ witness: { repository, headSha: fixture.target.headSha, pullRequest, event: "pull_request", runId: 151 } }] },
+  }[state] });
 });
 
 it("refuses replacement refs before accepting the Errand's own run", async () => {

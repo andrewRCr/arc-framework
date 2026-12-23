@@ -23,7 +23,10 @@ export function olderCandidate(owner: OwnerIdentity, attestedBy: string, baseRev
   return { reference, content, candidateId: attestation.candidateId, candidateSubjectDigest: subject.subjectDigest };
 }
 
-/** Install a GitHub double whose pull request and merge read real remote refs. */
+/**
+ * install a GitHub double whose pull request and merge read real remote refs. its rollup names a passing check until
+ * `reportRuns` sets the pull request's own runs, after which no required status check is configured or reported.
+ */
 export async function installReviewScenarioHost(input: {
   directory: string; origin: string; repository: string; branch: string; pull: number;
   stackTip?: { branch: string; pull: number };
@@ -51,6 +54,12 @@ const pr = { number: ${pull}, url, state: merged ? "MERGED" : closed ? "CLOSED" 
   headRefOid: head };
 const print = value => console.log(JSON.stringify(value));
 const stackTip = ${JSON.stringify(stackTip ?? null)};
+const runsFile = ${JSON.stringify(join(bin, "runs.json"))};
+const runs = fs.existsSync(runsFile) ? JSON.parse(fs.readFileSync(runsFile, "utf8")).map(run => ({
+  id: 151, workflow_id: 73, name: "CI", run_number: 8, run_attempt: 1, event: "pull_request", status: "completed",
+  conclusion: "success", head_sha: head, repository: { id: 49, full_name: repository },
+  pull_requests: [{ number: ${pull}, head: { sha: head }, base: { repo: { id: 49 } } }], ...run,
+})) : null;
 if (command === "repo view") print({ nameWithOwner: repository, defaultBranchRef: { name: "main" } });
 else if (command === "pr ready") process.exitCode = 0;
 else if (command === "pr list") {
@@ -61,7 +70,15 @@ else if (command === "pr list") {
   print(matches ? [keys.includes("isCrossRepository") ? { ...pr, isCrossRepository: false } : pr] : []);
 }
 else if (command === "pr view") print(hasPr ? { ...pr, isCrossRepository: false } : {});
-else if (command === "pr checks") print([{ name: "CI", state: "SUCCESS", bucket: "pass", link: "" }]);
+else if (command === "pr checks" && runs === null) print([{ name: "CI", state: "SUCCESS", bucket: "pass", link: "" }]);
+else if (command === "pr checks" && args.includes("--required")) {
+  console.error("no required checks reported on the '" + branch + "' branch");
+  process.exitCode = 1;
+}
+else if (command === "pr checks") print(runs.map(run => ({ name: run.name, state: run.status === "completed"
+  ? run.conclusion.toUpperCase() : "IN_PROGRESS", bucket: run.status !== "completed" ? "pending"
+  : run.conclusion === "success" ? "pass" : "fail",
+  link: "https://github.com/" + repository + "/actions/runs/" + run.id + "/job/" + (run.id + 1000) })));
 else if (command === "api repos/" + repository) print({ allow_merge_commit: true, allow_squash_merge: false, allow_rebase_merge: false });
 else if (command === "api repos/" + repository + "/branches/main") print({});
 else if (command === "api repos/" + repository + "/commits/" + testMerge) print({ parents: [{ sha: base }, { sha: head }] });
@@ -74,7 +91,8 @@ else if (stackTip && command === "api repos/" + repository + "/pulls/" + stackTi
   base: { ref: branch, sha: head, repo: { full_name: repository } }, mergeable: true,
 });
 else if (stackTip && command === "api graphql") print({ data: { repository: { pullRequest: { reviewDecision: null } } } });
-else if (command === "api --paginate") print([[]]);
+else if (command === "api --paginate") print(runs !== null && args.some(arg => arg.includes("/actions/runs?"))
+  ? [{ workflow_runs: runs }] : [[]]);
 else if (command === "api repos/" + repository + "/pulls/${pull}/merge") {
   fs.appendFileSync(attempts, base + "\\n");
   const nextBase = process.env.ARC_TEST_HOST_ADVANCE_BASE;
@@ -98,6 +116,8 @@ else { console.error("Unexpected host invocation:", ...args); process.exitCode =
   }
   return {
     open: () => writeFile(join(bin, "open"), ""),
+    /** set the pull request's own runs at its current head, where an empty list is a project whose runs never report */
+    reportRuns: (runs: Record<string, unknown>[]) => writeFile(join(bin, "runs.json"), JSON.stringify(runs)),
     close: () => writeFile(join(bin, "closed"), ""),
     attempts: () => readFile(join(bin, "merge-attempts"), "utf8").then(value => value.trim().split("\n"), () => []),
     merges: () => readFile(join(bin, "merge-calls"), "utf8").then(value => value.trim().split("\n"), () => []),

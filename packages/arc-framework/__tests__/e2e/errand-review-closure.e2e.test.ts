@@ -12,6 +12,7 @@ import { RespondEnvelopeSchema } from "../../src/scripts/review-gate/core/review
 import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
+import { HEAD_CHECKS_UNREPORTED_NOTE as unreported } from "../../src/scripts/review-gate/checks-await.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { localOutcome } from "../fixtures/review-outcome.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
@@ -37,7 +38,8 @@ const standardReview = { obligation: "required", reasons: ["sensitive-change-set
 const resolveArgv = ["review", "resolve", "-"];
 const mergeArgv = ["errand", "merge", slug, "-", "--json"];
 
-async function errand(withPriorReview = true, candidateHistory?: "absent" | "retained", checks?: object, incremental = false, ceiling = 8) {
+async function errand(withPriorReview = true, candidateHistory?: "absent" | "retained", checks?: object, incremental = false, ceiling = 8,
+  config = "") {
   const { sibling: cwd, primary, origin, cleanup } = await setupWorktreeSiblings({ siblingBranch: branch });
   onTestFinished(cleanup);
   const exec = makeGitExec(cwd);
@@ -49,7 +51,7 @@ async function errand(withPriorReview = true, candidateHistory?: "absent" | "ret
   await mkdir(join(cwd, ".arc", "system"), { recursive: true });
   const sources = candidateHistory === "retained" ? "delegated-agent, codex-pr" : "delegated-agent";
   await writeFile(join(cwd, ".arc", "system", "arc-config.yml"),
-    `branch.base: main\nbranch.protection: full\nreview.standard_sources: [${sources}]\nreview.standard_max_passes: ${ceiling}\n`);
+    `branch.base: main\nbranch.protection: full\nreview.standard_sources: [${sources}]\nreview.standard_max_passes: ${ceiling}\n${config}`);
   if (checks !== undefined) await writeFile(join(cwd, ".arc", "system", "arc-checks.yml"), JSON.stringify({ checks }));
   await mkdir(join(cwd, ".arc", "user"), { recursive: true });
   await writeFile(join(cwd, ".arc", "user", ".npmignore"), "*\n");
@@ -216,6 +218,46 @@ it.each([false, true])("merges without an earlier look after disjoint base movem
     expect(await f.host.attempts()).toEqual(duringHostMerge ? [f.base, tip] : [tip]);
     expect(await f.git("rev-parse", "HEAD")).toBe(f.head);
   }, scenarioTimeout);
+
+/** read the Errand's merge ask and its waiter at one head, as the session does before and after approval */
+async function checksAtAsk(f: Fixture, headSha: string) {
+  const status = readResult(await f.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha })]), 0);
+  const waited = readResult(await f.cli(["review", "checks", "await", "--repository", repository,
+    "--pull-request", String(pullRequest), "--head-sha", headSha]), 0);
+  return { status: { requiredChecks: status.requiredChecks, requiredChecksDetail: status.requiredChecksDetail }, waited };
+}
+
+it.each([
+  ["no run reports", "lands"], ["a failed run stops the approved merge", "fails"], ["a moved head needs a fresh ask", "moves"],
+] as const)("merges an Errand head with no required status check where %s", async (_label, outcome) => {
+  const f = await errand(false, undefined, undefined, false, 8, "review.checks_await_initial_poll_interval_seconds: 1\n");
+  await f.host.reportRuns([]);
+  let approved = { ...await approval(f), lane: "auto" };
+  expect(await checksAtAsk(f, f.head)).toEqual({ status: { requiredChecks: "unreported", requiredChecksDetail: unreported },
+    waited: { schemaVersion: 1, mode: "review-checks-await", repository, pullRequest, headSha: f.head,
+      state: "unreported", nextAction: "complete", checks: [], detail: unreported } });
+  if (outcome === "fails") await f.host.reportRuns([{ conclusion: "failure" }]);
+  if (outcome === "moves") {
+    await writeFile(join(f.cwd, "moved.ts"), "export const moved = true;\n");
+    await f.git("add", "moved.ts");
+    await f.git("commit", "-m", "Move the approved head");
+    await f.git("push", "origin", "HEAD");
+  }
+  if (outcome !== "lands") {
+    const stopped = readResult(await merge(f, approved), 0);
+    expect(stopped, JSON.stringify(stopped)).toMatchObject({ state: "invalidated", nextAction: "request-approval",
+      reason: outcome === "fails" ? "checks-failed" : "target-moved",
+      continuation: { kind: "terminal-explanation", terminalExplanation: expect.stringContaining("fresh approval") } });
+    expect(await f.host.merges()).toEqual([]);
+    if (outcome === "fails") await f.host.reportRuns([{ conclusion: "success", run_attempt: 2 }]);
+    const head = await f.git("rev-parse", "HEAD");
+    approved = { ...await approval(f, head), lane: "auto" };
+    expect(await checksAtAsk(f, head)).toMatchObject(outcome === "fails"
+      ? { status: { requiredChecks: "green" }, waited: { state: "green", checks: [{ witness: { headSha: head, runId: 151 } }] } }
+      : { status: { requiredChecks: "unreported", requiredChecksDetail: unreported }, waited: { state: "unreported" } });
+  }
+  await finishMerge(f, approved);
+}, scenarioTimeout);
 
 it.each([false, true])("returns the exact reconcile for two merge bases (base moved during host merge: %s)",
   async duringHostMerge => {

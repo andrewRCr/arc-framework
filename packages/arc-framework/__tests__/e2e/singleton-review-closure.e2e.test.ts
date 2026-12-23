@@ -15,6 +15,7 @@ import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/loc
 import { publishNativeReviewApproval } from "../../src/scripts/review-gate/runtime/native-review-approval.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
+import { HEAD_CHECKS_UNREPORTED_NOTE as unreported } from "../../src/scripts/review-gate/checks-await.js";
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
 import { reviewEvidenceFixture } from "../fixtures/review-evidence.js";
 import { approveDispositionState, createDispositionSet, proposeDispositionSet } from "../../src/scripts/review-gate/core/dispositions.js";
@@ -40,7 +41,8 @@ const testTimeout = 360_000;
 const adoptionTimeout = 480_000;
 const reviewedPath = "src/reviewed.ts";
 
-async function singleton(options: { adopt?: boolean; seed?: boolean; incremental?: boolean; watch?: boolean; binary?: boolean; ceiling?: number } = {}) {
+async function singleton(options: { adopt?: boolean; seed?: boolean; incremental?: boolean; watch?: boolean; binary?: boolean; ceiling?: number;
+  config?: string; } = {}) {
   const cwd = await createTempRepo("arc-singleton-closure-");
   onTestFinished(() => cleanupTempDir(cwd));
   const runGit = (...args: string[]) => git(cwd, args);
@@ -48,7 +50,7 @@ async function singleton(options: { adopt?: boolean; seed?: boolean; incremental
   const url = `https://github.com/${repository}.git`;
   await mkdir(join(cwd, ".arc", "system"), { recursive: true });
   await writeFile(join(cwd, ".arc", "system", "arc-config.yml"),
-    `branch.base: main\narchive.cadence: manual\nstorage.track_design_docs: none\nreview.standard_sources: [delegated-agent]\nreview.standard_max_passes: ${options.ceiling ?? 8}\n`);
+    `branch.base: main\narchive.cadence: manual\nstorage.track_design_docs: none\nreview.standard_sources: [delegated-agent]\nreview.standard_max_passes: ${options.ceiling ?? 8}\n${options.config ?? ""}`);
   await writeFile(join(cwd, ".arc", "system", "arc-checks.yml"), JSON.stringify({
     checks: { verification: { command: [process.execPath, "-e", "process.exit(0)"], inputs: ["src/**"], gate: "merge" } },
   }));
@@ -249,6 +251,36 @@ async function assertOrderedRead(f: Fixture, trees: [string, string]) {
     }) },
   ]) });
 }
+
+it.each([
+  ["no run reports", null], ["a failed run stops the approved merge", "failure"],
+] as const)("lands a head with no required status check where %s", async (_label, conclusion) => {
+  const f = await singleton({ config: "review.checks_await_initial_poll_interval_seconds: 1\n" });
+  await f.host.reportRuns([]);
+  await readyForPublish(f);
+  expect(readResult(await publish(f), 0)).toMatchObject({ status: "published" });
+  await f.open();
+  const ready = readResult(await checkpoint(f), 0);
+  expect(ready, JSON.stringify(ready)).toMatchObject({ state: "ready", nextAction: "request-approval", payload: {
+    statusSummary: { requiredChecks: "unreported", requiredChecksDetail: unreported, checkEvidence: [] } } });
+  expect(ready.payload.interlockSurface.machineEvidence.text).toContain(`- Required checks: ${unreported}`);
+  let handle = ready.payload.checkpointHandle as string;
+  if (conclusion !== null) {
+    await f.host.reportRuns([{ conclusion }]);
+    const stopped = readResult(await merge(f, handle), 0);
+    expect(stopped, JSON.stringify(stopped)).toMatchObject({ state: "invalidated", reason: "checks-failed",
+      remedy: { argv: ["arc", "integrate", "checkpoint", slug] } });
+    expect(await f.host.merges()).toEqual([]);
+    await f.host.reportRuns([{ conclusion: "success", run_attempt: 2 }]);
+    const renewed = readResult(await f.cli(stopped.remedy.argv.slice(1)), 0);
+    expect(renewed, JSON.stringify(renewed)).toMatchObject({ state: "ready", payload: { statusSummary: {
+      requiredChecks: "green", checkEvidence: [{ name: "CI", witness: { event: "pull_request", runId: 151 } }] } } });
+    handle = renewed.payload.checkpointHandle as string;
+  }
+  const merged = readResult(await merge(f, handle), 0);
+  expect(merged, JSON.stringify(merged)).toMatchObject({ state: "merged" });
+  expect(await f.host.merges()).toHaveLength(1);
+}, testTimeout);
 
 it.each([false, true])("blocks publication and landing on a pending look (resumed publication: %s)", async resumed => {
   const f = await singleton();

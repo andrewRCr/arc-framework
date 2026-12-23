@@ -1014,7 +1014,7 @@ export function composeDeliveryReviewObligation(input: {
   });
 }
 
-export const RequiredCheckStatusSchema = z.enum(["green", "pending", "failed", "not-required", "unavailable"]);
+export const RequiredCheckStatusSchema = z.enum(["green", "pending", "failed", "not-required", "unreported", "unavailable"]);
 export type RequiredCheckStatus = z.infer<typeof RequiredCheckStatusSchema>;
 const ReviewStatusMovementSchema = z.enum(["disjoint", "overlapping", "unknown"]);
 

@@ -30,13 +30,27 @@ it("waits once for a first report and accepts the second read", async () => {
   await expect(observe(host)).resolves.toMatchObject({ state: "green", checks: [{ name: "CI", witness }] });
 });
 
-it("waits once, then says the head's checks have not reported", async () => {
+const unreported = "ARC found no required status check in the base branch's protection or rulesets, and this head's "
+  + "checks have not reported. ARC reads no other merge rule, so the host still decides the merge.";
+
+it("waits once, then notes that it found no required status check and the head's checks have not reported", async () => {
   let observations = 0;
   const host = publishedCheckHost({ runs: () => { observations++; return []; } });
-  await expect(observe(host)).resolves.toMatchObject({
-    state: "pending", nextAction: "retry", checks: [], detail: "This head's checks have not reported.",
+  await expect(observe(host)).resolves.toEqual({
+    schemaVersion: 1, mode: "review-checks-observe", ...publishedTarget,
+    state: "unreported", nextAction: "complete", checks: [], detail: unreported,
   });
   expect(observations).toBe(2);
+});
+
+it("holds a configured required context that has not reported after the reread", async () => {
+  let observations = 0;
+  const host = publishedCheckHost({ contexts: ["ci-ok"], runs: () => { observations++; return []; } });
+  await expect(observe(host)).resolves.toEqual({
+    schemaVersion: 1, mode: "review-checks-observe", ...publishedTarget,
+    state: "pending", nextAction: "retry", checks: [{ name: "ci-ok", state: "pending" }], diagnosticFailures: [],
+  });
+  expect(observations).toBe(0);
 });
 
 
@@ -49,7 +63,7 @@ it.each([
   ["missing association", { pull_requests: [] }],
 ] as const)("excludes a %s run from the fallback", async (_label, overrides) => {
   const host = publishedCheckHost({ runs: () => [pullRequestRun(overrides)] });
-  await expect(observe(host)).resolves.toMatchObject({ state: "pending", checks: [], detail: "This head's checks have not reported." });
+  await expect(observe(host)).resolves.toMatchObject({ state: "unreported", checks: [], detail: unreported });
 });
 
 it("does not treat a required row linked to a diagnostic dispatch as green", async () => {

@@ -34,7 +34,7 @@ import {
 import { readCheckpointVerificationTask, requireClosedVerificationTask, VerificationTaskEvidenceSchema, VerificationTaskRefusal } from "../../lib/work-unit/verification-task.js";
 import { ReviewClosureSchema, standingAcceptedRisk, type ReviewClosure } from "../review-gate/review-closure-schema.js";
 import { describeAcceptedReviewRisk } from "../../lib/store/kinds/review/decision/accepted-stop-schema.js";
-import { RequiredCheckSchema } from "../review-gate/checks-await.js";
+import { HEAD_CHECKS_UNREPORTED_NOTE, RequiredCheckSchema } from "../review-gate/checks-await.js";
 import { RequiredCheckStatusSchema } from "../review-gate/status.js";
 import {
   ChangeRequestMergeObservationSchema,
@@ -1729,8 +1729,9 @@ async function finishReadyCheckpoint(input: ReadyCheckpointInput): Promise<Integ
     });
   }
   assertReadyCheckpointBinding(input);
+  // an unreported head goes to the ask with its note: no required status check was found and no run may ever report
   if (!delivery && composition.statusSummary.checkEvidence !== undefined
-    && composition.statusSummary.requiredChecks !== "green") {
+    && composition.statusSummary.requiredChecks !== "green" && composition.statusSummary.requiredChecks !== "unreported") {
     return checkpointOperationRefusal(request.workUnit, composition.statusSummary.requiredChecksDetail
       ?? `Checks on this head are ${composition.statusSummary.requiredChecks}. Retry after the pull request's checks pass.`);
   }
@@ -1883,7 +1884,8 @@ function renderReadyCheckpoint(input: ReadyCheckpointInput, observations: {
         kind: "required-checks",
         label: "Required checks",
         clean: checks === "green" || checks === "not-required",
-        evidence: `Required-check state is ${checks} on the exact approved head.`,
+        evidence: checks === "unreported" ? HEAD_CHECKS_UNREPORTED_NOTE
+          : `Required-check state is ${checks} on the exact approved head.`,
       },
       {
         kind: "merge-method",

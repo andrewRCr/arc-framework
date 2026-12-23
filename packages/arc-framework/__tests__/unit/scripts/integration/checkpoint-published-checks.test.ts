@@ -1,7 +1,7 @@
 /** Checkpoint approval from live pull-request checks. */
 import { expect, it } from "vitest";
 import { checkpointIntegration } from "../../../../src/scripts/integration/checkpoint.js";
-import { observeRequiredChecks } from "../../../../src/scripts/review-gate/checks-await.js";
+import { HEAD_CHECKS_UNREPORTED_NOTE as unreported, observeRequiredChecks } from "../../../../src/scripts/review-gate/checks-await.js";
 import { createGhRequiredChecksPort } from "../../../../src/scripts/review-gate/hosts/github/checks-await.js";
 import { checkpointDependencies } from "../../../helpers/integration-checkpoint.js";
 import { publishedCheckHost, publishedTarget, pullRequestRun } from "../../../helpers/github-published-checks.js";
@@ -26,11 +26,30 @@ function checkpoint(host: ReturnType<typeof publishedCheckHost>) {
   return checkpointIntegration({ schemaVersion: 1, workUnit: "example" }, deps);
 }
 
-it("holds approval while the head's checks have not reported and resumes when the pull request runs", async () => {
+it("asks for approval with a note where it finds no required status check and the head's checks have not reported", async () => {
+  const host = publishedCheckHost({ runs: () => [] });
+  const result = await checkpoint(host);
+  expect(result).toMatchObject({
+    state: "ready", nextAction: "request-approval", payload: {
+      statusSummary: { requiredChecks: "unreported", requiredChecksDetail: unreported, checkEvidence: [] },
+      interlockSurface: { machineEvidence: { state: "exceptions" } },
+    },
+  });
+  if (result.state !== "ready") throw new Error("expected a ready checkpoint");
+  expect(result.payload.interlockSurface.machineEvidence.text).toContain(`- Required checks: ${unreported}`);
+});
+
+it("holds approval while a configured required check has not reported and resumes when the pull request runs", async () => {
   let reports = false;
-  const host = publishedCheckHost({ runs: () => reports ? [pullRequestRun()] : [] });
+  const host = publishedCheckHost({
+    contexts: ["CI"],
+    rows: () => reports ? [{ name: "CI", state: "SUCCESS", bucket: "pass",
+      link: "https://github.com/owner/repo/actions/runs/151/job/123" }] : [],
+    runs: () => reports ? [pullRequestRun()] : [],
+  });
   await expect(checkpoint(host)).resolves.toMatchObject({
-    state: "blocked", detail: "This head's checks have not reported.",
+    state: "blocked", detail: "Checks on this head are pending. Retry after the pull request's checks pass.",
+    remedy: { argv: ["arc", "integrate", "checkpoint", "example"] },
   });
   reports = true;
   await expect(checkpoint(host)).resolves.toMatchObject({

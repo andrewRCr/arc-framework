@@ -19,7 +19,7 @@ import {
 } from "../../../../src/scripts/integration/errand-merge.js";
 import { IntegrationBindingChangedError } from
   "../../../../src/scripts/integration/merge.js";
-import { RequiredChecksObservationResultSchema } from
+import { HEAD_CHECKS_UNREPORTED_NOTE, RequiredChecksObservationResultSchema } from
   "../../../../src/scripts/review-gate/checks-await.js";
 import { composeErrandFinalPlan, createErrandMergeDependencies } from "../../../../src/scripts/integration/errand-merge-composition.js";
 import { ReviewClosureSchema } from "../../../../src/scripts/review-gate/review-closure-schema.js";
@@ -1192,10 +1192,11 @@ describe("Errand merge operation", () => {
 
 
 it.each([
-  [null, "awaiting-checks"], ["workflow_dispatch", "awaiting-checks"], ["pull_request", "merged"],
-] as const)("lets the Errand merge observe %s checks before landing", async (event, state) => {
+  [null, [], "merged", "unreported"], ["workflow_dispatch", [], "merged", "unreported"],
+  [null, ["ci-ok"], "awaiting-checks", "pending"], ["pull_request", [], "merged", "green"],
+] as const)("lets the Errand merge observe %s checks with %j configured before landing", async (event, contexts, state, checks) => {
   const { value, state: effects } = dependencies();
-  const runner = publishedCheckHost({ runs: () => event === null ? [] : [pullRequestRun({ event })] });
+  const runner = publishedCheckHost({ contexts: [...contexts], runs: () => event === null ? [] : [pullRequestRun({ event })] });
   const cwd = await mkdtemp(join(tmpdir(), "arc-errand-checks-"));
   onTestFinished(() => rm(cwd, { recursive: true, force: true }));
   await mkdir(join(cwd, ".arc/system"), { recursive: true });
@@ -1204,12 +1205,12 @@ it.each([
     slug: identity.slug, identity: "andrew", hostedRunner: runner });
   const result = await mergeErrand(request, { ...value, observeChecks: composed.observeChecks });
   expect(result).toMatchObject({
-    state, ...(state === "awaiting-checks" ? { detail: "This head's checks have not reported.", checks: [] } : {}),
+    state, ...(state === "awaiting-checks" ? { reason: "checks-pending", checks: [{ name: "ci-ok", state: "pending" }] } : {}),
   });
   expect(effects.mergeCalls).toBe(state === "merged" ? 1 : 0);
-  if (state === "merged") {
-    await expect(composed.observeChecks(approvedTarget)).resolves.toMatchObject({
-      state: "green", checks: [{ witness: { event: "pull_request", runId: 151 } }],
-    });
-  }
+  await expect(composed.observeChecks(approvedTarget)).resolves.toMatchObject({ state: checks, ...{
+    unreported: { checks: [], detail: HEAD_CHECKS_UNREPORTED_NOTE },
+    pending: { checks: [{ name: "ci-ok", state: "pending" }] },
+    green: { checks: [{ witness: { event: "pull_request", runId: 151 } }] },
+  }[checks] });
 });
