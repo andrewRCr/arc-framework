@@ -509,6 +509,22 @@ other looks as `advisory-design-review-report.md`. What was taken, and why:
 
 Background only. `spec-shared-inbox-model.md` holds every rule and decision.
 
+### How the build is reviewed
+
+Owner, 2026-12-23, 12:47 and 12:48 pm CT, in the build session: "you can batch all non-verification phases under deferred
+review, as per the protocol, with atomic commits as you go; use /delegate wherever applicable", then "we need to pause
+and check if other work has merged first at some point - 3.2 I think; any such instances we should still adhere to,
+just *otherwise* deferred review".
+
+- **Covers:** Phases 1 to 6. Each task is committed and closed by itself once its checks pass. It ends before Phase 7.
+- **Stops that stay:**
+    - before 3.2: check whether `review-orchestration-right-sizing` has landed, message project-manager.ARC, and bring
+      the Owner the choice. Nothing past 3.1 starts before the answer.
+    - 5.6.a: raising a row of today's commands in `store-cli-counts.e2e.test.ts`.
+    - 6.4.b: the Owner reads the drafted opening sentences before they are saved.
+    - 6.4.c: deleting working-memory entry `a84df9d5`, and queuing the two entries that wait for a date.
+    - the protocol's own stops: an unsettled design question, or a failed check with no in-scope fix.
+
 ### Size and order
 
 - Estimated at 12 to 16 hours of the maintainer's time, before the specification was written. The specification added
