@@ -128,7 +128,7 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
           marker that cannot be read is a warning beside the move.
         - An added entry observes only the record that says whether its destination takes entries.
 
-    - `[ ]` **2.1.b A late edit names the copy it replaces**
+    - `[x]` **2.1.b A late edit names the copy it replaces**
         - `came-back.ts` decides whether an entry came back after it moved, and what may be done with it. The move, the
           queue's offer and every later command that takes an entry share it. It reads only the latest receipt from that
           list, because the next step can lie in another person's inbox.
