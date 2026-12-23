@@ -16,10 +16,10 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** draft-design § Draft in the resolved level — compose the Owner's ask for a plain-agent screen of six to eight
-  loaded instructions, with pass marks and cost
+- **Next Action:** draft-design § Draft in the resolved level — ask the Owner to approve a plain-agent screen of
+    six to eight loaded instructions, with pass marks and cost
 
-- **State at Handoff:** `8d2307de7136ac5c95e3ea8fdb0f584ff3196791`
+- **State at Handoff:** `c12a72ba65981a4ef0f4ec4a95c4190f8f55e46e`
 - **Commit at Handoff:** `03ae737e69882b749e931cf0ef2151d8a86cfe8c`
 
 - **PR URL:** [none]
