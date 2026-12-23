@@ -16,9 +16,9 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** draft-design § Draft in the resolved level — bring every round's results and the audit method into the draft, then settle its § Open
+- **Next Action:** draft-design § Draft in the resolved level — bring the results and the audit method into the draft
 
-- **State at Handoff:** `5ab9fc702ce616a731f1eef6d2b1ad870d3d21ce`
+- **State at Handoff:** `199f77f26c21af60c4472db8c2fafe21c3aef5b0`
 - **Commit at Handoff:** `03ae737e69882b749e931cf0ef2151d8a86cfe8c`
 
 - **PR URL:** [none]
@@ -66,5 +66,6 @@ No task list yet. Before the draft can close:
 - Three ideas from the closing discussion are routed: the rule for where a rule loads, to `loadset-composition`'s
   inbound list (`99b485b7`); a light entry point for short tasks (`709733cd`) and a rules audit for projects
   (`bbbe60fb`), to the personal inbox.
+
 
 ---
