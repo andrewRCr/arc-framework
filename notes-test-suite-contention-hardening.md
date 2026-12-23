@@ -506,9 +506,9 @@ A run started by hand writes the same shard record: at that change's head `b8d13
 the window and the first derivation's runs stay as they were, and § 6 already reads a dispatch only by its run ID.
 Depth `low`; sweep: § 6, § 8.3 and § 13 unaffected, no success criterion names the nightly.
 
-Approved and not yet used: if the known-failures change merges after the 3:17 am CT nightly of 12-23 starts, start `gh
-workflow run full-portability.yml --ref main` once it merges, record its run ID here, and let the lifted run's plan
-read it. It takes about 1.5 to 2 hours and can hold up daytime CI.
+Used: the known-failures change merged at 2:32 pm CT on 12-23 (#1603, `66c4003482`), after that night's nightly had
+started. `project-manager.ARC` started run `51431944110` on `main` at that commit at 2:33 pm CT, so no second run was
+started; the lifted run's plan reads it.
 
 ## Task 4.3 before 4.2, 2026-12-21
 
