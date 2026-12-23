@@ -83,6 +83,10 @@ Launch only from `ready / launch-review`. When no fresh context can run the eval
 that the review could not run, and stop. Only the project turns standard review off, by setting
 `review.standard_sources: []`.
 
+When the returned instructions name earlier findings to re-examine, hand the evaluator each one's text word for word
+from the report that raised it, and nothing of your own about them: no summary, title, disposition, or reason for the
+fix. Where you no longer have that report, hand over nothing in its place; the instructions give each location.
+
 An evaluator in a separate session starts in the returned review root. The evaluator returns its status, result,
 findings, run identity, and disclosure to the caller, which submits them to `arc review local attest -` from its own
 checkout, whatever the outcome. Runtime-owned bindings come from the immutable operation. Each finding refers to the
