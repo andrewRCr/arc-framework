@@ -1,12 +1,10 @@
 /** carry raced source prose without overwriting the destination's managed routing context */
 import { ENTRY_FIELDS, drawEntryId, readRoutedFrom, writeEntryFields, writeRoutedFrom } from "../store/kinds/entry-fields.js";
-import { localCalendarDate } from "../local-calendar-date.js";
 import { ENTRY_CONFIGS } from "../store/kinds/entry-configs.js";
 import { rejoinEntryList, splitEntryList } from "../store/concurrency/entries.js";
-import { appendEntry, entryForDestination, entryHeadingForDestination } from "./entry-text.js";
+import { appendEntry, entryHeadingForDestination } from "./entry-text.js";
 import { mayReplaceEntry } from "./admission.js";
-import { prepareEntryMove, type EntryMoveInput, type PreparedEntryMove } from "./mover.js";
-import { listCoordinate } from "./receipts.js";
+import { movedEntry, prepareEntryMove, type EntryMoveInput, type PreparedEntryMove } from "./mover.js";
 import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
 import { entryConflictRefusal } from "./conflicts.js";
 import { failure } from "./refusals.js";
@@ -31,7 +29,7 @@ export async function prepareSurvivorCarry(input: EntryMoveInput, held: InboxRow
   const conflict = await entryConflictRefusal(destination, id, context);
   if (conflict !== null) return conflict;
   const raw = replaces ? replacementProse(entryHeadingForDestination(input.entry.raw, destination.kind), held)
-    : writeEntryFields(entryForDestination(input.entry.raw, destination.kind, localCalendarDate(now), input.source === null ? null : listCoordinate(input.source, input.entry.section)), { Id: id, Cites: held.id });
+    : writeEntryFields(movedEntry(input, context.identity, now), { Id: id, Cites: held.id });
   const content = replaces ? replaceEntry(destination.saved?.content ?? "", destination.kind, held.id, raw)
     : appendEntry(destination.saved?.content ?? "", input.section, raw);
   return { status: "ok", result: { ...plan, entryId: id, carried, writes: plan.writes.map((write, index) => index === 0 && write.action === "put" ? { ...write, content } : write) } };

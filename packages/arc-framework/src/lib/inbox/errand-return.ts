@@ -58,10 +58,10 @@ async function prepareReturnEntry(entry: InboxRow, source: ResolvedEntryList, de
   const conflict = await entryConflictRefusal(resolved.result, entry.id, context);
   if (conflict !== null) return conflict;
   const destination = destinations.get(selector) ?? resolved.result;
-  return returnToDestination(entry, source, destination, original ? previous.section : undefined, original, context);
+  return returnToDestination(entry, source, destination, original ? previous.section : undefined, context);
 }
 
-async function returnToDestination(entry: InboxRow, source: ResolvedEntryList, destination: ResolvedEntryList, previousSection: string | undefined, original: boolean, context: InboxContext): Promise<InboxOutcome<ReturnEntry>> {
+async function returnToDestination(entry: InboxRow, source: ResolvedEntryList, destination: ResolvedEntryList, previousSection: string | undefined, context: InboxContext): Promise<InboxOutcome<ReturnEntry>> {
   const held = rowsInList(destination);
   if (held.status === "refused") return held;
   const duplicate = held.result.find(row => row.id === entry.id);
@@ -76,7 +76,7 @@ async function returnToDestination(entry: InboxRow, source: ResolvedEntryList, d
     return failure("id-clash", `Return entry ${entry.title} (${entry.id}) clashes with ${duplicate.title} in ${destination.selector}.`, remedy);
   }
   const section = previousSection ?? (destination.inbox === "project" ? "Inbox" : "Errand");
-  const prepared = await prepareEntryMove({ source, destination, entry, section, preserveCreated: original }, context);
+  const prepared = await prepareEntryMove({ source, destination, entry, section }, context);
   return prepared.status === "refused" ? prepared : { status: "ok", result: { kind: "move", destination, writes: prepared.result.writes } };
 }
 

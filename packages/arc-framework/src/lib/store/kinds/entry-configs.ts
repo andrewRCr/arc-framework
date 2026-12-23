@@ -6,8 +6,8 @@ import type { EntryListConfig } from "../concurrency/entries.js";
 export const ENTRY_CONFIGS = {
   "personal/inbox": { shape: "heading", sections: ["Errand", "Work Unit"], managedFields: PERSONAL_FIELDS },
   "personal/working-memory": { shape: "field-header", sections: ["Memories"], managedFields: ["Remove when"] },
-  "project-inbox/inbox": { shape: "heading", sections: ["Inbox"], managedFields: ["Created"] },
-  "work-item/inbound": { shape: "heading", sections: ["Inbound"], managedFields: ["Created", "Shapes", "Cites"] },
+  "project-inbox/inbox": { shape: "heading", sections: ["Inbox"], managedFields: ["Created", "Kind", "Area", "Waits on", "Captured by", "Reviewed"] },
+  "work-item/inbound": { shape: "heading", sections: ["Inbound"], managedFields: ["Created", "Captured by", "Reviewed", "Shapes", "Cites"] },
   "work-item/description": { shape: "heading", sections: ["Description"], managedFields: [...PERSONAL_FIELDS, "Cites"] },
   "personal/errand-queue": { shape: "heading", sections: ["Queue"], managedFields: ["Inbox", "Rank"] },
 } as const satisfies Record<string, EntryListConfig>;

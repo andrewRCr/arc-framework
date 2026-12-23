@@ -17,7 +17,6 @@ export interface EntryMoveInput {
   destination: ResolvedEntryList;
   entry: Pick<InboxRow, "id" | "raw" | "section">;
   section: string;
-  preserveCreated?: boolean;
 }
 /** companion writes join the caller's primary operation in one atomic batch */
 export interface PreparedEntryMove { writes: Mutation[]; entryId: string; destination: RoutingCoordinate; carried?: "replaced" | "cited" }
@@ -40,7 +39,7 @@ export async function prepareEntryMove(input: EntryMoveInput, context: InboxCont
   const time = receipts.result.filter(receipt => receipt.entryId === entry.id && [receipt.source, receipt.destination].some(coordinate =>
     sameRoutingList(coordinate, home) || (origin !== null && sameRoutingList(coordinate, origin))))
     .reduce((latest, receipt) => Math.max(latest, Date.parse(receipt.time) + 1), now.getTime());
-  const raw = entryForDestination(entry.raw, destination.kind, localCalendarDate(now), origin, input.preserveCreated);
+  const raw = movedEntry(input, context.identity, now);
   const sourceContent = source === null ? null : withoutEntry(source.saved?.content ?? "", source.kind, entry.id);
   const same = source !== null && sameReference(source.reference, destination.reference);
   const destinationContent = appendEntry(same ? sourceContent ?? "" : destination.saved?.content ?? "", input.section, raw);
@@ -50,6 +49,25 @@ export async function prepareEntryMove(input: EntryMoveInput, context: InboxCont
   if (guarded.status === "refused") return guarded;
   writes.push(...routingReceiptMutations(source, destination, { entryId: entry.id, source: origin, destination: home, time: new Date(time).toISOString() }, context));
   return { status: "ok", result: { writes, entryId: entry.id, destination: home } };
+}
+
+/** write an entry as it stands once it is moved or added
+ * @param input - source, destination and entry
+ * @param identity - who is moving or adding it
+ * @param now - when they do
+ * @returns the entry with its destination's fields, dated and attributed where it was not
+ */
+export function movedEntry(input: EntryMoveInput, identity: string, now: Date): string {
+  const { source, destination, entry } = input;
+  return entryForDestination(entry.raw, destination.kind, { date: localCalendarDate(now), capturer: capturerOf(source, destination, identity) },
+    source === null ? null : listCoordinate(source, entry.section));
+}
+
+// an entry in a personal inbox is that person's own, and one from any other list may be anyone's
+function capturerOf(source: ResolvedEntryList | null, destination: ResolvedEntryList, identity: string): string | undefined {
+  if (destination.inbox === "personal") return undefined;
+  if (source === null) return identity;
+  return source.inbox === "personal" ? source.reference.owner.name : undefined;
 }
 
 function bindPrimaryAuthority(writes: Mutation[], lists: readonly (ResolvedEntryList | null)[]): InboxOutcome<Mutation[]> {

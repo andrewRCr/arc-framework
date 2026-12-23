@@ -4,7 +4,7 @@ import { entryContentEnd, managedFieldLine, maskComments } from "../concurrency/
 export { drawId as drawEntryId } from "../concurrency/stamp.js";
 
 /** Fields owned by the shared entry grammar, including compatibility-only disposition. */
-export const ENTRY_FIELDS = ["Id", "Created", "Remind", "Hold", "WU_Target", "Shapes", "Cites", "Disposition", "Inbox", "Rank"] as const;
+export const ENTRY_FIELDS = ["Id", "Created", "Remind", "Hold", "WU_Target", "Shapes", "Kind", "Area", "Waits on", "Captured by", "Reviewed", "Cites", "Disposition", "Inbox", "Rank"] as const;
 /** A field owned by the shared entry grammar. */
 export type EntryField = (typeof ENTRY_FIELDS)[number];
 /** What each managed field's value must be, as refusals and entry templates state it. */
@@ -15,13 +15,18 @@ export const ENTRY_FIELD_GRAMMAR: Readonly<Record<EntryField, string>> = {
   Hold: "`true`, or leave the field out",
   WU_Target: "a design-unit slug, the slug followed by (planned) or (provisional), or TBD",
   Shapes: "one line naming the decision or section the entry shapes",
+  Kind: "one line without backticks saying what sort of work it is: Fix, Improve, Find out or Decide",
+  Area: "one line without backticks naming the part of the project it concerns",
+  "Waits on": "one line naming what the entry waits for, with each name ARC can check in backticks",
+  "Captured by": "one line without backticks: the ARC identity that captured the entry",
+  Reviewed: "one line without backticks: the date a person last answered about the entry, as YYYY-MM-DD",
   Cites: "the cited entry's Id: eight lowercase hexadecimal digits",
   Disposition: "a non-empty value",
   Inbox: "personal or project",
   Rank: "a non-empty value",
 };
 /** Personal captures retain these fields when moved into an Errand description. */
-export const PERSONAL_FIELDS = ["Created", "Remind", "Hold", "WU_Target", "Shapes"] as const;
+export const PERSONAL_FIELDS = ["Created", "Remind", "Hold", "WU_Target", "Shapes", "Kind", "Area", "Waits on", "Captured by", "Reviewed"] as const;
 /** The capture gates' exact top-level target spellings; the managed field reads with or without a backticked value. */
 export const TARGET_LINE = /^- (?:`WU_Target:\s*([^`]+)`|_WU_Target:_\s*(?:`([^`]+)`|([^`\s].*))|WU_Target:\s*(.+))/u;
 const TARGET_VALUE = /^([a-z0-9]+(?:-[a-z0-9]+)*)(?:\s+\((?:planned|provisional)\))?\s*$/u;
@@ -41,6 +46,7 @@ export function managedFieldValue(raw: string, field: string): string | undefine
  */
 export function readEntryField(raw: string, field: string): string | undefined {
   if (field === "Shapes") return readShapes(raw);
+  if (field === "Waits on") return readProseField(raw, field) || undefined;
   if (field === "WU_Target") {
     for (const line of raw.split("\n")) {
       const value = targetLineValue(line);
@@ -58,19 +64,29 @@ function targetLineValue(line: string): string | undefined {
 /** an indented line that goes on with the bullet above it, rather than starting a list, quote, heading or code block */
 const WRAPPED_LINE = /^[ \t]+(?!(?:[-*+]|1[.)]|#{1,6})[ \t]|>|`{3}|~{3})\S/u;
 /** the fields whose value is prose, which an editor or a formatter may wrap */
-const PROSE_FIELD_LINE = /^- _(?:Shapes|Routed from):_/u;
+const PROSE_FIELD_LINE = /^- _(?:Shapes|Waits on|Routed from):_/u;
 
-/** join a prose field with the lines it wraps onto; any other line stands alone */
+/** the label a line opens with, with or without its bullet, whatever follows it */
+const FIELD_LABEL = /^(?:-[ \t]+)?_(.+?):_/u;
+
+/** join a prose field with the lines it wraps onto, and any other field with a value alone on the next line */
 function fieldItem(lines: readonly string[], index: number): { text: string; lineCount: number } {
   const first = lines[index] ?? "";
-  if (!PROSE_FIELD_LINE.test(first)) return { text: first, lineCount: 1 };
+  if (!PROSE_FIELD_LINE.test(first)) return backtickedItem(first, lines[index + 1]);
   const rest = lines.slice(index + 1);
   const end = rest.findIndex(line => !WRAPPED_LINE.test(line));
   const wrapped = end < 0 ? rest : rest.slice(0, end);
   return { text: [first.trimEnd(), ...wrapped.map(line => line.trim())].join(" "), lineCount: wrapped.length + 1 };
 }
 
-function readProseField(raw: string, field: "Shapes" | "Routed from"): string | undefined {
+function backtickedItem(first: string, next: string | undefined): { text: string; lineCount: number } {
+  const label = FIELD_LABEL.exec(first)?.[1], both = `${first}\n${next}`;
+  // a value that itself runs onto the next line is refused, so it is never taken for one that starts there
+  const match = label === undefined || next === undefined ? null : managedFieldLine(label, "[^`\\r\\n]*").exec(both);
+  return match?.index === 0 && match[0].includes("\n") ? { text: both, lineCount: 2 } : { text: first, lineCount: 1 };
+}
+
+function readProseField(raw: string, field: "Shapes" | "Waits on" | "Routed from"): string | undefined {
   const lines = raw.split("\n"), label = `- _${field}:_`;
   const index = lines.findIndex(line => line.startsWith(label));
   return index < 0 ? undefined : fieldItem(lines, index).text.slice(label.length).trim();
@@ -128,10 +144,7 @@ export function writeRemovalTrigger(trigger: string): string { return `_Remove w
 export function writeEntryFields(raw: string, changes: Readonly<Record<string, string | undefined>>): string {
   const newline = raw.includes("\r\n") ? "\r\n" : "\n";
   const initial = entryFieldHeader(raw);
-  const visible = maskComments(raw), existing = fieldsOnLines(visible.split("\n").slice(1));
-  const identity = readEntryField(visible, "Id");
-  if (identity !== undefined) existing.Id = identity;
-  const fields = { ...existing, ...changes };
+  const fields = { ...writtenFields(maskComments(raw)), ...changes };
   for (const [field, value] of Object.entries(fields)) {
     if (value !== undefined && !validEntryFieldValue(field, value)) throw new Error(invalidEntryFieldValue(field, value));
   }
@@ -151,6 +164,7 @@ export function writeEntryFields(raw: string, changes: Readonly<Record<string, s
 }
 
 function fieldBullet(field: string, value: string | undefined): string {
+  if (field === "Waits on") return `- _${field}:_ ${value}`;
   if (field !== "Shapes" || value === undefined || !value.includes("`")) return `- _${field}:_ \`${value}\``;
   const longest = Math.max(...[...value.matchAll(/`+/gu)].map(match => match[0].length));
   const fence = "`".repeat(longest + 1);
@@ -211,16 +225,18 @@ function isBlank(line: string | undefined): boolean { return line !== undefined 
 
 function fieldOnLine(line: string): string | undefined {
   if (TARGET_LINE.test(line)) return "WU_Target";
-  const field = /^-[ \t]+_(.+?):_/u.exec(line)?.[1];
+  const field = FIELD_LABEL.exec(line)?.[1];
   return field !== undefined && (ENTRY_FIELDS as readonly string[]).includes(field) && readEntryField(line, field) !== undefined ? field : undefined;
 }
 
-function fieldsOnLines(lines: readonly string[]): Record<string, string | undefined> {
+/** every field on a line of its own, in line order, at the value its reader gives the entry */
+function writtenFields(visible: string): Record<string, string | undefined> {
   const fields: Record<string, string | undefined> = {};
+  const lines = visible.split("\n").slice(1);
   for (const index of lines.keys()) {
     const { text } = fieldItem(lines, index);
     const field = fieldOnLine(text);
-    if (field !== undefined && fields[field] === undefined) fields[field] = readEntryField(text, field);
+    if (field !== undefined && fields[field] === undefined) fields[field] = readEntryField(visible, field) ?? readEntryField(text, field);
   }
   return fields;
 }
@@ -264,7 +280,8 @@ export function invalidEntryFieldValue(field: string, value: string): string {
  * @returns Whether the shared grammar admits it.
  */
 export function validEntryFieldValue(field: string, value: string): boolean {
-  if (field === "Shapes") return !/[\r\n]/u.test(value) && value.trim().length > 0;
+  if (["Shapes", "Waits on"].includes(field)) return !/[\r\n]/u.test(value) && value.trim().length > 0;
+  if (["Kind", "Area", "Captured by", "Reviewed"].includes(field)) return !/[`\r\n]/u.test(value) && value.trim().length > 0;
   if (["Id", "Cites"].includes(field)) return /^[0-9a-f]{8}$/u.test(value);
   if (field === "Created") return /^\d{4}-\d{2}-\d{2}$/u.test(value);
   if (["Hold", "Remind"].includes(field)) return value === "true";

@@ -28,7 +28,7 @@ it("composes the inbound insert, exact source removal, and receipt with destinat
   expect(plan.writes).toContainEqual(expect.objectContaining({ reference: destination.result.primary?.reference, expected: destination.result.primary?.version }));
   success(await f.store.batch({ writes: plan.writes, provenance: { verb: "route", lifecycleAction: "route" } }));
   const inbound = success(await f.store.read({ reference: destination.result.reference }));
-  expect(inbound.content).toContain('- _Created:_ `2026-02-01`');
+  expect(inbound.content).toContain('- _Created:_ `2026-01-01`');
   expect(inbound.content).toContain('- _Shapes:_ `Section 2`');
   expect(inbound.content).toContain('- _Id:_ `12345678`\n- _Routed from:_ personal (test-user) \u00a7 Work Unit');
   for (const field of ["Hold", "WU_Target", "Cites"]) expect(inbound.content).not.toContain(`_${field}:_`);

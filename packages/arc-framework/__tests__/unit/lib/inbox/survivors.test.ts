@@ -28,7 +28,7 @@ it("lists a racing edit with its home and carries its new prose into the owner's
   if (surviving.state === "refused" || surviving.entries[0] === undefined) throw new Error("Survivor required");
   expect(await routeEntry({ entryId: row.id, from: "personal", expectedVersion: surviving.entries[0].version, to: target.reference.owner.name }, h.context)).toMatchObject({ state: "routed", carried: "replaced" });
   expect(await listInbox({ list: "personal" }, h.context)).toMatchObject({ entries: [] });
-  expect(await listInbox({ list: target.reference.owner.name }, h.context)).toMatchObject({ entries: [{ title: "Retitled", raw: expect.stringContaining("Surviving edit"), fields: { Created: "2026-02-01" } }] });
+  expect(await listInbox({ list: target.reference.owner.name }, h.context)).toMatchObject({ entries: [{ title: "Retitled", raw: expect.stringContaining("Surviving edit"), fields: { Created: "2026-01-01" } }] });
 });
 
 

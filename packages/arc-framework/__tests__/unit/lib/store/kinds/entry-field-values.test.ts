@@ -9,6 +9,7 @@ describe("entry field value contracts", () => {
     ["Remind", "true", "false"], ["Hold", "true", "yes"], ["WU_Target", "unit (planned)", "not a slug"],
     ["Shapes", "Section 2", ""], ["Cites", "87654321", "no"], ["Disposition", "execute-bound", ""],
     ["Inbox", "personal", "other"], ["Rank", "a0", ""],
+    ["Kind", "Find out", ""], ["Area", "Storage and sync", "`Storage`"], ["Captured by", "test-user", "two\nlines"], ["Reviewed", "2026-01-20", " "],
   ])("validates and canonicalizes %s", (field, good, bad) => {
     expect(validEntryFieldValue(field, bad)).toBe(false);
     expect(validEntryFieldValue(field, good)).toBe(true);

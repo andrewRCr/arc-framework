@@ -99,7 +99,7 @@ describe("survivor carry boundaries", () => {
     expect(await routeEntry({ ...route, expectedVersion: survivor.entries[0].version }, h.context)).toMatchObject({ state: "routed", carried: "replaced" });
     expect(await listInbox({ list: "project" }, h.context)).toMatchObject({ entries: [] });
     const home = await listInbox({ list: "personal" }, h.context);
-    expect(home).toMatchObject({ entries: [{ id: "12345678", title, held: true, fields: { Created: "2026-02-01" }, raw: expect.stringContaining(`### [x] **${title}**`) }] });
+    expect(home).toMatchObject({ entries: [{ id: "12345678", title, held: true, fields: { Created: "2026-01-01" }, raw: expect.stringContaining(`### [x] **${title}**`) }] });
     if (home.state !== "refused") { expect(home.entries[0]?.raw).toContain("<!-- Keep this comment. -->"); expect(home.entries[0]?.raw).toContain("Surviving prose"); }
   });
   it("inserts a citing entry into another person's started work unit", async () => {

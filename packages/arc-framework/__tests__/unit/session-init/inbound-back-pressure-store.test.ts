@@ -22,6 +22,20 @@ it.each([
   expect(InboundBackPressureResultSchema.parse(result)).toEqual(result);
 });
 
+it("counts an inbound entry's age from the last answer about it, readable or set aside", async () => {
+  const h = createLifecycleHarness();
+  const meta = await h.seedMeta("demo", { owner: "andrew" });
+  const answered = "- _Created:_ `2026-06-01`\n- _Reviewed:_ `2026-10-14`\n";
+  const readable = `# Inbound\n\n## Inbound\n\n### **Readable**\n\n${answered}\nBody\n`;
+  const inbound = await h.seed(recordReferences["work-item/inbound"](meta.reference.owner), readable);
+  const report = () => runInboundBackPressure({ store: h.store, workUnit: "demo", now, countThreshold: 10, ageThresholdDays: 30 });
+  expect(await report()).toEqual({ pendingCount: 1, oldestAgeDays: 2, countThreshold: 10, ageThresholdDays: 30 });
+  const read = h.store.read.bind(h.store);
+  vi.spyOn(h.store, "read").mockImplementation(async (input) => input.reference.kind === "work-item/inbound"
+    ? { status: "ok", result: { ...inbound, content: `${readable}\n### **Broken**\n\n${answered}- _Cites:_ \`nothex\`\n\nBody\n` } } : read(input));
+  expect(await report()).toMatchObject({ pendingCount: 2, oldestAgeDays: 2, actions: [{ text: expect.stringMatching(/^Repair the inbound list/u) }] });
+});
+
 it("counts a malformed inbound entry as pending and names it for repair", async () => {
   const h = createLifecycleHarness();
   const meta = await h.seedMeta("demo", { owner: "andrew" });

@@ -30,7 +30,7 @@ it("combines two fresh returns into one personal inbox put and empties the descr
  if(plan.status!=="ok")throw new Error(plan.refusal.condition);
  expect(plan.result.writes.filter(w=>w.reference.kind==="personal/inbox")).toHaveLength(1);
  await h.context.store.batch({writes:plan.result.writes,provenance:{verb:"errand-abandon",lifecycleAction:"abandon"}});
- expect(await listInbox({list:"personal"},h.context)).toMatchObject({entries:[{fields:{Created:"2026-02-01"},section:"Errand"},{fields:{Created:"2026-02-01"},section:"Errand"}]});
+ expect(await listInbox({list:"personal"},h.context)).toMatchObject({entries:[{fields:{Created:"2026-01-01"},section:"Errand"},{fields:{Created:"2026-01-01"},section:"Errand"}]});
  expect(await listInbox({list:target.reference.owner.name},h.context)).toMatchObject({entries:[]});
 });
 it.each(["ordinary", "personal", "project"])("gives %s a canonical carry destination and preserves both entries",async slug=>{

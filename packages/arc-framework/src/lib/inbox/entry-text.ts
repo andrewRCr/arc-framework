@@ -1,7 +1,7 @@
 /** lossless existing-entry edits and canonical newly inserted list fragments */
 import { maskComments, rejoinEntryList, splitEntryList } from "../store/concurrency/entries.js";
 import { ENTRY_CONFIGS, type EntryKind } from "../store/kinds/entry-configs.js";
-import { ENTRY_FIELDS, matchInboxEntryTitle, writeEntryFields, writeRoutedFrom } from "../store/kinds/entry-fields.js";
+import { ENTRY_FIELDS, matchInboxEntryTitle, readEntryField, writeEntryFields, writeRoutedFrom } from "../store/kinds/entry-fields.js";
 import type { RoutingCoordinate } from "./receipts.js";
 
 const TRAILING_LINE_ENDS = /(?:\r?\n[ \t]*)+$/u;
@@ -9,15 +9,16 @@ const TRAILING_LINE_ENDS = /(?:\r?\n[ \t]*)+$/u;
 /** apply the destination's field rules while retaining every unowned prose descriptor
  * @param raw - existing entry bytes
  * @param kind - destination grammar
- * @param date - date entering the destination
+ * @param stamps - the day and, where the write names one, the capturer, each set only on an entry that has none
  * @param source - list and section left, null on insertion
- * @param preserveCreated - a return to its original inbox keeps the entry's date
  * @returns entry bytes ready for insertion
  */
-export function entryForDestination(raw: string, kind: EntryKind, date: string, source: RoutingCoordinate | null, preserveCreated = false): string {
+export function entryForDestination(raw: string, kind: EntryKind, stamps: { date: string; capturer: string | undefined }, source: RoutingCoordinate | null): string {
   const admitted: readonly string[] = ["Id", ...ENTRY_CONFIGS[kind].managedFields];
   const changes = Object.fromEntries(ENTRY_FIELDS.filter((field) => !admitted.includes(field) || field === "Cites").map((field) => [field, undefined])) as Record<string, string | undefined>;
-  if (kind !== "work-item/description" && !preserveCreated) changes.Created = date;
+  const visible = maskComments(raw);
+  if (readEntryField(visible, "Created") === undefined) changes.Created = stamps.date;
+  if (stamps.capturer !== undefined && readEntryField(visible, "Captured by") === undefined) changes["Captured by"] = stamps.capturer;
   const rewritten = writeEntryFields(writeRoutedFrom(entryHeadingForDestination(raw, kind)), changes);
   const origin = kind === "work-item/inbound" && source !== null ? describeOrigin(source) : undefined;
   return writeRoutedFrom(rewritten, origin);
