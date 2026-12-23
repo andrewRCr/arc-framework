@@ -34,6 +34,7 @@ it("drafts only on a design unit in Planning and routes a shipped name as a new 
   const workflow = read("packages/arc-framework/arc");
   expect(read(".arc")).toBe(workflow);
   const entry = workflow.slice(workflow.indexOf("## Planning entry"), workflow.indexOf("## Resolve depth & Class"));
+  expect(entry, "the lookup names the idea").toContain("`arc status <slug>`");
   const rows = [...entry.matchAll(/^- \*\*(`[^*]+)\*\* → ([^\n]*(?:\n {2}[^\n]*)*)/gmu)]
     .map(([, states = "", action = ""]) => ({ states, action: action.replace(/\s+/gu, " ") }));
   const actions = Object.fromEntries(WorkUnitStateSchema.options.map(state =>
@@ -43,6 +44,7 @@ it("drafts only on a design unit in Planning and routes a shipped name as a new 
   const continues = Object.keys(actions).filter(state => /\bcontinue\b/iu.test(actions[state]?.[0] ?? ""));
   expect(continues).toEqual(["Planning"]);
   expect(actions.Shipped?.[0]).toMatch(/\bno design unit yet\b/iu);
+  expect(actions.Shipped?.[0], "a shipped name leads to the routes, not to a start").toMatch(/\bthen choose a route below\.$/iu);
   expect(entry.indexOf("`Shipped`"), "a shipped name reaches the developer's routing choice")
     .toBeLessThan(entry.indexOf("**confirm with"));
 });

@@ -39,13 +39,13 @@ as a backlog stub.
 **Session-init planning entry:** `stub` identifies the selected backlog stub.
 
 A draft belongs to a design unit and can only be saved as part of that unit's records. For a named idea, follow the
-state `arc status <slug>` reports:
+position `arc status <slug>` reports:
 
 - **`Planning`** → continue to **Resolve depth & Class**.
 - **`Active` or `Integrating`** → its design is settled. Take a change to that design through
-  [amend-design][amend-design]; a separate idea needs another name.
-- **`Shipped`, or no design unit** → the idea has no design unit yet. A shipped unit's name is free for a new one: tell
-  the developer which unit had it, then choose a route below.
+  [amend-design][amend-design] in that unit's own checkout; a separate idea needs another name.
+- **`Shipped`, or no design unit** → the idea has no design unit yet. If a shipped unit had the name, tell the
+  developer. Then choose a route below.
 
 For an idea with no design unit yet, choose a route based on whether the idea warrants a design unit and **confirm with
 the developer** before acting:
