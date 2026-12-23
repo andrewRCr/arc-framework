@@ -148,9 +148,6 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
 - _Goal:_ An added entry can never pass for a copy of another, and the receipts a list keeps are bounded by recent moves
   and open entries.
 
-- _Note:_ `route.test.ts` expects an added entry to write a receipt and keep its ID, and tests such as
-  `source-binding.test.ts` add entries that way to set up known IDs. The second kind should seed the list directly.
-
     - `[x]` **2.2.a An added entry always gets a new ID**
         - `readNewEntry` never uses the ID a text brings, even when it is drawn by chance. `entryForDestination` drops
           the text's `Created`, `Captured by`, `Reviewed` and `Hold`, and dates the entry that day.
@@ -158,20 +155,16 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
         - Adding the text of an entry in conflict is no longer refused, since the new entry is another one.
 
     - `[ ]` **2.2.b Each move deletes the receipts nothing needs**
-        - Delete a receipt that is more than 30 days old, when its entry is in neither the project inbox nor the mover's
-          own inbox and its latest receipt does not name an open Errand. Do it in the move's own write, and only in the
-          inbox groups that write touches. A start, a link and an abandon move entries through `prepareEntryMove` too,
-          so they do the same.
-        - Ask the open-work read once for a whole request, and only when some receipt is old enough.
-        - Build `test-first` (one behavior at a time):
-            - an old receipt of a closed entry goes, and one just under 30 days stays
-            - every receipt of an entry still in either inbox stays, however old
-            - an old receipt of a still-open Errand stays, and goes once the Errand has ended
-            - a second move on the same day deletes nothing more
-            - a start and an abandon delete old receipts as a move does
-            - another session deleted the same receipt first: the move goes again and lands
-            - some open work cannot be read: nothing is deleted, and the move lands
-            - two clones that each deleted receipts sync cleanly
+        - `prepareReceiptRemovals` in `old-receipts.ts` is called once for a whole request, with all its writes. An inbox
+          that cannot be read whole counts as unread open work does: nothing is deleted.
+        - The deletions are not observed, because observing 500 took 16 s. The store always compares a deletion's
+          version, and `decisionWentStale` counts one that went stale.
+        - A start or an abandon that loses a race on a receipt is refused with nothing written, until Phase 3 lets it go
+          again.
+
+- _Outcome:_ The work a move adds grows with the receipts, the entries in both inboxes and the open work, and never with
+  finished units. The first move that finds 500 old receipts takes about 0.2 s longer, and one that finds 2,000 about
+  3 s.
 
 ### `[ ]` **2.3 Several moves in one request — D1.2, D1.6, D1.10**
 
