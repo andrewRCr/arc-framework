@@ -953,6 +953,8 @@ and `entry-queued` each lead to a listing or an Errand the caller can act on. No
   between a check and its write has a test that fails without the observation.
 - Each refusal's remedy, followed as printed, then succeeds and leaves other entries, members and conflicts as they
   were. That includes a queue that is damaged and in conflict at once.
+- Each way a full start can fail (D1.4), followed to a working end: the entry queued and started again, what was left
+  cleared and the Errand opened again, and the Errand opened again by its name.
 - Expectations in today's tests change with the design. Among them: that two independent reorders of the queue both
   apply, and that any set settles every conflict (`queue.test.ts`); that adding an entry writes a receipt
   (`route.test.ts`); that a move and a return restamp `Created` (`mover.test.ts`, `errand-return.test.ts`); that a
