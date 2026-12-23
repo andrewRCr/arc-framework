@@ -143,8 +143,9 @@ draft and inbound list: a design-level read, confirmed when each unit is planned
 
 **Beside the chain**
 
-- `host-policy-evidence` precedes `review-orchestration-right-sizing`, which consumes its host-read shape (`f56a55af`).
-  No relation to the other members.
+- `host-policy-evidence` builds after `review-orchestration-right-sizing` lands, since both change `merge.ts`,
+  `errand-merge.ts` and `checks-await.ts`, and replaces the required-check reading that unit lands with GitHub's own
+  merge state (`f56a55af`; the order, 2026-12-22, from project-manager.ARC). No relation to the other members.
 - `review-operation-state-isolation` shrinks under `review-orchestration-right-sizing`. In-flight review state in the
   Git common directory leaving at teardown removes landed units' residue (`0151bc32`, `914da12d`), while stored review
   records archive as today (the Owner, 2:34 pm CT), and `03aa4c68` goes with the Candidate for the Errand and the
