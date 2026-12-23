@@ -165,8 +165,14 @@ Where each finding went:
 - **A decision it reversed:** an approver could say to ask for a merge while a required review was missing. That
   exception drew a critical or major finding in both looks, and it was the last place where ARC's reading decided
   whether a merge is sent. A person who may bypass the rules can merge on GitHub, and ARC closes the work afterwards.
-- **For a later look:** the draft lock has drawn a finding in all five looks across both loops. Its text now only names
-  a stop and a limit.
+- **Fix check round 2,** independent, returned 4 findings: 3 major and 1 minor, all confirmed. All four fixes are
+  wording: one states what happens after a merge made on GitHub, one rewords the way out of the draft-lock stop, one
+  cuts a rule ARC could not check, and one corrects the problem section.
+- **Why it stopped:** Owner-accepted, with round 2's four wording changes read by no independent reviewer. Three small
+  cases drew critical or major findings in all three looks by the reviewer's grades: merging past a missing review, the
+  draft lock, and what counts as the approved settlement. The main design held in each look.
+- **For the spec's review:** those three cases are where repairs kept failing. Their text now names a stop or a limit
+  and adds no rule.
 
 | Finding         | Where it went                                                                                                         |
 | --------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -182,8 +188,12 @@ Where each finding went:
 | F12             | § Cost, cut back in round 1                                                                                           |
 | Round 1: F1     | cut: "ask anyway"                                                                                                     |
 | Round 1: F2, F3 | cut: waiting with the lock off; the early landing is a stated limit                                                   |
-| Round 1: F4     | § An approval ends only when something it covers has changed: a changed diff asks again                               |
+| Round 1: F4     | cut in round 2                                                                                                        |
 | Round 1: F5     | cut: an Errand's approval covers what its merge request holds                                                         |
 | Round 1: F6, F7 | cut: the description of today's behavior, and the query estimate                                                      |
+| Round 2: F1     | § A review the host still waits for holds the ask: what closes after a merge on GitHub                                |
+| Round 2: F2     | § GitHub's merge state decides: the way out of the draft-lock stop                                                    |
+| Round 2: F3     | cut: asking again for a changed diff at the same head                                                                 |
+| Round 2: F4     | the problem section and its table                                                                                     |
 
 ---
