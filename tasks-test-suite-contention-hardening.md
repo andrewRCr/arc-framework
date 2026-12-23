@@ -348,7 +348,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   each recorded stop by its timer, at the check's own rule; `notes-test-suite-contention-hardening.md` § Task 4.3's
   audit, 2026-12-21, and § Task 4.3's audit, second half, hold what the build settled.
 
-### `[ ]` **4.4 Plan the lifted-limit run — § 7**
+### `[x]` **4.4 Plan the lifted-limit run — § 7**
 
 - _Goal:_ A plan names every case and suite-level hook to lift, each on the platform where it ended at a limit, packed
   into jobs that each fit the planned share of the 150-minute job.
