@@ -2,8 +2,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
-import { execa } from "execa";
 import { median } from "../../../../src/lib/test-cost/normalize.js";
+import { execaWithTimeLimit } from "../../execa-with-time-limit.js";
 
 export interface RunnerWorkSample {
   readonly gitMs: number;
@@ -32,7 +32,7 @@ process.stdout.write(String(count));
 `;
 
 async function measureGit(root: string): Promise<number> {
-  const git = (args: string[], stdin?: string) => execa("git", ["--git-dir=.", ...args], {
+  const git = (args: string[], stdin?: string) => execaWithTimeLimit("git", ["--git-dir=.", ...args], {
     cwd: root, ...(stdin === undefined ? { stdin: "ignore" as const } : { input: stdin }), timeout: 30_000,
   });
   const start = performance.now();
@@ -46,7 +46,7 @@ async function measureGit(root: string): Promise<number> {
 
 async function measureNode(root: string): Promise<number> {
   const start = performance.now();
-  const { stdout } = await execa(process.execPath, ["--eval", nodeWork], {
+  const { stdout } = await execaWithTimeLimit(process.execPath, ["--eval", nodeWork], {
     cwd: root, stdin: "ignore", env: { NODE_OPTIONS: undefined }, timeout: 30_000,
   });
   const elapsed = performance.now() - start;
