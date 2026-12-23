@@ -305,7 +305,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   under load comes here (§ Non-Goals): that case scales its concurrency to the runner on the platform where it nears
   the deadline, in a revision parent, and twenty publishers stay covered on macOS and Linux.
 
-    - `[ ]` **4.2.a Merge `main` into the branch**
+    - `[x]` **4.2.a Merge `main` into the branch**
         - Merged `66c4003482` (#1603). 81 of the 82 conflicting files were tests in which the branch had only
           converted limits; each takes `main`'s file with its limits converted again. `DEV-RULES.PROJECT.md` keeps the
           Linux leg's sentence beside the list's account of a run's conclusion. `full-portability.yml` merged cleanly:
