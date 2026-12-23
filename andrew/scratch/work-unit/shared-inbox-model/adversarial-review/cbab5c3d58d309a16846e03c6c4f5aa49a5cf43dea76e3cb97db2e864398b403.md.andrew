@@ -1,0 +1,98 @@
+findings:
+  - id: R1
+    title: A close can offer an entry that the ensuing start must reject
+    severity: major
+    locus: "Spec D1.4, D1.5, D1.10:497 and D2.7:687–694. Tasks 3.2.b and 4.4.b:737–743."
+    evidence: "In packages/arc-framework/src/lib/inbox, offer.ts `inspectMember` skips a held entry, while survivors.ts `markSurvivors` and errand-home.ts `openErrandHolding` release it when its Errand ends. review-probes/check.mjs queued A before B, routed A into an existing Errand and saved a late edit of A. The offer changed from B to A solely on retirement. The queue stayed unchanged."
+    rationale: "When an edit survives the move of a queued project entry, the new close rule reports A finished and offers B. D1.5 makes A ready again on retirement. D1.4 then requires the start of B to refuse with `offer-changed`, even when nobody changed anything after close. Define consistent selection for retained edits and test starting the printed offer. A retained partial capture with a leftover queue member needs the same treatment."
+    fails: "New failure and propagation. The additional approved close behavior conflicts with the offer recheck and task 4.4’s goal."
+
+  - id: R2
+    title: An abandoned Errand can retain the named keeper without completing its work
+    severity: major
+    locus: "Spec D1.1 removal row and D1.7:391–397. Tasks 2.5.a:379–398 and 3.4.b."
+    evidence: "packages/arc-framework/src/lib/inbox/errand-return.ts `prepareReturnEntry` skips a return when another open Errand holds the entry. ADR-042 explicitly documents that exception. handlers/errand.ts:1588 passes only the resulting companion writes. store/ref/write-archive.ts `copyArchiveEntries` preserves the description, and record-version.ts `refRecordVersion` excludes its primary’s placement. review-probes/check.mjs modeled two competing starts, added text to the earlier holder and obtained zero return writes, an unchanged archived description and no corresponding added text in the other holder."
+    rationale: "After two clones start the same entry and sync, the earlier holder can abandon while a removal names its description as the keeper. The description observation still passes, although the abandoned Errand did no work and the other holder need not cover the duplicate. Distinguish this abandonment from completed work and exercise the removal through retirement. The existing errand-return.test.ts:65–74 setup also needs replacing because it creates the second holder through a move that 2.1.b will refuse."
+    fails: "F4 closure and behavioral grounding. The specification’s assumption that abandonment removes the keeper is false, and task 2.5.a requires a refusal that the specified observation cannot establish."
+
+  - id: R3
+    title: An intermediate design unit ending can permit a second start while the actual Errand remains open
+    severity: major
+    locus: "Spec D1.2:192–198, D1.5:315–322 and D1.10:487. Tasks 2.1.b:232–247 and 3.2.a."
+    evidence: "packages/arc-framework/__tests__/unit/lib/inbox/mover.test.ts:39–46 and src/lib/inbox/receipts.ts `routingReceiptMutations` establish that moving from an inbound list to an Errand writes no receipt. review-probes/check.mjs routed project → design unit → Errand and restored an edited project copy. Completing the unit removed the survivor mark while the Errand still held the ID. `prepareErrandAdoption` accepted another start with no prior Errand to report. handlers/errand-entry-storage.ts `reportPriorErrand` adds no notice in that case."
+    rationale: "A teammate’s edit can arrive after the design-unit owner forwards the original and finishes the unit. Even after sync, the first destination has ended and the second Errand remains open. Neither simultaneous starts nor receipt expiry is required. Task 2.1.b explicitly releases this entry. Define its treatment or state the actual duplicate-work exposure, frequency and route to closing it. D1.5’s promised prior-Errand notice does not cover this path."
+    fails: "F1–F2 closure, behavioral grounding and stated-limit accuracy. The new one-receipt rule leaves an uncovered onward move."
+
+  - id: R4
+    title: The new triage read can add a registry scan that the existing inbox listing skips
+    severity: major
+    locus: "Spec D1.8:423–430 and Performance:1018–1020. Tasks 1.1, 3.6.a and 5.6.a:936–944."
+    evidence: "review-probes/check.mjs observed zero receipt listings for an empty personal inbox, then both receipt listings to locate a missing project queue member. packages/arc-framework/src/lib/inbox/survivors.ts:14 returns early for empty rows. receipts.ts `readRoutingReceipts` uses `asOf`. store/ref/snapshot-read.ts:46–53,78–86 includes the registry and takes the full listing path. view-state.ts:23–27,66–70 loads every selected object. Task 1.1 narrows point comparisons only. __tests__/helpers/store/ref-projection-timing.ts:58–63 also increases abandoned and decomposed units from 50 to 350 across the existing count fixtures."
+    rationale: "A person with an empty personal inbox can still have a queued project entry that someone routed elsewhere. `arc inbox personal --triage` must now report its destination. Using the existing receipt reader adds work growing with abandoned and split units on this invocation. Specify a bounded lookup and measure this branch with growing retirements. Reusing the existing size pair also requires accounting for its retirement variation."
+    fails: "F8 closure, behavioral grounding and DEV-RULES.PROJECT § Cost at scale. The justification for removing coverage assumes every inbox invocation already incurs this read."
+
+  - id: R5
+    title: Phase 3 requires race outcomes implemented in Phases 4 and 5
+    severity: major
+    locus: "Tasks Phase 3 exit:435–437, 3.7, 4.4.b, 5.3.b and 5.7. Spec D1.10:497,503,505."
+    evidence: "The revised Phase 3 exit requires every race-table case needing no wait. The newly added held-member close case needs no wait and first gains its behavior and test at 4.4.b:742–743. The fold and merge report outcomes reach the workflow and its walkthrough at 5.3.b:873–875 and 5.7:963–965. Task 2.5.a tests the command refusals. strategy-task-list-formatting.md:431–437 makes the segment verifier an evidence sink."
+    rationale: "An implementation following the task order reaches 3.7 with the old close message and without the required workflow reports. It cannot demonstrate the stated exit. Scope that exit to outcomes built by Phase 3 and assign the remaining race evidence to the later segment boundaries."
+    fails: "Propagation and completeness across F11, F12 and the additional close change. The segment’s evidence requirement precedes its dependencies."
+
+  - id: R6
+    title: The new finished message can reach a refused close
+    severity: major
+    locus: "Spec D2.7:687–692 and D1.10:497. Task 4.4.b."
+    evidence: "packages/arc-framework/src/handlers/errand.ts:1343–1347 prepares the queue report before retirement and :1412 attaches its problems to every terminal result. lib/errand/close-runtime.ts:283–300 and close-locus.ts:255–297 allow settlement, authority or retirement to refuse afterward. review-probes/check.mjs supplied the proposed message on a synthetic refused result to the real terminal schema and `formatErrandQueueReport`. Both the refusal and finished message were rendered."
+    rationale: "When a queued entry is held by the closing Errand and checkout settlement or retirement fails after offer preparation, implementing the new classification at selection time can tell the person that unfinished work is finished. Make the message conditional on successful retirement and test a refusal followed by successful continuation."
+    fails: "New failure, propagation and DEV-RULES.PROJECT § Recovery-complete refusals. The changed classification reaches a failure path the successful-close test omits."
+
+  - id: R7
+    title: The merge workflow asks which copy stays even when the keeper has disappeared
+    severity: major
+    locus: "Spec D1.7 and D2.8:753–758. Tasks 5.3.b:867–875 and 5.7:963–965."
+    evidence: "D2.8 distinguishes a moved source from a changed or missing keeper. Task 5.3.b directs every refused fold or merge removal to report two places or an unknown second and ask which stays. Task 5.7 exercises movement of the source only. packages/arc-framework/src/lib/store/kinds/entry-fields.ts `entryVersion` binds the exact section and bytes, while task 2.4.b permits replacement of the complete prose."
+    rationale: "After a merge edit lands, someone can remove the keeper or rewrite it so it no longer covers the source. The new keeper-version check correctly refuses deletion. The surviving source may now be the only coverage. Asking which copy stays misstates that evidence. Carry D2.8’s separate recovery branch into the workflow and verify its report and subsequent safe action."
+    fails: "F5 and F12 propagation and completeness. The task list contradicts its upstream specification on the newly introduced keeper-change refusal."
+
+  - id: R8
+    title: A direct late-edit carry can still redirect the original on abandon
+    severity: major
+    locus: "Spec D1.2, D1.6 and rejected-designs table:979. Tasks 2.1.b and 3.4.b."
+    evidence: "review-probes/check.mjs routed an entry from personal to Errand E, then from E to project and back to E. A late personal edit was marked with E directly. Before the carry, `prepareErrandReturn` would return the original to project. After the permitted cited carry, both entries returned to personal. In packages/arc-framework/src/lib/inbox, carry.ts `prepareSurvivorCarry` changes the citation ID but retains mover.ts’s newer receipt for the original ID. errand-return.ts `prepareReturnEntry` chooses that receipt’s source."
+    rationale: "An owner can reconsider an entry’s placement, send it to the project inbox and later bring it back into the same open Errand. An older personal edit then satisfies the new direct-destination rule. Carrying it changes the original’s return destination despite following exactly one receipt. Preserve the original’s latest admission origin and assert the returned IDs, inboxes and sections separately."
+    fails: "F3 closure and behavioral grounding. The direct-destination restriction does not prove that the original came into the Errand from that inbox most recently."
+
+  - id: R9
+    title: Correction — the date rules disagree on a fresh addition marked --decided
+    severity: minor
+    locus: "Spec D2.2:572–574, D3.1:767–768 and D3.6:879. Task 2.2.a."
+    evidence: "D2.2 and task 2.2.a date a fresh addition when `--decided` is supplied. D3.1 limits `Reviewed` to moves and edits. D3.6 still says no command sets `Created`. packages/arc-framework/src/lib/inbox/route-prepare.ts `prepareInsert` handles a distinct source-free insertion."
+    rationale: "When someone adds an already-decided capture, the two-date reference gives a different answer from the implementation task. Include decided additions in the reference and qualify the migration explanation to cover backdating existing entries."
+    fails: "F6 propagation. The explicit insertion task settles the implementation, leaving contradictory explanatory text."
+
+  - id: R10
+    title: Correction — retry races need not produce the same result when observations are removed
+    severity: minor
+    locus: "Spec Testing:1051–1055. Task 1.2.a:55–59."
+    evidence: "review-probes/check.mjs used packages/arc-framework/src/lib/inbox/queue-storage.ts `renderQueueSet` and store/concurrency/entry-merge.ts `mergeEntryText` with the production Queue grammar. Starting B while another session re-ranked B ahead of A left B queued in the stale merge. Task 3.2.a requires the checked retry to remove B."
+    rationale: "When a named start races a reorder, both operations can succeed with different final queues. Correct the explanation that the same merge lands either way. The revised success criterion already asks for the useful evidence of rereading and avoiding a merge."
+    fails: "F11 behavioral grounding. The negative-control requirement is now appropriately qualified, but its explanation still overgeneralizes."
+
+  - id: R11
+    title: The warning tests cover fewer commands than the approved change specifies
+    severity: minor
+    locus: "Spec D3.3:832–833. Task 5.2.b:831–838. Approved F13 action."
+    evidence: "Task 5.2.b promises every list-writing command and tests capture, move, save and refusal. The approved action explicitly requests each command. packages/arc-framework/src/lib/inbox/errand-return.ts and src/handlers/errand.ts:1588 return entries through an Errand transaction. store/write.ts:89–117 supplies no final size in the current result schemas."
+    rationale: "An abandon can return enough text to cross 80%, and an in-place edit can independently expand a list past the threshold. Those initiating commands can omit the warning while the specified cases pass. Extend the command-level coverage to the remaining writers."
+    fails: "F13 closure and verification completeness. The implementation requirement is present, but its approved test coverage is incomplete."
+
+withstood:
+  - "The immediate project-to-another-person’s-inbox case now has usable evidence. The probe recovered that person’s identity from the project receipt alone through `markSurvivors`. The proposed refusal needs no access to their private receipt history."
+  - "The field-spelling and malformed-entry corrections address reproducible behavior. The probe reproduced both surviving Hold spellings and the loss of Reviewed through `setAsidePending`. Tasks 1.3.a and 1.3.c now reach those specific paths."
+  - "The revised refusal controls distinguish preflight failures and independently rejected first writes from mergeable stale writes. The specification’s success criterion and the task list’s corresponding criterion agree."
+  - "The partial-close and partial-start additions cover the previously missing interleavings, including retaining an edit without recording a removal, retrying after an unrelated capture, and dropping a member queued during opening."
+
+verdict: "No, Andrew. The changes leave prior findings unresolved and introduce additional failures. Fold scope, runner separation-failure because the supplied change account included a source-verification claim and the author’s F16 disposition rationale. No personal or session-context files loaded. The clone has no refs/arc/*, so historical store measurements could not be repeated."
+
+Findings: 0 critical, 8 major, 3 minor
