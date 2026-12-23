@@ -353,8 +353,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Goal:_ A plan names every case and suite-level hook to lift, each on the platform where it ended at a limit, packed
   into jobs that each fit the planned share of the 150-minute job.
 
-- _Outcome:_ On the throwaway side, a planner (`src/scripts/lifted-run-plan.ts`) reads 4.3's reader one run at a time
-  and plans 100 Windows cases in 27 files into 13 jobs under a 60-minute lift cap and a 120-minute share; macOS and
+- _Outcome:_ On the throwaway side, a planner (`src/scripts/lifted-run-plan.ts`) reads runs one at a time through 4.3's
+  reader and plans 100 Windows cases in 27 files into 13 jobs under a 60-minute lift cap and a 120-minute share; macOS and
   Linux have none. The unit tier passes under the lift with one test adjusted. The plan, its budgets and what it
   leaves uncounted are in `notes-test-suite-contention-hardening.md` § Lifted-limit run.
 
