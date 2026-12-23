@@ -21,11 +21,11 @@ without the agent judging what it may do or the Owner being surprised.
   sub-phase.
 - **Boundary fit:** a cut-map. Its structure is approved (§ Cohort Restructure), and the cut runs once this unit's
   inbound list is empty. The whole model is settled here first, with the disposition of the one ADR that records it; the
-  ADR itself is written with the first part's build. The model is then delivered in four parts: the grant, the Errand
-  level and the confirmation before merge (this unit, built first); `task` through `implementation` for design units
-  (`unit-scoped-review`); `merge-ready` and above for design units (a new unit); and relays
-  (`execution-delegation-doctrine`). One small unit beside them, `errand-merge-release`, builds the first step of the
-  merge given ahead (§ Errands). Basis: a spec for the whole model forecasts past the project's size marks (the nearest
+  ADR itself is written with the first part's build. The model is then delivered in four parts: the grant and the Errand
+  level (this unit); `task` through `implementation` for design units (`unit-scoped-review`); `merge-ready` and above
+  for design units (a new unit); and relays (`execution-delegation-doctrine`). Two smaller units beside them build the
+  first step of the merge given ahead (`errand-merge-release`) and a person's confirmation before merge
+  (`merge-confirmation`). Basis: a spec for the whole model forecasts past the project's size marks (the nearest
   comparable spec runs about 2,250 lines and eight phases), the parts wait on different predecessors, and the
   requirements ask for a staged landing calibrated by use. What waits: only the first part is planned before the first
   public release, and a later part moves ahead of the release if the pace allows; until the second lands, design units
@@ -65,7 +65,10 @@ without the agent judging what it may do or the Owner being surprised.
       head as the merge approval does, and is released by no level and supplied by no grant. It is built in part 1, not
       after the first public release: part 1 is what takes away the person's look at a granted Errand's change before
       the merge ask. That takes part 1 to an estimated 14 to 20 of the person's hours; if the part's forecast passes the
-      size marks at the cut, this is the piece that becomes its own part, still before the release.
+      size marks at the cut, this is the piece that becomes its own part, still before the release. At the cut the
+      forecast did pass them, so the confirmation is its own part, `merge-confirmation`, built after
+      `host-policy-evidence` and still before the first public release, at an estimated 6 to 10 hours beside part 1's 15
+      to 20.
     - **Cohort re-cut.** The structure in § Cohort Restructure is approved: six units become four, by one extraction and
       three retirements, `interlock-release-refinement` being kept to streamline the release wrappers. Two retirements
       have run: `errand-autonomous-advance` and `lifecycle-advancement-provenance` are folded here and abandoned (§
@@ -455,7 +458,9 @@ its commits, review, in-scope fixes and publication to the merge ask.
 
 The merge approval is the person's, and they may give it before the head exists. A host's auto-merge is the familiar
 form of it. The first step, at an Errand's change gate, is `errand-merge-release`'s to build. The second, at a queue's
-approval, lands with part 1 (§ Errands) under the same decision record (§ Interlock composition).
+approval, lands with part 1 (§ Errands) under the same decision record (§ Interlock composition). If
+`errand-merge-release` has not landed when part 1 reaches the second step, that step moves to this unit as its last
+task.
 
 - **At the change gate, for one Errand.** The ask a person already answers offers it and says that it may be the last
   ask for that Errand. The session offers it only where the change already passes the path and size conditions. It needs
@@ -481,8 +486,9 @@ approval, lands with part 1 (§ Errands) under the same decision record (§ Inte
 - **Before it is switched on,** the built check gives the same verdicts on those 70 from the records, with no later
   fault among the ones it passes. The replay is rerun weekly as merges are added, and the review condition is tested
   again on `review-orchestration-right-sizing`'s records.
-- **Not built: one answer for a list of merges.** Once the first step is in use, the count of merges that still fall
-  back to an ask decides whether it is worth building. Lost until then: each fallback takes its own ask, as today.
+- **Not built: one answer for a list of merges.** The project manager counts the first 30 merges where the word could
+  have been given, with the reason for each that fell back to an ask. The list is built if at least a third fell back
+  and they tend to wait in groups. Lost until then: each fallback takes its own ask, as today.
 - **Cost.** One field on an Errand's record, read at its merge, and one check over one head's review state, checks and
   diff. Both are bounded by the one Errand, and nothing is added to session start, status or a projection refresh.
 
@@ -957,6 +963,12 @@ project or a person wants more than acceptance before a merge, one opt-in record
   where one is owed.
 - **Cost.** A confirmation is one record for one head of one work item, read at the merge ask and the merge. It adds
   nothing to session start or status.
+- **Build.** `merge-confirmation` builds it, after `host-policy-evidence` lands: that unit settles what a merge approval
+  covers and when it ends, which the confirmation follows, and both change `merge.ts`. It needs neither the grant nor
+  the Errand level. A clean base merge asks for a new read unless `merge-approval-carry` is built. Left to the spec: the
+  record's fields, how a project's setting names the changes and sits beside `review-orchestration-right-sizing`'s
+  review routing, what the merge ask shows, how the draft lock's release orders with it (ADR-031), and whether a waived
+  recommended pass in that unit shares the record's shape.
 
 ### The grant
 
@@ -1205,45 +1217,41 @@ a unit outside it (§ Cohort Restructure).
   with the fields later parts use (the open span's start, named exceptions, room for a named waiver); the boundary
   result; the autonomy log; stop reports with the range and its diff command; the grant and the open span's log in the
   recovery and session-start load sets, with the rule that a recovery stop holds under every grant; the Approval-Gate
-  Invariant and the ADR dispositions; the Errand level, under `branch.protection: full` (§ Errands); a person's
-  confirmation before merge, on the Errand's merge path and the design unit's; and the second step of the merge given
-  ahead, the word at a queue's approval. It comes first because the asks that change nothing fall mostly on Errands: in
-  a sample of 53 Errand asks, 18 were the commit of a finished change, 19 a review round and 16 a merge, nearly all
-  answered with a short yes. An Errand's level also exercises the whole grant path on two or three stops. Its release of
-  review rounds needs a policy-authorized arm in the finding mutation guard, whose policy is the reviewer's grade (§
-  Errands). This unit produces the witnessed grant; the review protocol derives the exact authorization for a
-  disposition set from it, the complete source-bound set and its policy, and the build waits for that arm or lands with
-  it. Deriving the authorization for each complete set answers the first defect found in that unit's advance word, an
-  approved subset with no binding to the whole set (S4, `796c4af3`). Part 1 also adds the mark a riding finding carries
-  in its disposition set, and its reading at review's closure and at the merge ask (§ Errands), which changes records
-  the review protocol owns. The Errand path takes the review protocol's source selection, typed requests, pass evidence
-  across heads and accepted-stop record as inputs, and owns none of them: they belong to the four units the Errand
-  design named (`review-signal-convergence`, `review-activity-contracts`, `review-request-contracts` and
-  `review-source-authority`), or to `review-orchestration-right-sizing` where it has since taken one over. The Errand
-  level's commit boundary is the commit command. If the wrappers' streamlining has not landed when part 1 is built, they
-  are still opt-in, a grant requires the opt-in, and the raise pre-flight checks it.
+  Invariant and the ADR dispositions; the Errand level, under `branch.protection: full` (§ Errands); and the second step
+  of the merge given ahead, the word at a queue's approval. If `errand-merge-release` has not landed when part 1 reaches
+  that step, the step moves to that unit as its last task. It comes first because the asks that change nothing fall
+  mostly on Errands: in a sample of 53 Errand asks, 18 were the commit of a finished change, 19 a review round and 16 a
+  merge, nearly all answered with a short yes. An Errand's level also exercises the whole grant path on two or three
+  stops. Its release of review rounds needs a policy-authorized arm in the finding mutation guard, whose policy is the
+  reviewer's grade (§ Errands). This unit produces the witnessed grant; the review protocol derives the exact
+  authorization for a disposition set from it, the complete source-bound set and its policy, and the build waits for
+  that arm or lands with it. Deriving the authorization for each complete set answers the first defect found in that
+  unit's advance word, an approved subset with no binding to the whole set (S4, `796c4af3`). Part 1 also adds the mark a
+  riding finding carries in its disposition set, and its reading at review's closure and at the merge ask (§ Errands),
+  which changes records the review protocol owns. The Errand path takes the review protocol's source selection, typed
+  requests, pass evidence across heads and accepted-stop record as inputs, and owns none of them: they belong to the
+  four units the Errand design named (`review-signal-convergence`, `review-activity-contracts`,
+  `review-request-contracts` and `review-source-authority`), or to `review-orchestration-right-sizing` where it has
+  since taken one over. The Errand level's commit boundary is the commit command. If the wrappers' streamlining has not
+  landed when part 1 is built, they are still opt-in, a grant requires the opt-in, and the raise pre-flight checks it.
 - **Part 2 — `task` through `implementation` for design units:** § Part 2, in `unit-scoped-review`.
 - **Part 3 — `merge-ready` and above for design units,** in a new unit: § Part 3, in
   `merge-ready-and-design-delegation`.
 - **Part 4 — relays,** in `execution-delegation-doctrine`: relay automation and assignment configuration.
-- **A person's confirmation before merge is in part 1,** since part 1 is what takes away the person's look at a granted
-  Errand's change before the merge ask, and nothing may release a merge ask before it exists. If part 1's forecast
-  passes the size marks at the cut, this is the piece that becomes its own part, still before the first public release.
-  It is built as part 1's last phase, after `host-policy-evidence` lands, since that unit settles what a merge approval
-  covers and when it ends, which the confirmation follows, and both change `merge.ts`; the grant and the Errand level
-  need neither and build meanwhile. A clean base merge asks for a new read unless `merge-approval-carry` is built. Left
-  to the spec: the record's fields, how a project's setting names the changes and sits beside
-  `review-orchestration-right-sizing`'s review routing, what the merge ask shows, how the draft lock's release orders
-  with it (ADR-031), and whether a waived recommended pass in that unit shares the record's shape.
-- **What waits.** Only part 1 and the first step of the merge given ahead are planned before the first public release. A
-  later part moves ahead of the release if the pace allows, and only then. Until part 2 lands, design units keep today's
-  deferred review, granted by hand and with no record that survives a handoff, and one failing item with no fix in scope
-  still ends a whole deferred range. In the same sample that hand grant already covered most task approvals: 8 of 104
-  design-unit replies were a task or phase approval. Approval when an Errand opens also waits for part 1, since it is
-  the grant: shipped sooner as rule text it would amend the approval invariant twice, beside
-  `review-orchestration-right-sizing`'s rewrite of the same text, and would live only in a session's memory, which
-  recovery after a compaction refuses to act on. Until part 1 lands each Errand still asks at its change gate, which was
-  18 of the 53 Errand asks in the sample.
+- **A person's confirmation before merge is its own part,** `merge-confirmation`, still before the first public release
+  (§ A person's confirmation before merge). Part 1's forecast passed the size marks at the cut, and the confirmation
+  waits for `host-policy-evidence`, so inside part 1 it would have held part 1 open. Until it lands, a project that
+  needs a second person's look before a merge uses the host's required review, which is one of the conditions of the
+  merge given ahead.
+- **What waits.** Only part 1, the first step of the merge given ahead and a person's confirmation before merge are
+  planned before the first public release. A later part moves ahead of the release if the pace allows, and only then.
+  Until part 2 lands, design units keep today's deferred review, granted by hand and with no record that survives a
+  handoff, and one failing item with no fix in scope still ends a whole deferred range. In the same sample that hand
+  grant already covered most task approvals: 8 of 104 design-unit replies were a task or phase approval. Approval when
+  an Errand opens also waits for part 1, since it is the grant: shipped sooner as rule text it would amend the approval
+  invariant twice, beside `review-orchestration-right-sizing`'s rewrite of the same text, and would live only in a
+  session's memory, which recovery after a compaction refuses to act on. Until part 1 lands each Errand still asks at
+  its change gate, which was 18 of the 53 Errand asks in the sample.
 - **Evidence:** the autonomy log's stop entries (§ What a stop hands the Owner) calibrate the levels and seed evals. For
   `design-delegated` the evidence is the design stops themselves: how often the person's answer differed from what the
   session recommended, which a stop entry records as whether direction changed. The rate at which a person reverses
@@ -1285,17 +1293,18 @@ on `unit-scoped-review`.
 
 `approval-flow-refinement` is re-cut around this model, from six units to four, with relays in a unit outside it.
 
-| Unit                                | After the re-cut                                                                                                          | How                                                  |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `autonomy-levels`                   | Part 1                                                                                                                    | Stays, as the origin of the extraction               |
-| `unit-scoped-review`                | Part 2. Its purpose is rewritten around the levels, and it depends on `autonomy-levels`                                   | Kept, as an existing home of the extraction          |
-| `merge-ready-and-design-delegation` | Part 3. It depends on `unit-scoped-review`                                                                                | Minted by the extraction                             |
-| `errand-merge-release`              | The first step of the merge given ahead. It is built first, once `review-orchestration-right-sizing` lands                | Minted by the extraction                             |
-| `errand-autonomous-advance`         | Retired into `autonomy-levels`                                                                                            | Folded here by hand and abandoned (§ Units Taken In) |
-| `interlock-release-refinement`      | Kept, to streamline the release wrappers and build the check of approval before a commit; its grant items are folded here | Its purpose is rewritten; its entries are placed     |
-| `lifecycle-advancement-provenance`  | Retired into `autonomy-levels`; its delivery-landing items go to `delivery-rebuild-continuity`                            | Folded here by hand and abandoned (§ Units Taken In) |
-| `commit-increments`                 | Retired into `unit-scoped-review`; its two vocabulary entries are folded here                                             | By hand, after part 1's spec                         |
-| `execution-delegation-doctrine`     | Takes relays and orchestration, and stays outside the cohort                                                              | An existing home of the extraction                   |
+| Unit                                | After the re-cut                                                                                                                                                                 | How                                                  |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `autonomy-levels`                   | Part 1                                                                                                                                                                           | Stays, as the origin of the extraction               |
+| `unit-scoped-review`                | Part 2. Its purpose is rewritten around the levels, and it depends on `autonomy-levels`                                                                                          | Kept, as an existing home of the extraction          |
+| `merge-ready-and-design-delegation` | Part 3. It depends on `unit-scoped-review`                                                                                                                                       | Minted by the extraction                             |
+| `errand-merge-release`              | The first step of the merge given ahead. It is built first, once `review-orchestration-right-sizing` lands                                                                       | Minted by the extraction                             |
+| `merge-confirmation`                | A person's confirmation before merge. It is built after `host-policy-evidence`                                                                                                   | Minted by the extraction                             |
+| `errand-autonomous-advance`         | Retired into `autonomy-levels`                                                                                                                                                   | Folded here by hand and abandoned (§ Units Taken In) |
+| `interlock-release-refinement`      | Kept, to streamline the release wrappers and build the check of approval before a commit; its grant items are folded here. It is built after `review-orchestration-right-sizing` | Its purpose is rewritten; its entries are placed     |
+| `lifecycle-advancement-provenance`  | Retired into `autonomy-levels`; its delivery-landing items go to `delivery-rebuild-continuity`                                                                                   | Folded here by hand and abandoned (§ Units Taken In) |
+| `commit-increments`                 | Retired into `unit-scoped-review`; its two vocabulary entries are folded here                                                                                                    | By hand, after part 1's spec                         |
+| `execution-delegation-doctrine`     | Takes relays and orchestration, and stays outside the cohort                                                                                                                     | An existing home of the extraction                   |
 
 - **Order.** This unit's open entries come first, since a cut's origin holds none; then the extraction, which has its
   own distribution approval. A retirement is not a cut: no cut shape retires a unit wholly into existing ones (capture
