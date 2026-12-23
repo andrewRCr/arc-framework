@@ -44,14 +44,12 @@ without the agent judging what it may do or the Owner being surprised.
       carry across a clean base merge; that unit waits on right-sizing's counts of repeated approvals and may not be
       built. If it is, whichever of the two lands later carries the other's change. § The grant defers to the rules that
       own those bindings.
-    - **Errand tiers.** `routine` and `judgment` add no lever. The tier is carried by the grant and set only by the
-      person's word: at the approval of a queue as a list of named entries, which covers exactly those entries, or when
-      an Errand opens. A `judgment` Errand has a plan to approve before it is built, and that approval is its grant; a
-      `routine` one runs under its queue's grant. Both then run to the merge ask, and only a `routine` one could ever
-      pass it. An Errand with no tier reads as `judgment`, and the running session may tighten a tier, never loosen
-      it. No record holds a tier today: the two words are example list names in `errand-queue-lists`' draft, and a list
-      name any session can edit carries no authority. This direction rests on open items below: approval at open, what
-      a grant binds to before an Errand opens, and how a queue's approval carries the raise confirmation.
+    - **Errand tiers.** `determinate` and `judgment` add no lever, and neither is stored. They are words for how a grant
+      was given. A `determinate` Errand has a settled approach and runs under the approval of its inbox entry, alone or
+      in a queue's list. A `judgment` Errand has an approach to settle and brings a plan first, and the person's answer
+      to the plan ask may grant the run. Both then run to the merge ask, and only a `determinate` one could ever pass
+      it. A session that finds an approach to settle stops and brings a plan, and nothing loosens the other way. The
+      first tier was named `routine` until it met `classify-review-risk`'s class of that name.
     - **First inbound set.** Six entries are folded (§ Inbound Dispositions). The stop vocabulary takes
       `review-orchestration-right-sizing`'s four kinds, with the person's approval of the spec and of the merge named
       the design approval and the merge approval. Housekeeping and grooming stay off the ladder. The success signal's
@@ -107,12 +105,12 @@ without the agent judging what it may do or the Owner being surprised.
       aside. The decision stays the person's own word, as `review-orchestration-right-sizing` keeps it at every level;
       when a reviewer-minor one is asked moves, and part 1 amends that rule after that unit lands.
     - **Review spend under a grant** (`232b0d07`, `d2498c84`). No tier has a lower pass ceiling: the grant records the
-      project's ceiling as it stood, and `routine` Errands are capped at it like other work, at two complete passes and
-      four rounds of fix reads here. A grant runs the complete passes the lane's policy owes and no others; a pass the
-      policy does not owe takes one ask, inside the ceiling too. Fix reads, which nothing bounded, take two rounds after
-      each complete pass. An Errand's merge ask says what review ran on its head, read from review's own state, and
-      where none settled it takes the person's answer that none is needed (§ Errands, § What a stop hands the Owner).
-      The question to `review-orchestration-right-sizing` of a grant supplying its lane's ceiling falls away.
+      project's ceiling as it stood, and `determinate` Errands are capped at it like other work, at two complete passes
+      and four rounds of fix reads here. A grant runs the complete passes the lane's policy owes and no others; a pass
+      the policy does not owe takes one ask, inside the ceiling too. Fix reads, which nothing bounded, take two rounds
+      after each complete pass. An Errand's merge ask says what review ran on its head, read from review's own state,
+      and where none settled it takes the person's answer that none is needed (§ Errands, § What a stop hands the
+      Owner). The question to `review-orchestration-right-sizing` of a grant supplying its lane's ceiling falls away.
     - **What `interlock-release-refinement`'s old draft held** (§ A Unit Narrowed). Each section is placed. The check
       that a person approved before a commit stays with that unit and is in its purpose: where a commit waits on a
       person's approval, the commit command refuses it until the call carries their answer (its inbound entry
@@ -122,6 +120,15 @@ without the agent judging what it may do or the Owner being surprised.
       commits use the command, an off-workflow incidental commit and a person's own fixup included. Leaving the check to
       rule text was set aside. The evidence for it is thin: the old draft records three early commits in May 2026, no
       later one is recorded, and it stops an agent that forgot the stop, not one that wrongly believes it has approval.
+    - **How a grant is given to an Errand** (§ Errands, § The grant). An Errand's grant exists only under
+      `branch.protection: full`; under `partial`, the shipped default, an Errand's one ask is the person's only look
+      before the change is on the base branch, and it stays. A grant is always asked for and no tier or setting makes
+      one the default. A plan ask ends with one question that names its recommended answer, the plan with a run to the
+      merge ask or the plan alone, so a plan's approval is no longer a grant by itself. A queue is approved once for its
+      list, by one confirmation over its named entries. Until an Errand opens, its grant is held against the inbox
+      entry's ID and version and the person who gave it, and moves onto the claim at open. The tier is not stored, and
+      `routine` is renamed `determinate`. Set aside: a confirmation for each queued Errand as it opens, and a grant held
+      against the entry's ID alone.
 - **Open:**
     - Which design-unit level hands over review and its fixes, and whether the reviewer's-grade policy carries to it
       (`7a040e87`, and what remains of `796c4af3` and `7eeb8405`). `review-orchestration-right-sizing`'s replay of
@@ -139,18 +146,6 @@ without the agent judging what it may do or the Owner being surprised.
       a release needs a separately approved decision record that amends the exact-head rule, and kept it out of its own
       options. Decided already: neither a run with a finding or an undecided point riding, nor a head on which no code
       review settled, ever passes the merge ask (§ Errands).
-    - What a grant binds to before `arc errand open`. § The grant binds an Errand's grant to its exact claim, and a
-      queue's approval comes before any claim exists. The entry ID that `--from-inbox` carries is the candidate, to be
-      checked against an abandoned and a reopened Errand.
-    - Whether a queue's approval carries the raise confirmation once for its list. § The grant completes a raise to
-      `merge-ready` only on an explicit answer to the CLI's confirmation text, and a queue's approval is one answer for
-      many raises.
-    - Whether a `judgment` Errand's plan approval is its grant with nothing more said. § Errands makes that approval the
-      grant, while the Errand design made a grant an opt-in that is never the default, and § The grant completes a raise
-      to `merge-ready` only on an explicit answer to the CLI's confirmation text. Open with it: how a person approves a
-      plan and keeps today's stops, and whether the plan ask carries that confirmation.
-    - Whether the tier is a stored field at all, or is already said by how the grant was given and whether it names a
-      merge release.
     - The stop on acts that cannot be undone, beside a grant that names some. § Kinds of stop stops on every
       irreversible or destructive action at every level; § Errands lets a grant name publication, review spend and
       replies on the host, and stops only on such an act the grant does not name. Whether naming clears the stop, at
@@ -214,9 +209,9 @@ Requirements the design holds to:
 
 ## Success Signal
 
-- A `routine` Errand from an approved queue runs to its merge ask. A `judgment` Errand stops once before it is built,
-  for its plan, and then runs the same way. Neither stops otherwise unless a break-out fires or a decision remains the
-  person's own.
+- Under `branch.protection: full`, a `determinate` Errand from an approved queue runs to its merge ask. A `judgment`
+  Errand stops once before it is built, for its plan, and then runs the same way where the person grants it there.
+  Neither stops otherwise unless a break-out fires or a decision remains the person's own.
 - A work unit at `phase` runs a whole phase with no Owner stop unless a break-out fires. The phase-end stop shows
   per-task commits, gate results, and the logged deviations, and the CLI's boundary result — not the agent's
   judgment — decided every continue and stop along the way.
@@ -262,7 +257,8 @@ a matrix:
 - **Delivery plans add no rung.** They multiply the top boundary: each deliverable has its own merge and integration
   interlock.
 - **Errands,** each one self-evident concern worked in a single session, have no task plan and no spec, so their ladder
-  has two positions (§ Errands): without a grant, today's stops; with one, a run to the merge ask.
+  has two positions (§ Errands): without a grant, today's stops; with one, a run to the merge ask. A grant needs
+  `branch.protection: full`.
 - **Every surface renders the consequence with the name,** precomposed by the CLI — e.g. "Resume at **phase** autonomy
   (next stop: end of Phase 4), or drop to **task** autonomy (stop after every task)?" A raise also says what the wider
   level trades, since some loss of oversight comes with it and a person should choose it knowingly: they no longer see
@@ -274,21 +270,46 @@ a matrix:
 The Errand level is built first (§ Staging). An Errand has one level above today's stops: with a grant it runs through
 its commits, review, in-scope fixes and publication to the merge ask.
 
-- **Two tiers, no second lever.** A `routine` Errand is determinate: a settled approach and no design call. A
-  `judgment` Errand has an approach to settle. The tier decides two things and nothing else: whether a plan is
-  approved before the build, and whether the merge ask could ever be released.
-- **`judgment`: the plan is approved first.** The session brings its approach before it builds: what it will change, the
-  choice it made and what it set aside. The person's approval of that plan is the Errand's design approval and its
-  grant, and the run continues to the merge ask; how that approval carries the raise confirmation, and how a person
-  approves a plan while keeping today's stops, are open (§ Grooming Status). Where review finds nothing, the asks number
-  as today's two, the commit and the merge, and the first moves to before the build, where it can still shape the work;
-  the review-round asks today adds on top are the ones the grant takes away.
-- **`routine`: the queue's approval is the grant.** A person approves a queue as a list of named entries, and that
-  approval covers exactly those entries. An entry added later has no grant until the person approves it. An Errand
-  opened outside a queue takes its grant from the person's word when it opens.
-- **Only the person's word sets a tier.** A list name, a label any session can edit, and the running session never do.
-  The running session may move an Errand from `routine` to `judgment`, never the other way, and an Errand with no tier
-  reads as `judgment`.
+- **Only under `branch.protection: full`.** Under `partial`, the shipped default, an Errand is a commit straight to the
+  base branch: it is not reviewed, it has no merge ask to run to, and it has no branch or claim for a grant to bind
+  (`run-errand.md`, § Ship — partial protection). A grant there would remove the person's only look before the change is
+  on the base branch, so under `partial` an Errand keeps today's ask. Most new installs start in `partial` and get
+  nothing from the Errand level until they choose `full`.
+- **A grant is always asked for, never assumed.** No tier and no setting makes one the default, and a personal setting
+  may at most recommend one.
+- **Two tiers, as words and not a field.** A `determinate` Errand has a settled approach and no design call. A
+  `judgment` Errand has an approach to settle. Nothing stores the tier, since how the grant was given already says it:
+  by the approval of an entry with no plan, or at a plan's approval. The tier decides two things and nothing else:
+  whether a plan is brought before the build, and whether the merge ask could ever be released. A session that finds an
+  approach to settle in a `determinate` Errand stops and brings a plan, as any design question does; nothing moves an
+  Errand the other way.
+- **`judgment`: the plan ask names its recommended answer.** The session brings its approach before it builds: what it
+  will change, the choice it made and what it set aside. The ask ends with one question, composed by the CLI, that names
+  the answer the session recommends: the plan and a run to the merge ask, with what that hands over, or the plan alone,
+  which keeps today's stops. A bare yes takes what the question named, and the other is the named alternative. So a
+  plan's approval is the Errand's design approval and is a grant only where the question said so. Where review finds
+  nothing, a granted run's asks number as today's two, the commit and the merge, and the first moves to before the
+  build, where it can still shape the work; the review-round asks today adds on top are the ones the grant takes away.
+- **`determinate`: the approval of the entry is the grant.** A person approves a queue as a list of named entries: the
+  CLI shows one confirmation text over them, and one answer grants each. That approval covers exactly those entries. An
+  entry added later has no grant until the person approves it, and dropping an entry from the queue withdraws its grant.
+  A list approved in one session then runs in others, since the record is in the store and no message has to carry the
+  approval. An Errand opened with no inbox entry takes its grant at open, on the person's word.
+- **Until an Errand opens, its grant is held against its inbox entry,** by the entry's ID and its version as approved,
+  for the person who gave it:
+    - Opening the Errand from that entry (`arc errand open --from-inbox`) moves the grant onto the claim the open mints,
+      once.
+    - If the entry changed after the approval, the open shows what changed and asks once whether the grant still stands.
+      Any edit changes the version, a new label included, and a list name or a label any session can edit carries no
+      authority.
+    - Someone else opening that entry has no grant.
+    - An Errand that takes in several entries, as `errand-queue-lists` will allow, has a grant only if every one of them
+      has one.
+    - An abandoned Errand's entry goes back to the inbox without its grant, as a replacement claim never inherits one (§
+      The grant).
+    - Cost: one small record for each approved entry until it opens or is withdrawn, read only when an Errand opens from
+      that entry. It adds nothing to session start, status or a projection refresh, and the count of approved entries
+      not yet opened bounds it.
 - **What a grant covers.** Building and its checks; atomic commits as each increment is complete; the push, the change
   request and its lock and publication steps; the complete review passes the lane's policy owes, local or hosted as
   configured, inside the pass ceiling, with their fix reads inside the bound below; fixes for the dispositions the
@@ -360,9 +381,9 @@ its commits, review, in-scope fixes and publication to the merge ask.
 - **Review spend under a grant.** Today every look ends in an ask, which is where a loop would be noticed, and a grant
   takes those asks away. So the grant's envelope bounds what review may run without one:
     - **The pass ceiling is the project's,** as it stood when the grant was given (`review.standard_max_passes`, 2
-      here), and a later change of the setting never widens it. No tier has a lower one. A `routine` ceiling of one
+      here), and a later change of the setting never widens it. No tier has a lower one. A `determinate` ceiling of one
       would change nothing for a change of ordinary review risk, which gets one complete pass, and on a sensitive change
-      it would ask whether to run a pass the policy already owes. The cap on a `routine` Errand's review spend and
+      it would ask whether to run a pass the policy already owes. The cap on a `determinate` Errand's review spend and
       cycling is therefore the common one: two complete passes and four rounds of fix reads.
     - **The grant runs the passes the policy owes, and no others.** A change of ordinary review risk gets one complete
       pass, and its lane closes by itself once the fixes' reads converge. A sensitive change takes a second pass only
@@ -880,13 +901,14 @@ relays.
   are refused as they are for the meta's verb-owned fields (`checkMetaVerbOwnedField`) — a hand edit raising the level
   is self-escalation (`spec-seam-record-kinds.md` § 5.4).
 - **Binding:** a work unit's grant binds to its slug; an Errand's to its exact claim (slug and claim ID) — never
-  inherited by a replacement claim, never inferred from permissive commit or push settings. A claim's identity does not
-  depend on any one branch, so a replaced branch ends neither the claim nor its grant. It is claim- and scope-bound, not
-  head-bound: commits and approved fixes leave it standing. Review evidence and a merge approval that bind an exact head
-  stay exact under it; how they bind belongs to the designs that own them, `review-orchestration-right-sizing` for
-  review and `host-policy-evidence` for a merge approval. The record is whole in the store on every tier, with no
-  authority held only by a service, and no workflow infers authority from a branch name, a checkout path or where a
-  record sits.
+  inherited by a replacement claim, never inferred from permissive commit or push settings. Before an Errand opens, its
+  grant is held against the inbox entry it will open from and moves onto the claim at open (§ Errands). A claim's
+  identity does not depend on any one branch, so a replaced branch ends neither the claim nor its grant. It is claim-
+  and scope-bound, not head-bound: commits and approved fixes leave it standing. Review evidence and a merge approval
+  that bind an exact head stay exact under it; how they bind belongs to the designs that own them,
+  `review-orchestration-right-sizing` for review and `host-policy-evidence` for a merge approval. The record is whole in
+  the store on every tier, with no authority held only by a service, and no workflow infers authority from a branch
+  name, a checkout path or where a record sits.
 - **Invalidation, mechanical:** the authority coordinates are the subject and its owner, an Errand's stated concern, the
   change request once one exists, the review policy version and spend envelope, any routing the person chose explicitly,
   the project ceiling, and — at `design-delegated` — the approved spec's digest. Boundary verbs compare them; a change
@@ -921,7 +943,8 @@ relays.
   what the span then includes without per-set approval: publishing, review spend, host replies, and the finding
   dispositions its policy permits, and above `merge-ready`, design calls. The agent relays it verbatim, and only an
   explicit answer to it completes the raise — the confirm-by-echo shape `arc errand close` already uses for a foreign
-  generation (`authorizeErrandTerminal`).
+  generation (`authorizeErrandTerminal`). An Errand's grant is such a raise: a queue's approval answers one confirmation
+  text for its named entries, and a plan ask carries the text in the question it ends with (§ Errands).
 - **The guard is against drift, not forgery.** The upper tier hands over acts `DEV-RULES.ARC` § Rule Authority names as
   ones that cannot be undone or unspent, so one casual "ok" must not become standing authority over them, and an
   agent-written "approved by grant" assertion establishes nothing by itself. Nothing on the machine prevents deliberate
@@ -1038,14 +1061,17 @@ Provisional until it reads right where surfaced.
   existing sense, the structured stop that closes a span.
 - **Lower level names stay** (`task`, `phase`, `segment`, `implementation`, `merge-ready`): each always renders with
   its consequence ("next stop: built and verified, before the change request").
-- **`routine` names two things.** The Errand tier `routine`, against `judgment`, and `classify-review-risk`'s `routine`,
-  against `sensitive`, are different axes: a `routine` Errand can be a `sensitive` change. This draft says
-  "ordinary-risk" for the review class. Which of the two is renamed, if either, is not settled here.
+- **`determinate` and `judgment`** name how an Errand's grant was given, and no field holds them. The first was
+  `routine` until it met `classify-review-risk`'s `routine`, a review-risk class set against `sensitive`: a
+  `determinate` Errand can be a `sensitive` change. This draft says "ordinary-risk" for the review class.
 
 ## Scope Boundary (Won't Do)
 
 - No level releases the merge approval or the integration interlock, and none manufactures merge authority, an
   Owner-accepted review terminus, or a pass beyond the recorded envelope.
+- No grant for an Errand under `branch.protection: partial`, the shipped default. There an Errand's one ask is the
+  person's only look before the change is on the base branch, and it stays. A project gets the Errand level when it
+  chooses `full`.
 - No level changes on its own: no automatic promotion, and a break-out pauses without demoting.
 - No configurable protected-path list; break-out detection uses derived signals until dogfooding shows a miss.
 - A confirmation a person owes before merge is released by no level and supplied by no grant. It records what a
@@ -1084,19 +1110,19 @@ a unit outside it (§ Cohort Restructure).
   with the fields later parts use (the open span's start, named exceptions, room for a named waiver); the boundary
   result; the autonomy log; stop reports with the range and its diff command; the grant and the open span's log in the
   recovery and session-start load sets, with the rule that a recovery stop holds under every grant; the Approval-Gate
-  Invariant and the ADR dispositions; the Errand level with its tiers (§ Errands); and a person's confirmation before
-  merge, on the Errand's merge path and the design unit's. It comes first because the asks that change nothing fall
-  mostly on Errands: in a sample of 53 Errand asks, 18 were the commit of a finished change, 19 a review round and 16 a
-  merge, nearly all answered with a short yes. An Errand's level also exercises the whole grant path on two or three
-  stops. Its release of review rounds needs a policy-authorized arm in the finding mutation guard, whose policy is the
-  reviewer's grade (§ Errands). This unit produces the witnessed grant; the review protocol derives the exact
-  authorization for a disposition set from it, the complete source-bound set and its policy, and the build waits for
-  that arm or lands with it. Deriving the authorization for each complete set answers the first defect found in that
-  unit's advance word, an approved subset with no binding to the whole set (S4, `796c4af3`). Part 1 also adds the mark a
-  riding finding carries in its disposition set, and its reading at review's closure and at the merge ask (§ Errands),
-  which changes records the review protocol owns. The Errand path takes the review protocol's source selection, typed
-  requests, pass evidence across heads and accepted-stop record as inputs, and owns none of them: they belong to the
-  four units the Errand design named (`review-signal-convergence`, `review-activity-contracts`,
+  Invariant and the ADR dispositions; the Errand level, under `branch.protection: full` (§ Errands); and a person's
+  confirmation before merge, on the Errand's merge path and the design unit's. It comes first because the asks that
+  change nothing fall mostly on Errands: in a sample of 53 Errand asks, 18 were the commit of a finished change, 19 a
+  review round and 16 a merge, nearly all answered with a short yes. An Errand's level also exercises the whole grant
+  path on two or three stops. Its release of review rounds needs a policy-authorized arm in the finding mutation guard,
+  whose policy is the reviewer's grade (§ Errands). This unit produces the witnessed grant; the review protocol derives
+  the exact authorization for a disposition set from it, the complete source-bound set and its policy, and the build
+  waits for that arm or lands with it. Deriving the authorization for each complete set answers the first defect found
+  in that unit's advance word, an approved subset with no binding to the whole set (S4, `796c4af3`). Part 1 also adds
+  the mark a riding finding carries in its disposition set, and its reading at review's closure and at the merge ask (§
+  Errands), which changes records the review protocol owns. The Errand path takes the review protocol's source
+  selection, typed requests, pass evidence across heads and accepted-stop record as inputs, and owns none of them: they
+  belong to the four units the Errand design named (`review-signal-convergence`, `review-activity-contracts`,
   `review-request-contracts` and `review-source-authority`), or to `review-orchestration-right-sizing` where it has
   since taken one over. The Errand level's commit boundary is the commit command. If the wrappers' streamlining has not
   landed when part 1 is built, they are still opt-in, a grant requires the opt-in, and the raise pre-flight checks it.
@@ -1273,7 +1299,7 @@ commit before the abandon: `errand-autonomous-advance` is `f1934491-a788-4243-ac
 | `errand-autonomous-advance`        | Problem / Motivation                           | carried, with one change                     | § Problem / Motivation, the run that showed the problem; § Success Signal's Errand bullet. It held that an Errand carries no unsettled design; § Errands gives a `judgment` Errand a plan the person approves before it is built                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `errand-autonomous-advance`        | Why This Is Its Own Work Unit                  | dropped                                      | Its case for a separate unit is reversed by § Cohort Restructure; its point that an Errand has no task axis is in § The level names where the agent next stops for the Owner, and the adapter's part in settling replies is in § Errands                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `errand-autonomous-advance`        | Provisional Direction                          | dropped                                      | A heading with no text of its own; its seven subsections follow                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `errand-autonomous-advance`        | One explicit grant over one exact Errand claim | carried, with three changes                  | § The grant: binding, the CLI computes. It offered a grant only after an Errand is opened; § Errands lets a queue's approval grant for its named entries first, and § Grooming Status holds what that needs. It paused only on a break-out or at the merge; a person may also name exceptions where the run stops (§ Kinds of stop). It made a grant an opt-in that is never the default; § Errands makes a `judgment` Errand's plan approval its grant, and what that leaves open is in § Grooming Status                                                                                                                                 |
+| `errand-autonomous-advance`        | One explicit grant over one exact Errand claim | carried, with three changes                  | § The grant: binding, the CLI computes. It offered a grant only after an Errand is opened; § Errands lets the approval of an inbox entry, alone or in a queue's list, grant before the open, held against the entry until then. It paused only on a break-out or at the merge; a person may also name exceptions where the run stops (§ Kinds of stop). It made a grant an opt-in that is never the default, which § Errands keeps: a plan's approval is a grant only where the plan ask's question said so                                                                                                                                |
 | `errand-autonomous-advance`        | Authority included by the baseline grant       | carried, with two changes and one point open | § Errands: what a grant covers, the arm in the finding mutation guard. Whether a grant's naming an act that cannot be undone clears the stop every level has is open (§ Grooming Status). A commit or push setting can still withhold inside a granted run: under `manual` each commit waits for its own approval (§ Interlock composition). It let a grant request review up to the pass ceiling; § Errands covers the passes the lane's policy owes and asks for any other                                                                                                                                                               |
 | `errand-autonomous-advance`        | Break-out triggers                             | carried, with two changes                    | § Errands: break-outs on an Errand's run; § Kinds of stop; § The grant: invalidation, the ratchet. A change to one of the grant's own coordinates suspends it whether or not it widens the grant, which is stricter than this section asked. An unavailable tool halts the run as a stall and suspends no grant (§ Detecting a break-out), where this section had any failure with no typed remedy suspend it. It broke out where review recommends another paid pass at or beyond the ceiling; § Errands also breaks out for a pass the policy does not owe inside it, and for a critical or major finding in a second round of fix reads |
 | `errand-autonomous-advance`        | Review spend and convergence                   | carried, with two changes                    | § The grant: invalidation, not manufactured from the grant; § Errands: review spend under a grant. It ruled out a second ceiling in a first design, which stands. Its one exact approval for a pass beyond the envelope now covers any complete pass the policy does not owe, inside the ceiling too, and fix reads take a bound of two rounds after each complete pass                                                                                                                                                                                                                                                                    |
