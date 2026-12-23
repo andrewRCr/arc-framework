@@ -3721,3 +3721,23 @@
 - _Approach:_ set a misspelled value and see what `arc status --session-init`, `arc sync` and `arc config validate` say.
   Where nothing does, show the collected warning, naming the value in force.
 - _Captured during:_ a read-through of the checks and interlocks.
+
+### `[ ]` **Tell a resuming session which commits landed since its handoff, or that the handoff's commit is gone**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `f9c598c4`
+
+- _Kind:_ Fix
+- _Area:_ Session start and status
+- _Waits on:_ `review-orchestration-right-sizing`, which changes `commands/agenda/context.ts`.
+- _Observation:_ session start compares a design unit's `Commit at Handoff` with the checkout only on the in-repo
+  store (`compileHandoffFreshness`, `commands/agenda/context.ts`). On the ref store, the default, `readHandoffFields`
+  calls `compileStateFreshness` instead, which lists changes to stored records and never looks at commits. So a branch
+  that gained a commit after the handoff, or no longer holds the handoff's commit, starts with no note. The meta still
+  records `Commit at Handoff`. Seen in three of three trial sessions whose handoff named a commit missing from the
+  branch: the start-up output held no freshness note, and each opening report repeated the handoff's account.
+- _Approach:_ on the ref store, add the commits since `Commit at Handoff` to the same note, capped in number, and say
+  when that commit is not an ancestor of `HEAD` or can't be found. Print nothing when `HEAD` is the handoff's commit.
+  The in-repo path doesn't test ancestry either. Once this lands, `session-init.md` § State authority and mismatches
+  may need fewer words.
+- _Captured during:_ an evaluation of what the session-start text prevents.
