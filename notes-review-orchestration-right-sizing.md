@@ -2926,6 +2926,17 @@ unanswered look at the head stays open on an empty source list, old attempts on 
   number. The build had put the new option on existing lines to keep that line; it now has its own lines, and the test
   names the moved line.
 
+#### Task 6.3.b, as built (2026-12-23)
+
+- **The interval needs no timestamp.** The two questions after publication are asked only where a pull request exists,
+  and a singleton's opens only under its publication claim, so every answer its launches and stops hold falls since
+  its first publication; a reopen keeps the generation and its records, so nothing resets.
+- **Evidence is read only when the section is absent,** so a unit whose notes exist reads nothing more and the count
+  tests do not move. The consequence: a qualifying fix after publication on a unit whose notes were already composed is
+  not named by readiness. For Task 6.3.c: the checkpoint states the qualifying fixes, with their IDs, whether or not the
+  section exists, so the alignment check and the refresh run before the merge.
+- **An answer passed on a follow-up launch before publication** is counted too; it can only make the notes owed.
+
 #### Task 6.1.c: an Errand's answers after publication (held for the Owner, 2026-12-23)
 
 - **What the build found.** The respond ask puts the two questions after publication (does the fix change a shipped
