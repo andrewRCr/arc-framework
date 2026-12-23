@@ -293,7 +293,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   through a duration cache this branch saved, deleted before the third. Results and comparisons are in
   `notes-test-suite-contention-hardening.md` § Branch-head dispatches.
 
-### `[ ]` **4.2 Take in the known-failures change — § 12, § 13**
+### `[x]` **4.2 Take in the known-failures change — § 12, § 13**
 
 - _Goal:_ The branch carries the known-failures change as it merged, and every later task binds to that change's merged
   contracts rather than to § 13's expectation of them.
@@ -309,7 +309,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           `RunArcOptions`, `MeasureStoreCliOptions` and the removal sweep's budget take `TimeLimit`. With conversions
           erased, every merged test file reads as `main`'s, at the same values.
 
-    - `[ ]` **4.2.b Re-read its merged code against § 13**
+    - `[x]` **4.2.b Re-read its merged code against § 13**
         - Read at `254bb07f5b`, each matching § 13: the shard record (`src/lib/portability-record.ts`), which the shard
           action asks for on every platform, Linux included; `TestTimeLimitError`, now handed back also through
           `execaWithTimeLimit`, `execFileWithTimeLimit` and the Git daemon's watchdog; the check's time-limit rule, on
