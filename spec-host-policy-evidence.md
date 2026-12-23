@@ -1,5 +1,4 @@
 # Spec (`detailed` · `RFC`): host-policy-evidence
-# Spec (`detailed` · `RFC`): host-policy-evidence
 
 - **Origin:** `USER-INBOX § Work Unit`, housekeep drain (2026-08-20).
 
@@ -270,7 +269,7 @@ is allowed only when all of these allow it:
 - the repository's three settings;
 - every `pull_request` rule's `allowed_merge_methods`, where a rule without that list allows every method;
 - linear history, from a `required_linear_history` rule or classic protection, which rules out a merge commit. An
-  account that may bypass the rule gets `clean`, so the verdict alone does not catch this.
+  account that may bypass the rule gets `allowed`, so the verdict alone does not catch this.
 
 A merge queue on the branch gives `blocked / stop` with the new reason `merge-queue`. Rules that cannot be read give
 `policy-unreadable`, as an unreadable repository does today. `arc review merge-method resolve` gains `--base <branch>`,
@@ -291,14 +290,14 @@ changes none of them.
 
 Everything else keeps the approval, and the result carries the same checkpoint handle or merge request to send again:
 
-| What happened                                                                                | Design unit today                                           | Errand today                      | From now on                                                                                      |
-| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------ |
-| a check failed: a required one, or the pull request's own run on a branch that requires none | `invalidated / checkpoint`                                  | `invalidated / request-approval`  | retry, naming the check: reason `host-rules-unmet` for a required one, `checks-failed` otherwise |
-| the final plan could not be read                                                             | `invalidated / checkpoint`                                  | `operation-failed / retry`        | retry                                                                                            |
-| the merge method's rules could not be read                                                   | `invalidated / checkpoint`                                  | `operation-failed / retry`        | retry                                                                                            |
-| the lock could not be lifted                                                                 | `invalidated / checkpoint`                                  | `operation-failed`, retry or stop | retry, except where an Errand's result already says a retry cannot help                          |
-| a read or the merge call failed                                                              | `blocked / stop`, reason `operation-failed`, new checkpoint | `operation-failed / retry`        | retry                                                                                            |
-| the host refused with nothing moved                                                          | `blocked / stop`, reason `host-refused`, new checkpoint     | `host-refused / stop`             | retry, with the host's message, and D3's findings if the verdict is now `held`                   |
+| What happened                                                                                | Design unit today                                           | Errand today                      | From now on                                                                                        |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------- |
+| a check failed: a required one, or the pull request's own run on a branch that requires none | `invalidated / checkpoint`                                  | `invalidated / request-approval`  | retry, naming the check: reason `host-rules-unmet` for a required one, `checks-failed` otherwise   |
+| the final plan could not be read                                                             | `invalidated / checkpoint`                                  | `operation-failed / retry`        | retry                                                                                              |
+| the merge method's rules could not be read                                                   | `invalidated / checkpoint`                                  | `operation-failed / retry`        | retry                                                                                              |
+| the lock could not be lifted                                                                 | `invalidated / checkpoint`                                  | `operation-failed`, retry or stop | retry, except where an Errand's result already says a retry cannot help                            |
+| a read or the merge call failed                                                              | `blocked / stop`, reason `operation-failed`, new checkpoint | `operation-failed / retry`        | retry                                                                                              |
+| the host refused with nothing moved                                                          | `blocked / stop`, reason `host-refused`, new checkpoint     | `host-refused / stop`             | retry, or stop as D4 says, with the host's message, and D3's findings if the verdict is now `held` |
 
 - ARC still puts the draft lock back wherever it does today.
 - After a refusal with nothing moved, ARC reads the verdict once more to explain it. ARC sends nothing further while it
@@ -327,17 +326,17 @@ Everything else keeps the approval, and the result carries the same checkpoint h
   rebased or directly pushed commit outside an archived design unit as unexplained, so the rule refused sound merges and
   caught nothing the test does not.
 - **No ADR:** the merge method follows the branch's rules, which is a fuller read behind an existing check and is plain
-  from the code. The new field, module, option and reason names are tactical choices.
+  from the code. The new port, module, option and reason names are tactical choices.
 
 ## Alternatives & Rationale
 
 - **Keep judging required checks, more precisely.** Rejected. It means copying GitHub's rules on apps, triggers,
   attempts and test merges, and each new rule kind would leave the copy further behind.
 - **Let the merge request find out.** Rejected. An account that may bypass the rules gets no refusal.
-- **Let the approver say to ask without a missing review.** Rejected. `blocked` does not say how many rules are unmet,
-  and the request cannot limit a bypass to the review. A person can still do it knowingly on GitHub.
+- **Let the approver say to ask without a missing review.** Rejected. `held` does not say how many rules are unmet, and
+  the request cannot limit a bypass to the review. A person can still do it knowingly on GitHub.
 - **Ask while a review thread is open, if the approval will close it.** Rejected. ARC settles its threads before the
-  ask, so the case has no use, and `blocked` cannot show that the thread is the only thing left.
+  ask, so the case has no use, and `held` cannot show that the thread is the only thing left.
 - **Leave an Errand's base merge until after its approval.** Rejected. The base merge makes a new head, so the approval
   is spent and ARC asks twice.
 - **Ask for an Errand's merge while its checks still run.** Rejected. A failed check usually means a new head and a
