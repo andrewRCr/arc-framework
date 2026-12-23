@@ -744,7 +744,7 @@ from the inbox groups it writes to.
   one.
 - **Adding an entry writes none,** unless the inbox already has a receipt for that ID. Today every capture writes one
   (`prepareInsert`), and under partial protection a person who captures and closes but rarely moves would collect them
-  for good. A missing one reads the same as one with no source to everything that reads receipts. The exception keeps an
+  for good. Everything that reads receipts decides the same without it. The exception keeps an
   older receipt from describing the new copy.
 - **It reads nothing finished.** The move already holds every receipt and at least one inbox, and reads the other.
   Whether an Errand is open comes from D1.9, asked once for a whole set and only when some receipt is old enough.
