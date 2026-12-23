@@ -139,8 +139,9 @@ async function absolutePathOccurrences(root: string, path: string): Promise<stri
 }
 
 afterEach(async () => {
-  await removeGitBackedDirs([...roots]);
+  const removed = [...roots];
   roots.clear();
+  await removeGitBackedDirs(removed);
 });
 
 describe("prepared repository fixtures", () => {

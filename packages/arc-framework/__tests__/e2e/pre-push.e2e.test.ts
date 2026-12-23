@@ -81,7 +81,7 @@ async function commit(dir: string, content: string): Promise<string> {
   return git(["rev-parse", "HEAD"], dir);
 }
 
-let repos: string[] = [];
+const repos: string[] = [];
 
 beforeAll(() => {
   // The hook must be present in the canonical location for this suite to mean anything.
@@ -89,8 +89,7 @@ beforeAll(() => {
 });
 
 afterEach(async () => {
-  await removeGitBackedDirs(repos);
-  repos = [];
+  await removeGitBackedDirs(repos.splice(0));
 });
 
 describe("pre-push force-push advisory hook", () => {
