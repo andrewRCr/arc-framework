@@ -3675,3 +3675,19 @@
   conflict before the person confirms. `1d2bfa91` changes the same plan, so take them together. `arc decompose` needs the
   same line in its preview.
 - _Captured during:_ a read-through of the store's write paths.
+
+### `[ ]` **Have task close, publish and an interrupted pull say what they left out or kept**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `1d2c1994`
+
+- _Kind:_ Fix
+- _Area:_ Storage and sync
+- _Waits on:_ `review-orchestration-right-sizing`, which changes `verbs/publish-store.ts`.
+- _Observation:_ three results leave out something the person needs. `arc task close` leaves out commits that are already
+  on the base when others remain, and refuses only when all of them are (`lib/work-unit/verbs/task-close.ts`).
+  `arc publish` keeps its dependency edits when it is then refused, and the refusal doesn't say so
+  (`reconcilePublication`). A pull stopped by Git's own lock doesn't say that earlier merges stand
+  (`refGitLockRefusal`), though one stopped by ARC's lock does. Read in the code, not reproduced.
+- _Approach:_ one line in each result, with a test for each. What the commands do stays the same.
+- _Captured during:_ a read-through of the lifecycle verbs and the store's write paths.
