@@ -111,7 +111,7 @@ package template and this repository's copy: `command-surface-documentation.test
 
 _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand starts running together in one clone.
 
-### `[ ]` **2.1 A move checks what it was decided from — D1.1, D1.2, D1.5, D1.6, D1.10**
+### `[x]` **2.1 A move checks what it was decided from — D1.1, D1.2, D1.5, D1.6, D1.10**
 
 - _Goal:_ A move lands only while its entry is as the mover saw it and may still leave, and an unrelated change to
   either list never stops it.
@@ -132,7 +132,7 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
           cites it, and needs no version.
         - No listing marks an entry on a work item's list, so one that came back there moves as any other does.
 
-    - `[ ]` **2.1.c Labels, the opening sentence and the decision in the same move**
+    - `[x]` **2.1.c Labels, the opening sentence and the decision in the same move**
         - `entry-options.ts` reads, checks, writes and compares the options, and `addEntryOptions` declares the flags for
           any command that takes them.
         - `list-readback.ts` checks each changed list before the write. `arc route` calls it, not `prepareEntryMove`, so
