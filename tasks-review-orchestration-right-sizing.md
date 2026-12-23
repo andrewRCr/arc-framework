@@ -954,7 +954,7 @@ continuation, session start follows the split, and the asks read what they show 
 - _Note:_ Its proposed answer, a fix after publication beyond an erratum, is superseded by A7: the archive follows the
   confirmed merge, so the case arises only for a Shipped unit, under the errata convention as today.
 
-    - `[ ]` **6.3.a Reopen**
+    - `[x]` **6.3.a Reopen**
         - A singleton's no-task reopen stores `verify-work-unit` with the boundary at `review-pending` and its review
           records untouched; a task reopen and a private plan's are unchanged. `arc review change-request open`
           checks the publication claim before it reuses a kept pull request. Under `merge.lock: none` it marks a kept
