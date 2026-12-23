@@ -6,13 +6,13 @@
 
 ## Planning Continuity
 
-- **Readiness:** settled. The findings of the second loop's full review are folded in.
+- **Readiness:** formalization-ready. Two review loops are done and their findings are folded in.
 - **Resolved:** GitHub's own merge state decides whether a merge may proceed, and ARC's reading of the parts only
   explains it. The merge method follows the branch's rules. A review the host still waits for holds the ask. A merge
   approval ends only when something it covers has changed. The reconcile gate on base history goes, as its own Errand.
   The approval carry across a clean base merge is its own unit, `merge-approval-carry`.
 - **Open:** none.
-- **Next:** a fix check of those edits, then approval of the draft and its `Class`.
+- **Next:** the spec.
 - **Evidence:** `notes-host-policy-evidence.md` holds the probes, the source readings and the review history.
 
 ## Problem / Motivation
@@ -30,8 +30,8 @@ A person's merge approval is the scarce thing in a landing, and ARC spends it ba
 PR #510 showed the cost: the checkpoint reported `not-required`, and the host then refused the merge because the branch
 ruleset required `merge-ok`. GitHub's merge state would have said so.
 
-**It voids approvals when nothing approved has changed:** after a network failure, a change to a merge method nobody
-chose, or a required check that failed and then passed on the same head.
+**It asks for an approval again when nothing approved has changed:** after a network failure, a change to a merge method
+nobody chose, or a required check that failed and then passed on the same head.
 
 Both come from ARC being stricter than the host by its own choice, or judging for itself what the host already reports.
 The direction is to follow the host and the project's configuration instead.
@@ -40,19 +40,19 @@ The direction is to follow the host and the project's configuration instead.
 
 Read at `main` `a072d7b51f` and at right-sizing's branch `062a07db5e`.
 
-| Problem                                                     | On `main`                                                                 | On right-sizing's branch                                                      | Left for this unit                                |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------- |
-| The merge method ignores branch rules                       | open: `createGhMergeMethodPolicyPort` reads three repository flags        | unchanged                                                                     | all of it                                         |
-| The host's own verdict is not read                          | open: ARC reads one of the seven rule kinds that hold a merge on a result | unchanged                                                                     | GitHub's merge state                              |
-| ARC judges required checks differently from GitHub          | open: by name only, blind to the app a rule names                         | a required check that runs only on push never clears; that unit has been told | GitHub's merge state                              |
-| No required check and no run of its own                     | proceeds as `not-required`                                                | reaches the ask with a note (its amendment A9)                                | nothing                                           |
-| A failing optional check ends the wait                      | open: `awaitRequiredChecks`                                               | gone for an ordinary pull request                                             | nothing, once that lands                          |
-| A missing required review is named, and asked over          | open                                                                      | unchanged                                                                     | holding the ask                                   |
-| A change to an unused method voids the approval             | open: `resolveMergeMethod` fingerprints every allowed method              | unchanged                                                                     | all of it                                         |
-| A failed check, final read or merge call voids the approval | open: both on a failed check, `mergeIntegration` on the others too        | unchanged where the base has not moved                                        | all of it                                         |
-| A base move while a refusal is classified voids it          | open                                                                      | done: both commands observe again                                             | nothing, once that lands                          |
-| A reconcile is refused over the base's history              | open: `DEFAULT_BASE_DRIFT_SCAN_LIMIT` and `unclassified-commits`          | adds a use of the gate                                                        | nothing: Errand `base-merge-unclassified-commits` |
-| A clean base merge voids the approval                       | open                                                                      | declared a non-goal for want of a proof                                       | nothing: `merge-approval-carry`                   |
+| Problem                                                              | On `main`                                                                 | On right-sizing's branch                                                      | Left for this unit                                |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------- |
+| The merge method ignores branch rules                                | open: `createGhMergeMethodPolicyPort` reads three repository flags        | unchanged                                                                     | all of it                                         |
+| The host's own verdict is not read                                   | open: ARC reads one of the seven rule kinds that hold a merge on a result | unchanged                                                                     | GitHub's merge state                              |
+| ARC judges required checks differently from GitHub                   | open: by name only, blind to the app a rule names                         | a required check that runs only on push never clears; that unit has been told | GitHub's merge state                              |
+| No required check and no run of its own                              | proceeds as `not-required`                                                | reaches the ask with a note (its amendment A9)                                | nothing                                           |
+| A failing optional check ends the wait                               | open: `awaitRequiredChecks`                                               | gone for an ordinary pull request                                             | nothing, once that lands                          |
+| A missing required review is named, and asked over                   | open                                                                      | unchanged                                                                     | holding the ask                                   |
+| A change to an unused method asks for the approval again             | open: `resolveMergeMethod` fingerprints every allowed method              | unchanged                                                                     | all of it                                         |
+| A failed check, final read or merge call asks for the approval again | open: both on a failed check, `mergeIntegration` on the others too        | unchanged where the base has not moved                                        | all of it                                         |
+| A base move while a refusal is classified asks for it again          | open                                                                      | done: both commands observe again                                             | nothing, once that lands                          |
+| A reconcile is refused over the base's history                       | open: `DEFAULT_BASE_DRIFT_SCAN_LIMIT` and `unclassified-commits`          | adds a use of the gate                                                        | nothing: Errand `base-merge-unclassified-commits` |
+| A clean base merge asks for the approval again                       | open                                                                      | declared a non-goal for want of a proof                                       | nothing: `merge-approval-carry`                   |
 
 ## Direction
 
@@ -98,10 +98,11 @@ merge. ARC then stops before the ask and names the rule kinds on the branch that
 - **A check tied to the draft lock.** With `merge.lock: draft`, a required check that runs only on a ready pull request
   never starts, and ARC would wait for it for good. A check that also runs when a pull request is marked ready starts
   again when ARC lifts the lock for the merge. If that blocks the merge, ARC puts the lock back, as on any refusal, so a
-  plain retry would repeat it. In both cases ARC stops and names the check and the ways out: change the trigger, turn
-  the lock off, or mark the pull request ready on GitHub, let the check finish, and continue. An approval already given
-  stands. **Limit:** where GitHub accepts the merge before the new run appears, the head lands on its earlier pass, as
-  it does today. Only a project whose CI restarts this way can meet it, and changing the trigger closes it.
+  plain retry would repeat it. In both cases ARC stops and names the check. The way out is to mark the pull request
+  ready on GitHub, let the check finish, and continue. Changing the trigger or turning the lock off avoids it next time.
+  An approval already given stands. **Limit:** where GitHub accepts the merge before the new run appears, the head lands
+  on its earlier pass, as it does today. Only a project whose CI restarts this way can meet it, and changing the trigger
+  closes it.
 - **A pull request in draft with no ARC lock.** GitHub can report a draft as `CLEAN` and still not merge it, and with
   `merge.lock` off nothing marks it ready. Before the ask, ARC says it is still a draft and that the person needs to
   mark it ready.
@@ -142,9 +143,9 @@ anyway. No merge command checks it, so an approval given then is spent: the host
 and may change the work.
 
 - **At the ask,** ARC stops and names the missing review, for a design unit and for an Errand.
-- **To merge without it,** a person whose account may bypass the rules merges on GitHub. ARC then closes the work as it
-  does for any merge made outside it: the finalize pass in `session-handoff.md` for a design unit, `arc errand close`
-  for an Errand.
+- **To merge without it,** a person whose account may bypass the rules merges on GitHub. ARC then closes an Errand. A
+  design unit is archived, but its closing stops and keeps the checkout, since ARC has no checkpoint for that merge;
+  `integration-merge-boundary` owns that recovery.
 - **After the approval,** a review that has gone missing makes ARC wait with the approval standing.
 - A review policy the host does not encode stays with `autonomy-levels`.
 
@@ -156,8 +157,7 @@ it also covers the claim and the lane. When one of these changes, ARC asks again
 merge included, until `merge-approval-carry` changes that.
 
 A review response finished later on the same head changes none of these. A review still open stops the merge without
-ending the approval. Where the base has taken in some of the branch's own commits, the reviewed diff has changed though
-the head has not, and ARC asks again.
+ending the approval.
 
 Everything else keeps the approval. The command says what happened, and the same request can be sent again, which reads
 everything afresh:
