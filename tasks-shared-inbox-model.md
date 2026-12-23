@@ -272,20 +272,11 @@ refusal fails without the observation wherever the store alone would merge the o
 
 - _Goal:_ A person's queue is replaced only by someone who saw it as it is, conflicts included.
 
-- _Note:_ `queue.test.ts` expects two independent reorders to both apply, and any set to settle every conflict. Both
-  expectations change with the design.
-
     - `[ ]` **3.1.a Refuse a queue that changed, at the moment of the write**
-        - `setErrandQueue` observes the queue at the version it was listed at, and the inbox of each entry that joins.
-        - A member that joins carries its entry's version, as a new field of the request. A member already there needs
-          none, and stays even when its entry has changed or gone.
-        - When any entry that joins fails, the set refuses, names each one and changes nothing.
-        - Build `test-first` (one behavior at a time):
-            - another session changed the queue since the listing: the set refuses
-            - a repair or another set lands after the check: the set refuses and does not go again
-            - an entry that joins was changed, moved or started, is in flight here, or came back after it moved: the set
-              refuses and names it
-            - an unrelated capture lands in an inbox after the check: the set goes again and lands
+        - `replaceQueue` in `queue-set.ts` runs on the runner. Any entry that cannot join gives one refusal,
+          `entries-refused`, with each entry's own code and remedy in `left`.
+        - A member listed under another inbox than the queue has counts as joining. One already there keeps its title and
+          needs no version.
 
     - `[ ]` **3.1.b Show conflicts and settle them by name**
         - The listing gains `conflicts`. Each gives its conflict record's key as `id`, the entry it is about, and both
