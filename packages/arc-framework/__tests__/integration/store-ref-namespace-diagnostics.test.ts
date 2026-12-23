@@ -7,6 +7,8 @@ import { createExecaRawGitExec } from "../../src/lib/git/process-executor.js";
 import { SlugSchema } from "../../src/lib/kernel/schema/slug.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { readStoreConflicts } from "../../src/lib/status/store-conflicts.js";
+import { readStoreConflictToken } from "../../src/lib/status/store-conflict-token.js";
+import { formatConflictToken } from "../../src/lib/status/conflict-token.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { success } from "../helpers/store/suite-tools.js";
@@ -126,6 +128,20 @@ describe.each(["files", "reftable"] as const)("ref namespace diagnostics (%s)", 
       diagnostics: [expect.objectContaining({ kind: "malformed", key: expect.stringContaining(`${archive}:${folder}review/candidate-`) })] } });
     expect(await readStoreConflicts({ store: f.store, identity: "test-user" })).toMatchObject({ status: "ok",
       result: { conflicts: [], warnings: [], incomplete: false } });
+  });
+  it("reports a path naming another owner to its own kind's listing, not to the conflicts inventory", async () => {
+    const f = await createRefReadFixture(format), key = `review/candidate-${otherUid}.json`;
+    await plantRef(f.root, ref, [{ path: `metadata-${uid}.json`, content: canonicalize(metadata) }, { path: key, content: "{}\n" }]);
+    const reported = { status: "ok", result: { status: "complete", missed: true, diagnostics: [expect.objectContaining({ kind: "key-mismatch", key })] } };
+    expect(await f.store.list({ family: "review", kind: "review/candidate" })).toMatchObject(reported);
+    expect(await f.store.list({ family: "review" })).toMatchObject(reported);
+    expect(await f.store.list({ family: "review", kind: "review/conflict-record" })).toMatchObject({ status: "ok", result: { status: "absent" } });
+    expect(await readStoreConflicts({ store: f.store, identity: "test-user" })).toMatchObject({ status: "ok",
+      result: { conflicts: [], warnings: [], incomplete: false } });
+    const token = formatConflictToken(RecordReferenceSchema.parse({ kind: "review/conflict-record", key: "missing",
+      owner: { type: "work-item", name: "alpha", uid } }));
+    expect(await readStoreConflictToken({ store: f.store, identity: "test-user", token })).toMatchObject({ status: "refused",
+      refusal: { code: "not-found" } });
   });
   it("lists an entry whose name is not UTF-8 as one malformed diagnostic and refuses to rewrite its tree", async () => {
     const f = await createRefReadFixture(format);

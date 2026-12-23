@@ -18,6 +18,7 @@ import { decodeReviewEvidenceRootSelection } from "./parser.js";
 import type { ListingDiagnostic } from "../../../read.js";
 import { KIND_REGISTRY } from "../../../registry.js";
 import { decodeStoredKindReference } from "../../../ref/path-decode.js";
+import { checkRefKey } from "../../../ref/path-admission.js";
 import { reviewEvidenceLineageRefusal } from "../evidence/composed-record.js";
 
 /** A retained manifest internal to review composition, including an absent listing. */
@@ -61,13 +62,18 @@ export function createReviewSelectionLoader(store: Store, owner: OwnerIdentity) 
   };
 }
 
-/** An archive listing names an entry as `<archive ref>:<owner folder>/<stored path>`; a Git ref cannot contain `:`. */
-const ARCHIVED_KEY = /^refs\/arc\/archive\/[^/:]+:[^/]+\/(.+)$/u;
+/** the diagnosed entry's path in its owner's tree, live or archived */
+function diagnosedPath(diagnostic: ListingDiagnostic): string { return diagnostic.storedPath ?? diagnostic.key; }
+
+/** whether the entry's own content is at fault, not its owner's placement */
+function malformedContent(diagnostic: ListingDiagnostic): boolean {
+  return diagnostic.kind === "malformed" && diagnostic.rule === undefined;
+}
 
 /**
- * A point read cannot tell a selector's malformed content from a newer stored format. Classify the refused read by the
- * requested selector's own listing diagnostic, in a live or archived owner tree: malformed content takes the selector's
- * restore remedy, and anything else keeps the read's own.
+ * a point read cannot tell a selector's malformed content from a newer stored format. classify the refused read by the
+ * requested selector's own listing diagnostic, in a live or archived owner tree: malformed content that is also what
+ * the read refused for takes the selector's restore remedy, and anything else keeps the read's own.
  */
 export async function selectorReadRefusal(store: Store, owner: OwnerIdentity, asOf: StateVersion,
   refused: StoreRefusalError): Promise<StoreRefusalError> {
@@ -76,9 +82,10 @@ export async function selectorReadRefusal(store: Store, owner: OwnerIdentity, as
   const path = expandStoredPath(reference).path;
   const listed = await store.list({ family: "review", kind: "review/evidence-root-selection", owner, asOf });
   const own = listed.status === "ok" && listed.result.status === "complete"
-    ? listed.result.diagnostics.find(entry => entry.key === path || ARCHIVED_KEY.exec(entry.key)?.[1] === path) : undefined;
-  return own?.kind === "malformed" ? new StoreRefusalError({ ...refused.refusal, remedy: { text:
-    `Restore the exact selector content at ${JSON.stringify(reference)} before previewing root selection.` } }, true) : refused;
+    ? listed.result.diagnostics.find(entry => diagnosedPath(entry) === path) : undefined;
+  if (own === undefined || !malformedContent(own) || own.condition !== refused.refusal.condition) return refused;
+  return new StoreRefusalError({ ...refused.refusal, remedy: { text:
+    `Restore the exact selector content at ${JSON.stringify(reference)} before previewing root selection.` } }, true);
 }
 
 async function readSelectorSnapshot(store: Store, owner: OwnerIdentity, asOf: StateVersion): Promise<ReviewFactSnapshot<ReviewEvidenceRootSelection>> {
@@ -121,9 +128,11 @@ function validateSelectorInventory(owner: OwnerIdentity, records: readonly Store
 function completeSnapshot<T>(snapshot: { listing: ReviewFactListing<T>; asOf?: StateVersion; diagnostics: readonly ListingDiagnostic[] },
   owner: OwnerIdentity): ReviewFactSnapshot<T> {
   for (const diagnostic of snapshot.diagnostics) {
-    if (diagnostic.kind !== "malformed" || diagnostic.rule !== undefined) continue;
-    const reference = decodeStoredKindReference(KIND_REGISTRY["review/evidence-root-selection"], owner, diagnostic.key);
-    if (reference !== null) throw new StoreRefusalError({ code: "record-malformed", class: "recoverable", reference,
+    if (!malformedContent(diagnostic)) continue;
+    const reference = decodeStoredKindReference(KIND_REGISTRY["review/evidence-root-selection"], owner, diagnosedPath(diagnostic));
+    // a selector filed one folder too deep decodes to a key no read would accept
+    if (reference === null || checkRefKey(reference, KIND_REGISTRY) !== undefined) continue;
+    throw new StoreRefusalError({ code: "record-malformed", class: "recoverable", reference,
       rule: "review.record-schema", condition: `${diagnostic.condition} Stored selector: ${diagnostic.key}.`,
       remedy: { text: `Restore the exact selector content at ${JSON.stringify(reference)} before previewing root selection.` } }, true);
   }
