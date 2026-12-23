@@ -326,17 +326,6 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   platforms and classifies each recorded timeout by the timer that ended it: the one reader the lifted run's plan and
   the derivation share.
 
-- _Shape:_ a script beside `src/scripts/portability-verdict.ts` with its own npm script and its logic under `src/lib/`,
-  fetching report artifacts through `gh`. It reads shard records through the exported `parsePortabilityRecord`,
-  matching archives itself by name for all three platforms and the lifted jobs, since the check's `parseRecord`
-  (`src/lib/portability-check/records.ts`) takes only Windows and macOS shards. It exports the check's time-limit and
-  entry matching (`isTimeLimit` and `matches`, private to `rule.ts`) without changing the check's verdict, and reads
-  each report row's `duration`, `location` and `meta`, which `portability-verdict`'s report parser drops. These stand
-  as merged at `66c4003482`; 2.1's effective-limit arithmetic is shared too.
-
-- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 4.3's audit, 2026-12-21, and § Task 4.3's
-  audit, second half, 2026-12-23
-
     - `[x]` **4.3.a Read nights, named runs and their reports**
         - `readRunReports` (`src/lib/time-limit-derivation/runs.ts`) reads the newest completed scheduled nights on
           `main` and any full-portability run named by ID, keeping attempt 1's report archives through a three-platform
@@ -349,24 +338,15 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           On run `50551771228` and nightly `50769072205` its counts match the reports' rows exactly.
 
     - `[ ]` **4.3.c Classify timeouts from the shard record**
-        - The port reads `full-portability-record.json` from each report's archive beside the report. One classifier
-          in `rule.ts` returns the timer a time-limit error names (case, hook or helper), and the check's
-          `isTimeLimit` is defined through it, so the check's verdict is unchanged. A lifted job uploads as
-          `full-portability-report-<platform>-<job number>-<attempt>`, which `derivationArtifact` already takes and
-          4.5.a uses; its record's shard is never compared with that name.
-        - Build `test-first` (one behavior at a time):
-            - § 6 "Timeouts": each failed case classified by the timer its first recorded error names
-            - a suite's or file's own hook stop, classified as a hook stop with the cases it blocks; a case that failed
-              with no error of its own under it is blocked, never a case-limit stop
-            - a case cut right after a cut case in its file, within one record, is marked with the earlier case; a cut
-              is § 15's (Vitest's case or per-case-hook stop), never a helper's limit
-            - § 6 "Reports without the record", including a run before the record, the timing reports and an archive
-              without the file
-            - a case the known-failures list holds with an entry its time-limit error matches is marked listed
-        - A read-only script beside `src/scripts/portability-verdict.ts`, with its own npm script, reads a window and
-          named runs and prints the runs read, the samples by platform and the classified timeouts; it writes nothing.
-        - On run `51431944110`, every failed row of a report with a record joins its record's task, and the timeouts
-          by timer and platform go into `notes-test-suite-contention-hardening.md` § Task 4.3's audit, second half.
+        - `classifyTimeLimits` (`timeouts.ts`) reads each archive's record beside its report and returns, by case, each
+          stop's timer through `rule.ts`'s new `timeLimitTimer`, which `isTimeLimit` is now defined through; a suite's
+          or file's stop with the cases it blocks; a cut following a cut, marked with it; whether the list holds it;
+          and the failed rows no record holds, as unclassified. `time-limits:derive` prints a reading and writes
+          nothing. On run `51431944110` every failed row joins its record (notes § Task 4.3's audit, second half).
+
+- _Outcome:_ One reader now gives the lifted run's plan and the derivation the samples on all three platforms and
+  each recorded stop by its timer, at the check's own rule; `notes-test-suite-contention-hardening.md` § Task 4.3's
+  audit, 2026-12-21, and § Task 4.3's audit, second half, hold what the build settled.
 
 ### `[ ]` **4.4 Plan the lifted-limit run — § 7**
 
