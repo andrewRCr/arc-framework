@@ -70,12 +70,13 @@ without the agent judging what it may do or the Owner being surprised.
       estimated 6 to 10 of the person's hours beside part 1's 15 to 20: with it, part 1's forecast passed the size
       marks. What it answers is the person's look at a change before the merge ask, which a granted Errand's run takes
       away.
-    - **Cohort re-cut.** The cohort is cut around this model (`cohort-approval-flow-refinement.md`), by one extraction,
-      which minted `merge-ready-and-design-delegation`, `errand-merge-release` and `merge-confirmation`, and three
-      retirements, `interlock-release-refinement` being kept to streamline the release wrappers. Two retirements have
-      run: `errand-autonomous-advance` and `lifecycle-advancement-provenance` are folded here and abandoned (§ Units
-      Taken In). `commit-increments`' two vocabulary entries are folded here, since part 1 writes the rule that replaces
-      "review increment". When each later part is built is tentative and follows the pace.
+    - **Cohort re-cut.** The cohort is cut around this model (`cohort-approval-flow-refinement.md`), by two extractions,
+      which minted `merge-ready-and-design-delegation`, `errand-merge-release` and `merge-confirmation`, then
+      `errand-review-release`, and three retirements, `interlock-release-refinement` being kept to streamline the
+      release wrappers. Two retirements have run: `errand-autonomous-advance` and `lifecycle-advancement-provenance` are
+      folded here and abandoned (§ Units Taken In). `commit-increments`' two vocabulary entries are folded here, since
+      part 1 writes the rule that replaces "review increment". When each later part is built is tentative and follows
+      the pace.
     - **The eval rule and the ladder.** `workflow-eval-harness`'s first batch read a two-task job against a rule that a
       stop which catches something is kept at every autonomy level. The stop between tasks caught a wrong first version
       of task 1 in all ten ARC trials and of task 2 in eight, each from a fact the plan left out. The ladder stands: the
@@ -105,9 +106,9 @@ without the agent judging what it may do or the Owner being surprised.
       decides: a finding the reviewer graded minor that the session would decline or defer rides to the merge ask for
       the person to decide, and one graded major or critical stops at that look. The policy, what it rests on and its
       record are `errand-review-release`'s (`draft-errand-review-release.md`). What stays here: an undecided point on a
-      granted Errand rides to the merge ask when it contradicts nothing approved and undoing it is a small fix inside
-      the change, and with something riding the merge ask takes two answers, the person's word on what rides, then the
-      merge.
+      granted Errand rides to the merge ask, or to a review round's ask where one comes first, when it contradicts
+      nothing approved and undoing it is a small fix inside the change, and with something riding the merge ask takes
+      two answers, the person's word on what rides, then the merge.
     - **Review spend under a grant** (`232b0d07`, `d2498c84`). The bounds on what review may run unasked, the project's
       pass ceiling as it stood and two rounds of fix reads after each complete pass, are `errand-review-release`'s
       (`draft-errand-review-release.md`). Here: an Errand's merge ask says what review settled on its head, as review
@@ -169,10 +170,11 @@ without the agent judging what it may do or the Owner being surprised.
   this draft is retired, and these records read the model here by pointer: the drafts of `unit-scoped-review`,
   `merge-ready-and-design-delegation`, `errand-merge-release`, `errand-review-release`, `merge-confirmation`,
   `interlock-release-refinement` and `execution-delegation-doctrine`, with the cohort record. So create-spec places
-  every section before the draft goes. The spec covers part 1 only. A section several units read (the level table, §
-  Kinds of stop, § Detecting a break-out, § The grant) goes to a notes companion beside the spec, and each pointer is
-  renamed to it. An independent reader compares both sides before the draft is retired. Part 1's second step of the
-  merge given ahead reads its conditions from `errand-merge-release`'s draft, or its spec once that exists.
+  every section before the draft goes. The spec covers part 1 only. A section only one other unit builds from moves
+  whole into that unit's draft. A section several units read (the level table, § Kinds of stop, § Detecting a break-out,
+  § The grant) goes to a notes companion beside the spec, and each pointer is renamed to it. An independent reader
+  compares both sides before the draft is retired. Part 1's second step of the merge given ahead reads its conditions
+  from `errand-merge-release`'s draft, or its spec once that exists.
 
 ---
 
@@ -350,17 +352,20 @@ the run, and `errand-review-release` the release of review rounds that have find
   cannot be undone, which is why the grant names them. Fixes for a look's findings, their reads and the replies on the
   host come with `errand-review-release` (below).
 - **Review rounds under a grant are `errand-review-release`'s.** Part 1's grant leaves review's asks as they are: a look
-  with findings stops for today's dispositions ask, and the same grant resumes on the person's answer. What releases
-  those rounds is built right after part 1 (`draft-errand-review-release.md`). Part 1's confirmation text names
-  publication and the review the lane owes inside its terms, and no disposition or reply on the host. A grant answers
-  the text it was shown, so one given before that unit lands never widens when it lands.
-- **An undecided point on a granted Errand** rides to the merge ask (§ Detecting a break-out, provisional decisions). An
-  Errand has no tasks, and its next stop is the merge ask, after review has read the change and it is published. So the
-  tests read: the point contradicts nothing the person approved (the stated concern, a `judgment` Errand's plan), and
-  undoing it is a small fix inside the change, with nothing else in the change resting on it. Review having read the
-  choice is not work built on it; a reversal costs a fix, a new head and a read of the fix. Such a point lands in its
-  own commit and leads the merge ask. One that fails either test stops before review is spent, and a `judgment` Errand's
-  plan ask is where the points known beforehand are settled.
+  with findings stops for today's dispositions ask, and the same grant resumes on the person's answer. An undecided
+  point taken before such a stop leads that stop's report, as at any next stop (§ Detecting a break-out), and the person
+  confirms or reverses it there. What releases those rounds is built right after part 1
+  (`draft-errand-review-release.md`). Part 1's confirmation text names publication and the review the lane owes inside
+  its terms, and no disposition or reply on the host. A grant answers the text it was shown, so one given before that
+  unit lands never widens when it lands.
+- **An undecided point on a granted Errand** rides to the merge ask, or to a review round's ask where one comes first (§
+  Detecting a break-out, provisional decisions). An Errand has no tasks, and its next planned stop is the merge ask,
+  after review has read the change and it is published. So the tests read: the point contradicts nothing the person
+  approved (the stated concern, a `judgment` Errand's plan), and undoing it is a small fix inside the change, with
+  nothing else in the change resting on it. Review having read the choice is not work built on it; a reversal costs a
+  fix, a new head and a read of the fix. Such a point lands in its own commit and leads the ask it rides to. One that
+  fails either test stops before review is spent, and a `judgment` Errand's plan ask is where the points known
+  beforehand are settled.
 - **A granted Errand's review state is read, never declared.** Today the session itself states whether a review is owed
   in its request to `arc review resolve`: `resolveReviewPolicy` returns a no-op for an obligation the request calls
   exempt, and the merge does not derive the obligation again (`mergeErrand`, `composeErrandFinalPlan`), so an Errand the
@@ -371,8 +376,8 @@ the run, and `errand-review-release` the release of review rounds that have find
   obligation's state, which reads settled when review is switched off (`readErrandRoutedObligation`). Where no code
   review settled on the head, the ask opens by saying so and takes two answers: that none is needed, then the merge. No
   merge release could ever pass such a head. A stop before publication was set aside, since it would add one on changes
-  that rightly need no review, such as planning text. It would be rare: by the same count, 7 of the 184 Errands closed
-  this quarter have no recorded review outcome.
+  that rightly need no review, such as planning text. It would be rare: by the project manager's count of the store's
+  recorded review outcomes on 2026-12-23, 7 of the 184 Errands closed this quarter have no recorded review outcome.
 - **A queue's approval can give the merge ahead,** for a `determinate` list. With the grant, the queue's confirmation
   text names the merge among the acts it hands over (§ The grant), and two conditions join those of
   `draft-errand-merge-release.md`, which include that no overlap probe is left unsettled: nothing riding, and no stop in
@@ -413,8 +418,8 @@ Three things are of no kind a level releases:
   give it ahead, for one Errand at its change gate or for a `determinate` list at a queue's approval, and the CLI then
   checks the conditions at the exact head (`draft-errand-merge-release.md`). That takes a decision record of its own,
   which amends the exact-head rule; it is never an upper setting or a reading of "ship it". A run with a finding or an
-  undecided point riding to the merge ask (§ Errands) never passes it, and neither does a head on which no code review
-  settled, or a run with an overlap probe left unsettled (§ Detecting a break-out).
+  undecided point riding to the merge ask (§ Errands; `draft-errand-review-release.md`) never passes it, and neither
+  does a head on which no code review settled, or a run with an overlap probe left unsettled (§ Detecting a break-out).
 - **A confirmation a person owes before merge** (`draft-merge-confirmation.md`). It is given in the merge ask and adds
   no stop.
 - **Relays** — the next stage needs a different executor (`draft-execution-delegation-doctrine.md`). They ask nothing.
@@ -463,8 +468,8 @@ Detection is identical at every level: the CLI supplies signals, and the agent c
   that is silent on it; the route for that write is left to part 2's spec. A point that fails any of the three stops,
   and the work that depends on it parks. The three tests bound what a wrong choice costs to one fix, found one stop
   later; a stop before every undecided point would end a wide span at each one. At `task` such a point is asked before
-  that part is built (`DEV-RULES.ARC` § Verify before assuming). A granted Errand has no tasks and one stop, so §
-  Errands states the tests for it. The case behind the rule is `workflow-eval-harness`'s first batch: a plan that did
+  that part is built (`DEV-RULES.ARC` § Verify before assuming). A granted Errand has no tasks and one planned stop, so
+  § Errands states the tests for it. The case behind the rule is `workflow-eval-harness`'s first batch: a plan that did
   not say whether a lent book may be removed, where in nine of ten trials the agent named the gap and built its own
   answer, and one reply from the person corrected it.
 - **Two things a provisional decision does not need.** A second model's agreement is not its gate: agreement does not
@@ -757,9 +762,11 @@ relays.
   permits, and above `merge-ready`, design calls. The agent relays it verbatim, and only an explicit answer to it
   completes the raise — the confirm-by-echo shape `arc errand close` already uses for a foreign generation
   (`authorizeErrandTerminal`). An Errand's grant is such a raise: a queue's approval answers one confirmation text for
-  its named entries, and a plan ask carries the text in the question it ends with (§ Errands). `implementation` is
-  outside the tier. Its two reads run on review's terms (`review-orchestration-right-sizing`, D2.5), so the level shows
-  those terms when it is set, or at the unit's start when a default seeds it, and takes no confirmation.
+  its named entries, and a plan ask carries the text in the question it ends with (§ Errands). Its text names only what
+  the build in force hands over: under part 1, publication and the review the lane owes, and no disposition or reply on
+  the host (§ Errands, review rounds). `implementation` is outside the tier. Its two reads run on review's terms
+  (`review-orchestration-right-sizing`, D2.5), so the level shows those terms when it is set, or at the unit's start
+  when a default seeds it, and takes no confirmation.
 - **The guard is against drift, not forgery.** The confirmed tier hands over acts `DEV-RULES.ARC` § Rule Authority names
   as ones that cannot be undone or unspent, so one casual "ok" must not become standing authority over them, and an
   agent-written "approved by grant" assertion establishes nothing by itself. Nothing on the machine prevents deliberate
@@ -810,11 +817,12 @@ relays.
 ### Layers and visibility
 
 - **Layering:** a project ceiling (team governance, in `arc-config.yml`) bounds each subject's level. It treats an
-  Errand's grant as `merge-ready`, since that grant hands over publication, as `merge-ready` does: a lower ceiling
-  allows no Errand grant, and lowering it suspends a live one and leaves a pending entry's grant unusable at open. A
-  personal default seeds new work units through `implementation` and never seeds the confirmed tier (§ The grant): above
-  `implementation` it is a recommendation shown at the unit's start, and the person answers the confirmation for each
-  unit. The default floor is `task`.
+  Errand's grant as `merge-ready`, since that grant hands over publication and, once `errand-review-release` lands, a
+  look's dispositions, which is what `merge-ready` hands over: a lower ceiling allows no Errand grant, and lowering it
+  suspends a live one and leaves a pending entry's grant unusable at open. A personal default seeds new work units
+  through `implementation` and never seeds the confirmed tier (§ The grant): above `implementation` it is a
+  recommendation shown at the unit's start, and the person answers the confirmation for each unit. The default floor is
+  `task`.
 - **The ceiling defaults to `merge-ready`:** `design-delegated` and `hands-off` are opt-in, so the shipped default
   says they are an available feature rather than the intended common path. The ladder is ordinal, so one value
   covers every policy — a team that wants no hands-off modes simply leaves the default. A contributor-specific
@@ -948,8 +956,8 @@ unit outside it (`cohort-approval-flow-refinement.md`).
   1 on `review-orchestration-right-sizing`'s landed code (`draft-errand-review-release.md`): the arm in the finding
   mutation guard, the reviewer's-grade policy, the riding finding with its mark, its readers and its settlement, and the
   bounds on review spend. It was part 1's until the arm was sized: with it, part 1 was forecast at 20 to 26 of the
-  person's hours. The first success signal, a `determinate` Errand through its merge with no ask, is met in full only
-  when this unit has landed, and part 1's spec states its own narrower criterion.
+  person's hours. The first success signal (§ Success Signal) is met in full only when both units have landed, and part
+  1's spec states its own narrower criterion.
 - **Part 2 — `task` through `implementation` for design units:** `draft-unit-scoped-review.md`.
 - **Part 3 — `merge-ready` and above for design units:** `draft-merge-ready-and-design-delegation.md`.
 - **Part 4 — relays,** in `execution-delegation-doctrine`: relay automation and assignment configuration.
@@ -967,8 +975,8 @@ unit outside it (`cohort-approval-flow-refinement.md`).
   session's memory, which recovery after a compaction refuses to act on. Until part 1 lands each Errand still asks at
   its change gate, which was 18 of the 53 Errand asks in the sample. Until `errand-review-release` lands a granted
   Errand still stops at each review round that has findings, and such a stop ends a merge given ahead unless the person
-  repeats it there: up to about 4 in 10 granted Errands, from 19 of the 53 sampled asks being review rounds and from 67
-  chains of fix reads in 176 Errands.
+  repeats it there (`draft-errand-merge-release.md`): up to about 4 in 10 granted Errands, from 19 of the 53 sampled
+  asks being review rounds and from 67 chains of fix reads in 176 Errands.
 - **Evidence:** the autonomy log's stop entries (§ What a stop hands the Owner) calibrate the levels and seed evals. For
   `design-delegated` the evidence is the design stops themselves: how often the person's answer differed from what the
   session recommended, which a stop entry records as whether direction changed. The rate at which a person reverses
