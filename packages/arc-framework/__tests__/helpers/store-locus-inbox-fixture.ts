@@ -85,6 +85,7 @@ export async function interruptGit(root: string, action: string[], environment: 
   const basePath = process.env.PATH ?? "";
   const realGit = resolveRealProgram("git", basePath).split(sep).join("/").replaceAll("'", `'"'"'`);
   const body = [
+    `git() { '${realGit}' "$@"; }`,
     ...action,
     `exec '${realGit}' "$@"`,
     "",

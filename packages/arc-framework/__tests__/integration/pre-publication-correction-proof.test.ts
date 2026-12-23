@@ -281,7 +281,6 @@ async function singletonHost(cwd: string, git: (...args: string[]) => Promise<st
   const shellPath = (file: string) => quoteShellArgument(file.split(sep).join("/"));
   const realGit = shellPath(resolveRealProgram("git", basePath));
   const result = shellPath(join(bin, "result.json"));
-  const cat = process.platform === "win32" ? "/usr/bin/cat" : "cat";
   const body = [`head=$(${realGit} rev-parse HEAD)`, `base=$(${realGit} rev-parse main)`,
     'case "$1:$2" in',
     `repo:view) printf '%s\n' '{"nameWithOwner":"owner/repo"}' ;;`,
@@ -289,7 +288,7 @@ async function singletonHost(cwd: string, git: (...args: string[]) => Promise<st
     `pr:list) printf '[{"number":42,"url":"https://example.test/pull/42","state":"OPEN","baseRefName":"main","headRefName":"feat/example","headRefOid":"%s"}]\n' "$head" ;;`,
     `api:repos/owner/repo/pulls/42) printf '{"number":42,"state":"open","merged":false,"draft":false,"head":{"ref":"feat/example","sha":"%s","repo":{"full_name":"owner/repo"}},"base":{"ref":"main","sha":"%s","repo":{"full_name":"owner/repo"}}}\n' "$head" "$base" ;;`,
     `api:repos/owner/repo/issues/42/comments) printf '%s\n' '${JSON.stringify(requestArtifact)}' ;;`,
-    `api:repos/owner/repo/issues/42/comments\\?*) if test -f ${result}; then ${cat} ${result}; else printf '%s\n' '[[]]'; fi ;;`,
+    `api:repos/owner/repo/issues/42/comments\\?*) if test -f ${result}; then cat ${result}; else printf '%s\n' '[[]]'; fi ;;`,
     `api:repos/owner/repo/pulls/42/reviews\\?*) printf '%s\n' '[[]]' ;;`,
     `api:graphql) printf '%s\n' '{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[],"pageInfo":{"hasNextPage":false,"endCursor":null}}}}}}' ;;`,
     '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n");

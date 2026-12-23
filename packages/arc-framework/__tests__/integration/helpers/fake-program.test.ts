@@ -42,6 +42,16 @@ it.each([
   expect(stdout.split(/\r?\n/u)).toEqual(args.map(arg => `<${arg}>`));
 });
 
+it.each([
+  ["shell", "printf '%s\\n' 'fake shell failed' >&2\nexit 3"],
+  ["node", 'console.error("fake node failed");\nprocess.exitCode = 3;'],
+] as const)("returns a %s body's standard error and nonzero exit code", async (runtime, body) => {
+  const PATH = await writeFakeProgram(directory, "arc-fake-tool", { runtime, body, basePath });
+
+  const { exitCode, stderr } = await execa("arc-fake-tool", { env: { PATH }, reject: false });
+  expect({ exitCode, stderr }).toEqual({ exitCode: 3, stderr: `fake ${runtime} failed` });
+});
+
 it("puts a Windows shell fake's own shell directory last on its PATH and leaves a Node fake's wrapper alone", async () => {
   // Git elsewhere has no Windows layout to find sh.exe in, so the wrapper's Git root comes from here
   const gitRoot = join(directory, "Git");

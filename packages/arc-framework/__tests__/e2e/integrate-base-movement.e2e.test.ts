@@ -116,14 +116,13 @@ async function installHost(
   const basePath = process.env.PATH ?? "";
   const shellPath = (file: string) => quoteShellArgument(file.split(sep).join("/"));
   const realGit = shellPath(resolveRealProgram("git", basePath));
-  const cat = process.platform === "win32" ? "/usr/bin/cat" : "cat";
   const body = [
-    `head=$(${cat} ${shellPath(headFile)})`,
+    `head=$(cat ${shellPath(headFile)})`,
     // the host reads the live remote so that every advance is visible
     `base=$(${realGit} --git-dir=${shellPath(remote)} rev-parse refs/heads/main)`,
-    `merged=$(${cat} ${shellPath(mergedFile)} 2>/dev/null || true)`,
-    `mergeable=$(${cat} ${shellPath(join(repository, ".arc-fixture", "mergeable"))} 2>/dev/null || printf true)`,
-    `test_base=$(${cat} ${shellPath(join(repository, ".arc-fixture", "test-base"))} 2>/dev/null || printf '%s' "$base")`,
+    `merged=$(cat ${shellPath(mergedFile)} 2>/dev/null || true)`,
+    `mergeable=$(cat ${shellPath(join(repository, ".arc-fixture", "mergeable"))} 2>/dev/null || printf true)`,
+    `test_base=$(cat ${shellPath(join(repository, ".arc-fixture", "test-base"))} 2>/dev/null || printf '%s' "$base")`,
     'case "$1:$2" in',
     `  repo:view) printf '%s\\n' '${repositoryView}' ;;`,
     "  pr:ready) exit 0 ;;",

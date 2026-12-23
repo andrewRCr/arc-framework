@@ -606,7 +606,6 @@ describe("arc delivery over the in-repo store", () => {
     const fakeBin = join(repository, "fake-bin");
     const counter = join(repository, "fake-gh-counter");
     await mkdir(fakeBin);
-    const sed = process.platform === "win32" ? "/usr/bin/sed" : "sed";
     const body = [
       "if [ \"${ARC_FAKE_FAIL_HOST_ACCESS:-0}\" = \"1\" ]; then echo 'unexpected host access' >&2; exit 97; fi",
       "if [ \"${ARC_FAKE_GH_MODE:-registered}\" = \"degrade\" ]; then",
@@ -655,7 +654,7 @@ describe("arc delivery over the in-repo store", () => {
         "    ;;",
       ]),
       `  repos/owner/repo/pulls/${terminal.changeRequest!.changeRequestId})`,
-      `    if [ "\${ARC_FAKE_GH_MODE:-registered}" = "settled" ]; then printf '%s\\n' '${settledTerminalRequestResponse}'; elif [ -n "\${ARC_FAKE_TERMINAL_HEAD:-}" ]; then printf '%s\\n' '${terminalRequestResponse}' | ${sed} "s/${terminal.coordinates!.head}/$ARC_FAKE_TERMINAL_HEAD/"; else printf '%s\\n' '${terminalRequestResponse}'; fi`,
+      `    if [ "\${ARC_FAKE_GH_MODE:-registered}" = "settled" ]; then printf '%s\\n' '${settledTerminalRequestResponse}'; elif [ -n "\${ARC_FAKE_TERMINAL_HEAD:-}" ]; then printf '%s\\n' '${terminalRequestResponse}' | sed "s/${terminal.coordinates!.head}/$ARC_FAKE_TERMINAL_HEAD/"; else printf '%s\\n' '${terminalRequestResponse}'; fi`,
       "    ;;",
       `  repos/owner/repo/pulls/${nativeMembers.at(-1)!.changeRequestId}/merge-async)`,
       `    printf '%s\\n' '${mergeResponse}'`,
