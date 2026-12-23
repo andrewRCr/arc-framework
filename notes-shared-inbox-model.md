@@ -473,6 +473,38 @@ other looks as `advisory-design-review-report.md`. What was taken, and why:
 - **Versions given to the fix check:** task list `3ce42bf3d94a48bd1e223818f9544695d8877e5ca3d6fb2368db7c50835a27fe`;
   specification `6e2d6cc989d56846069d695df11d439f5b91f5b51983deae8647c583d70329a2`.
 
+#### Fix check, round 1 since pass 2 (2026-12-23)
+
+- **Reviewed:** task list `3ce42bf3d94a48bd1e223818f9544695d8877e5ca3d6fb2368db7c50835a27fe` and specification
+  `6e2d6cc989d56846069d695df11d439f5b91f5b51983deae8647c583d70329a2`, against pass 2's versions.
+- **Report:** `cbab5c3d58d309a16846e03c6c4f5aa49a5cf43dea76e3cb97db2e864398b403`; prompt
+  `b61504930009ff1b788d38c0ff1728255ac7449e8bdade42c43c21c2e313bedf`; the account of the changes
+  `0103411a649883b29feca49cac553d594b266a5e67960deb711e130fff32dac4`.
+- **Runner:** `separation-failure`, accepted. The account said that every finding had been checked against source, and gave
+  the reasons for leaving F16 to the build. No finding rests on either.
+- **Result:** 11 findings, reported as 8 major and 3 minor, verified as 1 major and 10 minor. 9 fixed, 2 rejected. R1 and
+  R6 come from taking in `3b52f9e5`, R5 from that and from pass 1's wording, and the rest from pass 2's fixes.
+- **Folded versions:** task list `07e781b004136cc12ddd22b9021603f241eeaf3f88518601dd7ad44380cf2bce`;
+  specification `9b83a84882c0a8ea1c8ea791c9091fa3838714c140d0d523de9eef03a1038d5c`.
+
+| Finding | Grade | Action and tag                                                                                                   |
+| ------- | ----- | ---------------------------------------------------------------------------------------------------------------- |
+| R5      | major | Fix, local: Phase 3 ends without the close's next offer and a stopped fold's or merge's report, which come later |
+| R1, R6  | minor | Fix, local: one rule for a close, which offers what stands once the Errand has ended, and only then              |
+| R3      | minor | Fix, local: D1.5 says that a returned entry can read as ready while an Errand further on is open                 |
+| R4      | minor | Fix, local: both sizes of the count test have the same number of retired units                                   |
+| R7      | minor | Fix, local: a merge that stops because the entry that stays changed or went says so                              |
+| R9      | minor | Fix, local: `--decided` dates an added entry, and no command changes `Created`                                   |
+| R10     | minor | Fix, local: a race that goes again may pass without the check                                                    |
+| R11     | minor | Fix, local: the 80% warning is tested for an edit, a split and an abandon too                                    |
+| R2      | minor | Won't fix: an abandoned Errand keeps an entry that another open Errand also holds                                |
+| R8      | minor | Won't fix: a late edit carried after three moves around one Errand changes where the original returns            |
+
+- **Trend:** converging, from 6 serious causes to 4 to 1. Entries that an old edit brings back drew findings for the third
+  look in a row. The rule in D1.2 stays, D1.5 states the limit, and no further check is added for them.
+- **Stop:** the Owner ended the review here. A second round and a third pass were declined, so no second reader has seen
+  the last nine corrections. The author reread both files whole after them and changed nothing.
+
 ## For the task list and the build
 
 Background only. `spec-shared-inbox-model.md` holds every rule and decision.
