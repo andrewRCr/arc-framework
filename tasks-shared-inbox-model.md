@@ -61,8 +61,8 @@ has changed yet apart from what an entry keeps when it moves.
             - after a third failure the command says that the records kept changing and that nothing was written
             - entries that pass are written together, and those that fail are named
             - a list that does not exist yet is observed as absent
-            - the project inbox before its first entry is not observed, and its first write refuses when another session
-              has created it
+            - the project inbox before its first entry is not observed; when another session creates it first, the write
+              refuses and the command goes again
 
     - `[ ]` **1.2.c Say why an entry was left**
         - One result shape gives the code, the reason, the remedy and, where they apply, the version found, the new home
@@ -123,8 +123,9 @@ has changed yet apart from what an entry keeps when it moves.
       who removed it. The kind is `declined`, `folded`, `duplicate` or `done`. The reason is one line of at most 300
       characters.
     - Write it as one JSON trailer and read it back with `parseStoreCommitProvenance`.
-    - Send the commit message to Git on standard input. `commitRefTreeOid` passes it as an argument today, and the
-      wrapper in `ref/repository-context.ts` treats `commit-tree` arguments specially.
+    - Send the commit message to Git on standard input. `commitRefTreeOid` passes it as an argument today. Use the
+      `input` option of the same `exec` call, because the wrappers in `ref/repository-context.ts` recognize
+      `commit-tree` there, to supply the committer and to explain a missing Git identity.
     - Build `test-first` (one behavior at a time):
         - one removal and several read back as written, with quotes, a colon and non-Latin text in a title
         - a set large enough to pass Windows' limit on a command line is written and read back
@@ -136,11 +137,15 @@ has changed yet apart from what an entry keeps when it moves.
 
 - _Goal:_ A command run in any worktree can tell which entry a partial Errand holds in this clone, from one small file.
 
-    - Read the primary checkout's marker (`resolvePrimaryWorktreePath`, `readWorktreeMarker`). Return the entry and the
-      Errand's name, nothing, or that the marker cannot be read and why.
+    - Read the primary checkout's marker (`readWorktreeMarker`). Return the entry and the Errand's name, nothing, or
+      that the marker or the checkout cannot be read and why.
+    - Find the primary checkout from Git's own directory files (`readGitDirectories`), and start `git worktree list`
+      only when they do not settle it, as in a repository with a separate Git directory. `store-cli-counts.e2e.test.ts`
+      holds `arc inbox project` to an exact number of Git starts, and the view reads this marker.
     - An Errand opened before entries had IDs names its entry by title. Return the title, so that triage can match it.
     - Build `test-first` (one behavior at a time):
-        - the held entry is found from the primary checkout and from a linked worktree
+        - the held entry is found from the primary checkout and from a linked worktree, with no Git start
+        - it is found in a repository whose Git directory is somewhere else
         - no marker, a design unit's marker and a full Errand's marker all give nothing
         - a marker that cannot be read is reported, and the caller can go on
 
@@ -153,7 +158,9 @@ has changed yet apart from what an entry keeps when it moves.
       names, UID and reference. It reads the metadata files a lookup by name reads (`captureLookupTrees`), and leaves
       the archive refs out before reading, which `selectLookupTips` does not.
     - Every backend gains it, the in-memory one the tests use included. Where state is kept in checkout files it refuses
-      as unsupported.
+      as unsupported. The store's wrappers pass on only the methods they name, so add it to each that names
+      `lookupSlugs` (`create.ts`, `selection.ts`, `ref/operation-scope.ts`, `projection/with-fan-out.ts`) and to
+      `ReadOnlyStore`.
     - Add the partial Errand open in this clone, by the name in the primary checkout's marker.
     - Name each open item that could not be read, so that each caller can decide what that means.
     - Build `test-first` (one behavior at a time):
@@ -168,7 +175,9 @@ has changed yet apart from what an entry keeps when it moves.
 ## **Phase 2:** The entry commands
 
 _Purpose:_ Move, add, edit, split and remove entries under the rule from Phase 1, one at a time or as a set. Each task
-carries the race cases of the command it changes, and the shipped text that names a command it retires.
+carries the race cases of the command it changes, and the shipped text that names a command it retires. Here and in
+later phases, a task that adds a command or an option also adds its help and its lines in `QUICK-REFERENCE`, in the
+package template and this repository's copy: `command-surface-documentation.test.ts` checks one against the other.
 
 _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand starts running together in one clone.
 
@@ -232,13 +241,15 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
     - `[ ]` **2.2.b Each move deletes the receipts nothing needs**
         - Delete a receipt that is more than 30 days old, when its entry is in neither the project inbox nor the mover's
           own inbox and its latest receipt does not name an open Errand. Do it in the move's own write, and only in the
-          inbox groups that write touches.
+          inbox groups that write touches. A start, a link and an abandon move entries through `prepareEntryMove` too,
+          so they do the same.
         - Ask the open-work read once for a whole request, and only when some receipt is old enough.
         - Build `test-first` (one behavior at a time):
             - an old receipt of a closed entry goes, and one just under 30 days stays
             - every receipt of an entry still in either inbox stays, however old
             - an old receipt of a still-open Errand stays, and goes once the Errand has ended
             - a second move on the same day deletes nothing more
+            - a start and an abandon delete old receipts as a move does
             - another session deleted the same receipt first: the move goes again and lands
             - some open work cannot be read: nothing is deleted, and the move lands
             - two clones that each deleted receipts sync cleanly
@@ -251,7 +262,8 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
       version, destination and section, with the options of a single move, `--home-version` included.
     - Plan every move over one reading of each list, so that several moves to one list become one change to it.
     - The result names each entry with its outcome and, for one that was left, its code, reason, remedy and any version
-      found. The exit code is nonzero when any entry was left.
+      found. The exit code is nonzero when any entry was left. An entry that is `already-home` counts as done, as it
+      does for one move.
     - Build `test-first` (one behavior at a time):
         - a set where one entry changed moves the others and names that one
         - a request that names one entry twice refuses, and nothing is written
@@ -291,6 +303,7 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
             - an empty text is refused, and so is one with a field line, a heading, a `---` line or a comment that is
               never closed. The list is unchanged each time
             - a text that names a field in the middle of a sentence is accepted
+            - in a set, a text that is refused leaves only its own entry
 
     - `[ ]` **2.4.c Split an entry in one write**
         - `arc entry split <id> --in <list> --expected-version <v> --file <file>` replaces one entry with the parts,
@@ -305,6 +318,8 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
 ### `[ ]` **2.5 Remove an entry with a reason, and find it later — D1.6, D1.7, D1.10**
 
 - _Goal:_ Every removal by command, from any of the three kinds of list, has a reason that the entry's ID finds later.
+
+- _Note:_ `removal.test.ts` expects a changed entry to be reported without a refusal. That changes with the design.
 
     - `[ ]` **2.5.a Remove with a kind and a reason**
         - `arc entry remove <id> --from <list> --expected-version <v> --as <kind> --reason <text>` runs on the runner.
@@ -326,6 +341,8 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
 
     - `[ ]` **2.5.b Find past removals**
         - `arc entry removals <id>...` or `--since <date>` searches the store's history once for everything it is asked.
+          Make the search a store read of its own, on every backend and through the same wrappers as the open-work read,
+          because `history` reads every version of one record.
         - It covers the project inbox, every design unit's list and the reader's own personal inbox. It never reads
           another person's.
         - Offer the same search limited to the project inbox and the reader's own inbox over a given period, for the
@@ -339,13 +356,12 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
             - an entry deleted by hand gives no reason, and the search says nothing false about it
 
     - `[ ]` **2.5.c Retire `arc user inbox-remove`**
-        - Remove the command, its handler, its input schema and its help. Where state is kept in checkout files it only
-          refuses today, so nothing is lost there.
+        - Remove the command, its handler, its input schema, its help and the messages that print it
+          (`inboxRemoveByIdStep`), and move its tests to `arc entry remove`. Where state is kept in checkout files it
+          only refuses today, so nothing is lost there.
         - Name `arc entry remove` in its place, at the steps that name the old command in `create-spec.md`,
           `activate-design-unit.md`, `verify-design-unit.md` and `route-discovered-work.md`. Change only the command
           here; Phase 5 rewrites the steps.
-        - Give the `arc entry` commands their help and their place in `QUICK-REFERENCE`, in the package template and
-          this repository's copy. `command-surface-documentation.test.ts` checks that each documented command exists.
 
 ## **Phase 3:** The queue and Errand starts
 
@@ -418,7 +434,9 @@ passes, and each race between a check and its write fails its test when the obse
 
     - `[ ]` **3.2.b Hand on the offer's version, and work the offer out again**
         - `arc errand next`, the session agenda and the next offer a close prints give the entry's version beside its
-          key. `arc errand open` takes it as `--expected-version`, with `--from-offer`.
+          key. `arc errand open` takes it as `--expected-version`, with `--from-offer`, which needs both the version and
+          the entry. The offer's schemas are in `errand/terminal-result.ts`, `errand/operation-result.ts` and
+          `commands/errand-next.ts`; an offer from state kept in checkout files has no version.
         - After its pull, and on every attempt, a start from an offer works the offer out again. It goes ahead only
           while the offer names the same entry, and otherwise refuses with `offer-changed` and names the current one.
         - `--expected-version` alone serves a caller that has a listing. With neither, the start reads the entry then
@@ -448,8 +466,8 @@ passes, and each race between a check and its write fails its test when the obse
 - _Goal:_ Linking, abandoning and closing an Errand each check what they read, and none loses an entry or a late edit.
 
     - `[ ]` **3.4.a Link an entry to an open Errand**
-        - `arc errand link` takes `--expected-version`, and observes the entry's inbox, the queue, and the Errand's
-          record and description.
+        - `arc errand link` takes `--expected-version`, or reads the entry then when it is not given, as a start by name
+          does. It observes the entry's inbox, the queue, and the Errand's record and description.
         - Build `test-first` (one behavior at a time):
             - the entry changed: the link refuses with the version found
             - an unrelated capture lands after the check: the link goes again and lands
@@ -475,7 +493,8 @@ passes, and each race between a check and its write fails its test when the obse
   and the return's own message sends the person to an abandon that refuses while there is no branch.
 
     - The entry returns only when the start was fully undone, through the code an abandon uses (`prepareErrandReturn`).
-    - Build `test-first` (one behavior at a time), each case followed as its message says until the Errand runs:
+    - Follow each case below as its message says until the Errand runs.
+    - Build `test-first` (one behavior at a time):
         - the checkout step fails and is undone: the entry returns, and the message says that it left the queue
         - setup leaves a checkout or a marker behind: the Errand keeps its entry, and the message names what was left
         - an edit brought the entry back to its inbox meanwhile: the Errand keeps its entry, and the message gives both
@@ -501,14 +520,16 @@ passes, and each race between a check and its write fails its test when the obse
             - a plain `arc inbox personal` returns and reads what it does today
 
     - `[ ]` **3.6.b The units that entries name**
-        - For each name in a `WU_Target` field, give every open item it fits, with its current name, type and owner. For
-          a design unit add its state and its scope window as `projectScopeWindow` gives it without a checkout.
+        - For each name in a `WU_Target` field, without any `(planned)` or `(provisional)` after it, give every open
+          item it fits, with its current name, type and owner. For a design unit add its state and its scope window as
+          `projectScopeWindow` gives it without a checkout.
         - Read one record for each unit named, and no checkout.
         - Build `test-first` (one behavior at a time):
             - a unit in the backlog or in planning reads `open`, a paused one does not, and one being integrated reads
               `closed`
             - a unit being built reads as unknown, and the result points to `arc status <slug> --json`
             - a unit named by a former name comes back under its current one
+            - a name marked `(planned)` or `(provisional)` finds its unit
             - an ended unit and a name nothing has are both reported as not open
             - `TBD` is not looked up, and a cohort is named as a cohort
 
@@ -521,6 +542,8 @@ passes, and each race between a check and its write fails its test when the obse
     - Afterwards every entry is in exactly one place with its text whole, and the queue holds what was queued and not
       started.
     - Run the race tests with the observations taken out, and record that each fails.
+    - Follow the remedy of every new refusal as it is printed. The command then succeeds, and other entries, members and
+      conflicts are as they were.
     - Request `arc check segment`.
 
 ## **Phase 4:** What a place means, and choosing from it
@@ -565,8 +588,8 @@ review.
     - `[ ]` **4.2.b The project's list of areas**
         - Add the setting `inbox.areas`: names in brackets, separated by commas, with spaces allowed inside a name. It
           is empty by default.
-        - Wire it as `inbox.review_after_days` is wired. No setting holds a list of free text today, so `schema.ts`
-          gains that kind of field.
+        - Wire it as `inbox.review_after_days` is wired. `review.standard_sources` is written in brackets today, but its
+          values are fixed, so `schema.ts` gains a list of free text.
         - A write that names an area not on the list lands and warns with the list.
 
     - `[ ]` **4.2.c The template for a project inbox entry**
@@ -586,7 +609,8 @@ review.
         - Build `test-first` (one behavior at a time):
             - each status, and each reason for being set apart, appears on the entry it belongs to
             - an entry in flight here, in conflict or edited after it moved never counts as ready
-            - an entry nobody has answered about for the review period is due
+            - an entry is due by `Reviewed`, by `Created` when `Reviewed` is missing or is not a date, and at once when
+              it has neither
 
     - `[ ]` **4.3.b The printed view**
         - Print, in order: counts by area and kind with the age of the oldest; entries that need a decision; entries due
@@ -600,6 +624,7 @@ review.
     - `[ ]` **4.3.c Keep it within a second**
         - Read open work only when an entry waits on a name or an ID.
         - Time `arc inbox project` in this repository over several runs and record the median. It must stay within 1 s.
+        - Its row in `store-cli-counts.e2e.test.ts` stays as it is.
 
 ### `[ ]` **4.4 The queue offers only what is ready — D1.10, D2.7**
 
@@ -640,7 +665,9 @@ review.
 
     - `[ ]` **4.5.b The picker lists every personal Errand entry**
         - `projectErrandCaptures` lists every entry in the `Errand` section, whether or not it carries a flag.
-        - The picker hands on the version it showed, as `--expected-version`.
+        - The picker hands on the version it showed, as `--expected-version`. A pick compiles the agenda a second time
+          with the entry's key alone (`pickErrand`, `resolveErrandCapture`), so carry the version through that step to
+          the launch.
         - Build `test-first` (one behavior at a time):
             - an entry with no flag is listed and can be started
             - the start's pull changed the entry: the start refuses, and picking again shows the new text
@@ -659,7 +686,8 @@ review.
 
     - `[ ]` **4.6.b Reach it from the Errand picker**
         - The picker that `arc-session --errand` shows when no work is named (`pickErrand`) gains the choice "Pick from
-          the project inbox", which opens this workflow.
+          the project inbox", which opens this workflow. No kind in `OfferChoiceSchema` leads to a workflow, so the
+          choice compiles an agenda that hands this one on, as a launch does `run-errand.md`.
 
 ## **Phase 5:** Triage and review
 
@@ -680,8 +708,7 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
     - Past half of `PROJECTED_RECORD_MAX_BYTES` it also returns the entries not yet due, closest to their review date
       first and marked as such.
     - Build `test-first` (one behavior at a time):
-        - an entry is due by `Reviewed`, by `Created` when `Reviewed` is missing or is not a date, and at once when it
-          has neither
+        - every entry the view calls due is returned, and no other
         - the order holds for overdue entries, the reader's own and other people's
         - an entry the view sets apart is left out
         - an entry in the reader's queue is left out when the offer would not pass over it, and returned when it would
@@ -695,7 +722,8 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
     - `[ ]` **5.2.a Four reports with the review**
         - `--review` also returns how many entries arrived and left in the last 30 days; the reader's captures that
           someone else declined in that time; how many entries wait on unstarted design units, with the age of the
-          oldest; and the entries set apart, with their reasons. Each is read once.
+          oldest; and the entries set apart, with their reasons. Each is read once. The list as it stood then is a store
+          read of its own, passed on by the same wrappers: the newest version of a record saved by a given time.
         - Build `test-first` (one behavior at a time):
             - movement compares the list with the list as its ref stood 30 days ago
             - a younger list is compared with its first version, and the report says so
@@ -704,7 +732,8 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
             - a unit that has started is not counted among the unstarted ones
 
     - `[ ]` **5.2.b A list nearing its cap says so**
-        - A write that leaves any inbox or inbound list over 80% of the cap says so and names the list.
+        - A write that leaves any inbox or inbound list over 80% of the cap says so and names the list. That covers
+          every command that writes one, `arc save` included.
 
 ### `[ ]` **5.3 Housekeeping asks only for decisions — D2.8, D3.2**
 
@@ -738,8 +767,8 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
         - An entry the person says to leave stays undecided. Entries that carry `Hold` are asked about once, as a group.
         - The report names each move made without asking, with the four answers behind it and, for an unstarted unit,
           why nothing is lost by waiting. It also names whose list each entry joined, and what was left and why.
-        - Keep the closing step that lists ended design units' scratch folders, and the hand-off of chosen work to
-          `run-errand`.
+        - Keep the rule for an outside tracker (§ 4), the offer to go through a unit's own list again, the closing step
+          that lists ended design units' scratch folders, and the hand-off of chosen work to `run-errand`.
 
     - `[ ]` **5.3.c Review the project inbox, ten at a time**
         - Add the second step: ten entries in one ask, each checked against the code and given a recommendation from the
@@ -747,6 +776,8 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
         - Nothing leaves without the person's answer. Each entry is asked about at most once in a run, and an unanswered
           batch does not hide the next one.
         - Keeping an entry runs `arc entry edit --decided`, and adds an opening sentence where there is none.
+        - Past half the cap, go on with entries not yet due until the list is back under half, the person stops, or all
+          have been asked about. If it is still over half then, say so and name the largest entries.
         - Give the four reports at the end, and offer `choose-errands.md`.
 
     - `[ ]` **5.3.d Say so in the `arc-housekeep` skill**
@@ -770,6 +801,8 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
           plan covers everything the entry says now, and otherwise asks the unit's owner.
         - `create-spec.md`, `activate-design-unit.md` and `verify-design-unit.md` remove from a unit's list with
           `arc entry remove`, never by deleting the row.
+        - Take "held or not" out of the three workflows that list captures naming a unit: `create-spec.md`, the
+          `generate-tasks` template and `activate-design-unit.md`.
 
     - `[ ]` **5.4.c An Errand or a design unit**
         - In `classify-design-unit.md` § Boundary tests, the agent settles it when the four answers are clear and match
@@ -782,6 +815,8 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
     - In `run-errand.md`, check the entry against the code before the Errand opens, however it was chosen. Ask to remove
       one that is already resolved, as `done`.
     - Pass on `--from-offer` and the version for an offer, and the version alone for an entry picked from a listing.
+    - Bring the account of a start and a late link in line (§ Launch, steps 3 and 4). An edit made meanwhile refuses the
+      start, the Errand's own member comes off even when it was re-ranked, and a link takes the version.
     - Say what to do after each refusal: `offer-changed`, `changed-entry`, `entry-gone`, `entry-held` and
       `entry-in-flight`; and after each of the three failed starts.
 
@@ -797,6 +832,7 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
         - Check that each command decided what it was meant to, and that none does more in the larger project.
         - The rows for today's commands keep their numbers. Raising one needs the Owner's approval, with both counts and
           the reason.
+        - Bring `DEV-RULES.PROJECT.md` § Cost at scale in line, which says what this test covers.
 
     - `[ ]` **5.6.b Run the build before this one against these lists**
         - In a disposable clone, build the CLI from this branch's merge base. Have it list, move, start and carry
@@ -838,15 +874,17 @@ area and any wait.
         - `DEV-RULES.ARC.md` § Discovered Work Routing says where a decided entry goes.
 
     - `[ ]` **6.1.b The project inbox serves every mode except `external`**
-        - Change `strategy-planning-module.md`, `strategy-work-planning.md`, `strategy-team-coordination.md`,
-          `README.md`, `01_verify-and-configure.md` and the `pm.mode` comment in `arc-config.yml`. Roadmap and backlog
-          conventions stay with `arc-in-git`.
+        - Change `strategy-planning-module.md` and its line in `STRATEGY-INDEX.md`, `strategy-work-planning.md`,
+          `strategy-team-coordination.md`, `strategy-session-operations.md` § INBOX.USER, `README.md`,
+          `01_verify-and-configure.md` and the `pm.mode` comment in `arc-config.yml`. Roadmap and backlog conventions
+          stay with `arc-in-git`.
         - Say what happens to entries already in the project inbox after a change to `external`.
 
     - `[ ]` **6.1.c The capture skill, the reference and the settings**
         - The `arc-inbox` skill names the new commands and fields. It lets a session that has already decided with its
           person add an entry to the project inbox.
-        - `QUICK-REFERENCE`, command help and `arc-config.yml` cover every new command, field and setting.
+        - Read `QUICK-REFERENCE`, command help and `arc-config.yml` through once for every new command, field and
+          setting.
         - Advise citing an entry by its ID rather than by its inbox, and running housekeeping before someone leaves a
           project.
 
