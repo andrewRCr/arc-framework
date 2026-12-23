@@ -69,7 +69,8 @@ The cohort is cut around the autonomy-levels model. Each unit builds one part of
   the autonomy log are defined in `draft-autonomy-levels.md`. Every member uses that vocabulary and mints no parallel
   term.
 - **A level releases only the stops it names.** Commits follow the level from `phase` up, review and publication follow
-  it at the upper levels, and a merge approval is never a level's to give.
+  it at the upper levels, and a merge approval is never a level's to give. Each owning controller still decides target
+  validity, review evidence and integration readiness.
 - **The grant is the one record of what a person handed over.** Where a commit waits on a person and no grant covers it,
   the record is the stop's acceptance, which `interlock-release-refinement`'s commit command writes from the answer its
   call carries.
@@ -81,8 +82,10 @@ The cohort is cut around the autonomy-levels model. Each unit builds one part of
 
 - **A merge always takes a person's own approval, never an inferred one. That is the cohort's floor.**
   `errand-merge-release` lets the person give it ahead for an Errand, under conditions the CLI checks at the exact head;
-  no member lets a level or an agent supply it. `merge-approval-carry` extends an approval a person gave and makes none.
-  The floor is what keeps "refine the approval flow" from sliding into "remove the approval."
+  no member lets a level or an agent supply it. The floor is what keeps "refine the approval flow" from sliding into
+  "remove the approval."
+- **`merge-approval-carry` and the floor.** It extends an approval a person gave across a clean base merge and makes
+  none, so the floor holds.
 - **Forward-compat with `composable-workflows`.** Express the relevant workflow procedures parametrically (e.g.
   process-task-loop over an increment-scope parameter; the wrapper-routing as a fixed procedure). The members
   define the parameters/contracts; CW owns extracting the loop into fragments — coordinate, don't pre-empt.
@@ -104,8 +107,8 @@ The cohort is cut around the autonomy-levels model. Each unit builds one part of
   to `execution-delegation-doctrine` (below); the reckoning's home follows it, and `unit-scoped-review` applies
   the resulting doctrine at WU scope.
 - **`execution-delegation-doctrine` (standalone)** — holds the two-half invariant (no judgment without a gate; no gate
-  without a decision), the `DEV-RULES.ARC` § Sub-agent scope rewrite and the ADR-002 reframe, and takes relays and
-  orchestration from the model as its fourth part.
+  without a decision), the `DEV-RULES.ARC` § Sub-agent scope rewrite, the ADR-002 reframe and the four-flow delegability
+  rubric, and takes relays and orchestration from the model as its fourth part.
 - **`review-protocol-alignment` (cohort)** — `autonomy-levels`' Errand level consumes its source selection, request,
   activity, convergence, pass-accounting, and Owner-acceptance contracts. The Errand grant may authorize use of those
   controllers, but does not become another review evidence model. The approval-flow member produces the witnessed grant
@@ -183,7 +186,7 @@ _Consumes:_ the model; `commit-increments`' vocabulary.
 
 - `adr-002` — the session model and agent-compatibility envelope, whose reckoning sits with
   `execution-delegation-doctrine`.
-- `adr-016`, `adr-017` and `adr-018` — superseded or amended by the model's record and by the release commands' record,
-  each written with its build.
+- `adr-016` — superseded by the model's record, written with part 1's build; `adr-018` takes a dated amendment there.
+- `adr-017` — superseded by the record written with `interlock-release-refinement`'s build.
 
 ---
