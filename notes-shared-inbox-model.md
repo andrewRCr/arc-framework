@@ -594,6 +594,8 @@ just _otherwise_ deferred review".
   (task 2.5).
 - The removal record's schema does not require `kept` for a `duplicate`. The command refuses that (task 2.5). A kind
   or a field added to the record later is not readable by this build.
+- Four store wrappers do not pass on `openWork`: `history-retry.ts`, the projection's preparation views,
+  `removal-persist.ts` and `derived-locus-state-probe.ts`. A rule that runs behind one adds it there.
 
 ### Small points for the guidance
 
