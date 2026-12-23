@@ -126,11 +126,11 @@ without the agent judging what it may do or the Owner being surprised.
         - **Three answers.** If the wrappers stay, the level is consulted in two places, the wrapper where a person
           opted in and `arc task close` where not, or a level above `task` requires the opt-in; ADR-017 is amended. If
           one closed command stays, always on (a commit that takes a message file and task IDs and nothing else, and a
-          push that takes no arguments), `--no-verify` and a forced push cannot be passed, the missing-hooks refusal and
-          the early message check stay, and a harness with no classifier allows `arc` and not `git commit`; the opt-in,
-          the setup, the marker, class-tag routing, `checkInterlock`, the audit log and the pass-through flag parsing
-          go. If none stays, every commit and push is plain `git`, and that machinery goes with the two commands. Under
-          the last two, ADR-017 is superseded.
+          push that takes no arguments), `--no-verify` and a forced push cannot be passed, the missing-hooks refusal,
+          the early message check and the body rewrap stay, and a harness with no classifier allows `arc` and not `git
+          commit`; the opt-in, the setup, the marker, class-tag routing, `checkInterlock`, the audit log and the
+          pass-through flag parsing go. If none stays, every commit and push is plain `git`, and that machinery goes
+          with the two commands. Under the last two, ADR-017 is superseded.
         - **Who holds each need, and whether before or after the commit.**
             - **Continue or stop.** With the wrappers or the closed command, that call answers before the commit. With
               none, a design unit's answer comes from `arc task close`, after the commit and before the next task. An
@@ -165,6 +165,9 @@ without the agent judging what it may do or the Owner being surprised.
               where one is on, and on the merge gate, which still catches a check a commit skipped.
             - **The early message check:** `arc check commit-msg` takes a message file and can run before the commit, as
               one line of the commit method; without it a bad message fails after `pre-commit` has run.
+            - **Rewrapping an over-long message body:** Git lets a `commit-msg` hook rewrite the message file, so `arc
+              check commit-msg` could apply `wrapCommitMessageBody` there; without it an over-long body fails the hook
+              and is rewrapped by hand.
         - **Which is proportionate.** The wrappers as they are do not pass: nothing reads the audit log, the interlock
           check has never refused and cannot witness an approval, and the opt-in means a level is consulted somewhere
           else anyway. Between the other two, none staying is the least machinery, and it meets five of the six needs:
@@ -179,10 +182,11 @@ without the agent judging what it may do or the Owner being surprised.
         - **What the wrappers do today.** They skip a harness's per-call prompt, through a setup workflow, an opt-in and
           a per-machine marker. They check that the configured interlock covers the call (`checkInterlock`), which reads
           configuration and not whether a person approved. They refuse flags (`COMMIT_DESTRUCTIVE_FLAGS`,
-          `PUSH_DESTRUCTIVE_FLAGS`), check the message before Git runs, refuse a commit on the protected base, and
-          refuse when the configured hooks directory is missing (`resolveHooksPathVerdict`). They close tasks once a
-          commit lands. They write an audit log that no production code reads, one file per checkout
-          (`resolveAuditLogPath`), so a worktree's log goes when the worktree does.
+          `PUSH_DESTRUCTIVE_FLAGS`), check the message before Git runs and rewrap an over-long body to the configured
+          width (`wrapCommitMessageBody`), refuse a commit on the protected base, and refuse when the configured hooks
+          directory is missing (`resolveHooksPathVerdict`). They close tasks once a commit lands. They write an audit
+          log that no production code reads, one file per checkout (`resolveAuditLogPath`), so a worktree's log goes
+          when the worktree does.
         - **What the refusals caught,** in this project's own use since May: 70 refusals in about 3,100 wrapped commits
           and pushes in the primary checkout's log. A hook or Git itself would have caught 59: 34 messages the
           `commit-msg` hook also refuses, later, after `pre-commit` has run; 4 commits on the protected base, which
