@@ -1,0 +1,373 @@
+findings:
+  - id: F1
+    title: Dating a pick or a keep edits the shared entry, so across clones it brings back an entry someone else started, unmarked once that Errand closes
+    severity: major
+    locus: |
+      /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/.arc/active/current/spec-shared-inbox-model.md
+      D2.7 (lines 554-555), D3.2 (632-633 and 654) and D2.6 step 4 (539-540); against D1.4 (237-238), D1.5's first
+      limit (255-257), D1.6 (292-294), the Alternatives row "Change the store so that a removal beats an edit" (796)
+      and the Three people row "Ben and Chao pick one entry" (884).
+    evidence: |
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/packages/arc-framework/src/lib/store/concurrency/entry-merge.ts,
+        chooseEntries (31-45). Line 40 keeps the side that differs from the base when the other side is missing. The
+        comment on line 42 reads "A missing side observes only the base entry: concurrent edits survive its removal".
+        Lines 43-44 record a conflict when both sides are present and each differs from the base and from the other.
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/packages/arc-framework/src/lib/store/kinds/entry-fields.ts:209,
+        entryVersion is taken from the entry's bytes, so an added `_Reviewed:_` line makes a different entry.
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/packages/arc-framework/src/lib/inbox/queue.ts,
+        setErrandQueue writes the queue record only. Today a queued copy still equals the base, so a start elsewhere
+        removes it cleanly at the merge.
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/packages/arc-framework/src/lib/inbox/survivors.ts:7 and :27
+        mark a row only while its new home still accepts entries.
+        /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/packages/arc-framework/src/lib/inbox/errand-home.ts:24
+        returns `held: null` for a completed Errand, and inspectMember in
+        /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/packages/arc-framework/src/lib/inbox/offer.ts (from line 50)
+        then returns `ready`.
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/packages/arc-framework/src/handlers/errand-entry-storage.ts:92-94,
+        reportPriorErrand adds "This capture's prior Errand <name> already ended." to a later start's message.
+      - The spec gives the mechanism itself at 292-294: "a date saved just after another session started the entry
+        would bring it back".
+      - Only a start pulls state first (spec 214-215). A queue set, an edit and a review keep do not.
+    rationale: |
+      Take the spec's own example under full protection. Ben queues entry E from the project inbox, and D2.7 writes a
+      `Reviewed` date into Ben's copy. Chao has not synced with Ben. Chao starts E, which moves it into the Errand's
+      description, and syncs. When Ben pulls, the merge sets Ben's edited E against Chao's removal and keeps the edit.
+      After Ben's next sync E is back in the project inbox in every clone.
+
+      Row 884 says Ben's start then refuses, and it does while Chao's Errand is open. The row leaves out the rest.
+      While the Errand is open, E shows as edited after it moved, though nobody edited it. Once Chao closes,
+      markSurvivors stops marking it: E reads as ready, Ben's queue offers it, and its new date keeps it out of review
+      for a period. D1.7's search does not help, because a start is a move and records no removal. What then stops the
+      work being done twice is the one sentence reportPriorErrand adds and the code check that `run-errand.md` gains.
+      A keep at review, set against a start elsewhere, does the same. Two people who queue or keep one entry on
+      different days write different dates, and the merge records that as an entry conflict; commands on that entry
+      then refuse with `entry-conflicted` until someone resolves it. Two agents' different opening sentences (D2.6
+      step 4) do the same.
+
+      Before this design a pick did not touch the entry, so none of this followed from picking. D1.6 keeps triage and
+      review from saving the file for this very reason, but a command's version check holds only inside one store.
+      D1.4 says "the next listing marks it", which is true only while the Errand is open. D1.5 states the limit for
+      two clones that act on one entry, without saying that a pick or a keep is now such an act. The Alternatives row
+      rejects the store change as saving "a second look that rarely happens". D2.6 step 2 gives every teammate's short
+      list the same preferences, so two people picking the same entry is likely in a team, not rare. That last point
+      is my inference, not a measurement.
+
+      In real use: two people, or one person on two machines, whose clones have not synced since one of them queued,
+      kept or short-listed a project entry. The other then starts that entry, or picks or keeps it on a different day.
+
+      Two engineers would differ on the answer: have a queue set pull first as a start does, keep the date out of the
+      shared entry, let a change to `Reviewed` alone lose to a removal, or accept the case and state it with its cause
+      and its true frequency.
+    fails: |
+      design-audit, failure modes and second-order effects of D2.7, D3.2 and D2.6 step 4, and the rationale of a
+      rejected alternative. The project's stated-limit rule: D1.4 and D1.5 state the limit without this cause, without
+      what remains after the Errand closes, and without a frequency that fits a team. spec-review coherence of row 884.
+
+  - id: F2
+    title: "The shipped-text table misses guidance that contradicts D2.1: the capture skill forbids adding to the project inbox, and four texts tie it to arc-in-git"
+    severity: major
+    locus: |
+      /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/.arc/active/current/spec-shared-inbox-model.md
+      "Shipped text that changes" (727-741), D2.1 (404-416), D3.2 (640) and success criterion 10 (918-919).
+    evidence: |
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/.arc/system/.internal/skills/arc-inbox/SKILL.md:69-70:
+        "Never write the project inbox from capture, and leave existing entries in place for the `arc-housekeep` drain
+        between design units." The table's row for this skill (739) lists "The new commands, fields and two settings".
+      - Spec 405-406: "A session that has already made the triage decision with its person may add an entry to the
+        project inbox directly." Spec 429 names "whoever adds to the project inbox" as a writer of `Kind`.
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/.arc/reference/strategies/arc/strategy-team-coordination.md:50:
+        "Project inbox | `backlog/INBOX.PROJECT.md` in arc-in-git".
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/.arc/reference/strategies/arc/strategy-work-planning.md:43-44:
+        "arc-in-git mode uses the project inbox for capture and stored backlog stubs".
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/README.md:87-88:
+        "an optional project management layer adds conventions for the backlog's tiers and the project inbox".
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/.arc/system/arc-config.yml:233-234:
+        "none - Core methodology only. No PM artifacts installed. (default)" and "arc-in-git - ARC's built-in PM suite
+        (backlogs, the project inbox, ...)". The table's row for this file covers the two new settings.
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/.arc/system/.internal/skills/arc-housekeep/SKILL.md:3 and 9-10
+        describe housekeeping as draining the personal inbox. Spec 640 makes the review its second step.
+      - The table does change `strategy-planning-module.md` for this same rule (734), so the rule's other sites were
+        within reach. I searched `.arc/system`, `.arc/reference`, the packaged copy under `packages/arc-framework/arc`
+        and the READMEs; these are the sites the table does not name.
+    rationale: |
+      A task list built from the table edits the capture skill for commands and fields and leaves its prohibition.
+      An agent that captures through `arc-inbox` is then told never to do what D2.1 allows. The two strategies, the
+      README and the config comment go on saying the project inbox belongs to `arc-in-git`, while D2.1 extends it to
+      `none`, the default. The housekeeping skill's description leaves the review out. Criterion 10 names four things
+      shipped text must stop teaching. None of these sites teaches any of the four, so the criterion passes with all of
+      them in place.
+
+      In real use: an adopter on `pm.mode: none` reads the config comment or a strategy and concludes that mode has no
+      project inbox. An agent that has just settled an entry's home with its person follows the skill and files the
+      entry in the personal inbox for a later triage.
+    fails: |
+      source-grounding propagation: governed sites the rule did not reach. spec-review binding completeness: the table
+      and criterion 10 are what a task list is built and checked from.
+
+  - id: F3
+    title: "Correction: a close reads the queue today, and D1.4's next offer depends on that read"
+    severity: minor
+    locus: |
+      /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/.arc/active/current/spec-shared-inbox-model.md
+      D1.3 (209-210) against D1.4 (217).
+    evidence: |
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/packages/arc-framework/src/handlers/errand-entry-storage.ts:78-84,
+        settleStorePartialCapture reads `readQueueState` first, refuses the close when the queue cannot be read ("An
+        unreadable queue refuses before the capture is removed"), and then calls `selectQueueExecutionOffer`.
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/packages/arc-framework/src/handlers/errand.ts:1344,
+        inside runErrandCloseHandler, calls `resolveQueueExecutionOffer`.
+    rationale: |
+      D1.3 says "A close and an abandon do not read or write the queue." D1.4 has "the next offer a close prints" hand
+      on the entry's version, and that offer is a read of the queue. Read as a rule, the sentence removes the offer and
+      the refusal on a damaged queue. Read as a description, it is wrong. A builder will follow D1.4, so no decision
+      changes if the sentence says only that they do not write the queue. In real use: every close that prints a next
+      offer, and a partial close while the queue cannot be read, which refuses today.
+    fails: spec-review coherence slice; source-grounding behaviour check. A correction.
+
+  - id: F4
+    title: "Correction: the queue's offer does not pass over an entry in flight today, and nothing in the design adds that"
+    severity: minor
+    locus: |
+      /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/.arc/active/current/spec-shared-inbox-model.md
+      D2.5 item 5 (521-522), D2.7 (550-552) and the Performance row "The queue's offer" (820).
+    evidence: |
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/packages/arc-framework/src/lib/inbox/offer.ts,
+        inspectMember (from line 50) checks the queue's conflicts, the entry's conflicts (55-56), openErrandHolding
+        (59), presence, and markSurvivors (64). It reads no checkout marker, and neither does anything else under
+        `resolveQueueExecutionOffer`.
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/.arc/reference/adr/adr-042-store-the-errand-as-a-work-item.md
+        (item 6, lines 55-56): a partial Errand "has no stored work-item record, description, or lifecycle", so
+        openErrandHolding cannot see one.
+      - The Performance table gives the marker read to `arc inbox project` (819) and not to the offer (820).
+    rationale: |
+      D2.5 says of the entries it sets apart, which include those in flight in this clone, that "the queue's offer
+      passes over each of them today (`inspectMember`)". For an entry in flight that is not so, and D2.7 adds only
+      D2.4's statuses. The case arises when a partial start's own queue write fails: D1.4 (229-231) says "the Errand
+      stays open and the message says which member to take off". Until the person does that, `arc errand next` offers
+      the entry that is being worked on. The start then refuses because the primary checkout is taken, so the loss is
+      one wrong offer. Either the offer reads the marker, which is one more build step and one more cost row, or the
+      claim goes. In real use: a partial Errand whose queue drop failed, and a second look at the queue before the
+      member is taken off by hand.
+    fails: source-grounding behaviour check. A correction; one small build step depends on which way it is settled.
+
+  - id: F5
+    title: Under the default protection, a wait that names a running Errand reads as over from the moment it is written
+    severity: minor
+    locus: |
+      /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/.arc/active/current/spec-shared-inbox-model.md
+      D2.4 (490 and 512), D1.9 (348-349) and success criterion 6 (912).
+    evidence: |
+      - Spec Terms (45-46): under `partial`, the default, an Errand's "only record is a marker in one checkout".
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/.arc/reference/adr/adr-042-store-the-errand-as-a-work-item.md:55-56
+        (item 6): "The Errand has no stored work-item record, description, or lifecycle."
+      - Spec D1.9 (348-349): the open-work read "reads only the small metadata file each item keeps".
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/packages/arc-framework/src/lib/config/schema.ts:197
+        makes `partial` the default of `branch.protection`.
+    rationale: |
+      D2.4 lists an Errand among the things a slug names, and gives "Nothing open has that name" as the test for over.
+      A partial Errand never has a name in the store. So while it runs, a wait on it reads "Ready, its wait looks
+      over", and the write warns that the name matches nothing open. Criterion 6 asks that each status be right for an
+      Errand before and after it ends. In the default mode it is not right before. One builder would have the read
+      also take the name from the primary checkout's marker, which D1.5 and D2.5 already read. Another would leave it
+      and call waits on an Errand's name a full-protection feature. In real use: a project on the default protection,
+      and a `Waits on` line that names the Errand now open in the primary checkout. A wait on the entry's ID works in
+      that mode, since the entry stays in the inbox.
+    fails: |
+      spec-review binding completeness: criterion 6 cannot tell correct behaviour in the default mode. design-audit
+      mechanism validity.
+
+  - id: F6
+    title: "Correction: the dates D3.6 puts back in Created are not first capture dates, and two of its counts are short"
+    severity: minor
+    locus: |
+      /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/.arc/active/current/spec-shared-inbox-model.md
+      D3.6 (717-721), and D3.1's meaning of `Created` (615).
+    evidence: |
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/.arc/backlog/INBOX.PROJECT.md
+        has 135 lines "_In the personal inbox since:_". 66 are dated 2026-12-15, 33 are 2026-12-02 and 19 are
+        2026-12-21, so 118 of the 135 fall on three days. The spec's own rate is "About 24 arrive per working day".
+      - Two more entries keep an earlier date as "_First captured:_" on a line of its own (lines 3506 and 3533).
+      - Line 3551 is a wait that puts a code symbol in backticks: "`review-orchestration-right-sizing`, whose branch
+        changes `handleStoreAbandon`". It is not among the "Five ... and one" that D3.6 counts.
+      - Spec D3.1 (618-619): "Today a move resets `Created` ... and holding restamps it."
+    rationale: |
+      Sixty-six captures on one day does not fit the arrival rate, so these look like the days a hold or a move
+      restamped the entries. That is an inference: the clone holds no store, so true capture dates could not be looked
+      up. `Created` will then not mean "when the entry was captured" for these entries. The reason D3.6 gives for
+      setting no `Reviewed`, that one shared date would bring every entry up on the same day, holds only in part: 66
+      come due together on 2027-03-15 and 33 on 2027-03-02. Batches of ten absorb that, so no decision changes. The
+      counts: 137 entries keep an earlier date on a line of its own, not 135, and a seventh wait needs rewriting. In
+      real use: the one edit of this repository's inbox, and the first review period after it.
+    fails: source-grounding: claims about the file that are true in substance and mis-stated. A correction.
+
+  - id: F7
+    title: D3.6's edit cannot be made with D1.6's commands, so it is a file save that brings back entries started or removed meanwhile
+    severity: minor
+    locus: |
+      /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/.arc/active/current/spec-shared-inbox-model.md
+      D3.6 (711-721) against D1.6 (281-284 and 292-294) and D3.1 (615).
+    evidence: |
+      - D1.6's options are `--kind`, `--area`, `--waits-on`, `--shapes`, `--opening`, `--decided` and `--clear`. None
+        sets `Created`, of which D3.1 says "Nothing changes it afterwards".
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/packages/arc-framework/src/lib/store/concurrency/entries.ts:123,
+        managedFieldLine reads only a value in backticks. The file's 151 plain "- _Kind:_" and "- _Area:_" lines are
+        therefore prose to a command, which would add a field beside them and not replace them.
+      - D1.6 (292-294): a saved file "still merges", and "the merge lets an edit beat a removal".
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/.arc/system/arc-config.yml:27
+        sets `branch.protection: full`, where a start removes the entry from the inbox.
+    rationale: |
+      The edit touches all 151 entries and drafts a sentence for each, so it takes a while. Putting dates back in
+      `Created` and taking out the plain label lines can only be done in the file. Every entry is then an edit, and any
+      entry that another session started, declined or folded between the projection the edit began from and its save
+      comes back. The spec does not say how the edit is made, nor that `Created` here is the one exception to D3.1. In
+      real use: this repository, once, on the day this lands, if an Errand starts from the project inbox or someone
+      removes an entry while the edit is being drafted.
+    fails: |
+      spec-review coherence (D3.1 against D3.6) and binding completeness of the one-time step; design-audit failure
+      modes.
+
+  - id: F8
+    title: D2.2 accepts any value for Reviewed, and D3.1 does not say how one that is not a date counts toward review
+    severity: minor
+    locus: |
+      /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/.arc/active/current/spec-shared-inbox-model.md
+      D2.2 (433 and 444-448) and D3.1 (627).
+    evidence: |
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/packages/arc-framework/src/lib/store/kinds/entry-fields.ts:230
+        validates `Created` as YYYY-MM-DD.
+        /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/packages/arc-framework/src/lib/store/kinds/entry-list.ts:101-107
+        sets an entry with an invalid managed value aside as malformed.
+      - D2.2 (444-446): "Any one-line value that is not empty is accepted", of all five fields, because a list that
+        holds a set-aside entry refuses writes. Its table gives `Reviewed` as "A date".
+      - D3.1 (627): "An entry with no `Reviewed` counts from `Created`. One with neither is due at once."
+    rationale: |
+      The project inbox's file stays editable by hand. A `Reviewed` that is present and is not a date is accepted by
+      D2.2 and has no meaning in D3.1. One builder counts it as absent, another as due at once, and a third validates
+      it as `Created` is validated, which sets the entry aside and stops every write to the shared list, the outcome
+      D2.2 rules out for areas. In real use: a person mistypes a `Reviewed` date in the project inbox's file and saves.
+    fails: spec-review binding completeness.
+
+  - id: F9
+    title: "Three things a task list cannot be built or checked from: ADR-047's register rows, the working-memory rule, and the reach of criterion 10"
+    severity: minor
+    locus: |
+      /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/.arc/active/current/spec-shared-inbox-model.md
+      "Stored shapes and older builds" (835-836), D3.6 (723), D2.7 (556) and success criterion 10 (918-919).
+    evidence: |
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/.arc/reference/adr/adr-047-keep-stored-records-readable-across-builds.md:99-100:
+        "A change to a stored format says so at its opening and adds a row to the storage-coupling register for each
+        shape it keeps or kind it replaces." The spec says at 835-836 that ADR-047 asks for rows.
+        `cohort-state-storage.md` appears nowhere else in it: not in the change table, not in the criteria. The spec's
+        opening (lines 1-9) does not say that a stored format changes. The design keeps reading `Hold`, an old shape.
+      - Spec 723 and 919 name "the working-memory rule that describes moving and labelling by hand". Working memory is
+        a personal record (`personal/working-memory`,
+        /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/packages/arc-framework/src/lib/store/kinds/entry-configs.ts:8).
+        The spec does not say whose it is or what it says.
+      - Criterion 10 bars shipped text that teaches "execute-bound entries". D2.7 (556) names one site,
+        `buildErrandNextResult`.
+        /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/packages/arc-framework/src/lib/store/pre-flip-steps.ts:80-81
+        prints "Mark and order the queue with arc user inbox-mark-execute-bound." on the checkout-file path, which the
+        Non-goals (100-101) say keeps working and gains nothing.
+    rationale: |
+      A task author who reads the Proposed Design, the change table and the criteria can miss the register rows. The
+      working-memory deletion cannot be done or checked by anyone without that person's record. For "execute-bound",
+      one builder changes the one site D2.7 names; another reads criterion 10 as written and rewrites remedies that
+      name a real command on a path the spec leaves alone. In real use: writing the task list from this spec, and
+      checking criterion 10 at the end.
+    fails: spec-review binding completeness and reader independence.
+
+  - id: F10
+    title: An old capture that triage moves into a started unit trips that unit's re-triage prompt on arrival
+    severity: minor
+    locus: |
+      /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/.arc/active/current/spec-shared-inbox-model.md
+      D3.1 (618-620 and 628) with D2.8's moves that go ahead (566-572).
+    evidence: |
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/packages/arc-framework/src/lib/inbox/pending.ts:10-13,
+        inboundPendingFigures takes a list's age from its oldest `Created`.
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/packages/arc-framework/src/lib/session-init/inbound-back-pressure.ts:52-57
+        trips when that age passes the threshold and prints "Owner '<name>' should re-triage inbound work with arc
+        inbox <unit>."
+        /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/packages/arc-framework/src/handlers/status/store-session.ts:98
+        feeds it `inbound.retriage_after_days`, 30 by default.
+      - Spec D3.1 (618-619): today a move resets `Created`, so an inbound entry's age starts when it arrives.
+    rationale: |
+      D3.1 keeps `Created` through a move, and says a move that triage makes without asking leaves `Reviewed` alone.
+      Its last bullet then says `inbound.retriage_after_days` counts the same way, "so an inbound entry a person has
+      just moved is not reported as old". That covers a move marked `--decided`. D2.8 has the agent move an entry to a
+      started unit without asking. Such an entry arrives with its capture date and no `Reviewed`. If it was captured
+      more than 30 days ago, the unit is over its threshold at once and its owner is told to re-triage. That may be
+      wanted, since the owner has not seen the entry, or it may be noise, since it arrived today. The spec does not
+      say, and a builder could as well count from arrival. In real use: triage sends a personal entry older than 30
+      days to a started design unit under D2.8's go-ahead rule, and that unit's owner starts a session.
+    fails: |
+      design-audit second-order effects; spec-review coherence of D3.1's last bullet with D2.8. Defensible either
+      way, and not argued.
+
+  - id: F11
+    title: Owner-only removal from an Errand's description is absolute, with no reason given why an override would not do
+    severity: minor
+    locus: |
+      /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/.arc/active/current/spec-shared-inbox-model.md
+      D1.5 (250-251), Non-goals (93), Authority and trust (808) and the Refusals claim "None is a dead end" (852).
+    evidence: |
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/packages/arc-framework/src/lib/inbox/admission.ts:36-41,
+        mayRemoveEntry limits only a started design unit's inbound list. Today anyone may route an entry out of an
+        open Errand's description.
+      - /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/.arc/backlog/provisional/stalled-work-handover/draft-stalled-work-handover.md:59:
+        "Until this lands, only an Errand's owner can free the entry it holds."
+    rationale: |
+      The spec's reason for closing the path is the second start it allows. The project's rule asks that a design
+      which makes something absolute say why an explicit override is not workable. No such reason is given, and a path
+      that works today goes. For a teammate who is not the owner, `entry-held` leads to an Errand they cannot act on,
+      which strains "None is a dead end": what they can do is add a copy as a new entry. The spec does record the
+      acceptance, in the Non-goals and in "Chao goes on leave", so only the override reasoning is missing. In real
+      use: a full-protection Errand whose owner is away, and a teammate who needs the entry it holds.
+    fails: |
+      The project's rule that a new design prefers a strong default with an explicit override over a hard invariant,
+      and says why where it does not.
+
+withstood:
+  - |
+    D1.1's check is race-free inside one clone.
+    /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/packages/arc-framework/src/lib/store/ref/commit-step.ts
+    takes one lock for every publication, `write-admission.ts` (refAdmissionBasisChanged) rebuilds when any state ref
+    moved, and `write-checks.ts` checks observations against the state before the write. A batch can observe a record
+    it does not write, and one it also writes. A project inbox with no entry yet cannot be observed, as the spec says.
+  - |
+    A partial abandon can date the entry before it frees the checkout.
+    /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone/packages/arc-framework/src/lib/errand/partial-settle-runtime.ts
+    runs settleInbox before settleTerminalOccupancy. A partial Errand opens only in the primary checkout, one at a
+    time (`lib/locus/allocator.ts`).
+  - |
+    Receipt deletion (D3.5), set against every reader of receipts: markSurvivors, openErrandHolding,
+    prepareReturnEntry and the route's idempotence checks. Receipts carry a time, all of an entry's receipts stay
+    while it is open, a stale remove is refused and not merged, and a write-once kind admits its own verbs' removes.
+    No path reopens an ended Errand. What remains is the 30-day limit the spec states.
+  - |
+    Older builds. `writeEntryFields` keeps the five new lines as prose on a move, `parseStoreCommitProvenance` reads
+    only the trailers it knows, and `replacementProse` drops unknown lines on a carried late edit, each as the Stored
+    shapes table says.
+  - |
+    D2.1's claim that the store and commands already serve the project inbox in every mode. Nothing under
+    `lib/inbox` reads `pm.mode`, and `strategy-planning-module.md` says the same.
+  - |
+    Pass 1's repairs, attacked again at source: the home version on a late edit, the partial start's final checks,
+    the abandon's order, the 180-day search, the offer worked out again after the pull, versions on joining members
+    and the mover's own-queue check (pass 1's F1 to F6 and F23), and F9, F11, F13, F17, F25 and F31. None broke as
+    repaired.
+  - |
+    Absolutes other than F11. D1.3's refusal of a changed queue gives its reason. That no autonomy setting releases
+    the triage stops or the review's ask agrees with the autonomy-levels draft, which keeps housekeeping off its
+    ladder.
+  - |
+    The neighbouring drafts. errand-queue-lists and stalled-work-handover depend on D1.3, D1.5 and D2.2 and
+    contradict none of them.
+  - |
+    File figures that could be checked: 151 entries, none with a label in backticks; 21 waits, of which five name a
+    unit at an earlier stage and one names an unknown project; a mean entry of 1,495 bytes, which gives about 700
+    entries to the 1 MiB cap (`PROJECTED_RECORD_MAX_BYTES`).
+
+verdict: Not yet, though close - no critical finding and the write-safety design holds at source, but F1 (dating picks and keeps makes a stated cross-clone limit common, and understates what is left behind) and F2 (shipped guidance the change table leaves in contradiction with D2.1) change what a task list would contain; runner independent; session files loaded - none; the caller supplied pass 1's findings with the action taken on each; nothing was run (grounding was by reading source), and the store-measured figures (430 and 370 entries, 668 on 104 units, 25,711 commits in 115 ms, 192 files, 550 ms) could not be measured again because the clone holds no store.
+
+Findings: 0 critical, 2 major, 9 minor
