@@ -3,7 +3,7 @@
 - **Origin:** extracted from `autonomy-levels` on 2026-12-23. `draft-autonomy-levels.md` holds the model this unit
   serves, and part 1, the grant this unit builds on.
 - **Cohort:** `approval-flow-refinement`
-- **Purpose:** Let a granted Errand's review rounds run without an ask: fixes are made under the grant's policy, a
+- **Purpose:** Let a granted Errand's review rounds run without an ask. Fixes are made under the grant's policy, a
   finding the reviewer graded minor that the session would decline or defer rides to the merge ask for the person to
   decide, and what review may run unasked is bounded.
 
@@ -14,37 +14,38 @@
   Repaired in review, not read again).
 - **Resolved:** the reviewer's grade decides what a grant releases; what review owes is always review's own answer, and
   a grant changes two things review reads; a riding finding is a marked decline or deferral in a set that stays whole;
-  review spend is bounded by the project's pass ceiling as it stood and two rounds of fix reads after each complete
-  pass; the person's word at the merge ask settles each riding finding, and nothing goes to the host for it sooner. Each
-  is stated below with what it rests on and what was set aside, and this unit's planning reopens none of them without
-  new evidence.
+  review spend is bounded by the project's pass ceiling as it stood, and fix reads, which nothing bounded, take two
+  rounds after each complete pass; the person's word at the merge ask settles each riding finding, and nothing goes to
+  the host for it sooner. Each is stated below with what it rests on and what was set aside, and this unit's planning
+  reopens none of them without new evidence.
 - **Open:**
     - How a riding finding's settlement on the host is admitted at the merge ask's head. On
       `review-orchestration-right-sizing`'s branch `arc review hosted settle` admits only the head a finding was raised
       on, or its own response's fix head (`withVerifiedFixHeadRetry`), and a later round's fix leaves neither current.
       Set aside: stopping a run whenever a fix would move the head past a riding decline, which gives up most of the
       release.
-    - Where in the run the person's direction for a review that blocks the merge on the host is taken, to dismiss it or
-      to ask for re-review. `run-errand` takes it before the merge ask today, and the word on a riding finding never
-      stands for it.
-- **Next:** draft-design for this unit, once part 1's spec exists and `review-orchestration-right-sizing` has landed,
-  since the arm and the mark are built on that unit's records.
+    - Where in the run the person's direction for a review that blocks the merge on the host is taken. Decided: the
+      merge ask shows each such review with its own choice, to dismiss it or to ask for re-review, and the word on a
+      riding finding never stands for it. Open: how that fits a granted run, since `run-errand` obtains the direction
+      before its integration interlock today.
+- **Next:** draft-design for this unit, once part 1's spec exists. Its build follows
+  `review-orchestration-right-sizing`'s landing, since the arm and the mark are built on that unit's records.
 
 ## Problem / Motivation
 
-Under part 1's grant (`draft-autonomy-levels.md`, § Errands) an Errand still stops at every review round that has
-findings, for today's dispositions ask, and each such stop also ends a merge given ahead unless the person repeats it
-there (`draft-errand-merge-release.md`). In a sample of 53 Errand asks, 19 were review rounds, and in a two-day sample
-of 19 such rounds the person approved every one as proposed (§ Review rounds under an Errand's grant, what the policy
-rests on).
+Under part 1's grant an Errand still stops at every review round with findings. Each such stop also ends a merge given
+ahead unless the person repeats it there. Part 1's rule is in `draft-autonomy-levels.md`, § Errands, and the merge given
+ahead's in `draft-errand-merge-release.md`. In a sample of 53 Errand asks, 19 were review rounds, and in a two-day
+sample of 19 such rounds the person approved every one as proposed (§ Review rounds under an Errand's grant, what the
+policy rests on).
 
 ## Success Signal
 
 - An approved queue's `determinate` Errand whose rounds hold only fixes goes through its merge with no ask.
-- A granted Errand whose rounds hold only fixes, or declines of findings the reviewer graded minor, reaches its merge
-  ask with no ask between, and the ask leads with what rides.
+- A granted Errand whose rounds hold only fixes, or declines of reviewer-minor findings, reaches its merge ask with no
+  ask between. The ask leads with what rides.
 - A decline of a finding the reviewer graded major or critical stops at that look, whatever grade the session gave it.
-- No run does more review unasked than the pass ceiling as it stood and two rounds of fix reads for each complete pass.
+- No run does more review unasked than the pass ceiling as it stood and two rounds of fix reads per pass.
 - Nothing is replied, resolved or dismissed on the host for a riding finding before the person's word, and a merge given
   ahead never passes while one rides.
 
@@ -201,12 +202,12 @@ readiness review is the first to read the repairs. The most serious comes first.
   once the person upholds it. After a later fix they cannot. The rule stays, the claim is deleted, and how the
   settlement is admitted is open (§ Planning Continuity).
 - **A blocking review's dismissal** (major). The person's word on a riding finding was read as direction to dismiss a
-  review that blocks the merge. It is not: each blocking review keeps its own choice, and where that direction is taken
-  is open.
+  review that blocks the merge. It is not: each blocking review keeps its own choice in the merge ask, and how that
+  direction fits a granted run is open.
 - **The count of passes** (major). The envelope counted passes in its own way. The count is review's own, against the
   ceiling, and sentences that restated what review does were cut to pointers.
-- **The choices at the ceiling** (major). The run stops there with the choices review offers, which can be more than
-  another pass or an accepted stop.
+- **The choices at the ceiling** (major). Where the last allowed pass still finds something critical or major, the run
+  stops with the choices review offers there, which can be more than another pass or an accepted stop.
 - **The session's grade** (major). Under a grant it is shown and counted nowhere until the person accepts it.
 
 ## Scope Boundary (Won't Do)
@@ -216,7 +217,7 @@ readiness review is the first to read the repairs. The most serious comes first.
   bound on fix-read rounds into the envelope part 1's record holds.
 - Part 1 keeps the merge ask's two answers for an undecided point and for a head no code review settled on, and the two
   review break-outs that need no policy: a review source that is unavailable or ambiguous where the choice changes cost
-  or coverage, and a complete pass that takes an ask today.
+  or coverage, and a complete pass the lane's policy does not owe, or any pass once the ceiling is reached.
 - A grant answers the text it was shown. One given before this unit lands covers no disposition and no reply on the
   host, and does not widen when this unit lands.
 - The decision on a finding left unfixed stays the person's. Nothing here lets a session decline, defer or regrade one
