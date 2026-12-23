@@ -958,7 +958,7 @@ continuation, session start follows the split, and the asks read what they show 
           draft ready again, and confirms that by a second lookup. A reopen run again on a unit a reopen made Active
           finishes the lost close or draft and writes nothing; a merge state it cannot read refuses with the retry.
 
-    - `[ ]` **6.3.b Completion content on a deviation only**
+    - `[x]` **6.3.b Completion content on a deviation only**
         - Both stored readiness callers read through `readiness-completion.ts`. An absent section is owed only for
           a singleton whose last launch marks a criterion other than met as planned, or whose launches or stops hold
           a fix that changes a shipped outcome or adds a deferral. Every stop counts, not only the newest. A present
