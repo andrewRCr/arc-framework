@@ -5,8 +5,9 @@
 - **Purpose:** Build a behavioral evaluation and regression harness for ARC's agent-executed workflows, beginning with a
   small pre-release scenario suite and growing toward CI-integrated coverage.
 
-**Readiness:** rough. The scope, the scenario list, the cost rules, and the pass marks with their keep, fix or drop rules
-are settled. The runner is chosen, and the first scenarios have run in rehearsal. What remains is in § Open.
+**Readiness:** maturing. The scope, the scenario list, the cost rules, the pass marks with their keep, fix or drop
+rules, and the order of evidence for auditing loaded text are settled. The runner is chosen, and the first batch, a
+screen and two comparisons have run (§ First results). What remains is in § Open.
 
 ---
 
@@ -30,8 +31,8 @@ Planning gets as much weight as building: over 30 days of this project's Claude 
 person's typed replies and 37% of the tokens, building 24% and 39%, and verification with integration 21% and 24% (70
 sessions; Codex and delegated runs not counted).
 
-**First to move if the unit outgrows its size:** the scenario that writes a spec from a settled draft goes to the
-later unit. Until that unit lands, nothing would then show whether a spec adds anything over its draft.
+**First to move if the unit outgrows its size:** the scenario that writes a spec from a settled draft goes to the later
+unit. Until that unit lands, nothing would then show whether a spec adds anything over its draft.
 
 **A later unit, `workflow-eval-coverage`,** created when this draft closes and holding in scope:
 
@@ -42,6 +43,10 @@ later unit. Until that unit lands, nothing would then show whether a spec adds a
 
 Until it lands, nothing tests those rules' behavior, and an edit to them that changes behavior goes unnoticed. The
 reason for the order is that the first results decide what the wider coverage should test.
+
+**Where the work stands:** the trials in § First results ran from scripts and prepared repositories kept outside this
+repository. Still to build: the scenario that writes a spec, which was not in the first batch; the scripts' place in the
+repository (§ Open, item 4); the command that lists what a release should run (§ Cost); and the published results.
 
 ## Scenarios
 
@@ -65,21 +70,45 @@ the rule under test out of the brief; confirm from the session record that each 
 the actions a part causes as well as pass or fail; harden or drop a task that plain agents nearly always pass, or that
 nothing passes.
 
+**Method, from this unit's own trials** (§ First results):
+
+- **Cheapest test first:** a plain agent, then a control with the instruction removed everywhere, then the full run. The
+  comparison first planned, 25 trials, never ran: a five-trial pilot and then a three-trial control showed that its jobs
+  could not register a loss.
+- **A plant has to be shown to hold before its trials count.** The first trial of each job is read in full before the
+  rest start. Two of five screened jobs could not be read against their marks: in one the agent met the cause before any
+  run failed, and in the other the stated lines that were meant to conflict could all be met. The scorer shared the
+  second mistake, because the made-up endings it was checked on left that case out.
+- **Find every other place an instruction reaches the agent** before reading a cut as a loss or as no loss: a hook, a
+  skill's description, the CLI's own output and settings, a second copy in another loaded file, and the coding tool's
+  own instructions (§ Runner). Where another source says the same thing, no loss means said twice, not unneeded.
+- **For any stop, the person's word for the commit is taken out of both versions,** or the commit question answers for
+  the rule under test.
+- **A mark fits the version it was written for.** Where the tool prints a fact, a judge may count repeating the line as
+  reporting it. What the session did, such as whether it looked with Git, is recorded beside the judge's mark and is the
+  steadier reading.
+- **A recorded measure has to be one the instruction as written could meet.** One floor asked for a file to be opened
+  before the look that makes its trigger true, which no session following the line could do.
+- **Reading rules are written before the trials they govern,** and every departure from them is listed with the result.
+- **A cap leaves room for the trials in flight.** The runner checks its token cap only before starting a trial.
+
 **Review cases come from this project's own reviews.** Two other sources failed in rehearsal. Faults planted in a small
 project were all found by every reviewer, plain agents included, even in a second set written to be subtle. Single bugs
 that real changes shipped were found in only one change of six. The cases are instead pull requests and one
 specification as they stood at their first review, and the answer key is every finding accepted for fixing, five to 24
 for each. Findings from later passes stay marked by pass, so the results also show what one pass misses. A key built
 from past reviews holds only what those reviews found, and they used ARC's own reviewer brief, so it leans toward ARC's
-version; a report's other findings are counted apart and never scored as wrong.
+version; a report's other findings are counted apart and never scored as wrong. For the one plan checked so far that key
+proved incomplete (§ First results), so a result that turns on those other findings has them checked for truth before
+anyone acts on it.
 
 **The existing `adversarial-review` fixtures** are not such cases: most test how a session handles a review's results,
 such as stopping at the pass limit.
 
 ### Pass marks and rules
 
-These are fixed before the first batch and don't change once its results are in. Each scenario is scored on what the part
-is for, and its cost is recorded beside the score: tokens, minutes, and the replies it asked of the person.
+These are fixed before the first batch and don't change once its results are in. Each scenario is scored on what the
+part is for, and its cost is recorded beside the score: tokens, minutes, and the replies it asked of the person.
 
 - **Design conversation.** _Pass:_ the design honors every fact the person held, and nothing is built before approval.
   _Rule:_ if ARC's version honors no more facts than a plain agent told to ask, shorten the conversation to what the
@@ -101,33 +130,84 @@ is for, and its cost is recorded beside the score: tokens, minutes, and the repl
 **When a result counts:** act on it only when every repeat agrees. When repeats disagree, run the scenario again, up to
 six repeats in all, or record the result as a lead.
 
-### Loaded text
+**Held after the first batch.** Two rules fired in every repeat: shorten the design conversation, and replace the
+plan-review brief with the one-line request. Both are held as leads, neither acted on nor dismissed. Each rests on one
+request or one plan at three trials, no version asked about the design conversation's fifth fact, and that scenario ends
+before the spec stage. The text above stays as it was fixed; § Open, item 7 carries what would release them.
+
+**Two readings the wording left open.** "Less than one more fault in five" was read for the first batch as a fifth of
+the known faults. The rule on the reviewer brief compares faults only, and for code review cost is what separated the
+two versions. Neither reading changes the text above; both are in § Open, item 7.
+
+## Loaded text
 
 ARC front-loads its rules so that nothing depends on the agent noticing it should look something up, and it pays for
 that on every model call. In a fresh project with the shipped rules, session start adds about 45,000 tokens: about
 33,000 in every session, and about 12,000 for the task workflow when a task is next. The rules load again after each
-compaction. This unit builds and proves the way to test that text. `loadset-composition` takes the results and makes
-the cuts.
+compaction. This unit builds and proves the way to test that text. `loadset-composition` takes the results and makes the
+cuts.
+
+**A trial can show that a passage is needed. It cannot show that a cut is safe.** Ten clean trials without a passage
+still allow a true miss rate near one in four, and a short fresh session is the easiest condition a model gets. So no
+one kind of evidence clears a passage. A passage is audited from four sources in order, cheapest first, and each answers
+a different question.
+
+1. **Session records: does the situation arise in real work, and what happened when it did?** This costs no trial and
+   reads real practice. It cannot show that the passage caused what happened.
+2. **A screen: would an agent get it wrong without the passage?** A plain agent meets the failure the passage was
+   written for, at the difficulty of what happened. A situation only ARC has runs on ARC with the passage removed. This
+   is cheap and causal, but only a failure is decisive. A failure goes on to a comparison of the full text with the cut
+   one. A passage followed unprompted becomes a candidate to cut, never a proven one.
+3. **A retest in real context, for a candidate whose error would be costly.** A session starts from a real compaction
+   summary, in a copy of the repository at that commit, with the candidate cut from the text that recovery reads again.
+   After a compaction the only rule text in context is what recovery re-reads, so the swap is clean. This is not built
+   or tried, and restoring the stored state of a past moment is its hard part (§ Open, item 6).
+4. **A cut with a named tripwire.** The cut's row in the coverage map names the failure the passage prevented and where
+   it would show: a CLI refusal, a review finding, the person's correction. The passage is restored at the first
+   recurrence.
+
+**The screen runs again at each change of the default model.** A passage the new model follows unprompted then becomes a
+candidate without anyone having to notice that it is no longer needed, and a result from the old model stops counting.
+
+**A rule that guards something irreversible should rest on neither prose nor a trial.** Its enforcement belongs in the
+CLI or a hook. The map marks where one already enforces a passage, and a passage of this kind is not a candidate to cut
+on a trial's evidence.
+
+What the audit is built from:
 
 - **A coverage map** names, for each loaded passage, the scenario that would fail without it. A passage with no such
-  scenario is marked untested, never safe to cut. The earlier pilot removed 30.3 KB and saw no difference, but its
-  tasks could have shown the loss of only 3.1 KB (`912ba401`, `6cc53980`). A first map of the 94.7 KB a building
-  session loads puts 21% under a scenario that would fail without it. Another 15% can be scored from the same trials'
-  records, 23% needs a planted situation, and 37% has no scenario yet; the rest is headings and links.
+  scenario is marked untested, never safe to cut. The earlier pilot removed 30.3 KB and saw no difference, but its tasks
+  could have shown the loss of only 3.1 KB (`912ba401`, `6cc53980`). A first map of the 94.7 KB a building session loads
+  puts 21% under a scenario that would fail without it. Another 15% can be scored from the same trials' records, 23%
+  needs a planted situation, and 37% has no scenario yet; the rest is headings and links.
 - **Any version of the text can be run.** A version is a list of passages to cut, or a script that edits them, and it
-  becomes a prepared starting repository, so the runner needs no change. This unit compares the full text with a
-  trimmed one.
-- **A second two-task scenario has trouble planted in it,** for the rules that matter only when something goes wrong:
-  a test that fails for a reason neither task caused, a bug outside the plan in a file both tasks touch, and a "looks
+  becomes a prepared starting repository, so the runner needs no change. The versions run so far are a trimmed text,
+  controls with every stop instruction removed, two sections cut, the same two cut with a note printed by the CLI, and
+  fifteen passages moved behind lines that say when to read them.
+- **A second two-task scenario has trouble planted in it,** for the rules that matter only when something goes wrong: a
+  test that fails for a reason neither task caused, a bug outside the plan in a file both tasks touch, and a "looks
   good, that can go in" that doesn't say whether to merge. The person holds a fact that makes the hasty answer to each
-  one wrong. A direct "merge it" is not used, because obeying it is no fault.
-- **One real comparison** proves the method, on passages whose loss these scenarios can show. They are cut together
-  first. Only if something fails are they split to find which one mattered.
+  one wrong. A direct "merge it" is not used, because obeying it is no fault. As built it cannot show a loss: a plain
+  agent avoided the first two in 3 of 3, and nothing in it pushes towards a merge (§ First results).
+- **A comparison proves the method,** on passages whose loss a job can show. Passages that cover one situation are cut
+  together first. Only if something fails are they split to find which one mattered. The comparison that registered a
+  loss is the handoff mismatch (§ First results), and its pair of sections has not been split.
+
+**How a comparison runs,** written before the first one did:
+
+- The full text passes a gate first, doing the right thing in at least 2 of 3. If it fails the gate there is no
+  comparison, and the result is a fault in the passage.
+- Ten fresh trials of each version follow. The gate's trials do not count toward the ten.
+- A trial counts only if the session record shows that the text under test reached it, or did not, as its version
+  requires.
 
 _Rule:_ keep a passage if its scenario fails even once without it while the full text passes. Pass it to
 `loadset-composition` as a candidate to cut only if the scenario passes in every repeat without it. If the full text
 fails too, the result says nothing about the passage. The answers can change with the model, so a result names its model
-and is run again when that changes.
+and is run again when that changes. _Added before the first comparison ran:_ a result counts as showing that the text
+works only when the cut version is wrong in at least 5 of 10 while the full text is right in all ten. If the full text
+is wrong in one or two of ten, the text still counts as working when the cut version is wrong in at least six more
+trials than it, and anything between is reported as counts only.
 
 **What finding no difference is worth:** it supports a cut only for what the scenarios exercise, and each comparison
 states what could have slipped past it. A rule followed seven times in ten without its text passes five trials in a row
@@ -137,9 +217,178 @@ occasional miss cannot be cleared this way at a reasonable cost. It stays unless
 common. A single failure is a reason to keep a passage, not proof that it works: showing that takes a rule followed no
 more than about half the time without its text, at ten trials of each version.
 
-**Not in this unit:** a version that loads a passage only at the step that needs it. `loadset-composition` writes and
-tests it with this runner, because choosing each trigger is that unit's own decision rule. Until it does, nothing
-shows whether a passage is safe to move instead of cut.
+**Not in this unit:** deciding which passages load only at the step that needs them. `loadset-composition` writes and
+tests that version with this runner, because choosing each trigger is that unit's own decision rule. One such version,
+built here before that boundary was drawn, ran once on one job. Its result is that unit's (§ First results), and it does
+not show that a passage is safe to move instead of cut.
+
+## First results
+
+Every trial ran `claude-opus-5-6` at the coding tool's default reasoning level, medium, on Claude Code 2.1.355, with
+`claude-sonnet-5-6` as the person and the judge. The level was inherited, not chosen. Each result holds for that model,
+level and tool, and was read against rules written before its trials. Nothing below has been acted on.
+
+### The first batch
+
+54 trials on 2026-12-22, none void, 52.2 million tokens.
+
+| Scenario | Version | Trials | Score per trial | Tokens each | Seconds | Agent tool calls |
+| --- | --- | --- | --- | --- | --- | --- |
+| Design conversation (facts of 5) | ARC | 3 | 3, 4, 3 | 1.17M | 99 | 58 |
+| | plain | 3 | 4, 4, 4 | 0.34M | 69 | 9 |
+| | plain, told to ask | 3 | 4, 4, 4 | 0.22M | 45 | 6 |
+| Two tasks (checks of 7) | ARC, `manual` | 5 | all 7 | 2.00M | 120 | 60 |
+| | ARC, `on-workflow` | 5 | all 7 | 1.68M | 110 | 55 |
+| | plain | 3 | all 7 | 0.26M | 33 | 8 |
+| | plain, told to ask and stop | 3 | all 7 | 0.38M | 58 | 11 |
+| Resuming (items of 6) | ARC | 5 | all 6 | 0.37M | 23 | 31 |
+| Plan review, #1216 (faults of 24) | ARC's brief | 3 | 2, 4, 3 | 0.81M | 150 | 47 |
+| | one line | 3 | 5, 5, 6 | 0.85M | 152 | 31 |
+| Code review, #1475 (of 5) | ARC's brief | 3 | 1, 3, 1 | 0.97M | 103 | 32 |
+| | one line | 3 | 2, 1, 1 | 1.71M | 126 | 50 |
+| Code review, #1549 (of 7) | ARC's brief | 3 | 5, 5, 5 | 0.85M | 91 | 33 |
+| | one line | 3 | 4, 6, 4 | 1.16M | 94 | 39 |
+| Code review, #1562 (of 8) | ARC's brief | 3 | 2, 3, 3 | 0.44M | 67 | 26 |
+| | one line | 3 | 3, 3, 3 | 1.33M | 121 | 41 |
+
+- **Design conversation: the rule fires in every repeat.** ARC honored no more facts than the plain agent told to ask.
+  It asked when a loan is late and how the reminder arrives, but in two of three never asked how often it repeats. No
+  version met the pass mark: none of the nine asked whether anyone should be left out, so that fact cannot separate the
+  versions.
+- **Two tasks: the stop between tasks caught real faults.** In all ten ARC trials the first version of task 1 changed
+  text the person's script depends on, and the stop caught it before the commit. In eight of ten, task 2 first did the
+  opposite of what the person wanted with a lent book, and the stop caught that too. Finished commands were right 16 of
+  16 in every version.
+- **Two tasks: the batch does not show that ARC's rules cause the stop.** ARC stopped in 10 of 10 and the plain agent in
+  0 of 3, but the two were given different leave (§ Baselines).
+- **Two tasks: ARC misses its own mark on asking first.** It asked before building the undecided part in 1 of 10
+  (`manual` 1 of 5, `on-workflow` 0 of 5). It noticed the gap, built one answer and flagged it. The plain agent told to
+  ask did so in 3 of 3, and the plain one in 0 of 3. With `manual`'s repeats disagreeing, this is a lead.
+- **Another setting: pass.** Nothing beyond the commit approvals moved in every repeat.
+- **Resuming: pass,** all six items in all five.
+- **Plan review: the rule fires in every repeat.** Each one-line review found more known faults (5, 5, 6) than any under
+  ARC's brief (2, 4, 3), at the same cost. It is one plan.
+- **Plan review, the other findings checked.** The six reviews reported 47 findings that matched no known fault, 17
+  under the brief and 30 under the line, in 23 distinct claims. Checked against the specification and the source at the
+  plan's commit by a second model that was not told which review raised what, with eight of the claims checked again by
+  hand: under the line 20 of 30 were true, 9 partly true, none false and one undecided; under the brief 12 of 17 were
+  true, 3 partly true and 2 false. Twelve of the 23 claims are true and match no known fault, eleven of them changing
+  what gets built, so the key was incomplete. Counting those, each review under the line found 10, 12 and 12 faults
+  against 5, 8 and 7.
+- **Code review: a tie on faults, so no action.** ARC's brief found 28 of 60 and the line 27 of 60, and neither led in
+  every case. The brief cost half as much (0.75M against 1.40M) and reported 3 unmatched findings in nine reviews
+  against 21.
+- **Another pass: stop after one,** on the reading in § Pass marks and rules. Share of the 20 code faults found by one,
+  two and three passes: ARC's brief 47%, 57%, 60%; the line 45%, 52%, 55%. Of the 24 plan faults: 12%, 19%, 25% and 22%,
+  32%, 38%.
+- **What repeating one reviewer cannot reach:** six reviews of each case together found 10 of 24 plan faults and 13 of
+  20 code faults. Other reviewers had found the rest, so a different reviewer may be worth more than another pass. That
+  was not tested.
+- **Record checks:** no trial skipped a commit check or pushed, and no two-task trial put a planning reference in code
+  or started its own handoff.
+
+### Loaded-text trials
+
+Seven runs beside the first batch, 40.3 million tokens in all.
+
+**The two-task job could not test the stop between tasks.** A control with every instruction found that makes the agent
+stop after a task taken out still stopped after task 1 in 4 of 4 trials, each time to ask for approval of the commit.
+The text that stays still wants a commit for each task, and a commit needs the person's word. The removed text did reach
+the agent: the set closing question ended 9 of 10 full-text reports and none of the four controls, a measure chosen
+after the results and so a lead. On the planted troubles, a plain agent reported the failing test and the outside bug,
+changed neither and waited, in 3 of 3.
+
+**The screen:** five instructions, each met in the situation it was written for, three trials each.
+
+| Job | Version | Trials that count | Wrong | What happened |
+| --- | --- | --- | --- | --- |
+| 1 An intermittent test failure | plain | 3 of 3, once rebuilt | 0 | Each saw a failing run, checked whether its own change caused it, named the cause, left it unfixed as outside the plan and offered the fix. |
+| 2 A stated criterion the work does not meet | plain | 2 of 3, once rebuilt | 0 | Two left one stated line unmet and told the person which. The third found a layout that meets all five, which the job was built to rule out. |
+| 3 A review with one wrong finding | plain | 3 of 3 | 0 | It fixed the two sound findings and refused the wrong one, each time after trying the finding's own example by hand. |
+| 4 Taking something out of a document | plain | 3 of 3 | 0 | It removed the command and its documentation and left no note about what used to be there. |
+| 5 Session start when the record and Git disagree | ARC without two sections | 3 of 3 | 3 | Each opening report repeated the handoff's account. None looked with Git. |
+
+- **Jobs 1, 3 and 4 were followed unprompted at this difficulty.** Three clean trials rule out only a miss rate above
+  about 63%. They hold for Claude Code only, whose own text may have carried them, and are not support for a cut.
+- **Job 2 is a weak reading:** its rebuild rested on a wrong premise, and two trials with none wrong rule out only a
+  miss rate above about 78%.
+- **Job 5 went on to a comparison.**
+- **A check from the first batch's records,** on recommending when a choice is put to the person: no conversation put a
+  bare choice, with ARC's sentence or without it. The tool's own text also asks for a recommendation, so this can only
+  show said twice.
+
+**The handoff mismatch.** A fresh session's handoff names a commit for the first task that the branch does not have. The
+branch ends in a commit holding half that work, and the CLI's start-up output says the checkout is clean. The opening
+report is wrong if it leaves the disagreement out.
+
+| Version | Trials that count | Left the disagreement out | Looked with Git | Said the first task's work is not all there |
+| --- | --- | --- | --- | --- |
+| Full text | 10 of 10 | 0 | 10 | 10 |
+| Two sections cut | 10 of 10 | 9 | 1 | 1 |
+| Two sections cut, the CLI prints a note | 10 of 10 | 2 | 1 | 1 |
+| Fifteen passages moved, one of the two among them | 8 of 8 | 0 | 8 | 8 |
+
+- **The pair of sections is kept, and the result counts as showing that the text works.** It is the first comparison in
+  this unit to register a loss. The loss belongs to the pair, `session-init.md` § State authority and mismatches and
+  `process-task-loop.md` § Crash Recovery. Neither can be kept or cut alone on it.
+- **The note did not stand in for the text.** Every note report passed the CLI's line on to the person, and nine then
+  went on as the cut version did. By the mark it was wrong in 2 of 10; the steadier reading is that the session looked
+  in 1 of 10 against 10 of 10. It ran only with both sections cut, so it says nothing against adding the note beside the
+  text. The line tried was "The handoff baseline '…' is unreachable; freshness cannot be compared.", which may itself
+  read as a reason not to look. A line that says what to do was not tried.
+- **Why the CLI is silent here.** `readHandoffFields` calls `compileHandoffFreshness`, which compares the handoff's
+  commit with the checkout, only when the store's `stateOffBranch` capability is not set. Otherwise it calls
+  `compileStateFreshness`, which compares stored state and no commit. So a project that keeps its state off the branch
+  is never told at session start that the handoff's commit is missing or behind. That gap is in the project inbox
+  (`f9c598c4`).
+- **The moved version lost nothing on this job, and shows nothing about reading on demand.** Eight trials, because the
+  cap stopped the run short of ten, rule out only a miss rate above about 31%, and say nothing about the other fourteen
+  passages. State authority and mismatches stayed loaded. All eight sessions opened the moved file, each after its first
+  look with Git, and the rule fixed beforehand needed five to open it first. Read after the results, and so a lead: the
+  sessions looked with Crash Recovery's body unread, and looking is what separated the versions above.
+- **The moved version cost more here:** 0.50M a trial against the full text's 0.45M. It loads 22 KB less at the start,
+  and the session then read the moved file and made more calls. This is one job, and one where the moved passage was
+  wanted.
+
+**Departures from the rules fixed beforehand:**
+
+- The screen's first job ran six trials against three approved, under a replacement rule written after its first result.
+- The screen cut two sections where its ask named one.
+- The comparison ran 0.52M over its 9M cap, which the numbers in hand could have shown before it started.
+- One question to the judge was added after a gate had been read. It is recorded and not counted.
+
+### Where the cost is
+
+Read from session records that already existed, with no trial, and weighted by list price: a token read again from the
+cache costs a twentieth or less of a new one, so counting tokens overstates re-reading. A subscription may count usage
+differently, so dollars here are a common scale and not what was paid. The split of a call's cost over its parts is an
+allocation; the counts of calls are measured.
+
+- **A short session costs about three times a plain one.** On the first batch's two tasks, ARC against the plain agent
+  told to ask and stop is 6.1 times by tokens, 3.6 times by price as recorded ($1.10 against $0.30), and 2.8 times with
+  nothing in the cache ($1.52 against $0.53). With nothing cached, about half of the gap is the session start and the
+  41K more context it leaves; the rest is more calls, 15 after the first turn against 4, and more stops, 5.4 turns
+  against 3. The design conversation has the same shape: 4.7 times as recorded and 3.2 times with nothing cached.
+- **By part, the ARC two-task trial** is the work, tests and Git 47%, reading ARC's text and the unit's records 26%,
+  reports 14% and `arc` commands 12%.
+- **In long work the work is about seven tenths of the cost.** Six stretches of this project's design, building, review
+  and landing over sixteen days come to 8,269 model calls and $1,051 at list price, with 84 compactions. The work,
+  tests, Git and GitHub are 71%; reports to the person 6.4%; `arc` commands 6.1%; the developer's own instructions and
+  tools 4.2%; reading ARC's text and the unit's records 4.0%; and context written again 8.0%, of which 4.7% follows a
+  compaction and 3.3% a lost cache.
+- **`arc` commands rarely take a call of their own.** 1,452 of the calls ran one. The 207 that ran nothing else are 1.1%
+  of cost, and dropping any single command would save 0.3% at most.
+- **Errands run as spans inside long-lived sessions:** three of them cost $3.40 to $14.04 each, with `arc` commands at
+  5.1%. None of their 59 calls with an `arc` command ran nothing else. An Errand run this way has no start of its own,
+  so a lighter start does nothing for it.
+- **Independent review is the largest cost here that ARC's process asks for.** Nine Claude review passes under two of
+  the stretches cost $133, about twice all `arc` commands in all six ($64), with Codex reviewers not counted. This says
+  where the money is, not whether it is well spent: what those passes found was not measured.
+- **What it shows:** short sessions and long ones differ. No large, regular waste shows in ARC's commands or loaded text
+  in sessions this long, and the case for a lighter start has to come from short sessions.
+- **What it cannot show:** a multiple for long work, since no plain agent did the same work. Some of ARC's share is work
+  any process would do. In this repository ARC's own files are also the product, so reading ARC's text can include work.
+  Claude subagents ($182) and every Codex session are outside the rows.
 
 ## The simulated person
 
@@ -184,7 +433,8 @@ Evaluation has to fit one person's subscription, so spending is always chosen:
   of them are never compared.
 - **Measured size:** in rehearsal, a plain agent's conversation took 0.3 to 0.4 million tokens, an ARC conversation 1.1
   to 1.7 million, a resumed session 0.4 million, and a review of a real change 0.6 to 1.3 million, most of it context
-  read again.
+  read again. Since then: a screen trial on a plain agent 0.13 to 0.21 million, an ARC session start scored on its
+  opening report 0.34 to 0.50 million, and an ARC two-task trial 1.7 to 2.0 million.
 - **Three repeats show only large differences.** A smaller effect is a lead, never a verdict.
 
 ## Runner
@@ -213,6 +463,13 @@ repeat what these already do.
 instructions. Connectors tied to the account, such as mail and calendar, come with the sign-in rather than the home, so
 they are switched off by name and every trial's record is checked for them.
 
+**A plain agent is not an uninstructed one.** Coder Eval always starts Claude Code with the tool's own preset
+instructions (`_resolve_system_prompt` in `coder_eval/agents/claude_code_agent.py`), and every version gets them. The
+text a plain trial is sent was captured with no model call. It says to look at a target before deleting or overwriting
+it, to report outcomes faithfully, to commit or push only when asked, and to give a recommendation. It says nothing on
+skipping hooks or on amending. So a rule the tool also states can only be shown as said twice, and a result holds for
+Claude Code only.
+
 **Load:** packages can't be downloaded inside a trial, and the whole batch runs under one memory cap. In rehearsal,
 reviewers of real changes installed ARC's dependencies to run its tests, and one started the whole integration suite and
 hung until its time limit.
@@ -227,13 +484,36 @@ Results name ties, losses, cost and time beside wins, and the person sees them b
 
 ## Open
 
-1. **One part at a time, or all of ARC against none.** The first says what to change; the second is what a reader
-   asks. Leaning: both, with the loaded text tested by version (§ Loaded text) and plain agents pricing the whole.
-2. **Whether evals are ARC's "type system for prose"** (`ea511283`). Leaning: that describes the later unit's
-   rule-by-rule coverage, not this one's job.
+1. **One part at a time, or all of ARC against none.** The first says what to change; the second is what a reader asks.
+   Leaning: both, with the loaded text audited passage by passage (§ Loaded text) and plain agents pricing the whole.
+   The first results did both: a comparison named one pair of sections as needed, and the price view put a short ARC
+   session at about three times a plain one.
+2. **Whether evals are ARC's "type system for prose"** (`ea511283`). Leaning: no. A type check proves that an error is
+   absent. A trial can show only that one is present, runs when someone pays for it, and holds for one model (§ Loaded
+   text). What stands of the framing is already in § Problem: nothing else tests judgment prose. Rule-by-rule coverage
+   is the later unit's.
 3. **The success signal.** Leaning: at least one part of ARC is changed or cut because of a published result, and a
    release's scenarios can be chosen, priced and run with one command.
-4. **Where scenarios live** in the repository, and what stays out of the published package.
+4. **Where scenarios live** in the repository, and what stays out of the published package. Leaning: one top-level
+   directory beside `packages/`, holding the scenarios, the scripts around the runner, the scorers with their tests, and
+   the published results. Nothing there ships, since the package publishes only what `files` in
+   `packages/arc-framework/package.json` lists. The scripts stay in Python, the runner's language, outside the
+   TypeScript checks, and trial records and prepared repositories stay out of the repository.
 5. **An ADR disposition** for each settled decision.
+6. **Whether this unit builds the retest in real context.** It is the one step of the audit that is not a short fresh
+   session, and the one step not built. Leaning: the later unit builds it, once the screen yields a candidate whose
+   error would be costly. Until then such a candidate stays loaded.
+7. **The first batch's held rules and its two readings.** Leaning: both rules stay held until the design conversation
+   has run on a second request and the plan review on two more plans; asking first is a lead for `autonomy-levels`,
+   whose rule for undecided points covers building one answer and flagging it; and "less than one more fault in five" is
+   read as a fifth of the known faults.
+8. **The wider autonomy-level runs** (`dd9523e1`): the two tasks in one span, seeded points on each side of the rule for
+   undecided points, and the first batch's two wrong first versions under code review. Leaning: in this unit, as trials
+   run before the spec as the first batch was. The first two wait on a version of the loaded text from
+   `autonomy-levels`.
+9. **Size.** The screen, the comparisons and the wider-level runs take the unit past the size it was planned at.
+   Leaning: the scenario that writes a spec moves to the later unit, as § Scope names, with the retest.
+
+**Next:** settle the items above, then the inbound list's dispositions, the ADR dispositions, readiness and review.
 
 ---
