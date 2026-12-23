@@ -30,9 +30,11 @@ import { makeGitExec } from "../helpers/integration.js";
 import { setupMultiClone, type MultiClone } from "../helpers/multi-clone.js";
 import { makeTempRoot, removeGitBackedDir } from "../helpers/temp-repo.js";
 import type { GitExec } from "../../src/lib/git/exec.js";
+import { passingProjectionRemovalSlots } from "../../src/lib/git/worktree-removal.js";
 import { toForwardSlash } from "../../src/lib/fs.js";
 import { readGitBlobBytes } from "../../src/lib/io-context.js";
 import type { LifecycleIndexFs } from "../../src/lib/work-unit/lifecycle-index.js";
+import { runTeardownHuskSweep } from "../../src/lib/work-unit/teardown-husk-sweep.js";
 import { createGitRetirementAuthorizationContext } from
   "../../src/lib/work-unit/git-retirement-authorization-context.js";
 import {
@@ -194,6 +196,13 @@ async function addOwnedCheckout(h: MultiClone, worktree: string, branch: string,
   await git(h.cloneA, ["worktree", "add", worktree, branch]);
   await ensureWorktreeMarkerIgnored(worktree, makeGitExec(worktree), nodeWorktreeMarkerIgnoreFs);
   await writeWorktreeOwnershipMarker(worktree, { createdByArc: true, createdFor, spawningIdentity: "clone-a" });
+}
+
+/** commit a new file in a checkout, holding its own name */
+async function commitFile(cwd: string, name: string): Promise<void> {
+  await writeFile(join(cwd, name), `${name}\n`);
+  await git(cwd, ["add", name]);
+  await git(cwd, ["commit", "-q", "-m", `chore: ${name}`]);
 }
 
 /** Build the post-squash state for a recordless cheap branch. */
@@ -727,6 +736,69 @@ describe("arc teardown --branch — recordless cheap branches over real git", ()
         .toMatchObject({ status: "rejected", reason: expect.stringMatching(/could not confirm.*landed in base.*retry/iu) });
 
       expect(await branchPresent(h.cloneA, branch)).toBe(true);
+    } finally {
+      await removeGitBackedDir(parent);
+      await h.cleanup();
+    }
+  });
+
+  it.each(["its own branch", "no branch"] as const)("keeps a branch's checkout when a commit is made on %s while its files are being saved", async (on) => {
+    const h = await setupMultiClone();
+    const branch = "chore/groom-demo";
+    const parent = await makeTempRoot("arc-teardown-commit-during-save-");
+    const worktree = join(parent, "checkout");
+    try {
+      await shipCheapBranch(h, branch);
+      await addOwnedCheckout(h, worktree, branch);
+      const ctx = teardownCtx(h.cloneA);
+      ctx.projectionRemovalSlots = { ...passingProjectionRemovalSlots, persist: async () => {
+        if (on === "no branch") await git(worktree, ["switch", "-q", "--detach"]);
+        await commitFile(worktree, "later.txt");
+        return { kind: "persisted" };
+      } };
+
+      expect(await runBranchTeardown(ctx, { branch, base: "main" }))
+        .toMatchObject({ status: "rejected", reason: expect.stringMatching(/moved to commit.*git switch -c <name>.*retry/su) });
+      const later = await git(worktree, ["rev-parse", "HEAD"]);
+      expect(await git(worktree, ["show", "HEAD:later.txt"])).toBe("later.txt");
+      expect(await branchPresent(h.cloneA, branch)).toBe(true);
+
+      // the retry keeps the commit too: on the branch, or in the checkout where no branch holds it
+      expect(await runBranchTeardown(teardownCtx(h.cloneA), { branch, base: "main" }))
+        .toMatchObject({ status: "torn-down", branchDeleted: on === "no branch" });
+      expect(await git(on === "no branch" ? worktree : h.cloneA, ["rev-parse", on === "no branch" ? "HEAD" : branch])).toBe(later);
+    } finally {
+      await removeGitBackedDir(parent);
+      await h.cleanup();
+    }
+  });
+
+  it("keeps a branch's leftover checkout when a commit is made while its files are being saved, and removes it once that is undone", async () => {
+    const h = await setupMultiClone();
+    const branch = "chore/groom-demo";
+    const parent = await makeTempRoot("arc-teardown-leftover-commit-");
+    const worktree = join(parent, "checkout");
+    try {
+      await shipCheapBranch(h, branch);
+      await addOwnedCheckout(h, worktree, branch);
+      expect(await runBranchTeardown(teardownCtx(worktree), { branch, base: "main" }))
+        .toMatchObject({ status: "torn-down", husk: { stamped: true, outcome: "created" } });
+      const stamped = await git(worktree, ["rev-parse", "HEAD"]);
+      const ctx = teardownCtx(h.cloneA);
+      ctx.projectionRemovalSlots = { ...passingProjectionRemovalSlots, persist: async () => {
+        await commitFile(worktree, "later.txt");
+        return { kind: "persisted" };
+      } };
+
+      expect(await runTeardownHuskSweep(ctx, { base: "main", confirmed: true })).toMatchObject({ status: "swept", removed: [],
+        left: [{ reason: expect.stringMatching(/moved to commit.*git switch -c <name>.*retry/su), failed: true }] });
+      expect(await git(worktree, ["show", "HEAD:later.txt"])).toBe("later.txt");
+
+      await git(worktree, ["switch", "-q", "-c", "keep"]);
+      await git(worktree, ["switch", "-q", "--detach", stamped]);
+      expect(await runTeardownHuskSweep(teardownCtx(h.cloneA), { base: "main", confirmed: true }))
+        .toMatchObject({ status: "swept", removed: [expect.any(String)], left: [] });
+      expect(await git(h.cloneA, ["show", "keep:later.txt"])).toBe("later.txt");
     } finally {
       await removeGitBackedDir(parent);
       await h.cleanup();

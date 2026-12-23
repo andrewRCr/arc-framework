@@ -6,15 +6,17 @@ function fixture(options: { present?: boolean; lock?: string | null; status?: st
   let registered = true;
   let persisted = false;
   let unlocked = false;
+  let head = "abc";
   const exec: GitExec = async (_file, args) => {
     if (args[0] === "status") { if (options.fail === "status") throw Error("status unavailable"); return { stdout: options.status ?? "", stderr: "" }; }
-    if (args[0] === "worktree" && args[1] === "list") return { stdout: registered ? `worktree /checkout\0HEAD abc\0branch refs/heads/topic\0${options.lock === undefined || unlocked ? "" : `locked${options.lock === null ? "" : ` ${options.lock}`}\0`}\0` : "", stderr: "" };
+    if (args[0] === "worktree" && args[1] === "list") return { stdout: registered ? `worktree /checkout\0HEAD ${head}\0branch refs/heads/topic\0${options.lock === undefined || unlocked ? "" : `locked${options.lock === null ? "" : ` ${options.lock}`}\0`}\0` : "", stderr: "" };
     if (args[1] === "unlock") { if (options.fail === "unlock") throw Error("unlock failed"); if (options.lock === undefined) throw Error("not locked"); unlocked = true; }
+    if (args[1] === "lock") unlocked = false;
     if (args[1] === "remove") { if (options.fail === "remove") throw Error("remove failed"); if (options.lock !== undefined && !unlocked) throw Error("still locked"); registered = false; }
     return { stdout: "", stderr: "" };
   };
   const slots = { ...passingProjectionRemovalSlots, persist: async () => { if (options.fail === "persist") throw Error("persist failed"); persisted = true; return { kind: "persisted" as const }; } };
-  return { exec, checkoutPath: "/checkout", primaryWorktreePath: "/primary", folderExists: async () => options.present !== false, slots, state: () => ({ registered, persisted, unlocked }) };
+  return { exec, checkoutPath: "/checkout", primaryWorktreePath: "/primary", folderExists: async () => options.present !== false, slots, commit: () => { head = "def"; }, state: () => ({ registered, persisted, unlocked }) };
 }
 
 describe("checkout removal authorization", () => {
@@ -80,6 +82,15 @@ describe("physical removal", () => {
   });
   it.each(["persist", "unlock", "remove"])("reports a failure at %s", async (fail) => {
     expect(await removeWorktreeCheckout(fixture({ fail, lock: PROJECTION_LOCK_REASON }))).toMatchObject({ kind: "failed", step: fail });
+  });
+  it.each(["the clean check", "the save", "the caller's last check"] as const)("keeps and relocks a checkout whose commit changes during %s", async (during) => {
+    const f = fixture({ lock: PROJECTION_LOCK_REASON });
+    const result = await removeWorktreeCheckout({ ...f,
+      slots: { ...f.slots, check: async () => { if (during === "the clean check") f.commit(); return { kind: "passes" }; },
+        persist: async () => { if (during === "the save") f.commit(); return f.slots.persist(); } },
+      beforeRetire: async () => { if (during === "the caller's last check") f.commit(); } });
+    expect(result).toMatchObject({ kind: "failed", step: "remove", detail: expect.stringMatching(/\/checkout.*moved to commit def.*git switch -c <name>.*retry/su) });
+    expect(f.state()).toMatchObject({ registered: true, unlocked: false });
   });
 });
 

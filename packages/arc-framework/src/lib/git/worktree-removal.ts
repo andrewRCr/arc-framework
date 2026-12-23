@@ -78,6 +78,8 @@ export interface RemoveWorktreeCheckoutOptions extends Omit<WorktreeRemovalOptio
 /** Remove exactly one checkout or stale registration. */
 export async function removeWorktreeCheckout(options: RemoveWorktreeCheckoutOptions): Promise<WorktreeRemovalResult> {
   const slots = options.slots ?? passingProjectionRemovalSlots;
+  // the check reports a failed listing itself; an unread commit matches nothing later, so the checkout stays
+  const checked = await readRegistration(options.exec, options.checkoutPath).catch(() => undefined);
   const check = await checkWorktreeRemoval({ ...options, disposition: "remove", check: slots.check });
   if (check.kind === "refused") return { kind: "refused", check };
   if (options.onlyMissing && (check.kind !== "missing" || await (options.folderExists ?? folderExists)(options.checkoutPath))) {
@@ -103,6 +105,12 @@ export async function removeWorktreeCheckout(options: RemoveWorktreeCheckoutOpti
         { kind: "failed", step, detail: `Checkout folder has returned at ${options.checkoutPath}; its registration was left intact.` });
     }
     await options.beforeRetire?.();
+    // no branch may hold a commit made since the check, and removing the checkout would lose it
+    const current = await readRegistration(options.exec, options.checkoutPath);
+    if (current !== undefined && current.head !== checked?.head) {
+      return await relock(options, unlocked, { kind: "failed", step, detail: `The checkout at ${options.checkoutPath} moved to commit ${current.head} `
+        + "while ARC was removing it, so ARC kept it. If no branch holds that commit, run git switch -c <name> in that checkout to keep it, then retry." });
+    }
     await options.exec("git", ["worktree", "remove", options.checkoutPath], { cwd: options.primaryWorktreePath });
     return { kind: check.kind === "missing" ? "pruned" : "removed" };
   } catch (error) { return relock(options, unlocked, { kind: "failed", step, detail: message(error) }); }
