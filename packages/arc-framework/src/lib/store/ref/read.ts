@@ -329,8 +329,8 @@ function decodeCapturedEntry(context: RefBackendContext, scope: CapturedEntrySco
     ? { kind: "malformed", condition: "The stored path does not name an admitted record" }
     : { kind: "unreadable", condition: "The stored blob is not available locally" }, options.saved);
   if (!("owner" in reference)) {
-    const { recordKind, ...mismatch } = reference;
-    if (input.kind !== undefined && input.kind !== recordKind) return null;
+    const { recordKinds, ...mismatch } = reference;
+    if (input.kind !== undefined && !recordKinds.includes(input.kind)) return null;
     return options.saved ? { ...mismatch, remedy: recordDiagnostic(mismatch.key, mismatch, true).remedy } : mismatch;
   }
   if (context.registry[reference.kind].family !== family || input.kind !== undefined && input.kind !== reference.kind) return null;

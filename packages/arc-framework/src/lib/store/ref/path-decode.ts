@@ -20,8 +20,8 @@ export function lineageOwner(metadata: RefMetadata, uid: string | undefined): Ow
   return OwnerIdentitySchema.parse({ type: "work-item", uid, name: uid ? metadata.lineage?.[uid] : undefined });
 }
 
-/** the diagnostic for a fixed form that names another owner, with the kind that form belongs to */
-export type StoredPathMismatch = ListingDiagnostic & { recordKind: KindId };
+/** the diagnostic for a fixed form that names another owner, with every kind whose stored form the path fits */
+export type StoredPathMismatch = ListingDiagnostic & { recordKinds: readonly KindId[] };
 
 /** Match an entry's fixed form before considering a work item's generic companion. */
 export function decodeStoredReference(registry: Readonly<Record<KindId, KindDefinition>>, owner: OwnerIdentity, family: FamilyId, path: string,
@@ -77,19 +77,22 @@ function keyAtPath(kind: KindDefinition, owner: OwnerIdentity, path: string): un
 
 /** Detect a registered fixed form naming a different owner before a generic path can claim it. */
 function pathOwnerMismatch(kinds: readonly KindDefinition[], owner: OwnerIdentity, path: string): StoredPathMismatch | null {
-  // a personal document's form also fits the other personal files, so it is tried last
-  const ordered = [...kinds].sort((left, right) => Number(left.id === "personal/document") - Number(right.id === "personal/document"));
-  for (const kind of ordered) {
-    if (!kind.ref || kind.owner !== owner.type || kind.id === "work-item/companion") continue;
-    const { expression, coordinates } = storedKindPattern(kind.ref.path);
-    const match = expression.exec(path);
-    if (!match) continue;
-    const mismatch = coordinates.some((coordinate, index) => coordinate !== "key" && match[index + 1]
-      !== (coordinate === "uid" && owner.type !== "person" ? owner.uid : owner.name));
-    if (mismatch) return { recordKind: kind.id, kind: "key-mismatch", key: path, condition: `The ${kind.id} stored path names an owner other than its ref's metadata`,
-      remedy: { text: "Repair the path or its owner metadata so they name one owner, then list again." } };
-  }
-  return null;
+  const fitting = kinds.filter((kind) => namesAnotherOwner(kind, owner, path));
+  // a path that fits only a companion's form is an ordinary companion of this owner
+  const fixed = fitting.find((kind) => kind.id !== "work-item/companion");
+  if (!fixed) return null;
+  return { recordKinds: fitting.map((kind) => kind.id), kind: "key-mismatch", key: path,
+    condition: `The ${fixed.id} stored path names an owner other than its ref's metadata`,
+    remedy: { text: "Repair the path or its owner metadata so they name one owner, then list again." } };
+}
+
+/** whether a path has the kind's stored form with another owner's coordinates */
+function namesAnotherOwner(kind: KindDefinition, owner: OwnerIdentity, path: string): boolean {
+  if (!kind.ref || kind.owner !== owner.type) return false;
+  const { expression, coordinates } = storedKindPattern(kind.ref.path);
+  const match = expression.exec(path);
+  return match !== null && coordinates.some((coordinate, index) => coordinate !== "key" && match[index + 1]
+    !== (coordinate === "uid" && owner.type !== "person" ? owner.uid : owner.name));
 }
 
 /** Identify a registered fixed form independently of which owner currently holds it. */
