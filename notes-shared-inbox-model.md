@@ -264,14 +264,16 @@ other looks as `advisory-design-review-report.md`. What was taken, and why:
 | F13                     | minor | Won't fix: a start can miss a change to an entry ahead of it, in the same half-second                   |
 | F28                     | minor | Leave to the build: two claims about today's code name no symbol                                        |
 
-- **Origin:** F3, F15 and F17 come from pass 1's fixes, and F14, F21, F26 and F27 from its rewritten write rule. The rest
-  were in the original spec.
-- **Corrections while folding:** goal 6 matches the changed criterion 8; the opening says a stored format changes; a link
-  also checks the Errand's record; the change closes this unit's open register row; keeping an entry at a review writes
-  its missing opening sentence; five cases joined D1.10; two rejected alternatives restate their reasons and one joins.
-- **Trend:** Errands on the base branch drew findings in five looks running, so that part was cut back to one dating rule
-  instead of repaired again. The rewritten write checks drew only minor findings.
-- **Record:** `spec-finalization` 3 repeats 2 with the folded version corrected. A record cannot be changed once written.
+- **Origin:** F3, F15 and F17 come from pass 1's fixes, and F14, F21, F26 and F27 from its rewritten write rule. The
+  rest were in the original spec.
+- **Corrections while folding:** goal 6 matches the changed criterion 8; the opening says a stored format changes; a
+  link also checks the Errand's record; the change closes this unit's open register row; keeping an entry at a review
+  writes its missing opening sentence; five cases joined D1.10; two rejected alternatives restate their reasons and
+  one joins.
+- **Trend:** Errands on the base branch drew findings in five looks running, so that part was cut back to one dating
+  rule instead of repaired again. The rewritten write checks drew only minor findings.
+- **Record:** `spec-finalization` 3 repeats 2 with the folded version corrected. A record cannot be changed once
+  written.
 - **Next looks approved:** a check of these fixes, then pass 3, over the limit, once the check's own fixes settle.
 
 #### Fix check, round 1 since pass 2 (2026-12-22)
@@ -296,8 +298,8 @@ other looks as `advisory-design-review-report.md`. What was taken, and why:
 | R7      | minor | Fix, local: states what is lost if two random IDs match                                            |
 | R8      | minor | Fix, local: the one-time edit gives no counts                                                      |
 
-- **Next look:** pass 3, over the limit, without a second round. ARC's method recommends a round after a material fix. It
-  was set aside because each fix adds a sentence or two to a step without changing the step.
+- **Next look:** pass 3, over the limit, without a second round. ARC's method recommends a round after a material fix.
+  It was set aside because each fix adds a sentence or two to a step without changing the step.
 
 ### Spec, pass 3, over the limit of 2 (2026-12-22)
 
@@ -372,46 +374,76 @@ other looks as `advisory-design-review-report.md`. What was taken, and why:
   set aside because they remove or narrow rules, and the task list gets its own independent review. What stays unchecked
   by a reviewer is these six fixes; the reread before finalizing covers them.
 
-## For the specification
+## For the task list and the build
 
-### Triage's stops, agreed with `autonomy-levels`
+Background only. `spec-shared-inbox-model.md` holds every rule and decision.
 
-State each stop by its condition and reason, and give its kind only as a label, since the two units' terms are still
-being reconciled. The kinds are those in `spec-review-orchestration-right-sizing.md` § Ground rules.
+### Size and order
 
-| Stop                                                                                          | Label                        |
-| --------------------------------------------------------------------------------------------- | ---------------------------- |
-| A decision, an unclear home, a new design unit, splitting an entry, settling a queue conflict | Design                       |
-| Declining, merging duplicates                                                                 | The person's own word        |
-| Sending an entry to an unstarted unit when waiting costs something or the agent cannot tell   | The person's own word        |
-| Replacing a damaged queue                                                                     | Break-out                    |
-| Settling an entry edited after it moved, where that could drop routed work                    | Break-out                    |
-| A move that goes ahead                                                                        | None: it carries no decision |
+- Estimated at 12 to 16 hours of the maintainer's time, before the specification was written. The specification added
+  cases and no new parts. Before the split, the whole was 18 to 26 hours and about eight phases, past what one plan
+  holds.
+- Safe writes come first, with sets of moves, the removal command and the triage read, because they depend on nothing
+  else here. Once every live checkout has them, the pause on Errands during a triage can end.
 
-- None of these is a gate, and no autonomy level releases any of them.
-- No level reaches housekeeping, and none is planned. It stops only when it leaves something to decide, at every level.
-  The records need no room for one: a sweep's transient identity is enough for a later grant to bind to.
+### Other units it touches
 
-### Cases the draft's rules leave open
+- **`review-orchestration-right-sizing`** changes the Errand open, close and abandon code that D1.4 also changes. Check
+  its state before cutting those tasks.
+- **`autonomy-levels`** agreed the stops in D2.8. State each by its condition, and keep the kind as a label, since the
+  two units' terms are still being reconciled. The kinds are those in `spec-review-orchestration-right-sizing.md` §
+  Ground rules. No level reaches housekeeping and none is planned. The records need no room for one: a sweep's
+  transient identity is enough for a later grant to bind to.
+- **`errand-queue-lists`** follows. A start already fetches in both modes, so that unit adds the publish, how a start
+  shows under partial protection, and the warning for an entry with two homes.
+- **`stalled-work-handover`** will let someone take over an Errand whose owner is away.
+- **`operational-state-docs`** owns the entry format that this adds fields to.
+- **`nudge-offer-evaluation`** owns the rule for unprompted offers. Reviews rely on the session-start offer, so
+  removing it needs a replacement. An entry on that unit's list says so.
+- **`cutover-in-repo-removal`** takes the two older paths this leaves alone: matching an entry by title, and removal by
+  title where state is kept in checkout files.
+- **`query-cache`** owns a field index, **`external-pm-composition`** decides about tracker adapters, and
+  **`errand-launchpads`** provides checkouts for sessions side by side.
 
-The draft states each rule and its reason. The specification settles these cases under it.
+### Tried out before the specification
 
-- **Old receipts.** How a move tells that an entry is still in an inbox or an open Errand without reading finished work.
-  What a move does when another session deleted the same receipts.
-- **Waits.** How a name that is not an entry's ID is matched to a design unit, a cohort or an Errand, including one
-  since renamed. What the reader sees when the named entry is in someone else's personal inbox. Which lookup skips
-  finished work.
-- **Queue conflicts.** How a request names the conflict it settles. What starting or closing an Errand does to a queue
-  with an open conflict, since each takes only its own entry off. How a conflict differs from a damaged queue.
-- **A start from an offer.** How `arc errand next` and the session agenda pass on the version they offered, and how
-  that differs from a person naming an entry.
-- **Triage.** Where the target's scope window is read from just before a move. Which commands set labels, waits and
-  dates and split an entry, alone or in a set.
-- **Reviews.** What the review recommends for an entry whose wait is still open, since nobody could have chosen it.
-  How the agent knows whether anyone chose an entry.
-- **Past removals.** One search serves a whole triage or review batch. An ID is unique only within one list, so a match
-  names its list.
-- **Fields.** The personal inbox and an Errand's description share `PERSONAL_FIELDS`; the project inbox and a design
-  unit's list each have their own.
+- **Stale writes,** against the store's in-memory model. With another session writing between the check and the write, a
+  queue set dropped a member the other kept, and a moved entry ended up with two homes. Observing the list refused both,
+  and refused an unrelated capture too, which is why a command goes again.
+- **Deleting receipts,** between two synced clones: an ordinary move deleted old receipts, and the deletions merged
+  cleanly. The verbs that write a receipt may also remove one (`checkRefWriterRules`).
+- **Lookups.** Listing all work took about 2.1 s, against 0.55 s for `arc inbox project`. There were 956 receipts
+  after 22 days. Sending each entry through the project inbox adds about two for each entry, roughly 12,000 a year.
+- **Reading the pool.** Of 199 held entries, about 17 were written as decisions, and about half of those had one
+  defensible answer. Five pairs described one problem twice.
+- **Unstarted units.** Of the 668 entries on their lists, 546 had arrived over 30 days earlier, and about 420 sat on
+  planned P1 and P2 units, where `projectHorizonAdvisory` says nothing unless the unit is paused or parked.
+
+### For ADR-053
+
+- ADR-016 and ADR-018 govern when commits and pushes follow an approval. The change to `drain-inbox.md` § 3 touches
+  neither.
+- An earlier design kept "hold" as a near-term commitment, with a nudge after two triages. In use the flag came to mean
+  everything else, so it is retired.
+- External practice, from one search on 2026-12-22 that was not verified independently:
+    - [Linear][linear-triage] captures into a shared triage state, then accepts, declines, merges or snoozes.
+    - [VS Code][vscode-triage] keeps candidates apart from the accepted backlog, and expires those without support.
+    - [Shape Up][shape-up] lets unchosen work lapse. [GTD][gtd-review] reviews it periodically.
+    - A [study of four Eclipse systems][eclipse-bugs] found that 10 to 17% of the bugs eventually fixed took over six
+      months.
+    - [Zulip][zulip-claims] treats a claim as inactive after two weeks without a pull request update.
+    - No evidence was found for an ideal pool size, short-list length or review period.
+
+### Small points for the guidance
+
+- Cite an entry by its ID, not by the inbox it sits in, so that a move does not break the reference.
+- Someone leaving a project for good runs housekeeping first, because nobody else sees their personal inbox.
 
 ---
+
+[linear-triage]: https://linear.app/docs/triage
+[vscode-triage]: https://github.com/microsoft/vscode/wiki/Automated-Issue-Triaging
+[shape-up]: https://basecamp.com/shapeup/2.1-chapter-07
+[gtd-review]: https://gettingthingsdone.com/wp-content/uploads/2014/10/Weekly_review.pdf
+[eclipse-bugs]: https://users.ece.utexas.edu/~perry/work/papers/1402-RS-wcre.pdf
+[zulip-claims]: https://github.com/zulip/zulip/blob/main/CONTRIBUTING.md
