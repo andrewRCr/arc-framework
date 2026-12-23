@@ -17,13 +17,10 @@ import { writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integr
 import { createReviewOutcomePort } from "../../src/lib/store/kinds/review/outcome/access.js";
 import { reviewOutcomeKey } from "../../src/lib/store/kinds/review/outcome/key.js";
 import { projectIdentityRecord } from "../../src/lib/store/project-identity.js";
-import { checkpointIntegration, IntegrationCheckpointResultSchema } from "../../src/scripts/integration/checkpoint.js";
+import { checkpointIntegration } from "../../src/scripts/integration/checkpoint.js";
 import { createIntegrationCheckpointDependencies } from "../../src/scripts/integration/checkpoint-composition.js";
 import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
-import { RespondEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
-import { HostedAwaitCommandResultSchema } from "../../src/scripts/review-gate/hosted/await.js";
-import { HostedRequestResultSchema, hostedLaneAttemptId } from "../../src/scripts/review-gate/hosted/request.js";
-import { HostedSettleResultSchema } from "../../src/scripts/review-gate/hosted/settle.js";
+import { hostedLaneAttemptId } from "../../src/scripts/review-gate/hosted/request.js";
 import { createSingletonStandardReviewReservation } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { projectReviewPolicyCommandRequest } from "../../src/scripts/review-gate/policy/review-policy-command-projection.js";
 import { ReviewPolicyBoundRequestSchema } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
@@ -42,6 +39,9 @@ import { setupMultiClone } from "../helpers/multi-clone.js";
 import { beginReviewRecordCapture } from "../helpers/review-record-capture.js";
 import { seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit, seededWorkUnitSubject } from "../helpers/store/seed-work-unit.js";
+import { HostedAwaitPrintedResultSchema, HostedRequestCommandResultSchema, HostedSettleCommandResultSchema } from "../../src/scripts/review-gate/hosted/hosted-continuations.js";
+import { IntegrationCheckpointPrintedResultSchema } from "../../src/scripts/integration/checkpoint-continuation.js";
+import { printedRespond } from "../helpers/printed-respond.js";
 
 const workUnit = SlugSchema.parse("example");
 const olderApproval = frontlineActiveStandardEvidence.expected;
@@ -235,12 +235,12 @@ it("replays a stored hosted review approval and discharges the original admissio
       process.chdir(previousCwd);
     }
     expect(exits, output).toEqual([]);
-    return IntegrationCheckpointResultSchema.parse(JSON.parse(output));
+    return IntegrationCheckpointPrintedResultSchema.parse(JSON.parse(output));
   };
   const status = await resolveReviewStatus({ target: { repository, headRef: branch, headSha } }, createReviewStatusPort(invocation));
   if (status.nextAction !== "review-hosted-request") throw new Error(JSON.stringify(status));
   expect(status.action).toMatchObject({ provider, target, coverage: "complete" });
-  const requested = HostedRequestResultSchema.parse(await invoke(handleReviewHostedRequest, status.action));
+  const requested = HostedRequestCommandResultSchema.parse(await invoke(handleReviewHostedRequest, status.action));
   if (requested.nextAction !== "await") throw new Error(JSON.stringify(requested));
   const { handle } = requested;
   await seedHostedReviewLaunch(access.store, access.owner, handle.admission, "2026-10-19T12:01:00Z");
@@ -248,7 +248,7 @@ it("replays a stored hosted review approval and discharges the original admissio
     lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: ownerUid, headSha },
   } });
   const operationId = hostedLaneAttemptId(handle);
-  const awaited = HostedAwaitCommandResultSchema.parse(await invoke(handleReviewHostedAwait, requested.action));
+  const awaited = HostedAwaitPrintedResultSchema.parse(await invoke(handleReviewHostedAwait, requested.action));
   if (awaited.state !== "findings" || awaited.responseSourceRef === undefined || awaited.hostedResultId === undefined) {
     throw new Error(JSON.stringify(awaited));
   }
@@ -266,7 +266,7 @@ it("replays a stored hosted review approval and discharges the original admissio
   if (finding?.origin !== "review-thread") throw new Error("Expected the posted review's thread.");
   expect(finding.severity).toBe("minor");
   const source = { kind: "hosted", attemptRef: awaited.responseSourceRef } as const;
-  const proposed = RespondEnvelopeSchema.parse(await invoke(handleReviewRespond, withReviewReport({
+  const proposed = printedRespond(await invoke(handleReviewRespond, withReviewReport({
     schemaVersion: 1, source, proposal: {
       severityGatingPolicy: { minorGating: "record-only" },
       findings: [{
@@ -307,7 +307,7 @@ it("replays a stored hosted review approval and discharges the original admissio
   try {
     const pending = await checkpoint();
     expect(pending, JSON.stringify(pending)).toMatchObject({ state: "blocked", reason: "hosted-reservation-pending" });
-    const response = RespondEnvelopeSchema.parse(await invoke(handleReviewRespond, withReviewReport({
+    const response = printedRespond(await invoke(handleReviewRespond, withReviewReport({
       schemaVersion: 1, source, dispositions, policyRequest,
     })));
     if (response.state !== "ready-to-settle") throw new Error(JSON.stringify(response));
@@ -317,7 +317,7 @@ it("replays a stored hosted review approval and discharges the original admissio
     expect(response.payload.policyRequest).toEqual(policyRequest);
     const settlementRef = { attemptRef: source.attemptRef, dispositionSetId: dispositionSet.dispositionSetId,
       findingId: finding.findingId };
-    const settled = HostedSettleResultSchema.parse(await invoke(handleReviewHostedSettle, {
+    const settled = HostedSettleCommandResultSchema.parse(await invoke(handleReviewHostedSettle, {
       schemaVersion: 1, response: settlementRef, target: handle.target, fixTarget: null,
       actorIdentity: response.payload.hostedSettlementPlan.actorIdentity,
       finding: { commentId: finding.commentId, threadId: finding.threadId },

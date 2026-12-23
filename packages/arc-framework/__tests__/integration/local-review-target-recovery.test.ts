@@ -7,13 +7,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createExecaGitExec } from "../../src/lib/git/process-executor.js";
 import { handleReviewLocalAttest, handleReviewLocalPrepare, handleReviewLocalResume } from "../../src/handlers/review.js";
-import { LocalAttestEnvelopeSchema, LocalPrepareEnvelopeSchema, LocalResumeEnvelopeSchema } from
-  "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { attestLocalReviewCommand } from "../../src/scripts/review-gate/runtime/local-attest-command.js";
 import { prepareLocalReview } from "../../src/scripts/review-gate/runtime/local-prepare.js";
 import { resumeLocalReviewCommand } from "../../src/scripts/review-gate/runtime/local-resume-command.js";
 import { readLaneProgressOwner } from "../../src/scripts/review-gate/lane-progress.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
+import { LocalAttestCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema, LocalResumeCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
 // Only ambient session identity is supplied: Git, target derivation, policy, stores,
 // materialization, locks, receipt publication and handler serialization run for real.
@@ -88,7 +87,7 @@ async function prepare(root: string, dependencies = createLocalPrepareDependenci
     setExitCode: (code) => exitCodes.push(code),
   });
   expect(exitCodes, output.join("")).toEqual([]);
-  return LocalPrepareEnvelopeSchema.parse(JSON.parse(output.join("")));
+  return LocalPrepareCommandEnvelopeSchema.parse(JSON.parse(output.join("")));
 }
 
 async function prepareAtCommandEntry(root: string) {
@@ -120,7 +119,7 @@ async function attest(root: string, operationId: string) {
     setExitCode: (code) => exitCodes.push(code),
   });
   expect(exitCodes, output.join("")).toEqual([]);
-  return LocalAttestEnvelopeSchema.parse(JSON.parse(output.join("")));
+  return LocalAttestCommandEnvelopeSchema.parse(JSON.parse(output.join("")));
 }
 
 async function resume(root: string, operationId: string) {
@@ -134,7 +133,7 @@ async function resume(root: string, operationId: string) {
     setExitCode: (code) => exitCodes.push(code),
   });
   expect(exitCodes, output.join("")).toEqual([]);
-  return LocalResumeEnvelopeSchema.parse(JSON.parse(output.join("")));
+  return LocalResumeCommandEnvelopeSchema.parse(JSON.parse(output.join("")));
 }
 
 describe("local review recovery through command handlers and repository stores", () => {

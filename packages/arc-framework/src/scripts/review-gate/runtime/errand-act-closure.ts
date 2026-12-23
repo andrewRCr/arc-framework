@@ -6,6 +6,7 @@ import type { OwnerIdentity } from "../../../lib/store/identity.js";
 import type { GitExec } from "../../../lib/git/exec.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import { spineRemedy } from "../../integration/spine-refusal.js";
+import { reviewContinuation } from "../core/review-continuation.js";
 import { changeRequestOpenContinuation, resolveChangeRequest } from "../change-request.js";
 import { createGhChangeRequestResolutionPort } from "../hosts/github/change-request.js";
 import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
@@ -115,6 +116,19 @@ export async function readErrandDifferenceRoute(input: Invocation & {
   return "reason" in route ? route : { ...route, comparison };
 }
 
+/** the Owner-approved merge of the Errand's exact head, with the method the merge-method resolver validates */
+function errandMergeContinuation(input: { slug: string; claimId: string; branch: string; baseRef: string;
+  target: Request["target"] }) {
+  const { slug, claimId, branch, baseRef, target } = input;
+  return reviewContinuation({ invariant: "Review is closed for the merge of this head.",
+    correction: "With the Owner's approval, merge it", argv: ["arc", "errand", "merge", slug, "-", "--json"],
+    stdin: { schemaVersion: 1, identity: { slug, claimId, branch, generation: `errand-v1/${slug}/${claimId}` },
+      approvedTarget: { repository: target.repository, pullRequest: target.pullRequest, baseRef, headRef: branch,
+        headSha: target.headSha }, lane: "reviewed" },
+    supply: [{ path: ["mergeMethod"],
+      detail: "The method and policyFingerprint that `arc review merge-method resolve` returns as validated." }] });
+}
+
 /** project the closure before a push or merge ask while leaving ordinary lane routing available */
 export async function resolveErrandActClosure(input: Invocation, request: Request, errandAct: Act) {
   const [live, { branch, headSha }, { settings }] = await Promise.all([
@@ -157,7 +171,10 @@ export async function resolveErrandActClosure(input: Invocation, request: Reques
   const deferredSources = errandAct === "push" ? closure.owedOnPullRequest?.sources
     ?? (deferCodeReadToPullRequest && closure.comparison?.kind !== "carries"
       ? sources.filter(source => REVIEW_SOURCE_CAPABILITIES[source]?.requiresPullRequest === true) : undefined) : undefined;
-  if (errandAct !== "push") return { ...facts, state: "act-ready", nextAction: "request-approval" };
+  if (errandAct !== "push") {
+    return { ...facts, state: "act-ready", nextAction: "request-approval", continuation: errandMergeContinuation({
+      slug: errand.slug, claimId: errand.claimId, branch, baseRef, target: request.target }) };
+  }
   return { ...facts, state: "act-ready", nextAction: "push", ...(deferredSources === undefined ? {} : { deferredSources }),
     continuation: changeRequestOpenContinuation("The push is ready at this head; the verb returns it before opening.",
       { headRef: branch, headSha, sources: deferredSources }, request) };

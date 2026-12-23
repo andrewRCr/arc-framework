@@ -50,7 +50,7 @@ import { compareSingletonReviewProducer } from "../scripts/review-gate/runtime/s
 import { hasDeliveryReviewPlan, olderReviewProducer, readAcceptedStopComparison, readAcceptedStopFailure, usesLaunchedReviewAuthority } from "../scripts/review-gate/runtime/accepted-stop-policy.js";
 import type { ReviewIntegrationBoundary } from "../lib/store/kinds/review/integration-boundary/schema.js";
 import type { ReviewClosure } from "../scripts/review-gate/review-closure-schema.js";
-import { projectReviewResolveCommandResult, projectReviewTerms, ReviewResolveCommandEnvelopeSchema } from "../scripts/review-gate/review-resolve-envelope.js";
+import { projectReviewResolveCommandResult, projectReviewTerms } from "../scripts/review-gate/review-resolve-envelope.js";
 import { resolveErrandActClosure } from "../scripts/review-gate/runtime/errand-act-closure.js";
 import { allocateFreshReviewPass } from "../scripts/review-gate/core/review-pass-allocation.js";
 import { readResolveNextPassContext, readHostedErrandNextPassContext } from "./review-next-pass-context.js";
@@ -110,10 +110,6 @@ import type { SpineRemedy } from "../scripts/integration/spine-refusal.js";
 import { resolveReviewActiveWu, resolveNamedReviewWorkUnitInvocation } from "../scripts/review-gate/runtime/review-work-unit.js";
 import {
   ReviewChunkingResolveEnvelopeSchema,
-  LocalAttestEnvelopeSchema,
-  LocalPrepareEnvelopeSchema,
-  LocalResumeEnvelopeSchema,
-  ReduceEnvelopeSchema,
   ReviewCommandErrorEnvelopeSchema,
   prePublicationCandidateRefusal,
   prePublicationRemedy,
@@ -266,7 +262,6 @@ import {
 } from "../scripts/review-gate/hosted/request.js";
 import {
   HostedAwaitEnvelopeSchema,
-  HostedAwaitCommandResultSchema,
   awaitHostedReview,
   type HostedAwaitEnvelope,
   type HostedReviewObserver,
@@ -320,7 +315,6 @@ import { createRepositoryReviewResultReader } from
   "../scripts/review-gate/hosts/local/review-result-reader-composition.js";
 import {
   HostedSettleEnvelopeSchema,
-  HostedSettleResultSchema,
   hostedFixNotPerformedResult,
   settleHostedFinding,
   withVerifiedFixHeadRetry,
@@ -344,7 +338,23 @@ import {
   LocalPrepareRequestSchema,
   prepareLocalReview,
 } from "../scripts/review-gate/runtime/local-prepare.js";
-import { LocalCancelEnvelopeSchema } from "../scripts/review-gate/core/local-cancel-envelope.js";
+import { continueAfterRespond, ReviewRespondPrintedEnvelopeSchema } from "../scripts/review-gate/review-respond-continuations.js";
+import {
+  continueAfterResolve, ReviewResolvePrintedEnvelopeSchema, withChangeRequestContinuation,
+} from "../scripts/review-gate/review-resolve-continuations.js";
+import { projectSingletonPrePublicationResult } from "../scripts/review-gate/policy/singleton-pre-publication-result.js";
+import {
+  ChangeRequestResolvePrintedResultSchema, ChecksAwaitPrintedResultSchema, continueChangeRequestResolve, continueChecksAwait,
+} from "../scripts/review-gate/change-request-continuations.js";
+import {
+  continueAfterHostedAwait, continueAfterHostedRequest, continueAfterHostedSettle, HostedAwaitPrintedResultSchema,
+  HostedRequestCommandResultSchema, HostedSettleCommandResultSchema,
+} from "../scripts/review-gate/hosted/hosted-continuations.js";
+import {
+  continueAfterAttest, continueAfterCancel, continueAfterPrepare, continueAfterReduce, continueAfterResume,
+  LocalAttestCommandEnvelopeSchema, LocalCancelCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema,
+  LocalResumeCommandEnvelopeSchema, ReduceCommandEnvelopeSchema,
+} from "../scripts/review-gate/core/review-local-continuations.js";
 import { cancelLocalReviewCommand, LocalCancelRequestSchema } from "../scripts/review-gate/runtime/local-cancel-command.js";
 import { createLocalAttestDependencies } from "../scripts/review-gate/runtime/local-attest-composition.js";
 import {
@@ -363,7 +373,6 @@ import {
 } from "../scripts/review-gate/runtime/respond-command.js";
 import { reviewRespondRemedy } from "../scripts/review-gate/runtime/respond-remedy.js";
 import { executeCriteriaResponse, namesCriteriaResponse, RespondCriteriaRequestSchema } from "../scripts/review-gate/runtime/criteria-response.js";
-import { ReviewRespondCommandEnvelopeSchema } from "../scripts/review-gate/review-respond-envelope.js";
 import { ReviewRespondCommandRequestSchema, RespondSeparationRequestSchema,
   executeResponseSeparation } from "../scripts/review-gate/runtime/response-separation.js";
 import {
@@ -701,7 +710,8 @@ export async function handleReviewChangeRequestResolve(
       detail: error instanceof Error ? error.message : String(error),
     });
   }
-  dependencies.write(`${JSON.stringify(ChangeRequestResolveResultSchema.parse(result))}\n`);
+  dependencies.write(`${JSON.stringify(ChangeRequestResolvePrintedResultSchema.parse(
+    continueChangeRequestResolve(ChangeRequestResolveResultSchema.parse(result))))}\n`);
 }
 
 export interface ReviewMergeMethodResolveOptions {
@@ -1329,8 +1339,8 @@ export async function handleReviewChecksAwait(
       );
     }
     const { diagnostics } = parsed;
-    dependencies.write(`${JSON.stringify(ChecksAwaitCommandResultSchema.parse(
-      diagnostics.length === 0 ? result : { ...result, diagnostics }))}\n`);
+    dependencies.write(`${JSON.stringify(ChecksAwaitPrintedResultSchema.parse(continueChecksAwait(ChecksAwaitCommandResultSchema.parse(
+      diagnostics.length === 0 ? result : { ...result, diagnostics }))))}\n`);
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     dependencies.write(`${JSON.stringify(ChecksAwaitCommandResultSchema.parse({
@@ -1448,11 +1458,11 @@ function defaultReviewResolveDependencies(exec: GitExec, invocation: ReviewInvoc
         const input = { ...context, cwd: root };
         return resolveErrandActClosure({ ...input, ...resolveReviewInvocation(input, request) }, request, request.errandAct);
       }
-      return resolveConfiguredReviewPolicy(request, root, context.exec, context);
+      return resolveConfiguredReviewPolicy(request, root, context.exec, context)
+        .then(result => withChangeRequestContinuation(result, request, { cwd: root, exec: context.exec }));
     },
   };
 }
-
 function createResolveContributionConfirmation(input: ReviewInvocationOptions & {
   root: string;
   exec: GitExec;
@@ -2001,7 +2011,8 @@ export async function handleReviewResolve(
     mode: "review-resolve",
     source,
     requestSchema: StandardReviewPolicyCommandRequestSchema,
-    resultSchema: ReviewResolveCommandEnvelopeSchema,
+    resultSchema: ReviewResolvePrintedEnvelopeSchema,
+    continueWith: continueAfterResolve,
     dependencies,
     execute: (request, root) => {
       const parsed = StandardReviewPolicyCommandRequestSchema.parse(request);
@@ -2036,6 +2047,8 @@ async function executeHostedReviewHandler(input: {
   commandReads?: ReviewCommandReads;
   /** Corrective continuation for an execution refusal. */
   remedyFor?(error: unknown): SpineRemedy | undefined;
+  /** name the command an ordinary result's next action runs, given the request it answered */
+  continueWith?(request: unknown, result: unknown): unknown;
 }): Promise<void> {
   const operand = ReviewCommandInputSchema.safeParse({ input: input.source });
   if (!operand.success) {
@@ -2065,7 +2078,7 @@ async function executeHostedReviewHandler(input: {
   }
 
   try {
-    const result = input.resultSchema.parse(rawResult);
+    const result = input.resultSchema.parse(input.continueWith?.(request, rawResult) ?? rawResult);
     input.dependencies.write(`${JSON.stringify(result)}\n`);
   } catch (error) {
     emitHostedReviewError(input.mode, error, "output", input.dependencies);
@@ -2615,7 +2628,8 @@ export async function handleReviewLocalPrepare(
     mode: "review-local-prepare",
     source,
     requestSchema: LocalPrepareRequestSchema,
-    resultSchema: LocalPrepareEnvelopeSchema,
+    resultSchema: LocalPrepareCommandEnvelopeSchema,
+    continueWith: continueAfterPrepare,
     dependencies,
     execute: dependencies.prepare,
     remedyFor: localPrepareAdmissionRemedy,
@@ -2669,7 +2683,8 @@ export async function handleReviewLocalAttest(
     mode: "review-local-attest",
     source,
     requestSchema: LocalAttestRequestSchema,
-    resultSchema: LocalAttestEnvelopeSchema,
+    resultSchema: LocalAttestCommandEnvelopeSchema,
+    continueWith: continueAfterAttest,
     dependencies,
     execute: dependencies.attest,
   });
@@ -2707,7 +2722,7 @@ export async function handleReviewLocalCancel(
   await executeReviewHandler({
     commandReads,
     mode: "review-local-cancel", source,
-    requestSchema: LocalCancelRequestSchema, resultSchema: LocalCancelEnvelopeSchema,
+    requestSchema: LocalCancelRequestSchema, resultSchema: LocalCancelCommandEnvelopeSchema, continueWith: continueAfterCancel,
     dependencies, execute: dependencies.cancel,
   });
 }
@@ -2758,7 +2773,8 @@ export async function handleReviewLocalResume(
     mode: "review-local-resume",
     source,
     requestSchema: LocalResumeRequestSchema,
-    resultSchema: LocalResumeEnvelopeSchema,
+    resultSchema: LocalResumeCommandEnvelopeSchema,
+    continueWith: continueAfterResume,
     dependencies,
     execute: dependencies.resume,
   });
@@ -2835,7 +2851,8 @@ export async function handleReviewRespond(
     source,
     requestSchema: ReviewRespondCommandRequestSchema,
     parseRequest: dependencies.parseRequest,
-    resultSchema: ReviewRespondCommandEnvelopeSchema,
+    resultSchema: ReviewRespondPrintedEnvelopeSchema,
+    continueWith: continueAfterRespond,
     dependencies,
     checkRepository: overrides.respond === undefined ? dependencies.checkRepository : undefined,
     execute: dependencies.respond,
@@ -2892,7 +2909,8 @@ export async function handleReviewReduce(
     mode: "review-reduce",
     source,
     requestSchema: ReduceRequestSchema,
-    resultSchema: ReduceEnvelopeSchema,
+    resultSchema: ReduceCommandEnvelopeSchema,
+    continueWith: continueAfterReduce,
     dependencies,
     execute: dependencies.reduce,
   });
@@ -3681,7 +3699,8 @@ export async function handleReviewHostedRequest(
     mode: "review-hosted-request",
     source,
     requestSchema: HostedRequestInputSchema,
-    resultSchema: HostedRequestResultSchema,
+    resultSchema: HostedRequestCommandResultSchema,
+    continueWith: continueAfterHostedRequest,
     dependencies,
     execute: dependencies.request,
     remedyFor: hostedRequestAdmissionRemedy,
@@ -3793,7 +3812,8 @@ export async function handleReviewHostedAwait(
     mode: "review-hosted-await",
     source,
     requestSchema: HostedAwaitEnvelopeSchema,
-    resultSchema: HostedAwaitCommandResultSchema,
+    resultSchema: HostedAwaitPrintedResultSchema,
+    continueWith: continueAfterHostedAwait,
     dependencies,
     execute: dependencies.awaitResult,
     remedyFor: hostedAwaitAdmissionRemedy,
@@ -3989,7 +4009,8 @@ export async function handleReviewHostedSettle(
     mode: "review-hosted-settle",
     source,
     requestSchema: HostedSettleEnvelopeSchema,
-    resultSchema: HostedSettleResultSchema,
+    resultSchema: HostedSettleCommandResultSchema,
+    continueWith: continueAfterHostedSettle,
     dependencies,
     execute: dependencies.settle,
   });
@@ -4343,7 +4364,8 @@ async function composeReviewPrePublication(name: string, options: ReviewPrePubli
         : { selfReview: undefined, changeSet: undefined, lanes: undefined };
       const singleton = await dependencies.singleton?.(root, input.data.name, judgment);
       if (singleton !== null && singleton !== undefined) {
-        dependencies.write(`${JSON.stringify(singleton.envelope)}\n`);
+        const printed = projectSingletonPrePublicationResult(singleton.envelope);
+        dependencies.write(`${JSON.stringify(printed)}\n`);
         if (singleton.status === "refused") dependencies.setExitCode(1);
         return;
       }

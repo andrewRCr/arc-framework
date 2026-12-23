@@ -15,9 +15,6 @@ import { createReviewOutcomePort } from "../../src/lib/store/kinds/review/outcom
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { projectIdentityRecord } from "../../src/lib/store/project-identity.js";
 import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
-import {
-  LocalAttestEnvelopeSchema, LocalPrepareEnvelopeSchema, RespondEnvelopeSchema,
-} from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
 import { responsePolicyRequestFixture } from "../fixtures/review-response-policy.js";
 import { verificationTaskList } from "../fixtures/verification-task.js";
@@ -30,6 +27,8 @@ import { setupMultiClone } from "../helpers/multi-clone.js";
 import { beginReviewRecordCapture } from "../helpers/review-record-capture.js";
 import { seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit, seededWorkUnitSubject } from "../helpers/store/seed-work-unit.js";
+import { LocalAttestCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
+import { printedRespond } from "../helpers/printed-respond.js";
 
 const workUnit = SlugSchema.parse("example");
 const identity = SlugSchema.parse(frontlineActiveStandardEvidence.expected.approval.approvedBy);
@@ -99,13 +98,13 @@ it("replays a stored local review approval and makes its singleton head ready to
     expect(exits, output).toEqual([]);
     return JSON.parse(output) as unknown;
   };
-  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, {
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, {
     schemaVersion: 1, evaluatorIdentity: "evaluator-1", routingFacts,
   }));
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   const { operationId, operationRef, target } = prepared.payload;
   const finding = frontlineActiveStandardEvidence.expected.dispositionSet.findings[0];
-  const attested = LocalAttestEnvelopeSchema.parse(await invoke(handleReviewLocalAttest, {
+  const attested = LocalAttestCommandEnvelopeSchema.parse(await invoke(handleReviewLocalAttest, {
     ...localReviewResult(prepared.payload, "independent-review", [{
       findingId: finding.findingId, severity: finding.reportedSeverity,
       locus: "implementation.ts:1", evidenceUrlOrId: finding.verificationRefs[0],
@@ -126,7 +125,7 @@ it("replays a stored local review approval and makes its singleton head ready to
     reviewOperationId: operationId, standardReview: { obligation: "required", reasons: ["sensitive-change-set"],
       rubricVersion: rubric.version, rubricDigest: rubric.digest, retrigger: "full-final", count: 1 } });
   const source = { kind: "attested-local", receiptRef: attested.payload.receiptRef } as const;
-  const proposed = RespondEnvelopeSchema.parse(await invoke(handleReviewRespond, withReviewReport({
+  const proposed = printedRespond(await invoke(handleReviewRespond, withReviewReport({
     schemaVersion: 1, source, proposal: {
       severityGatingPolicy: { minorGating: "record-only" },
       findings: [{
@@ -166,7 +165,7 @@ it("replays a stored local review approval and makes its singleton head ready to
     return JSON.parse(output) as unknown;
   };
   try {
-    const response = RespondEnvelopeSchema.parse(await invoke(handleReviewRespond, withReviewReport({
+    const response = printedRespond(await invoke(handleReviewRespond, withReviewReport({
       schemaVersion: 1, source, dispositions, policyRequest,
     })));
     expect(response).toMatchObject({ state: "already-settled", payload: { operationId } });

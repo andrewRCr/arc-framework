@@ -4,7 +4,8 @@ import { ReviewCommandReads } from "../scripts/review-gate/runtime/command-reads
 import { createGitExec } from "../lib/io-context.js";
 import type { GitExec } from "../lib/git/exec.js";
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
-import { ReviewStopEnvelopeSchema, ReviewStopRequestSchema } from "../scripts/review-gate/core/review-stop-command-schema.js";
+import { ReviewStopRequestSchema } from "../scripts/review-gate/core/review-stop-command-schema.js";
+import { continueAfterStop, ReviewStopCommandEnvelopeSchema } from "../scripts/review-gate/core/review-stop-continuation.js";
 import type { ReviewInvocationOptions } from "../scripts/review-gate/runtime/invocation.js";
 import { executeReviewStop } from "../scripts/review-gate/runtime/review-stop-command.js";
 
@@ -14,7 +15,8 @@ export async function handleReviewStop(source: string, overrides: Partial<Review
   const exec = invocation.exec ?? createGitExec(context?.subprocess);
   const commandReads = context?.reviewReads ?? new ReviewCommandReads(exec);
   await executeReviewHandler({ commandReads, mode: "review-stop", source, requestSchema: ReviewStopRequestSchema,
-    resultSchema: ReviewStopEnvelopeSchema, dependencies: { ...defaultReviewHandlerBoundary(), ...overrides },
+    resultSchema: ReviewStopCommandEnvelopeSchema, continueWith: continueAfterStop,
+    dependencies: { ...defaultReviewHandlerBoundary(), ...overrides },
     checkRepository: root => requireReviewRepository(exec, root),
     execute: (request, cwd) => executeReviewStop(ReviewStopRequestSchema.parse(request), { ...invocation, commandReads, cwd, exec }) });
 }

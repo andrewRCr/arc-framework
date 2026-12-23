@@ -5,7 +5,6 @@ import { expect, it, onTestFinished } from "vitest";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { createProductionSchemaRegistry } from "../../src/production-schema-registry.js";
 import { listReviewLaunches } from "../../src/lib/store/kinds/review/launch/access.js";
-import { RespondEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { listAdversarialPasses } from "../../src/scripts/review-gate/runtime/adversarial-record-command.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
@@ -19,6 +18,7 @@ import { launchSizing, continuation, localPrepareRequest, type ReductionFindings
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { cleanupTempDir, createTempRepo, git, runArcNoTty, runArcWithStdin } from "./helpers.js";
+import { printedRespond } from "../helpers/printed-respond.js";
 
 const slug = "shared-ask";
 const branch = `feat/${slug}`;
@@ -182,7 +182,7 @@ it.each(["criteria", "code"] as const)("recovers one joint reply when the %s rea
   const request = jointProposal(source, criteria);
   const onlyCode = await f.review(["respond"], { ...request, criteria: undefined });
   expect(readResult(onlyCode, 1)).toMatchObject({ error: { message: expect.stringContaining(criteria.launchId) } });
-  const firstCall = RespondEnvelopeSchema.parse(readResult(await f.review(["respond"], request), 0));
+  const firstCall = printedRespond(readResult(await f.review(["respond"], request), 0));
   if (firstCall.state !== "awaiting-approval" || firstCall.payload.ask === undefined) throw new Error("Expected a single ask");
   expect(firstCall.payload.dispositionReportText).toContain(`**Criteria read** · ${criteria.dispositions.length}`);
   expect(firstCall.payload.dispositionReportText).toContain("1 minor");
@@ -198,11 +198,11 @@ it.each(["criteria", "code"] as const)("recovers one joint reply when the %s rea
     expect(await criteriaRecords()).toHaveLength(1);
     expect(await f.git("rev-parse", "HEAD")).toBe(f.headSha);
   }
-  const release = RespondEnvelopeSchema.parse(readResult(await f.review(["respond"], approved), 0));
+  const release = printedRespond(readResult(await f.review(["respond"], approved), 0));
   if (release.state !== "ready-to-fix" || release.payload.dispositions === undefined) throw new Error("Expected a single fix release");
   expect(release.payload.criteriaRecord?.key.number).toBe(1);
   expect(release.payload.criteriaFixFindingIds ?? []).toEqual(criteria.dispositions.map(row => row.findingId));
-  const resumed = RespondEnvelopeSchema.parse(readResult(await f.review(["respond"], approved), 0));
+  const resumed = printedRespond(readResult(await f.review(["respond"], approved), 0));
   expect(resumed).toEqual(release);
   expect(await criteriaRecords()).toHaveLength(1);
   expect(await f.ports.evidence.list()).toMatchObject({ status: "complete", records: [expect.objectContaining({
@@ -434,9 +434,12 @@ it.each(["accept", "rerun"] as const)("can %s an exact separation failure in the
     expect(readResult(ordinary, 1)).toMatchObject({ error: { message: expect.stringContaining("can be attested") } });
     expect(await f.ports.outcomes.read(prepared.operationId)).toBeNull();
   }
+  // the attestation's printed continuation is the response request composed here; the response embeds the bare stop
+  const { continuation: answer, ...stop } = stopped;
+  expect(answer).toMatchObject({ argv: ["arc", "review", "respond", "-"], stdin: request });
   const first = readResult(await f.review(["respond"], request), 0);
   expect(first).toMatchObject({ state: "separation-failure", nextAction: "accept-or-rerun",
-    payload: { stop: stopped, dispositionReportText: expect.stringContaining(stopped.payload.disclosureLine) } });
+    payload: { stop, dispositionReportText: expect.stringContaining(stopped.payload.disclosureLine) } });
   expect(publicResult.parse(first)).toEqual(first);
   const resumed = readResult(await f.review(["respond"], request), 0);
   expect(resumed).toEqual(first);

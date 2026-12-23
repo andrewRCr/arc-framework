@@ -13,7 +13,6 @@ import { projectIdentityRecord } from "../../src/lib/store/project-identity.js";
 import { createCandidateAttestation } from "../../src/lib/work-unit/candidate-attestation.js";
 import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidate-subject.js";
 import { projectCandidateReviewBoundary } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
-import { ContinueSingletonReviewActionSchema } from "../../src/lib/store/kinds/review/integration-boundary/singleton.js";
 import { acceptReviewStop } from "../helpers/accept-review-stop.js";
 import { runHandlerAt } from "../helpers/handler.js";
 import { makeGitExec } from "../helpers/integration.js";
@@ -98,10 +97,10 @@ it.each([undefined, "whole-target"] as const)("records a standard Owner-accepted
   expect(decisions.records.map(({ value }) => value)).toMatchObject([{ lane: "standard", choice: { kind: "accepted-stop" },
     decidedBy: identity, subject: { lineage: { kind: "head-bound", vehicleKind: "singleton" } } }]);
   const terminus = reviewDecisionKey(stop.decision);
-  const pending = JSON.parse(result.stdout) as { nextAction: unknown };
-  expect(pending).toMatchObject({ locus: "review-pending", closure: { acceptedStop: { kind: "holds", decisionKey: terminus } } });
-  const action = ContinueSingletonReviewActionSchema.parse(pending.nextAction);
-  const resumed = await invoke(action.command.split(" ").slice(1));
+  const pending = JSON.parse(result.stdout) as { continuation: { argv: string[] } };
+  expect(pending).toMatchObject({ locus: "review-pending", state: "closure-open", nextAction: "finish-review",
+    closure: { acceptedStop: { kind: "holds", decisionKey: terminus } } });
+  const resumed = await invoke(pending.continuation.argv.slice(1));
   expect(resumed.exitCode, resumed.stdout + resumed.stderr).toBe(0);
   expect(JSON.parse(resumed.stdout)).toMatchObject({ schemaVersion: 3, locus: "publication-ready" });
   expect((await readStoredSubmissionBoundaryVersioned(cwd, workUnit, { store, owner })).boundary)

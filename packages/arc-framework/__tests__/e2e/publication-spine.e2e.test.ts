@@ -988,7 +988,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     expect(reviewed.exitCode, JSON.stringify(reviewed)).toBe(0);
     const envelope = JSON.parse(reviewed.stdout) as Record<string, unknown>;
     expect(envelope).toMatchObject(store ? { schemaVersion: 3, locus: "publication-ready", workUnit: "example",
-      nextAction: { kind: "publish", command: "arc publish example" } } : {
+      state: "act-ready", nextAction: "publish", continuation: { argv: ["arc", "publish", "example", "--json"] } } : {
       mode: "pre-publication-review",
       workUnit: "example",
       locus: "candidate-publish-ready",
@@ -1262,17 +1262,17 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     expect(offered.exitCode, JSON.stringify(offered)).toBe(0);
     const envelope = JSON.parse(offered.stdout) as {
       locus: string;
-      nextAction: { kind: string; command: string };
+      nextAction: string | { kind: string; command: string };
+      continuation?: { argv: string[] };
     };
-    expect(envelope).toMatchObject({
-      locus: store ? "review-pending" : "candidate-review-pending",
-      nextAction: {
-        kind: store ? "continue-review" : "run-self-review",
-        command: expect.stringMatching(/^arc review pre-publication example --resume [A-Za-z0-9_-]+$/u),
-      },
-    });
+    const resume = expect.stringMatching(/^arc review pre-publication example --resume [A-Za-z0-9_-]+$/u);
+    expect(envelope).toMatchObject(store
+      ? { locus: "review-pending", state: "closure-open", nextAction: "finish-review" }
+      : { locus: "candidate-review-pending", nextAction: { kind: "run-self-review", command: resume } });
+    const command = typeof envelope.nextAction === "string" ? envelope.continuation?.argv.join(" ") : envelope.nextAction.command;
+    expect(command).toEqual(resume);
 
-    const resumed = await runReturnedCommand(repository, envelope.nextAction.command);
+    const resumed = await runReturnedCommand(repository, command ?? "");
     expect(resumed.exitCode, JSON.stringify(resumed)).toBe(0);
     expect(JSON.parse(resumed.stdout)).toMatchObject({ locus: store ? "publication-ready" : "candidate-publish-ready" });
   });
@@ -1289,10 +1289,9 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
       { env: OFFLINE_ENV },
     );
     expect(reviewed.exitCode, JSON.stringify(reviewed)).toBe(0);
-    expect(JSON.parse(reviewed.stdout)).toMatchObject({
-      locus: store ? "review-pending" : "candidate-review-pending",
-      nextAction: { kind: store ? "continue-review" : "run-self-review" },
-    });
+    expect(JSON.parse(reviewed.stdout)).toMatchObject(store
+      ? { locus: "review-pending", state: "closure-open", nextAction: "finish-review" }
+      : { locus: "candidate-review-pending", nextAction: { kind: "run-self-review" } });
 
     const submitted = await runArc(
       [

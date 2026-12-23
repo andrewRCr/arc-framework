@@ -5,11 +5,11 @@ import { expect, it, onTestFinished } from "vitest";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { localReviewResult } from "../helpers/in-process-review.js";
 import { handleReviewLocalPrepare, handleReviewLocalAttest, handleReviewLocalCancel } from "../../src/handlers/review.js";
-import { LocalPrepareEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { bindNativeReviewOperationReference } from "../../src/scripts/review-gate/core/review-operation-reference.js";
 import type { OwnerIdentity } from "../../src/lib/store/identity.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
+import { LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
 async function fixture(shared = true) {
   const h = await createReviewRepositoryHarness();
@@ -47,7 +47,7 @@ async function fixture(shared = true) {
   const prepareRequest = { schemaVersion: 1,
     evaluatorIdentity: "independent-reviewer", routingFacts: { contentKind: "code-bearing", reviewRisk: "routine",
       changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary" } };
-  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, prepareRequest));
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, prepareRequest));
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   const originalFamily = createReviewCompositionContext({ ...h.native, workItem: primary.reference.owner }).family;
   if (originalFamily.mode !== "stored") throw new Error("Expected stored review family");
@@ -84,7 +84,7 @@ it.each([false, true])("releases unavailable execution only when its source has 
   } else {
     expect(await h.pins()).toBe("");
     await expect(access(root)).rejects.toMatchObject({ code: "ENOENT" });
-    expect(LocalPrepareEnvelopeSchema.parse(await h.prepareAgain())).toMatchObject({ state: "ready" });
+    expect(LocalPrepareCommandEnvelopeSchema.parse(await h.prepareAgain())).toMatchObject({ state: "ready" });
     await expect(access(root)).resolves.toBeUndefined();
     await h.invoke(handleReviewLocalCancel, h.request(h.primary.reference.owner));
   }

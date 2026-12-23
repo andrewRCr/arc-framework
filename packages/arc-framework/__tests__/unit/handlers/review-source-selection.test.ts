@@ -7,7 +7,7 @@ import { SpineRemedySchema } from "../../../src/scripts/integration/spine-refusa
 import { ReviewCommandErrorEnvelopeSchema } from "../../../src/scripts/review-gate/core/review-command-envelope.js";
 import { ReviewPolicyCommandRequestSchema, resolveReviewPolicy,
   type ReviewPolicyCommandRequest } from "../../../src/scripts/review-gate/policy/review-policy-driver.js";
-import { ReviewResolveCommandEnvelopeSchema } from "../../../src/scripts/review-gate/review-resolve-envelope.js";
+import { ReviewResolvePrintedEnvelopeSchema } from "../../../src/scripts/review-gate/review-resolve-continuations.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../../src/scripts/review-gate/policy/standard-review.js";
 import { withReviewNextPassContext } from "../../fixtures/review-next-pass.js";
 
@@ -64,7 +64,7 @@ it.each([
   expect(repaired.completedPasses).toBe(input.completedPasses);
   const second = await resolveCommand(repaired);
   expect(second.exitCode).toBe(0);
-  expect(ReviewResolveCommandEnvelopeSchema.parse(second.result)).toMatchObject({ state: "ready", nextAction: "hosted-request",
+  expect(ReviewResolvePrintedEnvelopeSchema.parse(second.result)).toMatchObject({ state: "ready", nextAction: "hosted-request",
     payload: { sourceId: "codex-pr", pass: example.pass } });
 });
 

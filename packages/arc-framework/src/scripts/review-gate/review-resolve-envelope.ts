@@ -8,6 +8,7 @@ import { ReviewPassBudgetSchema } from "./core/review-pass.js";
 import { GitObjectIdSchema } from "./core/gate-contract-v2-schema.js";
 import { StandardReviewObligationProjectionSchema } from "./policy/standard-review-projection-schema.js";
 import { SpineRemedySchema } from "../integration/spine-refusal.js";
+import { ReviewContinuationSchema } from "./core/review-continuation.js";
 
 export const REVIEW_RESOLVE_RESULT_SCHEMA_ID = "review-resolve-envelope";
 
@@ -58,6 +59,7 @@ export const ReviewResolveCommandEnvelopeSchema = z.union([
   z.strictObject({
     ...ErrandActResultShape,
     errandAct: z.literal("merge"), state: z.literal("act-ready"), nextAction: z.literal("request-approval"),
+    continuation: ReviewContinuationSchema.describe("The Owner-approved merge of this head"),
   }),
   z.strictObject({
     ...ErrandActResultShape,

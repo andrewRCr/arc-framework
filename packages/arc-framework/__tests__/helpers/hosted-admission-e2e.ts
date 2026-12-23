@@ -8,7 +8,7 @@ import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { canonicalize, SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
-import { HostedRequestActionSchema, HostedRequestResultSchema } from "../../src/scripts/review-gate/hosted/request.js";
+import { HostedRequestActionSchema } from "../../src/scripts/review-gate/hosted/request.js";
 import { createRepositoryReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
@@ -31,6 +31,7 @@ import { makeMetaFixture } from "./meta-fixture.js";
 import { seedStore } from "./store/seed-store.js";
 import { launchSizing, localPrepareRequest } from "./review-protocol.js";
 import { watchCandidate } from "./review-closure-e2e.js";
+import { HostedRequestCommandResultSchema } from "../../src/scripts/review-gate/hosted/hosted-continuations.js";
 
 export const slug = SlugSchema.parse("hosted-admission");
 export const identity = SlugSchema.parse("review-author");
@@ -401,7 +402,7 @@ else { console.error("Unexpected gh arguments:", ...args); process.exitCode = 1;
 
 export function requestResult(result: RunCliResult) {
   expect(result.exitCode, result.stdout + result.stderr).toBe(0);
-  const parsed = HostedRequestResultSchema.parse(JSON.parse(result.stdout));
+  const parsed = HostedRequestCommandResultSchema.parse(JSON.parse(result.stdout));
   if (parsed.state !== "requested") throw new Error(result.stdout);
   return parsed;
 }

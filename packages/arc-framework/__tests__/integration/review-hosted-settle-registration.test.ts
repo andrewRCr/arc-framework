@@ -5,12 +5,13 @@ import { join } from "node:path";
 
 import { handleReviewHostedSettle } from "../../src/handlers/review.js";
 import { createHostedSettlementHeadRegistration } from "../../src/scripts/review-gate/hosted/settlement-head.js";
-import { HostedSettleResultSchema, settleHostedFinding, type HostedSettlementPort } from "../../src/scripts/review-gate/hosted/settle.js";
+import { settleHostedFinding, type HostedSettlementPort } from "../../src/scripts/review-gate/hosted/settle.js";
 import { createGhChangeRequestResolutionPort } from "../../src/scripts/review-gate/hosts/github/change-request.js";
 import { resolveLocalChangeRequest } from "../../src/scripts/review-gate/change-request.js";
 import type { GitExec } from "../../src/lib/git/exec.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { HostedSettleCommandResultSchema } from "../../src/scripts/review-gate/hosted/hosted-continuations.js";
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => removeGitBackedDir(root))); });
@@ -74,7 +75,7 @@ describe("hosted fix settlement with repository ancestry", () => {
       });
       expect(exitCode, output.join("")).toBe(0);
       expect(output).toHaveLength(1);
-      return HostedSettleResultSchema.parse(JSON.parse(output[0]!));
+      return HostedSettleCommandResultSchema.parse(JSON.parse(output[0]!));
     }
     const before = await exec("git", ["rev-parse", "HEAD"]);
     const stopped = await invoke(request);

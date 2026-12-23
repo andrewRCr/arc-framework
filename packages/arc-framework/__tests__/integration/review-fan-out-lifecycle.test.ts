@@ -51,8 +51,8 @@ import { ApprovedDispositionRecordSchema, type DeliveryMemberReviewFixResponse, 
 import { ReviewCommandErrorEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { LaneSubjectLineageSchema } from "../../src/scripts/review-gate/core/lane-admission.js";
 import { bindReviewSourceReference } from "../../src/scripts/review-gate/core/review-source-reference.js";
-import { awaitHostedReview, HostedAwaitEnvelopeSchema, HostedAwaitResultSchema } from "../../src/scripts/review-gate/hosted/await.js";
-import { createHostedAdmission, HostedRequestResultSchema, requestHostedReview, type HostedRequestEnvelope, type HostedRequestHandle, type HostedRequestOutcome } from "../../src/scripts/review-gate/hosted/request.js";
+import { awaitHostedReview, HostedAwaitEnvelopeSchema } from "../../src/scripts/review-gate/hosted/await.js";
+import { createHostedAdmission, requestHostedReview, type HostedRequestEnvelope, type HostedRequestHandle, type HostedRequestOutcome } from "../../src/scripts/review-gate/hosted/request.js";
 import { settleHostedFinding } from "../../src/scripts/review-gate/hosted/settle.js";
 import { acknowledgeHostedRequest, bindHostedAttemptDisposition, hostedLaneAttemptId, laneProgressOperationId, readLaneResponsePerformance, recordHostedAwaitAttempt, recordLaneAttempt, recordHostedRequestAdmission, recordHostedRequestConclusion, recordLaneResponsePerformance, resolveHostedAwaitResult, settleLaneAttempt, settleHostedAttemptFinding } from "../../src/scripts/review-gate/lane-progress.js";
 import { HostedRequestOwnerIndex } from "../../src/scripts/review-gate/hosts/local/hosted-request-owner-index.js";
@@ -86,6 +86,7 @@ import { readRoutedObligation } from "../../src/scripts/review-gate/status-compo
 import { deliveryStackPlanWithMemberTitlesFixture } from "../fixtures/delivery-plan.js";
 
 import { cleanupTempDir, createTempRepo, makeGitExec } from "../helpers/integration.js";
+import { HostedAwaitPrintedResultSchema, HostedRequestCommandResultSchema } from "../../src/scripts/review-gate/hosted/hosted-continuations.js";
 
 const oid = (character: string): string => character.repeat(40);
 const materialPassesTimeoutMs = 120_000;
@@ -379,7 +380,7 @@ async function requestThroughHandler(
     setExitCode: (code) => exitCodes.push(code),
   });
   expect(exitCodes).toEqual([]);
-  return HostedRequestResultSchema.parse(JSON.parse(output.join("")));
+  return HostedRequestCommandResultSchema.parse(JSON.parse(output.join("")));
 }
 
 async function awaitThroughObserver(handle: unknown, observation: unknown) {
@@ -3103,7 +3104,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
 
     const result = await requestThroughProductionHandler(harness, fakeBin, status.action);
     expect(result.exitCodes, JSON.stringify(result.output)).toEqual([]);
-    const requested = HostedRequestResultSchema.parse(result.output);
+    const requested = HostedRequestCommandResultSchema.parse(result.output);
     expect(requested).toMatchObject({
       state: "requested",
       handle: { target: status.action.target, vehicle: status.action.vehicle },
@@ -3145,7 +3146,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       responseSourceRef: expect.stringMatching(/^arc-review-source:v1:hosted:/u),
       hostedResultId: expect.stringMatching(/^sha256:[0-9a-f]{64}$/u),
     });
-    const awaited = HostedAwaitResultSchema.parse(terminal.output);
+    const awaited = HostedAwaitPrintedResultSchema.parse(terminal.output);
     if ((awaited.state !== "clean" && awaited.state !== "findings")
       || awaited.attempt === undefined || !("reviewOperationId" in awaited.attempt) || awaited.responseSourceRef === undefined) {
       throw new Error("expected a terminal policy attempt");
@@ -3519,7 +3520,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
     const errandHarness = { ...harness, root: errandRoot };
     const first = await requestThroughProductionHandler(errandHarness, fakeBin, request);
     expect(first.exitCodes, JSON.stringify(first.output)).toEqual([]);
-    const requested = HostedRequestResultSchema.parse(first.output);
+    const requested = HostedRequestCommandResultSchema.parse(first.output);
     if (requested.nextAction !== "await") throw new Error("expected first Errand hosted handle");
     const finding = { findingId: "errand-record-only", origin: "review-thread" as const,
       commentId: "errand-comment", threadId: "errand-thread", settlement: "reply-and-resolve" as const,
@@ -3552,7 +3553,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
     });
     const second = await requestThroughProductionHandler(errandHarness, fakeBin, request);
     expect(second.exitCodes, JSON.stringify(second.output)).toEqual([]);
-    const successor = HostedRequestResultSchema.parse(second.output);
+    const successor = HostedRequestCommandResultSchema.parse(second.output);
     if (successor.nextAction !== "await") throw new Error("expected second Errand hosted handle");
     expect(successor.handle.admission.logicalPass).toBe(2);
     const index = new HostedRequestOwnerIndex(new RepositoryGitCommonStatePublisher(harness.exec, harness.root));
@@ -3615,7 +3616,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
 
     const first = await requestThroughProductionHandler(harness, fakeBin, status.action);
     expect(first.exitCodes, JSON.stringify(first.output)).toEqual([]);
-    const requested = HostedRequestResultSchema.parse(first.output);
+    const requested = HostedRequestCommandResultSchema.parse(first.output);
     if (requested.nextAction !== "await") throw new Error("expected hosted await handle");
     await writeFile(
       join(harness.root, ".arc", "system", "arc-config.yml"),

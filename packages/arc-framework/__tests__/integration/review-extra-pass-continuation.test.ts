@@ -9,7 +9,6 @@ import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { approvedRecord } from "../fixtures/review-response-proof.js";
 import { renderMetaFile, writeMetaCurrentWorkflow } from "../../src/lib/store/kinds/meta/writers.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
-import { LocalPrepareEnvelopeSchema, LocalAttestEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidate-subject.js";
 import { createCandidateAttestation, createCandidateReviewResponseEvidence } from "../../src/lib/work-unit/candidate-attestation.js";
 import { writeCandidateRecord, readCandidateRecordVersioned } from "../../src/lib/store/kinds/review/candidate/access.js";
@@ -25,6 +24,7 @@ import type { GitExec } from "../../src/lib/git/exec.js";
 import type { ReviewLaneJudgment } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
 import type { ReviewResult } from "../../src/scripts/review-gate/core/review-result.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
+import { LocalAttestCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
 async function subject() {
   const h = await createReviewRepositoryHarness(); onTestFinished(h.cleanup);
@@ -97,11 +97,11 @@ async function subject() {
     return JSON.parse(output) as unknown;
   };
   const review = async (judgment: ReviewLaneJudgment, findings = false) => {
-    const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { schemaVersion: 1,
+    const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { schemaVersion: 1,
       evaluatorIdentity: "independent-reviewer", routingFacts, policyJudgment: judgment,
       coverageAdmission: { requestedCoverage: "complete" } }));
     if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
-    const attested = LocalAttestEnvelopeSchema.parse(await invoke(handleReviewLocalAttest,
+    const attested = LocalAttestCommandEnvelopeSchema.parse(await invoke(handleReviewLocalAttest,
       localReviewResult(prepared.payload, `run-${prepared.payload.request.logicalPass}`, findings ? [{
         findingId: "finding-1", severity: "major", locus: "source.ts:1", evidenceUrlOrId: "source.ts:1" }] : [])));
     if (attested.state !== "attested-current") throw new Error(JSON.stringify(attested));
@@ -169,11 +169,11 @@ it.each(["whole-target", "chunked"] as const)(
   const h = await subject();
   const request = { schemaVersion: 1, evaluatorIdentity: "independent-reviewer", routingFacts: h.routingFacts,
     policyJudgment: { scopeMode: fromScope } };
-  const offer = LocalPrepareEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, request));
+  const offer = LocalPrepareCommandEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, request));
   if (offer.state !== "coverage-required") throw new Error(JSON.stringify(offer));
   const coverageAdmission = offer.payload.coverageSelectionAction.choices.find(choice => choice.requestedCoverage === "incremental");
   if (coverageAdmission === undefined) throw new Error("Expected the approved fix-check choice");
-  const prepared = LocalPrepareEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, { ...request, coverageAdmission }));
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, { ...request, coverageAdmission }));
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   await h.invoke(handleReviewLocalAttest, localReviewResult(prepared.payload, "clean-fix-check", [],
     evaluatorDisclosureFor(fromScope)));
@@ -187,7 +187,7 @@ it.each(["whole-target", "chunked"] as const)(
   const result = await h.prepublish(lanes());
   expect(result, JSON.stringify(result)).toMatchObject({ locus: "candidate-review-pending", policy: { state: "ready", nextAction: "local-prepare",
     payload: { pass: 4, scope: toScope, sourceId: "delegated-agent", ceilingOverrideApplied: true } } });
-  const successor = LocalPrepareEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, { ...request,
+  const successor = LocalPrepareCommandEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, { ...request,
     policyJudgment: judgment, coverageAdmission: { requestedCoverage: "complete" } }));
   expect(successor, JSON.stringify(successor)).toMatchObject({ state: "ready", payload: { request: { logicalPass: 4 } } });
   if (successor.state !== "ready") throw new Error("Expected complete-successor preparation");
@@ -204,13 +204,13 @@ it("public additional pass admits the complete successor of a fix check converge
   const h = await subject();
   const request = { schemaVersion: 1, evaluatorIdentity: "independent-reviewer", routingFacts: h.routingFacts,
     policyJudgment: { scopeMode: "whole-target" } };
-  const offer = LocalPrepareEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, request));
+  const offer = LocalPrepareCommandEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, request));
   if (offer.state !== "coverage-required") throw new Error(JSON.stringify(offer));
   const coverageAdmission = offer.payload.coverageSelectionAction.choices.find(choice => choice.requestedCoverage === "incremental");
   if (coverageAdmission === undefined) throw new Error("Expected the approved fix-check choice");
-  const prepared = LocalPrepareEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, { ...request, coverageAdmission }));
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, { ...request, coverageAdmission }));
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
-  const attested = LocalAttestEnvelopeSchema.parse(await h.invoke(handleReviewLocalAttest, localReviewResult(prepared.payload,
+  const attested = LocalAttestCommandEnvelopeSchema.parse(await h.invoke(handleReviewLocalAttest, localReviewResult(prepared.payload,
     "minor-fix-check", [{ findingId: "finding-minor", severity: "minor", locus: "source.ts:1", evidenceUrlOrId: "source.ts:1" }])));
   if (attested.state !== "attested-current") throw new Error(JSON.stringify(attested));
   const predecessor = await h.reader.readResult(prepared.payload.operationId);
@@ -227,7 +227,7 @@ it("public additional pass admits the complete successor of a fix check converge
   const result = await h.prepublish(lanes(judgment));
   expect(result, JSON.stringify(result)).toMatchObject({ locus: "candidate-review-pending", policy: { state: "ready",
     nextAction: "local-prepare", payload: { pass: 4, coverage: "complete", ceilingOverrideApplied: true } } });
-  const successor = LocalPrepareEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, { ...request,
+  const successor = LocalPrepareCommandEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, { ...request,
     policyJudgment: judgment, coverageAdmission: { requestedCoverage: "complete" } }));
   expect(successor, JSON.stringify(successor)).toMatchObject({ state: "ready", payload: { request: { logicalPass: 4 } } });
 }, 45_000);

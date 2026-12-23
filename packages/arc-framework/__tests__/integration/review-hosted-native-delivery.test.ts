@@ -3,12 +3,12 @@ import { expect, it } from "vitest";
 import { createNativeDeliveryReviewRepository } from "../helpers/store/native-delivery-repository.js";
 import { createProjectIdentityReader } from "../../src/lib/store/project-identity.js";
 import { handleReviewHostedRequest, handleReviewStatus, handleReviewChangeRequestResolve } from "../../src/handlers/review.js";
-import { ChangeRequestResolveResultSchema } from "../../src/scripts/review-gate/change-request.js";
 import { ReviewStatusCommandResultSchema } from "../../src/scripts/review-gate/status.js";
 import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
 import { reviewDecisionKey } from "../../src/lib/store/kinds/review/decision/key.js";
 import { readSubmissionBoundaryVersioned, writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import type { HostedProcessRunner } from "../../src/scripts/review-gate/hosted/gh-process.js";
+import { ChangeRequestResolvePrintedResultSchema } from "../../src/scripts/review-gate/change-request-continuations.js";
 
 it.each([false, true])("re-checks the native hosted member before admission (outstanding member moved: %s)", async moved => {
   const h = await createNativeDeliveryReviewRepository("member-1", "codex-pr");
@@ -16,7 +16,7 @@ it.each([false, true])("re-checks the native hosted member before admission (out
   let output = "";
   await handleReviewChangeRequestResolve({ headRef: "member-1", headSha: h.heads[0]!, requireRemote: true }, undefined,
     { resolveRoot: () => h.cwd, write: text => { output += text; }, setExitCode: () => {} });
-  const resolved = ChangeRequestResolveResultSchema.parse(JSON.parse(output));
+  const resolved = ChangeRequestResolvePrintedResultSchema.parse(JSON.parse(output));
   if (resolved.state !== "open") throw new Error(JSON.stringify(resolved));
   output = "";
   await handleReviewStatus({ target: JSON.stringify(resolved.targetRef), source: "codex-pr", coverage: "complete" }, undefined,

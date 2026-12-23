@@ -30,7 +30,6 @@ import { collectCandidateSubjectTarget } from "../helpers/candidate-subject.js";
 import { readSubmissionBoundaryVersioned, writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { createReviewRequirement, createReviewTarget } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
 import type { ApprovedDispositionRecordReader, ReviewInFlightPort } from "../../src/scripts/review-gate/core/ports.js";
-import { LocalAttestEnvelopeSchema, LocalPrepareEnvelopeSchema, LocalResumeEnvelopeSchema, RespondEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import type { LocalReviewEvaluatorResult } from "../../src/scripts/review-gate/core/local-review-result.js";
 import { type HostedReviewCoverage } from "../../src/scripts/review-gate/hosted/request.js";
 import { RepositoryDeliveryMemberLookup } from "../../src/scripts/review-gate/hosts/local/delivery-member-lookup.js";
@@ -59,6 +58,8 @@ import { createTempRepo, makeGitExec } from "../helpers/integration.js";
 import { stageUnrelatedTransitionRecord } from "../helpers/delivery-transition-record.js";
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { LocalAttestCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema, LocalResumeCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
+import { printedRespond } from "../helpers/printed-respond.js";
 
 export const repository = "owner/repository";
 
@@ -141,7 +142,7 @@ export async function respondThroughHandler(harness: FanOutHarness, request: unk
     setExitCode: (code) => exitCodes.push(code),
   });
   expect(exitCodes, output.join("")).toEqual([]);
-  return RespondEnvelopeSchema.parse(JSON.parse(output.join("")));
+  return printedRespond(JSON.parse(output.join("")));
 }
 
 export async function resumeLocalThroughHandler(harness: FanOutHarness, request: unknown) {
@@ -154,7 +155,7 @@ export async function resumeLocalThroughHandler(harness: FanOutHarness, request:
     setExitCode: (code) => exitCodes.push(code),
   }, undefined, { exec: harness.exec, ...reviewInvocation(harness) });
   expect(exitCodes, output.join("")).toEqual([]);
-  return LocalResumeEnvelopeSchema.parse(JSON.parse(output.join("")));
+  return LocalResumeCommandEnvelopeSchema.parse(JSON.parse(output.join("")));
 }
 
 export interface FanOutHarness {
@@ -673,7 +674,7 @@ export async function completeLocalReviewThroughHandlers(
     setExitCode: (code) => prepareExitCodes.push(code),
   });
   expect(prepareExitCodes, prepareOutput.join("")).toEqual([]);
-  const prepared = LocalPrepareEnvelopeSchema.parse(JSON.parse(prepareOutput.join("")));
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(JSON.parse(prepareOutput.join("")));
   expect(prepared).toMatchObject({ state: "ready", nextAction: "launch-review" });
   if (prepared.state !== "ready") throw new Error("expected prepared local review");
   const persisted = await harness.store.readOperation(prepared.payload.operationId);
@@ -742,7 +743,7 @@ export async function completeLocalReviewThroughHandlers(
     setExitCode: (code) => attestExitCodes.push(code),
   });
   expect(attestExitCodes, JSON.stringify(attestOutput)).toEqual([]);
-  const attested = LocalAttestEnvelopeSchema.parse(JSON.parse(attestOutput.join("")));
+  const attested = LocalAttestCommandEnvelopeSchema.parse(JSON.parse(attestOutput.join("")));
   expect(attested).toMatchObject(result === "failed"
     ? { state: "not-attestable", nextAction: "rerun-review" }
     : { state: "attested-current", nextAction: "reduce" });

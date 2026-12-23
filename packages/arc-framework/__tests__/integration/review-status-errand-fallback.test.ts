@@ -15,10 +15,8 @@ import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { HostedRequestOwnerIndex } from "../../src/scripts/review-gate/hosts/local/hosted-request-owner-index.js";
 import { resolveRepositoryIdentity } from "../../src/scripts/review-gate/hosts/local/git-common-state.js";
-import { HostedRequestEnvelopeSchema, HostedRequestResultSchema } from
-  "../../src/scripts/review-gate/hosted/request.js";
+import { HostedRequestEnvelopeSchema } from "../../src/scripts/review-gate/hosted/request.js";
 import { readLaneProgressOwner, recordHostedAwaitAttempt } from "../../src/scripts/review-gate/lane-progress.js";
-import { ReviewResolveCommandEnvelopeSchema } from "../../src/scripts/review-gate/review-resolve-envelope.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { seedHostedReviewLaunch } from "../helpers/store/review-launch.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
@@ -27,6 +25,8 @@ import { makeGitExec } from "../helpers/integration.js";
 import { seedProjectIdentity, seedStore } from "../helpers/store/seed-store.js";
 import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
+import { HostedRequestCommandResultSchema } from "../../src/scripts/review-gate/hosted/hosted-continuations.js";
+import { ReviewResolvePrintedEnvelopeSchema } from "../../src/scripts/review-gate/review-resolve-continuations.js";
 
 const execFileAsync = promisify(execFile);
 const roots: string[] = [];
@@ -130,7 +130,7 @@ async function invokeHostedRequest(input: unknown) {
   await handleReviewHostedRequest("-", { readText: async () => JSON.stringify(input),
     write: text => output.push(text), setExitCode: code => exitCodes.push(code) });
   expect(exitCodes, output.join("")).toEqual([]);
-  const result = HostedRequestResultSchema.parse(JSON.parse(output.join("")));
+  const result = HostedRequestCommandResultSchema.parse(JSON.parse(output.join("")));
   expect(result).toMatchObject({ state: "requested", nextAction: "await" });
   if (result.state !== "requested") throw new Error("expected a requested review");
   return result;
@@ -157,7 +157,7 @@ describe.each(["in-repo", "ref"] as const)("hosted Errand source fallback (%s)",
               scopeSelection: { mode: "whole-target", target: fixture.target } }),
             write: text => output.push(text), setExitCode: code => exitCodes.push(code) });
           expect(exitCodes, output.join("")).toEqual([]);
-          const result = ReviewResolveCommandEnvelopeSchema.parse(JSON.parse(output.join("")));
+          const result = ReviewResolvePrintedEnvelopeSchema.parse(JSON.parse(output.join("")));
           expect(result).toMatchObject({ state: "ready", nextAction: "hosted-request", payload: { pass: 1 } });
           return HostedRequestEnvelopeSchema.parse("action" in result ? result.action : undefined);
         };

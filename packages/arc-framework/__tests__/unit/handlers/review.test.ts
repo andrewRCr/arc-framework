@@ -278,6 +278,12 @@ describe("handleReviewChecksAwait", () => {
       checks: [{ name: "merge-ok", state: "pending" }],
       diagnosticFailures: [],
       elapsedMs: 500,
+      continuation: {
+        invariant: "The host's checks could not be read.",
+        text: "The host's checks could not be read. Wait on them again: `arc review checks await --repository owner/repo "
+          + `--pull-request 42 --head-sha ${"a".repeat(40)}\`.`,
+        argv: ["arc", "review", "checks", "await", "--repository", "owner/repo", "--pull-request", "42", "--head-sha", "a".repeat(40)],
+      },
     });
     expect(setExitCode).not.toHaveBeenCalled();
   });
@@ -1712,7 +1718,15 @@ describe("handleReviewLocalAttest", () => {
     expect(write).toHaveBeenCalledWith(
       "{\"schemaVersion\":1,\"diagnostics\":[],\"mode\":\"review-local-attest\","
       + "\"state\":\"expired\",\"nextAction\":\"rerun-review\","
-      + "\"payload\":{\"operationId\":\"local-operation\",\"persistedVersion\":1}}\n",
+      + "\"payload\":{\"operationId\":\"local-operation\",\"persistedVersion\":1},\"continuation\":"
+      + JSON.stringify({ invariant: "The local read ended as expired.", text: "The local read ended as expired. Prepare a fresh "
+        + "read at the current head with the carried stdin request, adding evaluatorIdentity, routingFacts and launch: "
+        + "`arc review local prepare -`.", argv: ["arc", "review", "local", "prepare", "-"], stdin: { schemaVersion: 1 }, supply: [
+        { path: ["evaluatorIdentity"], detail: "The identity of the evaluator the caller launches for the read." },
+        { path: ["routingFacts"], detail: "The change set's routing judgments, as the review's entry was composed from." },
+        { path: ["launch"], detail: "The read's launch: its purpose and marks, with the sizedAt binding and scope that "
+          + "`arc review changeset resolve` with forLaunch returns at this head." },
+      ] }) + "}\n",
     );
   });
 

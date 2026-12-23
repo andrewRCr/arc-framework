@@ -9,7 +9,6 @@ import { handleReviewChecksAwait, handleReviewLocalAttest, handleReviewLocalPrep
 import { TransientIdentityRecordV3Schema, serializeTransientIdentityRecord } from "../../src/lib/errand/identity-record.js";
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
 import { createReviewRequirement, createReviewTarget } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
-import { LocalPrepareEnvelopeSchema, LocalAttestEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { resolveRepositoryIdentity } from "../../src/scripts/review-gate/hosts/local/git-common-state.js";
 import { recordHostedRequestAdmission, recordHostedRequestConclusion, acknowledgeHostedRequest,
   recordHostedAwaitAttempt, readLaneProgress } from "../../src/scripts/review-gate/lane-progress.js";
@@ -42,6 +41,7 @@ import { readStoreRecord, seedProjectIdentity, seedStore } from "../helpers/stor
 import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
 import { seedHostedReviewLaunch, seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { completeHostedReview } from "../../src/lib/git/hosted-review-starting-point.js";
+import { LocalAttestCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
 const roots: string[] = [];
 const repository = "owner/repo";
@@ -232,7 +232,7 @@ async function recordLocalReview(root: string, status: "complete" | "failed" = "
     }),
   });
   expect(exits, output.join("")).toEqual([]);
-  const prepared = LocalPrepareEnvelopeSchema.parse(JSON.parse(output.join("")));
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(JSON.parse(output.join("")));
   if (prepared.state !== "ready") throw new Error("local review not ready");
   output.length = 0;
   await handleReviewLocalAttest("-", {
@@ -246,7 +246,7 @@ async function recordLocalReview(root: string, status: "complete" | "failed" = "
     }),
   });
   expect(exits, output.join("")).toEqual([]);
-  expect(LocalAttestEnvelopeSchema.parse(JSON.parse(output.join("")))).toMatchObject({
+  expect(LocalAttestCommandEnvelopeSchema.parse(JSON.parse(output.join("")))).toMatchObject({
     state: status === "complete" ? "attested-current" : "not-attestable",
   });
   if (workItem !== undefined) {

@@ -15,7 +15,6 @@ import { PublishCommandInputSchema } from "../../src/handlers/lifecycle.js";
 import { createSingletonStandardReviewReservation } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { createHostedHandleFixture } from "../fixtures/hosted-review.js";
 import { handleReviewLocalPrepare, handleReviewLocalAttest, handleReviewPrePublication } from "../../src/handlers/review.js";
-import { LocalPrepareEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { localReviewResult } from "../helpers/in-process-review.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import type { Store } from "../../src/lib/store/index.js";
@@ -32,6 +31,7 @@ import { ReviewInFlightRecordSchema } from "../../src/scripts/review-gate/core/i
 import { laneProgressOperationId } from "../../src/scripts/review-gate/lane-progress.js";
 import { nativeReviewInFlightRecordName } from "../../src/scripts/review-gate/hosts/local/in-flight-state-store.js";
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
+import { LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
 afterEach(() => { vi.restoreAllMocks(); process.exitCode = 0; });
@@ -158,7 +158,7 @@ async function startLiveReview(h: Awaited<ReturnType<typeof fixture>>) {
     else await handleReviewLocalAttest("-", boundary, undefined, invocation);
     return JSON.parse(output) as unknown;
   };
-  const prepared = LocalPrepareEnvelopeSchema.parse(await runReview({ schemaVersion: 1,
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await runReview({ schemaVersion: 1,
     evaluatorIdentity: "independent-reviewer", routingFacts: { contentKind: "code-bearing", reviewRisk: "routine",
       changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary" },
     policyJudgment: { scopeMode: "whole-target", invocation: { mode: "force", sourceId: "delegated-agent" } } }, "prepare"));
@@ -245,7 +245,7 @@ it("runs pre-publication and prepares a fresh review for a Shipped singleton", a
     await handleReviewLocalPrepare("-", { resolveRoot: () => h.cwd, readText: async () => JSON.stringify(request),
       write: (text: string) => { output += text; }, setExitCode: () => {} }, undefined, invocation);
   } finally { process.chdir(originalCwd); }
-  expect(LocalPrepareEnvelopeSchema.parse(JSON.parse(output)), output).toHaveProperty("state", "ready");
+  expect(LocalPrepareCommandEnvelopeSchema.parse(JSON.parse(output)), output).toHaveProperty("state", "ready");
 }, 30_000);
 
 it("refuses live-review recovery through the store's refusal of the Candidate history, and names the version once it reads",

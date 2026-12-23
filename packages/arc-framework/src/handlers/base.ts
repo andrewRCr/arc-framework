@@ -33,6 +33,7 @@ import {
   mergeExpectedBase,
   type BaseMergeResult,
 } from "../scripts/base/merge.js";
+import { BaseMergePrintedResultSchema, continueBaseMerge } from "../scripts/base/merge-continuation.js";
 import { requireArcProjectRoot } from "./shared.js";
 import { readIdentityPointers } from "./identity-pointers.js";
 import { runDerivedLocusStateProbe } from "./derived-locus-state-probe.js";
@@ -158,7 +159,7 @@ export async function handleBaseMerge(
       expectedHead: parsed.data.expectedHead,
     });
   }
-  dependencies.write(`${JSON.stringify(BaseMergeResultSchema.parse(result))}\n`);
+  dependencies.write(`${JSON.stringify(BaseMergePrintedResultSchema.parse(continueBaseMerge(BaseMergeResultSchema.parse(result))))}\n`);
   if (result.state === "blocked") dependencies.setExitCode(1);
 }
 

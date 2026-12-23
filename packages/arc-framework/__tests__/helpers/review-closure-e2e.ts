@@ -6,11 +6,11 @@ import { recordReferences, type OwnerIdentity } from "../../src/lib/store/identi
 import { createCandidateAttestation, createCandidateSubjectSnapshot, serializeCandidateManagedRecord } from
   "../../src/lib/work-unit/candidate-attestation.js";
 import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
-import { RespondEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { continuation, localPrepareRequest, type LocalPreparePayload } from "./review-protocol.js";
+import { printedRespond } from "./printed-respond.js";
 
 /** construct historical Candidate bytes for the exact stored owner */
 export function olderCandidate(owner: OwnerIdentity, attestedBy: string, baseRevision: string) {
@@ -276,7 +276,7 @@ export async function approveScenarioFindings(fixture: { cwd: string; review: Re
   const reduced = readResult(await review(["reduce"], { schemaVersion: 1, ...continuation(prepared) }), 0);
   expect(reduced, JSON.stringify(reduced)).toMatchObject({ state: "findings" });
   const source = reduced.payload.responseSource;
-  const proposed = RespondEnvelopeSchema.parse(readResult(await review(["respond"], withReviewReport({
+  const proposed = printedRespond(readResult(await review(["respond"], withReviewReport({
     schemaVersion: 1, source, proposal: {
       severityGatingPolicy: { minorGating: "record-only" },
       findings: findings.map(finding => ({ ...finding, sourceVerification: "verified", title: "Correct the default",

@@ -5,13 +5,13 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { makeTempRoot, removeGitBackedDir } from "../helpers/temp-repo.js";
 import { handleIntegrationCheckpoint, handleIntegrationMerge } from "../../src/handlers/integration.js";
-import { IntegrationCheckpointResultSchema } from "../../src/scripts/integration/checkpoint.js";
 import { IntegrationMergeResultSchema } from "../../src/scripts/integration/merge.js";
 import { ProjectIdentityError } from "../../src/lib/store/project-identity.js";
 import { integrationCheckpointLocation, persistIntegrationCheckpointComposition } from "../../src/scripts/integration/checkpoint-store.js";
 import { composeCanonicalSettlementPlan } from "../../src/scripts/integration/settlement-plan.js";
 import * as settlement from "../../src/scripts/integration/settlement-execution.js";
 import { SlugSchema, canonicalDigest } from "../../src/lib/kernel/index.js";
+import { IntegrationCheckpointPrintedResultSchema } from "../../src/scripts/integration/checkpoint-continuation.js";
 
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
 async function fixture() {
@@ -98,7 +98,7 @@ it.each(["checkpoint", "merge"] as const)("preserves %s project repair and retur
     else await handleIntegrationMerge(name, { checkpoint: h.checkpoint },
       undefined, boundary, invocation);
     const value: unknown = JSON.parse(output.join(""));
-    const result = command === "checkpoint" ? IntegrationCheckpointResultSchema.parse(value) : IntegrationMergeResultSchema.parse(value);
+    const result = command === "checkpoint" ? IntegrationCheckpointPrintedResultSchema.parse(value) : IntegrationMergeResultSchema.parse(value);
     return { result, exitCode };
   };
   try {

@@ -100,7 +100,6 @@ import {
 } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
 import { createLocalReviewAdmission } from
   "../../src/scripts/review-gate/core/local-operation.js";
-import { LocalPrepareEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { projectLocalReviewGuidance } from
   "../../src/scripts/review-gate/policy/local-review-guidance.js";
 import { createLocalReviewSource } from
@@ -151,6 +150,7 @@ import {
   prepareRepositoryTemplate,
   type PreparedRepositoryTemplate,
 } from "../helpers/prepared-repository.js";
+import { LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
 const execFileAsync = promisify(execFile);
 function deliveryHostedTerminal(input: {
@@ -3197,7 +3197,7 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
       ["review", "local", "prepare", "-"], repository,
       JSON.stringify({ ...localPrepareRequest(), deliveryAdmission: offered.action }), { env },
     );
-    const prepared = LocalPrepareEnvelopeSchema.parse(envelope(prepare));
+    const prepared = LocalPrepareCommandEnvelopeSchema.parse(envelope(prepare));
     if (prepared.state !== "ready") throw new Error(prepare.stdout);
     expect(prepared.payload.target.kind).toBe("delivery-member");
     const note = "Keep the retry loop around the read.";

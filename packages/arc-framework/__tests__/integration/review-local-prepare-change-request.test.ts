@@ -13,7 +13,6 @@ import { isGitProcessError, type GitProcessError } from "../../src/lib/git/proce
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import type { ChangeRequestCandidate } from "../../src/scripts/review-gate/change-request.js";
-import { LocalPrepareEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { readLaneProgress } from "../../src/scripts/review-gate/lane-progress.js";
 import { resolveReviewRouting } from "../../src/scripts/review-gate/policy/routing.js";
 import { projectStandardReviewObligation } from "../../src/scripts/review-gate/policy/standard-review-projection.js";
@@ -22,6 +21,7 @@ import { readReviewLane } from "../../src/scripts/review-gate/runtime/lane-read-
 import { singletonPublicationLineage } from "../../src/scripts/review-gate/runtime/singleton-publication.js";
 import { localReviewResult } from "../helpers/in-process-review.js";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
+import { LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
 const branch = "topic/exact-review";
@@ -175,7 +175,7 @@ it("admits exactly one pass after repairing a host lookup with no open pull requ
   await review.listPullRequests([]);
   const prepared = await review.prepare();
   expect(prepared).toMatchObject({ exitCode: 0, value: { state: "ready", nextAction: "launch-review" } });
-  const envelope = LocalPrepareEnvelopeSchema.parse(prepared.value);
+  const envelope = LocalPrepareCommandEnvelopeSchema.parse(prepared.value);
   if (envelope.state !== "ready") throw new Error("Expected a local admission");
   expect(await review.progress()).toMatchObject({ status: "recorded", completedPasses: 0,
     attempts: [{ attemptId: envelope.payload.operationId, outcome: "pending", logicalPass: 1 }] });
@@ -260,7 +260,7 @@ it("reports a failed lookup when judging an extra pass before pending replay", a
 it("reports the lookup detail through the lane reader's existing refusal", async () => {
   const review = await fixture();
   await review.listPullRequests([]);
-  const prepared = LocalPrepareEnvelopeSchema.parse((await review.prepare(await review.launch())).value);
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse((await review.prepare(await review.launch())).value);
   if (prepared.state !== "ready") throw new Error("Expected a local admission");
   const attested = await review.invoke(handleReviewLocalAttest, {
     ...localReviewResult(prepared.payload, "local-review", []), operationRef: prepared.payload.operationRef,

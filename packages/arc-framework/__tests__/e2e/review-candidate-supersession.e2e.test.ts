@@ -115,10 +115,10 @@ it.each([false, true])("lands a singleton from real local review (retained Candi
     const refused = readResult(await publish(), 1);
     expect(refused).toMatchObject({ status: "rejected", remedy: { argv: ["arc", ...next] } });
     const redo = readResult(await cli([...next, "--resume", old.token]), 0);
-    expect(redo).toMatchObject({ schemaVersion: 3, locus: "review-pending",
-      nextAction: { kind: "continue-review", interactionText: expect.stringContaining("author self-review") } });
+    expect(redo).toMatchObject({ schemaVersion: 3, locus: "review-pending", state: "closure-open", nextAction: "finish-review",
+      continuation: { invariant: expect.stringContaining("author self-review") } });
     expect(redo).not.toHaveProperty("candidateId");
-    expect(readResult(await cli(redo.nextAction.command.split(" ").slice(1)), 0)).toMatchObject({ schemaVersion: 3 });
+    expect(readResult(await cli(redo.continuation.argv.slice(1)), 0)).toMatchObject({ schemaVersion: 3 });
   }
   const sizing = readResult(await review(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
     target: { kind: "change-set", baseRef: "main", headSha: await f.runGit("rev-parse", "HEAD"),

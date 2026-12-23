@@ -15,10 +15,10 @@ import { inProcessReview, localReviewResult } from "../helpers/in-process-review
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { createPrePublicationCompositionDependencies } from "../../src/scripts/review-gate/policy/pre-publication-composition.js";
 
-import { LocalPrepareEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
 import { createRepositoryReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js";
+import { LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
 async function fixture() {
@@ -280,7 +280,7 @@ it("preserves a lazy receipt identity refusal through public reduction and resum
   try {
     process.chdir(h.cwd);
     const identity = await h.reference.seedProject(projectId);
-    const prepared = LocalPrepareEnvelopeSchema.parse(await inProcessReview.prepare(h.cwd, { schemaVersion: 1, evaluatorIdentity: "reviewer", routingFacts: {},
+    const prepared = LocalPrepareCommandEnvelopeSchema.parse(await inProcessReview.prepare(h.cwd, { schemaVersion: 1, evaluatorIdentity: "reviewer", routingFacts: {},
       policyJudgment: { scopeMode: "whole-target", invocation: { mode: "force", sourceId: "delegated-agent" } } }, h.invocation));
     if (prepared.state !== "ready") throw new Error(`Expected prepared review: ${JSON.stringify(prepared)}`);
     const payload = prepared.payload;

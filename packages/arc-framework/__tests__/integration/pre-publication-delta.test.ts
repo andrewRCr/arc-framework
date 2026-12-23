@@ -25,7 +25,6 @@ import { LocalApprovedDispositionRecordStore } from "../../src/scripts/review-ga
 import { checkpointDependencies } from "../helpers/integration-checkpoint.js";
 import { checkpointIntegration } from "../../src/scripts/integration/checkpoint.js";
 import { createIntegrationCheckpointDependencies } from "../../src/scripts/integration/checkpoint-composition.js";
-import { LocalPrepareEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { createPrePublicationCompositionDependencies } from "../../src/scripts/review-gate/policy/pre-publication-composition.js";
 import { composePrePublicationReviewRequest } from "../../src/scripts/review-gate/policy/pre-publication-request.js";
 import { resolveReviewPolicy } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
@@ -50,6 +49,7 @@ import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
+import { LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => removeGitBackedDir(root))); });
@@ -117,7 +117,7 @@ async function prepareMovedCandidate(fullFinal: boolean, publication: boolean | 
       prepare: input => prepareLocalReview(input, createLocalPrepareDependencies({ cwd, exec })),
       write: text => output.push(text), setExitCode: code => exits.push(code) });
     expect(exits, output.join("")).toEqual([]);
-    return LocalPrepareEnvelopeSchema.parse(JSON.parse(output.join("")));
+    return LocalPrepareCommandEnvelopeSchema.parse(JSON.parse(output.join("")));
   };
   const first = await prepare();
   if (first.state !== "ready") throw new Error("expected first complete review");

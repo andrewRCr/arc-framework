@@ -9,9 +9,6 @@ import {
 import type { GitExec } from "../../src/lib/git/exec.js";
 import { resolveProcessInteractionContext } from "../../src/lib/command-input/interaction-context.js";
 import { readStoredSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
-import {
-  LocalAttestEnvelopeSchema, LocalPrepareEnvelopeSchema,
-} from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { hostedGhRunner } from "../../src/scripts/review-gate/hosted/gh-process.js";
 import { resolveReviewStatus } from "../../src/scripts/review-gate/status.js";
 import { createReviewStatusPort } from "../../src/scripts/review-gate/status-composition.js";
@@ -21,6 +18,7 @@ import { initInTempRepo } from "../helpers/init-temp-repo.js";
 import { cleanupTempDir, DEFAULT_PROMPTS, makeGitExec } from "../helpers/integration.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { LocalAttestCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
 const workUnit = "example";
 const headRef = "feat/example";
@@ -128,14 +126,14 @@ async function retainLocalAttempt({ cwd, configure, exec, baseSha, headSha }: Aw
   };
   const sizing = await invoke(handleReviewChunkingResolve, { schemaVersion: 1, forLaunch: true,
     target: { kind: "change-set", baseRef: "main", diffBaseSha: baseSha, headSha } });
-  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, {
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, {
     schemaVersion: 1, evaluatorIdentity: "independent-reviewer", routingFacts,
     launch: { schemaVersion: 1, ...launchSizing(sizing), purpose: "criteria-walk", criteriaReaderUnavailable: true,
       marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/example.ts", deviation: null }] },
   }));
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   const attempt = localReviewResult(prepared.payload, "clean-review", []);
-  const attested = LocalAttestEnvelopeSchema.parse(await invoke(handleReviewLocalAttest,
+  const attested = LocalAttestCommandEnvelopeSchema.parse(await invoke(handleReviewLocalAttest,
     { ...attempt, operationRef: prepared.payload.operationRef }));
   expect(attested).toMatchObject({ state: "attested-current", nextAction: "reduce" });
   await configure("");

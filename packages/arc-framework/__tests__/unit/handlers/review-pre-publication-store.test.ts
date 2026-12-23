@@ -58,7 +58,7 @@ it("reports damaged publication listings as durable corruption and continues aft
     .rejects.toMatchObject({ code: "corrupt-state", message: expect.stringContaining(condition) });
   expect(await h.run(false, {}, undefined, { readReadinessBinding: read })).toMatchObject({
     error: { code: "corrupt-state", message: expect.stringContaining(condition) } });
-  expect(await h.run()).toMatchObject({ locus: "review-pending", nextAction: { kind: "continue-review" } });
+  expect(await h.run()).toMatchObject({ locus: "review-pending", state: "closure-open", nextAction: "finish-review" });
 });
 
 it("requires owner selection before reading readiness and continues after the boundary selects it", async () => {
@@ -71,7 +71,7 @@ it("requires owner selection before reading readiness and continues after the bo
       remedy: { text: expect.stringContaining("Run the command from the work item's checkout"),
         argv: ["arc", "review", "pre-publication", "example"] } });
   expect(await h.store.version()).toEqual(version);
-  expect(await h.run()).toMatchObject({ locus: "review-pending", nextAction: { kind: "continue-review" } });
+  expect(await h.run()).toMatchObject({ locus: "review-pending", state: "closure-open", nextAction: "finish-review" });
 });
 async function fixture(project = true, head = "a".repeat(40)) {
   const h = createReviewHarness();
@@ -165,7 +165,7 @@ it("reaches self-review through the native default without an injected owner or 
   const owner = await h.seedSingleton();
   const result = await h.run();
   expect(result, JSON.stringify(result)).toMatchObject({ schemaVersion: 3, headSha: h.head, ownerUid: owner.uid,
-    locus: "review-pending", nextAction: { kind: "continue-review" } });
+    locus: "review-pending", state: "closure-open", nextAction: "finish-review" });
   expect((await readStoredSubmissionBoundaryVersioned(h.cwd, owner.name, { store: h.store, owner })).boundary)
     .toMatchObject({ schemaVersion: 3, locus: "review-pending", headSha: h.head, ownerUid: owner.uid });
 });
@@ -217,7 +217,7 @@ it("retains the project-identity remedy and reaches self-review after repair", a
   expect(await h.run()).toMatchObject({ error: { code: "project-identity-unavailable" },
     remedy: { argv: ["arc", "review", "pre-publication", "example"] } });
   await h.seedProject(projectId);
-  expect(await h.run()).toMatchObject({ locus: "review-pending", nextAction: { kind: "continue-review" } });
+  expect(await h.run()).toMatchObject({ locus: "review-pending", state: "closure-open", nextAction: "finish-review" });
 });
 
 it("reports an unreadable native review listing as the store's refusal and reaches self-review after repair", async () => {
@@ -226,7 +226,7 @@ it("reports an unreadable native review listing as the store's refusal and reach
   h.store.state.unreadable.add("review");
   expect(await h.run()).toMatchObject({ error: { code: "store-refused" } });
   h.store.state.unreadable.clear();
-  expect(await h.run()).toMatchObject({ locus: "review-pending", nextAction: { kind: "continue-review" } });
+  expect(await h.run()).toMatchObject({ locus: "review-pending", state: "closure-open", nextAction: "finish-review" });
 });
 
 it("prepares a singleton without reading retained Candidate history", async () => {
@@ -318,7 +318,7 @@ it.each(savedFrontlineActions.flatMap(([action, nextAction]) =>
       });
     const result = await h.run(false, undefined, resume);
     expect(result).toMatchObject({ schemaVersion: 3, locus: "review-pending", headSha: h.head,
-      nextAction: { kind: "continue-review", command: expect.stringContaining("--resume") } });
+      state: "closure-open", nextAction: "finish-review", continuation: { argv: expect.arrayContaining(["--resume"]) } });
     expect((await readStoredSubmissionBoundaryVersioned(h.cwd, "example", access)).boundary)
       .toMatchObject({ schemaVersion: 3, locus: "review-pending" });
     expect(lifecycleSuccess(await h.store.read({ reference }))).toEqual(stored);
@@ -402,7 +402,7 @@ it("reads a native singleton stop before self-review and reuses it when the save
   const h = await fixture(), owner = await h.seedSingleton();
   const key = await seedSingletonStop(h, owner);
   const result = await h.run();
-  expect(result).toMatchObject({ schemaVersion: 3, nextAction: { kind: "continue-review" } });
+  expect(result).toMatchObject({ schemaVersion: 3, state: "closure-open", nextAction: "finish-review" });
   const decisions = createReviewDecisionPort(h.store, owner), listing = await decisions.list();
   if (listing.status !== "complete") throw new Error(listing.reason);
   const termini = listing.records.filter(({ value }) => value.choice.kind === "accepted-stop");
@@ -411,7 +411,7 @@ it("reads a native singleton stop before self-review and reuses it when the save
   if (decision === undefined) throw new Error("expected accepted terminus");
   expect(reviewDecisionKey(decision.value)).toBe(key);
   expect(result).toHaveProperty("closure.acceptedStop.kind", "holds");
-  const token = replayTokenFromAction((result as { nextAction: { command: string } }).nextAction.command, "example");
+  const token = (result as { continuation: { reference: { value: string } } }).continuation.reference.value;
   const replay = decodePrePublicationReplayV2(token);
   expect(replay).toMatchObject({ selfReview: "settled" });
   expect(replay).not.toHaveProperty("lanes");

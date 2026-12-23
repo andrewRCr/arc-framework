@@ -11,7 +11,7 @@ import {
   createPrePublicationCompositionDependencies,
 } from "../../src/scripts/review-gate/policy/pre-publication-composition.js";
 import { composePrePublicationReviewRequest } from "../../src/scripts/review-gate/policy/pre-publication-request.js";
-import { SingletonPublicationBoundarySchema } from "../../src/lib/store/kinds/review/integration-boundary/singleton.js";
+import { SingletonPrePublicationResultSchema } from "../../src/scripts/review-gate/policy/singleton-pre-publication-result.js";
 import { PrePublicationReviewEnvelopeSchema } from "../../src/scripts/review-gate/policy/pre-publication-procedure.js";
 import { decodePrePublicationReplay, replayTokenFromAction } from "../../src/scripts/review-gate/policy/pre-publication-replay.js";
 import { runHandlerAt } from "../helpers/handler.js";
@@ -99,10 +99,8 @@ describe.each(["in-repo", "ref"] as const)("pre-publication standard policy rout
         { selfReview: "settled", changeSet: factsPath }, {}, machine()), { env: fixture.env });
       expect(initial.exitCode, initial.stdout + initial.stderr).toBe(0);
       const raw = JSON.parse(initial.stdout) as { policy?: unknown; closure?: unknown };
-      const offered = backend === "ref"
-        ? SingletonPublicationBoundarySchema.parse(Object.fromEntries(Object.entries(raw).filter(([key]) => key !== "policy" && key !== "closure")))
-        : PrePublicationReviewEnvelopeSchema.parse(raw);
-      const resumeCommand = offered.nextAction.command;
+      const offered = backend === "ref" ? SingletonPrePublicationResultSchema.parse(raw) : PrePublicationReviewEnvelopeSchema.parse(raw);
+      const resumeCommand = "continuation" in offered ? offered.continuation.argv.join(" ") : offered.nextAction.command;
       const resume = replayTokenFromAction(resumeCommand, workUnit);
       expect(decodePrePublicationReplay(resume, schemaVersion).changeSet).toEqual(facts);
       if (backend === "in-repo") await expectTrackedPolicy(fixture, facts, surfaceAuthority);
@@ -115,7 +113,10 @@ describe.each(["in-repo", "ref"] as const)("pre-publication standard policy rout
       expect(JSON.parse(resumed.stdout)).toMatchObject({
         ...identity,
         policy: { state: "ready", nextAction: "local-prepare", payload: { lane: "standard", sourceId: "delegated-agent" } },
-        nextAction: { command: expect.stringContaining("arc review pre-publication example --resume ") },
+        ...(backend === "ref"
+          ? { state: "closure-open", nextAction: "finish-review",
+            continuation: { argv: expect.arrayContaining(["arc", "review", "pre-publication", "example", "--resume"]) } }
+          : { nextAction: { command: expect.stringContaining("arc review pre-publication example --resume ") } }),
       });
       expect((await readStoredSubmissionBoundaryVersioned(fixture.root, workUnit, { owner: fixture.owner })).boundary)
         .toMatchObject(identity);

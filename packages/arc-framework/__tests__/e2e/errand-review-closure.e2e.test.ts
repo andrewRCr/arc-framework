@@ -8,7 +8,6 @@ import { writeMetaDesign, writeMetaTaskList } from "../../src/lib/store/kinds/me
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { readLatestReviewStartingPoint } from "../../src/lib/store/kinds/review/launch/starting-point.js";
 import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
-import { RespondEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
@@ -27,6 +26,7 @@ import { launchSizing, localPrepareRequest } from "../helpers/review-protocol.js
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import { runArc, runArcAnchored, runArcWithStdin } from "./helpers.js";
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
+import { printedRespond } from "../helpers/printed-respond.js";
 
 // hosted Windows runs these about six times slower than Linux, whose slowest case takes 16 s
 const scenarioTimeout = 300_000;
@@ -578,7 +578,7 @@ it("performs the wider Errand successor without inheriting the original conditio
     findingId, severity: "major" as const, locus: `${path}:1`, evidenceUrlOrId: "errand-wider-fix",
   })));
   const source = { kind: "attested-local" as const, receiptRef: attested.payload.receiptRef };
-  const respond = async (input: object) => RespondEnvelopeSchema.parse(readResult(
+  const respond = async (input: object) => printedRespond(readResult(
     await f.review(["respond"], withReviewReport({ schemaVersion: 1, source, ...input })), 0));
   const propose = async (wider: boolean, supersedes?: object) => {
     const offered = await respond({ supersedes, proposal: { severityGatingPolicy: { minorGating: "record-only" },

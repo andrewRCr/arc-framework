@@ -7,9 +7,9 @@ import { localReviewResult } from "../helpers/in-process-review.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { TransientIdentityRecordSchema } from "../../src/lib/errand/identity-record.js";
 import { createReviewOutcomePort } from "../../src/lib/store/kinds/review/outcome/access.js";
-import { LocalPrepareEnvelopeSchema, LocalAttestEnvelopeSchema, LocalResumeEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { handleReviewLocalPrepare, handleReviewLocalAttest, handleReviewLocalResume } from "../../src/handlers/review.js";
 import type { ReviewInvocationInput } from "../../src/scripts/review-gate/runtime/invocation.js";
+import { LocalAttestCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema, LocalResumeCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
 it("produces the same native target on two clones and re-enters the first outcome from a different current claim", async () => {
   const h = await createReviewRepositoryHarness();
@@ -51,13 +51,13 @@ it("produces the same native target on two clones and re-enters the first outcom
     await writeWorktreeMarker(input.cwd, { spawnedByArc: false, spawningIdentity: "andrew", provisioning: "ready",
       createdAt: record.createdAt, createdFor: { kind: "errand", slug, claimId } });
     await before?.();
-    const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(input, handleReviewLocalPrepare, { schemaVersion: 1,
+    const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(input, handleReviewLocalPrepare, { schemaVersion: 1,
       evaluatorIdentity: `independent-${label}`, routingFacts: { contentKind: "code-bearing", reviewRisk: "sensitive",
         changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary" } }));
     if (prepared.state !== "ready" || prepared.payload.operationRef === undefined) throw new Error(JSON.stringify(prepared));
     expect(prepared.payload.target.repositoryId).toBe(projectId);
     const request = { ...localReviewResult(prepared.payload, `clone-${label}`, []), operationRef: prepared.payload.operationRef };
-    const result = LocalAttestEnvelopeSchema.parse(await invoke(input, handleReviewLocalAttest, request));
+    const result = LocalAttestCommandEnvelopeSchema.parse(await invoke(input, handleReviewLocalAttest, request));
     expect(result.state).toBe("attested-current");
     const stored = await createReviewOutcomePort(h.reference.store, primary.reference.owner).read(prepared.payload.operationId);
     expect(stored?.value).toMatchObject({ outcome: "clean", target: prepared.payload.target });
@@ -65,10 +65,10 @@ it("produces the same native target on two clones and re-enters the first outcom
   };
   const first = await produce(h.native, "first");
   const second = await produce(h.secondNative, "second", async () => {
-    const replay = LocalAttestEnvelopeSchema.parse(await invoke(h.secondNative, handleReviewLocalAttest, first.request));
+    const replay = LocalAttestCommandEnvelopeSchema.parse(await invoke(h.secondNative, handleReviewLocalAttest, first.request));
     expect(replay).toMatchObject({ state: "attested-current", payload: { persistedVersion: 0 } });
     expect(replay.payload).not.toHaveProperty("sourceRef");
-    const resumed = LocalResumeEnvelopeSchema.parse(await invoke(h.secondNative, handleReviewLocalResume, { schemaVersion: 1,
+    const resumed = LocalResumeCommandEnvelopeSchema.parse(await invoke(h.secondNative, handleReviewLocalResume, { schemaVersion: 1,
       operationId: first.prepared.payload.operationId, operationRef: first.prepared.payload.operationRef }));
     expect(resumed).toMatchObject({ state: "review-complete", payload: { persistedVersion: 0 } });
     expect(resumed.payload).not.toHaveProperty("sourceRef");

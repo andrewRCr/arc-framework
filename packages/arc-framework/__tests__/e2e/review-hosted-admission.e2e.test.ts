@@ -8,7 +8,6 @@ import { HostedAwaitCommandResultSchema, HostedAwaitResultSchema } from "../../s
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
 import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
-import { RespondEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { hostedAwaitAction } from "../../src/scripts/review-gate/hosted/request.js";
 import { LaneAttemptSchema } from "../../src/scripts/review-gate/core/operation-state-schema.js";
 import { bindNativeReviewOperationReference } from "../../src/scripts/review-gate/core/review-operation-reference.js";
@@ -38,6 +37,8 @@ import {
   slug, identity, branch, claimId, repositoryId, repository, pullRequest, timestamp, testTimeout, maxPasses,
   interruptedExit, type ReceiptChanges, hostedCheckout, requestResult, seedConcludedLocalRead
 } from "../helpers/hosted-admission-e2e.js";
+import { HostedAwaitPrintedResultSchema } from "../../src/scripts/review-gate/hosted/hosted-continuations.js";
+import { printedRespond } from "../helpers/printed-respond.js";
 
 const laneBarTimeout = 240_000;
 
@@ -362,7 +363,7 @@ it("shows the standing code bar on an earlier hosted findings ask", async () => 
   const requested = requestResult(await fixture.request({ launch: await fixture.launchInput() }));
   await fixture.deliverReceipt({ baseAfterReceipt: "other-base", finding: true });
   const returned = await fixture.awaitReview(requested.action);
-  const review = HostedAwaitCommandResultSchema.parse(JSON.parse(returned.stdout));
+  const review = HostedAwaitPrintedResultSchema.parse(JSON.parse(returned.stdout));
   if (review.state !== "findings" || review.responseSourceRef === undefined) throw new Error(returned.stdout);
   const retained = await seedConcludedLocalRead(fixture, { logicalPass: 2, target: requested.handle.admission.reviewTarget });
   const source = { kind: "hosted" as const, attemptRef: review.responseSourceRef };
@@ -384,7 +385,7 @@ it.each([maxPasses, 1])("offers the hosted fix read before approval at a ceiling
   const request = requestResult(await fixture.request({ launch: await fixture.launchInput() }));
   await fixture.deliverReceipt({ finding: true });
   const returned = await fixture.awaitReview(request.action);
-  const review = HostedAwaitCommandResultSchema.parse(JSON.parse(returned.stdout));
+  const review = HostedAwaitPrintedResultSchema.parse(JSON.parse(returned.stdout));
   if (review.state !== "findings" || review.responseSourceRef === undefined || !("reviewOperationId" in review.attempt)) {
     throw new Error(JSON.stringify(review));
   }
@@ -396,7 +397,7 @@ it.each([maxPasses, 1])("offers the hosted fix read before approval at a ceiling
         title: "Correct the default", issue: "The default changes the public result.", rationale: "The source shows the wrong default.",
         recommendation: "Restore the public default.", openQuestions: [] })) },
   }));
-  const offer = RespondEnvelopeSchema.parse(JSON.parse(proposed.stdout));
+  const offer = printedRespond(JSON.parse(proposed.stdout));
   if (offer.state !== "awaiting-approval") throw new Error(proposed.stdout);
   expect(offer.payload.provisionalPassAssessment).toMatchObject({
     capPosition: ceiling === 1 ? "at-ceiling" : "below-ceiling",
@@ -425,7 +426,7 @@ it.each(["reject", "fix", "carry"] as const)("disposes a refused hosted finding 
       precedingProducerId: prior.attemptId, completedPasses: 1, nextPass: 2 } }) }));
   await fixture.deliverReceipt({ baseAfterReceipt: "other-base", finding: true });
   const returned = await fixture.awaitReview(request.action);
-  const review = HostedAwaitCommandResultSchema.parse(JSON.parse(returned.stdout));
+  const review = HostedAwaitPrintedResultSchema.parse(JSON.parse(returned.stdout));
   if (review.state !== "findings" || review.responseSourceRef === undefined) throw new Error(returned.stdout);
   const source = { kind: "hosted" as const, attemptRef: review.responseSourceRef };
   if (scenario === "carry") await writeFile(join(fixture.cwd, "change.ts"), "export const value = false;\n");
@@ -441,7 +442,7 @@ it.each(["reject", "fix", "carry"] as const)("disposes a refused hosted finding 
   expect(JSON.parse(proposed.stdout), proposed.stdout + proposed.stderr).toMatchObject({
     state: "awaiting-approval", payload: { approvalPolicyBinding: { headSha: fixture.headSha } },
   });
-  const offer = RespondEnvelopeSchema.parse(JSON.parse(proposed.stdout));
+  const offer = printedRespond(JSON.parse(proposed.stdout));
   if (offer.state !== "awaiting-approval") throw new Error(proposed.stdout);
   const dispositions = approveDispositionState({ proposed: offer.payload.proposal, approvedBy: identity, approvedAt: timestamp });
   const policyRequest = await responsePolicyRequest(fixture.cwd, source, repository);
@@ -610,7 +611,7 @@ it("admits a singleton's held hosted pass at the ceiling with its older Candidat
   const launch = { ...await fixture.launchInput(), criteriaReaderUnavailable: true };
   const first = requestResult(await fixture.request({ launch }));
   await fixture.deliverReceipt({});
-  const finished = HostedAwaitCommandResultSchema.parse(JSON.parse((await fixture.awaitReview(first.action)).stdout));
+  const finished = HostedAwaitPrintedResultSchema.parse(JSON.parse((await fixture.awaitReview(first.action)).stdout));
   if (finished.state !== "clean" || !("reviewOperationId" in finished.attempt)) throw new Error(JSON.stringify(finished));
   const target = fixture.action.target;
   const choice = { target, lane: "standard", basis: { kind: "producer", producerId: finished.attempt.reviewOperationId },
@@ -733,7 +734,7 @@ it("omits inadmissible hosted coverage and reads the difference locally at the c
   const nextTip = await fixture.git("commit-tree", `${fixture.baseTipSha}^{tree}`,
     "-p", fixture.baseTipSha, "-p", fixture.readTarget.headSha, "-m", "Adopt the reviewed commit and remove its content");
   await fixture.deliverReceipt({ nextTip });
-  const done = HostedAwaitCommandResultSchema.parse(readResult(await fixture.awaitReview(request.action), 0));
+  const done = HostedAwaitPrintedResultSchema.parse(readResult(await fixture.awaitReview(request.action), 0));
   if (done.state !== "clean" || fixture.action.vehicle?.kind !== "errand") throw new Error(JSON.stringify(done));
   expect(done).toMatchObject({ completion: { kind: "refused-completion", reason: "merge-base-changed" } });
   const resolve = { schemaVersion: 1, lane: "standard", target: fixture.action.target,
@@ -1029,7 +1030,7 @@ async function completeAfterOlderFailure(fixture: Awaited<ReturnType<typeof host
   const request = requestResult(await fixture.request({ launch: await fixture.launchInput() }));
   const done = await fixture.awaitReview(request.action);
   expect(done.exitCode, done.stdout + done.stderr).toBe(0);
-  return { request, finished: HostedAwaitCommandResultSchema.parse(JSON.parse(done.stdout)) };
+  return { request, finished: HostedAwaitPrintedResultSchema.parse(JSON.parse(done.stdout)) };
 }
 
 it("offers the Errand's next logical pass at the one-pass ceiling after a refusal", async () => {

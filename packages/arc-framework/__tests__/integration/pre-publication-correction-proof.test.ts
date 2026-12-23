@@ -1,7 +1,6 @@
 /** Candidate chain confirmation through production pre-publication dependencies and real records. */
 import { assertEvidenceBoundCandidateHostedReservationPolicyAdmission } from "../../src/scripts/review-gate/policy/hosted-reservation-admission.js";
 import { readLaneProgressOwner, readLaneResponsePerformance } from "../../src/scripts/review-gate/lane-progress.js";
-import { LocalPrepareEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import type { LocalReviewCoverageAdmission } from "../../src/scripts/review-gate/core/local-review-coverage.js";
 import { resolveCandidateRecordRelativePath } from "../../src/lib/store/kinds/review/paths.js";
 import { readConfigSettings } from "../../src/lib/config/status-reader.js";
@@ -9,7 +8,6 @@ import type { ReviewStatusPolicyJudgment } from "../../src/scripts/review-gate/s
 import { composePublishedSingletonReview } from "../../src/scripts/review-gate/status-singleton.js";
 import { resolveReviewStatus } from "../../src/scripts/review-gate/status.js";
 import { runHandlerAt } from "../helpers/handler.js";
-import { HostedRequestResultSchema } from "../../src/scripts/review-gate/hosted/request.js";
 import { projectStandardReviewObligation } from "../../src/scripts/review-gate/policy/standard-review-projection.js";
 import { resolveReviewRouting } from "../../src/scripts/review-gate/policy/routing.js";
 import { deriveLocalReviewTargetFromCoordinates } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
@@ -56,6 +54,8 @@ import { createIntegrationCheckpointDependencies } from "../../src/scripts/integ
 import { handleCandidateApplicabilityResolve } from "../../src/handlers/candidate.js";
 import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
+import { LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
+import { HostedRequestCommandResultSchema } from "../../src/scripts/review-gate/hosted/hosted-continuations.js";
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => removeGitBackedDir(root))); });
@@ -130,7 +130,7 @@ async function candidateFix(local = false, member = false, hostedFirst = false, 
       const headSha = await git("rev-parse", "HEAD");
       let coverageAdmission: LocalReviewCoverageAdmission | undefined;
       if (fullFinal && pass > 1) {
-        const offered = LocalPrepareEnvelopeSchema.parse(await inProcessReview.prepare(cwd, { schemaVersion: 1, evaluatorIdentity: "independent-reviewer",
+        const offered = LocalPrepareCommandEnvelopeSchema.parse(await inProcessReview.prepare(cwd, { schemaVersion: 1, evaluatorIdentity: "independent-reviewer",
           routingFacts: { contentKind: "code-bearing", reviewRisk: "sensitive", changeDeterminacy: "ordinary",
             ownership: "self", surfaceAuthority: "ordinary" } }));
         if (offered.state !== "coverage-required") throw new Error("expected local coverage choices");
@@ -524,7 +524,7 @@ describe("pre-publication correction confirmation", () => {
       prepare: input => prepareLocalReview(input, createLocalPrepareDependencies({ cwd, exec })),
       write: text => output.push(text), setExitCode: code => exits.push(code) });
     expect(exits, output.join("")).toEqual([]);
-    const prepared = LocalPrepareEnvelopeSchema.parse(JSON.parse(output.join("")));
+    const prepared = LocalPrepareCommandEnvelopeSchema.parse(JSON.parse(output.join("")));
     if (prepared.state !== "ready") throw new Error("expected singleton delta preparation");
     expect(prepared.payload.reviewerPayload.correctionScope?.predecessorProducerId).toBe(current.producerId);
     await inProcessReview.attest(cwd, localReviewResult(prepared.payload, "singleton-delta", []));
@@ -559,7 +559,7 @@ describe("pre-publication correction confirmation", () => {
           prepare: input => prepareLocalReview(input, createLocalPrepareDependencies(fixture)),
           write: text => output.push(text), setExitCode: code => exits.push(code) });
         expect(exits, output.join("")).toEqual([]);
-        return LocalPrepareEnvelopeSchema.parse(JSON.parse(output.join("")));
+        return LocalPrepareCommandEnvelopeSchema.parse(JSON.parse(output.join("")));
       };
       const offered = await prepare(request);
       if (offered.state !== "coverage-required") throw new Error(JSON.stringify(offered));
@@ -597,7 +597,7 @@ describe("pre-publication correction confirmation", () => {
       prepare: input => prepareLocalReview(input, createLocalPrepareDependencies(fixture)),
       write: text => output.push(text), setExitCode: code => exits.push(code) });
     expect(exits, output.join("")).toEqual([]);
-    const prepared = LocalPrepareEnvelopeSchema.parse(JSON.parse(output.join("")));
+    const prepared = LocalPrepareCommandEnvelopeSchema.parse(JSON.parse(output.join("")));
     if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
     expect(prepared.payload.request).toMatchObject({ logicalPass: 3 });
     expect(prepared.payload.reviewerPayload.reviewerInstructions).toContain("Previously reported and fixed");
@@ -710,12 +710,12 @@ describe("pre-publication correction confirmation", () => {
       const request = { ...local.action.request, evaluatorIdentity: "independent-reviewer",
         routingFacts: { contentKind: "code-bearing", reviewRisk: "sensitive", changeDeterminacy: "ordinary",
           ownership: "self", surfaceAuthority: "ordinary" } };
-      const offer = LocalPrepareEnvelopeSchema.parse(await inProcessReview.prepare(cwd, request));
+      const offer = LocalPrepareCommandEnvelopeSchema.parse(await inProcessReview.prepare(cwd, request));
       expect(offer).toMatchObject({ state: "coverage-required", payload: {
         coverageSelectionAction: { choices: [{ requestedCoverage: "complete" }] } } });
       if (offer.state !== "coverage-required") throw new Error("expected current coverage choice");
       expect(offer.payload.coverageSelectionAction.choices).toEqual([{ requestedCoverage: "complete" }]);
-      const prepared = LocalPrepareEnvelopeSchema.parse(await inProcessReview.prepare(cwd,
+      const prepared = LocalPrepareCommandEnvelopeSchema.parse(await inProcessReview.prepare(cwd,
         { ...request, coverageAdmission: offer.payload.coverageSelectionAction.choices[0] }));
       expect(prepared).toMatchObject({ state: "ready" });
       if (prepared.state !== "ready") throw new Error("expected complete local review");
@@ -740,7 +740,7 @@ describe("pre-publication correction confirmation", () => {
       const request = { ...local.action.request, evaluatorIdentity: "independent-reviewer",
         routingFacts: { contentKind: "code-bearing", reviewRisk: "sensitive", changeDeterminacy: "ordinary",
           ownership: "self", surfaceAuthority: "ordinary" } };
-      const offer = LocalPrepareEnvelopeSchema.parse(await inProcessReview.prepare(fixture.cwd, request));
+      const offer = LocalPrepareCommandEnvelopeSchema.parse(await inProcessReview.prepare(fixture.cwd, request));
       if (offer.state !== "coverage-required") throw new Error("expected local coverage choice");
       const coverageAdmission = offer.payload.coverageSelectionAction.choices.find(choice => choice.requestedCoverage === "incremental");
       if (coverageAdmission === undefined) throw new Error("expected incremental choice");
@@ -759,12 +759,12 @@ describe("pre-publication correction confirmation", () => {
       const request = { ...local.action.request, evaluatorIdentity: "independent-reviewer",
         routingFacts: { contentKind: "code-bearing", reviewRisk: "sensitive", changeDeterminacy: "ordinary",
           ownership: "self", surfaceAuthority: "ordinary" } };
-      const offer = LocalPrepareEnvelopeSchema.parse(await inProcessReview.prepare(fixture.cwd, request));
+      const offer = LocalPrepareCommandEnvelopeSchema.parse(await inProcessReview.prepare(fixture.cwd, request));
       expect(offer).toMatchObject({ state: "coverage-required" });
       if (offer.state !== "coverage-required") throw new Error("expected local coverage choice");
       const coverageAdmission = offer.payload.coverageSelectionAction.choices.find(choice => choice.requestedCoverage === "incremental");
       if (coverageAdmission === undefined) throw new Error("expected local fix check");
-      const prepared = LocalPrepareEnvelopeSchema.parse(await inProcessReview.prepare(fixture.cwd, { ...request, coverageAdmission }));
+      const prepared = LocalPrepareCommandEnvelopeSchema.parse(await inProcessReview.prepare(fixture.cwd, { ...request, coverageAdmission }));
       if (prepared.state !== "ready") throw new Error("expected prepared fix check");
       await inProcessReview.attest(fixture.cwd, localReviewResult(prepared.payload, "singleton-fix-check", []));
       const closing = await fixture.status();
@@ -773,7 +773,7 @@ describe("pre-publication correction confirmation", () => {
       const requested = await runHandlerAt(fixture.cwd, () => handleReviewHostedRequest("-", {
         readText: async () => JSON.stringify(closing.action) }));
       expect(requested.exitCode, requested.stdout + requested.stderr).toBe(0);
-      const requestResult = HostedRequestResultSchema.parse(JSON.parse(requested.stdout));
+      const requestResult = HostedRequestCommandResultSchema.parse(JSON.parse(requested.stdout));
       expect(requestResult).toMatchObject({ state: "requested", handle: { provider: "codex-pr",
         requestedCoverage: "complete", admission: { logicalPass: 3 } } });
       if (requestResult.nextAction !== "await") throw new Error("expected hosted await action");

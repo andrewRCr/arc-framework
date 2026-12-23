@@ -13,10 +13,9 @@ import { respondToReviewCommand } from "../../src/scripts/review-gate/runtime/re
 import { createRespondDependencies } from "../../src/scripts/review-gate/runtime/respond-composition.js";
 import type { ReviewInvocationInput } from "../../src/scripts/review-gate/runtime/invocation.js";
 import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
-import { LocalAttestEnvelopeSchema, LocalPrepareEnvelopeSchema, ReduceEnvelopeSchema }
-  from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { handleReviewLocalAttest, handleReviewLocalPrepare, handleReviewReduce, handleReviewRespond }
   from "../../src/handlers/review.js";
+import { LocalAttestCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema, ReduceCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
 const finding = { findingId: "finding-1", severity: "major", locus: "example.ts:1", evidenceUrlOrId: "source:example.ts:1" };
 
@@ -30,16 +29,16 @@ async function reviewErrand(invocation: ReviewInvocationInput) {
     expect(exits, output).toEqual([]);
     return JSON.parse(output) as unknown;
   };
-  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { schemaVersion: 1,
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { schemaVersion: 1,
     evaluatorIdentity: "evaluator-1", routingFacts: { contentKind: "code-bearing", reviewRisk: "sensitive",
       changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary" } }));
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   const { target, operationId, operationRef } = prepared.payload;
-  const attested = LocalAttestEnvelopeSchema.parse(await invoke(handleReviewLocalAttest, {
+  const attested = LocalAttestCommandEnvelopeSchema.parse(await invoke(handleReviewLocalAttest, {
     ...localReviewResult(prepared.payload, "errand-local-review", [finding]), operationRef,
   }));
   expect(attested.state).toBe("attested-current");
-  const reduced = ReduceEnvelopeSchema.parse(await invoke(handleReviewReduce, { schemaVersion: 1, operationId, operationRef }));
+  const reduced = ReduceCommandEnvelopeSchema.parse(await invoke(handleReviewReduce, { schemaVersion: 1, operationId, operationRef }));
   if (reduced.state !== "findings" || reduced.payload.responseSource.kind !== "attested-local") {
     throw new Error(JSON.stringify(reduced));
   }

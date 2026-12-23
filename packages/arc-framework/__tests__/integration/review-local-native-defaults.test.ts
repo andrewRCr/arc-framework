@@ -26,8 +26,6 @@ import { composeReviewDispositionRecord } from "../../src/lib/store/kinds/review
 import { validateApprovedDispositionRecordForResult } from "../../src/scripts/review-gate/core/review-result-disposition.js";
 import { reviewEvidenceFixture } from "../fixtures/review-evidence.js";
 import type { ReviewInvocationInput } from "../../src/scripts/review-gate/runtime/invocation.js";
-import { LocalPrepareEnvelopeSchema, LocalAttestEnvelopeSchema, LocalResumeEnvelopeSchema, ReduceEnvelopeSchema, RespondEnvelopeSchema }
-  from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { parseNativeReviewOperationReference } from "../../src/scripts/review-gate/core/review-operation-reference.js";
 import { bindReviewSourceReference, parseReviewSourceReference } from "../../src/scripts/review-gate/core/review-source-reference.js";
 import { handleReviewLocalPrepare, handleReviewLocalAttest, handleReviewLocalResume, handleReviewReduce, handleReviewPrePublication,
@@ -44,6 +42,8 @@ import { recordLocalResultConfirmation } from "../../src/lib/store/kinds/review/
 import { reviewOutcomeLaunchRequestId } from "../../src/lib/store/kinds/review/launch/request-id.js";
 import { readLatestReviewStartingPoint } from "../../src/lib/store/kinds/review/launch/starting-point.js";
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
+import { LocalAttestCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema, LocalResumeCommandEnvelopeSchema, ReduceCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
+import { printedRespond } from "../helpers/printed-respond.js";
 
 async function localReviewCheckout(forLaunch = false, maxPasses = 4) {
   const h = await createReviewRepositoryHarness();
@@ -109,7 +109,7 @@ it.each(["clean", "findings"] as const)("replays a %s result and approved eviden
   const headSha = await git("rev-parse", "HEAD");
   const branch = await git("branch", "--show-current");
   const launch = await fixtureLocalLaunch({ h, git, base: await git("rev-parse", "main"), primary, invoke }, true);
-  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { schemaVersion: 1,
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { schemaVersion: 1,
     launch,
     evaluatorIdentity: "independent-reviewer", routingFacts: { contentKind: "code-bearing", reviewRisk: "routine",
       changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary" } }));
@@ -124,12 +124,12 @@ it.each(["clean", "findings"] as const)("replays a %s result and approved eviden
   expect(pending, pendingOutput).toMatchObject({ error: { code: "review-in-progress" } });
   const emitted: unknown = JSON.parse(pending.error.message.split("Exact stdin request: ")[1]!.slice(0, -1));
   expect(emitted).toMatchObject({ schemaVersion: 1, operationId: prepared.payload.operationId, operationRef });
-  expect(LocalResumeEnvelopeSchema.parse(await invoke(handleReviewLocalResume, emitted)))
+  expect(LocalResumeCommandEnvelopeSchema.parse(await invoke(handleReviewLocalResume, emitted)))
     .toMatchObject({ payload: { operationId: prepared.payload.operationId } });
   const findings = outcome === "clean" ? [] : [{ findingId: "retained-finding", severity: "major",
     locus: "example.ts:1", evidenceUrlOrId: "source:example.ts:1" }];
   const request = { ...localReviewResult(prepared.payload, "default-native-review", findings), operationRef };
-  const attested = LocalAttestEnvelopeSchema.parse(await invoke(handleReviewLocalAttest, request));
+  const attested = LocalAttestCommandEnvelopeSchema.parse(await invoke(handleReviewLocalAttest, request));
   expect(attested.state).toBe("attested-current");
   if (attested.state !== "attested-current") throw new Error("Expected a completed native attestation");
   expect(attested.payload.sourceRef).toBeDefined();
@@ -151,9 +151,9 @@ it.each(["clean", "findings"] as const)("replays a %s result and approved eviden
     primary.reference.owner), now: () => "2026-10-20T15:01:00Z" });
   const reducedState = outcome === "clean" ? "advisory-complete" : "settled";
   const continuation = { schemaVersion: 1, operationId: prepared.payload.operationId, operationRef };
-  expect(LocalResumeEnvelopeSchema.parse(await invoke(handleReviewLocalResume, continuation)).state).toBe("review-complete");
-  expect(ReduceEnvelopeSchema.parse(await invoke(handleReviewReduce, continuation)).state).toBe(reducedState);
-  expect(LocalAttestEnvelopeSchema.parse(await invoke(handleReviewLocalAttest, request)).state).toBe("attested-current");
+  expect(LocalResumeCommandEnvelopeSchema.parse(await invoke(handleReviewLocalResume, continuation)).state).toBe("review-complete");
+  expect(ReduceCommandEnvelopeSchema.parse(await invoke(handleReviewReduce, continuation)).state).toBe(reducedState);
+  expect(LocalAttestCommandEnvelopeSchema.parse(await invoke(handleReviewLocalAttest, request)).state).toBe("attested-current");
   expect(await outcomes.read(prepared.payload.operationId)).toEqual(stored);
   const readResult = async (invocation: ReviewInvocationInput) => {
     const selected = await resolveReviewSourceInvocation(invocation, attested.payload.receiptRef, "attested-local");
@@ -179,10 +179,10 @@ it.each(["clean", "findings"] as const)("replays a %s result and approved eviden
     : { ...originalDisposition, source: { ...originalDisposition.source, receiptRef: bindReviewSourceReference({
       ...parseReviewSourceReference(originalDisposition.source.receiptRef, "attested-local", true), workItem: owner(name) }) } };
   const completedReplay = async (invocation: ReviewInvocationInput, name: string = primary.reference.owner.name) => {
-    const replay = LocalAttestEnvelopeSchema.parse(await invoke(handleReviewLocalAttest, request, invocation));
+    const replay = LocalAttestCommandEnvelopeSchema.parse(await invoke(handleReviewLocalAttest, request, invocation));
     expect(replay).toMatchObject({ state: "attested-current", payload: { persistedVersion: 0, receiptRef: attested.payload.receiptRef } });
     expect(replay.payload).not.toHaveProperty("sourceRef");
-    const resumed = LocalResumeEnvelopeSchema.parse(await invoke(handleReviewLocalResume, continuation, invocation));
+    const resumed = LocalResumeCommandEnvelopeSchema.parse(await invoke(handleReviewLocalResume, continuation, invocation));
     expect(resumed).toMatchObject({ state: "review-complete", payload: { persistedVersion: 0, receiptRef: attested.payload.receiptRef } });
     expect(resumed.payload).not.toHaveProperty("sourceRef");
     expect(await invoke(handleReviewReduce, continuation, invocation)).toMatchObject({ state: reducedState,
@@ -250,7 +250,7 @@ async function fixtureLocalLaunch({ h, git, base, primary, invoke }:
 
 it("admits and attests a launched redo at logical pass two after an older failed pass", async () => {
   const { h, owner, base, outcomes, invoke, launch, request } = await launchableLocalReview();
-  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch }));
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch }));
   if (prepared.state !== "ready") throw new Error("Expected a fresh local admission");
   const saved = (await listReviewLaunches(h.reference.store, owner))[0]?.value;
   expect(saved).toMatchObject({ codeRead: { kind: "local", orderedRead: null, baseTipSha: base, logicalPass: 2, retryGeneration: 0 } });
@@ -279,13 +279,13 @@ async function prepareHeldLocalPass() {
   const fixture = await launchableLocalReview();
   const { request, launch, invoke } = fixture;
   const currentLaunch = { ...launch, criteriaReaderUnavailable: true };
-  const first = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch: currentLaunch }));
+  const first = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch: currentLaunch }));
   if (first.state !== "ready") throw new Error(JSON.stringify(first));
   await invoke(handleReviewLocalAttest, {
     ...localReviewResult(first.payload, "original-complete-pass", []), operationRef: first.payload.operationRef,
   });
   const headSha = first.payload.target.headSha;
-  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch: currentLaunch,
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch: currentLaunch,
     coverageAdmission: { requestedCoverage: "complete" },
     policyJudgment: { additionalPassAuthorization: {
       headSha, precedingProducerId: first.payload.operationId, completedPasses: 1, nextPass: 3,
@@ -377,7 +377,7 @@ it("keeps a confirmed held pass's starting point and historical response after t
   const { h, owner, git, invoke, outcomes, prepared } = await prepareHeldLocalPass();
   const { target, operationRef } = prepared;
   const finding = { findingId: "historical-held-finding", severity: "major", locus: "example.ts:1", evidenceUrlOrId: "source:example.ts:1" };
-  const attested = LocalAttestEnvelopeSchema.parse(await invoke(handleReviewLocalAttest, {
+  const attested = LocalAttestCommandEnvelopeSchema.parse(await invoke(handleReviewLocalAttest, {
     ...localReviewResult(prepared, "held-findings", [finding]), operationRef,
   }));
   if (attested.state !== "attested-current") throw new Error(JSON.stringify(attested));
@@ -417,7 +417,7 @@ it("keeps a single held pass through cancellation and a retry of its launch", as
   expect(await invoke(handleReviewLocalPrepare, originalTerms, h.native, [1])).toMatchObject({ error: {
     message: expect.stringMatching(/approval.*cancelled.*retryOfLaunchId/),
   } });
-  const replacement = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...originalTerms,
+  const replacement = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...originalTerms,
     retryOfLaunchId: original.id,
   }));
   if (replacement.state !== "ready") throw new Error(JSON.stringify(replacement));
@@ -433,7 +433,7 @@ it("keeps a single held pass through cancellation and a retry of its launch", as
 
 it("retires a receipt whose last check saw a move and confirms it if resumed at its original head", async () => {
   const { h, owner, git, invoke, launch, request, outcomes } = await launchableLocalReview();
-  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch }));
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch }));
   if (prepared.state !== "ready") throw new Error("Expected a fresh local admission");
   const { operationId, operationRef, target } = prepared.payload;
   const store = h.reference.store;
@@ -478,7 +478,7 @@ it("retires a receipt whose last check saw a move and confirms it if resumed at 
 
 it("ends a launched local dispatch when resolving closure after a head move", async () => {
   const { h, owner, git, invoke, launch, request, outcomes } = await launchableLocalReview();
-  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch }));
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch }));
   if (prepared.state !== "ready") throw new Error("Expected a fresh local admission");
   const [saved] = await listReviewLaunches(h.reference.store, owner);
   await writeFile(join(h.native.cwd, ".arc/system/arc-config.yml"), "branch.base: main\nreview.standard_sources: []\n");
@@ -497,7 +497,7 @@ it("ends a launched local dispatch when resolving closure after a head move", as
 
 it("clears a cancelled launched dispatch when code review is turned off at its head", async () => {
   const { h, invoke, launch, request, target } = await launchableLocalReview();
-  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare,
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare,
     { ...request, launch: { ...launch, criteriaReaderUnavailable: true } }));
   if (prepared.state !== "ready") throw new Error("Expected a fresh local admission");
   const { operationId, operationRef } = prepared.payload;
@@ -571,16 +571,16 @@ it("supersedes unadmitted intent when only the observed base tip changed", async
 async function launchedFindingsProposal() {
   const fixture = await launchableLocalReview();
   const { invoke, launch, request } = fixture;
-  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare,
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare,
     { ...request, launch: { ...launch, criteriaReaderUnavailable: true } }));
   if (prepared.state !== "ready") throw new Error("Expected a fresh local admission");
   const finding = { findingId: "redo-finding", severity: "major", locus: "example.ts:1", evidenceUrlOrId: "source:example.ts:1" };
-  const attested = LocalAttestEnvelopeSchema.parse(await invoke(handleReviewLocalAttest, {
+  const attested = LocalAttestCommandEnvelopeSchema.parse(await invoke(handleReviewLocalAttest, {
     ...localReviewResult(prepared.payload, "findings-redo", [finding]), operationRef: prepared.payload.operationRef,
   }));
   if (attested.state !== "attested-current") throw new Error("Expected a current findings receipt");
   const source = { kind: "attested-local", receiptRef: attested.payload.receiptRef };
-  const response = RespondEnvelopeSchema.parse(await invoke(handleReviewRespond, withReviewReport({
+  const response = printedRespond(await invoke(handleReviewRespond, withReviewReport({
     schemaVersion: 1, source,
     proposal: { severityGatingPolicy: { minorGating: "record-only" },
       findings: [{ findingId: finding.findingId, sourceVerification: "verified", verificationRefs: ["source:example.ts:1"],
@@ -658,7 +658,7 @@ it("accepts an exact sparse-pass ceiling reference in the response", async () =>
 
 it("replaces a cancelled launch at its logical pass and advances the retry generation", async () => {
   const { h, owner, outcomes, invoke, launch, request } = await launchableLocalReview();
-  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch }));
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch }));
   if (prepared.state !== "ready") throw new Error("Expected a fresh local admission");
   const [original] = await listReviewLaunches(h.reference.store, owner);
   if (original === undefined) throw new Error("Expected the original launch");
@@ -670,7 +670,7 @@ it("replaces a cancelled launch at its logical pass and advances the retry gener
   }, h.native, [1])).toMatchObject({ error: { message: expect.stringMatching(/changes the failed review's terms.*original terms/) } });
   expect(await listReviewLaunches(h.reference.store, owner)).toEqual([original]);
 
-  const replacement = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, {
+  const replacement = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, {
     ...request, launch, retryOfLaunchId: original.value.id,
   }));
   if (replacement.state !== "ready") throw new Error("Expected a replacement local admission");
@@ -688,7 +688,7 @@ it("replaces a cancelled launch at its logical pass and advances the retry gener
 
 it("admits an additional pass at logical three after one completed review", async () => {
   const { h, owner, invoke, launch, request } = await launchableLocalReview();
-  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch }));
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch }));
   if (prepared.state !== "ready") throw new Error("Expected the first launched admission");
   expect(await invoke(handleReviewLocalAttest, {
     ...localReviewResult(prepared.payload, "prior-clean", []), operationRef: prepared.payload.operationRef,
@@ -705,7 +705,7 @@ it("admits an additional pass at logical three after one completed review", asyn
 
 it("recognizes the ended request after cancellation was interrupted at outcome publication", async () => {
   const { h, owner, invoke, launch, request, outcomes } = await launchableLocalReview();
-  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch }));
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch }));
   if (prepared.state !== "ready") throw new Error("Expected a fresh local admission");
   const [original] = await listReviewLaunches(h.reference.store, owner);
   if (original === undefined) throw new Error("Expected the original launch");
@@ -738,7 +738,7 @@ it("recognizes the ended request after cancellation was interrupted at outcome p
 it("serializes a concurrent redo and retry and lets each reach its own outcome", async () => {
   const { h, owner, outcomes, invoke, launch, request } = await launchableLocalReview();
   const redo = { ...request, launch };
-  const prepare = async (input: unknown) => LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, input));
+  const prepare = async (input: unknown) => LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, input));
   const initial = await prepare(redo);
   if (initial.state !== "ready") throw new Error("Expected the original local admission");
   const cancel = (ready: typeof initial) => invoke(handleReviewLocalCancel, { schemaVersion: 1,
@@ -750,12 +750,12 @@ it("serializes a concurrent redo and retry and lets each reach its own outcome",
   const contenders = [retry, redo] as const;
   const attempts = await Promise.all(contenders.map(input => invoke(handleReviewLocalPrepare, input, h.native, null)));
   const winners = attempts.flatMap(attempt => {
-    const parsed = LocalPrepareEnvelopeSchema.safeParse(attempt);
+    const parsed = LocalPrepareCommandEnvelopeSchema.safeParse(attempt);
     return parsed.success && parsed.data.state === "ready" ? [parsed.data] : [];
   });
   expect(winners).toHaveLength(1);
   const winner = winners[0]!;
-  const denied = attempts.findIndex(attempt => !LocalPrepareEnvelopeSchema.safeParse(attempt).success);
+  const denied = attempts.findIndex(attempt => !LocalPrepareCommandEnvelopeSchema.safeParse(attempt).success);
   expect(attempts[denied]).toMatchObject({ error: { message: expect.stringContaining(winner.payload.operationId) } });
   expect(await cancel(winner)).toMatchObject({ state: "cancelled" });
   const loser = await prepare(contenders[denied]);
@@ -804,7 +804,7 @@ it.each(["source", "local-review", "lane-progress"] as const)(
     if (family.mode !== "stored") throw new Error("Expected native claims");
     const claims = await family.ports.inFlight.readReviewPassClaims();
     expect(claims.filter(claim => claim.pendingOperationId !== undefined)).toHaveLength(boundary === "lane-progress" ? 1 : 0);
-    const resumed = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request,
+    const resumed = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request,
       launchId: original.value.id, ...(boundary === "lane-progress" ? { launch } : {}) }));
     if (resumed.state !== "ready") throw new Error("Expected the original request to resume");
     expect(await family.ports.inFlight.readReviewPassClaims()).toEqual(expect.arrayContaining([
@@ -842,7 +842,7 @@ it("does not admit a redundant read after a complete result at the local admissi
 it("allows one replacement of a cancelled launch and starts a fresh pass after a second cancel", async () => {
   const { h, owner, invoke, launch, request, outcomes } = await launchableLocalReview();
   const prepare = async (retryOfLaunchId?: string) => {
-    const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch, retryOfLaunchId }));
+    const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch, retryOfLaunchId }));
     if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
     return prepared.payload;
   };
@@ -866,7 +866,7 @@ it("allows one replacement of a cancelled launch and starts a fresh pass after a
 
 it.each(["cancel", "attest"] as const)("keeps one result when %s takes the local review lock first", async first => {
   const { h, owner, invoke, launch, request, outcomes } = await launchableLocalReview();
-  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch }));
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch }));
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   const { operationId, operationRef } = prepared.payload;
   const operation = { schemaVersion: 1, operationId, operationRef };
@@ -918,7 +918,7 @@ function cancelRaceBarrier() {
 async function preparedDesignRead() {
   const fixture = await launchableLocalReview();
   const { h, owner, invoke, launch, request } = fixture;
-  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch }));
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch }));
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   const [original] = await listReviewLaunches(h.reference.store, owner);
   if (original === undefined || !("artifacts" in original.value)) throw new Error("Expected the singleton launch");
@@ -928,7 +928,7 @@ async function preparedDesignRead() {
   const replace = async () => {
     const sizing = await invoke(handleReviewChunkingResolve, { schemaVersion: 1, forLaunch: true,
       target: { kind: "change-set", headSha: await fixture.git("rev-parse", "HEAD"), diffBaseSha: fixture.base, baseRef: "main" } });
-    return LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare,
+    return LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare,
       { ...request, launch: { ...launch, ...launchSizing(sizing) }, retryOfLaunchId: original.value.id }));
   };
   return { ...fixture, prepared, original: original.value, bound: original.value.artifacts.design, spec, cancel, replace };

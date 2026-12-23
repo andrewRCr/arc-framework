@@ -6,7 +6,6 @@ import { handleAttest } from "../../src/handlers/lifecycle-delivery-review.js";
 import { handleReviewLocalPrepare, handleReviewPrePublication, handleReviewResolve } from "../../src/handlers/review.js";
 import type { GitExec } from "../../src/lib/git/exec.js";
 import { readSubmissionBoundaryVersioned, writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
-import { LocalPrepareEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { projectCandidateReviewResumeBoundary } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { PrePublicationReviewEnvelopeSchema } from "../../src/scripts/review-gate/policy/pre-publication-procedure.js";
 import { encodePrePublicationReplay } from "../../src/scripts/review-gate/policy/pre-publication-replay.js";
@@ -18,6 +17,7 @@ import { makeGitExec } from "../helpers/integration.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
 useInRepoStoreForEach();
 
@@ -132,7 +132,7 @@ it("readies a Candidate with a retained local attempt and no reservation when st
     prepare: input => prepareLocalReview(input, createLocalPrepareDependencies({ cwd: root, exec })),
   }));
   expect(preparation.exitCode, preparation.stdout + preparation.stderr).toBe(0);
-  const prepared = LocalPrepareEnvelopeSchema.parse(JSON.parse(preparation.stdout));
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(JSON.parse(preparation.stdout));
   if (prepared.state !== "ready") throw new Error(`Expected a local review: ${JSON.stringify(prepared)}`);
   await inProcessReview.attest(root, localReviewResult(prepared.payload, "candidate-review", []));
   await setSources([]);

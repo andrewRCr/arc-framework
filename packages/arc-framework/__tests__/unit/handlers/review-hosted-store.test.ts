@@ -1,11 +1,10 @@
 /** Native hosted defaults retain their selected owner through the produced await action. */
-import { RespondEnvelopeSchema } from "../../../src/scripts/review-gate/core/review-command-envelope.js";
 import { approveDispositionState } from "../../../src/scripts/review-gate/core/dispositions.js";
 import { createReviewCompositionContext } from "../../../src/scripts/review-gate/runtime/composition-context.js";
 import { createReviewEvidencePort } from "../../../src/lib/store/kinds/review/evidence/access.js";
 import { scriptRawGitExec } from "../../helpers/git-exec-fake.js";
 import { withReviewReport } from "../../fixtures/review-report-input.js";
-import { HostedAwaitCommandResultSchema } from "../../../src/scripts/review-gate/hosted/await.js";
+import { HostedAwaitPrintedResultSchema, HostedRequestCommandResultSchema } from "../../../src/scripts/review-gate/hosted/hosted-continuations.js";
 import { appendFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -27,7 +26,7 @@ import { resolveReviewRouting } from "../../../src/scripts/review-gate/policy/ro
 import { projectStandardReviewObligation } from "../../../src/scripts/review-gate/policy/standard-review-projection.js";
 import { resolveReviewPolicy, ReviewPolicyCommandRequestSchema, projectReviewPolicyAttempt } from "../../../src/scripts/review-gate/policy/review-policy-driver.js";
 import { withReviewNextPassContext } from "../../fixtures/review-next-pass.js";
-import { HostedRequestEnvelopeSchema, HostedRequestResultSchema, hostedLaneAttemptId } from "../../../src/scripts/review-gate/hosted/request.js";
+import { HostedRequestEnvelopeSchema, hostedLaneAttemptId } from "../../../src/scripts/review-gate/hosted/request.js";
 import { createReviewDecisionPort } from "../../../src/lib/store/kinds/review/decision/access.js";
 import { reviewDecisionKey } from "../../../src/lib/store/kinds/review/decision/key.js";
 import { canonicalDigest } from "../../../src/lib/kernel/index.js";
@@ -41,6 +40,7 @@ import { ArchiveQuarterSchema, SlugSchema } from "../../../src/lib/kernel/index.
 import { nativeListingRefusal } from "../../fixtures/native-refusal.js";
 import { resolveWorktreeMarkerPath } from "../../../src/lib/git/worktree-marker.js";
 import { inRepoStore } from "../../helpers/store/in-repo-ports.js";
+import { printedRespond } from "../../helpers/printed-respond.js";
 
 // The locus probe runs as itself unless a case makes one call meet a store refusal from another checkout's records.
 const mocks = vi.hoisted(() => ({
@@ -246,7 +246,7 @@ it("directs an older singleton hosted request to pre-publication before dispatch
 
 it("continues a hosted request using the exact native await input emitted by pre-publication", async () => {
   const h = await fixture(true);
-  const requested = HostedRequestResultSchema.parse(await h.run());
+  const requested = HostedRequestCommandResultSchema.parse(await h.run());
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
   await seedHostedReviewLaunch(h.store, h.primary.reference.owner, requested.handle.admission, "2026-10-19T12:00:00Z");
   const pending = await h.pending();
@@ -260,7 +260,7 @@ it("continues a hosted request using the exact native await input emitted by pre
 
 it("waits up to the hosted limits for an over-limit await and names them outside the sealed result", async () => {
   const h = await fixture(true);
-  const requested = HostedRequestResultSchema.parse(await h.run());
+  const requested = HostedRequestCommandResultSchema.parse(await h.run());
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
   h.complete();
   const limited = await h.awaitResult({ ...requested.action, timeoutSeconds: 2_700, initialPollIntervalSeconds: 90 });
@@ -297,14 +297,14 @@ it.each([false, true])("checks the fresh hosted owner before grants or dispatch 
 it.each([false, true])("normalizes a retained former name on fresh hosted admission (work unit: %s)", async workUnit => {
   const h = await fixture(workUnit), selected = h.primary.reference.owner;
   const raw = await h.run({ workItem: { ...selected, name: SlugSchema.parse("former-name") } });
-  const requested = HostedRequestResultSchema.parse(raw);
+  const requested = HostedRequestCommandResultSchema.parse(raw);
   if (requested.state !== "requested" || requested.operationRef === undefined) throw new Error(JSON.stringify(raw));
   expect(parseNativeReviewOperationReference(requested.operationRef).workItem).toEqual(selected);
 });
 
 async function completedHostedPass(workUnit = false, retainLaunch = false) {
   const h = await fixture(workUnit);
-  const requested = HostedRequestResultSchema.parse(await h.run());
+  const requested = HostedRequestCommandResultSchema.parse(await h.run());
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
   h.complete();
   expect(await h.awaitResult(requested.action)).toMatchObject({ state: "clean" });
@@ -349,7 +349,7 @@ it("refuses a completed indexed owner's fresh pass after slug reuse and admits i
 
 it("normalizes a former-name locator before a completed index admits the same owner's next pass", async () => {
   const h = await completedHostedPass(true, true);
-  const raw = HostedRequestResultSchema.parse(await h.runRequest({ ...h.request,
+  const raw = HostedRequestCommandResultSchema.parse(await h.runRequest({ ...h.request,
     additionalPassAuthorization: h.additionalPassAuthorization },
   { workItem: { ...h.primary.reference.owner, name: SlugSchema.parse("former-example") } }));
   expect(raw.state).toBe("requested");
@@ -398,7 +398,7 @@ it("retains the stored Errand owner from hosted request through its actual await
   const h = await fixture();
   const raw = await h.run();
   expect(raw, JSON.stringify(raw)).toMatchObject({ state: "requested", nextAction: "await" });
-  const requested = HostedRequestResultSchema.parse(raw);
+  const requested = HostedRequestCommandResultSchema.parse(raw);
   if (requested.state !== "requested" || requested.operationRef === undefined) throw new Error(JSON.stringify(requested));
   expect(requested.action.operationRef).toBe(requested.operationRef);
   expect(parseNativeReviewOperationReference(requested.operationRef)).toEqual({ repositoryId: projectId,
@@ -413,7 +413,7 @@ it("retains the stored Errand owner from hosted request through its actual await
 it.each(["missing", "foreign-project", "bound-owner", "pending-owner", "malformed", "wrong-id"] as const)(
   "refuses a %s hosted await reference and succeeds after correction", async invalid => {
     const h = await fixture();
-    const requested = HostedRequestResultSchema.parse(await h.run());
+    const requested = HostedRequestCommandResultSchema.parse(await h.run());
     if (requested.state !== "requested" || requested.operationRef === undefined) throw new Error(JSON.stringify(requested));
     const reference = parseNativeReviewOperationReference(requested.operationRef);
     const other = await h.seedMeta("other");
@@ -446,7 +446,7 @@ it.each(["missing", "foreign-project", "bound-owner", "pending-owner", "malforme
 
 it("rejects native hosted locators at a repository root", async () => {
   const h = await fixture();
-  const requested = HostedRequestResultSchema.parse(await h.run());
+  const requested = HostedRequestCommandResultSchema.parse(await h.run());
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
   const store = inRepoStore(createDefaultStorePorts({ checkoutRoot: h.cwd, exec: h.exec }));
   expect(await h.awaitResult(requested.action, { store })).toMatchObject({ error: {
@@ -456,7 +456,7 @@ it("rejects native hosted locators at a repository root", async () => {
 
 it("retains a bound internal hosted owner without an input locator and publishes its locator", async () => {
   const h = await fixture();
-  const requested = HostedRequestResultSchema.parse(await h.run());
+  const requested = HostedRequestCommandResultSchema.parse(await h.run());
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
   h.complete();
   expect(await h.awaitResult({ schemaVersion: 1, handle: requested.handle }, { workItem: h.primary.reference.owner }))
@@ -475,7 +475,7 @@ it("names the ways to give a hosted request a vehicle and requests once the chec
 
 it("preserves hosted project-identity recovery before reference selection", async () => {
   const h = await fixture();
-  const requested = HostedRequestResultSchema.parse(await h.run());
+  const requested = HostedRequestCommandResultSchema.parse(await h.run());
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
   await h.removeProject();
   const input = { schemaVersion: 1, handle: requested.handle };
@@ -488,7 +488,7 @@ it("preserves hosted project-identity recovery before reference selection", asyn
 
 it("checks the indexed owner during request replay and retries with the matching owner", async () => {
   const h = await fixture();
-  const requested = HostedRequestResultSchema.parse(await h.run());
+  const requested = HostedRequestCommandResultSchema.parse(await h.run());
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
   const other = await h.seedMeta("other");
   expect(await h.run({ workItem: other.reference.owner })).toMatchObject({ error: {
@@ -499,7 +499,7 @@ it("checks the indexed owner during request replay and retries with the matching
 
 it("refuses another indexed owner and replays after index repair", async () => {
   const h = await fixture();
-  const requested = HostedRequestResultSchema.parse(await h.run());
+  const requested = HostedRequestCommandResultSchema.parse(await h.run());
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
   const saved = await h.index.read(projectId, h.request);
   if (saved === null) throw new Error("Expected produced owner index");
@@ -517,7 +517,7 @@ it("refuses another indexed owner and replays after index repair", async () => {
 
 it("passes over an owner-index entry written before the flip and indexes the request under its native owner", async () => {
   const earlier = await fixture();
-  if (HostedRequestResultSchema.parse(await earlier.run()).state !== "requested") throw new Error("Expected a request");
+  if (HostedRequestCommandResultSchema.parse(await earlier.run()).state !== "requested") throw new Error("Expected a request");
   const saved = await earlier.index.read(projectId, earlier.request);
   if (saved === null) throw new Error("Expected produced owner index");
   const h = await fixture();
@@ -529,7 +529,7 @@ it("passes over an owner-index entry written before the flip and indexes the req
   expect(await h.index.read(projectId, h.request)).toEqual(leftover);
   const raw = await h.run();
   expect(raw, JSON.stringify(raw)).toMatchObject({ state: "requested" });
-  const requested = HostedRequestResultSchema.parse(raw);
+  const requested = HostedRequestCommandResultSchema.parse(raw);
   expect(await h.index.read(projectId, h.request)).toMatchObject({ workItem: h.primary.reference.owner });
   expect(await h.run()).toEqual(requested);
 });
@@ -538,7 +538,7 @@ it("retains a branch-linked Work Unit UID through default hosted continuation af
   const h = await fixture(true);
   const raw = await h.run();
   expect(raw, JSON.stringify(raw)).toMatchObject({ state: "requested", nextAction: "await" });
-  const requested = HostedRequestResultSchema.parse(raw);
+  const requested = HostedRequestCommandResultSchema.parse(raw);
   if (requested.state !== "requested" || requested.operationRef === undefined) throw new Error(JSON.stringify(requested));
   expect(parseNativeReviewOperationReference(requested.operationRef).workItem).toEqual(h.primary.reference.owner);
   lifecycleSuccess(await h.store.write({ action: "put", reference: h.primary.reference, expected: h.primary.version,
@@ -553,10 +553,10 @@ it("retains a branch-linked Work Unit UID through default hosted continuation af
 
 it("publishes a native hosted source reference outside the sealed result identity", async () => {
   const h = await fixture();
-  const requested = HostedRequestResultSchema.parse(await h.run());
+  const requested = HostedRequestCommandResultSchema.parse(await h.run());
   if (requested.state !== "requested" || requested.operationRef === undefined) throw new Error(JSON.stringify(requested));
   h.complete();
-  const result = HostedAwaitCommandResultSchema.parse(await h.awaitResult(requested.action));
+  const result = HostedAwaitPrintedResultSchema.parse(await h.awaitResult(requested.action));
   if (result.state !== "clean" || result.responseSourceRef === undefined) throw new Error(JSON.stringify(result));
   const snapshot = await createReviewCompositionContext({ ...h, workItem: h.primary.reference.owner }).family.ports.inFlight.readOperationSnapshot();
   if (snapshot.status !== "complete") throw new Error(JSON.stringify(snapshot));
@@ -572,12 +572,12 @@ it("publishes a native hosted source reference outside the sealed result identit
 
 async function hostedProposalFixture(threaded = false) {
   const h = await fixture(false, true, threaded);
-  const requested = HostedRequestResultSchema.parse(await h.run());
+  const requested = HostedRequestCommandResultSchema.parse(await h.run());
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
   h.complete();
   const raw = await h.awaitResult(requested.action);
   expect(raw, JSON.stringify(raw)).toMatchObject({ state: "findings" });
-  const result = HostedAwaitCommandResultSchema.parse(raw);
+  const result = HostedAwaitPrintedResultSchema.parse(raw);
   if (result.state !== "findings" || result.responseSourceRef === undefined) throw new Error(JSON.stringify(result));
   const request = withReviewReport({ schemaVersion: 1,
     source: { kind: "hosted", attemptRef: result.responseSourceRef },
@@ -656,7 +656,7 @@ it("reads an ended hosted source after its working state is pruned", async () =>
 
 async function approvedHostedResponseFixture(threaded: boolean) {
   const h = await hostedProposalFixture(threaded);
-  const proposal = RespondEnvelopeSchema.parse(await h.respond(h.request));
+  const proposal = printedRespond(await h.respond(h.request));
   if (proposal.state !== "awaiting-approval") throw new Error(JSON.stringify(proposal));
   const approved = approveDispositionState({ proposed: proposal.payload.proposal, approvedBy: "test-user",
     approvedAt: new Date().toISOString() });

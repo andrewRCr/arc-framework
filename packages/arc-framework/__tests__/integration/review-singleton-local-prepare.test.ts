@@ -15,10 +15,10 @@ import { createLocalPrepareDependencies } from "../../src/scripts/review-gate/ru
 import { projectStandardReviewObligation } from "../../src/scripts/review-gate/policy/standard-review-projection.js";
 import { resolveReviewRouting } from "../../src/scripts/review-gate/policy/routing.js";
 import { createReviewRequirement } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
-import { LocalPrepareEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
 import { createRepositoryReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
+import { LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => removeGitBackedDir(root))); });
@@ -76,7 +76,7 @@ it("refuses conflicting routing, then records the reserved singleton requirement
     policyJudgment: { invocation: { mode: "force", sourceId: "delegated-agent" } } };
   await expect(inProcessReview.prepare(cwd, { ...request, routingFacts: { ...routingFacts, reviewRisk: "routine" } }))
     .rejects.toThrow(/reserved.*obligation/u);
-  const prepared = LocalPrepareEnvelopeSchema.parse(await inProcessReview.prepare(cwd, request));
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await inProcessReview.prepare(cwd, request));
   expect(prepared).toMatchObject({ state: "ready" });
   if (prepared.state !== "ready") throw new Error("expected reserved local preparation");
   await inProcessReview.attest(cwd, localReviewResult(prepared.payload, "reserved-local-pass", []));

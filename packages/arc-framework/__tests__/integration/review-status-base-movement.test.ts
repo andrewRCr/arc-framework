@@ -25,7 +25,6 @@ import {
   handleReviewPrePublication,
   handleReviewStatus,
 } from "../../src/handlers/review.js";
-import { HostedRequestResultSchema } from "../../src/scripts/review-gate/hosted/request.js";
 import { resolveProcessInteractionContext } from "../../src/lib/command-input/interaction-context.js";
 import { CandidateReviewResponseEvidenceV1Schema, createCandidateReviewResponseEvidence } from
   "../../src/lib/work-unit/candidate-attestation.js";
@@ -72,6 +71,7 @@ import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { frontlinePolicyBoundaryV1, frontlineResolverBoundaryV2 } from "../fixtures/stored-frontline/boundaries-and-replay.js";
+import { HostedRequestCommandResultSchema } from "../../src/scripts/review-gate/hosted/hosted-continuations.js";
 
 const WORK_UNIT = "example";
 const HEAD_REF = `feat/${WORK_UNIT}`;
@@ -613,7 +613,7 @@ async function retainsHostedSource(
       await handleReviewHostedRequest("-", { readText: async () => JSON.stringify({ ...selected.action, ...launch }) });
     }));
     expect(requested.exitCode, requested.stdout + requested.stderr).toBe(0);
-    const request = HostedRequestResultSchema.parse(JSON.parse(requested.stdout));
+    const request = HostedRequestCommandResultSchema.parse(JSON.parse(requested.stdout));
     expect(request).toMatchObject({
       state: "requested",
       nextAction: "await",
@@ -873,7 +873,7 @@ async function retainsHostedSource(
       expect(resumed.exitCode, resumed.stdout + resumed.stderr).toBe(0);
       expect(JSON.parse(resumed.stdout)).toMatchObject({ state: "requested", nextAction: "await" });
       expect((await readBoundary(fixture.root)).boundary?.reservation).toEqual(reservation);
-      const secondRequest = HostedRequestResultSchema.parse(JSON.parse(resumed.stdout));
+      const secondRequest = HostedRequestCommandResultSchema.parse(JSON.parse(resumed.stdout));
       if (secondRequest.nextAction !== "await") throw new Error("expected second review handle");
       const secondReviewedHead = fixture.headSha;
       await writeFile(join(fixture.root, ".arc-fixture", "codex-result.json"), JSON.stringify([[{
@@ -1067,7 +1067,11 @@ describe("singleton hosted review after publication", () => {
     const after = (await readStoredSubmissionBoundaryVersioned(fixture.root, WORK_UNIT, await access(fixture.root))).boundary;
     expect(after).toMatchObject({ schemaVersion: 3, locus: "publication-claimed",
       headSha: await git(fixture.root, ["rev-parse", "HEAD"]), reservation: null });
-    expect(JSON.parse(repaired.stdout)).toMatchObject({ ...after });
+    // the stored action prints as the shared act and its continuation; every other boundary fact prints as stored
+    const { nextAction: storedAction, ...facts } = after ?? {};
+    expect(storedAction).toMatchObject({ kind: "continue-publication" });
+    expect(JSON.parse(repaired.stdout)).toMatchObject({ ...facts, state: "act-ready", nextAction: "push",
+      continuation: { argv: expect.arrayContaining(["arc", "review", "change-request", "open"]) } });
     expect(await readMeta(fixture.root))
       .toMatchObject({ state: "Integrating", nextAction: "push and open the PR" });
 

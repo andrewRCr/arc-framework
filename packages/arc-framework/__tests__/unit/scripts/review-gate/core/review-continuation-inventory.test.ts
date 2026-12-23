@@ -1,0 +1,155 @@
+/** every review and landing result arm names its continuation, a terminal end, or a refusal's remedy */
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { armNextActions, commandResultArms, TERMINAL_NEXT_ACTIONS } from "../../../../../src/scripts/review-gate/core/review-continuation.js";
+import { registerReviewCommandEnvelopeSchemas } from "../../../../../src/scripts/review-gate/core/review-command-envelope-registry.js";
+import type { KernelRegistry } from "../../../../../src/lib/kernel/index.js";
+import { ReviewLaunchEnvelopeSchema } from "../../../../../src/scripts/review-gate/core/review-launch-command-schema.js";
+import { ChangeRequestOpenResultSchema } from "../../../../../src/scripts/review-gate/change-request-open.js";
+import { ChangeRequestResolvePrintedResultSchema, ChecksAwaitPrintedResultSchema }
+  from "../../../../../src/scripts/review-gate/change-request-continuations.js";
+import { IntegrationCheckpointPrintedResultSchema } from "../../../../../src/scripts/integration/checkpoint-continuation.js";
+import { IntegrationMergeResultSchema } from "../../../../../src/scripts/integration/merge.js";
+import { ErrandMergeResultSchema } from "../../../../../src/scripts/integration/errand-merge.js";
+import { BaseMergePrintedResultSchema } from "../../../../../src/scripts/base/merge-continuation.js";
+import { SingletonPrePublicationResultSchema } from "../../../../../src/scripts/review-gate/policy/singleton-pre-publication-result.js";
+import { StandardReviewPolicyCommandRequestSchema } from "../../../../../src/scripts/review-gate/policy/review-policy-driver.js";
+import { projectReviewTerms } from "../../../../../src/scripts/review-gate/review-resolve-envelope.js";
+import { ReviewResolvePrintedEnvelopeSchema } from "../../../../../src/scripts/review-gate/review-resolve-continuations.js";
+
+function registeredEnvelopes(): Map<string, z.ZodType> {
+  const envelopes = new Map<string, z.ZodType>();
+  const registry = { register: (schema: z.ZodType, meta: { id: string }) => { envelopes.set(meta.id, schema); } };
+  registerReviewCommandEnvelopeSchemas(registry as unknown as KernelRegistry);
+  return envelopes;
+}
+
+/** what each command prints, beyond the registered review envelopes */
+const PRINTED_RESULTS: Record<string, z.ZodType> = {
+  "arc review launch": ReviewLaunchEnvelopeSchema,
+  "arc review pre-publication (a design unit's own branch)": SingletonPrePublicationResultSchema,
+  "arc review change-request resolve": ChangeRequestResolvePrintedResultSchema,
+  "arc review change-request open": ChangeRequestOpenResultSchema,
+  "arc review checks await": ChecksAwaitPrintedResultSchema,
+  "arc integrate checkpoint": IntegrationCheckpointPrintedResultSchema,
+  "arc integrate merge": IntegrationMergeResultSchema,
+  "arc errand merge": ErrandMergeResultSchema,
+  "arc base merge": BaseMergePrintedResultSchema,
+};
+
+/** registered envelopes that are not a head-bound vehicle's review or landing step, each with its reason */
+const OFF_PATH: Record<string, string> = {
+  "review-report-envelope": "renders a findings report for display; the response command carries the response",
+  "review-pre-publication-envelope": "the Candidate path's publication boundary, which no head-bound vehicle takes",
+  "review-chunking-resolve-envelope": "a sizing read a caller takes before its own review step; the launch sizes its own target",
+};
+
+/** arms whose next request no single command line carries, or that only another vehicle's own route reaches */
+const KEPT: Record<string, string> = {
+  "review-respond-envelope candidate-advanced / continue-review": "the Candidate path",
+  "review-respond-envelope candidate-current / continue-review": "the Candidate path",
+  "review-respond-envelope delivery-member-advanced / continue-review": "a stack member's route",
+  "review-respond-envelope delivery-member-current / continue-review": "a stack member's route",
+  "review-respond-envelope delivery-correction-required / continue-delivery-correction":
+    "a stack member's route, whose correctionAction carries argv and input",
+  "review-respond-envelope ready-to-settle / settle-hosted": "each hosted finding settles by its own request",
+  "review-respond-envelope settled / continue-review": "the vehicle's own site command resolves the next look",
+  "review-respond-envelope already-settled / continue-review": "the vehicle's own site command resolves the next look",
+  "review-respond-envelope singleton-advanced / continue-review": "the fix round re-enters at a head the response does not name",
+  "review-respond-envelope singleton-current / continue-review": "the fix round re-enters at a head the response does not name",
+  "review-respond-envelope errand-advanced / continue-review": "the fix round re-enters at a head the response does not name",
+  "review-respond-envelope errand-current / continue-review": "the fix round re-enters at a head the response does not name",
+  "review-respond-envelope actor-mismatch / respond-again": "a settlement replay's invalidation, read by the merge verb",
+  "review-respond-envelope missing-record / respond-again": "a settlement replay's invalidation, read by the merge verb",
+  "review-resolve-envelope findings / respond": "the read's own result already named its response source",
+  "review-hosted-request-envelope rate-limited|transient-unavailable / try-next-source":
+    "only the caller holds the policy request the source fell through from",
+  "review-hosted-await-envelope rate-limited|transient-unavailable / try-next-source":
+    "only the caller holds the policy request the source fell through from",
+  "arc review change-request resolve merged-stale-head / reconcile-head": "the newer head is the vehicle's own reconcile",
+  "arc integrate checkpoint candidate-publication-required / resume-pre-publication": "the Candidate path",
+  "arc integrate checkpoint candidate-publication-required / refresh-shipped-delivery": "the Candidate path",
+  "arc integrate checkpoint blocked / run-convergence-verification": "the Candidate path",
+  "arc base merge skipped-clean / continue-reconcile": "the reconcile step that invoked the base merge is the caller's",
+};
+
+/** arms that carry their continuation below the top level */
+const NAMED_IN_PAYLOAD: Record<string, string> = {
+  "arc integrate merge awaiting-checks / retry": "payload.retry",
+};
+
+/** a member that names what runs next: required, and able to carry an argv */
+function names(arm: z.ZodObject, member: string): boolean {
+  const schema: unknown = arm.shape[member];
+  return schema instanceof z.ZodType && !schema.safeParse(undefined).success;
+}
+
+type ArmClass = "terminal" | "continued" | "remedied" | "refusal-remedied" | "refusal" | "uncontinued";
+
+function classify(arm: z.ZodObject): ArmClass {
+  if ("error" in arm.shape) return names(arm, "remedy") ? "refusal-remedied" : "refusal";
+  if (names(arm, "continuation")) return "continued";
+  // an arm that names its next action only as an object has no action name to classify
+  const actions = armNextActions(arm) ?? ["unnamed"];
+  if (actions.every(action => TERMINAL_NEXT_ACTIONS.has(action))) return names(arm, "remedy") ? "refusal-remedied" : "terminal";
+  return names(arm, "remedy") ? "remedied" : "uncontinued";
+}
+
+function literalOf(arm: z.ZodObject, member: string): string {
+  const schema: unknown = arm.shape[member];
+  if (schema instanceof z.ZodLiteral) return [...schema.values].map(String).join("|");
+  if (schema instanceof z.ZodEnum) return schema.options.map(String).join("|");
+  return "-";
+}
+
+function armKey(command: string, arm: z.ZodObject): string {
+  const code = arm.shape.error instanceof z.ZodObject ? literalOf(arm.shape.error, "code") : undefined;
+  return code === undefined
+    ? `${command} ${literalOf(arm, "state")} / ${literalOf(arm, "nextAction")}`
+    : `${command} ${literalOf(arm, "mode")} refused ${code}`;
+}
+
+function inventory(): { key: string; class: ArmClass }[] {
+  const results = new Map<string, z.ZodType>(Object.entries(PRINTED_RESULTS));
+  for (const [id, schema] of registeredEnvelopes()) if (!(id in OFF_PATH)) results.set(id, schema);
+  return [...results].flatMap(([command, schema]) => commandResultArms(schema)
+    .map(arm => ({ key: armKey(command, arm), class: classify(arm) })));
+}
+
+describe("the review continuation inventory", () => {
+  it("covers every registered review envelope", () => {
+    const rows = inventory();
+    const uncovered = [...registeredEnvelopes().keys()]
+      .filter(id => !(id in OFF_PATH) && !rows.some(row => row.key.startsWith(`${id} `)));
+    expect(uncovered).toEqual([]);
+  });
+
+  it("finds no arm with an ordinary next action that names no command", () => {
+    const unnamed = inventory().filter(row => row.class === "uncontinued" && !(row.key in KEPT) && !(row.key in NAMED_IN_PAYLOAD));
+    expect(unnamed.map(row => row.key)).toEqual([]);
+  });
+
+  it("keeps only arms that still name no command", () => {
+    const uncontinued = new Set(inventory().filter(row => row.class === "uncontinued").map(row => row.key));
+    expect(Object.keys({ ...KEPT, ...NAMED_IN_PAYLOAD }).filter(key => !uncontinued.has(key))).toEqual([]);
+  });
+
+  it("tells the hand-composed Errand entry apart from the terms a resolve result reports", () => {
+    const terms = projectReviewTerms(["delegated-agent"], { obligation: "required", count: 1, retrigger: "full-final" }, false);
+    expect(StandardReviewPolicyCommandRequestSchema.safeParse(terms).success).toBe(false);
+    expect(StandardReviewPolicyCommandRequestSchema.safeParse({ reviewTerms: terms }).success).toBe(false);
+  });
+
+  it("names the opening verb for a policy reservation and for each change-request resolution that needs one", () => {
+    const continued = (command: string, schema: z.ZodType) => commandResultArms(schema)
+      .filter(arm => names(arm, "continuation")).map(arm => armKey(command, arm));
+    expect(continued("arc review resolve", ReviewResolvePrintedEnvelopeSchema)).toEqual(expect.arrayContaining([
+      "arc review resolve awaiting-change-request / open-change-request", "arc review resolve act-ready / push"]));
+    expect(continued("arc review pre-publication", SingletonPrePublicationResultSchema))
+      .toContain("arc review pre-publication act-ready / push");
+    expect(continued("arc review change-request resolve", ChangeRequestResolvePrintedResultSchema)).toEqual(expect.arrayContaining([
+      "arc review change-request resolve none / create-change-request",
+      "arc review change-request resolve closed-unmerged / reopen-change-request",
+      "arc review change-request resolve open / reuse-change-request"]));
+  });
+});

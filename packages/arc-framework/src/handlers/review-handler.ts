@@ -77,6 +77,8 @@ export async function executeReviewHandler(input: {
   checkRepository?(root: string): Promise<void>;
   /** Corrective continuation for an execution refusal, given the request exactly as submitted. */
   remedyFor?(error: unknown, submittedRequest: unknown): SpineRemedy | undefined;
+  /** name the command an ordinary result's next action runs, given the request it answered */
+  continueWith?(request: unknown, result: unknown): unknown;
 }): Promise<void> {
   const errorSchema = input.errorSchema ?? ReviewCommandErrorEnvelopeSchema;
   const operand = ReviewCommandInputSchema.safeParse({ input: input.source });
@@ -124,7 +126,7 @@ export async function executeReviewHandler(input: {
   }
 
   try {
-    const result = input.resultSchema.parse(rawResult);
+    const result = input.resultSchema.parse(input.continueWith?.(request, rawResult) ?? rawResult);
     input.dependencies.write(`${JSON.stringify(result)}\n`);
   } catch (error) {
     emitReviewCommandError(input.mode, error, "output", input.dependencies, errorSchema);

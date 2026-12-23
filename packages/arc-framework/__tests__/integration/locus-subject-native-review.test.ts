@@ -22,13 +22,13 @@ import { createAgendaReadPort } from "../../src/commands/agenda/compile-input.js
 import { assertSessionInitProbeResult } from "../../src/commands/status/schema.js";
 import { createRawGitExec } from "../../src/lib/io-context.js";
 import { SingletonPublicationBoundarySchema } from "../../src/lib/store/kinds/review/integration-boundary/singleton.js";
-import { LocalPrepareEnvelopeSchema, LocalAttestEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { publishNativeReviewApproval } from "../../src/scripts/review-gate/runtime/native-review-approval.js";
 import { composeReviewDispositionRecord } from "../../src/lib/store/kinds/review/evidence/composed-record.js";
 import { createRepositoryReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js";
 import { resolveReviewSourceInvocation } from "../../src/scripts/review-gate/runtime/source-invocation.js";
 import { bindReviewSourceReference, parseReviewSourceReference } from "../../src/scripts/review-gate/core/review-source-reference.js";
+import { LocalAttestCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
 async function singletonCheckout(workflow?: "prepare-work-unit" | "integrate-work-unit") {
   const h = await createReviewRepositoryHarness(); onTestFinished(h.cleanup);
@@ -134,11 +134,11 @@ it("recovers a stored pending fix after execution pruning and keeps its source o
     = await singletonCheckout();
   await writeSubmissionBoundary(cwd, boundary, null, { store: h.reference.store, owner: primary.reference.owner });
   const invocation = { ...h.native, workItem: primary.reference.owner };
-  const prepared = LocalPrepareEnvelopeSchema.parse(await inProcessReview.prepare(cwd, { schemaVersion: 1,
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await inProcessReview.prepare(cwd, { schemaVersion: 1,
     evaluatorIdentity: "independent-reviewer", routingFacts: { contentKind: "code-bearing", reviewRisk: "routine",
       changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary" } }, invocation));
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
-  const attested = LocalAttestEnvelopeSchema.parse(await inProcessReview.attest(cwd, {
+  const attested = LocalAttestCommandEnvelopeSchema.parse(await inProcessReview.attest(cwd, {
     ...localReviewResult(prepared.payload, "pending-native-review", [{ findingId: "fix-1", severity: "major",
       locus: "example.ts:1", evidenceUrlOrId: "source:example.ts:1" }]), operationRef: prepared.payload.operationRef,
   }, invocation));

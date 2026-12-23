@@ -1,7 +1,6 @@
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import type { GitExec } from "../../src/lib/git/exec.js";
 import type { ReviewAdditionalPassAuthorization } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
-import { ReviewResolveCommandEnvelopeSchema } from "../../src/scripts/review-gate/review-resolve-envelope.js";
 import type { ReviewCeilingOverride } from "../../src/scripts/review-gate/policy/review-ceiling-override.js";
 import type { StandardReviewObligationProjection } from "../../src/scripts/review-gate/policy/standard-review-projection-schema.js";
 import { LocalPrepareEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
@@ -41,7 +40,7 @@ import { ApprovedDispositionRecordSchema } from "../../src/scripts/review-gate/c
 import { createDispositionSet, proposeDispositionSet, approveDispositionState } from
   "../../src/scripts/review-gate/core/dispositions.js";
 import { bindReviewSourceReference } from "../../src/scripts/review-gate/core/review-source-reference.js";
-import { createHostedAdmission, HostedRequestHandleSchema, HostedRequestResultSchema, type HostedRequestHandle } from "../../src/scripts/review-gate/hosted/request.js";
+import { createHostedAdmission, HostedRequestHandleSchema, type HostedRequestHandle } from "../../src/scripts/review-gate/hosted/request.js";
 import type { IncrementalReviewScope } from "../../src/scripts/review-gate/core/incremental-review-scope.js";
 import {
   createReviewRequirement,
@@ -64,7 +63,6 @@ import {
   recordLaneResponsePerformance,
 } from "../../src/scripts/review-gate/lane-progress.js";
 import { responsePolicyRequestFixture } from "../fixtures/review-response-policy.js";
-import { ChangeRequestResolveResultSchema } from "../../src/scripts/review-gate/change-request.js";
 import { ReviewStatusCommandResultSchema } from "../../src/scripts/review-gate/status.js";
 import {
   readErrandRoutedObligation,
@@ -75,6 +73,10 @@ import { makeGitExec } from "../helpers/integration.js";
 import { runHandlerAt } from "../helpers/handler.js";
 import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
+import { LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
+import { HostedRequestCommandResultSchema } from "../../src/scripts/review-gate/hosted/hosted-continuations.js";
+import { ReviewResolvePrintedEnvelopeSchema } from "../../src/scripts/review-gate/review-resolve-continuations.js";
+import { ChangeRequestResolvePrintedResultSchema } from "../../src/scripts/review-gate/change-request-continuations.js";
 
 // Every Errand here is an in-repo identity ref, its reviews in the repository's own operation stores.
 useInRepoStoreForEach();
@@ -379,7 +381,7 @@ async function prepareErrandLocal(errand: LocalErrandFixture, coverageAdmission?
 }) {
   const { output, exitCodes } = await runErrandLocalPrepare(errand, coverageAdmission);
   expect(exitCodes, output.join("")).toEqual([]);
-  return LocalPrepareEnvelopeSchema.parse(JSON.parse(output.join("")));
+  return LocalPrepareCommandEnvelopeSchema.parse(JSON.parse(output.join("")));
 }
 
 async function runErrandLocalPrepare(errand: LocalErrandFixture, coverageAdmission?: {
@@ -921,7 +923,7 @@ describe("ordinary resolve next-pass records", () => {
         remedy: { argv: ["arc", "review", "hosted", "request", "-"],
           text: expect.stringMatching(/Drop `invocation` and submit the action otherwise unchanged to `arc review hosted request -`/u) } });
 
-      const requested = HostedRequestResultSchema.parse(JSON.parse(retried.stdout));
+      const requested = HostedRequestCommandResultSchema.parse(JSON.parse(retried.stdout));
       if (requested.state !== "requested") throw new Error(retried.stdout);
       const awaitAction = { ...requested.action, timeoutSeconds: 1, initialPollIntervalSeconds: 1 };
       const wait = (action: unknown) => runHandlerAt(errand.root, () => handleReviewHostedAwait("-", {
@@ -1208,7 +1210,7 @@ describe("full Errand cadence", () => {
           message: expect.stringMatching(/requires a pull request\. Open it with `arc review change-request open --head-ref <branch> --head-sha [0-9a-f]{40} --title-file <title-file> --body-file <body-file> --source codex-pr`; an Errand adds `-` and gives it this review request on stdin\. Follow the result's continuation to the first hosted request\.$/u),
         }]),
       } });
-    const diagnostic = ReviewResolveCommandEnvelopeSchema.parse(waiting.result).diagnostics
+    const diagnostic = ReviewResolvePrintedEnvelopeSchema.parse(waiting.result).diagnostics
       .find(entry => entry.code === "source-awaits-change-request");
     const command = /`arc review change-request open [^`]*--source ([\w-]+)`/u.exec(diagnostic?.message ?? "");
     if (command === null) throw new Error(`expected the opening verb in: ${diagnostic?.message}`);
@@ -1217,7 +1219,7 @@ describe("full Errand cadence", () => {
       const { headRef, headSha } = errand.statusTarget;
       const resolved = await runHandlerAt(errand.root, () => handleReviewChangeRequestResolve({ headRef, headSha }));
       expect(resolved.exitCode, resolved.stderr || resolved.stdout).toBe(0);
-      const changeRequest = ChangeRequestResolveResultSchema.parse(JSON.parse(resolved.stdout));
+      const changeRequest = ChangeRequestResolvePrintedResultSchema.parse(JSON.parse(resolved.stdout));
       expect(changeRequest.state).toBe("open");
       const status = await runHandlerAt(errand.root, () => handleReviewStatus({
         target: JSON.stringify(changeRequest.targetRef), ...(source === undefined ? {} : { source }),

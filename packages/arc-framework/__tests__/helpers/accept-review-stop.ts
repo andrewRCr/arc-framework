@@ -1,6 +1,6 @@
 import { expect } from "vitest";
 import { handleReviewStop } from "../../src/handlers/review-stop.js";
-import { ReviewStopEnvelopeSchema } from "../../src/scripts/review-gate/core/review-stop-command-schema.js";
+import { ReviewStopCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-stop-continuation.js";
 
 /** record an exact stop through the JSON handler and return its durable decision */
 export async function acceptReviewStop(cwd: string, invocation?: Parameters<typeof handleReviewStop>[3]) {
@@ -8,7 +8,7 @@ export async function acceptReviewStop(cwd: string, invocation?: Parameters<type
     let output = "";
     await handleReviewStop("-", { resolveRoot: () => cwd, readText: async () => JSON.stringify(request),
       write: text => { output += text; }, setExitCode: code => { expect(code, output).toBe(0); } }, undefined, invocation);
-    return ReviewStopEnvelopeSchema.parse(JSON.parse(output));
+    return ReviewStopCommandEnvelopeSchema.parse(JSON.parse(output));
   };
   const offer = await call({ schemaVersion: 1, action: "offer" });
   if (offer.state !== "offered") throw new Error("Expected a stop offer");

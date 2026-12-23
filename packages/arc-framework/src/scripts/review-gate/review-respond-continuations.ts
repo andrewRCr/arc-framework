@@ -1,0 +1,112 @@
+/** the commands a response's results name next, with their input */
+import type { z } from "zod";
+import { continueResult, continuedResultSchema, reviewContinuation, type ReviewContinuation }
+  from "./core/review-continuation.js";
+import { prepareContinuation, reduceContinuation, LOCAL_PREPARE_ARGV, RESPOND_ARGV }
+  from "./core/review-local-continuations.js";
+import { ReviewRespondCommandEnvelopeSchema } from "./review-respond-envelope.js";
+import { fixCheckCommand } from "./core/fix-not-performed-envelope.js";
+
+const LAUNCH_ARGV = ["arc", "review", "launch", "-"] as const;
+
+/**
+ * states only another vehicle's own route reaches, each naming its next command in its own members, and the states
+ * whose next request no single command line carries: a settlement of each hosted finding by its own request, a
+ * settled hosted lane whose next look the vehicle's own site command resolves, a fix round's re-entry at a head the
+ * response does not name, and the replay's invalidations the merge verb reads
+ */
+export const RESPOND_KEPT_STATES = [
+  "candidate-advanced", "candidate-current", "delivery-member-advanced", "delivery-member-current",
+  "delivery-correction-required", "ready-to-settle", "singleton-advanced", "singleton-current", "errand-advanced",
+  "errand-current", "actor-mismatch", "missing-record", "settled continue-review", "already-settled continue-review",
+] as const;
+const KEPT = new Set<string>(RESPOND_KEPT_STATES);
+
+type Request = Readonly<Record<string, unknown>>;
+type Result = z.infer<typeof ReviewRespondCommandEnvelopeSchema>;
+type Ask = { reference: string; revision: string; edits?: readonly unknown[] };
+
+function withoutMembers(request: Request, ...members: string[]): Request {
+  return Object.fromEntries(Object.entries(request).filter(([member]) => !members.includes(member)));
+}
+
+/** a criteria response's reply carries no lane request, since the criteria read spends no code pass */
+function criteriaRequest(request: Request): boolean {
+  const source = request.source;
+  return typeof source === "object" && source !== null && "kind" in source && source.kind === "criteria";
+}
+
+/** the Owner's approval of the offered response, answering its ask */
+function approvalContinuation(request: Request, ask: Ask | undefined, criteria: boolean): ReviewContinuation {
+  const invariant = "The response is offered for the Owner's approval.";
+  if (ask === undefined) {
+    return reviewContinuation({ invariant, correction: "Submit the approved response", argv: RESPOND_ARGV,
+      stdin: { schemaVersion: 1, source: request.source }, supply: [
+        { path: ["dispositions"], detail: "The offered disposition set, with the Owner's approval." },
+        { path: ["policyRequest"], detail: "The lane's resolve request, bound to the payload's approvalPolicyBinding." },
+      ] });
+  }
+  // the approval answers the ask's current revision, which carries every edit the author made to the offer
+  const edits = ask.edits === undefined || ask.edits.length === 0 ? {} : { edits: ask.edits };
+  return reviewContinuation({ invariant, correction: "Reply to the ask with the Owner's approval", argv: RESPOND_ARGV,
+    stdin: { ...withoutMembers(request, "reply", "edits"), ...edits,
+      reply: { action: "approve", reference: ask.reference, revision: ask.revision } },
+    supply: [
+      { path: ["reply", "groupIds"], detail: "Every group the ask offers, as the Owner approves them." },
+      { path: ["reply", "approval"], detail: "The Owner's approvedBy and approvedAt." },
+      ...(criteria ? [] : [{ path: ["reply", "policyRequest"],
+        detail: "The lane's resolve request, bound to the payload's approvalPolicyBinding." }]),
+    ] });
+}
+
+function fixContinuation(request: Request, payload: Extract<Result, { state: "ready-to-fix" }>["payload"]): ReviewContinuation {
+  if ("fixAuthorization" in payload) {
+    const reply = request.reply as { policyRequest?: unknown } | undefined;
+    const policyRequest = request.policyRequest ?? reply?.policyRequest;
+    const approvedHead = payload.fixAuthorization.oldHeadSha;
+    return reviewContinuation({ invariant: "The response is approved and its fix is authorized.",
+      correction: "Commit the fix, check it, then submit the verified fix", argv: RESPOND_ARGV,
+      stdin: { schemaVersion: 1, source: request.source, policyRequest, dispositions: payload.dispositions },
+      supply: [{ path: ["verifiedFix", "checkResult"], detail: `The JSON of \`${fixCheckCommand(approvedHead)}\` at the committed fix head.` }] });
+  }
+  return reviewContinuation({ invariant: "The criteria response is approved and its fixes are authorized.",
+    correction: "Commit the fixes, then launch the bounded criteria read", argv: LAUNCH_ARGV,
+    stdin: { schemaVersion: 1, purpose: "follow-up", criteriaFixesOf: payload.criteriaRecord.key.number,
+      criteriaFixWitness: { pass: payload.criteriaRecord.key.number, findingIds: payload.criteriaFixFindingIds } },
+    supply: [{ path: ["marks"], detail: "The author's marks for the criteria the fixes touched." }] });
+}
+
+function nameAfterRespond(request: Request, result: Result): ReviewContinuation | undefined {
+  if (KEPT.has(result.state) || KEPT.has(`${result.state} ${result.nextAction}`)) return undefined;
+  switch (result.state) {
+    case "awaiting-approval":
+      return approvalContinuation(request, result.payload.ask, criteriaRequest(request));
+    case "ready-to-fix": return fixContinuation(request, result.payload);
+    case "settled": case "already-settled":
+      return "operationId" in result.payload ? reduceContinuation(result.payload, "The response is settled.") : undefined;
+    case "local-result-accepted": return reduceContinuation(result.payload.attestation.payload, "The Owner accepted the result.");
+    case "fix-not-performed":
+      return reviewContinuation({ invariant: result.payload.interactionText, correction: "Submit the verified fix",
+        argv: RESPOND_ARGV, stdin: withoutMembers(request, "verifiedFix", "settledFixTarget"),
+        supply: [{ path: ["verifiedFix"], detail: "The performed fix's check result, or its applicability and evidence." }] });
+    case "stale-target": return prepareContinuation("The head moved after the read.");
+    case "separation-failure":
+      return reviewContinuation({ invariant: "The Owner decides whether to accept the result or rerun it.",
+        correction: "Reply to the ask", argv: RESPOND_ARGV,
+        stdin: { ...withoutMembers(request, "separationReply"),
+          separationReply: { reference: result.payload.ask.reference, revision: result.payload.ask.revision } },
+        supply: [{ path: ["separationReply", "action"],
+          detail: "accept, with the Owner's acceptedBy and acceptedAt, or rerun, with the prepare request." }] });
+    case "rerun-local-review":
+      return reviewContinuation({ invariant: "The Owner chose to rerun the read.", correction: "Prepare it again",
+        argv: LOCAL_PREPARE_ARGV, stdin: result.payload.prepareInput });
+    case "delivery-correction-required": case "ready-to-settle": case "supersession-refused": case "conditional-authority-withdrawn":
+    case "conditional-authority-withdrawal-refused": case "candidate-advanced": case "candidate-current": case "singleton-advanced":
+    case "singleton-current": case "errand-advanced": case "errand-current": case "delivery-member-advanced":
+    case "delivery-member-current": case "actor-mismatch": case "missing-record": return undefined;
+  }
+}
+
+export const ReviewRespondPrintedEnvelopeSchema = continuedResultSchema(ReviewRespondCommandEnvelopeSchema,
+  { kept: RESPOND_KEPT_STATES });
+export const continueAfterRespond = continueResult(ReviewRespondCommandEnvelopeSchema, nameAfterRespond);

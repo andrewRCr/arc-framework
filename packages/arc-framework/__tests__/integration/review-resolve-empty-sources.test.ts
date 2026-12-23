@@ -6,7 +6,6 @@ import { handleReviewResolve } from "../../src/handlers/review.js";
 import { serializeTransientIdentityRecord, TransientIdentityRecordV3Schema } from "../../src/lib/errand/identity-record.js";
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
-import { LocalPrepareEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { createRepositoryReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js";
 import { projectReviewPolicyAttempt } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
 import { projectStandardReviewObligation } from "../../src/scripts/review-gate/policy/standard-review-projection.js";
@@ -17,6 +16,7 @@ import { inProcessReview, localReviewResult } from "../helpers/in-process-review
 import { makeGitExec } from "../helpers/integration.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
 useInRepoStoreForEach();
 
@@ -81,7 +81,7 @@ async function errand() {
 async function reviewedErrand(outcome: "clean" | "findings") {
   const fixture = await errand();
   await fixture.setSources(["delegated-agent"]);
-  const prepared = LocalPrepareEnvelopeSchema.parse(await inProcessReview.prepare(fixture.root, {
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await inProcessReview.prepare(fixture.root, {
     schemaVersion: 1, evaluatorIdentity: "independent-reviewer", routingFacts,
   }));
   if (prepared.state !== "ready") throw new Error(`Expected a local review: ${JSON.stringify(prepared)}`);

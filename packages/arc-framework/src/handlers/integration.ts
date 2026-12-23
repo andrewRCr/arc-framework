@@ -21,6 +21,7 @@ import {
   type IntegrationCheckpointResult,
 } from "../scripts/integration/checkpoint.js";
 import { createIntegrationCheckpointDependencies } from "../scripts/integration/checkpoint-composition.js";
+import { continueCheckpoint, IntegrationCheckpointPrintedResultSchema } from "../scripts/integration/checkpoint-continuation.js";
 import { createIntegrationMergeDependencies } from "../scripts/integration/merge-composition.js";
 import { resolveReviewInvocation, type ReviewInvocationInput, type ReviewInvocationOptions } from "../scripts/review-gate/runtime/invocation.js";
 import { resolveNamedReviewWorkUnitInvocation } from "../scripts/review-gate/runtime/review-work-unit.js";
@@ -163,9 +164,9 @@ export async function handleIntegrationCheckpoint(
     return;
   }
   try {
-    const result = IntegrationCheckpointResultSchema.parse(
+    const result = IntegrationCheckpointPrintedResultSchema.parse(continueCheckpoint(IntegrationCheckpointResultSchema.parse(
       await dependencies.checkpoint(cwd, parsed.data.name),
-    );
+    )));
     dependencies.write(`${JSON.stringify(result)}\n`);
   } catch (error) {
     dependencies.write(`${JSON.stringify(checkpointOperationRefusal(
