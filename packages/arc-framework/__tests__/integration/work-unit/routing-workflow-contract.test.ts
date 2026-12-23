@@ -306,6 +306,9 @@ describe("routing workflow contract", () => {
     expect(steps, "each step is present").not.toContain(-1);
     expect(steps, "the edits are stored before an entry goes, and readiness is read last").toEqual([...steps].sort((a, b) => a - b));
     expect(pass).toMatch(softWrappedPattern(/before\s+removing\s+any\s+entry/iu));
+    expect(pass, "an entry that changed since is settled again, not removed")
+      .toMatch(softWrappedPattern(/remove\s+each\s+entry[^.]*listed\s+ID\s+and\s+version\s+still\s+match[^.]*settle\s+a\s+changed\s+one\s+again/iu));
+    expect(pass, "removal never waits for the finished draft's approval").toMatch(softWrappedPattern(/\bsave\s+approves\s+nothing\b/iu));
     expect(section(workflow, "\n## Capture the draft", "\n## Next Step"), "the check that pass borrows")
       .toMatch(softWrappedPattern(/`arc status --json`[^.]*\.[^.]*no\s+`files`\s+or\s+`copies`\s+entries[^.]*conflict\s+blocks/u));
   });

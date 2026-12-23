@@ -171,9 +171,10 @@ At the Owner's pass, show each outcome and its `_Shapes:_`, any Owner-decided pa
 advisory. On confirmation, execute through the binding and leave the dispositions table. Its removals come last: before
 removing any entry, run `arc check increment`, then save the pass's edits and confirm they are stored, by the `arc save`
 and `arc status --json` steps under [Capture the draft](#capture-the-draft). That save approves nothing; the approval
-there still governs the finished draft. Then remove each entry the pass settled here and re-assess readiness. This is
-the pass that makes the draft ready; it leaves the pending count at zero. These readiness states describe a draft's
-maturity for cross-session continuity; a draft is `formalization-ready` when the method returns `ready`.
+there still governs the finished draft. Then remove each entry the pass settled here while its listed ID and version
+still match what it reviewed, settle a changed one again, and re-assess readiness. This is the pass that makes the draft
+ready; it leaves the pending count at zero. These readiness states describe a draft's maturity for cross-session
+continuity; a draft is `formalization-ready` when the method returns `ready`.
 
 **Coherence-consolidation (`high`-only, suggest-not-enforce).** A draft that iterates across many sessions
 accretes superseded sketch beside current design — the design can be settled while the document is not yet a
