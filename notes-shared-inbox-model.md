@@ -520,7 +520,7 @@ Background only. `spec-shared-inbox-model.md` holds every rule and decision.
 ### Other units it touches
 
 - **`review-orchestration-right-sizing`** changes the Errand open, close and abandon code that D1.4 also changes. Check
-  its state before cutting those tasks.
+  its state before starting those tasks.
 - **`autonomy-levels`** agreed the stops in D2.8. State each by its condition, and keep the kind as a label, since the
   two units' terms are still being reconciled. The kinds are those in `spec-review-orchestration-right-sizing.md` §
   Ground rules. No level reaches housekeeping and none is planned. The records need no room for one: a sweep's
@@ -564,6 +564,14 @@ Background only. `spec-shared-inbox-model.md` holds every rule and decision.
       months.
     - [Zulip][zulip-claims] treats a claim as inactive after two weeks without a pull request update.
     - No evidence was found for an ideal pool size, short-list length or review period.
+
+### Small points for the build
+
+- `errand-return.test.ts` gives an entry a second open Errand by moving a copy that came back into it. Task 2.1.b
+  refuses that move, so the test needs its second holder another way.
+- Deleting a receipt needs its key and version. `readRoutingReceipts` reads both and returns only the content.
+- When two clones have each started one entry, an abandon leaves it with the other Errand (`prepareReturnEntry`), so a
+  removal that names the abandoned copy as the entry that stays still lands.
 
 ### Small points for the guidance
 
