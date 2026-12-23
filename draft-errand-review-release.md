@@ -41,9 +41,10 @@ policy rests on).
 
 ## Success Signal
 
-- An approved queue's `determinate` Errand whose rounds hold only fixes goes through its merge with no ask.
-- A granted Errand whose rounds hold only fixes, or declines of reviewer-minor findings, reaches its merge ask with no
-  ask between. The ask leads with what rides.
+- An approved queue's `determinate` Errand whose rounds hold only fixes goes through its merge with no ask, where the
+  queue's approval gave the merge ahead and every condition holds.
+- A granted Errand whose rounds hold only fixes, or declines of reviewer-minor findings, is asked nothing at a review
+  round. Where something rides, its merge ask leads with it.
 - A decline of a finding the reviewer graded major or critical stops at that look, whatever grade the session gave it.
 - No run does more review unasked than the pass ceiling as it stood and two rounds of fix reads per pass.
 - Nothing is replied, resolved or dismissed on the host for a riding finding before the person's word, and a merge given
