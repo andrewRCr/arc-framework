@@ -19,6 +19,68 @@ it("retains the named required check and the run that reported it", async () => 
   await expect(observe(host)).resolves.toMatchObject({ state: "green", checks: [{ name: "Lint", witness }] });
 });
 
+const buckets = { pass: "SUCCESS", fail: "FAILURE", pending: "IN_PROGRESS" } as const;
+
+function lintRow(run: number, job: number, bucket: keyof typeof buckets = "pass") {
+  return { name: "Lint", state: buckets[bucket], bucket, link: `https://github.com/owner/repo/actions/runs/${run}/job/${job}` };
+}
+
+// a newer run number than the pull request's own run, so only a key that includes the trigger keeps both
+const pushRun = (overrides: Record<string, unknown> = {}) => pullRequestRun({
+  id: 152, run_number: 9, event: "push", pull_requests: [], ...overrides,
+});
+
+it("counts a required check that a pull request run and a push run of one workflow both passed", async () => {
+  const host = publishedCheckHost({ rows: () => [lintRow(151, 123), lintRow(152, 124)], runs: () => [pullRequestRun(), pushRun()] });
+  await expect(observe(host)).resolves.toMatchObject({ state: "green", checks: [{ name: "Lint", state: "green", witness }] });
+});
+
+it("counts a required check that runs only on push", async () => {
+  const host = publishedCheckHost({ rows: () => [lintRow(152, 124)], runs: () => [pushRun()] });
+  await expect(observe(host)).resolves.toEqual({
+    schemaVersion: 1, mode: "review-checks-observe", ...publishedTarget,
+    state: "green", nextAction: "complete", checks: [{ name: "Lint", state: "green" }],
+  });
+});
+
+it.each([
+  ["a run that a newer run of the same workflow and trigger replaced", [lintRow(150, 120, "fail"), lintRow(151, 123)],
+    [pullRequestRun({ id: 150, run_number: 7, conclusion: "failure" }), pullRequestRun()]],
+  ["an attempt that a newer attempt of the same run replaced", [lintRow(151, 120, "fail"), lintRow(151, 123)], [pullRequestRun({ run_attempt: 2 })]],
+  ["a hand dispatch", [lintRow(153, 125, "fail"), lintRow(151, 123)],
+    [pullRequestRun({ id: 153, run_number: 10, event: "workflow_dispatch", pull_requests: [], conclusion: "failure" }),
+      pullRequestRun()]],
+] as const)("leaves out a row from %s", async (_label, rows, runs) => {
+  const host = publishedCheckHost({ rows: () => [...rows], runs: () => [...runs], attemptJobs: [123] });
+  await expect(observe(host)).resolves.toMatchObject({
+    state: "green", checks: [{ name: "Lint", state: "green", witness: { runId: 151 } }],
+  });
+});
+
+const runOutcome = (bucket: keyof typeof buckets) => bucket === "pending" ? { status: "in_progress", conclusion: null }
+  : { conclusion: bucket === "pass" ? "success" : "failure" };
+
+it.each([
+  ["fail", "pass", "failed"],
+  ["fail", "pending", "failed"],
+  ["pass", "pending", "pending"],
+] as const)("reads a push run's %s beside the pull request run's %s as %s", async (push, own, state) => {
+  // the push run is the older one, so it stays counted only while the trigger keeps the two apart
+  const host = publishedCheckHost({
+    rows: () => [lintRow(152, 124, push), lintRow(151, 123, own)],
+    runs: () => [pushRun({ run_number: 7, ...runOutcome(push) }), pullRequestRun(runOutcome(own))],
+  });
+  await expect(observe(host)).resolves.toMatchObject({ state, checks: [{ name: "Lint", state }] });
+});
+
+it("counts required rows outside GitHub Actions by the same rule", async () => {
+  const row = (bucket: "pass" | "fail", build: number) => ({
+    name: "Lint", state: buckets[bucket], bucket, link: `https://ci.example.com/build/${build}`,
+  });
+  const host = publishedCheckHost({ rows: () => [row("fail", 1), row("pass", 2)] });
+  await expect(observe(host)).resolves.toMatchObject({ state: "failed", checks: [{ name: "Lint", state: "failed" }] });
+});
+
 it("uses the pull request's own workflow run when the required rollup is empty", async () => {
   const host = publishedCheckHost({ runs: () => [pullRequestRun()] });
   await expect(observe(host)).resolves.toMatchObject({ state: "green", checks: [{ name: "CI", witness }] });

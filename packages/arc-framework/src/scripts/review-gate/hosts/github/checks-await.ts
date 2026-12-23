@@ -1,7 +1,7 @@
 /** GitHub required-check observations for one pull request. */
 
 import { runGhRead, type HostedProcessRunner } from "../../hosted/gh-process.js";
-import { bindPublishedRequiredChecks, projectPublishedHeadRuns, readPublishedHeadRuns } from "./published-head-runs.js";
+import { countPublishedRequiredChecks, projectPublishedHeadRuns, readPublishedHeadRuns } from "./published-head-runs.js";
 import type { RequiredCheck, RequiredChecksPort } from "../../checks-await.js";
 import { GitObjectIdSchema } from "../../core/gate-contract-v2-schema.js";
 
@@ -352,10 +352,9 @@ export function createGhRequiredChecksPort(runner: HostedProcessRunner, publishe
   async function readRequiredChecks(repository: string, pullRequest: number, signal: AbortSignal): Promise<RequiredCheck[]> {
     const rows = await readCheckRows(runner, repository, pullRequest, signal, true);
     const target = publishedHead === undefined ? null : { repository, pullRequest, headSha: publishedHead };
-    const observed = target !== null && rows.some(({ actionsLink }) => actionsLink)
-      ? await bindPublishedRequiredChecks({ target, rows, runs: await readPublishedHeadRuns(runner, target, signal), runner, signal })
-      : await settleSupersededFailures(repository, pullRequest, rows, signal);
-    const checks = coalesceCheckRows(observed);
+    const checks = target === null
+      ? coalesceCheckRows(await settleSupersededFailures(repository, pullRequest, rows, signal))
+      : await countPublishedRequiredChecks({ target, rows, runner, signal });
     if (checks.some(({ state }) => state !== "green")) return checks;
     const configured = mergeConfiguredChecks(checks, await readConfiguredContexts(repository, pullRequest, signal));
     if (target === null || configured.length > 0) return configured;
