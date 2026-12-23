@@ -313,12 +313,17 @@ short-listing and abandoning leave it as it is.
 
 - A move that would replace the copy at the entry's new home with a late edit takes `--home-version`, the version of
   that copy. Without it the move refuses and gives the version, so the two copies are compared first.
-- Where a command takes a file, `-` reads standard input. A set of moves, edits or removals is a JSON request, and a
-  split is Markdown.
+- Where a command takes a file, `-` reads standard input. A set of moves, edits or removals is a JSON request. A split
+  and a new text are Markdown.
 - `arc route` and `arc entry edit` take `--kind`, `--area`, `--waits-on`, `--shapes` and `--opening` (D2.2, D2.3), and
   `--decided`, which says that a person made this decision and dates it (D3.1). `arc entry edit` also takes
   `--clear <field>`. A set gives the same, and the home version, as fields of each entry.
-- `--opening` puts a sentence before the entry's text. Other prose is still edited in the file.
+- `--opening` puts a sentence before the entry's text. When a new text is given too, the sentence goes before that.
+- `arc entry edit --text <file>` replaces the entry's text, which is everything below its fields. In a set, each entry
+  gives its own. It is there for a merge, where the entry that stays takes in what the other one says (D2.8). The
+  heading, the ID, the fields and the `Routed from` line stay as they are. An entry is left as it was (`invalid-text`)
+  when its new text is empty, or when the list would not read back with exactly that text there and every heading, field
+  and other entry unchanged. A person's own rewriting still belongs in the file.
 - **A split** keeps the original ID on the one part that carries it, or on the first when none does. The other parts get
   new IDs. Every part keeps `Created`, `Captured by` and `Reviewed`. All parts land in one write.
 - `arc entry remove` replaces `arc user inbox-remove`, which goes. Rights stay with `mayRemoveEntry`: anyone may
@@ -381,15 +386,24 @@ asking for the ID.
   removals (D1.7);
 - the entries set apart from triage, each with its reason: queued, in flight, moved but edited since (`survivor`), in
   conflict, or malformed;
-- the queue with its version, its conflicts, and any member whose entry is gone, with where the entry went.
+- the queue with its version, its conflicts, and any member whose entry is gone, with where the entry went;
+- for each name in the entries' `WU_Target` fields, every open item it fits by a current or former name (D1.9), with its
+  current name, type and owner, and for a design unit its state and its scope window as far as its own record tells.
+
+The window is what `projectScopeWindow` gives without a checkout. A unit in the backlog or in planning reads `open`
+unless it is paused, and one being integrated reads `closed`. One being built reads as unknown, because only its
+checkout says whether its verification has begun. The result then points to `arc status <slug> --json`, which reads the
+checkout and takes seconds. A name that nothing open has is reported as that, so an ended unit and a misspelled name
+look alike. All this is for planning a triage: D2.8 reads the window again just before each move.
 
 It reports facts and makes no recommendation. An entry in flight whose Errand began before entries had IDs is matched by
 title, as `drain-inbox.md` § 2 does now. A plain `arc inbox personal` does none of this and costs what it does today.
 
 #### D1.9 — Looking up open work
 
-Three rules below ask whether a name or an ID belongs to open work: waits (D2.4), the queue's offer (D2.7) and receipt
-cleanup (D3.5). Both ways to ask today also read finished work (`selectLiveListingTips`, `selectLookupTips`).
+The triage read asks which open work a name fits (D1.8). Three rules below ask whether a name or an ID belongs to any:
+waits (D2.4), the queue's offer (D2.7) and receipt cleanup (D3.5). Both ways to ask today also read finished work
+(`selectLiveListingTips`, `selectLookupTips`).
 
 The store gains one read that returns every open item with its current name, its former names and its UID. It reads
 only the small metadata file each item keeps, which a lookup by name already reads (`captureLookupTrees`), and leaves
@@ -443,6 +457,8 @@ another one today.
 | A set that names one entry twice                                                     | Refuses; nothing is written                                                                                      |
 | A fold of an entry someone has started                                               | The move refuses, and no text is copied                                                                          |
 | A fold, when another session sends the entry on before it is removed                 | The removal refuses, and the report names both places                                                            |
+| A merge, when the entry that stays changes after the two were compared               | The edit refuses with the version found, and neither entry is removed                                            |
+| A merge, when someone starts the other entry before it is removed                    | The removal refuses, and the report names both                                                                   |
 | A move that deletes a receipt another session already deleted                        | Goes again and lands                                                                                             |
 
 ### Part 2 — What the places mean
@@ -678,7 +694,10 @@ decides. None of these is a quality gate, no autonomy setting releases one, and 
   (`strategy-planning-module.md` § Shared-Inbox Write Discipline), and someone can start it in between. The same pass
   settles it because `create-spec.md` and activation go no further while that list holds entries.
 - **Duplicates.** Before a move to the project inbox, triage compares the entry with entries and open Errands in the
-  same area. Two people who triage before either syncs can still each send one.
+  same area. Two people who triage before either syncs can still each send one. When the person agrees to a merge, the
+  entry that stays takes in what the other one says (`--text`, D1.6), and only then is the other removed, as `folded`.
+  If the edit refuses, nothing is removed. If the removal refuses, because someone changed or started the other entry
+  meanwhile, both still stand and the report names them.
 - **Messages to other sessions** keep their rule in the routing method (§ Live target).
 
 ### Part 3 — Upkeep
@@ -868,6 +887,7 @@ merges with another session's in the same clone. Between clones the queue still 
 | An entry that changed stays while the rest of its set lands (D1.2)                                                                  | None: visible in the command                     |
 | `arc entry`, and `arc user inbox-remove` going (D1.6)                                                                               | None: visible in the command                     |
 | An added entry always gets a new ID (D3.5)                                                                                          | None: visible in the command                     |
+| A command replaces an entry's text, for a merge (D1.6)                                                                              | None: visible in the command                     |
 | Entries in flight are skipped by the commands, where guidance did it before (D1.5)                                                  | None: the same rule, moved                       |
 | Planning moves an entry before it takes in its text (D2.8)                                                                          | None: guidance, in `strategy-planning-module.md` |
 | A read of open work alone (D1.9)                                                                                                    | None: internal to the store                      |
@@ -920,6 +940,7 @@ merges with another session's in the same clone. Between clones the queue still 
 | `arc inbox project`                                   | One read of open work's names, and the primary checkout's marker                             | Open work                                      | The read only when an entry waits            |
 | The queue's offer                                     | The same read, for members that wait or were started, and that marker                        | Open work                                      | Stops at the first ready member              |
 | The triage read, and `--review`                       | The queue, that marker, and a search of two lists for removals                               | Writes to those two lists in the last 180 days | Two review periods; only when asked for      |
+| The triage read, when an entry names a unit           | The open-work read, and the record of each unit named                                        | Open work                                      | One record for each name; no checkout        |
 | A move, edit, split, removal or queue set             | A version check, and the primary checkout's marker                                           | Nothing                                        | Three attempts                               |
 | A move with old receipts, or a write that sets a wait | The same read                                                                                | Open work                                      | Once for each set                            |
 | `--review`: its four reports                          | One older version of the list, one read of unstarted units' lists, and a search for removals | Units not started; writes in the last 30 days  | Once each housekeeping                       |
@@ -953,7 +974,8 @@ branch. The queue's request and listing are read only by the build that prints t
 
 Every new refusal names the condition, the remedy and, where the caller can go again, the version to use.
 `queue-changed`, `queue-conflicted`, `offer-changed`, `changed-entry`, `entry-gone`, `entry-held`, `entry-in-flight`
-and `entry-queued` each lead to a listing or an Errand the caller can act on. None is a dead end.
+and `entry-queued` each lead to a listing or an Errand the caller can act on. `invalid-text` names what the new text
+would change. None is a dead end.
 
 ### Testing
 
@@ -976,6 +998,10 @@ and `entry-queued` each lead to a listing or an Errand the caller can act on. No
 - Fields through a full cycle: captured, triaged, queued, started, abandoned, reviewed and removed, in both protection
   modes and with an entry of each list's grammar.
 - The project inbox's template, filled in and added, shows in the view with its sentence, kind, area and wait.
+- A new text: a merge, for one entry and in a set; and texts that are empty, or that hold a field line, a heading, a
+  `---` line or a comment that is never closed, each of which leaves its entry and the rest of the list as they were.
+- Names in the triage read: a unit in the backlog, in planning, paused, being built and being integrated; a renamed
+  one; an ended one; a cohort; and a name nothing has.
 - Waits: each row of both tables in D2.4, a renamed unit, a finished unit, and a wait on another person's entry.
 - Receipts: deletion between two synced clones; an old receipt of a still-open Errand stays; a second move on the same
   day deletes nothing more.
