@@ -1,0 +1,111 @@
+findings:
+  - id: R1
+    title: "A competing move can leave the fold in a draft its author can no longer edit"
+    severity: critical
+    locus: "Specification D2.8 lines 666–669, D1.10 line 443, and success criterion 2"
+    evidence: >-
+      `.arc/system/workflows/arc/supplemental/drain-inbox.md:144` saves the draft before removing the source.
+      `packages/arc-framework/src/lib/store/projection/submission.ts:67` submits the draft as a separate record write.
+      `packages/arc-framework/src/lib/store/projection/rights.ts:53` allows shared edits to a Planning draft in the
+      backlog and reserves them to its owner after it starts. `review-probes/fold-scope.mjs` confirmed that the
+      old prose stayed stored in the protected draft after the inbound row moved to another unit.
+    rationale: >-
+      A session folds an entry into another person's backlog draft. Before it removes the inbound row, the owner
+      routes the row onward and starts the first unit. The folding session now lacks authority to save the required
+      undo. The two homes survive the prescribed recovery. Specify how the fold binds the prose to the inbound
+      version or how it recovers after losing draft write access.
+    fails: "Closure and new failure. The compensating save assumes authority the competing operation can take away."
+
+  - id: R2
+    title: "An inbox version check cannot bind the receipt check for an explicit-ID add"
+    severity: major
+    locus: "Specification D1.1 lines 157–158 and D3.5 lines 774–778"
+    evidence: >-
+      `packages/arc-framework/src/lib/inbox/receipts.ts:61` selects receipts by entry ID and list, while
+      `routingReceiptMutations` creates them under fresh keys at line 85.
+      `packages/arc-framework/src/lib/store/ref/record-version.ts:8` derives the inbox version from its content
+      and format. In `review-probes/fold-scope.mjs`, an add followed by adoption restored the inbox's previous
+      version. The ref store then accepted the pending replay with that inbox version observed, even though the
+      adoption receipt now named an open Errand.
+    rationale: >-
+      Two import invocations must overlap on one explicit ID, with the first add and a full Errand start landing
+      after the second invocation checks for receipts. The replay leaves a second row in the inbox. The original
+      Errand still holds the ID, so the holder check continues to block a second start. Bind receipt absence to
+      the insert's publication and cover this interleaving in D1.10.
+    fails: "Closure and behavioral grounding. The new refusal checks evidence that can change while the observed inbox version stays the same."
+
+  - id: R3
+    title: "The failed-start remedy can hide the blocker that reopening requires the user to clear"
+    severity: major
+    locus: "Specification D1.4 lines 254–258, D1.10 line 435, and Testing lines 957–958"
+    evidence: >-
+      `packages/arc-framework/src/lib/errand/open.ts:444` and `:465` return the rollback error before reporting
+      the original allocation or provisioning condition. `packages/arc-framework/src/lib/errand/open-runtime.ts:238`
+      allows an open identity with a missing branch to provision again. The focused probe used a persistent Git
+      ref lock and the real `prepareErrandReturn`. The first failure reported the return clash, the slug-only
+      retry hit the lock, and the same retry succeeded after lock repair.
+    rationale: >-
+      In real use, an inbox edit must restore the adopted entry while a persistent provisioning fault prevents
+      branch creation. Reopening by name is the correct continuation once the provisioning fault is cleared.
+      Preserve that fault and its remedy alongside the return refusal so the printed instructions reach a
+      working end.
+    fails: "Closure and Recovery-complete refusals. The continuation can repeat a failure whose cause the first message discarded."
+
+  - id: R4
+    title: "A queue conflict can still exclude a project entry that cannot start from the offer"
+    severity: major
+    locus: "Specification D3.2 lines 707–712 and D3.4 line 763, against D2.4–D2.5"
+    evidence: >-
+      `packages/arc-framework/src/lib/inbox/offer.ts:50` checks conflicts on the queue member separately from
+      conflicts on the inbox record. The ref-store probe produced a clean project row with no wait and a
+      conflicted queue member that `resolveQueueExecutionOffer` skipped. D2.4 classifies the row as ready.
+      D3.4 reports the entries set apart in the project view, and D1.8 can surface the separate queue conflict
+      during personal triage.
+    rationale: >-
+      Two clones can rerank the same member and then sync. If the reader postpones settling that conflict,
+      housekeeping can keep skipping the due project row even though the offer cannot start it. Specify whether
+      the age-review exclusion uses project-row status or actual eligibility for that reader's queue offer.
+    fails: "Closure and propagation. The ready-only exclusion leaves a queue-specific way for an unstartable row to miss age review."
+
+  - id: R5
+    title: "The new offer limit omits an offered entry becoming blocked again"
+    severity: major
+    locus: "Specification D1.1 lines 151 and 160–162, against D1.4 and D2.4"
+    evidence: >-
+      D2.4 makes a row ready when every named wait is over. D1.1 leaves open-work evidence unchecked at
+      publication and describes only an earlier member becoming ready.
+      `packages/arc-framework/src/lib/inbox/errand-adoption.ts:79` and `:100` allow a fresh Errand generation
+      under a completed slug.
+    rationale: >-
+      A queued entry can be offered because its dependency Errand has ended. If another session opens a new
+      generation under that slug between the final offer check and the claim, the offered entry's own wait
+      becomes open while its inbox row and queue remain fixed. The loss is starting blocked work. State when
+      that can happen and what evidence would close the window.
+    fails: "Behavioral grounding and completeness. The stated limit understates the consequence and gives no route to closing it."
+
+  - id: R6
+    title: "The retained carry rule lets a non-owner replace an entry on a parked Active unit"
+    severity: major
+    locus: "Specification D1.6 lines 328–331 and Authority and trust line 902"
+    evidence: >-
+      `packages/arc-framework/src/lib/inbox/admission.ts:47` permits replacement based on backlog placement.
+      `packages/arc-framework/src/lib/work-unit/lifecycle-transitions.ts:275` defines parked as Active in planned
+      placement. Storage contract D13 at `.arc/completed/2026-q4/04_storage-contract/spec-storage-contract.md:1574`
+      retains the owner's rights for parked work. The ref-store probe carried a survivor into another person's
+      parked Active unit and `routeEntry` replaced the held row in place.
+    rationale: >-
+      In real use, a project retains a parked unit, an edit in another clone survives a route into it, and a
+      non-owner carries that survivor home. Following `mayReplaceEntry` preserves the replacement. Following
+      D1.6's rule for a started unit produces a citing entry instead. Resolve the authority at parked placement
+      and pin the non-owner case.
+    fails: "Behavioral grounding and propagation. Preserving today's rule and enforcing the newly stated owner boundary produce different writes."
+
+withstood:
+  - "A name-only retry resumes the retained full Errand without readopting its capture once the provisioning blocker is repaired."
+  - "The unknown-by-ID fallback fits a typed Errand description. The probe confirmed that `prepareTextDescription` prepares a description without a routing receipt."
+  - "The project template and round-trip check reach the separate `entryTemplate` path. The checked area relabelling set also avoids the stale projected-file save."
+  - "The personal picker hands off the version originally shown, and D1.4 accepts that version without the queue-offer flag."
+
+verdict: "The changes leave material gaps in the approved fixes. Independent source-grounding runner at fold scope. No personal or meta session files loaded. The clone has no historical ARC store refs, so historical figures could not be remeasured."
+
+Findings: 1 critical, 5 major, 0 minor
