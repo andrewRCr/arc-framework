@@ -99,11 +99,11 @@ Owner-approved, 2026-11-10, from `cohort-identity-verbs`' integration (13 confli
 the Owner, 2026-12-08 (#1480). `arc integrate checkpoint` returns `blocked / stop` with reason `conflict`, and its
 remedy, `arc base drift --json`, only reports; `arc base merge` covers a clean or ROADMAP-only merge, and
 `integrate-work-unit.md` Step 10's hand-resolve arm takes only the base-merge remedy's `conflict / stop`, not this
-case. Go by hand only when the conflict result's `payload.observation` shows `integrationEvidenceComplete: true` and an
-admission that is settled or refused only as `not-mergeable`; otherwise stop for the Owner. Merge base with
-`git merge --no-commit` (never rebase a pushed branch), resolve, and commit under that arm's rule and
-`DEV-RULES.ARC` § Review-Increment Invariant: no prior approval unless the resolution is a design question, and the
-commit body names each alternative set aside and why it is strictly worse. Then run
+case. Go by hand only when the conflict result's `payload.observation` shows an admission that is settled or refused
+only as `not-mergeable`; otherwise stop for the Owner. Merge base with `git merge --no-commit` (never rebase a pushed
+branch), resolve, and commit under that arm's rule and `DEV-RULES.ARC` § Review-Increment Invariant: no prior approval
+unless the resolution is a design question, and the commit body names each alternative set aside and why it is strictly
+worse. Then run
 `arc check new-head --from <pre-merge head>`, push, and re-run the checkpoint. `arc hook-remedy-roadmap-conflict` acts
 only once every other conflict is staged, and exits 0 silently before then.
 
