@@ -250,8 +250,9 @@ it again. It does so only when the start was fully undone. Otherwise the Errand 
 
 - **Setup left a checkout or a marker behind.** This stays as today (`durableResidue`), and the message names what was
   left.
-- **The return is refused,** because an edit brought the entry back to its inbox meanwhile. The message gives the reason
-  and says to open the same Errand again, which makes the missing branch (`recoverOpenIdentityBranch`). It does not send
+- **The return is refused,** because an edit brought the entry back to its inbox meanwhile. The message gives the
+  reason and says to open the same Errand again by its name alone, which makes the missing branch
+  (`recoverOpenIdentityBranch`). The entry is not named again, because the Errand already holds it. It does not send
   the person to an abandon, as the return's own message does today (`returnToDestination`), because an abandon refuses
   until there is a branch (`proveOrdinaryErrandAbandonmentPreservation`).
 
