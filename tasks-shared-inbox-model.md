@@ -151,7 +151,7 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
 - _Note:_ `route.test.ts` expects an added entry to write a receipt and keep its ID, and tests such as
   `source-binding.test.ts` add entries that way to set up known IDs. The second kind should seed the list directly.
 
-    - `[ ]` **2.2.a An added entry always gets a new ID**
+    - `[x]` **2.2.a An added entry always gets a new ID**
         - `readNewEntry` never uses the ID a text brings, even when it is drawn by chance. `entryForDestination` drops
           the text's `Created`, `Captured by`, `Reviewed` and `Hold`, and dates the entry that day.
         - An added entry reads and writes no receipt, so adding one works while the receipts cannot be read.
