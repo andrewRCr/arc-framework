@@ -78,21 +78,21 @@ has changed yet apart from what an entry keeps when it moves.
           `entry-conflicted` and, for a removal, `kept-gone`.
         - `entry-gone` names the new home when a receipt records one, and otherwise says that the home is not known.
 
-### `[ ]` **1.3 Entry fields and the two dates — D2.2, D3.1**
+### `[x]` **1.3 Entry fields and the two dates — D2.2, D3.1**
 
 - _Goal:_ An entry keeps its labels, who captured it and when, through every move, return and late edit.
 
-    - `[ ]` **1.3.a Five fields in the entry grammar**
+    - `[x]` **1.3.a Five fields in the entry grammar**
         - `ENTRY_FIELDS` and `ENTRY_CONFIGS` gain the five. `Waits on` reads as one joined line with its backticks, only
           as a bullet, as `Shapes` does. The writer finds a field with the reader's own grammar, so one typed without its
           bullet or with its value on the next line is replaced and removed.
 
-    - `[ ]` **1.3.b Dates and the capturer survive a move**
+    - `[x]` **1.3.b Dates and the capturer survive a move**
         - `movedEntry` in `mover.ts` writes an entry as it stands after a move or an addition. `capturerOf` is the one
           rule for who is named. `preserveCreated` is gone from the mover. An undated entry that enters an Errand's
           description now gets `Created` too. A `Created` or `Captured by` that an added text brings stays until 2.2.
 
-    - `[ ]` **1.3.c Age counts from the last answer**
+    - `[x]` **1.3.c Age counts from the last answer**
         - `entryDate` in `pending.ts` is the one reading of an entry's date. A date that is not on the calendar, such as
           2026-02-30, no longer counts.
 
