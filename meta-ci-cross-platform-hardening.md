@@ -1,8 +1,8 @@
 # Metadata: ci-cross-platform-hardening
 
-| **State** | **Owner** | **Branch**                        | **Class** | **Priority** |
-| --------- | --------- | --------------------------------- | --------- | ------------ |
-| `Active`  | `andrew`  | `fix/ci-cross-platform-hardening` | `Heavy`   | `P3`         |
+| **State**     | **Owner** | **Branch**                        | **Class** | **Priority** |
+| ------------- | --------- | --------------------------------- | --------- | ------------ |
+| `Integrating` | `andrew`  | `fix/ci-cross-platform-hardening` | `Heavy`   | `P3`         |
 
 - **Cohort:** `architecture-remediation`
 - **Depends On:** [none]
@@ -11,12 +11,12 @@
 - **Design:** `spec-ci-cross-platform-hardening.md`
 - **Task List:** `tasks-ci-cross-platform-hardening.md`
 
-- **Current Workflow:** `prepare-work-unit`
+- **Current Workflow:** `integrate-work-unit`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Candidate review pending — run pre-publication review
+- **Next Action:** Resume publication at the idempotent push, then resolve or open the change request.
 
 - **State at Handoff:** `a9ece0c52fa7c58c0fb7f380bc7e5566502d0ff9`
 - **Commit at Handoff:** `a0b00e0cd52fcc6d8db31fc16a96d522c9eb2b0c`
