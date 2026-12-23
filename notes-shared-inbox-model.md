@@ -511,10 +511,8 @@ Background only. `spec-shared-inbox-model.md` holds every rule and decision.
 
 ### How the build is reviewed
 
-Owner, 2026-12-23, 12:47 and 12:48 pm CT, in the build session: "you can batch all non-verification phases under deferred
-review, as per the protocol, with atomic commits as you go; use /delegate wherever applicable", then "we need to pause
-and check if other work has merged first at some point - 3.2 I think; any such instances we should still adhere to,
-just _otherwise_ deferred review".
+Review waits until the build is done, except at the stops below, because the tasks before verification follow the
+specification closely. Builds are delegated where the work allows. This session reviews, checks and commits each one.
 
 - **Covers:** Phases 1 to 6. Each task is committed and closed by itself once its checks pass. It ends before Phase 7.
 - **Stops that stay:**
