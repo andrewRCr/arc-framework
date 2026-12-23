@@ -328,8 +328,11 @@ function decodeCapturedEntry(context: RefBackendContext, scope: CapturedEntrySco
   if (!reference) return recordDiagnostic(entry.path, object?.type === "blob"
     ? { kind: "malformed", condition: "The stored path does not name an admitted record" }
     : { kind: "unreadable", condition: "The stored blob is not available locally" }, options.saved);
-  if (!("owner" in reference)) return options.saved
-    ? { ...reference, remedy: recordDiagnostic(reference.key, reference, true).remedy } : reference;
+  if (!("owner" in reference)) {
+    const { recordKind, ...mismatch } = reference;
+    if (input.kind !== undefined && input.kind !== recordKind) return null;
+    return options.saved ? { ...mismatch, remedy: recordDiagnostic(mismatch.key, mismatch, true).remedy } : mismatch;
+  }
   if (context.registry[reference.kind].family !== family || input.kind !== undefined && input.kind !== reference.kind) return null;
   if (object?.type !== "blob") return recordDiagnostic(entry.path, {
     kind: "unreadable", condition: "The stored blob is not available locally",

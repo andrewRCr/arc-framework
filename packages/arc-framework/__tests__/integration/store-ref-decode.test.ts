@@ -143,6 +143,15 @@ describe.each(["files", "reftable"] as const)("registered ref decode (%s)", (for
       records: [expect.objectContaining({ content: "kept" })],
       diagnostics: [expect.objectContaining({ key: "bea/extra.txt.bea", kind: "key-mismatch" })], missed: true } });
   });
+  it("reports another person's session context to its own kind's listing, not to the documents'", async () => {
+    const f = await createRefReadFixture(format), key = "bea/work/SESSION-NOTES.md.bea";
+    await plantRef(f.root, "refs/arc/user/andrew/personal", [
+      { path: "andrew/metadata-andrew.json", content: canonicalize({ formatVersion: 1, formats: {} }) }, { path: key, content: "wrong owner" },
+    ]);
+    expect(await f.store.list({ family: "personal", kind: "personal/session-context" })).toMatchObject({ status: "ok",
+      result: { status: "complete", diagnostics: [expect.objectContaining({ key, kind: "key-mismatch" })], missed: true } });
+    expect(await f.store.list({ family: "personal", kind: "personal/document" })).toMatchObject({ status: "ok", result: { status: "absent" } });
+  });
   it("keeps raw companions while diagnosing unknown review and reserved subtree paths", async () => {
     const f = await createRefReadFixture(format);
     const valid = ["diagram.svg", "sub/notes.md", "README-alpha.md", "lineage/note.svg"];

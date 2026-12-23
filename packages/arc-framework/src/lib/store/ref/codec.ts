@@ -10,7 +10,7 @@ import type { BatchObject } from "./batch-read.js";
 import { storedKeyProblem } from "./path-admission.js";
 import type { RecordMetadata, RefMetadata } from "./metadata.js";
 import { readRefContent, recordDiagnostic, parsedOwnerProblem, type ContentReadStatus } from "./content-read.js";
-import { decodeStoredReference, rootFamily } from "./path-decode.js";
+import { decodeStoredReference, rootFamily, type StoredPathMismatch } from "./path-decode.js";
 export { rootFamily, lineageOwner } from "./path-decode.js";
 import { refRecordVersion } from "./record-version.js";
 import { refFormatKey } from "./format-key.js";
@@ -47,7 +47,7 @@ export function refOwner(ref: string, family: FamilyId, metadata: RefMetadata): 
 
 /** Decode an admitted stored reference, preserving exact-path owner diagnostics. */
 export function decodeReference(context: Pick<RefBackendContext, "registry">, owner: OwnerIdentity, family: FamilyId, path: string,
-  metadata: RefMetadata, object?: BatchObject | null): RecordReference | ListingDiagnostic | null {
+  metadata: RefMetadata, object?: BatchObject | null): RecordReference | StoredPathMismatch | null {
   const decoded = decodeStoredReference(context.registry, owner, family, path, metadata, object);
   return decoded && "owner" in decoded && storedKeyProblem(context, decoded, path) ? null : decoded;
 }
@@ -121,7 +121,9 @@ function decodeRecordValue(context: RefBackendContext, input: RecordDecode, stat
     ...(primary && reference.owner.type === "work-item" ? { aliases: metadata.formerSlugs ?? [] } : {}),
     ...(reference.kind === "lineage/transition" ? { aliases: formerNames } : {}),
   });
-  return record.success ? record.data : recordDiagnostic(path, { kind: "malformed", condition: record.error.message }, saved);
+  if (record.success) return record.data;
+  const diagnostic = recordDiagnostic(path, { kind: "malformed", condition: record.error.message }, saved);
+  return record.error.issues.every(issue => issue.path[0] === "placement") ? { ...diagnostic, rule: "placement" } : diagnostic;
 }
 
 /** resolve the same placement for selection and for the decoded record */

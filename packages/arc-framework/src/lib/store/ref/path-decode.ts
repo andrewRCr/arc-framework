@@ -20,9 +20,12 @@ export function lineageOwner(metadata: RefMetadata, uid: string | undefined): Ow
   return OwnerIdentitySchema.parse({ type: "work-item", uid, name: uid ? metadata.lineage?.[uid] : undefined });
 }
 
+/** the diagnostic for a fixed form that names another owner, with the kind that form belongs to */
+export type StoredPathMismatch = ListingDiagnostic & { recordKind: KindId };
+
 /** Match an entry's fixed form before considering a work item's generic companion. */
 export function decodeStoredReference(registry: Readonly<Record<KindId, KindDefinition>>, owner: OwnerIdentity, family: FamilyId, path: string,
-  metadata: RefMetadata, object?: BatchObject | null): RecordReference | ListingDiagnostic | null {
+  metadata: RefMetadata, object?: BatchObject | null): RecordReference | StoredPathMismatch | null {
   const kinds = Object.values(registry).filter((kind) => kind.ref && rootFamily(kind.family) === rootFamily(family));
   for (const kind of kinds) {
     if (kind.id === "work-item/companion" || kind.id === "personal/document") continue;
@@ -73,15 +76,17 @@ function keyAtPath(kind: KindDefinition, owner: OwnerIdentity, path: string): un
 }
 
 /** Detect a registered fixed form naming a different owner before a generic path can claim it. */
-function pathOwnerMismatch(kinds: readonly KindDefinition[], owner: OwnerIdentity, path: string): ListingDiagnostic | null {
-  for (const kind of kinds) {
+function pathOwnerMismatch(kinds: readonly KindDefinition[], owner: OwnerIdentity, path: string): StoredPathMismatch | null {
+  // a personal document's form also fits the other personal files, so it is tried last
+  const ordered = [...kinds].sort((left, right) => Number(left.id === "personal/document") - Number(right.id === "personal/document"));
+  for (const kind of ordered) {
     if (!kind.ref || kind.owner !== owner.type || kind.id === "work-item/companion") continue;
     const { expression, coordinates } = storedKindPattern(kind.ref.path);
     const match = expression.exec(path);
     if (!match) continue;
     const mismatch = coordinates.some((coordinate, index) => coordinate !== "key" && match[index + 1]
       !== (coordinate === "uid" && owner.type !== "person" ? owner.uid : owner.name));
-    if (mismatch) return { kind: "key-mismatch", key: path, condition: `The ${kind.id} stored path names an owner other than its ref's metadata`,
+    if (mismatch) return { recordKind: kind.id, kind: "key-mismatch", key: path, condition: `The ${kind.id} stored path names an owner other than its ref's metadata`,
       remedy: { text: "Repair the path or its owner metadata so they name one owner, then list again." } };
   }
   return null;
