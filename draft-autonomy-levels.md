@@ -167,9 +167,13 @@ without the agent judging what it may do or the Owner being surprised.
   things: that a person's confirmation no longer carries across a clean base merge, and the result of the independent
   comparisons in § Units Taken In. At create-spec this draft is retired, and five records read the model here by
   pointer: the drafts of `unit-scoped-review`, `merge-ready-and-design-delegation`, `errand-merge-release`,
-  `merge-confirmation` and `execution-delegation-doctrine`, with the cohort record. The sections they read go to the
-  spec or to a notes companion, and those pointers are repointed in the same step. Part 1's second step of the merge
-  given ahead reads its conditions from `draft-errand-merge-release.md` in the same way.
+  `merge-confirmation` and `execution-delegation-doctrine`, with the cohort record. So create-spec places every section
+  before the draft goes. The spec covers part 1 only. A section only one unit builds from moves whole into that unit's
+  draft: § The commit boundary and the release wrappers into `interlock-release-refinement`'s, unless its planning has
+  taken it by then. A section several units read (the level table, § Kinds of stop, § Detecting a break-out, § The
+  grant) goes to a notes companion beside the spec, and each pointer is renamed to it. An independent reader compares
+  both sides before the draft is retired. Part 1's second step of the merge given ahead reads its conditions from
+  `errand-merge-release`'s draft, or its spec once that exists.
 
 ---
 
