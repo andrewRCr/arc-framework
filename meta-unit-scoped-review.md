@@ -5,7 +5,7 @@
 | `Planning` | `andrew`  | [none]     | `Novel`   | `P2`         |
 
 - **Cohort:** `approval-flow-refinement`
-- **Depends On:** `commit-increments`
+- **Depends On:** `autonomy-levels`
 
 - **Origin:** [internal]
 - **Design:** `draft-unit-scoped-review.md`
