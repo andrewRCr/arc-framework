@@ -21,7 +21,7 @@
 
 - **Next Action:** Start Task 1.1 — The store compares observations before it prepares a write
 
-- **State at Handoff:** `df542e4072a48ed1118d6072f3992129d8a74830`
+- **State at Handoff:** `13f1a2a46886edadc9578ecabd6406548aad871c`
 - **Commit at Handoff:** `bebb3f489fdc0f19810b038e5cda876351a58f13`
 
 ## Session Context
@@ -65,6 +65,5 @@
   changes the code they fix. `a035ee87`, in the personal inbox, can move at a later drain.
 - `500576ea` (removing files saved by mistake) needs a written design. Proposing it to the Owner as a small design unit
   is still to do.
-
 
 ---
