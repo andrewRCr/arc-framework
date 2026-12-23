@@ -315,10 +315,11 @@ These checks hold between sessions that share one store and run this build. Outs
   the entry comes back to its inbox. Any edit does this: a changed label, a sentence, an answer at a review. It takes
   two people, or one person in two clones, who act on one entry before they sync. While the place it went to takes
   entries, the listing marks the entry as edited after it moved, and a start of it refuses (D1.2). Once that place has
-  ended, as when an Errand closes, nothing marks the entry and it reads as ready. Two things then stand before repeated
-  work: the start says that an earlier Errand on this entry has ended (`reportPriorErrand`), and `run-errand.md` checks
-  the entry against the code first. One that came back after a removal is found by the search in D1.7. Two different
-  edits of one entry leave a conflict, which someone settles by hand.
+  ended, as when an Errand closes, nothing marks the entry and it reads as ready. That is so even when a design unit
+  sent it on to an Errand that is still open, because a move out of a unit's list leaves no receipt. Two things then
+  stand before repeated work: `run-errand.md` checks the entry against the code first, and when the entry went straight
+  to an Errand, the start says that this Errand has ended (`reportPriorErrand`). One that came back after a removal is
+  found by the search in D1.7. Two different edits of one entry leave a conflict, which someone settles by hand.
 
 So a command edits a shared entry in place only to record a person's answer about it, or to correct it. Queuing,
 short-listing and abandoning leave it as it is.
@@ -683,12 +684,12 @@ text before choosing again.
   clone, and says why. Today `inspectMember` reads neither a kind, a wait nor the primary checkout's marker. `arc
   errand next` and the session agenda name every member passed over before the one offered. The offer's other checks
   also stop reading finished work (`openErrandHolding`, `markSurvivors`), using D1.9.
-- **The next offer a close prints treats the closing Errand as ended.** It is chosen before the Errand is retired
-  (`prepareInbox`, `removeInbox`), so an entry waiting on that Errand would be passed over, and the one offered in its
-  place would then refuse to start.
-- **A queued entry that the closing Errand holds is finished with it.** The close says so, passes over the member and
-  does not write the queue (D1.3), so the member stays until the person's next set. Today the close says that the open
-  Errand holds the entry and to resume it.
+- **A close works out the next offer as the queue will stand once the Errand has ended,** and prints it only then. A
+  queued entry that is then gone from its inbox because that Errand held it is reported as finished with it. The close
+  does not write the queue (D1.3), so the member stays until the person's next set. Today the offer is chosen while the
+  Errand still counts as open and is printed even when the close refuses (`prepareInbox`, `removeInbox`). So an entry
+  waiting on that Errand would be passed over, the one offered in its place would then refuse to start, and the close
+  says of an entry the Errand holds to resume it there.
 - A person can still start an entry that is not ready by naming it, but not one that is in flight or marked as edited
   after it moved (D1.2).
 - **Queuing writes nothing to the entry.** A date there would be an edit, and would bring the entry back if someone in
@@ -764,7 +765,7 @@ decides. None of these is a quality gate, no autonomy setting releases one, and 
 | Date       | Meaning                              | Set by                                                                                                      |
 | ---------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
 | `Created`  | When the entry was captured          | The first write, if it has none, and always when a command adds the entry. No command changes it afterwards |
-| `Reviewed` | When a person last answered about it | A move or an edit marked `--decided`, and nothing else                                                      |
+| `Reviewed` | When a person last answered about it | A move, an edit or an added entry marked `--decided`, and nothing else                                      |
 
 - A move, a return, a split and a carried late edit keep both. Today a move resets `Created` (`entryForDestination`) and
   holding restamps it.
@@ -874,8 +875,8 @@ triaged twice.
 #### D3.6 — One edit of this repository's inbox
 
 This repository's project inbox was filled by hand on 2026-12-22, and entries have been added in the same form since.
-None has a label the shipped reader can read, or an opening sentence. When this lands, one edit brings every entry
-then in the list to the shipped grammar. It is a save of the file, because no command sets `Created`. ARC ships no
+None has a label the shipped reader can read, or an opening sentence. When this lands, one edit brings every entry then
+in the list to the shipped grammar. It is a save of the file, because no command changes `Created`. ARC ships no
 migration for it, and nothing runs again later. The edit:
 
 - writes each entry's opening sentence, drafted from its own text;
@@ -1015,8 +1016,8 @@ merges with another session's in the same clone. Between clones the queue still 
 - A first lookup by name takes about 160 ms with finished work included. `arc inbox project` takes about 550 ms today,
   and must stay within the 1 s that ADR-049 sets.
 - The open-work read, the triage read and `--review` read no finished work.
-- Listing receipts reads the whole project registry, which grows with units abandoned or split up. Every inbox command
-  does that today, and this adds no other read of it.
+- Listing receipts reads the whole project registry, which grows with units abandoned or split up. A listing of an inbox
+  that has entries does that today. The triage read does it once, also when the inbox is empty.
 
 ### Stored shapes and older builds
 
@@ -1049,9 +1050,9 @@ with its text.
 
 - Every case in D1.10, against the ref store, with two sessions interleaved at the store's write boundary. The test of a
   refusal fails without the observation wherever the store alone would merge the older write. A refusal made before the
-  write, and a first write that the store refuses by itself, pass either way. A case that goes again passes with or
-  without it, for the same merge lands. So its test shows that the command read the lists again and that the store
-  merged nothing.
+  write, and a first write that the store refuses by itself, pass either way. A case that goes again may pass without it
+  too, because the store can merge the older write. So its test shows that the command read the lists again and that the
+  store merged nothing.
 - Each refusal's remedy, followed as printed, then succeeds and leaves other entries, members and conflicts as they
   were. That includes a queue that is damaged and in conflict at once.
 - Each way a full start can fail (D1.4), followed to a working end: the entry queued and started again, what was left
