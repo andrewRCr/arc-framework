@@ -318,8 +318,8 @@ it names, is where task and phase stops consult the level (`draft-autonomy-level
 release wrappers), so its authorization should stay source-neutral (`spec-seam-lifecycle.md` § 9.3 and § 9.5).
 
 It also builds the provisional decision above `task` (`draft-autonomy-levels.md`, § Detecting a break-out).
-`commit-increments` retires into this unit once part 1's spec exists (`cohort-approval-flow-refinement.md`), and this
-unit then depends on `autonomy-levels`.
+`commit-increments` retires into this unit once part 1's spec exists (`cohort-approval-flow-refinement.md`). This unit
+depends on `autonomy-levels`.
 
 The model is in `draft-autonomy-levels.md`. Where a section above differs from it, the model governs, and this unit's
 planning rewrites that section around the levels.
