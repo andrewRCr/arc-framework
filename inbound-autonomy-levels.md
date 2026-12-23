@@ -43,7 +43,10 @@
   evidence for or against `design-delegated`. The skill retires when the model covers it.
 
 - _Folded already:_ park, don't halt; recovery under a grant; the grant and the open span's log in the recovery load
-  set; and a temporary level that ends at the person's word.
+  set; a temporary level that ends at the person's word; the provisional decision under three tests, the second and
+  third of which bound the undo cost (the draft's § Detecting a break-out); and, on a granted Errand, a finding left
+  unfixed that rides to the merge ask (§ Errands). Still open: whether a second model's agreement is a gate, a formal
+  review's fixes inside a design unit's span, and whether the rate of reversals is evidence for `design-delegated`.
 
 - _Captured during:_ `project-manager.ARC`, 2026-11-12, with draft-side inputs from the session that installed the
   skill.
@@ -94,6 +97,10 @@
   findings as inputs, or decline it on the replay's measure. `review-orchestration-right-sizing` keeps approval before a
   fix as the rule and adds no advance word.
 
+- _Folded already:_ for an Errand, the guard's arm and its policy, the reviewer's grade (the draft's § Errands), and S4,
+  answered by an authorization derived for each complete set (§ Staging). Still open: a design unit's use of the word,
+  with B9 and B5, decided with `7a040e87`.
+
 - _Captured during:_ `review-orchestration-right-sizing` `create-spec`, after its first spec review (the Owner,
   2026-12-09, 7:10 am CT, "ok, agreed - A, with the PM's refinements"; the route, 7:42 am CT).
 
@@ -116,24 +123,6 @@
   `errand-autonomous-advance` holds the Errand instance of the ladder. Pick a first class narrow enough to land before
   the first public release.
 - _Captured during:_ the review of the release plan's scope, 2026-12-21.
-
-### `[ ]` **Decide whether a grant covers findings left unfixed**
-- _Shapes:_ `§ The grant and § Errands`
-- _Created:_ `2026-12-22`
-- _Id:_ `dab8a580`
-
-- _Observation:_ in a two-day sample of 19 Errand review rounds, 12 left a finding unfixed: 18 findings rejected and 1
-  deferred. In 5 of the 12 the session had first lowered the reviewer's major to minor, and 4 held a finding that
-  repeated one already declined. `review-orchestration-right-sizing` keeps rejecting, deferring and regrading a
-  finding as the person's own word at every level, so a grant that approves only fixes would have released 7 of the
-  19.
-
-- _Approach:_ either let those decisions ride to the merge ask as proposals the person decides there, or say plainly
-  that most review rounds still stop. Measure the gain from the two approvals a clean Errand asks for once
-  `review-orchestration-right-sizing` lands, not from today's count. This entry's build-order half is folded into the
-  draft's § Staging.
-
-- _Captured during:_ preparing this unit's planning brief.
 
 ### `[ ]` **Don't let a granted Errand reach its merge on the session's own word that no review was owed**
 
