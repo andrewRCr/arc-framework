@@ -3006,6 +3006,13 @@ unanswered look at the head stays open on an empty source list, old attempts on 
   goes to the closure arm instead: it names the hosted request carrying the owed launch's `launchId`, or the await with
   its handle once requested, through one composer shared with publication and status. That is Task 6.1's own goal; a
   change to what the request admits or to the checkpoint's order would come back to the Owner.
+- **What the probes found (round 3).** A `launchId` naming the owed launch does not bind (the admission takes only a
+  launch with a hosted `codeRead`), and publication's own first hosted request, through status's printed action, loops
+  too: it writes no launch, so the owed read is never discharged, on every hosted-only singleton. The same request with
+  the existing `launch` input set to a code-only follow-up (`purpose: "follow-up"`, no marks) discharges it, since a
+  follow-up at the owed launch's head carries that launch's criteria. Decided: one composer gives that request, at the
+  owed head only, to status's singleton action (and so to publication) and to the checkpoint's closure arm; at a moved
+  head it composes nothing and the arm falls back. No admission rule, check order or stored record changes.
 
 #### Task 6.5, second pass, and its stops (2026-12-23)
 
@@ -3063,6 +3070,12 @@ unanswered look at the head stays open on an empty source list, old attempts on 
   the reader keys its launch-only reads and its head comparison on the owner having a launch; an owner with none keeps
   its own applicability projection, as on `main`. Set aside: keying on a delivery plan, which reverses the spec's rule
   that a stack member keeps today's review.
+- **As built:** only a Candidate owner with no live launch keeps today's review. A singleton with no launch keeps this
+  branch's reads, since an unlaunched look is history on a singleton (D1.16); "has a launch" alone failed two of the
+  branch's singleton tests. The discharge file split into `policy/hosted-reservation-launched.ts`. For an owner with no
+  launch, `pre-publication-composition.ts` and the respond path's `usesLaunchedReviewAuthority` still answer
+  differently from the reader (respond reads a Candidate unit without a delivery plan as launched); left as they are,
+  for the review after Task 7.6.
 
 #### At the next merge of `main` (planned, 2026-12-22)
 
