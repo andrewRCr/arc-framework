@@ -19,12 +19,12 @@ without the agent judging what it may do or the Owner being surprised.
   below reads as groomed in October where no open item has been folded into it yet.
 - **Depth:** `high`, `Novel` — the model is invented, not composed; the prior-art search served as the research
   sub-phase.
-- **Boundary fit:** a cut-map. Its structure is approved (§ Cohort Restructure), and the cut runs once this unit's
-  inbound list is empty. The whole model is settled here first, with the disposition of the one ADR that records it; the
-  ADR itself is written with the first part's build. The model is then delivered in four parts: the grant and the Errand
-  level (this unit); `task` through `implementation` for design units (`unit-scoped-review`); `merge-ready` and above
-  for design units (a new unit); and relays (`execution-delegation-doctrine`). Two smaller units beside them build the
-  first step of the merge given ahead (`errand-merge-release`) and a person's confirmation before merge
+- **Boundary fit:** cut by one extraction (`cohort-approval-flow-refinement.md`, § Coordination). The whole model is
+  settled here, with the disposition of the one ADR that records it; the ADR itself is written with the first part's
+  build. The model is delivered in four parts: the grant and the Errand level (this unit); `task` through
+  `implementation` for design units (`unit-scoped-review`); `merge-ready` and above for design units
+  (`merge-ready-and-design-delegation`); and relays (`execution-delegation-doctrine`). Two smaller units beside them
+  build the first step of the merge given ahead (`errand-merge-release`) and a person's confirmation before merge
   (`merge-confirmation`). Basis: a spec for the whole model forecasts past the project's size marks (the nearest
   comparable spec runs about 2,250 lines and eight phases), the parts wait on different predecessors, and the
   requirements ask for a staged landing calibrated by use. What waits: only the first part is planned before the first
@@ -61,19 +61,19 @@ without the agent judging what it may do or the Owner being surprised.
       the grant and the open span's log join the recovery load set. A temporary level ends at a task range or at the
       person's word.
     - **Third inbound set.** A team's human review and the owner's sign-off are one opt-in record, a confirmation a
-      person gives at an exact head (§ A person's confirmation before merge). It rides the merge ask, binds the exact
-      head as the merge approval does, and is released by no level and supplied by no grant. It is built in part 1, not
-      after the first public release: part 1 is what takes away the person's look at a granted Errand's change before
-      the merge ask. That takes part 1 to an estimated 14 to 20 of the person's hours; if the part's forecast passes the
-      size marks at the cut, this is the piece that becomes its own part, still before the release. At the cut the
-      forecast did pass them, so the confirmation is its own part, `merge-confirmation`, built after
-      `host-policy-evidence` and still before the first public release, at an estimated 6 to 10 hours beside part 1's 15
-      to 20.
-    - **Cohort re-cut.** The structure in § Cohort Restructure is approved: six units become four, by one extraction and
-      three retirements, `interlock-release-refinement` being kept to streamline the release wrappers. Two retirements
-      have run: `errand-autonomous-advance` and `lifecycle-advancement-provenance` are folded here and abandoned (§
-      Units Taken In). `commit-increments`' two vocabulary entries are folded here, since part 1 writes the rule that
-      replaces "review increment". When each later part is built is tentative and follows the pace.
+      person gives at an exact head (`draft-merge-confirmation.md`). It rides the merge ask, binds the exact head as the
+      merge approval does, and is released by no level and supplied by no grant. It is built in part 1, not after the
+      first public release: part 1 is what takes away the person's look at a granted Errand's change before the merge
+      ask. That takes part 1 to an estimated 14 to 20 of the person's hours; if the part's forecast passes the size
+      marks at the cut, this is the piece that becomes its own part, still before the release. At the cut the forecast
+      did pass them, so the confirmation is its own part, `merge-confirmation`, built after `host-policy-evidence` and
+      still before the first public release, at an estimated 6 to 10 hours beside part 1's 15 to 20.
+    - **Cohort re-cut.** The cohort is cut around this model (`cohort-approval-flow-refinement.md`), by one extraction,
+      which minted `merge-ready-and-design-delegation`, `errand-merge-release` and `merge-confirmation`, and three
+      retirements, `interlock-release-refinement` being kept to streamline the release wrappers. Two retirements have
+      run: `errand-autonomous-advance` and `lifecycle-advancement-provenance` are folded here and abandoned (§ Units
+      Taken In). `commit-increments`' two vocabulary entries are folded here, since part 1 writes the rule that replaces
+      "review increment". When each later part is built is tentative and follows the pace.
     - **The eval rule and the ladder.** `workflow-eval-harness`'s first batch read a two-task job against a rule that a
       stop which catches something is kept at every autonomy level. The stop between tasks caught a wrong first version
       of task 1 in all ten ARC trials and of task 2 in eight, each from a fact the plan left out. The ladder stands: the
@@ -141,15 +141,15 @@ without the agent judging what it may do or the Owner being surprised.
       (§ The grant). The merge given ahead adds a fourth for a `determinate` Errand, and there are no others. Every
       other such act stops at every level, named or not. And approval when an Errand opens is the grant itself, built in
       part 1; it does not ship ahead as rule text (§ Staging).
-    - **The merge given ahead** (`0af0ef83`; § The merge given ahead). A person may approve an Errand's merge before its
-      head exists, and the CLI checks the conditions at the exact head. Two steps share one decision record. First, as
-      its own small unit built once `review-orchestration-right-sizing` lands, the answer at an Errand's change gate can
-      carry the merge for that one change, with no grant. Then, with part 1, a queue's approval can carry the same word
-      for `determinate` Errands, which makes the merge a fourth act a grant may name. Any failed condition brings
-      today's merge ask. It rests on the Errand runner's record: 72 merge asks over 70 pull requests from 2026-12-02 to
-      2026-12-23, every one answered yes, and 43 of the 70 passing the conditions in replay with no later fault traced.
-      Set aside: one answer for a list of merges, until use shows how many merges still fall back to an ask; and a week
-      of live verdicts as the gate, since the records answer the conditions.
+    - **The merge given ahead** (`0af0ef83`; `draft-errand-merge-release.md`). A person may approve an Errand's merge
+      before its head exists, and the CLI checks the conditions at the exact head. Two steps share one decision record.
+      First, as its own small unit built once `review-orchestration-right-sizing` lands, the answer at an Errand's
+      change gate can carry the merge for that one change, with no grant. Then, with part 1, a queue's approval can
+      carry the same word for `determinate` Errands, which makes the merge a fourth act a grant may name. Any failed
+      condition brings today's merge ask. It rests on the Errand runner's record: 72 merge asks over 70 pull requests
+      from 2026-12-02 to 2026-12-23, every one answered yes, and 43 of the 70 passing the conditions in replay with no
+      later fault traced. Set aside: one answer for a list of merges, until use shows how many merges still fall back to
+      an ask; and a week of live verdicts as the gate, since the records answer the conditions.
     - **The two upper levels for a design unit** (`7a040e87`, and what remained of `796c4af3` and `7eeb8405`; § The
       level names). `implementation` runs through the build, verification and both reads. `merge-ready` hands over the
       look's dispositions under the reviewer's-grade policy, with publication. Part 3's spec counts design-unit
@@ -161,13 +161,17 @@ without the agent judging what it may do or the Owner being surprised.
       the merge approval and a person's confirmation together, on one proof. It extends an approval a person gave and
       makes none, so a merge approval stays a person's own, which no level supplies. A merge approval given ahead is
       bound to no head and needs no carry. Until the carry lands, a confirmation is asked again after a clean base merge
-      (§ A person's confirmation before merge).
-- **Open:** nothing in the model. What remains is the cut and the readiness checks (Next).
-- **Next:** run the extraction; then create-spec for this unit. One thing is owed before readiness for
-  `interlock-release-refinement`: its starting design, which that unit holds only by pointer (`35dda44c`), so § The
-  commit boundary and the release wrappers stays whole through this draft's consolidation until that unit's planning
-  takes it. The readiness ask names two things: that a person's confirmation no longer carries across a clean base
-  merge, and the result of the independent comparisons in § Units Taken In.
+      (`draft-merge-confirmation.md`).
+- **Open:** nothing in the model. What remains is the readiness checks (Next).
+- **Next:** create-spec for this unit. One thing is owed before readiness for `interlock-release-refinement`: its
+  starting design, which that unit holds only by pointer (`35dda44c`), so § The commit boundary and the release wrappers
+  stays whole through this draft's consolidation until that unit's planning takes it. The readiness ask names two
+  things: that a person's confirmation no longer carries across a clean base merge, and the result of the independent
+  comparisons in § Units Taken In. At create-spec this draft is retired, and five records read the model here by
+  pointer: the drafts of `unit-scoped-review`, `merge-ready-and-design-delegation`, `errand-merge-release`,
+  `merge-confirmation` and `execution-delegation-doctrine`, with the cohort record. The sections they read go to the
+  spec or to a notes companion, and those pointers are repointed in the same step. Part 1's second step of the merge
+  given ahead reads its conditions from `draft-errand-merge-release.md` in the same way.
 
 ---
 
@@ -266,8 +270,8 @@ a matrix:
 - **`merge-ready` hands over the look's dispositions,** under the reviewer's-grade policy and the bound of two rounds of
   fix reads that § Errands states for a granted Errand, with publication, later review inside the envelope and replies
   on the host. It stops at the merge ask, or earlier where a finding the reviewer graded critical or major would be left
-  unfixed, or another stop applies. What carrying the policy over rests on, and the count that decides it, are in § Part
-  3, in `merge-ready-and-design-delegation`.
+  unfixed, or another stop applies. What carrying the policy over rests on, and the count that decides it, are in
+  `draft-merge-ready-and-design-delegation.md`.
 - **The verification task closes once the reads are settled,** before the publication the level releases.
   `review-orchestration-right-sizing` closes it at the publication ask, which `merge-ready` does not ask, so part 3
   amends that sentence and the success criterion there that requires the ask. A fix committed ahead of that close is
@@ -302,8 +306,8 @@ its commits, review, in-scope fixes and publication to the merge ask.
   `judgment` Errand has an approach to settle. Nothing stores the tier, since how the grant was given already says it:
   by the approval of an entry with no plan, or at a plan's approval. The tier decides two things and nothing else:
   whether a plan is brought before the build, and whether a queue's approval can give the merge ahead for the whole run
-  (§ The merge given ahead). A session that finds an approach to settle in a `determinate` Errand stops and brings a
-  plan, as any design question does; nothing moves an Errand the other way.
+  (`draft-errand-merge-release.md`). A session that finds an approach to settle in a `determinate` Errand stops and
+  brings a plan, as any design question does; nothing moves an Errand the other way.
 - **`judgment`: the plan ask names its recommended answer.** The session brings its approach before it builds: what it
   will change, the choice it made and what it set aside. The ask ends with one question, composed by the CLI, that names
   the answer the session recommends: the plan and a run to the merge ask, with what that hands over, or the plan alone,
@@ -439,8 +443,8 @@ its commits, review, in-scope fixes and publication to the merge ask.
   review, such as planning text. It would be rare: by the same count, 7 of the 184 Errands closed this quarter have no
   recorded review outcome.
 - **A queue's approval can give the merge ahead,** for a `determinate` list. With the grant, the queue's confirmation
-  text names the merge among the acts it hands over (§ The grant), and two conditions join those of § The merge given
-  ahead: nothing riding, and no stop in the run. This is the run with no ask at all.
+  text names the merge among the acts it hands over (§ The grant), and two conditions join those of
+  `draft-errand-merge-release.md`: nothing riding, and no stop in the run. This is the run with no ask at all.
 - **Break-outs on an Errand's run,** beside those in § Kinds of stop: work that contradicts the Errand's stated concern;
   a finding that cannot be verified, is ambiguous, conflicts with the intended design or needs work outside the Errand;
   a conflict, or any other failure with no typed remedy inside the same concern; a change outside the checkout whose
@@ -477,13 +481,13 @@ Three things are of no kind a level releases:
 
 - **The merge approval** — the person's approval of the merge-ready change request. No level releases it. A person may
   give it ahead, for one Errand at its change gate or for a `determinate` list at a queue's approval, and the CLI then
-  checks the conditions at the exact head (§ The merge given ahead). That takes a decision record of its own, which
-  amends the exact-head rule; it is never an upper setting or a reading of "ship it". A run with a finding or an
+  checks the conditions at the exact head (`draft-errand-merge-release.md`). That takes a decision record of its own,
+  which amends the exact-head rule; it is never an upper setting or a reading of "ship it". A run with a finding or an
   undecided point riding to the merge ask (§ Errands) never passes it, and neither does a head on which no code review
   settled.
-- **A confirmation a person owes before merge** (§ A person's confirmation before merge). It is given in the merge
-  ask and adds no stop.
-- **Relays** — the next stage needs a different executor (§ Executors). They ask nothing.
+- **A confirmation a person owes before merge** (`draft-merge-confirmation.md`). It is given in the merge ask and adds
+  no stop.
+- **Relays** — the next stage needs a different executor (`draft-execution-delegation-doctrine.md`). They ask nothing.
 
 **A person may name exceptions inside a level:** tasks, or areas of the change, where the run stops, set when it
 starts or partway through. An exception is a task ID or a path pattern and nothing looser: "before anything touching
@@ -584,14 +588,10 @@ Detection is identical at every level: the CLI supplies signals, and the agent c
   co-development principle and `task` as the default stand, the amendment notes that many sessions at once are now
   ordinary, and the new record carries the reconciliation with the wider levels. No ADR file exists during planning: the
   spec carries these dispositions, and the records are written with the first part's build.
-- **A second record, for the merge given ahead.** It is written with that unit's build and amends `DEV-RULES.ARC` §
-  Merge authority and the exact-head sentence of § Review-Increment Invariant, with `strategy-integration` § Terminal
-  Integration Authority: a merge still takes the person's explicit approval, which they may give ahead for one Errand or
-  for a `determinate` list, under conditions the CLI checks at the exact head. It keeps the invariant's point, that a
-  merge approval is never inferred, and says why the conditions are the CLI's to check and never the session's to judge.
-  Other text says the integration interlock always stops and is read against the record when it is written: the
-  always-loaded brief's vocabulary line, `run-errand`'s integration interlock, `DEV-RULES.ARC` § Scaled Process and the
-  cohort record's floor.
+- **A second record, for the merge given ahead.** A merge still takes the person's explicit approval, which they may
+  give ahead for one Errand or for a `determinate` list, under conditions the CLI checks at the exact head. The record
+  is written with `errand-merge-release`'s build and covers both steps; what it amends, and the text read against it,
+  are in `draft-errand-merge-release.md`, § The decision record.
 
 ### Commits and pushes inside a span
 
@@ -635,9 +635,10 @@ This absorbs `commit-increments`' vocabulary and its decoupling of commits from 
 
 The release wrappers are kept and stripped to the level's commit boundary. `arc release commit` and `arc release push`
 become always on with a fixed grammar, and the machinery that made them optional goes. `interlock-release-refinement`
-makes that change (§ Cohort Restructure); what the boundary owes a level is this unit's. The first lean was to drop the
-wrappers whole, as an artifact of harnesses that prompted on every call. The comparison below, which an independent
-reader checked against the code, found that dropping them needs more machinery than keeping two plain commands.
+makes that change (`cohort-approval-flow-refinement.md`); what the boundary owes a level is this unit's. The first lean
+was to drop the wrappers whole, as an artifact of harnesses that prompted on every call. The comparison below, which an
+independent reader checked against the code, found that dropping them needs more machinery than keeping two plain
+commands.
 
 - **What the model asks of a commit boundary:** the continue-or-stop result; a task closing once its commit lands; a
   named exception's path check; the generation an action ran under; `arc.commitInterlock` as a restriction; and the
@@ -857,7 +858,7 @@ One report shape, sized to the span; the CLI assembles the mechanical parts and 
   One reply may carry both. A reversal is direction: a fix, a new head, a read of the fix, and the merge ask again. With
   nothing riding the ask takes one answer. Where no code review settled on the head (§ Errands) the ask opens by saying
   so, from review's own state, and takes the person's answer that none is needed before the merge's. A confirmation owed
-  as well is asked between the two (§ A person's confirmation before merge).
+  as well is asked between the two (`draft-merge-confirmation.md`).
 - **Signal-to-noise is the governing constraint.** A report people learn to scan gets rubber-stamped, and a
   rubber-stamped stop is worse than none: it manufactures assurance (the rubber-stamping warning in Feng, McDonald &
   Zhang). So: lead with what needs a decision or deserves a look, as the `disposition-report` method already does
@@ -928,15 +929,16 @@ relays.
   itself an Owner stop.
 - **What a grant may name.** Three kinds of act that cannot be undone: opening or updating the change request; review
   spend inside the envelope; and replies and thread resolutions on the host for the dispositions the policy permits. A
-  fourth, for a `determinate` Errand only, is its merge, under the conditions and the decision record in § The merge
-  given ahead. No others. The confirmation text a person answers lists them, so they are approved knowingly, at an
-  Errand's granted level and from `merge-ready` for a design unit. They are the ones `review-orchestration-right-sizing`
-  classes as progress stops, or as the carrying out of a disposition already permitted. Two things are not in question:
-  a push of the work's own branch and a sync of ARC's state stay mechanics at every level, under the push and sync
-  settings (§ Commits and pushes inside a span), and the merge approval covers the cleanup that follows it, the deletion
-  of an Errand's branch at close, as today. Every other act that cannot be undone stops at every level, named or not:
-  deleting any other branch or remote ref, rewriting pushed history, anything outside the change's own repository and
-  change request, spend past the envelope, and any merge the person has not approved, at its ask or ahead.
+  fourth, for a `determinate` Errand only, is its merge, under the conditions and the decision record in
+  `draft-errand-merge-release.md`. No others. The confirmation text a person answers lists them, so they are approved
+  knowingly, at an Errand's granted level and from `merge-ready` for a design unit. They are the ones
+  `review-orchestration-right-sizing` classes as progress stops, or as the carrying out of a disposition already
+  permitted. Two things are not in question: a push of the work's own branch and a sync of ARC's state stay mechanics at
+  every level, under the push and sync settings (§ Commits and pushes inside a span), and the merge approval covers the
+  cleanup that follows it, the deletion of an Errand's branch at close, as today. Every other act that cannot be undone
+  stops at every level, named or not: deleting any other branch or remote ref, rewriting pushed history, anything
+  outside the change's own repository and change request, spend past the envelope, and any merge the person has not
+  approved, at its ask or ahead.
 - **A stage once reached is never authority.** Every checkpoint that repeats is a decision asked again, and where a unit
   stood before a reopen permits nothing by itself: only the grant does. Inside its span a grant permits the ceremonies
   that are reversible or safe to repeat, and an act that cannot be undone only where the grant names it. A route a
@@ -993,7 +995,7 @@ relays.
   normal end to review, not a failed or lesser one: once the person gives it, the run goes on as it would after a clean
   pass. Beyond these, a grant carries a finding's disposition, new material review spend, a destructive act or merge
   authority only where the contract that owns that boundary expressly grants it. For the merge that contract is the
-  decision record in § The merge given ahead. For a finding's disposition that contract is
+  decision record in `draft-errand-merge-release.md`. For a finding's disposition that contract is
   `review-orchestration-right-sizing`'s, and § Errands' policy asks one change of it, which part 1 makes after that unit
   lands: a dispositions ask may be released while a decline or deferral of a finding the reviewer graded minor waits,
   proposed and undecided, for the merge ask.
@@ -1073,7 +1075,7 @@ Provisional until it reads right where surfaced.
 - No level releases the merge approval or the integration interlock, and none manufactures merge authority, an
   Owner-accepted review terminus, or a pass beyond the recorded envelope. A merge approval given ahead is the person's
   own, for one Errand or for a `determinate` list, and it merges nothing the CLI's conditions do not pass at the exact
-  head (§ The merge given ahead).
+  head (`draft-errand-merge-release.md`).
 - No grant for an Errand under `branch.protection: partial`, the shipped default. There an Errand's one ask is the
   person's only look before the change is on the base branch, and it stays. A project gets the Errand level when it
   chooses `full`.
@@ -1098,8 +1100,8 @@ Provisional until it reads right where surfaced.
 
 ## Staging
 
-The model is settled in this draft and then delivered in four parts: three design units in one cohort, and relays in
-a unit outside it (§ Cohort Restructure).
+The model is settled in this draft and then delivered in four parts: three design units in one cohort, and relays in a
+unit outside it (`cohort-approval-flow-refinement.md`).
 
 - **Floor refinement, as Errands,** apart from the parts. Each is correct under every version of this model:
   generate-tasks' per-phase confirm stops only for a decision (PR #949, landed); its skeleton, Pass 2, and merged-draft
@@ -1138,15 +1140,13 @@ a unit outside it (§ Cohort Restructure).
   `review-request-contracts` and `review-source-authority`), or to `review-orchestration-right-sizing` where it has
   since taken one over. The Errand level's commit boundary is the commit command. If the wrappers' streamlining has not
   landed when part 1 is built, they are still opt-in, a grant requires the opt-in, and the raise pre-flight checks it.
-- **Part 2 — `task` through `implementation` for design units:** § Part 2, in `unit-scoped-review`.
-- **Part 3 — `merge-ready` and above for design units,** in a new unit: § Part 3, in
-  `merge-ready-and-design-delegation`.
+- **Part 2 — `task` through `implementation` for design units:** `draft-unit-scoped-review.md`.
+- **Part 3 — `merge-ready` and above for design units:** `draft-merge-ready-and-design-delegation.md`.
 - **Part 4 — relays,** in `execution-delegation-doctrine`: relay automation and assignment configuration.
 - **A person's confirmation before merge is its own part,** `merge-confirmation`, still before the first public release
-  (§ A person's confirmation before merge). Part 1's forecast passed the size marks at the cut, and the confirmation
-  waits for `host-policy-evidence`, so inside part 1 it would have held part 1 open. Until it lands, a project that
-  needs a second person's look before a merge uses the host's required review, which is one of the conditions of the
-  merge given ahead.
+  (`draft-merge-confirmation.md`). Part 1's forecast passed the size marks at the cut, and the confirmation waits for
+  `host-policy-evidence`, so inside part 1 it would have held part 1 open. Until it lands, a project that needs a second
+  person's look before a merge uses the host's required review, which is one of the conditions of the merge given ahead.
 - **What waits.** Only part 1, the first step of the merge given ahead and a person's confirmation before merge are
   planned before the first public release. A later part moves ahead of the release if the pace allows, and only then.
   Until part 2 lands, design units keep today's deferred review, granted by hand and with no record that survives a
@@ -1216,8 +1216,8 @@ only to the final interlock, never to the merge, as the invariant this one succe
 | `852bd4fb`                                          | fold, and a hold on a sibling         | § The grant; the seam answer held on `rule-overrides` (`38ef89c2`)                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 1                                 |
 | `7eeb8405`                                          | fold                                  | § Detecting a break-out (park, don't halt; the provisional decision), § Commits and pushes inside a span (temporary levels), § The grant (recovery, the load set). Its never-list is covered by § Kinds of stop's break-outs and § Scope Boundary, and its log and return summary by the autonomy log and the span-end report. A second model's agreement is not its gate and a review finding's fix inside a span needs nothing new (§ Detecting a break-out); the evidence for `design-delegated` is in § Staging | 2; recovery and the load set in 1 |
 | `7eeb8405`, measurement                             | dismiss                               | Resolved by `DEV-RULES.ARC` § Quality gate failure: a failed timing or performance bound gets one free look, keeps every raw result and leaves the bound unchanged                                                                                                                                                                                                                                                                                                                                                  | none                              |
-| `c15b2509`                                          | fold                                  | § A person's confirmation before merge; the half a host encodes is `host-policy-evidence`'s                                                                                                                                                                                                                                                                                                                                                                                                                         | 1                                 |
-| `c2ed5f9f`                                          | fold                                  | § A person's confirmation before merge; the half a host encodes is `host-policy-evidence`'s                                                                                                                                                                                                                                                                                                                                                                                                                         | 1                                 |
+| `c15b2509`                                          | fold                                  | `draft-merge-confirmation.md`; the half a host encodes is `host-policy-evidence`'s                                                                                                                                                                                                                                                                                                                                                                                                                                  | 1                                 |
+| `c2ed5f9f`                                          | fold                                  | `draft-merge-confirmation.md`; the half a host encodes is `host-policy-evidence`'s                                                                                                                                                                                                                                                                                                                                                                                                                                  | 1                                 |
 | `c8627b79`, from `commit-increments`                | fold                                  | § Vocabulary: the retired term is swept whole in part 1                                                                                                                                                                                                                                                                                                                                                                                                                                                             | 1                                 |
 | `7bad88b5`, from `commit-increments`                | fold                                  | § What a stop hands the Owner: the ask fits the recommendation                                                                                                                                                                                                                                                                                                                                                                                                                                                      | 1                                 |
 | `5be733da`, from `lifecycle-advancement-provenance` | dismiss                               | Resolved by `18d77f0793`: `arc repoint-design spec-finalized --audited-draft-version` refuses a draft whose version changed after it was read                                                                                                                                                                                                                                                                                                                                                                       | none                              |
@@ -1260,7 +1260,7 @@ commit before the abandon: `errand-autonomous-advance` is `f1934491-a788-4243-ac
 | ---------------------------------- | ---------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `errand-autonomous-advance`        | Purpose, state and naming note                 | dropped                     | § Errands carries the purpose, and no level includes the merge, which answers the naming note; § Vocabulary settles that name ahead of the spec                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `errand-autonomous-advance`        | Problem / Motivation                           | carried, with one change    | § Problem / Motivation, the run that showed the problem; § Success Signal's Errand bullet. It held that an Errand carries no unsettled design; § Errands gives a `judgment` Errand a plan the person approves before it is built                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `errand-autonomous-advance`        | Why This Is Its Own Work Unit                  | dropped                     | Its case for a separate unit is reversed by § Cohort Restructure; its point that an Errand has no task axis is in § The level names where the agent next stops for the Owner, and the adapter's part in settling replies is in § Errands                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `errand-autonomous-advance`        | Why This Is Its Own Work Unit                  | dropped                     | Its case for a separate unit is reversed by `cohort-approval-flow-refinement.md`; its point that an Errand has no task axis is in § The level names where the agent next stops for the Owner, and the adapter's part in settling replies is in § Errands                                                                                                                                                                                                                                                                                                                                                                                   |
 | `errand-autonomous-advance`        | Provisional Direction                          | dropped                     | A heading with no text of its own; its seven subsections follow                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `errand-autonomous-advance`        | One explicit grant over one exact Errand claim | carried, with three changes | § The grant: binding, the CLI computes. It offered a grant only after an Errand is opened; § Errands lets the approval of an inbox entry, alone or in a queue's list, grant before the open, held against the entry until then. It paused only on a break-out or at the merge; a person may also name exceptions where the run stops (§ Kinds of stop). It made a grant an opt-in that is never the default, which § Errands keeps: a plan's approval is a grant only where the plan ask's question said so                                                                                                                                |
 | `errand-autonomous-advance`        | Authority included by the baseline grant       | carried, with two changes   | § Errands: what a grant covers, the arm in the finding mutation guard. A grant's naming clears the stop every level has for three kinds of act and no others (§ The grant: what a grant may name). A commit or push setting can still withhold inside a granted run: under `manual` each commit waits for its own approval (§ Interlock composition). It let a grant request review up to the pass ceiling; § Errands covers the passes the lane's policy owes and asks for any other                                                                                                                                                      |
@@ -1269,7 +1269,7 @@ commit before the abandon: `errand-autonomous-advance` is `f1934491-a788-4243-ac
 | `errand-autonomous-advance`        | Merge authority is a separate boundary         | carried, with one change    | § Kinds of stop: the merge approval; § Errands: the merge given ahead. It kept a release of the merge out of its own options and held that one needs a separately approved decision record amending the exact-head rule. The merge given ahead is that: the person's own approval, given early and checked by the CLI                                                                                                                                                                                                                                                                                                                      |
 | `errand-autonomous-advance`        | Durable provenance without storage coupling    | carried                     | § The grant: binding, replay safety                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `errand-autonomous-advance`        | Operator-facing closeout                       | carried                     | § What a stop hands the Owner: an Errand's merge ask under a grant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `errand-autonomous-advance`        | Composition / Ownership                        | carried, in part            | § Staging, part 1: the grant and the review protocol's authorization. Its relations to sibling units are replaced by § Cohort Restructure. Whether the grant consumes the release wrappers waits on the wrappers question, and part 1 also waits for `review-orchestration-right-sizing`. The term `review increment`, which it took from `commit-increments`, retires (§ Vocabulary)                                                                                                                                                                                                                                                      |
+| `errand-autonomous-advance`        | Composition / Ownership                        | carried, in part            | § Staging, part 1: the grant and the review protocol's authorization. Its relations to sibling units are replaced by `cohort-approval-flow-refinement.md`. Whether the grant consumes the release wrappers waits on the wrappers question, and part 1 also waits for `review-orchestration-right-sizing`. The term `review increment`, which it took from `commit-increments`, retires (§ Vocabulary)                                                                                                                                                                                                                                      |
 | `errand-autonomous-advance`        | Explicitly Separate Friction                   | dropped                     | Its side defects are held elsewhere: `review-request-contracts`' inbound list holds the refused review source and the schema mismatch, `review-activity-contracts`' holds the verified-fix ordering, and recovery from a stale self-hosted build shipped; § Scope Boundary keeps them all out of the grant's prerequisites and its authority model                                                                                                                                                                                                                                                                                         |
 | `errand-autonomous-advance`        | Design Questions                               | carried                     | § Open Questions; § Errands, for which dispositions a policy may cover; § Grooming Status, for the merge                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `errand-autonomous-advance`        | Scope Boundary                                 | carried                     | § Scope Boundary                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -1282,13 +1282,13 @@ commit before the abandon: `errand-autonomous-advance` is `f1934491-a788-4243-ac
 
 ## A Unit Narrowed
 
-`interlock-release-refinement` is kept under a rewritten purpose (§ Cohort Restructure), so its draft is not folded here
-and abandoned as the two above were. Its old sections describe routing it no longer refines. This table places each of
-them, so that nothing the unit held is dropped unsaid; its inbound entries are placed in § Inbound Dispositions. An
-independent reader compared the table with that unit's old draft twice. The first read found ten items unplaced and
-eight rows incomplete or wrong, and led to a scope call. The second, after it, found six items unplaced and seven rows
-incomplete, nearly all a statement about today's code, or about what a cut loses, put too widely or too narrowly. The
-rows below carry both sets of corrections.
+`interlock-release-refinement` is kept under a rewritten purpose (`cohort-approval-flow-refinement.md`), so its draft is
+not folded here and abandoned as the two above were. Its old sections describe routing it no longer refines. This table
+places each of them, so that nothing the unit held is dropped unsaid; its inbound entries are placed in § Inbound
+Dispositions. An independent reader compared the table with that unit's old draft twice. The first read found ten items
+unplaced and eight rows incomplete or wrong, and led to a scope call. The second, after it, found six items unplaced and
+seven rows incomplete, nearly all a statement about today's code, or about what a cut loses, put too widely or too
+narrowly. The rows below carry both sets of corrections.
 
 | Section                                                               | Outcome                                | Where it is now, or what is lost                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | --------------------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1301,8 +1301,8 @@ rows below carry both sets of corrections.
 | Pre-report checklist prefix verification                              | folded here; the interim to an Errand  | § What a stop hands the Owner: the CLI composes the ask to fit the recommendation, so no prefix is chosen by hand, and part 2 builds that for the task loop (§ Staging). Until then the prefix is chosen by hand, and the checklist item the old draft asked for is in the Errand (project inbox `5f092303`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Commit-interlock inclusive semantic; push and commit naming asymmetry | shipped; one line to an Errand         | ADR-018 answers both halves: the three interlocks share one ladder of trigger sets, each value widening the one before it, so `on-workflow` extends `on-task-approval` and the push values, `manual`, `on-sync` and `on-workflow`, follow the same pattern (`PushInterlock`). `strategy-session-operations.md` says so where it lists the values. Its § Commit-Interlock Release, the subsection the agent had read, still opens with `on-task-approval` alone; a defining opener there and the cross-reference from `DEV-RULES.ARC` are in the Errand (project inbox `5f092303`). The one-line comparison with the push setting that the old draft also asked for is moot, since there is no asymmetry left to name. How many values the settings need, and what they are called, stay `customization-arch-realign`'s (its open question (e))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Orientation surface for non-`manual` interlock modes                  | not built                              | It would add a line at session start naming the active commit and push settings when they are not `manual`, the most visible reminder at the moment an ask is composed. The old draft held it as a maybe, to decide once the settings' place in the session-init result had settled in use. The agent receives both settings there already (`commit.interlock` and `push.interlock`), which was the old draft's starting point, and `DEV-RULES.ARC` § Commit Discipline tells it to pick the prompt's prefix from them. Lost: that reminder, for the agent and for a person. The slip it guarded against, a prefix chosen by hand, is covered by the checklist item in the Errand (project inbox `5f092303`) until part 2, when the CLI composes the ask. At orientation this model shows the level (§ Layers and visibility), which is a different signal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Cross-Plan Coordination                                               | placed; one pointer to repoint         | How many values the settings need, and their names, stay with `customization-arch-realign`, and the agreement between the two units holds as that draft records it: whichever lands first, the other takes up the result. First-class approval provenance is the grant, for what a person decides in advance (§ The grant), and the stop's acceptance the commit command records, for an approval with no grant. The deduplication principle is `instruction-optimization`'s own; its bearing here, the operating rule in the always-loaded files and the rationale in the strategy, applies to that unit's rewrite as to any change that places guidance (`strategy-session-operations`). `documentation-surface-routing`'s draft still leaves the task-interlock bypass concern, and a joint decision on a guardrail in the harness instruction files, with this unit. The concern stays with it, as the check above; no guardrail is added to the harness files, so the joint decision falls away; and the pointer is repointed with the others (§ Cohort Restructure)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Sequencing, Status and Provenance                                     | reworked there                         | Replaced by § Cohort Restructure's order and by that unit's planning. The agreement with `customization-arch-realign` on order is in the row above. The old draft's account of where its items came from stays in that unit's draft until its planning rewrites it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Cross-Plan Coordination                                               | placed; one pointer to repoint         | How many values the settings need, and their names, stay with `customization-arch-realign`, and the agreement between the two units holds as that draft records it: whichever lands first, the other takes up the result. First-class approval provenance is the grant, for what a person decides in advance (§ The grant), and the stop's acceptance the commit command records, for an approval with no grant. The deduplication principle is `instruction-optimization`'s own; its bearing here, the operating rule in the always-loaded files and the rationale in the strategy, applies to that unit's rewrite as to any change that places guidance (`strategy-session-operations`). `documentation-surface-routing`'s draft still leaves the task-interlock bypass concern, and a joint decision on a guardrail in the harness instruction files, with this unit. The concern stays with it, as the check above; no guardrail is added to the harness files, so the joint decision falls away; and the pointer is repointed with the others (`cohort-approval-flow-refinement.md`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Sequencing, Status and Provenance                                     | reworked there                         | Replaced by `cohort-approval-flow-refinement.md`'s order and by that unit's planning. The agreement with `customization-arch-realign` on order is in the row above. The old draft's account of where its items came from stays in that unit's draft until its planning rewrites it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 ## Provenance
 
