@@ -7,7 +7,7 @@ import type { ApprovedDispositionRecordReader, ReviewInFlightPort } from "../cor
 import { readConfigSettings } from "../../../lib/config/status-reader.js";
 import { RepositoryGitCommonStatePublisher } from "../../../lib/git-common-state.js";
 import { createRawGitExec } from "../../../lib/io-context.js";
-import { createLocalReviewCandidateReader } from "./local-prepare-composition.js";
+import { createLocalReviewCandidateReader } from "./local-review-candidate-reader.js";
 import { readStoredSubmissionBoundary } from "../../../lib/store/kinds/review/integration-boundary/access.js";
 import { spineRemedy, SpineRemedySchema, type SpineRemedy } from "../../integration/spine-refusal.js";
 import { createReviewTarget } from "../core/gate-contract-v2.js";

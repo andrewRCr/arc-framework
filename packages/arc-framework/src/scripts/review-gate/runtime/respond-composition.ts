@@ -92,7 +92,8 @@ import { readStopsWithFixWithdrawals, stopNamesCodeFixSet } from "../../../lib/s
 import { listReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
 import { projectLaneRejections } from "../lane-read.js";
 import { RespondCommandError, type RespondCommandDependencies } from "./respond-command.js";
-import { createLocalPrepareDependencies, createLocalReviewCandidateReader } from "./local-prepare-composition.js";
+import { createLocalPrepareDependencies } from "./local-prepare-composition.js";
+import { createLocalReviewCandidateReader } from "./local-review-candidate-reader.js";
 import {
   resolveCandidateMutationOwner,
   resolveCompletedCandidateOwners,

@@ -15,7 +15,7 @@ import { projectFixedFindingPointers } from "../core/fixed-finding-pointers.js";
 import { deriveNextPassFacts } from "../policy/next-pass-facts.js";
 import { createRawGitExec } from "../../../lib/io-context.js";
 import { buildReviewDifferenceInput } from "../../../lib/git/review-read-input.js";
-import { createLocalReviewSubjectResolver, type LocalReviewCandidateReader } from "./local-review-subject.js";
+import { createLocalReviewSubjectResolver } from "./local-review-subject.js";
 import { readLocalDeltaAdmissionSurface, readReservedWorkUnitObligation } from "./local-reserved-obligation.js";
 import { deriveReviewNextPassContext, deriveReviewNextPassContextFromAttempts, type ReviewNextPassInput } from "../policy/review-next-pass.js";
 import { readCarriedErrandPredecessor } from "./standing-review-comparison.js";
@@ -25,7 +25,7 @@ import { createCandidateResponseHeadContinuationReader } from "./candidate-respo
 
 import { readConfigSettings } from "../../../lib/config/status-reader.js";
 import { createReviewCompositionContext } from "./composition-context.js";
-import { resolveReviewInvocation, type ReviewInvocationInput } from "./invocation.js";
+import { createLocalReviewCandidateReader } from "./local-review-candidate-reader.js";
 import { getFrameworkVersion } from "../../../lib/version.js";
 import {
   resolveRepositoryIdentity,
@@ -79,7 +79,6 @@ import { createRepositoryReviewResultReader } from
   "../hosts/local/review-result-reader-composition.js";
 import type { LocalPrepareDependencies } from "./local-prepare.js";
 import { readCandidateRecord } from "../../../lib/store/kinds/review/candidate/access.js";
-import { readRepositoryCandidateSupersessionChain } from "../../../lib/store/kinds/review/candidate/history.js";
 
 import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
 import {
@@ -288,22 +287,6 @@ async function resolveLocalNextPass({ order, nextPassInput, context, policyTarge
     ? deriveReviewNextPassContextFromAttempts({ ...nextPassInput, attempts, predecessorOperationId })
     : deriveReviewNextPassContext({ ...nextPassInput, predecessor: carried, predecessorCarries: true,
       predecessorLogicalPass: carried.admission.logicalPass });
-}
-
-/** Bind Candidate reads to the invocation's selected store. */
-export function createLocalReviewCandidateReader(options: ReviewInvocationInput): LocalReviewCandidateReader {
-  const input = { ...options, ...resolveReviewInvocation(options) };
-  const reviewRecordStore = input.store;
-  return {
-    read: workUnitId => readCandidateRecord(input.cwd, workUnitId, { store: reviewRecordStore, owner: input.workItem }),
-    readSupersessionAncestors: async (workUnitId, candidateId) => {
-      const record = await readCandidateRecord(input.cwd, workUnitId, { store: reviewRecordStore, owner: input.workItem });
-      if (record === null || record.attestation.candidateId !== candidateId) {
-        throw new Error("Candidate supersession authority is unavailable for local review");
-      }
-      return readRepositoryCandidateSupersessionChain({ ...input, workUnit: workUnitId, record });
-    },
-  };
 }
 
 function localHistoryDependencies(context: Parameters<typeof validateLocalPolicyAdmission>[1]):
