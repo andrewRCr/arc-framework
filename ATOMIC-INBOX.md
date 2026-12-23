@@ -3618,3 +3618,19 @@
 - _Approach:_ refuse when the checkout's marker names another item, with the right checkout's path. When the taken branch
   is linked to this unit, say to switch to it and activate again.
 - _Captured during:_ a read-through of the lifecycle commands.
+
+### `[ ]` **Let a published unit with no pull request yet be reopened or abandoned**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `7116936d`
+
+- _Kind:_ Fix
+- _Area:_ Design-unit lifecycle
+- _Waits on:_ `review-orchestration-right-sizing`, which changes `src/handlers/lifecycle.ts` and what a reopen does
+- _Observation:_ `arc publish` comes before the pull request is opened. In between, `arc reopen` says the merge state
+  can't be confirmed, and `arc abandon` sends the person to `arc reopen`. `resolvePrMerged` reads every failure of
+  `gh pr view` as unknown, "no pull requests found" included. The only way out is to open the pull request first. Read
+  in the code, not reproduced.
+- _Approach:_ tell "no pull request" apart from "could not ask" and treat the first as not merged. Keep refusing when the
+  host can't be reached.
+- _Captured during:_ a read-through of the lifecycle commands.
