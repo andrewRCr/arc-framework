@@ -482,7 +482,7 @@
     },
     "system/rules/DEV-RULES.ARC.md": {
       "classification": "Framework",
-      "pristine_hash": "76ec476b644991c393cbd77eeb9c0688555a35850f9992d85b0dc59f287a7af8"
+      "pristine_hash": "5eafaa12362baba8a1cd31e6ba043cc2c588f1d5c000d4706322e98348b9021f"
     },
     "system/rules/DEV-RULES.PROJECT.md": {
       "classification": "Configurable",
@@ -582,7 +582,7 @@
     },
     "system/workflows/arc/session-lifecycle/session-recover.md": {
       "classification": "Framework",
-      "pristine_hash": "25d959356186ed7ddea774c6a48c9d9acdfd8e52b599cf3a993d2c648c652368"
+      "pristine_hash": "8fbaf9bdd58d2b23df07162d8c80fb0a5544ff6987f3fa99b93e99e9ca1d4eef"
     },
     "system/workflows/arc/supplemental/add-agent.md": {
       "classification": "Framework",
