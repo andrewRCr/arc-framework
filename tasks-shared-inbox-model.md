@@ -195,7 +195,7 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
         - An edit that changes nothing is `unchanged` and counts as done. `Cites` cannot be cleared, since a command
           writes it. A queued entry may be edited, because the queue names it by its ID alone.
 
-    - `[ ]` **2.4.b Replace an entry's text, for a merge**
+    - `[x]` **2.4.b Replace an entry's text, for a merge**
         - `entry-body.ts` puts the new text under the heading and fields, or names the line that is no text.
         - A `####` heading counts as text. A comment at the very end is refused, because the list keeps it outside the
           entry.
