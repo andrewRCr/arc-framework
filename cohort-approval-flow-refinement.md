@@ -8,9 +8,9 @@ routing, or retaining it compose across the review, commit, and integration boun
 with one model: a level for each work unit that names where the agent next stops for a person, and a grant that records
 what the person handed over. The other members deliver that model or serve it. `unit-scoped-review` and
 `merge-ready-and-design-delegation` deliver the levels for design units. `errand-merge-release` lets a person give an
-Errand's merge approval ahead. `merge-confirmation` records a person's confirmation before a merge.
-`interlock-release-refinement` strips the release commands to the commit boundary a level consults.
-`merge-approval-carry` keeps an approval across a clean base merge.
+Errand's merge approval ahead. `errand-review-release` releases a granted Errand's review rounds. `merge-confirmation`
+records a person's confirmation before a merge. `interlock-release-refinement` strips the release commands to the commit
+boundary a level consults. `merge-approval-carry` keeps an approval across a clean base merge.
 
 ---
 
@@ -18,17 +18,18 @@ Errand's merge approval ahead. `merge-confirmation` records a person's confirmat
 
 The cohort is cut around the autonomy-levels model. Each unit builds one part of it, in this order:
 
-| Unit                                | What it builds                                                            | Built after                                  |
-| ----------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------- |
-| `autonomy-levels`                   | The model, and part 1: the grant and the Errand level                     | `review-orchestration-right-sizing`, by plan |
-| `errand-merge-release`              | The merge given ahead, first step                                         | `review-orchestration-right-sizing`          |
-| `merge-confirmation`                | A person's confirmation before merge                                      | `host-policy-evidence`                       |
-| `unit-scoped-review`                | Part 2: `task` through `implementation` for design units                  | `autonomy-levels`                            |
-| `merge-ready-and-design-delegation` | Part 3: `merge-ready` and above for design units                          | `unit-scoped-review`                         |
-| `interlock-release-refinement`      | The always-on release commands, and the check of approval before a commit | `review-orchestration-right-sizing`          |
-| `merge-approval-carry`              | A merge approval and a confirmation kept across a clean base merge        | right-sizing's count of repeated approvals   |
-| `commit-increments`                 | Nothing: it retires into `unit-scoped-review` once part 1's spec exists   | —                                            |
-| `execution-delegation-doctrine`     | Part 4: relays and orchestration, outside the cohort                      | —                                            |
+| Unit                                | What it builds                                                            | Built after                                            |
+| ----------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `autonomy-levels`                   | The model, and part 1: the grant and the Errand level                     | `review-orchestration-right-sizing`, by plan           |
+| `errand-merge-release`              | The merge given ahead, first step                                         | `review-orchestration-right-sizing`                    |
+| `errand-review-release`             | The release of a granted Errand's review rounds                           | `autonomy-levels`, `review-orchestration-right-sizing` |
+| `merge-confirmation`                | A person's confirmation before merge                                      | `host-policy-evidence`                                 |
+| `unit-scoped-review`                | Part 2: `task` through `implementation` for design units                  | `autonomy-levels`                                      |
+| `merge-ready-and-design-delegation` | Part 3: `merge-ready` and above for design units                          | `unit-scoped-review`                                   |
+| `interlock-release-refinement`      | The always-on release commands, and the check of approval before a commit | `review-orchestration-right-sizing`                    |
+| `merge-approval-carry`              | A merge approval and a confirmation kept across a clean base merge        | right-sizing's count of repeated approvals             |
+| `commit-increments`                 | Nothing: it retires into `unit-scoped-review` once part 1's spec exists   | —                                                      |
+| `execution-delegation-doctrine`     | Part 4: relays and orchestration, outside the cohort                      | —                                                      |
 
 - **The second step of the merge given ahead has no edge.** The word at a queue's approval is built with
   `autonomy-levels`' grant. If `errand-merge-release` has not landed when that work reaches it, the step moves to that
@@ -43,12 +44,13 @@ The cohort is cut around the autonomy-levels model. Each unit builds one part of
 - **Why `unit-scoped-review` is kept.** Its subject, how far a design unit runs between the person's looks, is part 2's,
   and keeping its slug leaves the documents that name it valid.
 - **Why `interlock-release-refinement` is kept.** It streamlines the release wrappers into the commit boundary
-  (`draft-autonomy-levels.md`, § The commit boundary and the release wrappers), and its purpose is rewritten to say so,
-  since the routing it was to refine goes. Its grant items are folded into `autonomy-levels`, the check that a person
-  approved before a commit stays with it (`9473b395`), and its other entries and its old draft's sections are placed
-  (`draft-autonomy-levels.md`, § A Unit Narrowed). It runs after `review-orchestration-right-sizing`, at a first size of
-  6 to 10 of the person's hours that no plan holds yet; whether it fits before the first public release is decided when
-  the plan is next reviewed. The record that supersedes ADR-017 and ADR-018 is written with its build.
+  (`draft-interlock-release-refinement.md`, § The release wrappers, streamlined), and its purpose is rewritten to say
+  so, since the routing it was to refine goes. Its grant items are folded into `autonomy-levels`, the check that a
+  person approved before a commit stays with it (`9473b395`), and its other entries and its old draft's sections are
+  placed (`draft-interlock-release-refinement.md`, § The earlier sections, placed). It runs after
+  `review-orchestration-right-sizing`, at a first size of 6 to 10 of the person's hours that no plan holds yet; whether
+  it fits before the first public release is decided when the plan is next reviewed. The record that supersedes ADR-017
+  and ADR-018 is written with its build.
 - **The delegation doctrine no longer precedes part 2.** `execution-delegation-doctrine`'s draft orders itself before
   `unit-scoped-review`'s planning, for the orchestration that unit once held. Levels say when the person looks and the
   doctrine says who executes, so part 2 depends on part 1 alone; orchestration and relays are the doctrine's.
@@ -116,7 +118,8 @@ The cohort is cut around the autonomy-levels model. Each unit builds one part of
   source-bound set, and its policy rather than trusting an agent-authored approval claim.
 - **`review-orchestration-right-sizing`** — lands before part 1, the merge given ahead and the release commands: it
   rewrites the Errand's review and landing path. Its spec leaves approving fixes in advance to this cohort (its
-  Non-Goals), so the arm of the finding mutation guard that a grant's policy uses is built here.
+  Non-Goals), so the arm of the finding mutation guard that a grant's policy uses is built here, by
+  `errand-review-release`.
 - **`host-policy-evidence`** — settles what a merge approval covers and when it ends, which `merge-confirmation`
   follows.
 
@@ -148,6 +151,13 @@ _Exposes:_ the merge given ahead at an Errand's change gate, the check of its co
 decision record both of its steps share.
 
 _Consumes:_ `review-orchestration-right-sizing`'s rewrite of the Errand's landing path.
+
+### `errand-review-release`
+
+_Exposes:_ the arm in the finding mutation guard that a grant's policy uses, the reviewer's-grade policy, the riding
+finding with its mark and its settlement at the merge ask, and the bounds on the review a grant runs unasked.
+
+_Consumes:_ the grant; `review-orchestration-right-sizing`'s review contracts.
 
 ### `interlock-release-refinement`
 
