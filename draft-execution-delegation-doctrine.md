@@ -238,12 +238,12 @@ From the autonomy-levels model (`draft-autonomy-levels.md`), whose fourth part t
   exists.
 - **Handoff rule.** `DEV-RULES.ARC` § Handoff says handoff is human-invoked; a relay is a handoff the Owner placed in
   advance, and that section needs one amendment line.
-- **Assignment belongs to `execution-delegation-doctrine`.** Stage role → executor, with team defaults and personal
-  overrides, is that work unit's configuration; this design names the stage roles (design, task generation,
-  implementation, verification, review) and carries `relay` in the boundary result. Its role taxonomy composes: stage
-  assignment says who drives a stage, `worker` / `peer` say what that driver may spawn. Its gap is that it is
-  subagent-centric within one harness; relays cover session-by-session, cross-vendor practice. A relay's fresh session
-  becomes the stage's primary and delegates nothing, so relays need nothing from it; verification through a subagent
-  needs its `peer` role.
+- **Assignment is this unit's.** Stage role → executor, with team defaults and personal overrides, is this unit's
+  configuration; the autonomy-levels model names the stage roles (design, task generation, implementation, verification,
+  review) and carries `relay` in the boundary result. This unit's role taxonomy composes: stage assignment says who
+  drives a stage, `worker` / `peer` say what that driver may spawn. The taxonomy's gap is that it is subagent-centric
+  within one harness; relays cover session-by-session, cross-vendor practice. A relay's fresh session becomes the
+  stage's primary and delegates nothing, so relays need nothing from the taxonomy; verification through a subagent needs
+  its `peer` role.
 
 ---
