@@ -51,6 +51,21 @@ it.each(["work-item", "open-cohort", "former-slug", "completed-cohort"] as const
   expect(await checkDecomposeNames(h.store, map)).toMatchObject({ status: "ok" });
 });
 
+it.each(["member", "cohort"] as const)("refuses a new %s name with the form of a UID, then admits a corrected name", async kind => {
+  const h = await createDecomposeOriginFixture(), name = "12345678-1234-4234-8234-123456789abc";
+  const fresh = await prepareDecomposePreflight(h.ctx, "origin");
+  if (fresh.status === "refused") throw new Error(JSON.stringify(fresh));
+  const map = completeCutMapFixture(fresh.result.machine);
+  if (kind === "member") renameMember(map, "member-a", name);
+  else map.authoring.placement = { kind: "cohort", cohort: name, purpose: "Coordinate the work." };
+  expect(await checkDecomposeNames(h.store, map)).toMatchObject({ status: "refused", reason: "name-collision",
+    message: expect.stringContaining("has the form of a UID"),
+    locus: kind === "cohort" ? "authoring.placement.cohort" : "authoring.destinations.0.slug" });
+  if (kind === "member") renameMember(map, name, "member-aa");
+  else map.authoring.placement = { kind: "cohort", cohort: "available-group", purpose: "Coordinate the work." };
+  expect(await checkDecomposeNames(h.store, map)).toMatchObject({ status: "ok" });
+});
+
 it.each(["cohort", "errand"] as const)("refuses a new member name held by a completed %s, then admits a corrected name", async kind => {
   const h = await createDecomposeOriginFixture();
   if (kind === "cohort") await h.seedCohort("member-a", true);

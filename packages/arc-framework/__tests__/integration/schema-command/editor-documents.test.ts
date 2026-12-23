@@ -1,6 +1,6 @@
 /** Editor-document publication through real files and Git exclusion. */
 import { access, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { Ajv2020, type AnySchema } from "ajv/dist/2020.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -139,9 +139,9 @@ describe("checkout editor documents", () => {
     const linked = join(root, "linked");
     await exec("git", ["worktree", "add", "-b", "linked", linked], { cwd: root });
     const fs: EditorDocumentsFs = { ...nodeEditorDocumentsFs, readFile: async () => { throw new Error("denied"); } };
-    expect(await writeEditorDocuments(linked, exec, fs, registry())).toEqual({
-      ok: false, target: "exclude", path: join(root, ".git/info/exclude"), detail: "denied",
-    });
+    const result = await writeEditorDocuments(linked, exec, fs, registry());
+    expect(result).toEqual({ ok: false, target: "exclude", path: expect.any(String), detail: "denied" });
+    expect(result.ok || result.path === undefined ? undefined : resolve(result.path)).toBe(resolve(root, ".git/info/exclude"));
   });
 
   it("lets projection defects throw through the ordinary error path", async () => {

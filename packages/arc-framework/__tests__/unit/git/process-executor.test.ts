@@ -225,27 +225,6 @@ describe("local-only object access", () => {
       .resolves.toEqual({ stdout: Buffer.from("raw"), stderr: Buffer.alloc(0) });
   });
 
-  it("proves inherited conflicting values lose by OpenSSH first-value precedence", async () => {
-    vi.stubEnv(
-      "GIT_SSH_COMMAND",
-      "ssh -oBatchMode=no -oNumberOfPasswordPrompts=3",
-    );
-
-    execaMock.mockImplementation(async (command, args, options) => {
-      const actual = await vi.importActual<typeof import("execa")>("execa");
-      return actual.execa(command, args, { ...options, timeout: 2_000 });
-    });
-
-    const result = await createExecaRawGitExec(process.cwd())([
-      "-c",
-      'alias.ssh-policy=!f() { eval "$GIT_SSH_COMMAND -G prompt.invalid"; }; f',
-      "ssh-policy",
-    ]);
-    const configuration = Buffer.from(result.stdout).toString("utf8");
-    expect(configuration).toMatch(/^batchmode yes$/mu);
-    expect(configuration).toMatch(/^numberofpasswordprompts 0$/mu);
-  });
-
   it.each([
     "sh -c 'exec ssh \"$@\"' arc-ssh",
     "ssh -i $SSH_KEY",

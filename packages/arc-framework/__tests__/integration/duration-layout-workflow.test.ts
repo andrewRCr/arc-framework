@@ -6,10 +6,11 @@ import { execa } from "execa";
 import { load } from "js-yaml";
 import { expect, it } from "vitest";
 import { z } from "zod";
+import { PORTABILITY_RECORD_ENV, PORTABILITY_RECORD_FILE } from "../../src/lib/portability-record.js";
 
 const step = z.object({ id: z.string().optional(), name: z.string().optional(), if: z.string().optional(), shell: z.string().optional(),
   uses: z.string().optional(), run: z.string().optional(), env: z.record(z.string(), z.string()).optional(),
-  with: z.record(z.string(), z.unknown()).optional() });
+  with: z.record(z.string(), z.unknown()).optional(), "continue-on-error": z.boolean().optional() });
 const job = z.object({ name: z.string().optional(), if: z.string().optional(), needs: z.union([z.string(), z.array(z.string())]).optional(),
   "timeout-minutes": z.number().optional(),
   strategy: z.object({ matrix: z.record(z.string(), z.unknown()), "fail-fast": z.boolean().optional() }).optional(),
@@ -188,7 +189,7 @@ it("saves each platform's durations once all its shards report from a run that t
   expect(save?.with).toEqual({ path: `${input}/\${{ matrix.os }}`, key: "arc-test-durations-${{ matrix.os }}-${{ github.run_id }}" });
 });
 
-it("runs full shards with shared durations and uploads each shard's JSON even after failure", async () => {
+it("runs full shards with shared durations and uploads each shard's report and record even after failure", async () => {
   const full = workflowJobs.parse(await readWorkflow("full-portability.yml"));
   const { inputs, runs } = z.object({
     inputs: z.record(z.string(), z.object({ required: z.boolean().optional() })),
@@ -227,18 +228,21 @@ it("runs full shards with shared durations and uploads each shard's JSON even af
   expect(fullInput.find((entry) => entry.name === "Restore Linux duration cache")?.with)
     .toEqual(targetedInput.find((entry) => entry.name === "Restore duration cache")?.with);
   expect(runs.steps.find((entry) => entry.name === "Run full test shard")).toMatchObject({
+    "continue-on-error": true,
     run: "npm run test:full -- --shard=${{ inputs.shard }}/${{ inputs.total }} " +
       "--exclude=__tests__/integration/store-ref-timing.test.ts " +
       "--exclude=__tests__/integration/store-ref-projection-timing.test.ts " +
       "--reporter=default --reporter=json --outputFile=full-portability-report.json",
     env: { ARC_STORE_BURSTS: "1", ARC_STORE_CHECK: "full",
+      [PORTABILITY_RECORD_ENV]: `\${{ github.workspace }}/packages/arc-framework/${PORTABILITY_RECORD_FILE}`,
       ARC_TEST_DURATION_FILE: "${{ github.workspace }}/packages/arc-framework/.test-cost-runs/duration-input/whole-suite.json" },
   });
   expect(runs.steps.find((entry) => entry.name === "Upload full portability test report")).toMatchObject({
     if: "${{ always() }}",
     with: {
       name: "full-portability-report-${{ runner.os }}-${{ inputs.shard }}-${{ github.run_attempt }}",
-      path: "packages/arc-framework/full-portability-report.json",
+      path: `packages/arc-framework/full-portability-report.json\npackages/arc-framework/${PORTABILITY_RECORD_FILE}`,
+      "if-no-files-found": "error",
       "retention-days": 90,
     },
   });

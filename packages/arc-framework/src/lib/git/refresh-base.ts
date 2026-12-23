@@ -6,7 +6,8 @@
  * fast-forward check against the local ref false-negatives a merged branch. This
  * leg fetches `<remote>/<base>` and returns it as the authoritative ref, so the
  * composing verb evaluates against the post-merge remote rather than a possibly
- * stale local `base`.
+ * stale local `base`. The fetch names the tracking ref it moves, because a clone
+ * set to fetch only some branches would otherwise succeed and leave it stale.
  *
  * A reusable leg (alongside the merged-safe `reconcile-branch` delete and the
  * `fetch-prune` leg) that both `arc teardown` and `arc errand close` compose. The
@@ -37,7 +38,7 @@ export async function refreshBase(exec: GitExec, base: string, remote?: string):
   const remoteName = remote ?? DEFAULT_REMOTE;
   const remoteBase = `${remoteName}/${base}`;
   try {
-    await exec("git", ["fetch", remoteName, base]);
+    await exec("git", ["fetch", remoteName, `+refs/heads/${base}:refs/remotes/${remoteName}/${base}`]);
     await exec("git", ["rev-parse", "--verify", "--quiet", remoteBase]);
     return remoteBase;
   } catch {

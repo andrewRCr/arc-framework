@@ -45,11 +45,8 @@ export interface RetirementAuthorizationContext {
     retiringHead: string,
   ): Promise<RemoteSourceRefRelation>;
   readShippedEvidence(request: TeardownAuthorizationRequest): Promise<
-    | {
-        evidence: Extract<RetirementEvidenceRef, { kind: "shipped" }>;
-        remoteDisposition: "delete" | "retain";
-      }
-    | null
+    | { status: "proved"; evidence: Extract<RetirementEvidenceRef, { kind: "shipped" }> }
+    | { status: "refused"; reason: TeardownAuthorizationRefusal }
   >;
   readGitTransitionProof(request: TeardownAuthorizationRequest): Promise<
     | { status: "proved"; proof: GitTransitionAuthorizationProof }
@@ -159,7 +156,7 @@ async function authorizeShipped(
   remoteOid: string | null,
 ): Promise<TeardownAuthorizationDecision> {
   const shipped = await ctx.readShippedEvidence(request);
-  if (shipped === null) return { status: "refused", reason: "evidence-missing" };
+  if (shipped.status === "refused") return shipped;
   const refs = {
     localOid,
     remote: remoteOid === null
@@ -167,9 +164,9 @@ async function authorizeShipped(
       : {
           remote: request.remote,
           oid: remoteOid,
-          disposition: shipped.remoteDisposition,
+          disposition: "delete" as const,
         },
-  } as const;
+  };
   return authorizedDecision(request, "merged-preserved", shipped.evidence, refs);
 }
 

@@ -30,6 +30,7 @@ export interface Comparison {
     id: string;
     conclusion: string;
     reports: ReportIndex;
+    missingShardReports: ReadonlyMap<Platform, string>;
     changesSinceNightly?: readonly string[];
   };
 }
@@ -99,6 +100,8 @@ function compareWithNightly(test: ReportCase, nightly: NonNullable<Comparison["n
 }
 
 function compareCase(test: ReportCase, comparison: Comparison): Finding {
+  const missingShard = comparison.nightly?.missingShardReports.get(test.os);
+  if (missingShard !== undefined) return unattributed(`The nightly shard archive ${missingShard} is missing its report.`);
   if (comparison.addedFiles.has(test.file)) return { verdict: "branch's", reason: "The branch added the test file." };
   if (timingFiles.has(test.file)) return unattributed("The named-files dispatch runs the timing suites after its other files.");
   if (firstAttemptTimeout(test, comparison.branchArtifacts)) return unattributed("Rerun the failed job once before attributing this timeout.");

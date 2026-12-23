@@ -5,8 +5,9 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
+import { KNOWN_FAILURES_FILE } from "../lib/portability-known-failures.js";
 import { isMainModule } from "../lib/main-module.mjs";
-import { indexReports, reportArtifact, type ReportArtifact, type ReportIndex } from "../lib/portability-verdict/reports.js";
+import { indexReports, reportArtifact, type Platform, type ReportArtifact, type ReportIndex } from "../lib/portability-verdict/reports.js";
 import { compareReports, failingCases, type Comparison, type Verdict, type VerdictRow } from "../lib/portability-verdict/verdicts.js";
 
 const usage = "Usage: npm run -s portability:verdict -- <run-id> [--json]";
@@ -19,6 +20,7 @@ const apiRun = z.object({
   head_branch: z.string().nullable(),
   path: z.string(),
   event: z.string(),
+  created_at: z.iso.datetime(),
   status: z.string(),
   conclusion: z.string().nullable(),
   run_attempt: z.number().int().positive(),
@@ -30,23 +32,40 @@ const apiNightly = apiRun.pick({ head_sha: true }).extend({
 const apiArtifact = z.object({ name: z.string(), expired: z.boolean() });
 const apiJob = z.object({ name: z.string(), conclusion: z.string().nullable() });
 
+const wholeSuiteJob = apiJob.extend({ started_at: z.string().nullable(), status: z.string() });
+const earlierNightly = apiRun.pick({ status: true, conclusion: true, run_attempt: true }).extend({
+  id: z.number().int().positive().transform(String),
+});
+const earlierNightliesResponse = z.object({ workflow_runs: z.array(earlierNightly).max(2) })
+  .refine(({ workflow_runs }) => workflow_runs.length === new Set(workflow_runs.map(run => run.id)).size,
+    "Duplicate run ID in earlier nightlies");
+
 type Run = z.infer<typeof apiRun>;
 type Job = z.infer<typeof apiJob> & { attempt: number };
 type Artifact = z.infer<typeof apiArtifact>;
 type Nightly = { id: string; head: string; conclusion: string };
+type NightlyArchive = ReportArtifact & Pick<Artifact, "expired">;
 
 /** Read GitHub run evidence and Git history from the checkout. */
 export interface PortabilityPort {
-  run(id: string): Run;
-  jobs(id: string, attempts: number): readonly Job[];
-  artifacts(id: string): readonly Artifact[];
-  download(id: string, artifacts: readonly ReportArtifact[]): ReadonlyMap<string, string>;
+  run(id: string, timeout?: number): Run;
+  jobs(id: string, attempts: number, timeout?: number): readonly Job[];
+  artifacts(id: string, timeout?: number): readonly Artifact[];
+  download(id: string, artifacts: readonly ReportArtifact[], allowMissingFile?: boolean, timeout?: number): ReadonlyMap<string, string>;
   nightlies(): readonly Nightly[];
   fetchMain(): void;
   mergeBase(head: string): string;
   isAncestor(ancestor: string, head: string): boolean;
   changedFiles(from: string, to: string): readonly string[];
   addedFiles(from: string, to: string): readonly string[];
+}
+
+/** read whole-suite evidence with the job state and list needed to check a run */
+export interface WholeSuitePort extends PortabilityPort {
+  jobs(id: string, attempts: number, timeout?: number): readonly (Job & z.infer<typeof wholeSuiteJob>)[];
+  earlierNightlies(createdBefore: string, timeout: number): readonly z.infer<typeof earlierNightly>[];
+  knownFailuresAt(sha: string): string | undefined;
+  checkoutHead(): string;
 }
 
 export interface PortabilityResult {
@@ -88,6 +107,24 @@ function readDispatch(port: PortabilityPort, id: string, artifacts: readonly Rep
   }
 }
 
+function missingLatestShardReports(
+  archives: readonly NightlyArchive[], downloaded: ReadonlyMap<string, string>,
+): ReadonlyMap<Platform, string> {
+  // a failed-job rerun reruns only some shards, so each shard's own last attempt is the one that holds its report
+  const latestAttempts = new Map<string, number>();
+  const key = (os: Platform, shard: string) => JSON.stringify([os, shard]);
+  for (const { os, shard, attempt } of archives) {
+    if (shard !== "timing") latestAttempts.set(key(os, shard), Math.max(latestAttempts.get(key(os, shard)) ?? 0, attempt));
+  }
+  const missing = new Map<Platform, string>();
+  for (const { os, shard, attempt, expired, name } of archives) {
+    if (shard !== "timing" && attempt === latestAttempts.get(key(os, shard)) && !expired && !downloaded.has(name)) {
+      missing.set(os, name);
+    }
+  }
+  return missing;
+}
+
 function readNightly(
   port: PortabilityPort, run: Nightly, mergeBase: string, branch: ReportIndex,
 ): NonNullable<Comparison["nightly"]> {
@@ -95,15 +132,17 @@ function readNightly(
     ...failingCases(branch).map(test => test.os),
     ...[...branch.fileFailures.values()].map(file => file.os),
   ]);
-  const artifacts = run.conclusion === "cancelled" || platforms.size === 0 ? [] : port.artifacts(run.id).flatMap(({ name, expired }) => {
+  const archives = run.conclusion === "cancelled" || platforms.size === 0 ? [] : port.artifacts(run.id).flatMap(({ name, expired }) => {
     const artifact = reportArtifact(name, "nightly");
-    return !expired && artifact !== undefined && platforms.has(artifact.os) ? [artifact] : [];
+    return artifact !== undefined && platforms.has(artifact.os) ? [{ ...artifact, expired }] : [];
   });
-  const reports = indexReports(artifacts, artifacts.length === 0 ? new Map() : port.download(run.id, artifacts));
+  const available = archives.filter(archive => !archive.expired);
+  const downloaded = available.length === 0 ? new Map<string, string>() : port.download(run.id, available, true);
   return {
     id: run.id,
     conclusion: run.conclusion,
-    reports,
+    reports: indexReports(available.filter(({ name }) => downloaded.has(name)), downloaded),
+    missingShardReports: missingLatestShardReports(archives, downloaded),
     ...(run.head === mergeBase ? {} : { changesSinceNightly: port.changedFiles(run.head, mergeBase) }),
   };
 }
@@ -172,27 +211,45 @@ export function runPortabilityVerdict(args: readonly string[], port: Portability
 
 const actions = "repos/{owner}/{repo}/actions";
 
-function command(program: "gh" | "git", args: readonly string[]): string {
-  return execFileSync(program, args, { encoding: "utf8", maxBuffer: 32 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+function command(program: "gh" | "git", args: readonly string[], timeout?: number): string {
+  return execFileSync(program, args, { encoding: "utf8", maxBuffer: 32 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
+    ...(timeout === undefined ? {} : { timeout }) });
 }
 
-function ghApi(endpoint: string, flags: readonly string[] = []): unknown {
-  return JSON.parse(command("gh", ["api", `${actions}/${endpoint}`, ...flags])) as unknown;
+function ghApi(endpoint: string, flags: readonly string[] = [], timeout?: number): unknown {
+  return JSON.parse(command("gh", ["api", `${actions}/${endpoint}`, ...flags], timeout)) as unknown;
 }
 
-function listPages<T>(endpoint: string, key: string, schema: z.ZodType<T>): T[] {
-  const pages = z.array(z.object({ [key]: z.array(schema) })).parse(ghApi(endpoint, ["--paginate", "--slurp"]));
+function listPages<T>(endpoint: string, key: string, schema: z.ZodType<T>, timeout?: number): T[] {
+  const pages = z.array(z.object({ [key]: z.array(schema) })).parse(ghApi(endpoint, ["--paginate", "--slurp"], timeout));
   return pages.flatMap(page => page[key] ?? []);
 }
 
-function downloadReports(id: string, artifacts: readonly ReportArtifact[]): ReadonlyMap<string, string> {
+function listEarlierNightlies(createdBefore: string, timeout: number): z.infer<typeof earlierNightly>[] {
+  const created = encodeURIComponent(`<${createdBefore}`);
+  const endpoint = `workflows/full-portability.yml/runs?branch=main&event=schedule&created=${created}&per_page=2`;
+  return earlierNightliesResponse.parse(ghApi(endpoint, [], timeout)).workflow_runs;
+}
+
+function readArchiveFile(path: string, allowMissingFile: boolean): string | undefined {
+  try {
+    return readFileSync(path, "utf8");
+  } catch (error) {
+    if (allowMissingFile && error instanceof Error && "code" in error && error.code === "ENOENT") return undefined;
+    throw error;
+  }
+}
+
+function downloadReports(id: string, artifacts: readonly ReportArtifact[], allowMissingFile = false,
+  timeout?: number): ReadonlyMap<string, string> {
   const directory = mkdtempSync(join(tmpdir(), "portability-verdict-"));
   try {
     const names = artifacts.flatMap(({ name }) => ["--name", name]);
-    command("gh", ["run", "download", id, "--dir", directory, ...names]);
-    return new Map(artifacts.map(({ name, fileName }) => {
+    command("gh", ["run", "download", id, "--dir", directory, ...names], timeout);
+    return new Map(artifacts.flatMap(({ name, fileName }) => {
       const path = artifacts.length === 1 ? join(directory, fileName) : join(directory, name, fileName);
-      return [name, readFileSync(path, "utf8")];
+      const content = readArchiveFile(path, allowMissingFile);
+      return content === undefined ? [] : [[name, content] as const];
     }));
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -213,14 +270,31 @@ function diffNames(from: string, to: string, flags: readonly string[]): string[]
   return command("git", ["diff", "--name-only", "-z", ...flags, from, to, "--"]).split("\0").filter(Boolean);
 }
 
-const checkout: PortabilityPort = {
-  run: id => apiRun.parse(ghApi(`runs/${id}`)),
-  jobs: (id, attempts) => Array.from({ length: attempts }, (_, index) => {
+function knownFailuresAt(commit: string): string | undefined {
+  try {
+    command("git", ["rev-parse", "--verify", "--quiet", `${commit}^{commit}`]);
+  } catch (error) {
+    if (!(error instanceof Error && "status" in error && error.status === 1)) throw error;
+    command("git", ["fetch", "--no-tags", "origin", commit]);
+  }
+  const path = `packages/arc-framework/${KNOWN_FAILURES_FILE}`;
+  if (command("git", ["ls-tree", commit, "--", path]) === "") return undefined;
+  return command("git", ["show", `${commit}:${path}`]);
+}
+
+/** the shared GitHub and Git implementation used by both portability commands */
+export const checkout: WholeSuitePort = {
+  run: (id, timeout) => apiRun.parse(ghApi(`runs/${id}`, [], timeout)),
+  jobs: (id, attempts, timeout) => Array.from({ length: attempts }, (_, index) => {
     const attempt = index + 1;
-    return listPages(`runs/${id}/attempts/${attempt}/jobs?per_page=100`, "jobs", apiJob).map(job => ({ ...job, attempt }));
+    return listPages(`runs/${id}/attempts/${attempt}/jobs?per_page=100`, "jobs", wholeSuiteJob, timeout)
+      .map(job => ({ ...job, attempt }));
   }).flat(),
-  artifacts: id => listPages(`runs/${id}/artifacts?per_page=100`, "artifacts", apiArtifact),
+  artifacts: (id, timeout) => listPages(`runs/${id}/artifacts?per_page=100`, "artifacts", apiArtifact, timeout),
+  earlierNightlies: listEarlierNightlies,
   download: downloadReports,
+  knownFailuresAt,
+  checkoutHead: () => sha.parse(command("git", ["rev-parse", "HEAD"]).trim()),
   nightlies: () => listPages("workflows/full-portability.yml/runs?branch=main&status=completed&per_page=100", "workflow_runs", apiNightly)
     .map(run => ({ id: String(run.id), head: run.head_sha, conclusion: run.conclusion })),
   fetchMain: () => { command("git", ["fetch", "origin", "+refs/heads/main:refs/remotes/origin/main"]); },

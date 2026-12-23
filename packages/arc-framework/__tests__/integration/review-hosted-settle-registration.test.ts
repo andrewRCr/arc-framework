@@ -4,10 +4,10 @@ import { handleReviewHostedSettle } from "../../src/handlers/review.js";
 import { createHostedSettlementHeadRegistration } from "../../src/scripts/review-gate/hosted/settlement-head.js";
 import { HostedSettleResultSchema, settleHostedFinding, type HostedSettlementPort } from "../../src/scripts/review-gate/hosted/settle.js";
 import { makeGitExec } from "../helpers/integration.js";
-import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 const roots: string[] = [];
-afterEach(async () => { await Promise.all(roots.splice(0).map(root => removeGitBackedDir(root))); });
+afterEach(async () => { await removeGitBackedDirs(roots.splice(0)); });
 
 describe("hosted fix settlement with repository ancestry", () => {
   it.each(["ancestor", "diverged", "missing"])("routes a host's %s head through the public handler", async scenario => {

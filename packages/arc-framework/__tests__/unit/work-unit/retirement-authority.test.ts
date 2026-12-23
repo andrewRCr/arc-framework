@@ -88,6 +88,7 @@ describe("Git transition result digest", () => {
 const refusalDescriptions = {
   "unsupported-transition": "unsupported transition",
   "evidence-missing": "retirement evidence is missing",
+  "landing-unconfirmed": "could not confirm that the branch landed in base; retry once its commits are there, or delete the branch and its checkout by hand if its work is already there",
   "evidence-mismatch": "retirement evidence does not match the requested transition",
   "projection-mismatch": "the live branch projection does not match the request",
   "conservation-unproven": "content conservation is not proven",

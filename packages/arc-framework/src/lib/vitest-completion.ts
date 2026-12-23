@@ -12,11 +12,13 @@ type LaunchModule = Pick<TestModule, "moduleId"> & {
  * Reject legacy launch exceptions that completed without using their exception.
  * @param result - Native modules with launch metadata and case states
  * @param logger - Controller diagnostic logger
+ * @param onDiagnostic - optional observer of the emitted diagnostic
  * @returns After applying any idle-file failure status
  */
 export function checkVitestUnitLaunchFloor(
   result: { readonly testModules: readonly LaunchModule[] },
   logger: Pick<Vitest["logger"], "error">,
+  onDiagnostic?: (message: string) => void,
 ): void {
   for (const module of result.testModules) {
     const tests = [...module.children.allTests()];
@@ -26,7 +28,9 @@ export function checkVitestUnitLaunchFloor(
     const counts = metadata.map((value) => value[UNIT_PROCESS_LAUNCH_COUNT_META])
       .filter((count): count is number => typeof count === "number" && Number.isInteger(count) && count >= 0);
     if (counts.length === 0 || Math.max(...counts) !== 0) continue;
-    logger.error(`Unit launch allowlist idle: ${module.moduleId} (${module.project.name}); remove its exception.`);
+    const message = `Unit launch allowlist idle: ${module.moduleId} (${module.project.name}); remove its exception.`;
+    onDiagnostic?.(message);
+    logger.error(message);
     process.exitCode ||= 1;
   }
 }
@@ -53,11 +57,13 @@ export function countCompletedVitestCases(modules: readonly Pick<CompletionModul
  * Preserve native failure and reject a successfully collected but empty completion.
  * @param result - Native execution report, including collection and unhandled failures
  * @param logger - Native diagnostic logger
+ * @param onDiagnostic - optional observer of the emitted diagnostic
  * @returns After applying the run's non-passing process status when required
  */
 export function checkVitestCompletion(
   result: Pick<TestRunResult, "unhandledErrors"> & { readonly testModules: readonly CompletionModule[] },
   logger: Pick<Vitest["logger"], "error">,
+  onDiagnostic?: (message: string) => void,
 ): void {
   if (result.unhandledErrors.length > 0 || result.testModules.some((module) => !module.ok() || module.errors().length > 0)) {
     process.exitCode ||= 1;
@@ -65,7 +71,9 @@ export function checkVitestCompletion(
   }
   if (process.exitCode) return;
   if (countCompletedVitestCases(result.testModules) === 0) {
-    logger.error("No test cases completed; check name filters and skipped or pending selections.");
+    const message = "No test cases completed; check name filters and skipped or pending selections.";
+    onDiagnostic?.(message);
+    logger.error(message);
     process.exitCode = 1;
   }
 }

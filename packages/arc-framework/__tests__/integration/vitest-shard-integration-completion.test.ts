@@ -1,10 +1,11 @@
 /** Ordinary integration shards retain native nonpassing empty-work outcomes through controller closing. */
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeNativeWriterFixture, nativeWriterEvents } from "../helpers/native-writer-fixture.js";
 import { runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
 import { nestedRunLimit } from "../helpers/call-limit.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 it.each(["unmatched name", "all skipped", "oversubscribed selection"] as const)(
   "keeps ordinary integration %s nonpassing and closes the native controller", async kind => {
@@ -27,6 +28,6 @@ it.each(["unmatched name", "all skipped", "oversubscribed selection"] as const)(
       expect(events.at(-1)?.stage).toBe("closed");
       expect(events.find(event => event.stage === "closing")?.owned).toBe(true);
       await expect(readFile(join(fixture.packageRoot, ".arc-build.lock"))).rejects.toMatchObject({ code: "ENOENT" });
-    } finally { await rm(fixture.root, { recursive: true, force: true }); }
+    } finally { await removeGitBackedDir(fixture.root); }
   }, nestedRunLimit(60_000),
 );

@@ -31,7 +31,7 @@ it("carries a reopen's owed history delete when repointing away from a deleted b
     placement: { kind: "active" }, provenance: { verb: "reopen", lifecycleAction: "reopen" } }));
   const config = join(h.b.root, ".arc", "system", "arc-config.yml");
   await mkdir(join(h.b.root, ".arc", "system"), { recursive: true });
-  await writeFile(config, `storage.backing_repository: ${JSON.stringify(h.destinationDirectory)}\n`);
+  await writeFile(config, `storage.backing_repository: '${h.destinationDirectory}'\n`);
   const production = createStoreCommandPorts(h.b.root), ports = { ...production, ...h.b.ports, backingRepository: production.backingRepository };
   const follower = createRefStore(ports);
   await rm(h.origin, { recursive: true, force: true });
@@ -49,7 +49,7 @@ it("sets push after a read follow without a pre-copy and refuses a stale checkou
   expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: follower.ports })).result.status).toBe("ok");
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(source);
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(destination);
-  await writeFile(follower.config, `storage.backing_repository: ${JSON.stringify(h.origin)}\n`);
+  await writeFile(follower.config, `storage.backing_repository: '${h.origin}'\n`);
   const refused = (await invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: follower.ports })).result;
   expect(refused).toMatchObject({ status: "refused", refusal: { code: "moved", remedy: {
     text: expect.stringContaining("arc store migrate --to"),

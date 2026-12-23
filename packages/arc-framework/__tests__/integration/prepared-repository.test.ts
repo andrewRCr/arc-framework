@@ -7,7 +7,6 @@ import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
-  cleanupTempDir,
   addBareRemote,
   DEFAULT_PROMPTS,
   execFileAsync,
@@ -18,6 +17,7 @@ import {
   readFile,
   writeFile,
 } from "../helpers/integration.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { initInTempRepo } from "../helpers/init-temp-repo.js";
 import {
   copyPreparedRepository,
@@ -106,7 +106,7 @@ async function buildMultiCloneRepository(withPathInObject = false, escaped = fal
   await git(["init", "--bare", "--ref-format=reftable", store]);
   await git([`--git-dir=${store}`, "remote", "add", "backing", origin]);
   await mkdir(join(a, ".arc", "system"), { recursive: true });
-  await writeFile(join(a, ".arc", "system", "arc-config.yml"), `storage.backing_repository: ${JSON.stringify(origin)}\n`);
+  await writeFile(join(a, ".arc", "system", "arc-config.yml"), `storage.backing_repository: '${origin}'\n`);
   return root;
 }
 
@@ -139,8 +139,9 @@ async function absolutePathOccurrences(root: string, path: string): Promise<stri
 }
 
 afterEach(async () => {
-  await Promise.all([...roots].map(async (root) => cleanupTempDir(root)));
+  const removed = [...roots];
   roots.clear();
+  await removeGitBackedDirs(removed);
 });
 
 describe("prepared repository fixtures", () => {
@@ -296,8 +297,8 @@ describe("prepared repository fixtures", () => {
     expect(resolve((await readFile(join(copy, "b", ".git", "objects", "info", "alternates"), "utf8")).trim()))
       .toBe(resolve(join(copy, "origin.git", "objects")));
     expect(resolve(await git([`--git-dir=${store}`, "remote", "get-url", "backing"]))).toBe(origin);
-    const pointer = /^storage\.backing_repository: (".*")$/mu.exec(await readFile(join(copy, "a", ".arc", "system", "arc-config.yml"), "utf8"));
-    expect(resolve(JSON.parse(pointer?.[1] ?? "null") as string)).toBe(origin);
+    const pointer = /^storage\.backing_repository: '(.*)'$/mu.exec(await readFile(join(copy, "a", ".arc", "system", "arc-config.yml"), "utf8"));
+    expect(resolve(pointer?.[1] ?? "")).toBe(origin);
 
     for (const repository of [join(copy, "a", ".git"), join(copy, "b", ".git"), join(copy, "origin.git"), store]) {
       const objects = await execFileAsync("git", [`--git-dir=${repository}`, "cat-file", "--batch-all-objects", "--batch"],

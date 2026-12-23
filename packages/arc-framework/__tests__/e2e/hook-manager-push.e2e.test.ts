@@ -6,6 +6,7 @@ import yaml from "js-yaml";
 import { HOOK_MANAGERS, createHookManagerRepository, executionReceipt, pushThroughManager, type NativeHookManager } from "../fixtures/checks/hook-manager.js";
 import { cleanupTempDir, git } from "./helpers.js";
 import { restrictedGitPath } from "../helpers/restricted-git-path.js";
+import { toForwardSlash } from "../../src/lib/fs.js";
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(cleanupTempDir)); });
 
@@ -128,7 +129,7 @@ it.each([true, false])("handles a missing CLI with declaration presence %s and p
   expect(await executionReceipt(root)).toBe("");
   if (declared) {
     expect(pushed.output).toContain("CLI could not be resolved");
-    expect(pushed.output).toContain(cliPath);
+    expect(toForwardSlash(pushed.output)).toContain(toForwardSlash(cliPath));
     expect(await git(remote, ["rev-parse", "refs/heads/feat/native-hooks"])).toBe(base);
     await writeFile(cliPath, cli);
     await chmod(cliPath, 0o755);

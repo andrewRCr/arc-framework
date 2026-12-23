@@ -19,7 +19,7 @@ import {
   type DevCheckDeps,
 } from "../../src/lib/dev-check.js";
 import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
 function deps(overrides: Partial<DevCheckDeps>): DevCheckDeps {
@@ -273,7 +273,7 @@ describe("createDevCheckDeps", () => {
 });
 
 describe("selectBundleInputs", () => {
-  const PKG = "/repo/packages/arc-framework";
+  const PKG = resolve("/repo", "packages", "arc-framework");
 
   it("retains normalized first-party JavaScript and JSON compiler inputs", () => {
     expect(selectBundleInputs({ inputs: {
@@ -284,10 +284,10 @@ describe("selectBundleInputs", () => {
       "../../node_modules/library/index.js": {},
       "../../../external.js": {},
     } }, PKG)).toEqual([
-      "/repo/build-control.mjs",
-      `${PKG}/src/cli.ts`,
-      `${PKG}/src/data.json`,
-      `${PKG}/src/dep.js`,
+      resolve(PKG, "../../build-control.mjs"),
+      join(PKG, "src/cli.ts"),
+      join(PKG, "src/data.json"),
+      join(PKG, "src/dep.js"),
     ]);
   });
 
@@ -301,8 +301,8 @@ describe("selectBundleInputs", () => {
       },
     };
     expect(selectBundleInputs(metafile, PKG)).toEqual([
-      `${PKG}/src/cli.ts`,
-      `${PKG}/src/lib/dev-check.ts`,
+      join(PKG, "src/cli.ts"),
+      join(PKG, "src/lib/dev-check.ts"),
     ]);
   });
 

@@ -23,7 +23,7 @@ describe("anchored command sequences", () => {
     const started = Date.now();
 
     const result = await runArcAnchoredSequence([{ command: [process.execPath, "-e", holder] }], tmpdir(),
-      { timeout: 2_000 });
+      { timeout: 2_000, timeLimitResult: true, env: { FORCE_COLOR: undefined } });
 
     expect(result.timedOut).toBe(true);
     expect(`${result.stdout}${result.stderr}`).toContain("holder started");

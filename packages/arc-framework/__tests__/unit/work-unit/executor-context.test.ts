@@ -2,6 +2,7 @@
  * Unit tests for the executor-context binder's lifecycle ceremony seams.
  */
 
+import { join } from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { createReferenceFixture } from "../../helpers/store/reference-fixture.js";
@@ -181,10 +182,11 @@ describe("buildExecutorContext — current-workflow consistency", () => {
   });
 
   it("writes a workflow valid for the lifecycle phase", async () => {
+    const cwd = "/repo";
     const io = fakeIo();
     io.readFile = vi.fn(async () => metaWithWorkflow("prepare-work-unit"));
     const ctx = buildExecutorContext({
-      cwd: "/repo",
+      cwd,
       io,
       identity: "andrew",
       teamMode: false,
@@ -193,16 +195,17 @@ describe("buildExecutorContext — current-workflow consistency", () => {
 
     await ctx.writeCurrentWorkflowField?.(".arc/active/meta-foo.md", "integrate-work-unit");
     expect(io.writeFile).toHaveBeenCalledWith(
-      "/repo/.arc/active/meta-foo.md",
+      join(cwd, ".arc/active/meta-foo.md"),
       expect.stringContaining("- **Current Workflow:** `integrate-work-unit`"),
     );
   });
 
   it("writes an intentional source-workflow recovery marker after the phase has moved", async () => {
+    const cwd = "/repo";
     const io = fakeIo();
     io.readFile = vi.fn(async () => metaWithWorkflow("integrate-work-unit"));
     const ctx = buildExecutorContext({
-      cwd: "/repo",
+      cwd,
       io,
       identity: "andrew",
       teamMode: false,
@@ -214,16 +217,17 @@ describe("buildExecutorContext — current-workflow consistency", () => {
       "prepare-work-unit",
     );
     expect(io.writeFile).toHaveBeenCalledWith(
-      "/repo/.arc/active/meta-foo.md",
+      join(cwd, ".arc/active/meta-foo.md"),
       expect.stringContaining("- **Current Workflow:** `prepare-work-unit`"),
     );
   });
 
   it("writes the inverse recovery marker after reopen has moved back to Active", async () => {
+    const cwd = "/repo";
     const io = fakeIo();
     io.readFile = vi.fn(async () => metaWithWorkflow("prepare-work-unit").replace("Integrating", "Active"));
     const ctx = buildExecutorContext({
-      cwd: "/repo",
+      cwd,
       io,
       identity: "andrew",
       teamMode: false,
@@ -235,7 +239,7 @@ describe("buildExecutorContext — current-workflow consistency", () => {
       "integrate-work-unit",
     );
     expect(io.writeFile).toHaveBeenCalledWith(
-      "/repo/.arc/active/meta-foo.md",
+      join(cwd, ".arc/active/meta-foo.md"),
       expect.stringContaining("- **Current Workflow:** `integrate-work-unit`"),
     );
   });

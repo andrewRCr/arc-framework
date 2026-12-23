@@ -679,9 +679,13 @@ it("rejects a malformed selected meta without writes and archives after its byte
   raw.content = original.replace(/^# Metadata:.*$/mu, "No metadata heading");
   const malformed = lifecycleSuccess(await h.store.read({ reference: meta.reference }));
   expect(malformed.fields).toBeUndefined();
-  expect(await archive(h.store, "example")).toMatchObject({ status: "rejected",
-    reason: expect.stringContaining("example"), refusal: { code: "record-malformed", reference: meta.reference,
-      remedy: { text: expect.stringMatching(/repair.*retry/isu), argv: ["arc", "archive", "example"] } } });
+  const uid = (await retryArgv(h.store, "example")).at(-1);
+  const refused = await archive(h.store, "example");
+  expect(refused).toMatchObject({ status: "rejected",
+    reason: expect.stringContaining("example"), refusal: { code: "record-malformed", reference: meta.reference } });
+  // an exact remedy, since a command printed beside it would drop the options the first archive carried
+  expect("refusal" in refused ? refused.refusal?.remedy : undefined).toEqual({
+    text: `Repair the design unit's metadata fields, then retry \`arc archive ${uid}\` with the original command's other options.` });
   expect(lifecycleSuccess(await h.store.read({ reference: meta.reference }))).toEqual(malformed);
   raw.content = original;
   expect(await archive(h.store, "example")).toMatchObject({ status: "archived" });

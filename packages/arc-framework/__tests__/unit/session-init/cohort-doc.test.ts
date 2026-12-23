@@ -6,6 +6,7 @@
  */
 
 import { describe, it, expect } from "vitest";
+import { fixturePath } from "../../helpers/fixture-path.js";
 import { makeMetaFixture } from "../../helpers/meta-fixture.js";
 
 import {
@@ -31,10 +32,10 @@ function meta(cohort?: string): string {
 function makeFs(metaContent: string | null, existing: Set<string>): CohortDocFs {
   return {
     readFile: async (p: string) => {
-      if (metaContent !== null && p === `${CWD}/.arc/active/meta-foo.md`) return metaContent;
+      if (metaContent !== null && fixturePath(p) === `${CWD}/.arc/active/meta-foo.md`) return metaContent;
       throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
     },
-    pathExists: async (p: string) => existing.has(p),
+    pathExists: async (p: string) => existing.has(fixturePath(p)),
   };
 }
 

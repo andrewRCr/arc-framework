@@ -1606,12 +1606,12 @@ function reportTeardownResult(
  * prune the stale tracking ref. The verb infers its evidence-backed mode:
  *
  * - default — post-merge cleanup of a `completed/` WU; gated on `completed/`
- *   arc-state + the merged-safe push-state durability check.
+ *   arc-state + the proof that its branch landed.
  * - unshipped — cleanup of a retired / parked origin whose branch is unmerged;
  *   transition-specific receipt evidence authorizes each destructive operation.
  *
  * `arc teardown --branch chore/<slug>` is the recordless cheap-branch sibling:
- * it skips the WU arc-state gate but keeps the merged-safe containment check,
+ * it skips the WU arc-state gate but keeps the landing proof,
  * worktree hop, and prune mechanics. It is mutually exclusive with `<name>` and
  * `--husk`.
  *

@@ -82,6 +82,41 @@ jobs:
         total: ${{ matrix.total }}
         duration-artifact: full-portability-duration-input
 
+  # Reads this run's own shard records against the known-failures list at the run's head. It runs unless the run was
+  # cancelled, so a shard that failed before uploading its record still turns the verdict red.
+  check-full-portability:
+    name: Check full portability
+    needs: full-portability
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: ${{ github.sha }}
+        persist-credentials: false
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: 'lts/*'
+        cache: 'npm'
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      id: nm-cache
+      with:
+        path: |
+          node_modules
+          packages/arc-framework/node_modules
+        key: ${{ runner.os }}-${{ runner.arch }}-nm-${{ hashFiles('package-lock.json') }}
+    - if: ${{ steps.nm-cache.outputs.cache-hit != 'true' }}
+      run: npm ci
+    - name: Initialize approved dependency tools
+      run: npm run setup
+    - run: npm run -s portability:check -- ${{ github.run_id }}
+      env:
+        GH_TOKEN: ${{ github.token }}
+
   full-portability-timing:
     name: Full portability timing (${{ matrix.os }})
     timeout-minutes: 150

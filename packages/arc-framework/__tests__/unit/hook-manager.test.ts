@@ -5,7 +5,9 @@
  * uses husky, lefthook, or pre-commit for git hook management.
  */
 
+import { join, resolve } from "node:path";
 import { describe, it, expect, vi } from "vitest";
+import { fixturePath } from "../helpers/fixture-path.js";
 import { detectHookManager, hasEffectiveHook } from "../../src/lib/hook-manager.js";
 import type { EffectiveHookIO, HookManagerResult } from "../../src/lib/hook-manager.js";
 
@@ -14,20 +16,22 @@ import type { EffectiveHookIO, HookManagerResult } from "../../src/lib/hook-mana
  * set and rejects for all others (simulating file existence checks).
  */
 function mockAccess(existingPaths: Set<string>): (path: string) => Promise<void> {
+  const keys = new Set([...existingPaths].map(fixturePath));
   return async (path: string) => {
-    if (existingPaths.has(path)) return;
+    if (keys.has(fixturePath(path))) return;
     throw Object.assign(new Error(`ENOENT: no such file or directory, access '${path}'`), { code: "ENOENT" });
   };
 }
 
-function mockEffectiveHookIO(files: Record<string, string>): EffectiveHookIO {
+function mockEffectiveHookIO(contents: Record<string, string>): EffectiveHookIO {
+  const files = Object.fromEntries(Object.entries(contents).map(([path, content]) => [fixturePath(path), content]));
   return {
     access: async (path) => {
-      if (path in files) return;
+      if (fixturePath(path) in files) return;
       throw Object.assign(new Error(`ENOENT: ${path}`), { code: "ENOENT" });
     },
     readFile: async (path) => {
-      const content = files[path];
+      const content = files[fixturePath(path)];
       if (content !== undefined) return content;
       throw Object.assign(new Error(`ENOENT: ${path}`), { code: "ENOENT" });
     },
@@ -36,7 +40,7 @@ function mockEffectiveHookIO(files: Record<string, string>): EffectiveHookIO {
 }
 
 describe("detectHookManager", () => {
-  const cwd = "/fake/repo";
+  const cwd = resolve("/fake/repo");
 
   it("detects husky when .husky/ directory exists", async () => {
     const access = mockAccess(new Set(["/fake/repo/.husky"]));
@@ -44,7 +48,7 @@ describe("detectHookManager", () => {
 
     expect(result).toEqual<HookManagerResult>({
       manager: "husky",
-      configPath: "/fake/repo/.husky",
+      configPath: join(cwd, ".husky"),
     });
   });
 
@@ -54,7 +58,7 @@ describe("detectHookManager", () => {
 
     expect(result).toEqual<HookManagerResult>({
       manager: "lefthook",
-      configPath: "/fake/repo/lefthook.yml",
+      configPath: join(cwd, "lefthook.yml"),
     });
   });
 
@@ -64,7 +68,7 @@ describe("detectHookManager", () => {
 
     expect(result).toEqual<HookManagerResult>({
       manager: "lefthook",
-      configPath: "/fake/repo/lefthook.yaml",
+      configPath: join(cwd, "lefthook.yaml"),
     });
   });
 
@@ -74,7 +78,7 @@ describe("detectHookManager", () => {
 
     expect(result).toEqual<HookManagerResult>({
       manager: "pre-commit",
-      configPath: "/fake/repo/.pre-commit-config.yaml",
+      configPath: join(cwd, ".pre-commit-config.yaml"),
     });
   });
 
@@ -94,7 +98,7 @@ describe("detectHookManager", () => {
 
     expect(result).toEqual<HookManagerResult>({
       manager: "husky",
-      configPath: "/fake/repo/.husky",
+      configPath: join(cwd, ".husky"),
     });
   });
 
@@ -107,7 +111,7 @@ describe("detectHookManager", () => {
 
     expect(result).toEqual<HookManagerResult>({
       manager: "husky",
-      configPath: "/fake/repo/.husky",
+      configPath: join(cwd, ".husky"),
     });
   });
 
@@ -120,7 +124,7 @@ describe("detectHookManager", () => {
 
     expect(result).toEqual<HookManagerResult>({
       manager: "lefthook",
-      configPath: "/fake/repo/lefthook.yml",
+      configPath: join(cwd, "lefthook.yml"),
     });
   });
 
@@ -133,7 +137,7 @@ describe("detectHookManager", () => {
 
     expect(result).toEqual<HookManagerResult>({
       manager: "lefthook",
-      configPath: "/fake/repo/lefthook.yml",
+      configPath: join(cwd, "lefthook.yml"),
     });
   });
 
@@ -305,10 +309,11 @@ describe("hasEffectiveHook", () => {
       "/fake/repo/.git/hooks/prepare-commit-msg": "echo format\n",
     });
     io.access = async (path, mode) => {
-      if (path === "/fake/repo/.git/hooks/prepare-commit-msg" && mode !== undefined) {
+      const key = fixturePath(path);
+      if (key === "/fake/repo/.git/hooks/prepare-commit-msg" && mode !== undefined) {
         throw Object.assign(new Error(`EACCES: ${path}`), { code: "EACCES" });
       }
-      if (path === "/fake/repo/.git/hooks/prepare-commit-msg") return;
+      if (key === "/fake/repo/.git/hooks/prepare-commit-msg") return;
       throw Object.assign(new Error(`ENOENT: ${path}`), { code: "ENOENT" });
     };
 
