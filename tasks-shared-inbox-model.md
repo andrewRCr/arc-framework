@@ -82,45 +82,22 @@ has changed yet apart from what an entry keeps when it moves.
 
 - _Goal:_ An entry keeps its labels, who captured it and when, through every move, return and late edit.
 
-- _Note:_ `mover.test.ts` and `errand-return.test.ts` expect a move and a return to restamp `Created`. Those
-  expectations change with the design.
-
     - `[ ]` **1.3.a Five fields in the entry grammar**
-        - Add `Kind`, `Area`, `Waits on`, `Captured by` and `Reviewed` to `ENTRY_FIELDS` and `ENTRY_FIELD_GRAMMAR`.
-          Personal inboxes, descriptions and the project inbox keep all five. An inbound list keeps `Captured by` and
-          `Reviewed` (`PERSONAL_FIELDS`, `ENTRY_CONFIGS`).
-        - Read `Waits on` as one line with its backticks kept, joined when it wraps as `Shapes` is (`PROSE_FIELD_LINE`),
-          and write it back with no backticks added (`fieldBullet`).
-        - Accept any one-line value that is not empty, unknown kinds and areas included. The other four are read in
-          backticks and hold none themselves.
-        - Replace or remove a field in every spelling the reader accepts. `writeEntryFields` misses one typed without
-          its bullet and one whose value is on the next line.
-        - Build `test-first` (one behavior at a time):
-            - each field survives a read and a write on every list that keeps it, and is dropped on a move to one that
-              does not
-            - a wait that is one name, that mixes names and words, that has nothing in backticks, or that wraps onto a
-              second line reads whole and moves whole
-            - a hand-written `_Kind:_` without backticks reads as absent, and its line stays in the text
-            - an empty value, a value over two lines, and a backtick in one of the four are refused with the field's
-              rule
-            - an entry that carries `Hold` still reads
-            - a field typed without its bullet, or with its value on the next line, is replaced and is removed
+        - `ENTRY_FIELDS` and `ENTRY_CONFIGS` gain the five. `Waits on` reads as one joined line with its backticks, only
+          as a bullet, as `Shapes` does. The writer finds a field with the reader's own grammar, so one typed without its
+          bullet or with its value on the next line is replaced and removed.
 
     - `[ ]` **1.3.b Dates and the capturer survive a move**
-        - `entryForDestination` sets `Created` only on an entry that has none. `preserveCreated` then has no use and
-          goes.
-        - Set `Captured by` when an entry first leaves a personal inbox, to that inbox's person, or when it is added
-          anywhere else, to whoever adds it. Nothing changes it afterwards.
-        - Build `test-first` (one behavior at a time):
-            - a move between each pair of lists keeps `Created`, `Captured by` and `Reviewed`
-            - an abandoned Errand's entry returns with all three
-            - a late edit carried over an entry keeps the fields of the entry at its new home (`replacementProse`)
-            - a late edit that joins as a new entry keeps its own dates
+        - `movedEntry` in `mover.ts` writes an entry as it stands after a move or an addition. `capturerOf` is the one
+          rule for who is named. `preserveCreated` is gone from the mover. An undated entry that enters an Errand's
+          description now gets `Created` too. A `Created` or `Captured by` that an added text brings stays until 2.2.
 
     - `[ ]` **1.3.c Age counts from the last answer**
-        - Add one reading of an entry's date: `Reviewed` when it is a calendar date, and otherwise `Created`.
-        - Use it in `inboundPendingFigures`, so that `inbound.retriage_after_days` counts the same way.
-          `setAsidePending` passes on `Reviewed` beside `Created`, so that a malformed entry counts the same.
+        - `entryDate` in `pending.ts` is the one reading of an entry's date. A date that is not on the calendar, such as
+          2026-02-30, no longer counts.
+
+- _Outcome:_ This repository's own lists read the same as before, 159 project and 61 personal entries with none set
+  aside.
 
 ### `[x]` **1.4 A removal's record on its commit — D1.7**
 
