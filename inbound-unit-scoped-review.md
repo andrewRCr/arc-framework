@@ -41,3 +41,12 @@
   break-out trigger (premise failure) — it never collapses the batch. Add an end-of-run stall report ("N prompts
   encountered: … — add to envelope?") so runs converge toward prompt-free.
 
+### `[ ]` **Hold what the autonomy-levels model leaves to part 2's spec**
+
+- _Shapes:_ `` `draft-unit-scoped-review.md` § Part 2 of the autonomy-levels model ``
+- _Created:_ `2026-12-23`
+- _Id:_ `e965717d`
+
+- _Observation:_ The autonomy-levels model leaves four things to this unit's spec, and they are written only in `draft-autonomy-levels.md`, which is retired when that unit's spec is created. (1) This unit's spec waits for an eval run of a level across both tasks of `workflow-eval-harness`'s two-task job, with its pass mark fixed first: the same finished result as the run that stops at every task, with the rework recorded as the cost (that unit's inbound entry `dd9523e1`). (2) The route by which a provisional decision, once the person confirms it, is written into the spec as a forward amendment. (3) Under park-don't-halt, how a held task's uncommitted edits stay out of later tasks' commits, and how the tasks that depend on it are ordered. (4) A commit amended after its task closed: the next default close attributes it to that task (`planTaskCaptures`), but after the unit's last task closes no close follows and the listing of unclosed task commits is empty (`computeUnclosedTaskCommits`).
+- _Approach:_ Settle each in this unit's spec. The eval run comes first, since its result can change the level's design.
+- _Captured during:_ `autonomy-levels` draft-design, at readiness
