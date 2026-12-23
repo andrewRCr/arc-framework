@@ -18,7 +18,7 @@ function facade(store: Store): Store {
     list: (input) => store.list(input), write: (input) => store.write(input), batch: (input) => store.batch(input),
     version: () => store.version(), history: (input) => store.history(input), changes: (input) => store.changes(input), pull: (input) => store.pull(input), push: (input) => store.push(input), maintain: () => store.maintain() };
 }
-async function harness(content = tasks(), links: Links = { branches: [{ repository: "repo", ref: "feat/demo", linkedAs: "created", excluded: [] }] }, objectType = "commit", outstanding = "") {
+async function harness(content = tasks(), links: Links = { branches: [{ repository: "repo", ref: "feat/demo", linkedAs: "created", excluded: [] }] }, objectType = "commit", outstanding = "", objectIds = [first, second]) {
   const { store, seedMeta, seed } = createLifecycleHarness();
   const meta = await seedMeta("demo", {}, { kind: "active" }, links);
   const taskRef = recordReferences["work-item/task-list"](meta.reference.owner);
@@ -26,6 +26,8 @@ async function harness(content = tasks(), links: Links = { branches: [{ reposito
   const git = scriptGitExec([
     { match: ["symbolic-ref", "--quiet", "HEAD"], responses: [{ stdout: "refs/heads/feat/demo\n" }] },
     { match: ["remote"], responses: [{ stdout: "" }] },
+    { match: { predicate: (args) => args[1] === "rev-parse" && args[2]?.startsWith("--disambiguate=") === true },
+      responses: [({ args }) => ({ stdout: objectIds.filter((sha) => sha.startsWith(args[2]?.slice("--disambiguate=".length) ?? "")).join("\n") })] },
     { match: { prefix: ["--no-replace-objects", "rev-parse"] }, responses: [{ stdout: base }] },
     { match: { prefix: ["--no-replace-objects", "rev-list"] }, responses: [{ stdout: outstanding }] },
     { match: { prefix: ["--no-replace-objects", "cat-file", "-t"] }, responses: [{ stdout: `${objectType}\n` }] },
@@ -270,6 +272,41 @@ it("release precheck accepts an emptied precommit set for the new commit to foll
   expect(await prepareTaskClose(h.ctx, {}, { precommit: true })).toMatchObject({ status: "prepared" });
 });
 
+
+it.each([
+  { sha: first, length: 10 },
+  { sha: "d".repeat(64), length: 40 },
+])("captures unique abbreviated commit IDs as full IDs ($length hex digits)", async ({ sha, length }) => {
+  const h = await harness(tasks(), undefined, "commit", "", [sha]);
+  const commits = [sha.slice(0, length), sha];
+  expect(await runTaskClose(h.ctx, { ids: ["1.1.a"], commits })).toMatchObject({ status: "closed", captured: [sha] });
+  expect((await h.readMeta()).links?.taskCaptures).toEqual({ "1.1.a": [held(sha)] });
+});
+
+it("refuses ambiguous abbreviated commit IDs without closing, then accepts a longer prefix", async () => {
+  const similar = first.slice(0, 10) + "e".repeat(30);
+  const h = await harness(tasks(), undefined, "commit", "", [first, similar]);
+  const beforeTasks = await h.readTasks(), beforeMeta = await h.readMeta();
+  expect(await runTaskClose(h.ctx, { ids: ["1.1.a"], commits: [first.slice(0, 10)] })).toMatchObject({
+    status: "refused", reason: expect.stringContaining("ambiguous"),
+    remedy: { text: expect.stringContaining("longer") },
+  });
+  expect(await h.readTasks()).toEqual(beforeTasks);
+  expect(await h.readMeta()).toEqual(beforeMeta);
+  expect(await runTaskClose(h.ctx, { ids: ["1.1.a"], commits: [first.slice(0, 11)] })).toMatchObject({
+    status: "closed", captured: [first],
+  });
+});
+
+it("refuses abbreviated IDs of non-commit objects without closing", async () => {
+  const h = await harness(tasks(), undefined, "tag");
+  const beforeTasks = await h.readTasks(), beforeMeta = await h.readMeta();
+  expect(await runTaskClose(h.ctx, { ids: ["1.1.a"], commits: [first.slice(0, 10)] })).toMatchObject({
+    status: "refused", reason: expect.stringContaining("not a commit"),
+  });
+  expect(await h.readTasks()).toEqual(beforeTasks);
+  expect(await h.readMeta()).toEqual(beforeMeta);
+});
 
 it("refuses an explicit tag object before changing task marks or captures", async () => {
   const h = await harness(tasks(), undefined, "tag");

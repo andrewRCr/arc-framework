@@ -220,10 +220,31 @@ async function earlierCaptures(ctx: TaskVerbContext, refreshed: TaskCloseParams[
   return shas.map((sha) => ({ sha, subject: subjects.get(sha) ?? "" }));
 }
 
+async function resolveExplicitCommitId(ctx: TaskVerbContext, input: string): Promise<string | TaskRefusal> {
+  if (!/^[0-9a-f]{4,64}$/iu.test(input)) {
+    return refuseTask(`Invalid commit SHA ${input}.`, "Name a full commit SHA or a unique hexadecimal prefix of at least four characters.");
+  }
+  // object prefixes must resolve independently of branch and tag names
+  const { stdout } = await ctx.exec("git", ["--no-replace-objects", "rev-parse", `--disambiguate=${input.toLowerCase()}`],
+    { cwd: ctx.cwd, objectAccess: "local-only" });
+  const [sha, duplicate] = stdout.trim().split(/\s+/u);
+  if (duplicate !== undefined) {
+    return refuseTask(`Commit SHA ${input} is ambiguous.`, "Name a longer prefix or the full SHA of the intended commit, then retry.",
+      "commit-ambiguous");
+  }
+  if (!sha) {
+    return refuseTask(`Commit ${input} is not reachable from HEAD.`, "Run git log --oneline to find the commit reachable from HEAD, then retry.",
+      "commit-unreachable");
+  }
+  return CommitShaSchema.parse(sha);
+}
+
 async function explicitCommits(ctx: TaskVerbContext, requested: readonly string[]): Promise<DefaultCaptureCommit[] | TaskRefusal> {
-  const commits = [...new Set(requested)];
-  for (const sha of commits) {
-    if (!CommitShaSchema.safeParse(sha).success) return refuseTask(`Invalid commit SHA ${sha}.`, "Name a full commit SHA reachable from HEAD.");
+  const resolved = new Set<string>();
+  for (const input of new Set(requested)) {
+    const sha = await resolveExplicitCommitId(ctx, input);
+    if (typeof sha !== "string") return sha;
+    if (resolved.has(sha)) continue;
     try {
       const object = await ctx.exec("git", ["--no-replace-objects", "cat-file", "-t", sha], { cwd: ctx.cwd, objectAccess: "local-only" });
       if (object.stdout.trim() !== "commit") return refuseTask(`Object ${sha} is not a commit.`,
@@ -233,7 +254,9 @@ async function explicitCommits(ctx: TaskVerbContext, requested: readonly string[
       if (!(error instanceof GitProcessError && error.kind === "nonzero-exit" && (error.exitCode === 1 || error.exitCode === 128))) throw error;
       return refuseTask(`Commit ${sha} is not reachable from HEAD.`, "If HEAD holds a rewritten copy of it, name that copy. Otherwise merge its reported tip with git merge --ff --no-edit <sha>, then retry.", "commit-unreachable");
     }
+    resolved.add(sha);
   }
+  const commits = [...resolved];
   const keys = await computeCopyKeys({ cwd: ctx.cwd, commits, execRaw: ctx.execRaw });
   return commits.map((sha) => ({ sha, ...(keys.get(sha) ?? { authorTime: null, committerTime: null }) }));
 }
