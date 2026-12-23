@@ -674,3 +674,22 @@ The new criterion names the Windows and macOS timing jobs, since `main` now adds
 > 1. A `run_full_portability_pair` dispatch at the pull request's head is green under § 4, and both timing jobs pass on
 >    it (§ 1). In that run, no entry names a shared fix, no failed removal of a prepared copy follows a time limit, and
 >    no teardown hook that removes one reaches its time limit.
+
+### A6
+
+At pass 3 of the code review (2026-12-22) two causes had drawn findings in all three passes despite approved fixes. A
+time limit could still stand in for an earlier failure where the helper reads that failure only after its limit, such as
+an output overflow whose killed process is still exiting, and teardowns that remove only templates, shim directories or
+remotes were read as bound by § 6's every-removal rule. The helpers cannot know a failure they have not read, and the
+rule's purpose is that a prepared copy's failed removal never hides behind another root's, so the Owner approved cutting
+both statements back to what the code does and stating the residuals (2026-12-23, 6:47 am CT). The Owner also approved
+moving the callers that remove a nested run's directory after a time-limited launch to the deferring remover, so a
+caller's own cleanup no longer replaces the limit.
+
+The superseded text:
+
+> Every promise a helper returns settles on its first terminal reason: an exit or a failure the process showed before the
+> limit, such as a malformed report, handed back as it would be without a limit, or else the limit.
+
+> A teardown that removes several roots waits for every removal and reports every failure, so a prepared copy's failed
+> removal never hides behind another root's,
