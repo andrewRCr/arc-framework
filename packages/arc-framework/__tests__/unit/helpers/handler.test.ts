@@ -83,13 +83,26 @@ describe("runInProcessAt", () => {
     const [handlerRoot, root] = [await folder(), await folder()];
     const exitCodeBefore = process.exitCode;
     const started = gate(), finish = gate();
-    const handler = runHandlerAt(handlerRoot, async () => { started.open(); await finish.opened; });
+    const events: string[] = [];
+    const handler = runHandlerAt(handlerRoot, async () => {
+      events.push("handler start");
+      started.open();
+      await finish.opened;
+      events.push("handler end");
+    });
     await started.opened;
-    const call = runInProcessAt(root, async () => { process.exitCode = 5; return process.cwd(); });
+    const call = runInProcessAt(root, async () => {
+      events.push("call start");
+      process.exitCode = 5;
+      const cwd = process.cwd();
+      events.push("call end");
+      return cwd;
+    });
     finish.open();
 
     await handler;
     expect(await call).toBe(root);
+    expect(events).toEqual(["handler start", "handler end", "call start", "call end"]);
     expect(process.cwd()).toBe(startedIn);
     expect(process.exitCode).toBe(exitCodeBefore);
   });
