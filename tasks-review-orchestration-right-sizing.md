@@ -967,17 +967,14 @@ continuation, session start follows the split, and the asks read what they show 
           it, with the alignment check and the refresh, before the merge; the archive reads no section.
 
     - `[ ]` **6.3.c The checkpoint and the merge**
-        - It consumes Task 2.6's gate evidence, Task 3.1's order and Task 3.5's push barrier, and names which
-          reconciles run by themselves, where they stop for a conflict or a release, and how they re-enter after a
-          moved head.
-        - Build `test-first` (one behavior at a time):
-            - the checkpoint runs the reconcile it plans and shows the host's review
-            - its result states closure, the comparison's verdict and any held pass
-            - its host reads are shared with status under one wait policy
-            - the merge calls each vehicle's closeout, retried after the host already merged, and under
-              `with-integration` its result names the archive as its continuation,
-              `arc archive <unit> --pr-url <url>`; the checkpoint's `lifecycle-incomplete` remedy composes what is
-              missing and runs no archive, and `manual` is unchanged (A7)
+        - The checkpoint runs a singleton's planned reconcile and never pushes: a merge continues through the
+          new-head check and the read before the push to a fresh checkpoint, a moved or contained base replans once,
+          a conflict stops with the hand merge, and a merge left unpushed is recognized on the rerun. Every result
+          states closure, the verdict, any held pass, the host's own review and the qualifying fixes after
+          publication, or says a fact went unread; the host reads are shared with `arc review status`. A design
+          unit's merge writes the landing link and runs delivery closeout, and an Errand's runs its exact-generation
+          close on the merge's own answer, both safe to retry after the host merged. Under `with-integration` the
+          merge names `arc archive <unit> --pr-url <url>`; `lifecycle-incomplete` runs no archive.
 
 ### `[x]` **6.4 Session start and recovery follow the split — D2.1**
 
