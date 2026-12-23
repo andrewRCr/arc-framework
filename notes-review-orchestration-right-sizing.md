@@ -2951,10 +2951,12 @@ unanswered look at the head stays open on an empty source list, old attempts on 
 - **The merge.** A design unit's merge writes the landing link, then delivery closeout (shared with `arc delivery
   closeout`); a confirmed merge stays merged whatever closeout meets. Under `with-integration`, `merged / archive`
   names `arc archive <unit> --pr-url <url>`.
-- **Held to a second pass: the Errand's close inside its merge.** Built and backed out: through the close runtime's own
-  reads it put the Errand landing's read count over its bound, and it re-read host truth the merge had just confirmed.
-  Decided for the second pass: the close takes the merge's confirmed answer and reads through the merge's bindings;
-  if the bound still cannot hold, it may rise by the close's own needs only, measured against `arc errand close` alone.
+- **The Errand's close inside its merge (second pass).** The close takes the merge's confirmed answer and reads through
+  the merge's bindings, guarded to the merged generation; a close that cannot finish leaves the merge `merged` with
+  `close: blocked` and a remedy that reruns the merge. Measured on the Errand landing fixture: `arc errand close` alone
+  makes 10 store listings; the merge with the close inside makes 4, the old bound 2 plus the store pull the close's
+  identity read needs, a live sync the snapshot cannot serve. That one bound rose to 4. A replay now confirms the merge
+  commit with one host call. The fixture's close stops before its writes, so the bound covers it only to there.
 - **In-repo storage under `with-integration` is unchanged.** It still needs Shipped before the checkpoint, so only an
   archive clears it. State kept on the branch gets only what it shares with the store's code until its removal
   (Non-Goals), so this stays.
