@@ -54,8 +54,8 @@ third past the ceiling with a second reader, then one fix check, with material c
 Deferred findings went to their owners' records, among them test-suite-contention-hardening's inbound `2b7f645d` and
 `b378eaaf`. The review ended at an Owner-accepted stop after the fix check's three fixes (2026-12-23, 9:49 am CT), and
 convergence verification at `d3b8cf0dc2` passed the merge gate (23 checks). `main` merged in at `601b34fdf4` with no
-conflicts, and the new-head check passed (18 checks). Whole-suite pair run `51382071539` at `9cc68b69f6`: is the run
-read before the merge.
+conflicts, and the new-head check passed (18 checks). Whole-suite pair run `51382071539` at `9cc68b69f6` is the run read
+before the merge.
 
 ## Session Context
 
