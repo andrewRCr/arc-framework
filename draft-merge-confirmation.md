@@ -14,7 +14,7 @@
 - **Open:** nothing in the design.
 - **Next:** create-spec once `host-policy-evidence` lands.
 
-## Problem
+## Problem / Motivation
 
 A wide autonomy level, or a merge approval given ahead, takes away the person's look at a change before it merges. Some
 projects need that look, or a second person's, on record. Until this unit lands, such a project uses the host's required
@@ -36,9 +36,9 @@ or a person wants more than acceptance before a merge, one opt-in record carries
   or counts, and never judges a policy; who may give one is the host's to enforce. A confirmation is never presented as
   independent review or as review by a second person.
 - **Who owes one.** Nothing is built in. A project setting names the changes that owe one, all of them or those touching
-  named paths (the pattern form a named exception uses), with the policy's text where it states one; or the person says
-  so for one work item. The agent may recommend one in its ask. It never records or waives one: a waiver is the person's
-  word, and it is recorded.
+  named paths (the pattern form a named exception uses: `draft-autonomy-levels.md`, § Kinds of stop), with the policy's
+  text where it states one; or the person says so for one work item. The agent may recommend one in its ask. It never
+  records or waives one: a waiver is the person's word, and it is recorded.
 - **It rides the merge ask.** The ask names each confirmation owed and takes two answers, recorded separately: the
   confirmation, then the merge. No stop is added, and nothing merges without the confirmation or its waiver. Feedback
   the person wants acted on is direction: the run continues, and the new head owes a new read. Where a finding or an
@@ -57,12 +57,9 @@ or a person wants more than acceptance before a merge, one opt-in record carries
   where one is owed.
 - **Cost.** A confirmation is one record for one head of one work item, read at the merge ask and the merge. It adds
   nothing to session start or status.
-- **Build.** `merge-confirmation` builds it, after `host-policy-evidence` lands: that unit settles what a merge approval
-  covers and when it ends, which the confirmation follows, and both change `merge.ts`. It needs neither the grant nor
-  the Errand level. A clean base merge asks for a new read unless `merge-approval-carry` is built. Left to the spec: the
-  record's fields, how a project's setting names the changes and sits beside `review-orchestration-right-sizing`'s
-  review routing, what the merge ask shows, how the draft lock's release orders with it (ADR-031), and whether a waived
-  recommended pass in that unit shares the record's shape.
+- **Build.** After `host-policy-evidence` lands: that unit settles what a merge approval covers and when it ends, which
+  the confirmation follows, and both change `merge.ts`. The confirmation needs neither the grant nor the Errand level. A
+  clean base merge asks for a new read unless `merge-approval-carry` is built.
 
 ## Scope Boundary (Won't Do)
 
@@ -70,3 +67,12 @@ or a person wants more than acceptance before a merge, one opt-in record carries
   enforce.
 - A confirmation is never presented as independent review or as review by a second person.
 - No level releases a confirmation and no grant supplies one.
+
+
+## Left to the Spec
+
+- the record's fields;
+- how a project's setting names the changes and sits beside `review-orchestration-right-sizing`'s review routing;
+- what the merge ask shows;
+- how the draft lock's release orders with it (ADR-031);
+- whether a waived recommended pass in `review-orchestration-right-sizing` shares the record's shape.
