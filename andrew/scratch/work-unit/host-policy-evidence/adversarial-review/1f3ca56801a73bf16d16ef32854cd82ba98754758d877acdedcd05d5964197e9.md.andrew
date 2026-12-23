@@ -1,0 +1,176 @@
+You are performing one fresh fix check of a specification: an independent review of the changes made after its second
+full review (pass 2).
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Do the work yourself; do not delegate. All paths are relative to your working directory, a disposable clone of the
+repository at `main` commit `9da8a73150`. The directory `prerequisite/` inside it is a second checkout, at commit
+`91a9fa8aca`: the branch the specification builds on, which has not merged yet. **What the specification says code does
+"today" is about `prerequisite/`, so check it there.** Pass 2 read
+that branch at `5eaa85b722`, two commits earlier.
+
+Rubric:
+Gate question: does each approved fix resolve its finding, correctly and everywhere it reaches, without a new defect?
+Four axes:
+
+- closure: does each fix resolve its finding?
+- behavioral grounding: `.arc/system/methods/source-grounding.md` at `fold` scope, backed by probes where cheap;
+- propagation and completeness: that method's sweep, over the whole artifact and its upstream chain;
+- new failure: did a fix introduce a defect?
+
+Three further rules of this project's review bar:
+
+1. A wrong or incomplete claim about today's code is a material finding only where a decision would change if it were
+   corrected. Otherwise report it as `minor` and mark it a correction.
+2. Where a rule must hold across races or Git histories that ARC cannot witness, this project's designs stop and read
+   again rather than state an exact rule for carrying on. Where even a second read has the same window, a design states
+   it as a limit, with its loss, its frequency and its route to closing. Grade such a passage as a stated limit and check
+   those three.
+3. For each finding, name its trigger: what must happen in real use for the case to occur, and whether it has been seen,
+   is normal use, is unusual, or is contrived.
+
+Artifacts (paths — read them directly before forming any finding). Two versions of the specification:
+
+- `review-inputs/earlier/spec-host-policy-evidence.md`: as pass 2 read it.
+- `review-inputs/spec-host-policy-evidence.md`: as it is now, the artifact under review.
+- Upstream chain: `review-inputs/draft-host-policy-evidence.md` (the approved draft it was written from; it is retired
+  once the specification is final, so nothing binding may be left only there),
+  `review-inputs/inbound-host-policy-evidence.md` (the entries as received) and
+  `review-inputs/cohort-review-protocol-alignment.md`.
+- `review-inputs/evidence-host-policy-evidence.md`: probes and readings behind the design, including a test of an account
+  that may bypass a branch's rules. Its readings are claims to check, not facts.
+- For the seams only, neither under review: `review-inputs/spec-review-orchestration-right-sizing.md` (the prerequisite's
+  own specification) and `review-inputs/draft-merge-approval-carry.md` (a unit split from this one).
+- Rules and documents the specification would change, in `prerequisite/`: `.arc/system/rules/DEV-RULES.ARC.md`,
+  `packages/arc-framework/arc/reference/strategies/arc/strategy-integration.md`,
+  `packages/arc-framework/arc/reference/strategies/arc/strategy-concurrent-work.md`,
+  `packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md`,
+  `packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md` and
+  `packages/arc-framework/arc/system/methods/code-review.md`.
+- Key files, not necessarily complete, under `prerequisite/packages/arc-framework/src/`: `scripts/integration/`
+  (`checkpoint.ts`, `merge.ts`, `errand-merge.ts`, their composition files), `scripts/review-gate/change-request.ts`,
+  `scripts/review-gate/merge-method.ts`, `scripts/review-gate/checks-await.ts`, `scripts/review-gate/host-review.ts`,
+  `scripts/review-gate/runtime/errand-act-closure.ts`, `scripts/review-gate/hosts/github/`, `handlers/review.ts` and
+  `handlers/delivery-execution.ts`.
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+- For the project's engineering standards the rubric names: `.arc/system/rules/DEV-RULES.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+Pass 2 had two readers. Their findings as reported are in `review-inputs/findings-first-reader.md` (F1 to F14 below, by
+its own numbers) and `review-inputs/findings-second-reader.md` (its F1, F4, F5, F6, F7 and F8 are F15 to F20 below; its
+F2, F3 and F9 duplicate F5, F2 and F14, and part of its F5 duplicates F10). Their approved actions:
+
+- F1 rejected, no change: a pull request's `base.sha` does not follow the base branch. Of 128 open pull requests on four
+  public repositories, 22 named the branch's current tip.
+- F2 fix, by cutting: `arc review status` no longer reads the host's verdict. Where the branch requires checks, it answers
+  whether review is done and only reports the checks. The next step reads the verdict.
+- F3 fix: the reader of the branch's rules also says whether the branch names a required check: yes, no, or not known,
+  which is a retry.
+- F4 fix, by cutting: `act-ready` means that the act's own reads passed. It no longer promises that the merge command
+  would go ahead.
+- F5 fix: the regenerable reconcile is named as out of scope, with the unit that removes it.
+- F6 fix, by cutting: only a clean base merge on an Errand runs without its own approval. A conflict resolved by hand on
+  an Errand still goes to the approver before its commit.
+- F7 fix: a last read that still shows a draft after the lock was lifted puts the lock back and gives a retry.
+- F8 fix, by cutting: a lock that could not be lifted keeps the approval, whatever the failure, unless something the
+  approval covers has changed.
+- F9 rejected, no change: reading classic protection's `requiresStrictStatusChecks` would change a read that deliveries
+  share, or copy it, to narrow a stated limit that only an account which may bypass the rules can meet.
+- F10 fix: every command ARC supplies keeps `--for-merge` and `--base`.
+- F11 fix: an Errand's records or claims that cannot be read count as a failed read, which keeps the approval.
+- F12 fix: the performance section states the added requests and the one read that grows.
+- F13 fix, by cutting: the sentence that this repository cannot meet the closing limit is gone.
+- F14 fix: ADR-054 also records when an Errand is asked for, and that its clean base merge needs no approval.
+- F15 fix, a new rule: where a branch names no required check, an Errand's ask waits for the pull request's own runs, as
+  the checkpoint does. One in progress waits, a failed one stops, and an unreported head goes ahead with a note.
+- F16 fix: in the checkpoint the verdict is read directly before the handle is created.
+- F17 fix: one rule says when the merge wait goes on and when it ends.
+- F18 fix: the merge-queue stop says to add the pull request to the queue on GitHub, and `strategy-concurrent-work.md`
+  says that ARC stops there.
+- F19 fix: the closing limit says which projects meet it and how often, and the stop says to mark the pull request ready
+  first.
+- F20 fix: the prerequisite list gains the checkpoint's order and the separate merge workflow.
+
+Corrections made after those fixes landed:
+
+- The pull request's own runs are read with the verdict, last in the order.
+- The answer to whether a branch names a required check comes from `readGhRequiredStatusPolicy`, which gathers the names
+  today.
+- The closing limit also names projects whose base branch uses a merge queue, and no longer says that such a design unit
+  is archived.
+- Criteria 5, 6, 7 and 10 cover the changes above, and criterion 13 is new.
+
+Other approved changes: none.
+
+Decisions the Owner has already made, which set the scope:
+- The host's own merge verdict decides whether a merge may proceed, read by its own request, last, and only outside a
+  delivery. ARC does not work out which result satisfies a required
+  check by app, trigger, attempt, or head against test merge.
+- ARC holds the ask while a review the host requires is missing, and offers no way to ask or send anyway.
+- An Errand's merge approval is asked for after its required checks finish, not while they run, and after any base merge it
+  needs. A clean base merge needs no approval of its own, as for a design unit.
+- An open review thread stops the ask where the branch requires threads to be resolved.
+- Carrying an approval to a new head belongs to `merge-approval-carry`, not to this unit.
+- One order everywhere: the base, then review closure at that base, then the host's verdict.
+- An adapter for a second host is out of scope.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+You may write only under `review-probes/`. Trace the code, or run small probes such as Git commands in a throwaway
+repository there; do not run whole test suites. Dependencies are not installed. You may have no network, so say which
+claims about GitHub you could not check instead of guessing. Do not contact GitHub to change anything.
+
+Return exactly this report shape, as Markdown with these fields. Number the findings F1, F2 and so on:
+
+findings:
+  - title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+    trigger:    # what must happen in real use, and: seen | normal use | unusual | contrived
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+unchecked:
+  - # claims you could not check, and why
+
+verdict:        # one line keyed to the gate question, naming the scope, the runner label by source-grounding's rule,
+                # and any session files you loaded
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
