@@ -596,6 +596,10 @@ just _otherwise_ deferred review".
   or a field added to the record later is not readable by this build.
 - Four store wrappers do not pass on `openWork`: `history-retry.ts`, the projection's preparation views,
   `removal-persist.ts` and `derived-locus-state-probe.ts`. A rule that runs behind one adds it there.
+- `findNamedEntry` reads every receipt once for each entry that is missing. A set reads them once for the whole request
+  (task 2.3).
+- The remedy of `entry-moved` says to leave out the `_Id:_` line, which stops being needed once an added entry always
+  gets a new ID (task 2.2), and it does not name `--home-version` (task 2.1).
 
 ### Small points for the guidance
 
