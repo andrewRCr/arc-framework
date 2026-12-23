@@ -8,10 +8,9 @@
 
 - **Readiness:** settled. The findings of the second loop's full review are folded in.
 - **Resolved:** GitHub's own merge state decides whether a merge may proceed, and ARC's reading of the parts only
-  explains it. The merge method follows the branch's rules. A review the host still waits for holds the ask, and only an
-  approver whose account may bypass the rules can say to ask anyway. A merge approval ends only when something it covers
-  has changed. The reconcile gate on base history goes, as its own Errand. The approval carry across a clean base merge
-  is its own unit, `merge-approval-carry`.
+  explains it. The merge method follows the branch's rules. A review the host still waits for holds the ask. A merge
+  approval ends only when something it covers has changed. The reconcile gate on base history goes, as its own Errand.
+  The approval carry across a clean base merge is its own unit, `merge-approval-carry`.
 - **Open:** none.
 - **Next:** a fix check of those edits, then approval of the draft and its `Class`.
 - **Evidence:** `notes-host-policy-evidence.md` holds the probes, the source readings and the review history.
@@ -62,9 +61,8 @@ Read at `main` `a072d7b51f` and at right-sizing's branch `062a07db5e`.
 Where the branch has rules, GitHub computes one verdict from all of them for an exact head: `mergeStateStatus`. That
 verdict decides whether ARC may ask for the merge and whether it may send it. ARC's own reading of checks, reviews and
 rules decides only what to tell the person, and whether to wait or stop. A mistake in that reading then costs a poor
-message, not a refused merge or a merge held for good. ARC asks while the state is `BLOCKED` in two cases only, both
-below: the approval itself closes the thread that holds the merge, or the approver says to ask without a missing review.
-Only the second also lets the merge be sent.
+message, not a refused merge or a merge held for good. ARC never sends a merge that GitHub reports as `BLOCKED`. It asks
+for one in a single case: the approval itself closes the thread that holds it, as below.
 
 ARC reads the state before the ask, and again before the merge, once the approved settlement has run and the draft lock
 is lifted, since both can change it. The read names the head it is for; for any other head ARC reads again. It needs no
@@ -97,13 +95,13 @@ merge. ARC then stops before the ask and names the rule kinds on the branch that
 - **An open thread** holds the ask unless closing it is one of the actions this approval performs. That can be so for an
   Errand, whose final settlements follow the approval in `run-errand.md`. A design unit's responses are finished before
   its ask, and the merge only confirms them (`settleApprovedReplay`), so a thread still open then stays open.
-- **A check that waits for the draft lock.** With `merge.lock: draft`, a required check that runs only on a ready pull
-  request never starts, and ARC would wait for it for good. Where a required check has no run after the second read and
-  the pull request is locked, the stop says so. Marking it ready on GitHub is the person's choice.
-- **A check that starts when the draft lock lifts.** Some projects run CI when a pull request is marked ready, so
-  lifting the lock for the merge starts a required check again. ARC then waits with the lock off, and a retry continues
-  from there, whether the last read or the host's refusal showed the check. Any other stop puts the lock back, as today.
-  During that wait, someone with merge rights could land the head the person approved.
+- **A check tied to the draft lock.** With `merge.lock: draft`, a required check that runs only on a ready pull request
+  never starts, and ARC would wait for it for good. A check that also runs when a pull request is marked ready starts
+  again when ARC lifts the lock for the merge. If that blocks the merge, ARC puts the lock back, as on any refusal, so a
+  plain retry would repeat it. In both cases ARC stops and names the check and the ways out: change the trigger, turn
+  the lock off, or mark the pull request ready on GitHub, let the check finish, and continue. An approval already given
+  stands. **Limit:** where GitHub accepts the merge before the new run appears, the head lands on its earlier pass, as
+  it does today. Only a project whose CI restarts this way can meet it, and changing the trigger closes it.
 - **A pull request in draft with no ARC lock.** GitHub can report a draft as `CLEAN` and still not merge it, and with
   `merge.lock` off nothing marks it ready. Before the ask, ARC says it is still a draft and that the person needs to
   mark it ready.
@@ -144,26 +142,22 @@ anyway. No merge command checks it, so an approval given then is spent: the host
 and may change the work.
 
 - **At the ask,** ARC stops and names the missing review, for a design unit and for an Errand.
-- **The approver can say to ask anyway** where GitHub says the signed-in account may bypass the rules
-  (`viewerCanMergeAsAdmin`) and the review is the only thing ARC finds outstanding. `BLOCKED` does not say how many
-  rules are unmet, and ARC's merge call cannot limit a bypass to the review, so the ask says that the merge could also
-  pass any rule ARC does not read. The direction comes before the ask and is recorded with it. The merge is then sent
-  for the host to decide, and each attempt first stops for anything else ARC finds outstanding.
-- **On any other account** GitHub would refuse that merge, so ARC keeps waiting for the review.
+- **To merge without it,** a person whose account may bypass the rules merges on GitHub. ARC then closes the work as it
+  does for any merge made outside it: the finalize pass in `session-handoff.md` for a design unit, `arc errand close`
+  for an Errand.
 - **After the approval,** a review that has gone missing makes ARC wait with the approval standing.
 - A review policy the host does not encode stays with `autonomy-levels`.
 
 ### An approval ends only when something it covers has changed
 
-A merge approval covers the pull request and its target branch, the exact head, the settlement, the lifecycle version,
-and the merge method with the rules that govern it. For an Errand it also covers the claim and the lane. When one of
-these changes, ARC asks again. Any new head asks again, a clean base merge included, until `merge-approval-carry`
-changes that.
+A merge approval covers the pull request and its target branch, the exact head, and the merge method with the rules that
+govern it. For a design unit it also covers the lifecycle version and the settlement its checkpoint saved. For an Errand
+it also covers the claim and the lane. When one of these changes, ARC asks again. Any new head asks again, a clean base
+merge included, until `merge-approval-carry` changes that.
 
-**The settlement is the one the person approved:** for a design unit, the plan its checkpoint saved, which the merge
-replays; for an Errand, the final dispositions and settlements named in the ask. A review response finished later on the
-same head changes neither, so the approval stands. A review still open stops the merge, and the approval stands then
-too.
+A review response finished later on the same head changes none of these. A review still open stops the merge without
+ending the approval. Where the base has taken in some of the branch's own commits, the reviewed diff has changed though
+the head has not, and ARC asks again.
 
 Everything else keeps the approval. The command says what happened, and the same request can be sent again, which reads
 everything afresh:
@@ -173,10 +167,8 @@ everything afresh:
   where GitHub lists it;
 - a read fails, a merge call fails before it takes effect, or the host refuses with nothing moved.
 
-Today both merge commands end the approval on a failed check or a change to any allowed method. `mergeIntegration` also
-ends it when the final plan cannot be read, the merge method does not resolve, or the merge call fails or is refused. A
-failed read of the required checks already keeps it. A merge whose outcome is unknown keeps its own stop
-(`merge-outcome-unknown`), which confirms what happened before anything is sent again.
+A merge whose outcome is unknown keeps its own stop (`merge-outcome-unknown`), which confirms what happened before
+anything is sent again.
 
 ### A reconcile no longer needs the base's history explained
 
@@ -196,8 +188,7 @@ These have one sensible answer each once the code is in view, and none changes a
 - how each state maps to the commands' existing results and remedies, and where the shared read lives;
 - how long ARC waits on `UNKNOWN` and between the two reads of `BLOCKED`, within the bounds that exist;
 - how the wait before an Errand's merge and the progress report, one command today, are told apart;
-- the wording of each stop, and of the note about rules ARC does not read;
-- how "ask anyway" is recorded in the checkpoint and in an Errand's merge request.
+- the wording of each stop, and of the note about rules ARC does not read.
 
 ## Unknowns and Assumptions
 
@@ -205,8 +196,6 @@ These have one sensible answer each once the code is in view, and none changes a
   `gh` offers its administrator override only on `BLOCKED` and `BEHIND`, which suggests the state still says so. The
   spec tests it in a throwaway repository first. If it reads anything else, the question comes back to the approver of
   this design before anything is built.
-- Whether `viewerCanMergeAsAdmin` covers a ruleset's bypass list as well as classic protection. The same test answers
-  it. Where it says no, ARC waits for the review, so a gap costs the offer and not a wrong merge.
 - How often GitHub is slow to compute the state. Two samples of open pull requests disagree, and a base move makes
   GitHub compute it again. The cost is a wait, then a stop that can be retried.
 - Whether the fields exist on every GitHub Enterprise Server version ARC should support. Where the query is refused, ARC
@@ -226,24 +215,20 @@ These have one sensible answer each once the code is in view, and none changes a
 
 ## How We Will Know It Worked
 
-- A pull request GitHub reports as `BLOCKED` is put to the person for merge in two cases only: the approval itself
-  closes the thread that holds it, or only a review is found outstanding, their account may bypass the rules, and they
-  said to ask anyway.
+- A pull request GitHub reports as `BLOCKED` is put to the person for merge only where the approval itself closes the
+  thread that holds it, and is never sent.
 - A merge GitHub allows is not held because ARC reads the checks differently, such as a required check that runs only on
   push.
 - A method the branch refuses is reported before the ask, for a ruleset and for classic linear history, by a reader
   without administrator access.
-- A network failure during a merge, a required check that fails and then passes on one head, or a required check that
-  starts when the draft lock lifts, costs no second approval.
-- On a branch that requires an approving review, ARC does not ask until the review is given, for an account that cannot
-  bypass the rules.
+- A network failure during a merge, or a required check that fails and then passes on one head, costs no second
+  approval.
+- On a branch that requires an approving review, ARC does not ask until the review is given.
 
 ## Cost
 
 Nothing here runs at session start, or in `arc status`, `agenda`, `locus`, `inbox`, `save`, `sync` or a projection
-refresh. Each step that admits a merge makes one small query, and repeats it for the second read of `BLOCKED` and while
-GitHub is still computing, within the existing bounds. Only review status reads the host's review verdict today, so for
-the other steps the query is new.
+refresh.
 
 ## ADR Dispositions
 
