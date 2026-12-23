@@ -66,11 +66,11 @@ without the agent judging what it may do or the Owner being surprised.
       after the first public release: part 1 is what takes away the person's look at a granted Errand's change before
       the merge ask. That takes part 1 to an estimated 14 to 20 of the person's hours; if the part's forecast passes the
       size marks at the cut, this is the piece that becomes its own part, still before the release.
-    - **Cohort re-cut.** The structure in § Cohort Restructure is approved: six units become three, by one extraction
-      and four retirements. Two retirements have run: `errand-autonomous-advance` and `lifecycle-advancement-provenance`
-      are folded here and abandoned (§ Units Taken In). `commit-increments`' two vocabulary entries are folded here,
-      since part 1 writes the rule that replaces "review increment". When each later part is built is tentative and
-      follows the pace.
+    - **Cohort re-cut.** The structure in § Cohort Restructure is approved: six units become four, by one extraction and
+      three retirements, `interlock-release-refinement` being kept to streamline the release wrappers. Two retirements
+      have run: `errand-autonomous-advance` and `lifecycle-advancement-provenance` are folded here and abandoned (§
+      Units Taken In). `commit-increments`' two vocabulary entries are folded here, since part 1 writes the rule that
+      replaces "review increment". When each later part is built is tentative and follows the pace.
     - **The eval rule and the ladder.** `workflow-eval-harness`'s first batch read a two-task job against a rule that a
       stop which catches something is kept at every autonomy level. The stop between tasks caught a wrong first version
       of task 1 in all ten ARC trials and of task 2 in eight, each from a fact the plan left out. The ladder stands: the
@@ -90,6 +90,11 @@ without the agent judging what it may do or the Owner being surprised.
       the line and continuing through verification, and one putting the batch's wrong first versions to ARC's code
       review. What `7eeb8405` still asks, an in-scope finding fix taken during an absence and what bounds the undo cost,
       goes with the findings question below.
+    - **The release wrappers** (`b1e202b0`). They are streamlined: two always-on commands with a fixed grammar become
+      the level's commit boundary, and the opt-in, the marker, the routing tags, the interlock check, the audit entries
+      and the pass-through of Git flags go, each as a cut (§ The commit boundary and the release wrappers). Dropping
+      them whole and leaving them as they are were both set aside. `interlock-release-refinement` is kept to make the
+      change, with its purpose rewritten, so the cohort is four units, and ADR-017 is superseded.
 - **Open:**
     - Whether a grant covers a finding left unfixed (`796c4af3`, `232b0d07`, `dab8a580`). In the same sample, 12 of 19
       review rounds rejected or deferred a finding, 18 rejections to 1 deferral, and 5 of the 12 followed the session
@@ -131,156 +136,6 @@ without the agent judging what it may do or the Owner being surprised.
       approval for each pass beyond the envelope; a tier's lower ceiling has to answer that. It would reconsider an
       allowance of extra passes under a grant only if repeated use showed the one exact approval to be real friction,
       and only with the cost stated.
-    - Whether the release wrappers remain (`b1e202b0`). It is two questions. What a commit boundary needs from the CLI
-      is this unit's, and is settled before readiness. Changing the wrapper machinery is a work item of its own, decided
-      before the prerelease, since first-time setup offers wrapper setup as an optional step. Leaning, since an
-      independent reader checked the comparison below against the code: keep the two commands and strip them to the
-      level's commit boundary, always on and with a fixed grammar, and drop the opt-in, the marker, the routing tags,
-      the interlock check and the pass-through of Git flags. The first lean was to drop them whole, as an artifact of
-      harnesses that prompted on every call.
-        - **What the model asks of a commit boundary:** the continue-or-stop result; a task closing once its commit
-          lands; a named exception's path check; the generation an action ran under; `arc.commitInterlock` as a
-          restriction; and the raise pre-flight for stalls. Four places in this draft name the wrapper for these: the
-          stalls pre-flight, § Interlock composition, the named-exception check, and part 2's `arc release commit
-          --close`. The wrappers are opt-in, and without the opt-in a workflow's commit is plain `git`
-          (`resolveReleaseRouting`), so a level cannot rest on the wrapper alone under any answer. `arc task close`
-          already closes a task after a plain commit.
-        - **Three answers.** If the wrappers stay as they are, the level is consulted in two places, the wrapper where a
-          person opted in and `arc task close` where not, or a level above `task` requires the opt-in; ADR-017 is
-          amended. If they are streamlined, the two commands are always on and take a fixed grammar (a commit takes a
-          message and the task IDs to close and no Git flag, and a push takes no arguments), so `--no-verify` and a
-          forced push cannot be passed, and what they check before Git runs stays. The opt-in, the marker, class-tag
-          routing, `checkInterlock`, the wrappers' audit entries and the pass-through flag parsing go; of the setup, the
-          rule a harness allows and its one observed call stay. If none stays, every commit and push a session makes is
-          plain `git`. Under the last two, ADR-017 is superseded. Every conditional middle (the wrapper where opted in,
-          only above `task`, or only where a harness prompts) keeps the opt-in and the routing, which is most of the
-          machinery.
-        - **Who holds each need, and whether before or after the commit.**
-            - **Continue or stop.** With the wrappers or the streamlined command, that call answers before the commit.
-              With none, a design unit's answer comes from `arc task close`, after the commit and before the next task.
-              An Errand has no task to close and no verb of its own between its checks and its commit (`run-errand.md`),
-              so the grant's own verb would be asked there, as § The grant already has a resumed run ask it: one more
-              call for each round of commits.
-            - **A task closing as its commit lands.** One call with the wrappers or the streamlined command, which also
-              admits the close before the commit; two with none.
-            - **A named exception's paths.** Checked before the commit by a command that makes it. `arc task close` has
-              no path check today, and the commits it takes by default can include earlier ones no task holds, so a
-              check there is new work and needs the increment's own commits. Part 1 builds the field and checks nothing:
-              exceptions are part 2's.
-            - **The generation an act ran under.** Written by the command that commits, or afterwards from the commits a
-              close or the grant's verb finds, which needs something recorded beforehand to tie them to the grant.
-              Replay safety is owed to acts that cannot be repeated or undone (a review pass, a reply, a publication, a
-              merge). Each is prepared or admitted by a verb that can re-read the grant first, though the act may then
-              run outside it: `gh pr create` follows `arc review change-request resolve`, and a local reviewer runs
-              after `arc review local prepare`. A commit on the unit's own branch is not such an act.
-            - **A setting that withholds commits or pushes.** Stated in the boundary result under every answer. Without
-              a grant no answer can tell an approved commit from another: `checkInterlock` reads configuration only, and
-              under `manual` it refuses a wrapped commit a person did approve. With a grant, a command that commits can
-              refuse before the commit when the grant is missing, stale or suspended, where a close after a plain commit
-              can only stop what follows.
-            - **No stall at a commit.** No answer lets the raise pre-flight verify it. The setup marker records that
-              setup ran, and `arc release setup verify` reports that it ran no behavioral test; what shows a call runs
-              unprompted is the one call a person watches during setup. The pre-flight names what the harness must run
-              unprompted: `arc`, or `git commit` and `git push`.
-        - **What goes with the wrappers if none stays, and where each could live.** The hooks still run under plain
-          `git`: base-branch protection and the declared commit checks in `pre-commit`, the message check in
-          `commit-msg`, and the declared push checks in `pre-push`. What follows does not.
-            - **Admission before the commit.** The commit wrapper stops before Git runs when the checkout has more than
-              one active unit or occupancy it cannot resolve (`ambiguous-active-wu`), when the hooks directory is
-              missing or cannot be probed (`resolveHooksPathVerdict`), and, with `--close`, when the tasks, a pause, the
-              store or the capture base would refuse the close (`close-precheck-failed`). With none, a refusal comes
-              from `arc task close` once the commit exists. Session start still names a missing hooks directory before
-              any commit (`hooks-path-advisory.ts`), but not one lost later.
-            - **Commit and close in one call:** `arc task close` after a plain commit, as two calls, without the
-              wrapper's report of a commit that landed while its close failed.
-            - **The message.** `arc check commit-msg` takes a message file and can run before the commit, as a line of
-              the commit method, but the wrapper also hands Git the bytes it validated. Today an over-long `-m` body is
-              rewrapped silently, and a file or stdin message that fails only on width is refused with a corrected copy
-              for the retry (`wrapCommitMessageBody`). Git lets a `commit-msg` hook rewrite the file, so the hook could
-              rewrap, for every person's commits. Without either, a bad message fails after `pre-commit` has run and is
-              fixed by hand.
-            - **The refusal to rewrite pushed history.** `pre-push` already finds a push that would drop commits from
-              the remote, by its `git merge-base --is-ancestor` test, and only warns. A refusal there would reach pushes
-              the wrapper never sees, and would bind every person's push, a deliberate one after an amend included. The
-              hook can be turned off (`hooks.pre_push`), skips new and deleted refs, and is skipped by `git push
-              --no-verify`, which the push wrapper does not refuse today (`PUSH_DESTRUCTIVE_FLAGS`).
-            - **Amends.** Where state is in the store the wrapper refuses every amend (`stateOffBranch`, since
-              `d6be6d57c5`), saying it awaits additive capture remapping. That remapping exists. The next default `arc
-              task close` attributes a commit rewritten with new content to its original task by its author line,
-              keeping the old SHA beside the new one (`planTaskCaptures`); a message-only amend or a clean rebase is
-              recognized as the same commit by its copy key; and the listing of unclosed task commits shows a content
-              amend with its close commands. So a plain `git commit --amend` of an unpushed commit, which
-              `DEV-RULES.ARC` § Amend scope permits as a same-concern fixup, loses no link, and the refusal is no
-              argument for keeping a guard: it refuses what the rule allows. Two cases stay outside the attribution: a
-              rewrite that writes a new author line (`history-policy`'s inbound entry `81eba7e1`), and an amend after
-              the unit's last task has closed (§ Commits and pushes inside a span).
-            - **Push checks and target.** The push wrapper refuses a push from the protected base
-              (`checkBranchProtection`), a detached `HEAD`, a rebase in progress and a branch behind or diverged from
-              its remote, each with a remedy, and supplies `origin`, the branch and `-u` on a first push. Git rejects
-              some of these later; the workflow spells out the rest.
-            - **An allow rule that admits no bypass flag:** no home. No hook can refuse `--no-verify`, which skips the
-              hooks themselves, and a harness's prefix rule on `git commit` admits the flag. It rests on the rule
-              against it, on a harness's own review where one is on, and on the merge gate only where a project's
-              required checks cover what the commit skipped: an Errand's merge proceeds when no check is required
-              (`run-errand.md`).
-        - **Which is proportionate.** The wrappers as they are do not pass: nothing reads the audit log, the interlock
-          check has never refused and cannot witness an approval, and the opt-in means a level is consulted somewhere
-          else anyway. None staying looked like the least machinery and is not. The handlers stay under every answer,
-          because delivery's review-fix code commits and pushes through them (`runReleaseCommit`, with a path-limited
-          commit, and `runReleasePush`). What goes is their command-line face, and in exchange the model needs a call
-          before an Errand's commit, a path check and a proof of the increment's commits in `arc task close`, and
-          changes to two hooks that would bind every person's commits and pushes, with the allow rule and the admission
-          before the commit left without a home. The streamlined command keeps those in one place, before the act,
-          binding only a session's path, and is the only answer under which a harness with no automatic approval runs a
-          level above `task` unprompted on a rule that admits no bypass. Its cost is a command that still runs Git and a
-          rule a person allows once. Left to settle with it: whether the grammar keeps `-m` and stdin messages beside a
-          file (1,048 and 423 of 2,028 commits in the log), whether it takes an amend of an unpushed commit, which the
-          next close already attributes to its task, and how much of first-time setup stays.
-        - **What the wrappers do today.** Where a person has allowed them in the harness they run without its per-call
-          prompt: a setup workflow installs that rule and has the person watch one call, a per-machine marker records
-          it, and an opt-in with the interlock settings routes a workflow's commits and pushes to them
-          (`resolveReleaseRouting`). They check that the configured interlock covers the call (`checkInterlock`), which
-          reads configuration and not whether a person approved. They refuse flags (`COMMIT_DESTRUCTIVE_FLAGS`,
-          `PUSH_DESTRUCTIVE_FLAGS`), check the message before Git runs, refuse a commit on the protected base, and
-          refuse when the configured hooks directory is missing (`resolveHooksPathVerdict`). With `--close` they admit a
-          task close before the commit and close the tasks once it lands. They write an audit log that no production
-          code reads, one file per identity in each checkout (`resolveAuditLogPath`), so a worktree's log goes when the
-          worktree does; `arc sync` writes to the same file (`sync-audit.ts`).
-        - **What the refusals caught,** in this project's own use since May: 70 refusals in about 3,100 wrapped commits
-          and pushes in the primary checkout's log. A hook or Git itself would have caught 59: 34 messages the
-          `commit-msg` hook also refuses, later, after `pre-commit` has run; 4 commits on the protected base, which
-          `pre-commit` refuses; and 21 `--amend`, which Git rejects at the next push once the commit was pushed. All 21
-          date from before the wrapper stopped refusing every amend (`11698042d6`, 2026-10-13), and the log shows no
-          amend since, refused or made. Ten were the wrapper's own admission checks: 5 for more than one active unit, 4
-          push prechecks and 1 argument mismatch. One, a `--force-with-lease`, came a minute after one of those amends,
-          on a branch pushed ten minutes earlier: the log's one attempt to rewrite pushed history. No hook would have
-          stopped it, since `pre-push` only warns, and GitHub's branch rules for this repository cover the base branch
-          alone; whether a harness's own review would have is not known. The interlock check never refused, and could
-          not have, since every call ran at the widest setting; `--no-verify` and `--force` were never passed; and the
-          missing-hooks refusal writes no log entry, so its count is unknown. The log is one person's, on one machine,
-          already opted in: it says nothing about a new install on a harness's default settings.
-        - **Harness defaults, from each vendor's documentation.** Automatic approval is the default in two of these, one
-          of them only by report, and a setting a person turns on in two more, so the premise that it is now standard is
-          partly confirmed. Claude Code starts a new session in a mode where a classifier approves routine commands, and
-          Cursor's desktop agent is reported to for new users (not re-verified). Copilot CLI asks by default and has a
-          model-assisted mode a person turns on. Codex has automatic review as a setting; its page says the default
-          sandbox keeps `.git` read-only and the network off, which could not be tested here. Gemini CLI asked by
-          default, and its page says the product has been replaced. Where no classifier is on, what replaces the
-          wrapper's allow rule is a prefix rule on `git commit` and `git push`, which also admits `--no-verify` and
-          `--force`.
-        - **Size and records.** By literal mention of the two commands, their three class tags and `releaseRouting`, the
-          wrappers are in 20 shipped Markdown files, 31 source files and 46 test files, and delivery's review-fix code
-          calls the handlers directly (`runReleaseCommit`, `runReleasePush`), which `review-orchestration-right-sizing`
-          leaves as they are. Dropping or streamlining the wrappers reverses ADR-017's decision, so that record would be
-          superseded, not amended as § Interlock composition has it, and ADR-018's half on wrapper authorization would
-          go with it while its trigger-set values stand.
-        - **Where the change would live.** Proposed, and waiting on the same answer: `interlock-release-refinement`
-          stays as the unit that streamlines or removes the wrappers, after `review-orchestration-right-sizing`, which
-          rewrites the workflows holding most of the fire-site tags. Its grant and provenance still come here. That
-          makes the cohort four units, not the three in § Cohort Restructure, and its retirement is held; if the
-          wrappers stay as they are, it retires as planned. Ahead of the prerelease, one Errand would take the wrapper
-          step out of first-time setup, or cut it to the rule and its one call. The ask puts each behavior that goes as
-          a cut, with what is lost and where it goes.
     - The stop on acts that cannot be undone, beside a grant that names some. § Kinds of stop stops on every
       irreversible or destructive action at every level; § Errands lets a grant name publication, review spend and
       replies on the host, and stops only on such an act the grant does not name. Whether naming clears the stop, at
@@ -292,10 +147,10 @@ without the agent judging what it may do or the Owner being surprised.
       unit's inbound list once the grant questions settle.
     - Six inbound entries. `232b0d07`, `796c4af3`, `0af0ef83`, `7a040e87`, `dab8a580` and `7eeb8405` go with the
       grant questions.
-- **Next:** settle the six open entries and the release-wrappers question after the first `workflow-eval-harness` batch
-  is read; run the extraction; retire `interlock-release-refinement` only if the wrappers stay as they are; then
-  create-spec for this unit. The readiness ask names two things: that a person's confirmation no longer carries across a
-  clean base merge, and the result of the independent comparisons in § Units Taken In.
+- **Next:** settle the six open entries with the grant questions; give `interlock-release-refinement` its rewritten
+  purpose and its starting design; run the extraction; then create-spec for this unit. The readiness ask names two
+  things: that a person's confirmation no longer carries across a clean base merge, and the result of the independent
+  comparisons in § Units Taken In.
 
 ---
 
@@ -524,15 +379,17 @@ Detection is identical at every level: the CLI supplies signals, and the agent c
   (`process-task-loop.md`). Left to part 2's spec: how a held task's uncommitted edits stay out of later tasks' commits,
   and how the tasks that depend on it are ordered.
 - **Stalls are not break-outs.** A harness permission prompt or an unavailable tool halts the run without carrying a
-  decision. Raising a level runs a pre-flight check of the non-blocking path — the ARC-owned part (release wrappers
-  opted in, routing) verified, the harness part named for the Owner to confirm — and warns rather than refuses.
+  decision. Raising a level runs a pre-flight check of the non-blocking path and warns rather than refuses. It names
+  what the harness must run unprompted, the two release commands, and how a person makes that so: an allow rule set
+  once, shown working by one call they watch. ARC cannot verify that a call runs unprompted (§ The commit boundary and
+  the release wrappers). Until the wrappers are streamlined, the pre-flight also checks their opt-in.
 
 ### Interlock composition
 
 - **The level is a preset over which interlocks release.** ADR-018 defines configurable interlock values as trigger
-  sets and authorizes the release wrapper by set overlap (`checkInterlock`); an autonomy level extends the same
-  framing to the boundaries at which a work unit's interlocks are released in advance. The CLI's continue-or-stop at
-  a boundary asks only whether the level released that interlock.
+  sets; an autonomy level extends that framing to the boundaries at which a work unit's interlocks are released in
+  advance. Its other half, authorizing the release wrapper by set overlap (`checkInterlock`), goes when the wrappers are
+  streamlined. The CLI's continue-or-stop at a boundary asks only whether the level released that interlock.
 - **The doctrinal change:** task- and workflow-interlocks leave the always-stop set and become level-released;
   integration-interlock never does.
 - **Layers of vocabulary:** people speak in autonomy levels; workflows and the CLI speak in interlocks and releases.
@@ -543,23 +400,24 @@ Detection is identical at every level: the CLI supplies signals, and the agent c
   same combinator as the project ceiling, shown in the status line while active ("autonomy: phase · push held").
   This avoids ADR-016's coupling defect: publication authority comes from the span, not from commit authorization.
 - **Commit settings under a level.** `arc.commitInterlock` keeps ADR-018's trigger-set values as that restriction: a
-  commit fires at a released boundary only when the configured set includes its trigger. Under `manual`, every
-  commit still waits for an explicit approval, so a span wider than `task` ends with its work uncommitted, as
-  `manual` does today; the raise pre-flight warns.
+  commit fires at a released boundary only when the configured set includes its trigger, which the boundary result
+  applies once the wrapper's own check is gone. Under `manual`, every commit still waits for an explicit approval, so a
+  span wider than `task` ends with its work uncommitted, as `manual` does today; the raise pre-flight warns.
 - **One new ADR supersedes ADR-016.** ADR-016 rejected "autonomy tiers that include skipping task review" and dropped
   its `session.autonomy` ladder because that ladder ranked commit and push, which have no natural order. This model
   ranks stop boundaries that nest, lives per work unit, and widens review rather than skipping it — a reversal of a
-  recorded decision, so supersession rather than amendment (`strategy-adr-methodology` § Choosing the right tier).
-  The new record carries forward what ADR-016 got right: the integration interlock always stops, quality-gate
-  failures stop at every level, push and sync timing stay mechanics settings, and the interlock vocabulary. ADR-018
-  and ADR-017 take dated cross-reference amendments only: ADR-018's trigger-set ladder stands, and its line keeping
-  task-interlock off that ladder "per ADR-016" points to the new record for where task-interlock is now released;
-  ADR-017's first authorization layer — configured permission overlapping wrapper scope — gains the level as an
-  input. ADR-030 is unchanged: a grant is the holder making the reserved decision in advance, which its
-  rule-authority reading already covers. ADR-001 takes a dated amendment and is not superseded: its co-development
-  principle and `task` as the default stand, the amendment notes that many sessions at once are now ordinary, and the
-  new record carries the reconciliation with the wider levels. No ADR file exists during planning: the spec carries
-  these dispositions, and the records are written with the first part's build.
+  recorded decision, so supersession rather than amendment (`strategy-adr-methodology` § Choosing the right tier). The
+  new record carries forward what ADR-016 got right: the integration interlock always stops, quality-gate failures stop
+  at every level, push and sync timing stay mechanics settings, and the interlock vocabulary. ADR-018 takes a dated
+  amendment: its trigger-set ladder stands, its line keeping task-interlock off that ladder "per ADR-016" points to the
+  new record for where task-interlock is now released, and its half on wrapper authorization goes with ADR-017. ADR-017
+  is superseded, not amended: streamlining the wrappers reverses its decision that a wrapper is opt-in and authorized by
+  configured permission, and the record that supersedes it is written with `interlock-release-refinement`'s build.
+  ADR-030 is unchanged: a grant is the holder making the reserved decision in advance, which its rule-authority reading
+  already covers. ADR-001 takes a dated amendment and is not superseded: its co-development principle and `task` as the
+  default stand, the amendment notes that many sessions at once are now ordinary, and the new record carries the
+  reconciliation with the wider levels. No ADR file exists during planning: the spec carries these dispositions, and the
+  records are written with the first part's build.
 
 ### Commits and pushes inside a span
 
@@ -598,6 +456,165 @@ This absorbs `commit-increments`' vocabulary and its decoupling of commits from 
   today's deferred review, which leaves the range uncommitted), and the standing level resumes after it. A temporary
   level ends at a named task range or at the person's word, as for a stated absence; either end is a span-end stop
   whose report leads with what needs deciding.
+
+### The commit boundary and the release wrappers
+
+The release wrappers are kept and stripped to the level's commit boundary. `arc release commit` and `arc release push`
+become always on with a fixed grammar, and the machinery that made them optional goes. `interlock-release-refinement`
+makes that change (§ Cohort Restructure); what the boundary owes a level is this unit's. The first lean was to drop the
+wrappers whole, as an artifact of harnesses that prompted on every call. The comparison below, which an independent
+reader checked against the code, found that dropping them needs more machinery than keeping two plain commands.
+
+- **What the model asks of a commit boundary:** the continue-or-stop result; a task closing once its commit lands; a
+  named exception's path check; the generation an action ran under; `arc.commitInterlock` as a restriction; and the
+  raise pre-flight for stalls. Until the streamlining lands the wrappers stay opt-in, and without the opt-in a
+  workflow's commit is plain `git` (`resolveReleaseRouting`), so a grant given before then requires the opt-in.
+- **The streamlined commands.** A commit takes a message and the task IDs to close, and no Git flag; a push takes no
+  arguments. So `--no-verify` and a forced push cannot be passed. The message may be given with `-m`, as a file or on
+  standard input: 1,048 and 423 of the 2,028 commits in this project's log used the first and the last. The commit
+  command takes an amend of an unpushed commit and refuses one of a pushed commit (`readPushedHead`); the next close
+  already attributes an amended commit to its task (`planTaskCaptures`), and project inbox `8d5686fc` lifts today's
+  refusal of every amend ahead of the change. What the commands check before Git runs stays: the message, the protected
+  base, the hooks directory, more than one active unit, the close the commit would make, and the push prechecks. They
+  answer continue-or-stop before the commit, close the tasks in the same call, write the generation an act ran under,
+  and refuse when a grant is missing, stale or suspended.
+- **What goes, each a cut.**
+    - **The opt-in and the per-machine marker** (`arc.releaseOptedIn`). Lost: a project's choice of plain `git` for a
+      workflow's commits. Whether a call prompts stays the person's choice, by the rule they allow in their harness.
+    - **The three routing tags and `releaseRouting`** (`resolveReleaseRouting`). Nothing a person sees is lost: every
+      workflow commit and push is the command.
+    - **The interlock check** (`checkInterlock`). Lost: the wrapper's refusal under `manual`. The grant takes its place,
+      and with no grant the workflow's approval gate is the only control, as for a plain commit today.
+    - **The wrappers' audit entries.** Lost: the only record of refusals, which nothing reads. The autonomy log records
+      what ran under a grant, and a refusal with no grant is not recorded.
+    - **The pass-through of Git flags.** Lost: every flag, the two that bypass checks being the point. A commit that
+      needs one is made with plain `git`, outside a workflow.
+    - **Most of first-time setup.** The verify command and the marker go. The rule a harness allows and one call the
+      person watches stay.
+- **Order and the interim.** One Errand ahead of the prerelease takes the wrapper step out of first-time setup
+  (`01_verify-and-configure.md`): workflows call the wrappers only where a person opted in, so an allow rule alone would
+  admit a command nothing calls. The streamlining change puts the rule and its watched call back. The change itself
+  follows `review-orchestration-right-sizing`, which rewrites the workflows holding most of the routing tags. If it has
+  not landed at the first public release, the wrappers ship as they are, opt-in and out of first-time setup, and a grant
+  requires the opt-in until it lands.
+- **The three answers considered.** If the wrappers stay as they are, the level is consulted in two places, the wrapper
+  where a person opted in and `arc task close` where not, or a level above `task` requires the opt-in; ADR-017 is
+  amended. If they are streamlined, the two commands are always on and take a fixed grammar (a commit takes a message
+  and the task IDs to close and no Git flag, and a push takes no arguments), so `--no-verify` and a forced push cannot
+  be passed, and what they check before Git runs stays. The opt-in, the marker, class-tag routing, `checkInterlock`, the
+  wrappers' audit entries and the pass-through flag parsing go; of the setup, the rule a harness allows and its one
+  observed call stay. If none stays, every commit and push a session makes is plain `git`. Under the last two, ADR-017
+  is superseded. Every conditional middle (the wrapper where opted in, only above `task`, or only where a harness
+  prompts) keeps the opt-in and the routing, which is most of the machinery. The streamlined answer is the one taken.
+- **Who holds each need, and whether before or after the commit.**
+    - **Continue or stop.** With the wrappers or the streamlined command, that call answers before the commit. With
+      none, a design unit's answer comes from `arc task close`, after the commit and before the next task. An Errand has
+      no task to close and no verb of its own between its checks and its commit (`run-errand.md`), so the grant's own
+      verb would be asked there, as § The grant already has a resumed run ask it: one more call for each round of
+      commits.
+    - **A task closing as its commit lands.** One call with the wrappers or the streamlined command, which also admits
+      the close before the commit; two with none.
+    - **A named exception's paths.** Checked before the commit by a command that makes it. `arc task close` has no path
+      check today, and the commits it takes by default can include earlier ones no task holds, so a check there is new
+      work and needs the increment's own commits. Part 1 builds the field and checks nothing: exceptions are part 2's.
+    - **The generation an act ran under.** Written by the command that commits, or afterwards from the commits a close
+      or the grant's verb finds, which needs something recorded beforehand to tie them to the grant. Replay safety is
+      owed to acts that cannot be repeated or undone (a review pass, a reply, a publication, a merge). Each is prepared
+      or admitted by a verb that can re-read the grant first, though the act may then run outside it: `gh pr create`
+      follows `arc review change-request resolve`, and a local reviewer runs after `arc review local prepare`. A commit
+      on the unit's own branch is not such an act.
+    - **A setting that withholds commits or pushes.** Stated in the boundary result under every answer. Without a grant
+      no answer can tell an approved commit from another: `checkInterlock` reads configuration only, and under `manual`
+      it refuses a wrapped commit a person did approve. With a grant, a command that commits can refuse before the
+      commit when the grant is missing, stale or suspended, where a close after a plain commit can only stop what
+      follows.
+    - **No stall at a commit.** No answer lets the raise pre-flight verify it. The setup marker records that setup ran,
+      and `arc release setup verify` reports that it ran no behavioral test; what shows a call runs unprompted is the
+      one call a person watches during setup. The pre-flight names what the harness must run unprompted: `arc`, or `git
+      commit` and `git push`.
+- **What none staying would have needed, and where each piece could have lived.** The hooks still run under plain `git`:
+  base-branch protection and the declared commit checks in `pre-commit`, the message check in `commit-msg`, and the
+  declared push checks in `pre-push`. What follows does not.
+    - **Admission before the commit.** The commit wrapper stops before Git runs when the checkout has more than one
+      active unit or occupancy it cannot resolve (`ambiguous-active-wu`), when the hooks directory is missing or cannot
+      be probed (`resolveHooksPathVerdict`), and, with `--close`, when the tasks, a pause, the store or the capture base
+      would refuse the close (`close-precheck-failed`). With none, a refusal comes from `arc task close` once the commit
+      exists. Session start still names a missing hooks directory before any commit (`hooks-path-advisory.ts`), but not
+      one lost later.
+    - **Commit and close in one call:** `arc task close` after a plain commit, as two calls, without the wrapper's
+      report of a commit that landed while its close failed.
+    - **The message.** `arc check commit-msg` takes a message file and can run before the commit, as a line of the
+      commit method, but the wrapper also hands Git the bytes it validated. Today an over-long `-m` body is rewrapped
+      silently, and a file or stdin message that fails only on width is refused with a corrected copy for the retry
+      (`wrapCommitMessageBody`). Git lets a `commit-msg` hook rewrite the file, so the hook could rewrap, for every
+      person's commits. Without either, a bad message fails after `pre-commit` has run and is fixed by hand.
+    - **The refusal to rewrite pushed history.** `pre-push` already finds a push that would drop commits from the
+      remote, by its `git merge-base --is-ancestor` test, and only warns. A refusal there would reach pushes the wrapper
+      never sees, and would bind every person's push, a deliberate one after an amend included. The hook can be turned
+      off (`hooks.pre_push`), skips new and deleted refs, and is skipped by `git push --no-verify`, which the push
+      wrapper does not refuse today (`PUSH_DESTRUCTIVE_FLAGS`).
+    - **Amends.** Where state is in the store the wrapper refuses every amend (`stateOffBranch`, since `d6be6d57c5`),
+      saying it awaits additive capture remapping. That remapping exists. The next default `arc task close` attributes a
+      commit rewritten with new content to its original task by its author line, keeping the old SHA beside the new one
+      (`planTaskCaptures`); a message-only amend or a clean rebase is recognized as the same commit by its copy key; and
+      the listing of unclosed task commits shows a content amend with its close commands. So a plain `git commit
+      --amend` of an unpushed commit, which `DEV-RULES.ARC` § Amend scope permits as a same-concern fixup, loses no
+      link, and the refusal is no argument for keeping a guard: it refuses what the rule allows. Two cases stay outside
+      the attribution: a rewrite that writes a new author line (`history-policy`'s inbound entry `81eba7e1`), and an
+      amend after the unit's last task has closed (§ Commits and pushes inside a span).
+    - **Push checks and target.** The push wrapper refuses a push from the protected base (`checkBranchProtection`), a
+      detached `HEAD`, a rebase in progress and a branch behind or diverged from its remote, each with a remedy, and
+      supplies `origin`, the branch and `-u` on a first push. Git rejects some of these later; the workflow spells out
+      the rest.
+    - **An allow rule that admits no bypass flag:** no home. No hook can refuse `--no-verify`, which skips the hooks
+      themselves, and a harness's prefix rule on `git commit` admits the flag. It rests on the rule against it, on a
+      harness's own review where one is on, and on the merge gate only where a project's required checks cover what the
+      commit skipped: an Errand's merge proceeds when no check is required (`run-errand.md`).
+- **Which is proportionate.** The wrappers as they are do not pass: nothing reads the audit log, the interlock check has
+  never refused and cannot witness an approval, and the opt-in means a level is consulted somewhere else anyway. None
+  staying looked like the least machinery and is not. The handlers stay under every answer, because delivery's
+  review-fix code commits and pushes through them (`runReleaseCommit`, with a path-limited commit, and
+  `runReleasePush`). What goes is their command-line face, and in exchange the model needs a call before an Errand's
+  commit, a path check and a proof of the increment's commits in `arc task close`, and changes to two hooks that would
+  bind every person's commits and pushes, with the allow rule and the admission before the commit left without a home.
+  The streamlined command keeps those in one place, before the act, binding only a session's path, and is the only
+  answer under which a harness with no automatic approval runs a level above `task` unprompted on a rule that admits no
+  bypass. Its cost is a command that still runs Git and a rule a person allows once.
+- **What the wrappers do today.** Where a person has allowed them in the harness they run without its per-call prompt: a
+  setup workflow installs that rule and has the person watch one call, a per-machine marker records it, and an opt-in
+  with the interlock settings routes a workflow's commits and pushes to them (`resolveReleaseRouting`). They check that
+  the configured interlock covers the call (`checkInterlock`), which reads configuration and not whether a person
+  approved. They refuse flags (`COMMIT_DESTRUCTIVE_FLAGS`, `PUSH_DESTRUCTIVE_FLAGS`), check the message before Git runs,
+  refuse a commit on the protected base, and refuse when the configured hooks directory is missing
+  (`resolveHooksPathVerdict`). With `--close` they admit a task close before the commit and close the tasks once it
+  lands. They write an audit log that no production code reads, one file per identity in each checkout
+  (`resolveAuditLogPath`), so a worktree's log goes when the worktree does; `arc sync` writes to the same file
+  (`sync-audit.ts`).
+- **What the refusals caught,** in this project's own use since May: 70 refusals in about 3,100 wrapped commits and
+  pushes in the primary checkout's log. A hook or Git itself would have caught 59: 34 messages the `commit-msg` hook
+  also refuses, later, after `pre-commit` has run; 4 commits on the protected base, which `pre-commit` refuses; and 21
+  `--amend`, which Git rejects at the next push once the commit was pushed. All 21 date from before the wrapper stopped
+  refusing every amend (`11698042d6`, 2026-10-13), and the log shows no amend since, refused or made. Ten were the
+  wrapper's own admission checks: 5 for more than one active unit, 4 push prechecks and 1 argument mismatch. One, a
+  `--force-with-lease`, came a minute after one of those amends, on a branch pushed ten minutes earlier: the log's one
+  attempt to rewrite pushed history. No hook would have stopped it, since `pre-push` only warns, and GitHub's branch
+  rules for this repository cover the base branch alone; whether a harness's own review would have is not known. The
+  interlock check never refused, and could not have, since every call ran at the widest setting; `--no-verify` and
+  `--force` were never passed; and the missing-hooks refusal writes no log entry, so its count is unknown. The log is
+  one person's, on one machine, already opted in: it says nothing about a new install on a harness's default settings.
+- **Harness defaults, from each vendor's documentation.** Automatic approval is the default in two of these, one of them
+  only by report, and a setting a person turns on in two more, so the premise that it is now standard is partly
+  confirmed. Claude Code starts a new session in a mode where a classifier approves routine commands, and Cursor's
+  desktop agent is reported to for new users (not re-verified). Copilot CLI asks by default and has a model-assisted
+  mode a person turns on. Codex has automatic review as a setting; its page says the default sandbox keeps `.git`
+  read-only and the network off, which could not be tested here. Gemini CLI asked by default, and its page says the
+  product has been replaced. Where no classifier is on, what replaces the wrapper's allow rule is a prefix rule on `git
+  commit` and `git push`, which also admits `--no-verify` and `--force`.
+- **Size and records.** By literal mention of the two commands, their three class tags and `releaseRouting`, the
+  wrappers are in 20 shipped Markdown files, 31 source files and 46 test files, and delivery's review-fix code calls the
+  handlers directly (`runReleaseCommit`, `runReleasePush`), which `review-orchestration-right-sizing` leaves as they
+  are. Streamlining the wrappers reverses ADR-017's decision, so that record is superseded (§ Interlock composition),
+  and ADR-018's half on wrapper authorization goes with it while its trigger-set values stand.
 
 ### Planning
 
@@ -914,8 +931,10 @@ a unit outside it (§ Cohort Restructure).
 - **Floor refinement, as Errands,** apart from the parts. Each is correct under every version of this model:
   generate-tasks' per-phase confirm stops only for a decision (PR #949, landed); its skeleton, Pass 2, and merged-draft
   stops follow; one approval releases a review-fix round's commit, push, and settlement, which `DEV-RULES.ARC` now has
-  under its Review-Increment Invariant; and the rule that a message from another session never widens anything
-  (§ The grant) ships as rule text.
+  under its Review-Increment Invariant; and the rule that a message from another session never widens anything (§ The
+  grant) ships as rule text. Two more come from the release wrappers' streamlining (§ The commit boundary and the
+  release wrappers): the wrapper step leaves first-time setup ahead of the prerelease, and `arc release commit` stops
+  refusing every amend where state is in the store (project inbox `8d5686fc`).
 - **Part 1 — the grant and the Errand level,** built once `review-orchestration-right-sizing` lands, since that work
   rewrites the Errand's review and landing path: the grant record kind and its verbs (capture its storage-register row),
   with the fields later parts use (the open span's start, named exceptions, room for a named waiver); the boundary
@@ -931,11 +950,14 @@ a unit outside it (§ Cohort Restructure).
   it. The Errand path takes the review protocol's source selection, typed requests, pass evidence across heads and
   accepted-stop record as inputs, and owns none of them: they belong to the four units the Errand design named
   (`review-signal-convergence`, `review-activity-contracts`, `review-request-contracts` and `review-source-authority`),
-  or to `review-orchestration-right-sizing` where it has since taken one over.
-- **Part 2 — `task` through `implementation` for design units,** in `unit-scoped-review`: the task-loop changes, a
-  task closing at its commit, the `task` stop's content, bundling, temporary levels, named exceptions, and parking the
-  work a break-out holds while the rest continues. `arc release commit --close` is where task and phase stops consult
-  the level, so its authorization should stay source-neutral (`spec-seam-lifecycle.md` § 9.3 and § 9.5).
+  or to `review-orchestration-right-sizing` where it has since taken one over. The Errand level's commit boundary is the
+  commit command. If the wrappers' streamlining has not landed when part 1 is built, they are still opt-in, a grant
+  requires the opt-in, and the raise pre-flight checks it.
+- **Part 2 — `task` through `implementation` for design units,** in `unit-scoped-review`: the task-loop changes, a task
+  closing at its commit, the `task` stop's content, bundling, temporary levels, named exceptions, and parking the work a
+  break-out holds while the rest continues. The commit command, which closes the tasks it names, is where task and phase
+  stops consult the level (§ The commit boundary and the release wrappers), so its authorization should stay
+  source-neutral (`spec-seam-lifecycle.md` § 9.3 and § 9.5).
 - **Part 3 — `merge-ready` and above for design units,** in a new unit, `merge-ready-and-design-delegation`:
   publication under a level, `design-delegated` and `hands-off`, and the record of a spec's approval that a start
   reads. Until it lands, starting a groomed stub cannot confirm that its spec was approved, as today.
@@ -958,7 +980,7 @@ a unit outside it (§ Cohort Restructure).
 
 ## Cohort Restructure
 
-`approval-flow-refinement` is re-cut around this model, from six units to three, with relays in a unit outside it.
+`approval-flow-refinement` is re-cut around this model, from six units to four, with relays in a unit outside it.
 
 | Unit                                | After the re-cut                                                                               | How                                                  |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
@@ -966,7 +988,7 @@ a unit outside it (§ Cohort Restructure).
 | `unit-scoped-review`                | Part 2. Its purpose is rewritten around the levels, and it depends on `autonomy-levels`        | Kept, as an existing home of the extraction          |
 | `merge-ready-and-design-delegation` | Part 3. It depends on `unit-scoped-review`                                                     | Minted by the extraction                             |
 | `errand-autonomous-advance`         | Retired into `autonomy-levels`                                                                 | Folded here by hand and abandoned (§ Units Taken In) |
-| `interlock-release-refinement`      | Retired into `autonomy-levels`; its other items go to Errands or the units that own them       | By hand, held on the release-wrappers question       |
+| `interlock-release-refinement`      | Kept, to streamline the release wrappers; its grant and provenance items are folded here       | Its purpose is rewritten; its entries are placed     |
 | `lifecycle-advancement-provenance`  | Retired into `autonomy-levels`; its delivery-landing items go to `delivery-rebuild-continuity` | Folded here by hand and abandoned (§ Units Taken In) |
 | `commit-increments`                 | Retired into `unit-scoped-review`; its two vocabulary entries are folded here                  | By hand, after part 1's spec                         |
 | `execution-delegation-doctrine`     | Takes relays and orchestration, and stays outside the cohort                                   | An existing home of the extraction                   |
@@ -976,22 +998,30 @@ a unit outside it (§ Cohort Restructure).
   `b3f0bf45` asks for one), so each runs by hand once the retiring unit's inbound entries are placed and its list is
   empty. Its draft is folded into the receiving one, a table records where each section went, an independent reader
   compares the two, and `arc abandon` removes the unit. `errand-autonomous-advance` and
-  `lifecycle-advancement-provenance` are retired this way. `interlock-release-refinement`'s entries are placed and its
-  retirement waits on the release-wrappers question. `commit-increments`' 4 entries and its retirement follow part 1's
-  spec, once `unit-scoped-review` no longer depends on it.
+  `lifecycle-advancement-provenance` are retired this way. `interlock-release-refinement`'s entries are placed, and it
+  is kept. `commit-increments`' 4 entries and its retirement follow part 1's spec, once `unit-scoped-review` no longer
+  depends on it.
 - **Why `unit-scoped-review` is kept.** Its subject, how far a design unit runs between the person's looks, is part
   2's, and keeping its slug leaves the documents that name it valid.
+- **Why `interlock-release-refinement` is kept.** It streamlines the release wrappers into the commit boundary (§ The
+  commit boundary and the release wrappers), and its purpose is rewritten to say so, since the routing it was to refine
+  goes. Its grant and provenance items are folded here and its other entries are placed. It runs after
+  `review-orchestration-right-sizing`, at a first size of 6 to 10 of the person's hours that no plan holds yet; whether
+  it fits before the first public release is decided when the plan is next reviewed. The record that supersedes ADR-017
+  is written with its build.
 - **The delegation doctrine no longer precedes part 2.** `execution-delegation-doctrine`'s draft orders itself before
   `unit-scoped-review`'s planning, for the orchestration that unit once held. Levels say when the person looks and the
   doctrine says who executes, so part 2 depends on part 1 alone; orchestration and relays are the doctrine's.
-- **The storage register.** `cohort-state-storage.md` has three open rows that name retiring units, one for
-  `commit-increments` and two for `interlock-release-refinement`. Each is re-homed or closed when its unit retires.
+- **The storage register.** `cohort-state-storage.md` has three open rows that name these units, one for
+  `commit-increments` and two for `interlock-release-refinement`. The first is re-homed or closed when
+  `commit-increments` retires; the other two stay with their unit.
 - **`comprehension-preservation`** coordinates with this unit and with part 2: its orientation layer rides the stop
   reports and their reading guide.
-- **Outside the cohort,** these records name the two units still to retire: `execution-delegation-doctrine`'s draft,
-  meta and inbound list; `review-activity-contracts`' inbound list; the drafts of `instruction-optimization`,
-  `documentation-surface-routing` and `customization-arch-realign`; and `cohort-state-storage`'s register. Each
-  retirement repoints them.
+- **Outside the cohort,** these records name `commit-increments`, still to retire, or `interlock-release-refinement`
+  under its old purpose: `execution-delegation-doctrine`'s draft, meta and inbound list; `review-activity-contracts`'
+  inbound list; the drafts of `instruction-optimization`, `documentation-surface-routing` and
+  `customization-arch-realign`; and `cohort-state-storage`'s register. The retirement and the rewritten purpose each
+  repoint them.
 - **The cohort document** already puts the two retired units' subjects under `autonomy-levels` and lists neither as a
   member. Its Purpose, Coordination, Members and Closeout are rewritten whole at the extraction. `merge-approval-carry`,
   split from `host-policy-evidence`, is a member by its meta and outside the re-cut's count; the rewrite adds it, with
@@ -1067,7 +1097,7 @@ only to the final interlock, never to the merge, as the invariant this one succe
 | `18b2d70b`, from `interlock-release-refinement`     | errand, and held elsewhere            | Its first half is project inbox `fd27b14e`; the review report's closing question is in `review-orchestration-right-sizing`'s spec (D2.5)                                                                                                                                                                                                        | none                              |
 | `3a397e71`, from `interlock-release-refinement`     | fold                                  | § Errands and § The grant are this model; its merge example is the open question in `0af0ef83`                                                                                                                                                                                                                                                  | 1                                 |
 | `9a54f1da`, from `interlock-release-refinement`     | fold                                  | § Detecting a break-out: park, don't halt, for a gate stop as for a break-out                                                                                                                                                                                                                                                                   | 2                                 |
-| `b1e202b0`, from `interlock-release-refinement`     | fold, open                            | § Grooming Status, Open: whether the release wrappers remain                                                                                                                                                                                                                                                                                    | its own change                    |
+| `b1e202b0`, from `interlock-release-refinement`     | fold                                  | § The commit boundary and the release wrappers                                                                                                                                                                                                                                                                                                  | its own change                    |
 | `4a976e1f`, from `interlock-release-refinement`     | fold, in part                         | § The grant answers its token handshake. Branch deletion is the lifecycle verbs' and the person's (`bdd9aa8eb7`), and no shipped workflow or method calls `gh api`. Its direct-commands note is in project inbox `f8d88b26`                                                                                                                     | 1                                 |
 | `53761bc9`, from `interlock-release-refinement`     | fold, and a hold on a neighbor        | Its gates and provenance are this model; its coverage boundary is held on `execution-delegation-doctrine`                                                                                                                                                                                                                                       | 1                                 |
 | `2888a04b`, from `interlock-release-refinement`     | errand                                | Merged into project inbox `fd27b14e`. Its audit of one-answer asks is in `f8d88b26`, with the two of its six results that may still lack a next step; the other four now carry a remedy (`checkpointAmbiguousBaseRemedy`)                                                                                                                       | none                              |
