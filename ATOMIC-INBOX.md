@@ -3600,3 +3600,21 @@
   why with the pull-request route, and still sync state. Under `partial` or no protection the base is pushed as today.
 - _Sequencing:_ before the prerelease.
 - _Captured during:_ a read-through of the push paths.
+
+### `[ ]` **Refuse `arc activate <unit>` in a checkout that isn't that unit's**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `ef28968a`
+
+- _Kind:_ Fix
+- _Area:_ Design-unit lifecycle
+- _Observation:_ `arc activate <unit>` acts on the checkout it runs in, and nothing compares that checkout's marker with
+  the named unit. From another unit's detached planning checkout, or from the base, it cuts the named unit's work branch
+  there; on a branch no work item links, it renames that branch. A branch another item links is refused. Only the
+  workflow's first step checks today.
+  In the same function (`planActivationBranch`, `lib/work-unit/verbs/activation-branch-plan.ts`): a deactivated unit
+  activated again from the base or a detached checkout is told its own kept branch is "already taken; choose another
+  --type", which would cut a second branch without the earlier commits. Both read in the code, not reproduced.
+- _Approach:_ refuse when the checkout's marker names another item, with the right checkout's path. When the taken branch
+  is linked to this unit, say to switch to it and activate again.
+- _Captured during:_ a read-through of the lifecycle commands.
