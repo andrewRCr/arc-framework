@@ -17,6 +17,7 @@ import { IntegrationBindingChangedError } from
 import { RequiredChecksObservationResultSchema } from
   "../../../../src/scripts/review-gate/checks-await.js";
 import { composeErrandFinalPlan } from "../../../../src/scripts/integration/errand-merge-composition.js";
+import type { CheckpointMovementPlan } from "../../../../src/scripts/integration/checkpoint.js";
 
 const oid = (character: string): string => character.repeat(40);
 const digest = (character: string): `sha256:${string}` => `sha256:${character.repeat(64)}`;
@@ -735,11 +736,21 @@ describe("Errand merge operation", () => {
       overlap: { status: "ambiguous" },
       coverage: "partial",
       expected: {
-        state: "conflict",
-        nextAction: "stop",
-        reason: "unsafe-reconcile",
-        detail: expect.stringContaining("complete integration evidence"),
-        continuation: { kind: "terminal-explanation" },
+        state: "reconcile-base",
+        nextAction: "reconcile-base",
+        reason: "base-reconcile-required",
+        detail: expect.stringContaining("ambiguous merge base"),
+        applicability: { verdict: "fresh", reason: "overlap-ambiguous-base" },
+        continuation: {
+          kind: "remedy",
+          remedy: {
+            argv: [
+              "arc", "base", "merge",
+              "--expected-base", oid("b"),
+              "--expected-head", approvedTarget.headSha,
+            ],
+          },
+        },
       },
     },
     {
@@ -1263,6 +1274,28 @@ describe("Errand merge operation", () => {
       state: "invalidated",
       reason: "review-applicability-fresh",
       applicability: { verdict: "fresh", reason: "overlap-unrelated-base" },
+    });
+    expect(state).toEqual({ held: true, merged: false, mergeCalls: 1 });
+  });
+
+  it.each<{ plan: CheckpointMovementPlan; explanation: string }>([
+    { plan: { state: "blocked", reason: "unsafe-reconcile", detail: "Git could not read the base tree." }, explanation: "Git could not read the base tree." },
+    { plan: { state: "blocked", reason: "conflict", paths: ["a.ts"] }, explanation: "the base or the merge could not be read, the two share no history, or they conflict." },
+  ])("says why a base the host requires cannot be merged in when the plan is $plan", async ({ plan, explanation }) => {
+    const { value, state } = dependencies();
+    value.mergePinned = async (target) => {
+      state.mergeCalls += 1;
+      return { state: "base-currentness-required", target, detail: "The host requires the current base." };
+    };
+    value.readFinalPlan = async (_target, override) => override?.state === "base-currentness-required"
+      ? { ...directPlan(), plan }
+      : directPlan();
+
+    await expect(mergeErrand(request, value)).resolves.toMatchObject({
+      state: "operation-failed",
+      nextAction: "stop",
+      reason: "provider-operation-failed",
+      detail: `The host requires the current base, but ARC could not safely merge it in: ${explanation}`,
     });
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 1 });
   });
