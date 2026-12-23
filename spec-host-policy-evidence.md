@@ -137,11 +137,11 @@ an administrator included, so `classicStrictCurrentness` did not see that rule.
 
 - **Any stopping finding stops,** even while a check is still running. Otherwise ARC waits.
 - **"Not finished" covers a check that is running and one that has not reported,** since ARC's reading gives both as
-  pending. A failed check that ARC cannot tie to the pull request can read this way too; the wait then ends at its limit
+  pending. A failed check whose Actions run ARC cannot identify can read this way too; the wait then ends at its limit
   and names it.
 - **Nothing found.** ARC reads the state once more after `RECOMPUTATION_PAUSE_MS`. If it is still `blocked`, ARC stops
   and names what it could not judge: the branch's other rules as possible causes, and that a check it reads as passed
-  may not satisfy the rule, such as one from another app.
+  may not satisfy the rule.
 - **These readings never permit a merge.** A mistake in one costs a poor message, or a stop in place of a wait.
 - **A failed read** is reported as something ARC could not check, and gives a retry.
 
@@ -343,9 +343,9 @@ Everything else keeps the approval, and the result carries the same checkpoint h
 
 1. Outside a delivery, for each answer in D2, each step in D4 gives the listed result. With `blocked`, no test reaches
    the merge call, including one whose `mergePinned` would succeed.
-2. A required check that GitHub counts as met holds nothing where ARC's own reading disagrees, such as when another
-   app's check of the same name failed. That is shown for review status, the checkpoint, an Errand's ask and both merge
-   commands.
+2. A required check that GitHub counts as met holds nothing where ARC's own reading disagrees, such as a passed check
+   whose Actions run ARC cannot identify, which it reads as pending. That is shown for review status, the checkpoint, an
+   Errand's ask and both merge commands.
 3. Outside a delivery, on a branch that requires an approving review, no checkpoint handle is created and no `act-ready`
    is returned until the review is given.
 4. Each finding in D3 is named in the stop it causes. With nothing found, the stop names the branch's other rules.
