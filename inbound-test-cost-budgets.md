@@ -86,3 +86,21 @@
   `store-cli-counts.e2e.test.ts`, at about 8 minutes, is close to the shortest any shard can be, so splitting it belongs
   with this.
 - _Captured during:_ `test-selection-by-reach`'s measurement of what test selection saves.
+
+### `[ ]` **Split the store CLI count suite, which alone sets the end-to-end tier's length**
+
+- _Shapes:_ `Test-cost budgets and shard balance`
+- _Created:_ `2026-12-23`
+- _Id:_ `4fb15a05`
+
+- _Observation:_ `store-cli-counts.e2e.test.ts` takes 512 to 544 s when it runs alone and took 940 s beside other
+  files, in the first pull request run to use its recorded duration (51447594820). That shard ran 16.2 minutes and the
+  other three 7 to 8, so better balance can't shorten the tier: one file is the floor, and it is slower when it
+  shares a runner. The run took 18.8 minutes, against a median of 21.4 before the recording and about 14 before the
+  file existed. Of the 940 s, the one `long-idle` case took 375 (162 to 175 alone), the nine `caught-up` cases about
+  150, and nearly all the rest went to building and copying the two-size fixtures.
+- _Approach:_ put the `long-idle` case in a file of its own, each file building its own fixtures, so the two run in
+  different shards; or give the suite a shard to itself, as the burst suite has, where it runs at its faster speed.
+  Compare both on hosted runs. The count rows don't change. `test-suite-contention-hardening` and `shared-inbox-model`
+  both change this file, so do it once they have landed.
+- _Captured during:_ the check of whether a fresh duration recording evens out the end-to-end shards.
