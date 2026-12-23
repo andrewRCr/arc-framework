@@ -5,6 +5,7 @@ import { InboxResultSchema } from "../../src/lib/inbox/types.js";
 import { RouteResultSchema } from "../../src/lib/inbox/route.js";
 import { ErrandQueueResultSchema } from "../../src/lib/inbox/queue.js";
 import { EntryEditResultSchema } from "../../src/lib/inbox/edit.js";
+import { EntrySplitResultSchema } from "../../src/lib/inbox/split.js";
 import { EntryRemovalsResultSchema } from "../../src/lib/inbox/past-removals.js";
 import { HandoffWriteResultSchema } from "../../src/lib/handoff/write-schema.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
@@ -27,6 +28,7 @@ describe("dormant store command registrations", () => {
     { args: ["route", "--to", "project"], serving: routeStep(), schema: RouteResultSchema },
     { args: ["route", "12345678", "--from", "personal", "--expected-version", "v1:1234567890abcdef", "--to", "project"], serving: routeStep(), schema: RouteResultSchema },
     { args: ["entry", "edit", "--file", "-", "--json"], serving: entryEditStep(), schema: EntryEditResultSchema },
+    { args: ["entry", "split", "12345678", "--in", "project", "--expected-version", "v1:1234567890abcdef", "--file", "-", "--json"], serving: entryEditStep(), schema: EntrySplitResultSchema },
     { args: ["entry", "removals", "12345678", "--json"], serving: entryRemovalsStep(), schema: EntryRemovalsResultSchema },
     { args: ["locus", "release"], serving: "arc park", schema: undefined },
     { args: ["locus", "release", "example"], serving: "arc teardown", schema: undefined },

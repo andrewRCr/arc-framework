@@ -86,7 +86,7 @@ import type {
   ActiveRosterCliOptions,
   ActiveInFlightCliOptions,
 } from "./handlers/active.js";
-import type { EntryEditOptions } from "./handlers/entry.js";
+import type { EntryEditOptions, EntrySplitOptions } from "./handlers/entry.js";
 import type { RouteOptions } from "./handlers/route.js";
 import type { StatusCliOptions } from "./handlers/status.js";
 import type { AgendaCliOptions } from "./commands/agenda/index.js";
@@ -1662,6 +1662,16 @@ const entryEditCommand = entryCmd
     await (await import("./handlers/entry.js")).handleEntryEdit(id, opts, context);
   }));
 addEntryOptions(entryEditCommand);
+entryCmd
+  .command("split <id>")
+  .description("Put several entries in one entry's place, only at the version you read")
+  .requiredOption("--in <list>", "List that holds the entry: personal, project, or a work item")
+  .requiredOption("--expected-version <version>", "Entry version observed in the listing")
+  .requiredOption("--file <file>", "Read the parts, as Markdown entries, from a file or - for stdin")
+  .option("--json", "Emit the typed result")
+  .action(withInteractionContext({ machineReadable: (opts) => opts.json === true }, async (context, id: string, opts: EntrySplitOptions) => {
+    await (await import("./handlers/entry.js")).handleEntrySplit(id, opts, context);
+  }));
 entryCmd
   .command("removals [ids...]")
   .description("Find why entries were removed, by ID or since a date, in the project inbox, design-unit lists, and your personal inbox")

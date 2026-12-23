@@ -3,6 +3,7 @@ import { rm, writeFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { appendEntry } from "../../src/lib/inbox/entry-text.js";
 import { editEntries } from "../../src/lib/inbox/edit.js";
+import { splitEntry } from "../../src/lib/inbox/split.js";
 import { resolveWorktreeMarkerPath, writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { PROJECTED_RECORD_MAX_BYTES } from "../../src/lib/store/limits.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
@@ -85,6 +86,42 @@ describe("a change after an edit's check", () => {
     expect(await editEntries(edits, context)).toMatchObject({ entries: [{ outcome: "edited" }, { outcome: "left", code: "changed-entry" }, { outcome: "edited" }] });
     expect((await listed(h.context, "personal")).map(({ title, fields }) => [title, fields.Kind])).toEqual([["One", "Fix"], ["Changed", undefined]]);
     expect(writes).toMatchObject([{ landed: false }, { landed: true, merged: [] }]);
+  });
+});
+
+describe("a change after a split's check", () => {
+  const parts = "### **First**\n\nFirst text.\n\n### **Second**\n\nSecond text.\n";
+  const splitOf = async (h: Harness, id: string) => ({ list: "personal", id, expectedVersion: (await listedEntry(h.context, "personal", id)).version, parts });
+
+  it("refuses an entry that another session changed, with the version found, and writes no part", async () => {
+    await expectObservationsToRefuse(async observations => {
+      const { h, personal } = await inboxes(), split = await splitOf(h, one);
+      const { context, writes } = raced(h, { observations, rival: () => saveList(h.other, personal, text => text.replace("Prose", "Other prose")) });
+      const result = await splitEntry(split, context);
+      return { writes, assertRefused: async () => {
+        const rows = await listed(h.context, "personal"), foundVersion = rows[0]?.version ?? "";
+        expect(result).toMatchObject({ state: "refused", code: "changed-entry", foundVersion });
+        expect(rows).toMatchObject([{ id: one, title: "One", raw: expect.stringContaining("Other prose") }, { id: two }]);
+        expect(await splitEntry({ ...split, expectedVersion: foundVersion }, h.context), "at that version, it is split").toMatchObject({ state: "split" });
+      } };
+    });
+  });
+
+  it("goes again and lands over an unrelated capture", async () => {
+    const { h, personal } = await inboxes(), split = await splitOf(h, one);
+    const { context, writes } = raced(h, { rival: () => saveList(h.other, personal, text => appendEntry(text, "Work Unit", entry(four, "Capture"))) });
+    expect(await splitEntry(split, context)).toMatchObject({ state: "split", list: "personal", entries: [{ id: one, title: "First" }, { title: "Second" }] });
+    expect((await listed(h.context, "personal")).map(({ title }) => title)).toEqual(["First", "Second", "Two", "Capture"]);
+    expect(writes).toMatchObject([{ landed: false, merged: [] }, { landed: true, merged: [], reads: expect.arrayContaining(["personal/inbox"]) }]);
+  });
+
+  it("refuses an entry that a partial Errand holds in this clone, and splits it once that Errand is gone", async () => {
+    const { h } = await inboxes(), root = h.fixture.root, context = inCheckout(h.context, root), split = await splitOf(h, one), before = await listed(h.context, "personal");
+    await writeWorktreeMarker(root, partialErrandMarker("small-fix", { originEntry: `personal:${one}`, originEntryVersion: split.expectedVersion }));
+    expect(await splitEntry(split, context)).toMatchObject({ state: "refused", code: "entry-in-flight", errand: "small-fix" });
+    expect(await listed(h.context, "personal")).toEqual(before);
+    await writeFile(resolveWorktreeMarkerPath(root), "{ not JSON");
+    expect(await splitEntry(split, context), "an unreadable marker is a warning").toMatchObject({ state: "split", warnings: [{ code: "partial-errand-unread" }] });
   });
 });
 

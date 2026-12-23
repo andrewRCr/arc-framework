@@ -159,7 +159,7 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
         + "These modes are mutually exclusive."],
     ],
   },
-  "entry": { summary: COMMAND_SUMMARIES["entry"], notes: [["Related:", "arc entry edit --help, arc entry removals --help"]] },
+  "entry": { summary: COMMAND_SUMMARIES["entry"], notes: [["Related:", "arc entry edit --help, arc entry split --help, arc entry removals --help"]] },
   "entry edit": {
     summary: COMMAND_SUMMARIES["entry edit"],
     examples: [
@@ -174,6 +174,15 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
       ["Several at once:", "The request is {\"schemaVersion\": 1, \"entries\": [{\"id\", \"in\", \"expectedVersion\", ...}]}, and - reads standard input. "
         + "Each entry takes kind, area, waitsOn, shapes, opening, decided, text and clear, a list of fields. "
         + "Entries that cannot be edited are named and left, the rest land, and the exit code is then 1."],
+    ],
+  },
+  "entry split": {
+    summary: COMMAND_SUMMARIES["entry split"],
+    examples: [["arc entry split 1a2b3c4d --in project --expected-version <v> --file parts.md", "Put the parts in the entry's place"]],
+    notes: [
+      ["The parts:", "Two or more Markdown entries, each under its own ### heading, and - reads standard input. "
+        + "The entry's ID stays on the part that carries its _Id:_ line, or on the first when none does, and the others get new ones. "
+        + "Every part keeps the entry's Created, Captured by and Reviewed. All of them land, or none does."],
     ],
   },
   "entry removals": {

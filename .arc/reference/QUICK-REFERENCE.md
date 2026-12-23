@@ -429,6 +429,8 @@ arc route --to <destination> [--section <name>] [<options>]
 # text
 arc entry edit <id> --in <list> --expected-version <version> [<options>] [--clear <field>]... [--text <file|->] [--json]
 arc entry edit --file <file|-> [--json]
+# Put several entries, given as Markdown, in one entry's place; its ID stays on the part that carries it, or on the first
+arc entry split <id> --in <list> --expected-version <version> --file <file|-> [--json]
 
 # Past removals — find why entries were removed, by ID or since a date, in the project inbox, design-unit lists, and
 # your personal inbox

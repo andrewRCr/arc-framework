@@ -4,6 +4,7 @@ import { createProductionSchemaRegistry } from "../../../../src/production-schem
 import { InboxResultSchema } from "../../../../src/lib/inbox/types.js";
 import { RouteResultSchema } from "../../../../src/lib/inbox/route.js";
 import { EntryEditRequestSchema, EntryEditResultSchema } from "../../../../src/lib/inbox/edit.js";
+import { EntrySplitResultSchema } from "../../../../src/lib/inbox/split.js";
 import { ErrandQueueResultSchema, ErrandQueueSetRequestSchema } from "../../../../src/lib/inbox/queue.js";
 
 it("publishes the exact listing, routing, editing and queue contracts", () => {
@@ -12,6 +13,7 @@ it("publishes the exact listing, routing, editing and queue contracts", () => {
   expect(registry.get("route-result")).toBe(RouteResultSchema);
   expect(registry.get("entry-edit-request")).toBe(EntryEditRequestSchema);
   expect(registry.get("entry-edit-result")).toBe(EntryEditResultSchema);
+  expect(registry.get("entry-split-result")).toBe(EntrySplitResultSchema);
   expect(registry.get("errand-queue-result")).toBe(ErrandQueueResultSchema);
   expect(registry.get("errand-queue-set-request")).toBe(ErrandQueueSetRequestSchema);
 });

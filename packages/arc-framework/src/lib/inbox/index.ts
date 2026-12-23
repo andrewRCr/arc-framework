@@ -25,3 +25,4 @@ export { changedEntry, entryGone, entryHeld, entryInFlight, entryMoved, entryQue
 export { findEntryPlace, findNamedEntry } from "./named-entry.js";
 export { prepareReceiptRemovals } from "./old-receipts.js";
 export { editEntries, readEntryEdits, EntryEditRequestSchema, EntryEditResultSchema, type EntryEdit, type EntryEditResult } from "./edit.js";
+export { splitEntry, EntrySplitResultSchema, type EntrySplit, type EntrySplitResult } from "./split.js";

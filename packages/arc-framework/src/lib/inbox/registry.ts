@@ -3,6 +3,7 @@ import type { KernelRegistry } from "../kernel/index.js";
 import { EntryEditRequestSchema, EntryEditResultSchema } from "./edit.js";
 import { InboxResultSchema } from "./types.js";
 import { RouteResultSchema } from "./route.js";
+import { EntrySplitResultSchema } from "./split.js";
 import { ErrandQueueResultSchema, ErrandQueueSetRequestSchema } from "./queue.js";
 /** register the exact producer-owned result and request contracts
  * @param registry - caller-owned schema registry
@@ -15,5 +16,6 @@ export function registerInboxSchemas(registry: KernelRegistry): KernelRegistry {
   registry.register(ErrandQueueSetRequestSchema, { id: "errand-queue-set-request", version: 1, migrationPosture: "strict-current", authored: "request" });
   registry.register(EntryEditResultSchema, { id: "entry-edit-result", version: 1, migrationPosture: "strict-current" });
   registry.register(EntryEditRequestSchema, { id: "entry-edit-request", version: 1, migrationPosture: "strict-current", authored: "request" });
+  registry.register(EntrySplitResultSchema, { id: "entry-split-result", version: 1, migrationPosture: "strict-current" });
   return registry;
 }

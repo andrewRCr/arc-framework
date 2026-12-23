@@ -4,7 +4,7 @@ import { cohortCloseStep, cohortRemoveStep, entryEditStep, entryRemovalsStep, er
 
 /** Independently retiring dormant command arms. */
 export type DormantStoreCommand = "inbox" | "route" | "locus release" | "errand queue" | "errand queue set" | "handoff write"
-  | "cohort close" | "cohort remove" | "entry edit" | "entry removals";
+  | "cohort close" | "cohort remove" | "entry edit" | "entry split" | "entry removals";
 /** Stable unsupported command refusal, independent of backend operation refusal cases. */
 export interface StoreCommandUnsupported {
   status: "refused";
@@ -30,7 +30,8 @@ function servingPath(command: DormantStoreCommand, inbox: { list: string; target
     case "cohort remove": return cohortRemoveStep();
     case "inbox": return inboxListStep(inbox.list, inbox.target);
     case "route": return routeStep();
-    case "entry edit": return entryEditStep();
+    case "entry edit":
+    case "entry split": return entryEditStep();
     case "entry removals": return entryRemovalsStep();
     case "locus release": return "Use arc park or arc teardown, as appropriate, to release this checkout.";
     case "errand queue": return errandQueueStep("read");

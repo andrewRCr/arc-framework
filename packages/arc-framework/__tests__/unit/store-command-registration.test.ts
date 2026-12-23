@@ -10,7 +10,7 @@ const cases: [DormantStoreCommand, string][] = [
   ["inbox", inboxListStep("personal")], ["route", routeStep()],
   ["locus release", "arc park"], ["errand queue", errandQueueStep("read")],
   ["errand queue set", errandQueueStep("set")], ["handoff write", handoffWriteStep()],
-  ["cohort close", cohortCloseStep()], ["cohort remove", cohortRemoveStep()], ["entry edit", entryEditStep()], ["entry removals", entryRemovalsStep()],
+  ["cohort close", cohortCloseStep()], ["cohort remove", cohortRemoveStep()], ["entry edit", entryEditStep()], ["entry split", entryEditStep()], ["entry removals", entryRemovalsStep()],
 ];
 describe("dormant store command capability boundary", () => {
   it.each(cases)("refuses %s over the in-repo backend", (command, serving) => {

@@ -1,8 +1,9 @@
-/** the registered edit command passes every option on, reads a set from a file or standard input, and says what it left */
+/** the registered commands that change an entry where it is pass every option on, read a file or standard input, and say what they left */
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { EntryEditResultSchema } from "../../src/lib/inbox/edit.js";
+import { EntrySplitResultSchema } from "../../src/lib/inbox/split.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { entry } from "../helpers/inbox-harness.js";
 import { partialErrandMarker } from "../helpers/primary-checkout-markers.js";
@@ -69,6 +70,22 @@ it("refuses a request that mixes the two forms, names no entry, or cannot be rea
   expect(refused).toMatchObject({ exitCode: 1, stdout: "" });
   expect(refused.stderr).toContain("Error [invalid-input]: schemaVersion: ");
   expect(await projectRow(f)).toMatchObject({ version: row.version });
+}, 30000);
+
+it("splits an entry into the parts of a file or standard input", async () => {
+  const f = await repairCliFixture(), row = await projectRow(f), path = join(f.cwd, "parts.md"), parts = "### First\n\nFirst text.\n\n### Second\n\nSecond text.\n";
+  await writeFile(path, parts);
+  const split = (version: string, ...args: string[]) => ["entry", "split", row.id, "--in", "project", "--expected-version", version, "--file", ...args];
+  const printed = await repairCli(f, split(row.version, path)), [first, second] = await cliRows(f, "project");
+  expect(printed).toMatchObject({ exitCode: 0, stdout: `Split project:${row.id} into 2 entries:\n  ${row.id} First, at version ${first?.version}\n  ${second?.id} Second, at version ${second?.version}\n` });
+  const emitted = await repairCli(f, split(first?.version ?? "", "-", "--json"), { stdin: parts });
+  expect(emitted).toMatchObject({ exitCode: 0, result: { mode: "entry-split", state: "split", list: "project", entries: [{ id: row.id, title: "First" }, { title: "Second" }] } });
+  assertSchemaAccepts(EntrySplitResultSchema, emitted.result);
+  expect(await repairCli(f, split(row.version, "-", "--json"), { stdin: parts })).toMatchObject({ exitCode: 1, result: { state: "refused", code: "changed-entry", foundVersion: (await projectRow(f)).version } });
+  expect(await repairCli(f, split("v1:short", "-", "--json"), { stdin: parts })).toMatchObject({ exitCode: 1, result: { state: "refused", code: "invalid-input" } });
+  const missing = await repairCli(f, split(row.version, join(f.cwd, "missing.md")));
+  expect(missing).toMatchObject({ exitCode: 1, stdout: "" });
+  expect(missing.stderr).toContain("Error [input-unavailable]");
 }, 30000);
 
 it("reads the marker of the checkout it runs in", async () => {

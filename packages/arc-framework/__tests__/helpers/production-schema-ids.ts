@@ -36,6 +36,7 @@ export const PRODUCTION_SCHEMA_IDS = [
   "entry-edit-request",
   "entry-edit-result",
   "entry-removals-result",
+  "entry-split-result",
   "errand-queue-result",
   "errand-queue-set-request",
   "errand-staleness-sweep",

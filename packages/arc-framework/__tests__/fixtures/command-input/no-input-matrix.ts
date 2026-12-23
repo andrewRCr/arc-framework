@@ -24,6 +24,7 @@ export const NO_INPUT_MATRIX: readonly NoInputMatrixCase[] = Object.freeze([
   { commandPath: "inbox", args: ["inbox", "personal", "--json"], fixture: "arc-project", expected: { exitCode: 0, outputIncludes: "\"state\":\"listed\"" } },
   { commandPath: "route", args: ["route", "--to", "project"], stdin: "", fixture: "arc-project", expected: { exitCode: 1, outputIncludes: "\"code\":\"invalid-input\"" } },
   { commandPath: "entry edit", args: ["entry", "edit", "--file", "-", "--json"], stdin: "{}\n", fixture: "arc-project", expected: { exitCode: 1, outputIncludes: "\"code\":\"invalid-input\"" } },
+  { commandPath: "entry split", args: ["entry", "split", "12345678", "--in", "project", "--expected-version", "v1:1234567890abcdef", "--file", "-", "--json"], stdin: "", fixture: "arc-project", expected: { exitCode: 1, outputIncludes: "\"code\":\"entry-gone\"" } },
   { commandPath: "entry removals", args: ["entry", "removals", "12345678", "--json"], fixture: "arc-project", expected: { exitCode: 0, outputIncludes: "\"notFound\":[\"12345678\"]" } },
   { commandPath: "locus release", args: ["locus", "release"], fixture: "arc-project", expected: { exitCode: 1, outputIncludes: "has no design-unit marker to release" } },
   { commandPath: "errand queue", args: ["errand", "queue", "--json"], fixture: "arc-project", expected: { exitCode: 0, outputIncludes: "\"state\":\"listed\"" } },

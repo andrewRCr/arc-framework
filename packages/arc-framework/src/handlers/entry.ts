@@ -4,8 +4,9 @@ import { editEntries, EntryEditResultSchema, readEntryEdits, type EntryEdit, typ
 import { pickEntryOptions, type EntryOptions } from "../lib/inbox/entry-options.js";
 import { refusedRequest } from "../lib/inbox/entry-set-result.js";
 import { failure } from "../lib/inbox/refusals.js";
-import { InboxRowSchema, type InboxContext, type InboxOutcome } from "../lib/inbox/types.js";
+import { InboxRowSchema, type InboxContext, type InboxOutcome, type InboxWarning } from "../lib/inbox/types.js";
 import { EntryRemovalsResultSchema, findEntryRemovals, type EntryRemovalsResult } from "../lib/inbox/past-removals.js";
+import { EntrySplitResultSchema, splitEntry, type EntrySplitResult } from "../lib/inbox/split.js";
 import { localCalendarDate } from "../lib/local-calendar-date.js";
 import { inboxOutput, openInboxRuntime, readInboxCommandInput, type InboxHandlerPorts } from "./inbox-runtime.js";
 
@@ -38,9 +39,9 @@ async function runEdit(id: string | undefined, options: EntryEditOptions, contex
 }
 
 async function oneEdit(id: string | undefined, { in: list, expectedVersion, clear = [], text: file, ...rest }: EntryEditOptions, ports: InboxHandlerPorts): Promise<InboxOutcome<EntryEdit[]>> {
-  if (!InboxRowSchema.shape.id.safeParse(id).success || !list || !InboxRowSchema.shape.version.safeParse(expectedVersion).success) {
+  if (!list || !isListedEntry(id, expectedVersion)) {
     return failure("invalid-input", "An edit requires an entry ID, --in and --expected-version, or --file alone.",
-      "List the entry with `arc inbox <list> --json`, then pass the ID and version it reports.");
+      LIST_FIRST);
   }
   const text = file === undefined ? null : await readCommandFile(file, ports);
   if (text?.status === "refused") return text;
@@ -54,6 +55,40 @@ async function editsInFile(id: string | undefined, { in: list, expectedVersion, 
   }
   const read = await readCommandFile(file, ports);
   return read.status === "refused" ? read : readEntryEdits(read.result);
+}
+
+/** the entry to split, where it is and at which version, and the file that holds its parts */
+export interface EntrySplitOptions { in: string; expectedVersion: string; file: string; json?: boolean }
+
+/**
+ * put the parts a file holds in one entry's place
+ * @param id - the entry's ID
+ * @param options - its list and version, the parts' file and the output mode
+ * @param interaction - interaction policy
+ * @param ports - optional store, request and output binding
+ */
+export async function handleEntrySplit(id: string, options: EntrySplitOptions, interaction?: InteractionContext, ports: InboxHandlerPorts = {}): Promise<void> {
+  const context = await openInboxRuntime({ name: "entry split" }, options.json === true, interaction, ports);
+  if (context === null) return;
+  const result = EntrySplitResultSchema.parse(await runSplit(id, options, context, ports)), output = inboxOutput(ports);
+  output.exit(result.state === "refused" ? 1 : 0);
+  if (options.json) output.stdout(`${JSON.stringify(result)}\n`);
+  else if (result.state === "refused") output.stderr(`Error [${result.code}]: ${result.reason} ${result.remedy.text}\n`);
+  else {
+    output.stdout([`Split ${result.list}:${id} into ${result.entries.length} entries:`, ...result.entries.map(part => `  ${part.id} ${part.title}, at version ${part.version}`)].map(line => `${line}\n`).join(""));
+    output.stderr(warningLines(result.warnings));
+  }
+}
+
+async function runSplit(id: string, { in: list, expectedVersion, file }: EntrySplitOptions, context: InboxContext, ports: InboxHandlerPorts): Promise<EntrySplitResult> {
+  const named = isListedEntry(id, expectedVersion) ? await readCommandFile(file, ports) : failure("invalid-input", "A split requires an entry ID and its exact version.", LIST_FIRST);
+  return named.status === "refused" ? { ...refusedRequest(named.refusal), mode: "entry-split" } : splitEntry({ id, list, expectedVersion, parts: named.result }, context);
+}
+
+const LIST_FIRST = "List the entry with `arc inbox <list> --json`, then pass the ID and version it reports.";
+
+function isListedEntry(id: string | undefined, version: string | undefined): boolean {
+  return InboxRowSchema.shape.id.safeParse(id).success && InboxRowSchema.shape.version.safeParse(version).success;
 }
 
 /** read the file a command names, or standard input for `-` */
@@ -70,7 +105,11 @@ function printEdit(result: EntryEditResult, output: ReturnType<typeof inboxOutpu
     if (entry.outcome === "left") output.stderr(`Left ${entry.list}:${entry.id} [${entry.code}]: ${entry.reason} ${entry.remedy.text}\n`);
     else output.stdout(`${entry.outcome === "edited" ? "Edited" : "No change to"} ${entry.list}:${entry.id}, at version ${entry.version}.\n`);
   }
-  for (const { code, reason } of result.warnings ?? []) output.stderr(`Warning [${code}]: ${reason}\n`);
+  output.stderr(warningLines(result.warnings));
+}
+
+function warningLines(warnings: readonly InboxWarning[] = []): string {
+  return warnings.map(({ code, reason }) => `Warning [${code}]: ${reason}\n`).join("");
 }
 
 /**
