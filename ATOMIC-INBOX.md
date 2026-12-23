@@ -3620,6 +3620,9 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `5f092303`
+- _Kind:_ Improve
+- _Area:_ Guidance and skills
+- _Sequencing:_ `queue.ARC`'s queue, after its item 5e.
 
 - _Observation:_ three small text fixes that `interlock-release-refinement`'s old draft held and no unit now builds.
   First, the task loop tells the agent to wait for approval at its stop, but nowhere says outright that the commit is
