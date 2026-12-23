@@ -600,6 +600,9 @@ just _otherwise_ deferred review".
   (task 2.3).
 - The remedy of `entry-moved` says to leave out the `_Id:_` line, which stops being needed once an added entry always
   gets a new ID (task 2.2), and it does not name `--home-version` (task 2.1).
+- `draft-design.md`'s readiness pass removes an inbound entry only after its edits are confirmed stored, and only while
+  the entry's ID and version still match (#1607). A contract test holds both. `arc entry remove` has to keep them, and
+  the test changes with it (tasks 2.5.c and 5.4.b).
 
 ### Small points for the guidance
 
