@@ -5,7 +5,7 @@
 | `Planning` | `andrew`  | [none]     | `Heavy`   | `P2`         |
 
 - **Cohort:** [none]
-- **Depends On:** [none]
+- **Depends On:** `workflow-eval-harness`
 
 - **Origin:** [internal]
 - **Design:** `draft-workflow-eval-coverage.md`
