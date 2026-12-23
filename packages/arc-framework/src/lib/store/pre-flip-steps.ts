@@ -72,6 +72,14 @@ export function routeStep(): string {
     + ` Pending Integration section; a project capture goes in ${projectInbox()}.`;
 }
 
+/** Name the file in which a list's entry is changed by hand.
+ * @returns The pre-flip step.
+ */
+export function entryEditStep(): string {
+  return `Edit the entry by hand in its list's file: ${personalInbox()} in your personal workspace, ${projectInbox()}, or a`
+    + " backlog or Planning design unit's draft, in its Inbound Buffer — Pending Integration section.";
+}
+
 /** Name where a removed entry's text is still found, since nothing recorded why it went.
  * @returns The pre-flip step.
  */

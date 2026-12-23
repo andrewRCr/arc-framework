@@ -4,7 +4,7 @@ import { mayReplaceEntry } from "./admission.js";
 import { entryHeld, entryMoved, type EntryCarry, type EntryName, type EntryPlace, type EntryVerdict, type LeftVerdict } from "./left-entry.js";
 import { rowsInList } from "./listing.js";
 import type { ResolvedEntryList } from "./lists.js";
-import { findEntryPlace } from "./named-entry.js";
+import { findEntryPlace, type ReceiptReader } from "./named-entry.js";
 import { readRoutingReceipts } from "./receipts.js";
 import { homeLeftFor } from "./survivors.js";
 import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
@@ -18,10 +18,12 @@ export interface CameBack { place: EntryPlace; held: { slug: string; owner: stri
  * @param entry - the entry as its list shows it
  * @param list - that list
  * @param context - receipt and list reader, and the current person
+ * @param receiptsOf - the request's own reading of the receipts, where it has one
  * @returns where it had gone, null for an ordinary entry, or a refusal to read the receipts or that place
  */
-export async function findCameBack(entry: InboxRow, list: ResolvedEntryList, context: InboxContext): Promise<InboxOutcome<CameBack | null>> {
-  const receipts = await readRoutingReceipts(context);
+export async function findCameBack(entry: InboxRow, list: ResolvedEntryList, context: InboxContext,
+  receiptsOf: ReceiptReader = () => readRoutingReceipts(context)): Promise<InboxOutcome<CameBack | null>> {
+  const receipts = await receiptsOf();
   if (receipts.status === "refused") return receipts;
   const left = await homeLeftFor(receipts.result, entry.id, list, context);
   if (left.status === "refused") return left;
@@ -52,10 +54,12 @@ export function leaveCameBack(entry: EntryName & { version: string }, { place, h
  * @param row - the entry as its list shows it
  * @param list - that list
  * @param context - receipt and list reader, and the current person
+ * @param receipts - the request's own reading of the receipts, where it has one
  */
-export async function judgeCameBack(entry: EntryName, row: InboxRow, list: ResolvedEntryList, context: InboxContext): Promise<EntryVerdict<InboxRow>> {
+export async function judgeCameBack(entry: EntryName, row: InboxRow, list: ResolvedEntryList, context: InboxContext,
+  receipts?: ReceiptReader): Promise<EntryVerdict<InboxRow>> {
   if (list.inbox === null) return { status: "ok", result: row };
-  const back = await findCameBack(row, list, context);
+  const back = await findCameBack(row, list, context, receipts);
   if (back.status === "refused") return back;
   return back.result === null ? { status: "ok", result: row } : leaveCameBack({ ...entry, version: row.version }, back.result);
 }

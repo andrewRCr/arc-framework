@@ -24,3 +24,4 @@ export { attemptDecision, decisionWentStale, listRecords, recordsKeptChanging, r
 export { changedEntry, entryGone, entryHeld, entryInFlight, entryMoved, entryQueued, keptGone, type EntryCarry, type EntryName, type EntryPlace, type EntryRefusal, type EntryVerdict, type LeftVerdict } from "./left-entry.js";
 export { findEntryPlace, findNamedEntry } from "./named-entry.js";
 export { prepareReceiptRemovals } from "./old-receipts.js";
+export { editEntries, readEntryEdits, EntryEditRequestSchema, EntryEditResultSchema, type EntryEdit, type EntryEditResult } from "./edit.js";

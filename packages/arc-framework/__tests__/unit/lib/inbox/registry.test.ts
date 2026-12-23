@@ -3,12 +3,15 @@ import { expect, it } from "vitest";
 import { createProductionSchemaRegistry } from "../../../../src/production-schema-registry.js";
 import { InboxResultSchema } from "../../../../src/lib/inbox/types.js";
 import { RouteResultSchema } from "../../../../src/lib/inbox/route.js";
+import { EntryEditRequestSchema, EntryEditResultSchema } from "../../../../src/lib/inbox/edit.js";
 import { ErrandQueueResultSchema, ErrandQueueSetRequestSchema } from "../../../../src/lib/inbox/queue.js";
 
-it("publishes the exact listing, routing, queue, and queue-request contracts", () => {
+it("publishes the exact listing, routing, editing and queue contracts", () => {
   const registry = createProductionSchemaRegistry();
   expect(registry.get("inbox-result")).toBe(InboxResultSchema);
   expect(registry.get("route-result")).toBe(RouteResultSchema);
+  expect(registry.get("entry-edit-request")).toBe(EntryEditRequestSchema);
+  expect(registry.get("entry-edit-result")).toBe(EntryEditResultSchema);
   expect(registry.get("errand-queue-result")).toBe(ErrandQueueResultSchema);
   expect(registry.get("errand-queue-set-request")).toBe(ErrandQueueSetRequestSchema);
 });

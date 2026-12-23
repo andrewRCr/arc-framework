@@ -36,6 +36,7 @@ describe("authored schema metadata", () => {
     expect(marked).toEqual([
       "cut-map",
       "delivery-design-inventory-input",
+      "entry-edit-request",
       "errand-queue-set-request",
       "review-adversarial-record-request",
       "review-chunking-resolve-request",

@@ -69,6 +69,16 @@ export function withoutEntry(content: string, kind: EntryKind, id: string): stri
   // the entry before a removed last one keeps its separator, which would leave the list ending in blank lines
   return parts.length === split.parts.length ? remaining : remaining.replace(TRAILING_LINE_ENDS, remaining.includes("\r\n") ? "\r\n" : "\n");
 }
+/** put each entry named in place of the one that has its ID, leaving everything else in the document as it is
+ * @param content - observed complete list
+ * @param kind - its declared grammar
+ * @param replacements - the new bytes by the entry's ID, without surrounding separators
+ * @returns the document, with each replaced entry's own separator after its new bytes
+ */
+export function replaceEntries(content: string, kind: EntryKind, replacements: ReadonlyMap<string, string>): string {
+  const { parts } = splitEntryList(content, ENTRY_CONFIGS[kind]);
+  return rejoinEntryList({ parts: parts.map(part => part.kind === "entry" && part.id !== undefined ? { ...part, bytes: replacements.get(part.id) ?? part.bytes } : part) });
+}
 /** insert an entry in the explicitly selected section, preserving every existing byte but blank lines at the join
  * @param content - destination list, empty for a newly created list
  * @param section - declared section name

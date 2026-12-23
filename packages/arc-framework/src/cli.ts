@@ -86,6 +86,7 @@ import type {
   ActiveRosterCliOptions,
   ActiveInFlightCliOptions,
 } from "./handlers/active.js";
+import type { EntryEditOptions } from "./handlers/entry.js";
 import type { RouteOptions } from "./handlers/route.js";
 import type { StatusCliOptions } from "./handlers/status.js";
 import type { AgendaCliOptions } from "./commands/agenda/index.js";
@@ -1647,6 +1648,19 @@ const routeCommand = program
 addEntryOptions(routeCommand);
 
 const entryCmd = program.command("entry").description("Work with entries in inboxes and design-unit lists");
+const entryEditCommand = entryCmd
+  .command("edit [id]")
+  .description("Change an entry where it is, or several from a request file, each only at the version you read")
+  .option("--in <list>", "List that holds the entry: personal, project, or a work item")
+  .option("--expected-version <version>", "Entry version observed in the listing")
+  .option("--clear <field>", "Drop a field a person sets: Kind, Area, Waits on, Shapes, Hold, Remind or WU_Target (repeatable)",
+    (value: string, previous: string[]) => [...previous, value], [])
+  .option("--file <file>", "Read a JSON request that names several entries from a file or - for stdin")
+  .option("--json", "Emit the typed result")
+  .action(withInteractionContext({ machineReadable: (opts) => opts.json === true }, async (context, id: string | undefined, opts: EntryEditOptions) => {
+    await (await import("./handlers/entry.js")).handleEntryEdit(id, opts, context);
+  }));
+addEntryOptions(entryEditCommand);
 entryCmd
   .command("removals [ids...]")
   .description("Find why entries were removed, by ID or since a date, in the project inbox, design-unit lists, and your personal inbox")

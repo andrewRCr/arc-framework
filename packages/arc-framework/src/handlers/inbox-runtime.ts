@@ -10,10 +10,11 @@ import { runDormantStoreCommand } from "../commands/store-command-support.js";
 import { InboxResultSchema } from "../lib/inbox/types.js";
 import { RouteResultSchema } from "../lib/inbox/route.js";
 import { ErrandQueueResultSchema } from "../lib/inbox/queue.js";
+import { EntryEditResultSchema } from "../lib/inbox/edit.js";
 import { EntryRemovalsResultSchema } from "../lib/inbox/past-removals.js";
 import { requireArcProjectRoot } from "./shared.js";
 
-type InboxRuntimeCommand = { name: "inbox"; list: string; target?: string } | { name: "route" | "errand queue" | "errand queue set" | "entry removals" };
+type InboxRuntimeCommand = { name: "inbox"; list: string; target?: string } | { name: "route" | "errand queue" | "errand queue set" | "entry edit" | "entry removals" };
 
 /** Output is injectable without changing the command's runtime result. */
 export interface InboxOutput { stdout(text: string): void; stderr(text: string): void; exit(code: number): void }
@@ -72,6 +73,7 @@ function dormantResult(command: InboxRuntimeCommand, fields: Record<string, unkn
   switch (command.name) {
     case "inbox": return InboxResultSchema.parse({ ...fields, mode: "inbox", list: command.list });
     case "route": return RouteResultSchema.parse({ ...fields, mode: "route" });
+    case "entry edit": return EntryEditResultSchema.parse({ ...fields, mode: "entry-edit" });
     case "entry removals": return EntryRemovalsResultSchema.parse({ ...fields, mode: "entry-removals" });
     case "errand queue":
     case "errand queue set": return ErrandQueueResultSchema.parse({ ...fields, mode: "errand-queue" });

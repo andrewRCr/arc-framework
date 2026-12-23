@@ -1,0 +1,61 @@
+/** the registered edit command passes every option on, reads a set from a file or standard input, and says what it left */
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { expect, it } from "vitest";
+import { EntryEditResultSchema } from "../../src/lib/inbox/edit.js";
+import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
+import { entry } from "../helpers/inbox-harness.js";
+import { partialErrandMarker } from "../helpers/primary-checkout-markers.js";
+import { cliRows, repairCli, repairCliFixture, type RepairCliFixture } from "../helpers/repair-cli.js";
+import { assertSchemaAccepts } from "../helpers/schema-assertion.js";
+
+async function projectRow(f: RepairCliFixture) {
+  const [row] = await cliRows(f, "project");
+  if (row === undefined) throw new Error("Expected a project entry");
+  return row;
+}
+
+it("writes the options given for one entry, and clears each field named", async () => {
+  const f = await repairCliFixture(), row = await projectRow(f), name = ["entry", "edit", row.id, "--in", "project", "--expected-version"];
+  const labels = ["--kind", "Fix", "--area", "Storage", "--waits-on", "`other-unit`", "--opening", "Settle this first.", "--decided"];
+  const edited = await repairCli(f, [...name, row.version, ...labels, "--json"]), after = await projectRow(f);
+  expect(edited).toMatchObject({ exitCode: 0, result: { state: "settled", entries: [{ id: row.id, list: "project", outcome: "edited", version: after.version }] } });
+  assertSchemaAccepts(EntryEditResultSchema, edited.result);
+  expect(after).toMatchObject({ fields: { Kind: "Fix", Area: "Storage", "Waits on": "`other-unit`", Reviewed: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/u) }, raw: expect.stringContaining("\n\nSettle this first.\n\nProse") });
+  const cleared = await repairCli(f, [...name, after.version, "--clear", "Kind", "--clear", "Waits on"]), last = await projectRow(f);
+  expect(cleared).toMatchObject({ exitCode: 0, stdout: `Edited project:${row.id}, at version ${last.version}.\n` });
+  expect(Object.keys(last.fields).sort()).toEqual(["Area", "Created", "Id", "Reviewed"]);
+}, 30000);
+
+it("reads a set from a file and from standard input, lands what it can and exits 1 for what it left", async () => {
+  const f = await repairCliFixture(), row = await projectRow(f), path = join(f.cwd, "edits.json");
+  await f.h.workUnit("home", "test-user", "active", entry("aaaaaaaa", "Four"));
+  const missing = { id: "bbbbbbbb", in: "project", expectedVersion: row.version, kind: "Fix" };
+  await writeFile(path, JSON.stringify({ schemaVersion: 1, entries: [missing, { id: row.id, in: "project", expectedVersion: row.version, area: "Storage" }] }));
+  const mixed = await repairCli(f, ["entry", "edit", "--file", path]), { version } = await projectRow(f);
+  expect(mixed).toMatchObject({ exitCode: 1, stdout: `Edited project:${row.id}, at version ${version}.\n` });
+  expect(mixed.stderr).toContain("Left project:bbbbbbbb [entry-gone]: Entry project:bbbbbbbb is no longer in that list");
+  const stdin = JSON.stringify({ schemaVersion: 1, entries: [{ id: row.id, in: "project", expectedVersion: version, clear: ["Area"] }] });
+  expect(await repairCli(f, ["entry", "edit", "--file", "-", "--json"], { stdin })).toMatchObject({ exitCode: 0, result: { entries: [{ outcome: "edited" }] } });
+  expect(await projectRow(f)).toMatchObject({ version: row.version });
+}, 30000);
+
+it("refuses a request that mixes the two forms, names no entry, or cannot be read", async () => {
+  const f = await repairCliFixture(), row = await projectRow(f), one = [row.id, "--in", "project", "--expected-version", row.version];
+  const refuse = async (args: readonly string[], says: string) => expect(await repairCli(f, ["entry", "edit", ...args, "--json"], { stdin: "{}" }), args.join(" "))
+    .toMatchObject({ exitCode: 1, result: { mode: "entry-edit", state: "refused", code: "invalid-input", reason: expect.stringContaining(says) } });
+  for (const args of [[row.id, "--in", "project"], [], ["not-an-id", ...one.slice(1), "--kind", "Fix"]]) await refuse(args, "requires an entry ID");
+  for (const args of [[...one, "--file", "-"], ["--file", "-", "--kind", "Fix"], ["--file", "-", "--clear", "Kind"]]) await refuse(args, "goes with no other option");
+  expect(await repairCli(f, ["entry", "edit", "--file", join(f.cwd, "missing.json"), "--json"])).toMatchObject({ exitCode: 1, result: { state: "refused", code: "input-unavailable" } });
+  const refused = await repairCli(f, ["entry", "edit", "--file", "-"], { stdin: "{}" });
+  expect(refused).toMatchObject({ exitCode: 1, stdout: "" });
+  expect(refused.stderr).toContain("Error [invalid-input]: schemaVersion: ");
+  expect(await projectRow(f)).toMatchObject({ version: row.version });
+}, 30000);
+
+it("reads the marker of the checkout it runs in", async () => {
+  const f = await repairCliFixture(), row = await projectRow(f);
+  await writeWorktreeMarker(f.cwd, partialErrandMarker("small-fix", { originEntry: `project:${row.id}`, originEntryVersion: row.version }));
+  expect(await repairCli(f, ["entry", "edit", row.id, "--in", "project", "--expected-version", row.version, "--kind", "Fix", "--json"]))
+    .toMatchObject({ exitCode: 1, result: { entries: [{ outcome: "left", code: "entry-in-flight", errand: "small-fix" }] } });
+}, 30000);

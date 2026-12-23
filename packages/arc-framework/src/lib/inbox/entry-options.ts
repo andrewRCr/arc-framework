@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { maskComments } from "../store/concurrency/entries.js";
 import { ENTRY_CONFIGS } from "../store/kinds/entry-configs.js";
-import { ENTRY_FIELDS, entryFieldHeader, invalidEntryFieldValue, readEntryField, readRoutedFrom, validEntryFieldValue, writeEntryFields, writeRoutedFrom } from "../store/kinds/entry-fields.js";
+import { ENTRY_FIELDS, changeEntryFields, invalidEntryFieldValue, joinEntryText, readEntryField, splitEntryText, validEntryFieldValue, writeEntryFields, writeRoutedFrom } from "../store/kinds/entry-fields.js";
 import { openCommentAt } from "./entry-text.js";
 import type { ResolvedEntryList } from "./lists.js";
 import { failure } from "./refusals.js";
@@ -76,19 +76,17 @@ export function keepsEntryOptions(options: EntryOptions, list: ResolvedEntryList
  * @param raw - the entry, with its identity
  * @param options - the options, as read
  * @param today - the local calendar date
- * @returns the entry with everything else in it as it was
+ * @returns the entry with every other line as it was written
  */
 export function applyEntryOptions(raw: string, options: EntryOptions, today: string): string {
   const fields: Record<string, string | undefined> = Object.fromEntries(LABELS.flatMap(({ key, field }) => options[key] === undefined ? [] : [[field, options[key]]]));
   if (options.decided === true) fields.Reviewed = today;
-  // the list an entry left is told right after its fields, so it is lifted out before a sentence goes in under them
-  return writeRoutedFrom(writeEntryFields(withOpening(writeRoutedFrom(raw), options.opening), fields), readRoutedFrom(raw));
+  return changeEntryFields(options.opening === undefined ? raw : withOpening(raw, options.opening), fields);
 }
 
-function withOpening(raw: string, opening: string | undefined): string {
-  if (opening === undefined) return raw;
-  const newline = raw.includes("\r\n") ? "\r\n" : "\n", { header, body } = entryFieldHeader(raw);
-  return `${header}${newline}${newline}${opening}${newline}${body.trim() === "" ? "" : `${newline}${body.replace(/^(?:[ \t]*\r?\n)+/u, "")}`}`;
+function withOpening(raw: string, opening: string): string {
+  const { head, text } = splitEntryText(raw), newline = raw.includes("\r\n") ? "\r\n" : "\n";
+  return joinEntryText(head, text === "" ? opening : `${opening}${newline}${newline}${text}`);
 }
 
 /** whether an entry already says everything the options ask for

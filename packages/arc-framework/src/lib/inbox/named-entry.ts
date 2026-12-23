@@ -4,33 +4,38 @@ import { errandHome, type EntryErrandHome } from "./errand-home.js";
 import { changedEntry, entryGone, entryHeld, type EntryName, type EntryPlace, type EntryVerdict, type LeftVerdict } from "./left-entry.js";
 import { rowsInList } from "./listing.js";
 import { resolveEntryList, type ResolvedEntryList } from "./lists.js";
-import { latestRoutingReceipt, listCoordinate, sameRoutingList, type RoutingCoordinate } from "./receipts.js";
-import type { InboxContext, InboxRow } from "./types.js";
+import { latestReceiptFrom, listCoordinate, readRoutingReceipts, sameRoutingList, type RoutingCoordinate } from "./receipts.js";
+import type { RoutingReceipt } from "../store/kinds/routing-receipt.js";
+import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
+
+/** reads every receipt the current person may see; a request that names several entries shares one reading between them */
+export type ReceiptReader = () => Promise<InboxOutcome<RoutingReceipt[]>>;
 
 /** judge a named entry against its list alone; what else may hold it back is for each command to add
  * @param entry - the entry as the request names it, at the version its decider saw
  * @param list - its list, as this attempt read it
  * @param context - reader for the entry's conflicts and, once it is gone, its receipts
+ * @param receipts - the request's own reading of the receipts, where it has one
  * @returns the entry's row, or why it is left: in conflict, held by an open Errand, gone, or changed
  */
 export async function findNamedEntry(entry: EntryName & { expectedVersion: string }, list: ResolvedEntryList,
-  context: InboxContext): Promise<EntryVerdict<InboxRow>> {
+  context: InboxContext, receipts: ReceiptReader = () => readRoutingReceipts(context)): Promise<EntryVerdict<InboxRow>> {
   const conflict = await entryConflictRefusal(list, entry.id, context);
   if (conflict !== null) return conflict;
   const rows = rowsInList(list);
   if (rows.status === "refused") return rows;
   const row = rows.result.find(({ id }) => id === entry.id);
-  if (row === undefined) return missingEntry(entry, list, context);
+  if (row === undefined) return missingEntry(entry, list, context, receipts);
   return row.version === entry.expectedVersion ? { status: "ok", result: row } : changedEntry(entry, row.version);
 }
 
-async function missingEntry(entry: EntryName, list: ResolvedEntryList, context: InboxContext): Promise<LeftVerdict> {
-  const from = listCoordinate(list);
-  const latest = await latestRoutingReceipt(entry.id, from, context);
-  if (latest.status === "refused") return latest;
+async function missingEntry(entry: EntryName, list: ResolvedEntryList, context: InboxContext, receipts: ReceiptReader): Promise<LeftVerdict> {
+  const from = listCoordinate(list), read = await receipts();
+  if (read.status === "refused") return read;
+  const latest = latestReceiptFrom(read.result, entry.id, from);
   // a receipt that brought the entry here says nothing about where it went next
-  if (latest.result === null || !sameRoutingList(latest.result.source, from) || sameRoutingList(latest.result.destination, from)) return entryGone(entry, null);
-  const { place, held } = await findEntryPlace(latest.result.destination, context);
+  if (latest === null || !sameRoutingList(latest.source, from) || sameRoutingList(latest.destination, from)) return entryGone(entry, null);
+  const { place, held } = await findEntryPlace(latest.destination, context);
   return held === null ? entryGone(entry, place) : entryHeld(entry, held);
 }
 

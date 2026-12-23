@@ -1,6 +1,6 @@
 /** Shared readers and canonical writers for managed Markdown entry fields. */
 import { createHash } from "node:crypto";
-import { entryContentEnd, managedFieldLine, maskComments } from "../concurrency/entries.js";
+import { ENTRY_ID_FIELD, entryContentEnd, managedFieldLine, maskComments } from "../concurrency/entries.js";
 export { drawId as drawEntryId } from "../concurrency/stamp.js";
 
 /** Fields owned by the shared entry grammar, including compatibility-only disposition. */
@@ -65,6 +65,9 @@ function targetLineValue(line: string): string | undefined {
 const WRAPPED_LINE = /^[ \t]+(?!(?:[-*+]|1[.)]|#{1,6})[ \t]|>|`{3}|~{3})\S/u;
 /** the fields whose value is prose, which an editor or a formatter may wrap */
 const PROSE_FIELD_LINE = /^- _(?:Shapes|Waits on|Routed from):_/u;
+
+/** the line that names the list an entry last left */
+const ROUTED_FROM_LINE = /^- _Routed from:_/u;
 
 /** the label a line opens with, with or without its bullet, whatever follows it */
 const FIELD_LABEL = /^(?:-[ \t]+)?_(.+?):_/u;
@@ -177,11 +180,9 @@ function attachTrailingEntryComments(header: string, body: string, newline: stri
   return { header: `${header}${newline}${body.slice(commentAt).trimEnd()}`, body: body.slice(0, commentAt) };
 }
 
-/** Split an entry at the end of its heading, with any comment that runs on from the heading kept in the header.
- * @param raw - Heading entry bytes.
- * @returns The header without its line end, and everything after it.
- */
-export function entryFieldHeader(raw: string): { header: string; body: string } {
+/** split an entry at the end of its heading, with any comment that runs on from the heading kept in the header, which
+ * goes without its line end */
+function entryFieldHeader(raw: string): { header: string; body: string } {
   const firstBreak = raw.indexOf("\n"), bodyAt = firstBreak < 0 ? raw.length : firstBreak + 1;
   const heading = raw.slice(0, firstBreak < 0 ? raw.length : firstBreak).replace(/\r$/u, "");
   const comments = [...raw.matchAll(/<!--[\s\S]*?(?:-->|$)/gu)];
@@ -198,8 +199,71 @@ export function entryFieldHeader(raw: string): { header: string; body: string } 
   return { header: raw.slice(0, end).replace(/\r?\n$/u, ""), body: raw.slice(end) };
 }
 
-/** remove each field the predicate picks with the lines it wraps onto, leaving its comments in place */
-function withoutFields(raw: string, omit: (text: string) => boolean): string {
+/** Change only the fields named, leaving every other line of the entry as it is written.
+ * @param raw - Entry with a managed identity.
+ * @param changes - Values to write, each over the field's first line or else before the identity, or undefined to drop one.
+ * @returns The entry with those fields' lines changed.
+ */
+export function changeEntryFields(raw: string, changes: Readonly<Record<string, string | undefined>>): string {
+  const missing = new Map<string, string>();
+  for (const [field, value] of Object.entries(changes)) {
+    if (value === undefined) continue;
+    if (!validEntryFieldValue(field, value)) throw new Error(invalidEntryFieldValue(field, value));
+    missing.set(field, fieldBullet(field, value));
+  }
+  const changed = (text: string): string | undefined => {
+    const field = fieldOnLine(text);
+    return field !== undefined && Object.hasOwn(changes, field) ? field : undefined;
+  };
+  const { body } = entryFieldHeader(raw);
+  const fields = withoutFields(body, text => changed(text) !== undefined, text => {
+    const field = changed(text) ?? "", line = missing.get(field);
+    missing.delete(field);
+    return line;
+  });
+  // dropping the last line leaves the line end before it, which is no part of an entry
+  const rewritten = `${raw.slice(0, raw.length - body.length)}${fields}`.replace(/[\r\n]+$/u, "");
+  if (missing.size === 0) return rewritten;
+  const identity = ENTRY_ID_FIELD.exec(maskComments(rewritten));
+  if (identity === null) throw new Error("A field is added only to an entry with an identity");
+  const newline = raw.includes("\r\n") ? "\r\n" : "\n";
+  return rewritten.slice(0, identity.index) + [...missing.values()].map(line => line + newline).join("") + rewritten.slice(identity.index);
+}
+
+/** Split an entry into its heading with its fields, and its text.
+ * @param raw - Heading entry bytes.
+ * @returns The heading, every field and the list it came from, each line as it is written, and everything else without the
+ *   blank lines around it. A field written further down counts as one of the fields.
+ */
+export function splitEntryText(raw: string): { head: string; text: string } {
+  const { body } = entryFieldHeader(raw), lines = body.split("\n"), visible = maskComments(body).split("\n");
+  const head: string[] = [], text: string[] = [];
+  let between: string[] = [];
+  for (let index = 0; index < lines.length;) {
+    const { text: line, lineCount } = fieldItem(visible, index), source = lines.slice(index, index + lineCount);
+    index += lineCount;
+    // blank lines and comments belong to the fields only while another field follows them
+    if (fieldOnLine(line) !== undefined || ROUTED_FROM_LINE.test(line)) { head.push(...between, ...source); between = []; }
+    else if (text.length === 0 && isBlank(line)) between.push(...source);
+    else { text.push(...between, ...source); between = []; }
+  }
+  const rest = [...text, ...between].join("\n").replace(/^(?:[ \t]*\r?\n)+/u, "");
+  return { head: `${raw.slice(0, raw.length - body.length)}${head.join("\n")}`.replace(/[\r\n]+$/u, ""), text: rest.trim() === "" ? "" : rest };
+}
+
+/** Put an entry's heading and fields together with a text, set apart by one blank line.
+ * @param head - The heading and fields, from `splitEntryText`.
+ * @param text - The text, or an empty string for none.
+ * @returns The entry's bytes, with the head's line ends.
+ */
+export function joinEntryText(head: string, text: string): string {
+  const newline = head.includes("\r\n") ? "\r\n" : "\n";
+  return text === "" ? head : `${head}${newline}${newline}${text}`;
+}
+
+/** remove each field the predicate picks with the lines it wraps onto, leaving its comments in place, and write the line
+ * that takes its place, if any, there */
+function withoutFields(raw: string, omit: (text: string) => boolean, instead: (text: string) => string | undefined = () => undefined): string {
   const lines = raw.split("\n"), visible = maskComments(raw).split("\n");
   const kept: string[] = [];
   let removed = false;
@@ -208,9 +272,9 @@ function withoutFields(raw: string, omit: (text: string) => boolean): string {
     const source = lines.slice(index, index + lineCount);
     index += lineCount;
     if (omit(text)) {
-      const comments = commentsIn(source.join("\n"));
-      if (comments === undefined) removed = true;
-      else kept.push(comments);
+      const stays = [lineOver(source, instead(text)), commentsIn(source.join("\n"))].filter(line => line !== undefined);
+      if (stays.length === 0) removed = true;
+      kept.push(...stays);
       continue;
     }
     // a line removed from between two blank lines would leave them doubled
@@ -218,6 +282,10 @@ function withoutFields(raw: string, omit: (text: string) => boolean): string {
     removed = false;
   }
   return kept.join("\n");
+}
+
+function lineOver(source: readonly string[], line: string | undefined): string | undefined {
+  return line !== undefined && source.at(-1)?.endsWith("\r") ? `${line}\r` : line;
 }
 
 function commentsIn(text: string): string | undefined {
@@ -250,7 +318,7 @@ function writtenFields(visible: string): Record<string, string | undefined> {
  * @returns Entry with its origin directly after the identity.
  */
 export function writeRoutedFrom(raw: string, origin?: string): string {
-  const rewritten = withoutFields(raw, (text) => /^- _Routed from:_/u.test(text));
+  const rewritten = withoutFields(raw, (text) => ROUTED_FROM_LINE.test(text));
   if (origin === undefined) return rewritten;
   const identity = /^- _Id:_[^\r\n]*(?:\r?\n|$)/mu.exec(maskComments(rewritten));
   if (identity === null) throw new Error("A routed entry must have an identity");

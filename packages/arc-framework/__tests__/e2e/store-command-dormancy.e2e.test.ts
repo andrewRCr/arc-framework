@@ -4,11 +4,12 @@ import { cleanupTempDir, createTempRepo, runArc, runArcNoTty } from "./helpers.j
 import { InboxResultSchema } from "../../src/lib/inbox/types.js";
 import { RouteResultSchema } from "../../src/lib/inbox/route.js";
 import { ErrandQueueResultSchema } from "../../src/lib/inbox/queue.js";
+import { EntryEditResultSchema } from "../../src/lib/inbox/edit.js";
 import { EntryRemovalsResultSchema } from "../../src/lib/inbox/past-removals.js";
 import { HandoffWriteResultSchema } from "../../src/lib/handoff/write-schema.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { storeImported } from "../../src/lib/store/store-imported.js";
-import { cohortCloseStep, cohortRemoveStep, entryRemovalsStep, errandQueueStep, handoffWriteStep, inboxListStep, routeStep } from "../../src/lib/store/pre-flip-steps.js";
+import { cohortCloseStep, cohortRemoveStep, entryEditStep, entryRemovalsStep, errandQueueStep, handoffWriteStep, inboxListStep, routeStep } from "../../src/lib/store/pre-flip-steps.js";
 
 describe("dormant store command registrations", () => {
   let root: string;
@@ -25,6 +26,7 @@ describe("dormant store command registrations", () => {
     { args: ["inbox", "example", "--json"], serving: inboxListStep("example"), schema: InboxResultSchema },
     { args: ["route", "--to", "project"], serving: routeStep(), schema: RouteResultSchema },
     { args: ["route", "12345678", "--from", "personal", "--expected-version", "v1:1234567890abcdef", "--to", "project"], serving: routeStep(), schema: RouteResultSchema },
+    { args: ["entry", "edit", "--file", "-", "--json"], serving: entryEditStep(), schema: EntryEditResultSchema },
     { args: ["entry", "removals", "12345678", "--json"], serving: entryRemovalsStep(), schema: EntryRemovalsResultSchema },
     { args: ["locus", "release"], serving: "arc park", schema: undefined },
     { args: ["locus", "release", "example"], serving: "arc teardown", schema: undefined },

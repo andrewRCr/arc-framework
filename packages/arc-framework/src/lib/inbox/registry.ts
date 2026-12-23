@@ -1,5 +1,6 @@
 /** public schemas for listing, routing, and versioned queue requests */
 import type { KernelRegistry } from "../kernel/index.js";
+import { EntryEditRequestSchema, EntryEditResultSchema } from "./edit.js";
 import { InboxResultSchema } from "./types.js";
 import { RouteResultSchema } from "./route.js";
 import { ErrandQueueResultSchema, ErrandQueueSetRequestSchema } from "./queue.js";
@@ -12,5 +13,7 @@ export function registerInboxSchemas(registry: KernelRegistry): KernelRegistry {
   registry.register(RouteResultSchema, { id: "route-result", version: 1, migrationPosture: "strict-current" });
   registry.register(ErrandQueueResultSchema, { id: "errand-queue-result", version: 1, migrationPosture: "strict-current" });
   registry.register(ErrandQueueSetRequestSchema, { id: "errand-queue-set-request", version: 1, migrationPosture: "strict-current", authored: "request" });
+  registry.register(EntryEditResultSchema, { id: "entry-edit-result", version: 1, migrationPosture: "strict-current" });
+  registry.register(EntryEditRequestSchema, { id: "entry-edit-request", version: 1, migrationPosture: "strict-current", authored: "request" });
   return registry;
 }

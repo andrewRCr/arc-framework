@@ -12,6 +12,9 @@ const file = z.string().min(1);
 export const InboxInputSchema = z.strictObject({ list, target: SlugSchema.optional(), json: z.boolean().optional() });
 /** Move source fields are optional in the insertion form. */
 export const RouteInputSchema = z.strictObject({ entryId: z.string().regex(/^[0-9a-f]{8}$/u).optional(), from: list.optional(), expectedVersion: z.string().min(1).optional(), to: list, section: z.string().min(1).optional() });
+/** One entry by its ID, list and version, or a request file alone; the handler refuses a mix. */
+export const EntryEditInputSchema = z.strictObject({ id: EntryIdSchema.optional(), in: list.optional(), expectedVersion: z.string().min(1).optional(),
+  clear: z.array(z.string()).optional(), file: file.optional(), json: z.boolean().optional() });
 /** Entry IDs or a start date; the search refuses neither and both. */
 export const EntryRemovalsInputSchema = z.strictObject({ ids: z.array(EntryIdSchema), since: z.iso.date().optional(), json: z.boolean().optional() });
 /** Optional occupant name for the entering checkout's release. */
@@ -31,6 +34,7 @@ export const CohortRemoveInputSchema = CohortCloseInputSchema.clone();
 export const storeCommandInputRegistrations = [
   { commandPath: "inbox", schema: InboxInputSchema, schemaFields: { "operand.list": "list", "option.target": "target", "option.json": "json" } },
   { commandPath: "route", schema: RouteInputSchema, schemaFields: { "operand.entry-id": "entryId", "option.from": "from", "option.expected-version": "expectedVersion", "option.to": "to", "option.section": "section" } },
+  { commandPath: "entry edit", schema: EntryEditInputSchema, schemaFields: { "operand.id": "id", "option.in": "in", "option.expected-version": "expectedVersion", "option.clear": "clear", "option.file": "file", "option.json": "json" } },
   { commandPath: "entry removals", schema: EntryRemovalsInputSchema, schemaFields: { "operand.ids": "ids", "option.since": "since", "option.json": "json" } },
   { commandPath: "locus release", schema: LocusReleaseInputSchema, schemaFields: { "operand.slug": "slug" } },
   { commandPath: "errand queue", schema: ErrandQueueInputSchema, schemaFields: { "option.json": "json" } },
@@ -59,6 +63,10 @@ export const storeCommandInputPolicyDeclarations: readonly CommandInputDeclarati
       automation: { noInput: "same", flags: ["--json", "--no-input"], acceptedSyntax: [] }, mutationBoundary: "output selection", subprocess: "none",
     })],
   })),
+  { commandPath: "entry edit", aliases: [], sites: [declareCliOptionSite("json", {
+    acquisition: "machine-mode", schemaOwnership: "owned", schemaField: "json", cancellation: "not-applicable",
+    automation: { noInput: "same", flags: ["--json", "--no-input"], acceptedSyntax: [] }, mutationBoundary: "output selection", subprocess: "none",
+  }), ...inboxStdinSites] },
   ...["cohort close", "cohort remove"].map((commandPath) => ({
     commandPath, aliases: [], sites: [declareCliOptionSite("yes", {
       acquisition: "protected-confirmation", schemaOwnership: "none", cancellation: "not-applicable",

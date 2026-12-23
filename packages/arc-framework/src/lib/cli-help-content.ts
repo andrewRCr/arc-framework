@@ -159,7 +159,22 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
         + "These modes are mutually exclusive."],
     ],
   },
-  "entry": { summary: COMMAND_SUMMARIES["entry"], notes: [["Related:", "arc entry removals --help"]] },
+  "entry": { summary: COMMAND_SUMMARIES["entry"], notes: [["Related:", "arc entry edit --help, arc entry removals --help"]] },
+  "entry edit": {
+    summary: COMMAND_SUMMARIES["entry edit"],
+    examples: [
+      ["arc entry edit 1a2b3c4d --in project --expected-version <v> --kind Fix", "Label an entry"],
+      ["arc entry edit 1a2b3c4d --in personal --expected-version <v> --clear Hold", "Drop a field"],
+      ["arc entry edit --file edits.json --json", "Edit several entries in one write"],
+    ],
+    notes: [
+      ["What it changes:", "Only what you name. An entry that changed since you listed it is left as it is, with the version found. "
+        + "Anyone edits the project inbox, each person their own inbox, and the owner a design unit's list or an Errand's description."],
+      ["Several at once:", "The request is {\"schemaVersion\": 1, \"entries\": [{\"id\", \"in\", \"expectedVersion\", ...}]}, and - reads standard input. "
+        + "Each entry takes kind, area, waitsOn, shapes, opening, decided and clear, a list of fields. "
+        + "Entries that cannot be edited are named and left, the rest land, and the exit code is then 1."],
+    ],
+  },
   "entry removals": {
     summary: COMMAND_SUMMARIES["entry removals"],
     examples: [
