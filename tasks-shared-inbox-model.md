@@ -127,22 +127,10 @@ has changed yet apart from what an entry keeps when it moves.
 - _Goal:_ A removal's commit says who removed which entry and why, whatever the size of the set or the characters in a
   title.
 
-- _Note:_ `review-orchestration-right-sizing` adds another field to `CallerProvenanceSchema` and its trailers. Expect to
-  merge with it.
-
-    - `CallerProvenanceSchema` gains `removals`: for each entry its list, ID, title, kind, reason, the entry that stays
-      if there is one, who captured it and who removed it. The kind is `declined`, `folded`, `duplicate` or `done`. The
-      reason is one line of at most 300 characters.
-    - Write it as one JSON trailer and read it back with `parseStoreCommitProvenance`.
-    - Send the commit message to Git on standard input. `commitRefTreeOid` passes it as an argument today. Use the
-      `input` option of the same `exec` call, because the wrappers in `ref/repository-context.ts` recognize
-      `commit-tree` there, to supply the committer and to explain a missing Git identity.
-    - Build `test-first` (one behavior at a time):
-        - one removal and several read back as written, with quotes, a colon and non-Latin text in a title
-        - a set large enough to pass Windows' limit on a command line is written and read back
-        - a reason over 300 characters or over two lines is refused
-        - a commit without `removals`, and one with a trailer the parser does not know, still parse
-        - every other verb's commit message is the same as before
+- _Outcome:_ `CallerProvenanceSchema` takes `removals`, written as one `Arc-Removals` JSON trailer and read back by
+  `parseStoreCommitProvenance`. The record is in `removal-record.ts`. Its lists are record references, which carry a
+  unit's UID, so a renamed unit still matches. `commitRefTreeOid` sends the message on standard input, and every other
+  verb's message keeps the same bytes.
 
 ### `[ ]` **1.5 The entry a partial Errand holds in this clone — D1.5**
 
