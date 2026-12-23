@@ -21,25 +21,11 @@ has changed yet apart from what an entry keeps when it moves.
 - _Goal:_ A write decided from an out-of-date record refuses for the price of comparing versions, and never reads that
   list's saved versions first.
 
-- _Context:_ `commitRefWrites` prepares the write before `checkRefWrites` compares. Preparing a write at an older
-  version merges it (`mergeRefMutation`), which reads every saved version of the list (`readRefHistoryDetails`).
-
-    - Run `checkRefObservations` at the start of every attempt, against the refs that attempt captured, and keep the
-      comparison inside the write. Both give the same refusal, which lists the records that changed.
-    - For a record the project owns, read only the registry's identity when comparing. `captureRefPointViewState` loads
-      the whole registry, which gains a file for every unit abandoned or split up, and reads the identity alone only
-      when that fails.
-    - Build `test-first` (one behavior at a time):
-        - a batch with an out-of-date observation refuses with `version-conflict`, names the record, and reads no saved
-          version of the list
-        - the same holds when the batch also writes that record at the older version
-        - a list observed as absent, which another session has since created, refuses
-        - a record whose open conflicts changed while its version did not refuses
-        - a change that lands after the first comparison is still caught before the write lands
-        - comparing a project record reads the same number of objects in a project with many more retired units
-        - a batch with no observation still merges an older write
-        - callers that observe records today, such as `applyTransform` and the lifecycle writes, get the refusals they
-          get now
+- _Outcome:_ Each attempt compares its observations right after it reads its refs (`checkCapturedObservations`), and the
+  comparison inside the write stays. A project record is compared by the registry's identity and metadata, and the whole
+  registry is read only when that metadata cannot be. Hand edits of projected files stay out of the early comparison,
+  because comparing first would change the answer they get today. One that races another write can still read the saved
+  versions.
 
 ### `[ ]` **1.2 One runner for a decision: check, go again, refuse — D1.1, D1.2**
 
