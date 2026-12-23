@@ -136,21 +136,11 @@ has changed yet apart from what an entry keeps when it moves.
 
 - _Goal:_ A command run in any worktree can tell which entry a partial Errand holds in this clone, from one small file.
 
-    - Read the primary checkout's marker (`readWorktreeMarker`). Return the entry and the Errand's name, nothing, or
-      that the marker or the checkout cannot be read and why.
-    - Find the primary checkout from Git's own directory files (`readGitDirectories`). When they do not lead to one, ask
-      `git worktree list` once. A bare repository has no primary checkout, so nothing is held. Otherwise report that the
-      primary checkout cannot be found: from a linked worktree, Git lists a separate Git directory in the checkout's
-      place. `store-cli-counts.e2e.test.ts` holds `arc inbox project` to an exact number of Git starts, and the view
-      reads this marker.
-    - An Errand opened before entries had IDs names its entry by title. Return the title, so that triage can match it.
-    - Build `test-first` (one behavior at a time):
-        - the held entry is found from the primary checkout and from a linked worktree, with no Git start
-        - with a separate Git directory it is found from the primary checkout itself, and from a linked worktree the
-          checkout is reported as not found
-        - in a worktree of a bare repository nothing is held and nothing is reported
-        - no marker, a design unit's marker and a full Errand's marker all give nothing
-        - a marker that cannot be read is reported, and the caller can go on
+- _Outcome:_ `readPartialErrand` in `lib/inbox/in-flight-entry.ts` returns the open partial Errand with its entry's ID,
+  its entry's title or no entry, or that none is open, or why that cannot be read. It never throws. A separate Git
+  directory can itself be named `.git`, so the folder around it counts as the primary checkout only when it holds
+  `.arc`. Where the real primary checkout has no `.arc`, each read starts Git once and reports the checkout as not
+  found.
 
 ### `[ ]` **1.6 One read of all open work — D1.9**
 
