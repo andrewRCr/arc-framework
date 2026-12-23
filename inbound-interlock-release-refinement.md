@@ -94,7 +94,7 @@
   its own remedy; whether an amend reads the remote itself is decided with the amend admission (entry `8d5686fc`).
 - _Captured during:_ a read-through of the checks and interlocks.
 
-### `[ ]` **Lift `arc release commit`'s refusal of every amend where state is in the store**
+### `[ ]` **Admit an amend of an unpushed commit where state is in the store, on the two conditions its refusal waits for**
 
 - _Created:_ `2026-12-23`
 - _Id:_ `8d5686fc`
@@ -105,18 +105,21 @@
 - _In the personal inbox since:_ `2026-12-22`
 
 - _Observation:_ `arc release commit` refuses every `--amend` where state is in the store (`stateOffBranch` in
-  `runReleaseCommit`, since `d6be6d57c5`), saying it awaits additive capture remapping. That remapping landed about ten
-  hours earlier the same day (`7c118a01bf`): the next default `arc task close` attributes a commit rewritten with new
+  `runReleaseCommit`, since `d6be6d57c5`). The refusal is not stale. The spec that added it keeps it until the wrapper
+  can add the amended commit's new SHA and copy key beside every matching capture and exclusion, keeping each old entry,
+  and can recover a failed record write after Git succeeds without amending again (`spec-seam-lifecycle.md` § 5.2, A4).
+  Neither exists. What exists is recognition: the next default `arc task close` attributes a commit rewritten with new
   content to its original task by its author line (`planTaskCaptures`), and a message-only amend or a clean rebase keeps
-  its copy key. The wrapper's own close after a commit takes that default path: `createTaskCloseOperations` passes task
-  IDs and the pre-commit snapshot, and names no commit. So the refusal stops what `DEV-RULES.ARC` § Amend scope allows,
-  a same-concern fixup to the latest unpushed commit, and sends a session to a raw `git commit --amend`. The wrapper's
-  log shows 21 amend attempts in the five months before 2026-10-13. Open before lifting it: why the review that added
-  the refusal still found wrapper amends losing capture identity after the attribution had landed.
-- _Approach:_ Find what `d6be6d57c5`'s finding saw, then let the command amend an unpushed commit on the store and keep
-  its refusal for a pushed one (`readPushedHead`). The wrappers are to be streamlined, not dropped, and their fixed
-  grammar keeps an amend of an unpushed commit, so this change stands under it. Not part of this: a rewrite that writes
-  a new author line (`history-policy`'s inbound entry `81eba7e1`), and an amend after a unit's last task closes, which
-  `autonomy-levels` holds for part 2's spec.
-- _Sequencing:_ before launch, and before `interlock-release-refinement` starts, since that unit rewrites this command.
+  its copy key. But the default close leaves a commit whose copy key matches a stored capture out of its capture set
+  (`computeDefaultCaptureSet`), so an amended commit's new SHA is never recorded, and an amend with no close writes
+  nothing. Meanwhile the refusal stops what `DEV-RULES.ARC` § Amend scope allows, a same-concern fixup to the latest
+  unpushed commit, and sends a session to a raw `git commit --amend`: the wrapper's log shows 21 amend attempts in the
+  five months before 2026-10-13.
+- _Approach:_ Build the amend admission with the streamlined commit command, whose fixed grammar keeps an amend of an
+  unpushed commit: meet A4's two conditions, or change A4 and say why. Keep the refusal for a pushed commit
+  (`readPushedHead`; entry `3674f3ef` holds what that reading misses). Not part of this: a rewrite that writes a new
+  author line (`history-policy`'s inbound entry `81eba7e1`), and the amend cases `unit-scoped-review`'s entry `e965717d`
+  holds for part 2's spec.
+- _Sequencing:_ with this unit's build. It is no longer an Errand ahead of the prerelease, since the remapping that plan
+  assumed does not exist yet. Until this lands the command refuses every amend, as today.
 - _Captured during:_ `autonomy-levels` draft-design, the release-wrappers comparison, 2026-12-22
