@@ -121,22 +121,12 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
   read.
 
     - `[ ]` **2.1.a Check both ends of a move**
-        - `routeEntry` runs on the runner. It observes both lists, the primary record of a design unit or Errand at
-          either end and, for a personal entry, the mover's queue.
-        - The observation replaces the write of the primary record that `bindPrimaryAuthority` makes today as a guard.
-        - Every attempt judges again whether the move is allowed.
-        - `mayRemoveEntry` gains the rule that only an Errand's owner takes an entry out of its description.
-        - Build `test-first` (one behavior at a time):
-            - an unrelated capture lands after the check: the move goes again and lands
-            - the same entry is moved elsewhere after the check: the move refuses, and names the new home when a receipt
-              records it
-            - another session queues a personal entry after the listing: the move refuses, and the entry and the queue
-              are unchanged
-            - the queue changes in another way: the move goes again and lands
-            - someone starts the entry before a fold moves it: the move refuses, before any text is copied
-            - the destination stops taking entries after the check: the move refuses
-            - an entry in flight in this clone is left, and its Errand is named
-            - someone other than its owner tries to route an entry out of an open Errand: the move refuses
+        - `moveDecision` in `route-move.ts` observes both lists, the primary record at either end and, for a personal
+          entry, the mover's queue. `prepareEntryMove` no longer guards the primary records. Starts and returns, which
+          carry no observations yet, add that guard themselves (`guardPrimaries`) until Phase 3.
+        - `leaveInFlight` and `readInFlight` in `in-flight-check.ts` hold the in-flight rule for every later command. A
+          marker that cannot be read is a warning beside the move.
+        - An added entry observes only the record that says whether its destination takes entries.
 
     - `[ ]` **2.1.b A late edit names the copy it replaces**
         - A move that would replace the copy at the entry's new home takes `--home-version`. Without it the move refuses
