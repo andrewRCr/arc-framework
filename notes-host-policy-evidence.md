@@ -46,8 +46,46 @@ there (#1595).
   `BLOCKED` or `DIRTY` where a review, a check or a conflict was outstanding. Another reader sampling public drafts the
   same day often found `UNKNOWN`.
 - `gh pr merge` treats `CLEAN`, `HAS_HOOKS` and `UNSTABLE` as mergeable now (`isImmediatelyMergeable`) and offers its
-  administrator override on `BLOCKED` and `BEHIND` (`allowsAdminOverride`). No pull request was found that shows what
-  the state reads for an account allowed to bypass a rule that is not met.
+  administrator override on `BLOCKED` and `BEHIND` (`allowsAdminOverride`). What the state reads for an account that may bypass is tested below.
+
+## What an account that may bypass the rules sees
+
+Tested on 2026-12-22 in a private repository made for it, by its administrator, with the exact request `mergePinned`
+sends. The repository is archived. Both APIs gave the same state each time.
+
+| Pull request                                            | State   | `viewerCanMergeAsAdmin` | ARC's merge request         |
+| ------------------------------------------------------- | ------- | ----------------------- | --------------------------- |
+| Required check missing, classic, bypass allowed         | BLOCKED | true                    | landed                      |
+| Required check missing, ruleset, bypass allowed         | BLOCKED | true                    | landed                      |
+| Review missing, classic, bypass allowed                 | BLOCKED | true                    | landed                      |
+| Review missing, ruleset, bypass allowed                 | BLOCKED | true                    | landed                      |
+| Open review thread, ruleset, bypass allowed             | BLOCKED | true                    | landed                      |
+| Behind a required current base, classic, bypass allowed | BEHIND  | true                    | landed                      |
+| Linear history required, classic, bypass allowed        | CLEAN   | true                    | landed a merge commit       |
+| Required check missing, ruleset, no bypass              | BLOCKED | false                   | refused, 405                |
+| Required check pending, classic, no bypass              | BLOCKED | not read again          | refused, 405                |
+| Draft, no rules                                         | CLEAN   | false                   | refused, 405: still a draft |
+| Rebase conflict on an earlier commit, no rules          | CLEAN   | false                   | rebase refused, 405         |
+
+- **The state is reliable for such an account.** It read `BLOCKED` under classic rules and rulesets alike, so the
+  question the draft left for the spec is answered and the design stands.
+- **The merge request is no backstop for it.** GitHub landed every blocked pull request the account could bypass. So on
+  `main` today, an approval from such an account lands past a missing review or an open thread; ARC's own check reading
+  is what stops it for a missing check.
+- **`refUpdateRule` hides rules the account may bypass.** For the branch that requires linear history it said
+  `requiresLinearHistory: false`, while `branchProtectionRule` said `true`, which this account can read. The state was
+  `CLEAN`, and a merge commit landed. So the merge method has to read `branchProtectionRule` where it is visible, and
+  `refUpdateRule` otherwise. This corrects the draft's § The merge method follows the branch. `rules/branches/{branch}`
+  listed ruleset rules in full.
+- **`BEHIND` can hide a missing check.** The branch read `BEHIND` before and after its required check passed. A
+  reconcile makes a new head, so the check is read again there.
+- **`canBeRebased` works for the conflict case.** It read `false` where only an earlier commit conflicts, with the state
+  `CLEAN`. The REST answer carries the same fact as `rebaseable`.
+- **Timing.** After a base move the state read `clean`, then `unknown` at 1.2 s, then `clean` from 2.3 s. The first
+  `clean` was the state before GitHub had noticed the move. After a draft with its check passed was marked ready, it
+  stayed `clean` for all of the 4 seconds watched. When a passed check went back to pending, it read `blocked` at once.
+- **A busy repository refuses with 429,** "Too many merges are in progress". `mergePinned` counts only 405, 409 and 422
+  as a refusal by the host.
 
 ## Where the merge state fits in the code
 
@@ -134,8 +172,8 @@ the same. Traced in source, not run. That unit takes the case (its amendment A9,
   for `approval-required` they only name it.
 - On a host refusal at an unmoved base, `mergeIntegration` records `merge-blocked` through `invalidated` and returns
   `host-refused / stop`. Read in source, not run.
-- GitHub's `PullRequest.viewerCanMergeAsAdmin` says whether the signed-in account can bypass branch protections. Whether
-  ARC's merge request uses that bypass was not tested.
+- GitHub's `PullRequest.viewerCanMergeAsAdmin` says whether the signed-in account can bypass the branch's rules,
+  rulesets included. ARC's merge request uses that bypass: see § What an account that may bypass the rules sees.
 
 ## Review history
 
