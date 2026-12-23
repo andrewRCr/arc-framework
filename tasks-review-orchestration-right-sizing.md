@@ -869,7 +869,7 @@ continuation, session start follows the split, and the asks read what they show 
 - _Note:_ Re-checked at this phase's entry: `notes-review-orchestration-right-sizing.md` § Phase 6's entry re-check.
   Each builder gets the re-check's report.
 
-    - `[ ]` **6.1.a One vocabulary for the head-bound vehicles**
+    - `[x]` **6.1.a One vocabulary for the head-bound vehicles**
         - Every printed review result whose next action is not terminal carries `continuation`
           (`review-continuation.ts`): the remedies' argv and exact stdin, the members only the caller supplies, and an
           opaque reference with its lifetime for the singleton's resume token and the checkpoint handle. Inner envelopes
