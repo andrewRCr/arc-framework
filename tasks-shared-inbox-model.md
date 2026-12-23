@@ -738,8 +738,8 @@ review.
           (`settleStorePartialCapture`). Choose it as if that Errand had ended.
         - Build `test-first` (one behavior at a time):
             - a queued entry waits on the closing Errand: the close offers that entry, and starting from the offer works
-            - the closing Errand holds a queued entry, in either kind of close: the close reports the entry as finished
-              with it, offers the next ready one, and leaves the queue as it was
+            - the closing Errand holds a queued entry: the close reports the entry as finished with it, offers the next
+              ready one, and leaves the queue as it was
 
     - `[ ]` **4.4.c Say "queued"**
         - Replace "execute-bound" in the text a person sees, starting with `buildErrandNextResult`. State kept in
