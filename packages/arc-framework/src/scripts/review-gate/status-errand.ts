@@ -1,5 +1,6 @@
 /** Positive Errand identity and exact-head lane progress for review status. */
 
+import { attemptsObligationLevel, boundObligationLevel, type ObligationLevelBind } from "./status-obligation-level.js";
 import { sameOwner } from "../../lib/store/identity.js";
 import { matchingOrdinaryErrand, readStoredStatusErrandSelection, type ErrandStatusSelection } from "./status-errand-selection.js";
 import { rethrowNativeRefusal } from "../../lib/store/native-refusal.js";
@@ -50,9 +51,7 @@ import { projectReviewPolicyAttempt } from "./policy/review-policy-driver.js";
 import { compareStandingReviewEvidence } from "./runtime/standing-review-comparison.js";
 import { projectAcceptedStopStatus, readAcceptedStopComparison } from "./runtime/accepted-stop-policy.js";
 import { errandReviewBranchAtHead as branchAtHead, readOpenErrandLook, readErrandDifferenceRoute } from "./runtime/errand-act-closure.js";
-import type {
-  ReviewAdditionalPassAuthorization, ReviewCeilingOverride, ReviewResolveEnvelope,
-} from "./policy/review-policy-driver.js";
+import type { ReviewAdditionalPassAuthorization, ReviewCeilingOverride, ReviewResolveEnvelope } from "./policy/review-policy-driver.js";
 import { projectGitReviewContributionApplicability } from "./policy/git-review-contribution-applicability.js";
 import { ReviewContributionApplicabilitySelectorSchema } from "./policy/review-contribution-applicability.js";
 import {
@@ -809,7 +808,8 @@ type ErrandRoutedObligationInput = ReviewInvocationInput & {
   readonly currentBaseOid?: string;
   readonly baseMovement?: BaseMovementObservation | null;
 } & Pick<Parameters<typeof readErrandStatusPassGrants>[0], "ceilingOverride" | "additionalPassAuthorization">
-  & { readonly sourceId?: string; readonly localCodeReaderUnavailable?: true };
+  // the bind receives the level the terms of the Errand's recorded review set, where they owe review
+  & { readonly sourceId?: string; readonly localCodeReaderUnavailable?: true; readonly bindObligationLevel?: ObligationLevelBind };
 
 /**
  * read an Errand's standard-review obligation once a strict identity matches the target branch, or null when none claims
@@ -862,6 +862,7 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
     if (openLook !== undefined) return { state: "blocked", scope: "errand", detail: openLook.remedy, openLook };
     const { progress, grants, selectOwner } = await readErrandStatusPassGrants({ ...input, exec,
       operationStore: store, repositoryId, claimId: selected.record.claimId });
+    if (progress.status === "recorded") input.bindObligationLevel?.(attemptsObligationLevel(progress.attempts));
     const stop = await readErrandAcceptedStopStatus({ ...input, exec, owner: selected.workItem, repositoryId });
     if (stop !== undefined && grants.additionalPassAuthorization?.basis === undefined) return stop;
     const standing = family.mode === "stored" && selected.workItem !== undefined
@@ -976,6 +977,7 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
       || result.target.headSha !== input.target.headSha) {
       return blocked("The terminal review producer does not match the exact Errand claim and head.");
     }
+    input.bindObligationLevel?.(boundObligationLevel(result.requirement.obligation));
     if (refused && heldPredecessor === undefined) {
       const settlement = pendingHostedSettlement(terminal);
       if (settlement !== null) return projectHostedSettlementRefusal(settlement);

@@ -78,9 +78,10 @@ it("observes a hosted completion behind an earlier store capture", async () => {
     expect(completed.exitCode, completed.stdout + completed.stderr).toBe(0);
     const terminal = HostedAwaitCommandResultSchema.parse(JSON.parse(completed.stdout));
     if (terminal.state !== "clean") throw new Error(completed.stdout);
-    const { completion, responseSourceRef, hostedResultId, attempt, reviewCopyInDiff, ...observed } = terminal;
+    const { completion, responseSourceRef, hostedResultId, attempt, reviewCopyInDiff, requiredChecks, requiredChecksDetail,
+      hostReview, ...observed } = terminal;
     expect(reviewCopyInDiff).toBe("not-held");
-    void [completion, responseSourceRef, hostedResultId, attempt];
+    void [completion, responseSourceRef, hostedResultId, attempt, requiredChecks, requiredChecksDetail, hostReview];
     const context = { cwd: fixture.cwd, exec: reads.exec, reads, store: reads.store, workItem: fixture.workItem };
     const { family } = createReviewCompositionContext(context);
     const result = await observeHostedCompletion({ ...context, family }, {
@@ -312,7 +313,7 @@ it("holds a singleton's accepted stop ahead of a later hosted request", async ()
   await seedSingletonPredecessor(fixture);
   const offered = await fixture.stop({ schemaVersion: 1, action: "offer" });
   expect(offered.exitCode, offered.stdout + offered.stderr).toBe(0);
-  const stopped = await fixture.stop({ schemaVersion: 1, action: "accept", ...JSON.parse(offered.stdout).payload,
+  const stopped = await fixture.stop({ schemaVersion: 1, action: "accept", offerReference: JSON.parse(offered.stdout).payload.offerReference,
     judgment: { mode: "owner-accepted", covers: "The difference from the earlier read.", reason: "Accept the remaining review risk." } });
   expect(JSON.parse(stopped.stdout), stopped.stdout + stopped.stderr).toMatchObject({ state: "owner-accepted" });
   const before = await fixture.claims();
@@ -837,6 +838,15 @@ it("keeps a reservation open for a fresh read after a refused completion", async
     payload: { pass: 2, coverage: "complete" } });
 }, laneBarTimeout);
 
+/** a printed await result without the waited head's checks and host review, which every call reads again */
+function sealedPart(stdout: string): unknown {
+  const { requiredChecks, requiredChecksDetail, hostReview, ...sealed } = JSON.parse(stdout) as Record<string, unknown>;
+  expect(requiredChecks).toEqual(expect.any(String));
+  expect(hostReview).toMatchObject({ state: expect.any(String) });
+  void requiredChecksDetail;
+  return sealed;
+}
+
 it("seals completion observations in the result identity and replays them", async () => {
   const fixture = await hostedCheckout();
   const request = await fixture.request({ launch: await fixture.launchInput() });
@@ -859,7 +869,7 @@ it("seals completion observations in the result identity and replays them", asyn
   await fixture.unavailableBase();
   const replay = await fixture.awaitReview(action);
   expect(replay.exitCode, replay.stdout + replay.stderr).toBe(0);
-  expect(JSON.parse(replay.stdout)).toEqual(JSON.parse(first.stdout));
+  expect(sealedPart(replay.stdout)).toEqual(sealedPart(first.stdout));
 }, testTimeout);
 
 it("replays a hosted result with no launch or completion observation", async () => {
@@ -886,7 +896,7 @@ it("replays a hosted result with no launch or completion observation", async () 
   await fixture.unavailableBase();
   const replay = await fixture.awaitReview(action);
   expect(replay.exitCode, replay.stdout + replay.stderr).toBe(0);
-  expect(JSON.parse(replay.stdout)).toEqual(completed);
+  expect(sealedPart(replay.stdout)).toEqual(sealedPart(first.stdout));
 }, testTimeout);
 
 it("admits the merge base of the observed remote tip instead of the local base branch", async () => {

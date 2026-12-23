@@ -125,7 +125,7 @@ it("owes completion notes for a fix given with a stop until they are composed", 
     fixes: [{ kind: "criteria", pass: approval.payload.key.number, findingIds: ["F1"] }], withdrawals: [] } }) as
     { state: string; payload: Record<string, unknown> };
   expect(offered).toMatchObject({ state: "offered" });
-  expect(await f.run(handleReviewStop, { schemaVersion: 1, action: "accept", ...offered.payload, judgment: {
+  expect(await f.run(handleReviewStop, { schemaVersion: 1, action: "accept", offerReference: offered.payload.offerReference, judgment: {
     mode: "owner-accepted", reason: "Accept the deferred follow-up.", covers: "F1's read.",
     postPublicationFixes: [{ fixId: "F1", shippedOutcomeChanged: false, addsDeferral: true }] } })).toMatchObject({ state: "owner-accepted" });
   const expected = owed(`F1 adds a deferral. ${alignment}`);

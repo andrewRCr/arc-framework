@@ -16,6 +16,10 @@ import { SingletonPrePublicationResultSchema } from "../../../../../src/scripts/
 import { StandardReviewPolicyCommandRequestSchema } from "../../../../../src/scripts/review-gate/policy/review-policy-driver.js";
 import { projectReviewTerms } from "../../../../../src/scripts/review-gate/review-resolve-envelope.js";
 import { ReviewResolvePrintedEnvelopeSchema } from "../../../../../src/scripts/review-gate/review-resolve-continuations.js";
+import { ReviewContinuationSchema, type ReviewContinuation }
+  from "../../../../../src/scripts/review-gate/core/review-continuation.js";
+import { stopAcceptance } from "../../../../../src/scripts/review-gate/core/review-stop-continuation.js";
+import { responseApproval, separationReply } from "../../../../../src/scripts/review-gate/review-respond-continuations.js";
 
 function registeredEnvelopes(): Map<string, z.ZodType> {
   const envelopes = new Map<string, z.ZodType>();
@@ -74,6 +78,17 @@ const NAMED_IN_PAYLOAD: Record<string, string> = {
   "arc integrate merge awaiting-checks / retry": "payload.retry",
 };
 
+const ask = { reference: `sha256:${"a".repeat(64)}`, revision: `sha256:${"b".repeat(64)}` };
+const source = { kind: "local", attemptRef: "arc-review-source:v1:read" };
+
+/** the arms that wait on an Owner's decision, each composed from its smallest request */
+const OWNER_PAUSES: Record<string, () => ReviewContinuation> = {
+  "review-stop-envelope offered / obtain-owner-acceptance": () => stopAcceptance("arc-review-stop-offer:v1:offered"),
+  "review-respond-envelope awaiting-approval / obtain-approval": () => responseApproval({ schemaVersion: 1, source }, ask, false),
+  "review-respond-envelope separation-failure / accept-or-rerun": () =>
+    separationReply({ schemaVersion: 1, pendingLocalAttestation: { schemaVersion: 1 } }, ask),
+};
+
 /** a member that names what runs next: required, and able to carry an argv */
 function names(arm: z.ZodObject, member: string): boolean {
   const schema: unknown = arm.shape[member];
@@ -128,6 +143,17 @@ describe("the review continuation inventory", () => {
   it("keeps only arms that still name no command", () => {
     const uncontinued = new Set(inventory().filter(row => row.class === "uncontinued").map(row => row.key));
     expect(Object.keys({ ...KEPT, ...NAMED_IN_PAYLOAD }).filter(key => !uncontinued.has(key))).toEqual([]);
+  });
+
+  it("types each Owner decision as a pause its command answers by the ask's reference", () => {
+    const continued = new Set(inventory().filter(row => row.class === "continued").map(row => row.key));
+    for (const [key, compose] of Object.entries(OWNER_PAUSES)) {
+      expect(continued.has(key), key).toBe(true);
+      const { reference, ...continuation } = compose();
+      expect(continuation, key).toMatchObject({ awaits: "owner-decision", supply: expect.arrayContaining([expect.anything()]) });
+      expect(reference, key).toMatchObject({ value: expect.any(String), lifetime: expect.any(String) });
+      expect(ReviewContinuationSchema.safeParse(continuation).success, key).toBe(false);
+    }
   });
 
   it("tells the hand-composed Errand entry apart from the terms a resolve result reports", () => {

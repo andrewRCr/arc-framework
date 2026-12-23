@@ -12,6 +12,8 @@ import { routeDischargeCoverageOffer, type ReviewStatusRoute } from "./status-ro
 import { z } from "zod";
 import { PublishedContinuePrePublicationActionSchema } from "./policy/integration-boundary-locus-shared.js";
 import type { UnreservedReviewObligation } from "./status-unreserved-obligation.js";
+import { refineObligationLevel, ReviewStatusObligationLevelSchema, stateObligationLevel, type BoundObligationLevel }
+  from "./status-obligation-level.js";
 import { NativeReviewOperationRefSchema, nativeReviewOperationReferenceMatches } from "./core/review-operation-reference.js";
 
 import {
@@ -1033,6 +1035,7 @@ const ReviewStatusBaseShape = {
   baseMovementCause: z.enum(["read-failed", "ambiguous", "unrelated"]).optional(),
   deliveryCursor: DeliveryReviewCursorSchema.optional(),
   localReadRequired: z.boolean().optional(),
+  obligationLevel: ReviewStatusObligationLevelSchema.optional(),
 };
 
 const ReviewStatusSettledSchema = z.strictObject({
@@ -1278,7 +1281,7 @@ const ReviewStatusResultSchemaInternal: z.ZodType<ReviewStatusResult> = z.union(
   ReviewStatusCoverageRequiredSchema,
   ReviewStatusDriverRefusalSchema,
   ReviewStatusBlockedSchema,
-]);
+]).superRefine(refineObligationLevel);
 export const ReviewStatusResultSchema: z.ZodType<ReviewStatusResult> = ReviewStatusResultSchemaInternal;
 
 /** Bind an eligible delivery-member continuation to the exact Owner-terminus mutation offer. */
@@ -1331,6 +1334,8 @@ export interface ReviewStatusObservation {
   requiredChecks: RequiredCheckStatus;
   hostReview?: HostReviewStatus;
   routedObligation: RoutedReviewObligation | UnreservedReviewObligation;
+  /** the level the review terms read for this head set, where they owe review */
+  obligationLevel?: BoundObligationLevel;
   currentBaseOid: string | null;
   baseContained: boolean;
   workUnitId?: string;
@@ -1381,6 +1386,11 @@ function projectReviewBaseMovement(observation: ReviewStatusObservation): {
   };
 }
 
+/** a plain review-required obligation names its state and detail and no action, comparison or later read */
+function namesOnlyItsState(obligation: object): boolean {
+  return Object.keys(obligation).every(member => member === "state" || member === "detail");
+}
+
 function projectLocalReadStatus(base: z.infer<z.ZodObject<typeof ReviewStatusBaseShape>>, required: boolean): ReviewStatusResult {
   const obligation = base.routedObligation;
   const local = { ...base, requiredChecks: "unavailable" as const,
@@ -1396,7 +1406,7 @@ function projectLocalReadStatus(base: z.infer<z.ZodObject<typeof ReviewStatusBas
     return { ...local, state: "review-required", nextAction: "review-local-resume", localReadRequired: true,
       action: obligation.localResumeAction };
   }
-  if (obligation.state === "review-required" && (Object.keys(obligation).length === 2
+  if (obligation.state === "review-required" && (namesOnlyItsState(obligation)
     || ("laterRead" in obligation && obligation.laterRead?.kind === "local")) && base.currentBaseOid !== null) {
     return { ...local, state: "review-required", nextAction: "run-review", localReadRequired: true };
   }
@@ -1407,7 +1417,7 @@ function projectLocalReadStatus(base: z.infer<z.ZodObject<typeof ReviewStatusBas
     reason: "status-unavailable", detail, remedy: reviewStatusRetryRemedy(base.target) };
 }
 
-/** reduce exact or local-only target evidence to one orchestration action */
+/** reduce exact or local-only target evidence to one orchestration action, stating the level of any owed review */
 export async function resolveReviewStatus(
   input: ReviewStatusTargetInput,
   port: ReviewStatusPort,
@@ -1421,6 +1431,11 @@ export async function resolveReviewStatus(
     request.additionalPassAuthorization,
     ...(request.localCodeReaderUnavailable === undefined ? [] : [request.localCodeReaderUnavailable] as const),
   );
+  return stateObligationLevel(composeObservedReviewStatus(request, observation), observation.obligationLevel);
+}
+
+function composeObservedReviewStatus(request: z.output<typeof ReviewStatusTargetInputSchema>,
+  observation: ReviewStatusObservation): ReviewStatusResult {
   const actualHeadSha = ObjectIdSchema.parse(observation.actualHeadSha);
   const conjunction = "conjunction" in observation.routedObligation
     ? observation.routedObligation.conjunction

@@ -187,8 +187,10 @@ it.each(["criteria", "code"] as const)("recovers one joint reply when the %s rea
   const request = jointProposal(source, criteria);
   const onlyCode = await f.review(["respond"], { ...request, criteria: undefined });
   expect(readResult(onlyCode, 1)).toMatchObject({ error: { message: expect.stringContaining(criteria.launchId) } });
-  const firstCall = printedRespond(readResult(await f.review(["respond"], request), 0));
+  const printed = readResult(await f.review(["respond"], request), 0);
+  const firstCall = printedRespond(printed);
   if (firstCall.state !== "awaiting-approval" || firstCall.payload.ask === undefined) throw new Error("Expected a single ask");
+  expect(printed).toMatchObject({ continuation: { awaits: "owner-decision", reference: { value: firstCall.payload.ask.reference } } });
   expect(firstCall.payload.dispositionReportText).toContain(`**Criteria read** · ${criteria.dispositions.length}`);
   expect(firstCall.payload.dispositionReportText).toContain("1 minor");
   const { reference, revision, groups } = firstCall.payload.ask;
@@ -299,7 +301,7 @@ it("shows the criteria a mixed stop waives and records the same criteria after r
     pair: first.payload.stopPreview.offer.pair,
     fixes: [{ kind: "code", findingIds: [finding.findingId] }, { kind: "criteria", pass: 1, findingIds: ["coverage:F1"] }],
   } } } } });
-  const accepted = readResult(await f.review(["stop"], { schemaVersion: 1, action: "accept", ...approved.payload.stopOffer.payload,
+  const accepted = readResult(await f.review(["stop"], { schemaVersion: 1, action: "accept", offerReference: approved.payload.stopOffer.payload.offerReference,
     judgment: { mode: "owner-accepted", covers: "The code and criteria fix reads.", reason: "Accept both readings as unconfirmed." } }), 0);
   expect(accepted).toMatchObject({ state: "owner-accepted", payload: { acceptedRisk: {
     unconfirmedCriteria: first.payload.stopUnconfirmedCriteria,
@@ -452,7 +454,7 @@ it("offers the ceiling choice and an exact stop when the criteria fix needs a co
     pair: ask.payload.stopPreview.offer.pair, fixes: [{ kind: "criteria", pass: 1, findingIds: ["coverage:F1"] }],
   } } } } });
   // the stop takes the reply's answers from the round, where no launch follows the fix
-  const accept = { schemaVersion: 1, action: "accept", ...approved.payload.stopOffer.payload, fixRound: approved.payload.fixRound,
+  const accept = { schemaVersion: 1, action: "accept", offerReference: approved.payload.stopOffer.payload.offerReference, fixRound: approved.payload.fixRound,
     judgment: { mode: "owner-accepted", covers: "The criteria and code reads after the fix.", reason: "Accept the unconfirmed criterion." } };
   const round = parseReviewFixRound(approved.payload.fixRound);
   const otherFixes = bindReviewFixRound({ ...round, criteria: { pass: 2, findingIds: ["coverage:F1"] } });
@@ -528,7 +530,8 @@ it.each(["accept", "rerun"] as const)("can %s an exact separation failure in the
   expect(answer).toMatchObject({ argv: ["arc", "review", "respond", "-"], stdin: request });
   const first = readResult(await f.review(["respond"], request), 0);
   expect(first).toMatchObject({ state: "separation-failure", nextAction: "accept-or-rerun",
-    payload: { stop, dispositionReportText: expect.stringContaining(stopped.payload.disclosureLine) } });
+    payload: { stop, dispositionReportText: expect.stringContaining(stopped.payload.disclosureLine) },
+    continuation: { awaits: "owner-decision", reference: { value: first.payload.ask.reference } } });
   expect(publicResult.parse(first)).toEqual(first);
   const resumed = readResult(await f.review(["respond"], request), 0);
   expect(resumed).toEqual(first);

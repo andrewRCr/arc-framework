@@ -28,6 +28,11 @@ type Request = Readonly<Record<string, unknown>>;
 type Result = z.infer<typeof ReviewRespondCommandEnvelopeSchema>;
 type Ask = { reference: string; revision: string; edits?: readonly unknown[] };
 
+const RESPONSE_ASK_LIFETIME = "It names the read this response answers; the reply also carries the ask's revision, "
+  + "and refuses either once they are not the ask the same request composes now, as after any edit to the offer.";
+const SEPARATION_ASK_LIFETIME = "It names the local operation whose result failed separation; the reply also carries the "
+  + "ask's revision, and refuses either once the failure's result, condition, disclosure or remedies differ from the ask's.";
+
 function withoutMembers(request: Request, ...members: string[]): Request {
   return Object.fromEntries(Object.entries(request).filter(([member]) => !members.includes(member)));
 }
@@ -39,7 +44,7 @@ function criteriaRequest(request: Request): boolean {
 }
 
 /** the Owner's approval of the offered response, answering its ask */
-function approvalContinuation(request: Request, ask: Ask | undefined, criteria: boolean): ReviewContinuation {
+export function responseApproval(request: Request, ask: Ask | undefined, criteria: boolean): ReviewContinuation {
   const invariant = "The response is offered for the Owner's approval.";
   if (ask === undefined) {
     return reviewContinuation({ invariant, correction: "Submit the approved response", argv: RESPOND_ARGV,
@@ -58,7 +63,8 @@ function approvalContinuation(request: Request, ask: Ask | undefined, criteria: 
       { path: ["reply", "approval"], detail: "The Owner's approvedBy and approvedAt." },
       ...(criteria ? [] : [{ path: ["reply", "policyRequest"],
         detail: "The lane's resolve request, bound to the payload's approvalPolicyBinding." }]),
-    ] });
+    ],
+    reference: { value: ask.reference, lifetime: RESPONSE_ASK_LIFETIME }, awaits: "owner-decision" });
 }
 
 /** the round's later steps take its reference alone, with the judgment each adds */
@@ -98,11 +104,21 @@ function fixContinuation(request: Request, payload: Extract<Result, { state: "re
     supply: [{ path: ["marks"], detail: "The author's marks for the criteria the fixes touched." }] });
 }
 
+/** the Owner's choice to accept a read that failed separation or to rerun it, answering its ask */
+export function separationReply(request: Request, ask: Ask): ReviewContinuation {
+  return reviewContinuation({ invariant: "The Owner decides whether to accept the result or rerun it.",
+    correction: "Reply to the ask", argv: RESPOND_ARGV,
+    stdin: { ...withoutMembers(request, "separationReply"), separationReply: { reference: ask.reference, revision: ask.revision } },
+    supply: [{ path: ["separationReply", "action"],
+      detail: "accept, with the Owner's acceptedBy and acceptedAt, or rerun, with the prepare request." }],
+    reference: { value: ask.reference, lifetime: SEPARATION_ASK_LIFETIME }, awaits: "owner-decision" });
+}
+
 function nameAfterRespond(request: Request, result: Result): ReviewContinuation | undefined {
   if (KEPT.has(result.state) || KEPT.has(`${result.state} ${result.nextAction}`)) return undefined;
   switch (result.state) {
     case "awaiting-approval":
-      return approvalContinuation(request, result.payload.ask, criteriaRequest(request));
+      return responseApproval(request, result.payload.ask, criteriaRequest(request));
     case "ready-to-fix": return fixContinuation(request, result.payload);
     case "settled": case "already-settled":
       return "operationId" in result.payload ? reduceContinuation(result.payload, "The response is settled.") : undefined;
@@ -112,13 +128,7 @@ function nameAfterRespond(request: Request, result: Result): ReviewContinuation 
         argv: RESPOND_ARGV, stdin: withoutMembers(request, "verifiedFix", "settledFixTarget"),
         supply: [{ path: ["verifiedFix"], detail: "The performed fix's check result, or its applicability and evidence." }] });
     case "stale-target": return prepareContinuation("The head moved after the read.");
-    case "separation-failure":
-      return reviewContinuation({ invariant: "The Owner decides whether to accept the result or rerun it.",
-        correction: "Reply to the ask", argv: RESPOND_ARGV,
-        stdin: { ...withoutMembers(request, "separationReply"),
-          separationReply: { reference: result.payload.ask.reference, revision: result.payload.ask.revision } },
-        supply: [{ path: ["separationReply", "action"],
-          detail: "accept, with the Owner's acceptedBy and acceptedAt, or rerun, with the prepare request." }] });
+    case "separation-failure": return separationReply(request, result.payload.ask);
     case "rerun-local-review":
       return reviewContinuation({ invariant: "The Owner chose to rerun the read.", correction: "Prepare it again",
         argv: LOCAL_PREPARE_ARGV, stdin: result.payload.prepareInput });

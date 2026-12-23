@@ -275,6 +275,8 @@ export const HostedAwaitActionSchema = z.strictObject({
   schemaVersion: z.literal(1),
   handle: HostedAwaitHandleSchema,
   operationRef: NativeReviewOperationRefSchema.optional(),
+  deadline: z.iso.datetime({ offset: true }).optional()
+    .describe("The wait's absolute deadline, carried so a rerun resumes against it; absent, the request's attention window"),
 }).refine(action => action.operationRef === undefined
   || nativeReviewOperationReferenceMatches(action.operationRef, action.handle.admission.admissionId),
 { path: ["operationRef"], message: "reference must match the hosted admission" }).readonly();
@@ -286,9 +288,9 @@ export type HostedAwaitAction = z.infer<typeof HostedAwaitActionSchema>;
  * @param handle - Durable identity and target binding for the acknowledged request.
  * @returns A schema-validated action accepted directly by the hosted-await command.
  */
-export function hostedAwaitAction(handle: HostedRequestHandle, operationRef?: string): HostedAwaitAction {
+export function hostedAwaitAction(handle: HostedRequestHandle, operationRef?: string, deadline?: string): HostedAwaitAction {
   return HostedAwaitActionSchema.parse({ schemaVersion: 1, handle,
-    ...(operationRef === undefined ? {} : { operationRef }) });
+    ...(operationRef === undefined ? {} : { operationRef }), ...(deadline === undefined ? {} : { deadline }) });
 }
 
 /** Compare a durable hosted request handle with its lane-progress binding. */

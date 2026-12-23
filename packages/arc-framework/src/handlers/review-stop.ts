@@ -8,6 +8,7 @@ import { ReviewStopRequestSchema } from "../scripts/review-gate/core/review-stop
 import { continueAfterStop, ReviewStopCommandEnvelopeSchema } from "../scripts/review-gate/core/review-stop-continuation.js";
 import type { ReviewInvocationOptions } from "../scripts/review-gate/runtime/invocation.js";
 import { executeReviewStop } from "../scripts/review-gate/runtime/review-stop-command.js";
+import { ReviewStopOfferError } from "../scripts/review-gate/core/review-stop-offer-reference.js";
 
 /** emit one proposed or recorded stop for the owning checkout */
 export async function handleReviewStop(source: string, overrides: Partial<ReviewHandlerBoundary> = {},
@@ -18,5 +19,6 @@ export async function handleReviewStop(source: string, overrides: Partial<Review
     resultSchema: ReviewStopCommandEnvelopeSchema, continueWith: continueAfterStop,
     dependencies: { ...defaultReviewHandlerBoundary(), ...overrides },
     checkRepository: root => requireReviewRepository(exec, root),
+    remedyFor: error => error instanceof ReviewStopOfferError ? error.remedy : undefined,
     execute: (request, cwd) => executeReviewStop(ReviewStopRequestSchema.parse(request), { ...invocation, commandReads, cwd, exec }) });
 }

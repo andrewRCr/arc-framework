@@ -171,7 +171,7 @@ async function cancelPendingLocal(fixture: Fixture, operationId: string, launch:
 async function acceptFirstStop(fixture: Fixture) {
   const offered = readResult(await fixture.stop({ schemaVersion: 1, action: "offer" }), 0);
   expect(offered).toMatchObject({ state: "offered", payload: { offer: { passCount: 0 } } });
-  const accepted = await fixture.stop({ schemaVersion: 1, action: "accept", ...offered.payload,
+  const accepted = await fixture.stop({ schemaVersion: 1, action: "accept", offerReference: offered.payload.offerReference,
     judgment: { mode: "owner-accepted", covers: "The outstanding code read.", reason: "The Owner accepts the remaining risk." } });
   expect(readResult(accepted, 0)).toMatchObject({ state: "owner-accepted" });
   const routed = await fixture.resolve({ schemaVersion: 1, lane: "standard", target: fixture.action.target,

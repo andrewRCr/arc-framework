@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
-import { createHostedHandleFixture } from "../../fixtures/hosted-review.js";
+import { createHostedHandleFixture, hostedPendingWait } from "../../fixtures/hosted-review.js";
 import { candidateDecisionSelectionFixture } from "../../helpers/candidate.js";
 
 import {
@@ -810,7 +810,8 @@ describe("handleReviewStatus", () => {
       movement: "disjoint" as const, baseMovement: { coordinates: { repository: "owner/repo", changeRequest: 42,
         base: "b".repeat(40), head: statusTarget.headSha },
       overlap: { status: "available" as const, substantivePaths: [], regenerablePaths: [] } },
-      state: "review-required" as const, nextAction: "run-review" as const };
+      state: "review-required" as const, nextAction: "run-review" as const,
+      obligationLevel: "required" as const };
     const ceiling = { target: { repository: "owner/repo", pullRequest: 42, headSha: statusTarget.headSha }, lane: "standard",
       exhaustedPassCount: 1, nextPass: 2 };
     const store = inRepoStore(createDefaultStorePorts({ checkoutRoot: "/repo", exec: scriptGitExec([]).exec }));
@@ -877,6 +878,7 @@ describe("handleReviewStatus", () => {
       },
       state: "review-required" as const,
       nextAction: "run-review" as const,
+      obligationLevel: "required" as const,
     }));
 
     await handleReviewStatus({ workUnit: "example" }, undefined, {
@@ -893,6 +895,7 @@ describe("handleReviewStatus", () => {
       target: { headRef: "delivery/example/member-1" },
       state: "review-required",
       nextAction: "run-review",
+      obligationLevel: "required",
       movement: "disjoint",
       baseMovement: {
         coordinates: {
@@ -936,6 +939,7 @@ describe("handleReviewStatus", () => {
       },
       state: "review-required" as const,
       nextAction: "run-review" as const,
+      obligationLevel: "required" as const,
     }));
 
     await handleReviewStatus({
@@ -988,6 +992,7 @@ describe("handleReviewStatus", () => {
       },
       state: "review-required" as const,
       nextAction: "run-review" as const,
+      obligationLevel: "required" as const,
     }));
 
     await handleReviewStatus({
@@ -1056,6 +1061,7 @@ describe("handleReviewStatus", () => {
         },
         state: "review-required",
         nextAction: "run-review",
+        obligationLevel: "required",
       }),
       write: (text) => output.push(text),
       setExitCode: () => undefined,
@@ -1413,6 +1419,9 @@ describe("hosted review handlers", () => {
       state: "pending",
       nextAction: "await",
       elapsedMs: 120_000,
+      wait: hostedPendingWait(hostedHandle),
+      requiredChecks: "unavailable",
+      hostReview: { state: "unavailable", detail: "The host was not read." },
     }));
     const write = vi.fn();
 

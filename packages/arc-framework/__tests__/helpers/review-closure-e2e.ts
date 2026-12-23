@@ -303,7 +303,7 @@ export async function stopWithFix(review: Review, term: object) {
   const offer = readResult(await review(["stop"], { schemaVersion: 1, action: "offer",
     terms: { fixes: [term], withdrawals: [] },
   }), 0);
-  const stop = readResult(await review(["stop"], { schemaVersion: 1, action: "accept", ...offer.payload,
+  const stop = readResult(await review(["stop"], { schemaVersion: 1, action: "accept", offerReference: offer.payload.offerReference,
     judgment: { mode: "owner-accepted", reason: stopReason, covers: "The follow-up code read." },
   }), 0);
   expect(stop).toMatchObject({ state: "owner-accepted", payload: { decision: { choice: {

@@ -8,7 +8,7 @@ import type { RawGitExec } from "../../lib/git/exec.js";
 import { compareReviewToHead } from "../../lib/git/review-comparison.js";
 import { sameOwner, type OwnerIdentity } from "../../lib/store/identity.js";
 import { readStoredSubmissionBoundaryVersioned } from "../../lib/store/kinds/review/integration-boundary/access.js";
-import { readLatestReviewStartingPoint } from "../../lib/store/kinds/review/launch/starting-point.js";
+import { readLatestReviewStartingPointEvidence } from "../../lib/store/kinds/review/launch/starting-point.js";
 import type { LocalChangeRequestResolutionPort, LocalHeadAdvance } from "./change-request.js";
 import type { ReviewSubjectResolution } from "./core/review-subject.js";
 import { readLocalReviewBaseTip } from "./hosts/local/repository-target.js";
@@ -24,6 +24,7 @@ import { projectAcceptedStopStatus, readAcceptedStopComparison } from "./runtime
 import { readConfigSettings } from "../../lib/config/status-reader.js";
 import { resolveConfiguredLanePolicy } from "./policy/lane-policy-config.js";
 import { projectLaterReviewStatus } from "./status-driver-refusal.js";
+import { boundObligationLevel, type BoundObligationLevel } from "./status-obligation-level.js";
 
 type LocalStatusInput = ReviewInvocationInput & {
   readonly advance: LocalHeadAdvance;
@@ -36,7 +37,9 @@ type LocalStatusInput = ReviewInvocationInput & {
   readonly localCodeReaderUnavailable?: true;
 };
 
-type LocalStatusOwner = { readonly workItem?: OwnerIdentity; readonly workUnitId?: string };
+type LocalStatusOwner = { readonly workItem?: OwnerIdentity; readonly workUnitId?: string;
+  /** the level the publication boundary's reserved terms set, where it holds a reservation */
+  readonly reservedLevel?: BoundObligationLevel };
 
 async function readErrandOwner(input: LocalStatusInput, selection: Extract<ErrandStatusSelection, { kind: "matched" }>):
 Promise<LocalStatusOwner> {
@@ -85,13 +88,25 @@ async function readLocalStatusOwner(input: LocalStatusInput): Promise<LocalStatu
   if (boundary?.locus === "delivery-status-required" || boundary?.reservation?.target.kind === "delivery") {
     throw new Error("Delivery status requires its exact published target. Use the work unit's delivery status route.");
   }
-  return { workItem: invocation.workItem, workUnitId: subject.workUnitId };
+  const reservedLevel = boundObligationLevel(boundary?.reservation?.obligation.obligation);
+  return { workItem: invocation.workItem, workUnitId: subject.workUnitId, ...(reservedLevel === undefined ? {} : { reservedLevel }) };
 }
 
 const localRead = { state: "review-required", detail: "The current checkout head can be reviewed locally before its push." } as const;
 
+type LocalObligation = { readonly routedObligation: ReviewStatusObservation["routedObligation"];
+  readonly obligationLevel?: BoundObligationLevel };
+
+/** the local read's obligation with the level of the terms it read: the standing read's, else the boundary's */
 async function localReviewObligation(input: LocalStatusInput, owner: LocalStatusOwner, baseTipSha: string):
-Promise<ReviewStatusObservation["routedObligation"]> {
+Promise<LocalObligation> {
+  let level = owner.reservedLevel;
+  const routedObligation = await readLocalObligation(input, owner, baseTipSha, standing => { level = standing ?? level; });
+  return { routedObligation, ...(level === undefined ? {} : { obligationLevel: level }) };
+}
+
+async function readLocalObligation(input: LocalStatusInput, owner: LocalStatusOwner, baseTipSha: string,
+  bindStanding: (level: BoundObligationLevel | undefined) => void): Promise<ReviewStatusObservation["routedObligation"]> {
   if (owner.workItem === undefined) return localRead;
   const context = createReviewCompositionContext({ ...input, workItem: owner.workItem });
   if (context.family.mode !== "stored") return localRead;
@@ -101,9 +116,10 @@ Promise<ReviewStatusObservation["routedObligation"]> {
     headSha: input.advance.target.headSha, baseTipSha };
   const accepted = await projectAcceptedStopStatus(coordinates, await readAcceptedStopComparison(coordinates));
   if (accepted !== undefined) return accepted;
-  const standing = await readLatestReviewStartingPoint({ ...coordinates, outcomes: context.family.ports.outcomes });
+  const standing = await readLatestReviewStartingPointEvidence({ ...coordinates, outcomes: context.family.ports.outcomes });
   if (standing.kind === "unavailable") throw new Error(`${standing.detail} Restore the reviewed commits and retry status.`);
   if (standing.startingPoint === null) return localRead;
+  bindStanding(boundObligationLevel(standing.outcome.requirement?.obligation));
   const comparison = await compareReviewToHead({ ...input, baseTipSha, currentHeadSha: input.advance.target.headSha,
     startingPoint: standing.startingPoint,
     treatmentContext: owner.workUnitId === undefined ? {} : workUnitPathTreatmentContext(owner.workUnitId),
@@ -137,7 +153,7 @@ export async function readAheadReviewStatus(input: LocalStatusInput): Promise<Re
   if (mergeBase.status !== "resolved") {
     throw new Error(`The local head and observed base need one merge base (${mergeBase.status}). Fetch and reconcile the base before retrying.`);
   }
-  const routedObligation = await localReviewObligation(input, owner, currentBaseOid);
+  const { routedObligation, obligationLevel } = await localReviewObligation(input, owner, currentBaseOid);
   const localHead = (await exec("git", ["rev-parse", "--verify", `refs/heads/${target.headRef}^{commit}`])).stdout.trim();
   if (localHead !== target.headSha) throw new Error("The local branch moved during the read. Recompose status for its new head.");
   return {
@@ -146,6 +162,7 @@ export async function readAheadReviewStatus(input: LocalStatusInput): Promise<Re
       && (!("laterRead" in routedObligation) || routedObligation.laterRead?.kind === "local") },
     requiredChecks: "unavailable",
     routedObligation,
+    ...(obligationLevel === undefined ? {} : { obligationLevel }),
     currentBaseOid,
     baseContained: mergeBase.mergeBase === currentBaseOid,
     ...(owner.workUnitId === undefined ? {} : { workUnitId: owner.workUnitId }),

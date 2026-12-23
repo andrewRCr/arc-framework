@@ -415,7 +415,7 @@ it("takes an accepted singleton code fix from the performed response", async () 
   const offered = await invokeReview(root, command, { schemaVersion: 1, action: "offer", terms: {
     fixes: [{ kind: "code", dispositionSetId, findingIds: ["finding-1"] }], withdrawals: [],
   } });
-  const request = { schemaVersion: 1, action: "accept", ...offered.payload, judgment: {
+  const request = { schemaVersion: 1, action: "accept", offerReference: offered.payload.offerReference, judgment: {
     mode: "owner-accepted", reason: "Take the reviewed repair.", covers: "The follow-up code read and criteria.",
   } };
   expect(await invokeReview(root, command, request)).toMatchObject({ state: "owner-accepted", payload: {

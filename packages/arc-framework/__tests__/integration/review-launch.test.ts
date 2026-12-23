@@ -443,7 +443,8 @@ async function runStop(f: Pick<Awaited<ReturnType<typeof launchCheckout>>, "h">,
   const output: string[] = [];
   await handleReviewStop("-", { resolveRoot: () => cwd, readText: async () => JSON.stringify(request),
     write: value => output.push(value), setExitCode: () => {} }, undefined, f.h.native);
-  return JSON.parse(output.join("")) as { state?: string; payload: { offer: unknown; offerId: string }; error?: unknown };
+  return JSON.parse(output.join("")) as { state?: string; payload: { offer: unknown; offerReference: string }; error?: unknown;
+    remedy?: { argv: string[]; stdin?: unknown } };
 }
 
 it("keeps both after-publication fix answers in the stop without another launch", async () => {
@@ -456,9 +457,10 @@ it("keeps both after-publication fix answers in the stop without another launch"
   const offered = await runStop(f, { schemaVersion: 1, action: "offer", terms: {
     fixes: [{ kind: "criteria", pass: approval.payload.key.number, findingIds: ["F1"] }], withdrawals: [],
   } });
-  expect(offered).toMatchObject({ state: "offered" });
+  expect(offered).toMatchObject({ state: "offered", continuation: { awaits: "owner-decision",
+    reference: { value: offered.payload.offerReference } } });
   const answers = [{ fixId: "F1", shippedOutcomeChanged: false, addsDeferral: true }];
-  const accept = { schemaVersion: 1, action: "accept", ...offered.payload, judgment: {
+  const accept = { schemaVersion: 1, action: "accept", offerReference: offered.payload.offerReference, judgment: {
     mode: "owner-accepted", reason: "Accept the deferred follow-up.", covers: "F1's read.", postPublicationFixes: answers,
   } };
   const recorded = await runStop(f, accept);
@@ -494,12 +496,14 @@ it("offers a stop without a pull request only when the observed base merges clea
   } });
 }, 30_000);
 
-it.each(["head", "base"] as const)("refuses a stop when its offered %s moves and allows a new offer", async moved => {
+it.each(["head", "base"] as const)("refuses a stop when its offered %s moves and accepts the offer its remedy runs", async moved => {
   const f = await launchCheckout();
   await f.git("config", "arc.identity", "test-user");
-  const offerRequest = { schemaVersion: 1, action: "offer" };
-  const offered = await runStop(f, offerRequest);
+  const offered = await runStop(f, { schemaVersion: 1, action: "offer" });
   expect(offered.state).toBe("offered");
+  const judgment = { mode: "owner-accepted", covers: "First pass", reason: "Proceed with current evidence." };
+  expect(await runStop(f, { schemaVersion: 1, action: "accept", offer: offered.payload.offer, judgment }))
+    .toMatchObject({ error: { code: "invalid-input" } });
   if (moved === "base") {
     await f.git("switch", "main");
     await f.git("commit", "--allow-empty", "-m", "Update base");
@@ -508,14 +512,14 @@ it.each(["head", "base"] as const)("refuses a stop when its offered %s moves and
   } else {
     await f.git("commit", "--allow-empty", "-m", "Update topic");
   }
-  const accept = { schemaVersion: 1, action: "accept", ...offered.payload,
-    judgment: { mode: "owner-accepted", covers: "First pass", reason: "Proceed with current evidence." } };
-  expect(await runStop(f, accept)).toMatchObject({ error: { code: "invalid-input" },
-    remedy: { text: expect.stringContaining("action offer") } });
+  const refused = await runStop(f, { schemaVersion: 1, action: "accept", offerReference: offered.payload.offerReference, judgment });
+  expect(refused).toMatchObject({ error: { code: "invalid-input" }, remedy: { argv: ["arc", "review", "stop", "-"],
+    stdin: { schemaVersion: 1, action: "offer", terms: { fixes: [], withdrawals: [] } } } });
   expect(await createReviewDecisionPort(f.h.reference.store, f.owner).list()).toMatchObject({ records: [] });
-  const fresh = await runStop(f, offerRequest);
-  expect(fresh.payload.offerId).not.toBe(offered.payload.offerId);
-  expect(await runStop(f, { ...accept, ...fresh.payload })).toMatchObject({ state: "owner-accepted" });
+  const fresh = await runStop(f, refused.remedy?.stdin);
+  expect(fresh.payload.offerReference).not.toBe(offered.payload.offerReference);
+  expect(await runStop(f, { schemaVersion: 1, action: "accept", offerReference: fresh.payload.offerReference, judgment }))
+    .toMatchObject({ state: "owner-accepted" });
 }, 30_000);
 
 it("refuses to offer a stop while a Git replacement ref is active", async () => {
@@ -539,7 +543,7 @@ it("preserves the Owner's exact withdrawals and held-pass reference in the recor
   const headSha = await f.git("rev-parse", "HEAD");
   const port = createReviewDecisionPort(f.h.reference.store, f.owner);
   const firstOffer = await runStop(f, { schemaVersion: 1, action: "offer" });
-  const first = ReviewStopEnvelopeSchema.parse(await runStop(f, { schemaVersion: 1, action: "accept", ...firstOffer.payload,
+  const first = ReviewStopEnvelopeSchema.parse(await runStop(f, { schemaVersion: 1, action: "accept", offerReference: firstOffer.payload.offerReference,
     judgment: { mode: "owner-accepted", covers: "The first look.", reason: "Accept this risk." } }));
   if (first.state !== "owner-accepted") throw new Error("Expected the first accepted stop");
   if (f.owner.type !== "work-item" || f.owner.uid === undefined) throw new Error("Expected a design-unit generation");
@@ -553,7 +557,7 @@ it("preserves the Owner's exact withdrawals and held-pass reference in the recor
   const offer = await runStop(f, { schemaVersion: 1, action: "offer", terms });
   expect(offer).toMatchObject({ state: "offered", payload: { offer: terms } });
   const judgment = { mode: "owner-accepted", covers: "  First look and the follow-up.  ", reason: "Accept the risk as stated.\n" };
-  const accept = { schemaVersion: 1, action: "accept", ...offer.payload, judgment };
+  const accept = { schemaVersion: 1, action: "accept", offerReference: offer.payload.offerReference, judgment };
   const recorded = await runStop(f, accept);
   expect(recorded).toMatchObject({ state: "owner-accepted", payload: { decision: { choice: {
     offer: terms, covers: judgment.covers, reason: judgment.reason,
@@ -568,7 +572,7 @@ it("does not record a stop naming an unapproved fix", async () => {
     fixes: [{ kind: "criteria", pass: 1, findingIds: ["unknown-fix"] }], withdrawals: [],
   } });
   expect(offer).toMatchObject({ state: "offered" });
-  const result = await runStop(f, { schemaVersion: 1, action: "accept", ...offer.payload, judgment: {
+  const result = await runStop(f, { schemaVersion: 1, action: "accept", offerReference: offer.payload.offerReference, judgment: {
     mode: "owner-accepted", reason: "Proceed with the fix.", covers: "The approved fix's read.",
   } });
   expect(result).toMatchObject({ error: { code: "invalid-input", message: expect.stringMatching(/approved.*fix|fix.*approved/iu) } });
@@ -607,7 +611,7 @@ async function stopWithApprovedCriteriaFix() {
     fixes: [{ kind: "criteria", ...criteriaFixWitness }], withdrawals: [],
   } });
   expect(offer).toMatchObject({ state: "offered" });
-  const accept = { schemaVersion: 1, action: "accept", ...offer.payload, judgment: {
+  const accept = { schemaVersion: 1, action: "accept", offerReference: offer.payload.offerReference, judgment: {
     mode: "owner-accepted", reason: "The criteria change is understood.", covers: "The unconfirmed criteria.",
   } };
   const recorded = await runStop(f, accept);
@@ -652,7 +656,7 @@ it("withdraws a criteria fix by finding while the other fix still needs its witn
   const offer = await runStop(f, { schemaVersion: 1, action: "offer", terms: {
     fixes: [{ kind: "criteria", ...witness }], withdrawals: [{ kind: "criteria", pass, findingIds: ["F2"] }],
   } });
-  const accepted = await runStop(f, { schemaVersion: 1, action: "accept", ...offer.payload, judgment: {
+  const accepted = await runStop(f, { schemaVersion: 1, action: "accept", offerReference: offer.payload.offerReference, judgment: {
     mode: "owner-accepted", reason: "Defer the fallback.", covers: "The default correction without a fresh read.",
   } });
   expect(accepted).toMatchObject({ state: "owner-accepted" });
@@ -1370,7 +1374,7 @@ async function recordStopWithoutFixes(f: Pick<Awaited<ReturnType<typeof launchCh
   await f.git("config", "arc.identity", "test-user");
   const offer = await runStop(f, { schemaVersion: 1, action: "offer" });
   expect(offer).toMatchObject({ state: "offered" });
-  expect(await runStop(f, { schemaVersion: 1, action: "accept", ...offer.payload, judgment: {
+  expect(await runStop(f, { schemaVersion: 1, action: "accept", offerReference: offer.payload.offerReference, judgment: {
     mode: "owner-accepted", reason: "Proceed without the routed review.", covers: "The code pass.",
   } })).toMatchObject({ state: "owner-accepted" });
 }

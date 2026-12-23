@@ -526,7 +526,7 @@ describe("arc review respond for an Errand", () => {
       remedy: { argv: ["arc", "review", "stop", "--schema"] } });
     const stop = ["review", "stop", "-"];
     const offer = await invokeReview(repository, stop, { schemaVersion: 1, action: "offer" });
-    const recorded = await invokeReview(repository, stop, { schemaVersion: 1, action: "accept", ...offer.payload,
+    const recorded = await invokeReview(repository, stop, { schemaVersion: 1, action: "accept", offerReference: offer.payload.offerReference,
       judgment: { mode: "owner-accepted", reason: "Proceed before opening a pull request.", covers: "The first code pass." },
     });
     expect(await resolve()).toMatchObject({ state: "owner-accepted", nextAction: "none",
@@ -547,7 +547,7 @@ describe("arc review respond for an Errand", () => {
     await inProcessReview.attest(repository, { ...completion, result: {
       ...completion.result as object, status: "failed", result: null,
     } }, invocation);
-    await invokeReview(repository, stop, { schemaVersion: 1, action: "accept", ...offer.payload,
+    await invokeReview(repository, stop, { schemaVersion: 1, action: "accept", offerReference: offer.payload.offerReference,
       judgment: { mode: "owner-accepted", reason: "Proceed at the current head.", covers: "The first code pass." },
     });
     const request = { ...responsePolicyRequestFixture({ headSha: prepared.target.headSha }), attempts: [], completedPasses: 0 };
@@ -613,7 +613,7 @@ describe("arc review respond for an Errand", () => {
     const policyRequest = await responsePolicyRequest(repository, source);
     await expect(inProcessReview.respond(repository, { schemaVersion: 1, source, policyRequest, dispositions }, invocation))
       .resolves.toMatchObject({ state: "ready-to-fix" });
-    const request = { schemaVersion: 1, action: "accept", ...offer.payload, judgment: {
+    const request = { schemaVersion: 1, action: "accept", offerReference: offer.payload.offerReference, judgment: {
       mode: "owner-accepted", covers: "The approved fix's code read.", reason: "Take the reviewed repair without a further pass.",
     } };
     const original = await invokeReview(repository, command, request);

@@ -357,10 +357,10 @@ async function addPromotionStop(f: Awaited<ReturnType<typeof openedFixture>>, re
   const result = await repairCli(f, ["review", "stop", "-"], { stdin: JSON.stringify({
     schemaVersion: 1, action: "offer", terms: { fixes: [], withdrawals: [] },
   }) });
-  const offer = result.result as { payload?: object };
-  expect(offer.payload).toBeDefined();
+  const offer = result.result as { payload?: { offerReference?: string } };
+  expect(offer.payload?.offerReference).toBeDefined();
   const stopped = await repairCli(f, ["review", "stop", "-"], { stdin: JSON.stringify({
-    schemaVersion: 1, action: "accept", ...offer.payload,
+    schemaVersion: 1, action: "accept", offerReference: offer.payload?.offerReference,
     judgment: { mode: "owner-accepted", reason: "The work is small enough.", covers: "The code pass." },
   }) });
   expect(stopped).toMatchObject({ result: { state: "owner-accepted" } });

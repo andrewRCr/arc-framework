@@ -268,6 +268,7 @@ import {
   type HostedReviewObserver,
 } from "../scripts/review-gate/hosted/await.js";
 import { resolveHostedAwaitTiming } from "../scripts/review-gate/hosted/await-config.js";
+import { observeAwaitedHead, type HostedAwaitHead } from "../scripts/review-gate/hosted/await-checks.js";
 import { observeHostedCompletion } from "../scripts/review-gate/runtime/hosted-completion-observation.js";
 import { AwaitTimingError, resolveAwaitTiming, type AwaitTimingDiagnostic, type ResolvedAwaitTiming }
   from "../scripts/review-gate/await-timing.js";
@@ -3752,7 +3753,9 @@ function defaultHostedAwaitDependencies(context: InteractionContext, invocation:
       await requireReviewRepository(exec, root);
       const request = HostedAwaitEnvelopeSchema.parse(input);
       const selected = await resolveHostedAwaitInvocation({ ...bound, exec, cwd: root }, request);
-      return awaitSelectedHostedReview(selected, request, root, publisher, hosted)
+      const head = () => observeAwaitedHead(request.handle, { runner: invocation.hostedRunner ?? hostedGhRunner,
+        readSettings: async () => (await readConfigSettings(root)).settings });
+      return awaitSelectedHostedReview(selected, request, root, publisher, { ...hosted, head })
         .catch(completingFrontlineReviewVehicle(() => selected));
     },
   };
@@ -3760,7 +3763,7 @@ function defaultHostedAwaitDependencies(context: InteractionContext, invocation:
 
 async function awaitSelectedHostedReview(selected: ReviewInvocationInput, request: HostedAwaitEnvelope, root: string,
   publisher: RepositoryGitCommonStatePublisher,
-  { observers, port }: ReturnType<typeof createHostedAdapters>): Promise<unknown> {
+  { observers, port, head }: ReturnType<typeof createHostedAdapters> & { head: () => Promise<HostedAwaitHead> }): Promise<unknown> {
   const composition = createReviewCompositionContext(selected);
   const store = composition.family.ports.inFlight;
   const repositoryId = await resolveRepositoryIdentity(publisher, undefined, selected);
@@ -3811,7 +3814,9 @@ async function awaitSelectedHostedReview(selected: ReviewInvocationInput, reques
         }),
       }
     : result;
-  return retainHostedAwaitReference(selected, diagnostics.length === 0 ? published : { ...published, diagnostics });
+  // the head is read on every call, a replay included, and never sealed with the read's result
+  const observed = { ...published, ...await head() };
+  return retainHostedAwaitReference(selected, diagnostics.length === 0 ? observed : { ...observed, diagnostics });
 }
 
 export async function handleReviewHostedAwait(

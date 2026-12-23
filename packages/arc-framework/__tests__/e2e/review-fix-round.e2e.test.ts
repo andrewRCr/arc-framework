@@ -321,7 +321,7 @@ it("writes a published fix's answers into its next launch once, and ends the rou
   // a stop after the launch that holds the answers records none of its own
   const offered = readResult(await f.review(["stop"], { schemaVersion: 1, action: "offer", terms: { withdrawals: [],
     fixes: [{ kind: "code", dispositionSetId: parseReviewFixRound(fixRound).code?.dispositionSetId, findingIds: [fixed.findingId] }] } }), 0);
-  const accept = { schemaVersion: 1, action: "accept", ...offered.payload,
+  const accept = { schemaVersion: 1, action: "accept", offerReference: offered.payload.offerReference,
     judgment: { mode: "owner-accepted", covers: "The fix read at the later head.", reason: "Accept the remaining risk." } };
   const launchedFirst = readResult(await f.review(["stop"], { ...accept, fixRound }), 1);
   expect(launchedFirst.error.message, JSON.stringify(launchedFirst)).toContain(
@@ -339,7 +339,7 @@ it("ends the round once the Owner's accepted stop withdraws its approved set", a
   const dispositionSetId = parseReviewFixRound(fixRound).code?.dispositionSetId;
   const offered = readResult(await f.review(["stop"], { schemaVersion: 1, action: "offer", terms: { fixes: [],
     withdrawals: [{ kind: "code", dispositionSetId, findingIds: [fixed.findingId] }] } }), 0);
-  expect(readResult(await f.review(["stop"], { schemaVersion: 1, action: "accept", ...offered.payload,
+  expect(readResult(await f.review(["stop"], { schemaVersion: 1, action: "accept", offerReference: offered.payload.offerReference,
     judgment: { mode: "owner-accepted", covers: "The withdrawn fix.", reason: "Leave the default as it is." } }), 0))
     .toMatchObject({ state: "owner-accepted" });
   const ended = readResult(await f.review(["respond"], { schemaVersion: 1, fixRound }), 1);

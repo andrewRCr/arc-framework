@@ -29,6 +29,8 @@ import { AWAIT_POLL_INTERVAL_LIMIT_MS, AWAIT_TIMEOUT_LIMIT_MS } from "../await-t
 import { ReviewCommandDiagnosticSchema } from "../core/review-command-diagnostic.js";
 import { HostedCompletionSchema, UnobservedHostedCompletionSchema } from "./completion.js";
 import { ReviewCopyInDiffSchema } from "../core/review-primitives.js";
+import { HostedAwaitHeadShape } from "./await-checks.js";
+import { LaneSubjectLineageSchema } from "../core/lane-admission.js";
 
 const HostedFindingNavigationShape = {
   sourceOrdinal: ReviewFindingSourceOrdinalSchema,
@@ -268,6 +270,24 @@ const HostedAwaitFindingsResultSchema = HostedAwaitResultBaseSchema.safeExtend({
   attempt: ReviewAttemptSchema.optional(),
 });
 
+/** where a wait that ended before its outcome stands, and how it goes on */
+const HostedAwaitWaitSchema = z.strictObject({
+  owner: LaneSubjectLineageSchema.describe("The review subject that owns the wait"),
+  repository: z.string().min(1),
+  pullRequest: z.number().int().positive(),
+  headSha: z.string().min(1),
+  deadline: z.iso.datetime({ offset: true }),
+  progress: z.strictObject({
+    ageMs: z.number().nonnegative().describe("Time since the request was posted"),
+    remainingMs: z.number().nonnegative().describe("Time left before the deadline"),
+  }),
+  rerun: z.enum(["resumes", "checks-once"])
+    .describe("A rerun of the action resumes the wait against the same deadline, or past it checks once"),
+  extension: z.literal("continueAfterAttention")
+    .describe("The member an explicitly directed rerun adds to wait one more bounded call past the deadline"),
+});
+type HostedAwaitWait = z.infer<typeof HostedAwaitWaitSchema>;
+
 const HostedAwaitNonTerminalResultSchema = z.union([
   HostedAwaitResultBaseSchema.safeExtend({
     state: z.literal("completion-not-observed"),
@@ -280,6 +300,7 @@ const HostedAwaitNonTerminalResultSchema = z.union([
     nextAction: z.literal("await"),
     action: HostedAwaitActionSchema,
     elapsedMs: z.number().nonnegative(),
+    wait: HostedAwaitWaitSchema,
     readFailure: HostedReadFailureSchema.optional(),
   }),
   HostedAwaitResultBaseSchema.safeExtend({
@@ -288,6 +309,7 @@ const HostedAwaitNonTerminalResultSchema = z.union([
     action: HostedAwaitActionSchema,
     ageMs: z.number().nonnegative(),
     attentionAfterMs: z.number().int().positive(),
+    wait: HostedAwaitWaitSchema,
     readFailure: HostedReadFailureSchema.optional(),
   }),
   HostedAwaitResultBaseSchema.safeExtend({
@@ -367,11 +389,16 @@ function validateHostedTerminalCoverage(
 export const HostedAwaitResultSchema = HostedAwaitObservedResultSchema.superRefine(validateHostedTerminalCoverage);
 export type HostedAwaitResult = z.infer<typeof HostedAwaitResultSchema>;
 
-/** Public terminal output carries the sealed producer reference accepted by the policy command. */
+/**
+ * public output carries the sealed producer reference accepted by the policy command, and every arm the checks and host
+ * review observed for the waited head on this call, which no sealed result holds
+ */
 export const HostedAwaitCommandResultSchema = z.union([
-  HostedAwaitNonTerminalResultSchema,
-  HostedAwaitCleanResultSchema.safeExtend({ attempt: ReviewAttemptSchema, reviewCopyInDiff: ReviewCopyInDiffSchema.optional() }),
-  HostedAwaitFindingsResultSchema.safeExtend({ attempt: ReviewAttemptSchema, reviewCopyInDiff: ReviewCopyInDiffSchema.optional() }),
+  ...HostedAwaitNonTerminalResultSchema.options.map(arm => arm.safeExtend(HostedAwaitHeadShape)),
+  HostedAwaitCleanResultSchema.safeExtend({ ...HostedAwaitHeadShape, attempt: ReviewAttemptSchema,
+    reviewCopyInDiff: ReviewCopyInDiffSchema.optional() }),
+  HostedAwaitFindingsResultSchema.safeExtend({ ...HostedAwaitHeadShape, attempt: ReviewAttemptSchema,
+    reviewCopyInDiff: ReviewCopyInDiffSchema.optional() }),
 ]).superRefine(validateHostedTerminalCoverage).superRefine((result, context) => {
   if (result.state !== "clean" && result.state !== "findings") return;
   const attempt = result.attempt;
@@ -398,21 +425,37 @@ function requestAgeMs(handle: HostedRequestHandle, nowMs: number): number {
   return Math.max(0, nowMs - Date.parse(handle.artifact.createdAt));
 }
 
-function attentionRequired(
-  handle: HostedRequestHandle,
-  ageMs: number,
-  attentionAfterMs: number,
-  readFailure: HostedReadFailure | undefined,
-): HostedAwaitResult {
-  return {
-    ...base(handle),
-    state: "pending",
-    nextAction: "inspect-or-extend",
-    action: hostedAwaitAction(handle),
-    ageMs,
-    attentionAfterMs,
-    ...(readFailure === undefined ? {} : { readFailure }),
-  };
+/**
+ * the absolute deadline this call waits against, the one its action carries or else the request's attention window;
+ * only an explicit extension moves it, by one more bounded call and never earlier
+ */
+function waitDeadlineMs(request: HostedAwaitExecutionEnvelope, nowMs: number, attentionAfterMs: number): number {
+  const carried = request.deadline === undefined
+    ? Date.parse(request.handle.artifact.createdAt) + attentionAfterMs
+    : Date.parse(request.deadline);
+  const deadline = request.continueAfterAttention === true ? Math.max(carried, nowMs + request.timeoutMs) : carried;
+  return Math.min(LATEST_DATE_MS, deadline);
+}
+
+// the latest instant a four-digit-year timestamp can name, for an attention window set beyond it
+const LATEST_DATE_MS = Date.UTC(9999, 11, 31, 23, 59, 59, 999);
+
+function waitStanding(handle: HostedRequestHandle, deadlineMs: number, nowMs: number): HostedAwaitWait {
+  const remainingMs = Math.max(0, deadlineMs - nowMs);
+  return { owner: handle.admission.lineage, ...handle.target, deadline: new Date(deadlineMs).toISOString(),
+    progress: { ageMs: requestAgeMs(handle, nowMs), remainingMs }, rerun: remainingMs > 0 ? "resumes" : "checks-once",
+    extension: "continueAfterAttention" };
+}
+
+function pendingResult(handle: HostedRequestHandle, timing: { deadlineMs: number; nowMs: number; elapsedMs: number;
+  attentionAfterMs: number }, readFailure: HostedReadFailure | undefined): HostedAwaitResult {
+  const wait = waitStanding(handle, timing.deadlineMs, timing.nowMs);
+  const action = hostedAwaitAction(handle, undefined, wait.deadline);
+  const failure = readFailure === undefined ? {} : { readFailure };
+  return wait.rerun === "resumes"
+    ? { ...base(handle), state: "pending", nextAction: "await", action, elapsedMs: timing.elapsedMs, wait, ...failure }
+    : { ...base(handle), state: "pending", nextAction: "inspect-or-extend", action, ageMs: wait.progress.ageMs,
+        attentionAfterMs: timing.attentionAfterMs, wait, ...failure };
 }
 
 function retryableReadFailure(error: unknown): HostedReadFailure | undefined {
@@ -532,45 +575,29 @@ export async function awaitHostedReview(
       return { kind: "continue" };
     }
   };
-  const initialAgeMs = requestAgeMs(request.handle, dependencies.clock.now());
-  if (initialAgeMs >= attentionAfterMs && request.continueAfterAttention !== true) {
-    const attention = () => attentionRequired(
-      request.handle,
-      requestAgeMs(request.handle, dependencies.clock.now()),
-      attentionAfterMs,
-      readFailure,
-    );
+  const deadlineMs = waitDeadlineMs(request, dependencies.clock.now(), attentionAfterMs);
+  const pending = (elapsedMs: number) => pendingResult(request.handle,
+    { deadlineMs, nowMs: dependencies.clock.now(), elapsedMs, attentionAfterMs }, readFailure);
+  const remainingMs = deadlineMs - dependencies.clock.now();
+  if (remainingMs <= 0) {
+    // past the deadline a call checks once and keeps the deadline where it is
     return boundedWait<HostedAwaitResult>({
       timeoutMs: request.timeoutMs,
       pollIntervalMs: request.pollIntervalMs,
       clock: dependencies.clock,
-      deadline: attention,
+      deadline: pending,
       attempt: async ({ signal }) => {
         const observation = await poll(signal);
-        return observation.kind === "continue" ? { kind: "return", value: attention() } : observation;
+        return observation.kind === "continue" ? { kind: "return", value: pending(0) } : observation;
       },
     });
   }
 
   return boundedWait<HostedAwaitResult>({
-    timeoutMs: request.continueAfterAttention === true
-      ? request.timeoutMs
-      : Math.min(request.timeoutMs, attentionAfterMs - initialAgeMs),
+    timeoutMs: Math.min(request.timeoutMs, remainingMs),
     pollIntervalMs: request.pollIntervalMs,
     clock: dependencies.clock,
-    deadline: (elapsedMs): HostedAwaitResult => {
-      const ageMs = requestAgeMs(request.handle, dependencies.clock.now());
-      return ageMs >= attentionAfterMs
-        ? attentionRequired(request.handle, ageMs, attentionAfterMs, readFailure)
-        : {
-            ...base(request.handle),
-            state: "pending",
-            nextAction: "await",
-            action: hostedAwaitAction(request.handle),
-            elapsedMs,
-            ...(readFailure === undefined ? {} : { readFailure }),
-          };
-    },
+    deadline: pending,
     attempt: ({ signal }) => poll(signal),
   });
 }

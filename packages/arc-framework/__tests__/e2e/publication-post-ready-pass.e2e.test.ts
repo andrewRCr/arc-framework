@@ -211,7 +211,7 @@ async function recordStop(root: string, env: Record<string, string>) {
   const command = ["review", "stop", "-"];
   const offer = await invoke(root, command, { schemaVersion: 1, action: "offer" }, env);
   expect(offer.state).toBe("offered");
-  const recorded = await invoke(root, command, { schemaVersion: 1, action: "accept", ...offer.payload,
+  const recorded = await invoke(root, command, { schemaVersion: 1, action: "accept", offerReference: offer.payload.offerReference,
     judgment: { mode: "owner-accepted", covers: "The remaining review.", reason: "Accept publication risk." } }, env);
   expect(recorded.state).toBe("owner-accepted");
   return RecordReferenceSchema.parse(recorded.payload.reference);

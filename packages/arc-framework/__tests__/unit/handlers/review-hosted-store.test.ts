@@ -151,10 +151,12 @@ async function fixture(workUnit = false, findings = false, threaded = false, old
   const request = HostedRequestEnvelopeSchema.parse(workUnit
     ? { schemaVersion: 1, target, provider: "codex-pr", coverage: "complete" } : policy.action);
   let complete = false, resolved = false, requestNumber = 0;
-  let reply: string | null = null;
+  let reply: string | null = null, checkReads = 0;
   const hostedRunner: HostedProcessRunner = { run: async args => {
     const endpoint = args[1];
     let value: unknown;
+    // the required checks' first read names the repository, which this host does not serve
+    if (args[0] === "repo") checkReads += 1;
     if (args[0] !== "api") throw new Error(`Unexpected hosted command: ${args.join(" ")}`);
     if (endpoint === "user") value = { id: 123 };
     else if (endpoint === "repos/owner/repository/pulls/42") value = { number: 42, state: "open", merged: false, draft: false,
@@ -227,6 +229,7 @@ Reclassify the changed target before continuing.`,
     run: (bound?: { workItem?: OwnerIdentity }) => invoke(handleReviewHostedRequest, request, bound),
     runRequest: (input: unknown, bound?: { workItem?: OwnerIdentity }) => invoke(handleReviewHostedRequest, input, bound),
     dispatchedRequests: () => requestNumber,
+    checkReads: () => checkReads,
     settle: (input: unknown, bound?: { workItem?: OwnerIdentity; store?: Store }) => invoke(handleReviewHostedSettle, input, bound),
     awaitResult: (input: unknown, bound?: { workItem?: OwnerIdentity; store?: Store }) => invoke(handleReviewHostedAwait, input, bound) };
 }
@@ -568,6 +571,36 @@ it("publishes a native hosted source reference outside the sealed result identit
     workItem: h.primary.reference.owner, kind: "hosted", operationId: lane.state.operationId, durableRef: attempt.attemptId });
   const replay = await h.awaitResult(requested.action);
   expect(replay).toMatchObject({ responseSourceRef: result.responseSourceRef, hostedResultId: result.hostedResultId });
+});
+
+it("reads the waited head's checks again on a replayed sealed result and says they are unavailable", async () => {
+  const h = await fixture();
+  const requested = HostedRequestCommandResultSchema.parse(await h.run());
+  if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
+  h.complete();
+  const unavailable = { requiredChecks: "unavailable", requiredChecksDetail: expect.stringContaining("repo view"),
+    hostReview: { state: "unavailable" } };
+  expect(await h.awaitResult(requested.action)).toMatchObject({ state: "clean", ...unavailable });
+  const reads = h.checkReads();
+  expect(reads).toBeGreaterThan(0);
+  const snapshot = await createReviewCompositionContext({ ...h, workItem: h.primary.reference.owner }).family.ports.inFlight
+    .readOperationSnapshot();
+  if (snapshot.status !== "complete") throw new Error(JSON.stringify(snapshot));
+  expect(JSON.stringify(snapshot.records)).not.toContain("requiredChecks");
+  expect(await h.awaitResult(requested.action)).toMatchObject({ state: "clean", ...unavailable });
+  expect(h.checkReads()).toBeGreaterThan(reads);
+});
+
+it("returns a native pending wait's deadline and standing in the action its rerun takes", async () => {
+  const h = await fixture();
+  const requested = HostedRequestCommandResultSchema.parse(await h.run());
+  if (requested.state !== "requested" || requested.operationRef === undefined) throw new Error(JSON.stringify(requested));
+  const pending = await h.awaitResult({ ...requested.action, timeoutSeconds: 1, initialPollIntervalSeconds: 1 });
+  expect(pending).toMatchObject({ state: "pending", operationRef: requested.operationRef,
+    action: { operationRef: requested.operationRef, deadline: expect.any(String) },
+    wait: { pullRequest: 42, headSha: requested.handle.target.headSha, rerun: expect.any(String) } });
+  const { action, wait } = pending as { action: { deadline: string }; wait: { deadline: string } };
+  expect(action.deadline).toBe(wait.deadline);
 });
 
 async function hostedProposalFixture(threaded = false) {

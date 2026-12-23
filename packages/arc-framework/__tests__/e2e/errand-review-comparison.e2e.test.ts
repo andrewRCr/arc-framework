@@ -290,7 +290,7 @@ it("releases an Errand's held pass only when the accepted stop names it", async 
     terms: { fixes: [], withdrawals: [], heldPass: held } });
   const { payload } = JSON.parse(offered.stdout);
   expect(payload).toMatchObject({ offer: { heldPass: held } });
-  const accepted = await fixture.invoke(command, { schemaVersion: 1, action: "accept", ...payload,
+  const accepted = await fixture.invoke(command, { schemaVersion: 1, action: "accept", offerReference: payload.offerReference,
     judgment: { mode: "owner-accepted", covers: "The held complete pass.", reason: "Accept the remaining risk." },
   });
   expect(JSON.parse(accepted.stdout)).toMatchObject({ state: "owner-accepted" });
@@ -320,7 +320,7 @@ it("records and replays a complete pass after each accepted stop at the same hea
   const command = ["review", "stop"];
   const offer = await fixture.invoke(command, { schemaVersion: 1, action: "offer",
     terms: { fixes: [], withdrawals: [], heldPass: hold?.reference.key } });
-  const stop = await fixture.invoke(command, { schemaVersion: 1, action: "accept", ...JSON.parse(offer.stdout).payload,
+  const stop = await fixture.invoke(command, { schemaVersion: 1, action: "accept", offerReference: JSON.parse(offer.stdout).payload.offerReference,
     judgment: { mode: "owner-accepted", covers: "The held pass.", reason: "Accept the residual risk." } });
   const secondStop = JSON.parse(stop.stdout).payload?.reference.key;
   expect(typeof secondStop).toBe("string");
@@ -700,7 +700,7 @@ it("keeps a launched local failure blocking the push gate after an accepted stop
   const stop = ["review", "stop"];
   const offered = await fixture.invoke(stop, { schemaVersion: 1, action: "offer" });
   expect(offered.exitCode, offered.stdout + offered.stderr).toBe(0);
-  const accepted = await fixture.invoke(stop, { schemaVersion: 1, action: "accept", ...JSON.parse(offered.stdout).payload,
+  const accepted = await fixture.invoke(stop, { schemaVersion: 1, action: "accept", offerReference: JSON.parse(offered.stdout).payload.offerReference,
     judgment: { mode: "owner-accepted", reason: "Proceed at this head.", covers: "The first code pass." } });
   expect(accepted.exitCode, accepted.stdout + accepted.stderr).toBe(0);
 

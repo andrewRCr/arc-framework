@@ -4,7 +4,7 @@ import { localCancellationDecision } from "../../src/lib/store/kinds/review/deci
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { canonicalDigest } from "../../src/lib/kernel/index.js";
+import { bindReviewStopOfferReference } from "../../src/scripts/review-gate/core/review-stop-offer-reference.js";
 import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
@@ -33,7 +33,7 @@ const standardReview = { obligation: "required", reasons: ["sensitive-change-set
 async function accept(fixture: Fixture, terms?: unknown) {
   const offer = await fixture.stop({ schemaVersion: 1, action: "offer", terms });
   expect(offer.exitCode, offer.stdout + offer.stderr).toBe(0);
-  const request = { schemaVersion: 1, action: "accept", ...JSON.parse(offer.stdout).payload, judgment: {
+  const request = { schemaVersion: 1, action: "accept", offerReference: JSON.parse(offer.stdout).payload.offerReference, judgment: {
     mode: "owner-accepted", covers: "The remaining review.", reason: "Proceed with the accepted change.",
   } };
   const answer = await fixture.stop(request);
@@ -87,8 +87,8 @@ it.each(["singleton", "errand"] as const)("refuses a split code-fix withdrawal o
   const unstated = await fixture.stop({ schemaVersion: 1, action: "offer" });
   expect(unstated.exitCode, unstated.stdout + unstated.stderr).toBe(0);
   const offer = { ...JSON.parse(unstated.stdout).payload.offer, ...terms };
-  const acceptance = await fixture.stop({ schemaVersion: 1, action: "accept", offer,
-    offerId: canonicalDigest({ domain: "arc.review.stop-offer/v1", offer }), judgment: {
+  const acceptance = await fixture.stop({ schemaVersion: 1, action: "accept", offerReference: bindReviewStopOfferReference(offer),
+    judgment: {
       mode: "owner-accepted", covers: "The remaining review.", reason: "Proceed with only one fix.",
     } });
   expect(JSON.parse(acceptance.stdout), acceptance.stdout + acceptance.stderr).toMatchObject(refused);
@@ -677,7 +677,7 @@ it.each([["singleton", false], ["errand", false], ["singleton", true], ["errand"
   });
   const offered = await fixture.review(failure.stopRemedy.argv.slice(2, -1), failure.stopRemedy.stdin);
   expect(offered.exitCode, offered.stdout + offered.stderr).toBe(0);
-  const accepted = await fixture.stop({ schemaVersion: 1, action: "accept", ...JSON.parse(offered.stdout).payload,
+  const accepted = await fixture.stop({ schemaVersion: 1, action: "accept", offerReference: JSON.parse(offered.stdout).payload.offerReference,
     judgment: { mode: "owner-accepted", covers: "The remaining review.", reason: "Proceed with the accepted change." } });
   expect(accepted.exitCode, accepted.stdout + accepted.stderr).toBe(0);
   const decisionKey = JSON.parse(accepted.stdout).payload.reference.key;

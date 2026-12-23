@@ -12,7 +12,7 @@ export async function acceptReviewStop(cwd: string, invocation?: Parameters<type
   };
   const offer = await call({ schemaVersion: 1, action: "offer" });
   if (offer.state !== "offered") throw new Error("Expected a stop offer");
-  const recorded = await call({ schemaVersion: 1, action: "accept", ...offer.payload,
+  const recorded = await call({ schemaVersion: 1, action: "accept", offerReference: offer.payload.offerReference,
     judgment: { mode: "owner-accepted", covers: "The remaining review.", reason: "Accept publication risk." } });
   if (recorded.state !== "owner-accepted") throw new Error("Expected a recorded stop");
   return recorded.payload;

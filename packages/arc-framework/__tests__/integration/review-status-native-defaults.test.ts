@@ -373,6 +373,12 @@ it("resolves the branch-linked native work unit through default status without a
     target: { headRef: "member-2", headSha: h.heads[1] } });
 }, 60_000);
 
+it("states the level the delivery reservation's terms set on a stack member's owed status", async () => {
+  const h = await fixture(false, 1);
+  expect(h.obligation.obligation).not.toBe("exempt");
+  expect(await h.status()).toMatchObject({ nextAction: "review-local-prepare", obligationLevel: h.obligation.obligation });
+}, 60_000);
+
 async function prepareCorrectiveDeliveryStatus(h: Awaited<ReturnType<typeof fixture>>) {
   const continuation = projectDeliveryPublicReviewContinuation({ plan: h.plan, state: h.state, stateRevision: h.stateRevision });
   if (continuation.status !== "projected") throw new Error(continuation.reason);

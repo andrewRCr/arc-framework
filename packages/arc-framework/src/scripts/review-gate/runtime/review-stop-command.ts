@@ -28,6 +28,8 @@ import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/la
 import { resolveReviewInvocation, type ReviewInvocationInput } from "./invocation.js";
 import { retireStopPendingLooks } from "./review-closure-pending.js";
 import { fixRoundStopAnswers, requireUnlaunchedAnswers } from "./review-launch-fix-round.js";
+import { bindReviewStopOfferReference, offerStopAgain, parseReviewStopOfferReference, ReviewStopOfferError }
+  from "../core/review-stop-offer-reference.js";
 
 const header = { schemaVersion: 1, mode: "review-stop" } as const;
 const emptyTerms = { fixes: [], withdrawals: [] };
@@ -36,11 +38,10 @@ function stopRefusal(condition: string, text: string): ReviewOwnerSelectionError
   return new ReviewOwnerSelectionError("invalid-input", condition, { text });
 }
 
-function changedOffer(condition: string): ReviewOwnerSelectionError {
-  return new ReviewOwnerSelectionError("invalid-input", condition, {
-    text: "Run arc review stop with action offer and obtain the Owner's decision on that offer.",
-    argv: ["arc", "review", "stop", "--schema"],
-  });
+// the offer for the same terms is the remedy; a held pass that is no longer the hold leaves the terms
+function changedOffer(condition: string, terms: Pick<AcceptedStopOffer, "fixes" | "withdrawals" | "heldPass">):
+ReviewStopOfferError {
+  return new ReviewStopOfferError(condition, offerStopAgain(condition, terms));
 }
 
 function offerIdentity(offer: AcceptedStopOffer) {
@@ -80,19 +81,22 @@ Promise<AcceptedStopOffer> {
   if (offer.kind !== "offered") throw stopRefusal(offer.detail, offer.kind === "reconcile-first" ? offer.remedy : offer.recovery.remedy);
   const { family } = createReviewCompositionContext({ ...input, workItem: owner });
   const progress = await family.ports.inFlight.nativeFacts?.readLaunchedPassProgress?.();
-  if (terms.heldPass !== undefined) await requireOfferedHeldPass(input, terms.heldPass);
+  if (terms.heldPass !== undefined) await requireOfferedHeldPass(input, terms);
   const current = await readReviewLaunchHead(input);
   if (current.headSha !== headSha || current.branch !== branch || await readLocalReviewBaseTip(input) !== baseTipSha) {
-    throw changedOffer("The branch, head or base tip moved while observing the stop.");
+    throw changedOffer("The branch, head or base tip moved while observing the stop.", terms);
   }
   return AcceptedStopOfferSchema.parse({ ...terms, repositoryId, owner, vehicle: lineage.vehicleKind,
     branch, baseRef, baseTipSha, pair: offer.startingPoint, passCount: progress?.completedPasses ?? 0 });
 }
 
-async function requireOfferedHeldPass(input: StopCheckout, key: NonNullable<AcceptedStopOffer["heldPass"]>): Promise<void> {
+async function requireOfferedHeldPass(input: StopCheckout, terms: Pick<AcceptedStopOffer, "fixes" | "withdrawals" | "heldPass">):
+Promise<void> {
   const decisions = createReviewDecisionPort(input.store, input.owner);
-  if ((await readHeldAdditionalPass(input, decisions))?.reference.key !== key) {
-    throw changedOffer("The additional pass named by this stop is no longer the current hold for this change.");
+  const { heldPass, ...rest } = terms;
+  if ((await readHeldAdditionalPass(input, decisions))?.reference.key !== heldPass) {
+    throw changedOffer(`The additional pass ${heldPass ?? ""} named by this stop is no longer the current hold for this change.`,
+      rest);
   }
 }
 
@@ -191,18 +195,20 @@ export function unconfirmedCriteriaForStop(launches: readonly ReviewLaunch[]): R
 /** bind the observed stop coordinates and exact fix terms for acceptance */
 export function bindReviewStopOffer(offer: AcceptedStopOffer): OfferedReviewStop {
   return { ...header, diagnostics: [], state: "offered", nextAction: "obtain-owner-acceptance", disclosure: acceptedStopDisclosure,
-    payload: { offer, offerId: offerIdentity(offer) } };
+    payload: { offer, offerReference: bindReviewStopOfferReference(offer) } };
 }
 
 async function acceptStop(input: StopCheckout, request: Extract<ReviewStopRequest, { action: "accept" }>): Promise<ReviewStopEnvelope> {
-  const { offer, offerId, judgment: { mode, postPublicationFixes: given, ...words } } = request;
+  const { offerReference, judgment: { mode, postPublicationFixes: given, ...words } } = request;
   void mode;
+  const offer = parseReviewStopOfferReference(offerReference);
   const postPublicationFixes = fixRoundStopAnswers(request.fixRound, offer, given);
   const answer = { ...words, ...(postPublicationFixes === undefined ? {} : { postPublicationFixes }) };
   const { repositoryId, owner, lineage, authorIdentity } = input;
-  const ownOffer = offer.repositoryId === repositoryId && sameOwner(offer.owner, owner)
-    && offer.vehicle === lineage.vehicleKind && offerId === offerIdentity(offer);
-  if (!ownOffer) throw changedOffer("The acceptance does not match the exact offer for this checkout's owner.");
+  const ownOffer = offer.repositoryId === repositoryId && sameOwner(offer.owner, owner) && offer.vehicle === lineage.vehicleKind;
+  if (!ownOffer) {
+    throw changedOffer(`The offer names ${offer.owner.name} in repository ${offer.repositoryId}, not this checkout's owner.`, offer);
+  }
   const { headSha } = offer.pair;
   const choice = { kind: "accepted-stop" as const, offer, pair: offer.pair, ...answer };
   const decision: ReviewDecision = { schemaVersion: 1, lane: "standard",
@@ -216,7 +222,9 @@ async function acceptStop(input: StopCheckout, request: Extract<ReviewStopReques
   if (request.fixRound !== undefined) await requireUnlaunchedAnswers(live.store, owner, postPublicationFixes);
   const unconfirmedCriteria = await requireApprovedFixes(live, offer);
   const current = await observeOffer(live, offer);
-  if (offerId !== offerIdentity(current)) throw changedOffer("The checkout or review progress changed since the offer.");
+  if (offerIdentity(offer) !== offerIdentity(current)) {
+    throw changedOffer("The checkout or review progress changed since the offer.", offer);
+  }
   const finalDecision = { ...decision, decidedAt: new Date().toISOString(),
     choice: { ...choice, ...(unconfirmedCriteria.length === 0 ? {} : { unconfirmedCriteria }) } };
   return recordedStop(input, await decisions.create(finalDecision));

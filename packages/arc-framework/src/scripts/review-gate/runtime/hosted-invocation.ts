@@ -185,5 +185,5 @@ export async function retainHostedAwaitReference(options: ReviewInvocationInput,
   return HostedAwaitCommandResultSchema.parse({ ...result, operationRef,
     ...(responseSourceRef === undefined ? {} : { responseSourceRef }),
     ...(reviewCopyInDiff === undefined ? {} : { reviewCopyInDiff }),
-    ...("action" in result ? { action: hostedAwaitAction(result.handle, operationRef) } : {}) });
+    ...("action" in result ? { action: hostedAwaitAction(result.handle, operationRef, result.action.deadline) } : {}) });
 }

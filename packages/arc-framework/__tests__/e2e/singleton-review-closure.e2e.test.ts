@@ -731,7 +731,7 @@ it.each([
     expect(ready).toMatchObject({ locus: "review-pending", policy: { laneOffer } });
     if (disposition === "reject") {
       const stop = readResult(await f.review(["stop"], { schemaVersion: 1, action: "offer" }), 0);
-      expect(readResult(await f.review(["stop"], { schemaVersion: 1, action: "accept", ...stop.payload,
+      expect(readResult(await f.review(["stop"], { schemaVersion: 1, action: "accept", offerReference: stop.payload.offerReference,
         judgment: { mode: "owner-accepted", covers: "The verified major finding.", reason: "Accept the remaining risk." } }), 0))
         .toMatchObject({ state: "owner-accepted" });
     } else {

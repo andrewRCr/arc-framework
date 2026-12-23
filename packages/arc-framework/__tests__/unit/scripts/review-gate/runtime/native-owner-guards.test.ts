@@ -11,7 +11,7 @@ import { persistNativeTerminusBoundary, persistNativeTerminusDecision }
   from "../../../../../src/scripts/review-gate/runtime/native-terminus-persistence.js";
 import { prepareNativeReviewTerminus } from "../../../../../src/scripts/review-gate/runtime/native-terminus-write.js";
 import { selectedSourceOwner } from "../../../../../src/scripts/review-gate/runtime/source-invocation.js";
-import { createHostedHandleFixture } from "../../../../fixtures/hosted-review.js";
+import { createHostedHandleFixture, hostedPendingWait } from "../../../../fixtures/hosted-review.js";
 import { boundaryV2Fixture } from "../../../../fixtures/review-boundary.js";
 import { scriptGitExec } from "../../../../helpers/git-exec-fake.js";
 import { createReviewHarness } from "../../../../helpers/store/review-harness.js";
@@ -61,7 +61,8 @@ it.each(["request", "await"] as const)("refuses a native hosted %s reference wit
       ? { ...hostedAwaitAction(handle), mode: "review-hosted-request", requestedCoverage: handle.requestedCoverage,
         attemptedProviders: [handle.provider], state: "requested", nextAction: "await", action: hostedAwaitAction(handle) }
       : { ...hostedAwaitAction(handle), mode: "review-hosted-await", state: "pending", nextAction: "await",
-        action: hostedAwaitAction(handle), elapsedMs: 0 };
+        action: hostedAwaitAction(handle), elapsedMs: 0, wait: hostedPendingWait(handle), requiredChecks: "unavailable",
+        hostReview: { state: "unavailable", detail: "The host was not read." } };
     const retain: (options: Parameters<typeof retainHostedRequestReference>[0], result: unknown) => Promise<unknown> =
       kind === "request" ? retainHostedRequestReference : retainHostedAwaitReference;
     expect(await refusesThenRuns(bound => retain({ ...input, ...(bound ? { workItem: owner } : {}) }, result),

@@ -5,7 +5,9 @@
  * spine's remedies use: the argv and, where the command reads standard input, the exact JSON it takes.
  * where part of that input is a judgment only the caller holds, such as an evaluator's result or an
  * Owner's answer, the continuation names the members the caller adds; where the input is too large or
- * too private to echo, it names an opaque reference and how long that reference holds.
+ * too private to echo, it names an opaque reference and how long that reference holds. One that waits on an
+ * Owner's decision says so: it names the Owner's judgment among the members the caller adds, and the ask it
+ * answers by reference.
  *
  * @module
  */
@@ -31,9 +33,15 @@ export const ReviewContinuationReferenceSchema = z.strictObject({
 export const ReviewContinuationSchema = SpineRemedySchema.extend({
   supply: z.array(ReviewContinuationSupplySchema).min(1).optional(),
   reference: ReviewContinuationReferenceSchema.optional(),
+  awaits: z.literal("owner-decision").optional()
+    .describe("The continuation waits on the Owner's decision, which its caller obtains before running it"),
 }).superRefine((continuation, context) => {
   if (continuation.supply !== undefined && continuation.stdin === undefined) {
     context.addIssue({ code: "custom", path: ["supply"], message: "supplied members belong to a carried stdin request" });
+  }
+  if (continuation.awaits === "owner-decision" && (continuation.supply === undefined || continuation.reference === undefined)) {
+    context.addIssue({ code: "custom", path: ["awaits"],
+      message: "an Owner's decision names the judgment the caller adds and the ask it answers by reference" });
   }
   const reference = continuation.reference?.value;
   if (reference !== undefined && !continuation.argv.includes(reference)
@@ -51,8 +59,9 @@ export function reviewContinuation(input: {
   stdin?: unknown;
   supply?: readonly ReviewContinuationSupply[];
   reference?: z.infer<typeof ReviewContinuationReferenceSchema>;
+  awaits?: "owner-decision";
 }): ReviewContinuation {
-  const { invariant, correction, argv, stdin, supply, reference } = input;
+  const { invariant, correction, argv, stdin, supply, reference, awaits } = input;
   const carried = stdin === undefined ? "" : " with the carried stdin request";
   const members = (supply ?? []).map(member => member.path.join("."));
   const last = members.pop();
@@ -65,6 +74,7 @@ export function reviewContinuation(input: {
     ...(stdin === undefined ? {} : { stdin: JSON.parse(JSON.stringify(stdin)) as unknown }),
     ...(supply === undefined || supply.length === 0 ? {} : { supply: [...supply] }),
     ...(reference === undefined ? {} : { reference }),
+    ...(awaits === undefined ? {} : { awaits }),
   });
 }
 

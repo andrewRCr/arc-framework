@@ -114,7 +114,7 @@ it.each(["singleton", "errand"] as const)("shows the stop's independent base and
   };
   const stopOffer = { schemaVersion: 1, mode: "review-stop", state: "offered", nextAction: "obtain-owner-acceptance",
     disclosure: { laterHostedFindings: "excluded", anotherCompletePass: "available" }, diagnostics: [],
-    payload: { offer, offerId: digest("offered stop") } };
+    payload: { offer, offerReference: "arc-review-stop-offer:v1:offered" } };
   const readFacts = deps.readProvisionalPassFacts;
   Object.assign(deps, { usesLaunchedAuthority: async () => true, readProposalStop: async () => ({ stopOffer }),
     readProvisionalPassFacts: async (input: Parameters<RespondCommandDependencies["readProvisionalPassFacts"]>[0]) => ({

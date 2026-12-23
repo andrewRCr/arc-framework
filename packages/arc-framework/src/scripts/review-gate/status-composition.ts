@@ -94,6 +94,8 @@ import { composePublishedSingletonReview, readHeadBoundSingletonStatus, readOlde
 import { readSingletonPublicationOwner, requireCurrentReviewPublication } from "./runtime/singleton-publication.js";
 import { readSingletonStatusPassFailure } from "./status-pass-failure.js";
 import { readUnreservedObligation, type UnreservedReviewObligation } from "./status-unreserved-obligation.js";
+import { boundObligationLevel, captureObligationLevel, type BoundObligationLevel, type ObligationLevelBind }
+  from "./status-obligation-level.js";
 import {
   bindDeliveryReviewTerminusOffer,
   composeDeliveryReviewObligation,
@@ -332,6 +334,8 @@ export async function readRoutedObligation(
     readonly captureTerminalAdvance?: (
       advance: { readonly stateHead: string; readonly currentHead: string },
     ) => void;
+    /** receives the level the review terms this route read set, where they owe review */
+    readonly bindObligationLevel?: ObligationLevelBind;
     readonly rawExec?: RawGitExec;
   } = {},
 ): Promise<RoutedReviewObligation | UnreservedReviewObligation> {
@@ -356,6 +360,7 @@ export async function readRoutedObligation(
     ...(options.changeRequestCandidate === undefined
       ? {}
       : { changeRequestCandidate: options.changeRequestCandidate }),
+    ...(options.bindObligationLevel === undefined ? {} : { bindObligationLevel: options.bindObligationLevel }),
   });
   if (errand !== null) return errand;
   const subject = await resolveReviewSubject({
@@ -380,6 +385,7 @@ export async function readRoutedObligation(
     if (boundary === null) {
       return { state: "blocked", detail: "The publication boundary is unavailable." };
     }
+    options.bindObligationLevel?.(boundObligationLevel(boundary.reservation?.obligation.obligation));
     const settings = (await readConfigSettings(cwd)).settings;
     const baseBranch = settings["branch.base"];
     const runtime = { ...invocation, cwd, exec };
@@ -811,6 +817,13 @@ function sameStatusTarget(left: ChangeRequestTargetRef, right: ChangeRequestTarg
     && left.headRef === right.headRef && left.headSha === right.headSha;
 }
 
+/** an observation whose route is blocked, with no base or checks read for it */
+function blockedObservation(actualHeadSha: string, cause: unknown): ReviewStatusObservation {
+  const detail = cause instanceof Error ? cause.message : String(cause);
+  return { actualHeadSha, requiredChecks: "unavailable", routedObligation: { state: "blocked", detail },
+    currentBaseOid: null, baseContained: false, baseMovement: null };
+}
+
 /** Bind GitHub, publication-boundary, and Git base reads to the status reducer. */
 export function createReviewStatusPort(
   options: ReviewInvocationInput & {
@@ -826,6 +839,7 @@ export function createReviewStatusPort(
     readonly target: ChangeRequestTargetRef;
     readonly pullRequest: number;
     readonly routedObligation: ReviewStatusObservation["routedObligation"];
+    readonly obligationLevel?: BoundObligationLevel;
     readonly deliveryLookupHeadSha: string;
   },
 ): ReviewStatusPort {
@@ -861,17 +875,7 @@ export function createReviewStatusPort(
           resolution.state !== "open"
           || resolution.targetRef.repository.toLowerCase() !== target.repository.toLowerCase()
         ) {
-          return {
-            actualHeadSha,
-            requiredChecks: "unavailable",
-            routedObligation: {
-              state: "blocked",
-              detail: `The exact target has no reusable open change request (${resolution.state}).`,
-            },
-            currentBaseOid: null,
-            baseContained: false,
-            baseMovement: null,
-          };
+          return blockedObservation(actualHeadSha, `The exact target has no reusable open change request (${resolution.state}).`);
         }
         const base = await readBasePosition({
           cwd: input.cwd,
@@ -883,6 +887,7 @@ export function createReviewStatusPort(
           subject,
           remote,
         });
+        const level = captureObligationLevel(matchesPrecomputedTarget ? precomputed.obligationLevel : undefined);
         const routedObligation = matchesPrecomputedTarget
           ? resolution.candidate.number === precomputed.pullRequest
             ? precomputed.routedObligation
@@ -909,28 +914,20 @@ export function createReviewStatusPort(
                 ...(input.preparedNativeLanding === undefined
                   ? {}
                   : { preparedNativeLanding: input.preparedNativeLanding }),
+                bindObligationLevel: level.bind,
               },
             );
         const checks = await readStatusHostChecks(input.cwd, target, resolution.candidate.number, subject, matchesPrecomputedTarget);
         return {
           ...checks,
           routedObligation,
+          ...level.member(),
           ...base,
           ...(subject.status === "resolved" ? { workUnitId: subject.workUnitId } : {}),
         };
       } catch (error) {
         rethrowNativeRefusal(error);
-        return {
-          actualHeadSha: target.headSha,
-          requiredChecks: "unavailable",
-          routedObligation: {
-            state: "blocked",
-            detail: error instanceof Error ? error.message : String(error),
-          },
-          currentBaseOid: null,
-          baseContained: false,
-          baseMovement: null,
-        };
+        return blockedObservation(target.headSha, error);
       }
     },
   };
@@ -997,6 +994,7 @@ export async function resolveReviewStatusForWorkUnit(options: ReviewInvocationIn
     headSha: terminalStateMember.coordinates.head,
   };
   let terminalAdvance: { readonly stateHead: string; readonly currentHead: string } | undefined;
+  const level = captureObligationLevel();
   const rawExec = input.reads?.rawExec() ?? createRawGitExec(input.cwd);
   const routed = await readRoutedObligation(
     input.cwd,
@@ -1016,6 +1014,7 @@ export async function resolveReviewStatusForWorkUnit(options: ReviewInvocationIn
       captureTerminalAdvance: (advance) => {
         terminalAdvance = advance;
       },
+      bindObligationLevel: level.bind,
     },
   );
   const outstanding = "conjunction" in routed && routed.conjunction.status === "outstanding";
@@ -1044,6 +1043,7 @@ export async function resolveReviewStatusForWorkUnit(options: ReviewInvocationIn
     target: selectedTarget,
     pullRequest: selectedPullRequest,
     routedObligation: routed,
+    ...level.member(),
     deliveryLookupHeadSha: selection.deliveryLookupHeadSha,
   }));
   return bindDeliveryReviewTerminusOffer(result, {

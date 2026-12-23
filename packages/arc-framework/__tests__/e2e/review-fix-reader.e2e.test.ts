@@ -76,7 +76,7 @@ it.each(vehicles.flatMap(vehicle => (["hosted", "accepted-stop"] as const).map(k
       const offer = readResult(await fixture.stop({ schemaVersion: 1, action: "offer", terms: {
         fixes: [{ kind: "code", dispositionSetId, findingIds: [fixFinding.findingId] }], withdrawals: [],
       } }), 0);
-      expect(readResult(await fixture.stop({ schemaVersion: 1, action: "accept", ...offer.payload,
+      expect(readResult(await fixture.stop({ schemaVersion: 1, action: "accept", offerReference: offer.payload.offerReference,
         judgment: { mode: "owner-accepted", covers: "The owed fix read.", reason: "The approved reader is unavailable." } }), 0))
         .toMatchObject({ state: "owner-accepted" });
       const standing = await resolve(true);
