@@ -298,4 +298,21 @@ F3, F5 and F9 are F4, F3, F7 and F13 here.
   `gh pr checks --required` lists another app's check of the same name was not verified. Right-sizing's branch was read
   again at `88e8628c16`, where its check-counting amendment A10 is built.
 
+### Fix check round 1 on the specification
+
+An independent reader returned 7 findings: 5 graded major and 2 minor after checking, one of them lowered from major.
+All were confirmed and fixed in place.
+
+- **Order of decisions (F1, F2, F4):** `behind` no longer enters the shared plan and is part of the verdict that comes
+  last. A conflict that closure reports as `base-reconcile-owed` goes to the base merge. `run-errand.md`'s own green
+  condition after the approval goes. A search of the shipped workflows and the code found six places outside deliveries
+  that hold a merge on ARC's check reading: both merge commands, the checkpoint, review status and the two workflows.
+- **Cut back (F3):** an open thread stops the ask only where the branch requires threads to be resolved.
+- **Corrected (F5, F6, F7):** the merge commands stop on a state ARC does not recognize, a visibly old answer is
+  accepted and part of the stated limit, and what is read again after a refusal.
+- **Right-sizing's branch, read again at `5eaa85b722`:** a design unit's checkpoint now runs the base merge it plans
+  (`runIntegrationCheckpoint`), so a `behind` that gives the plan's own reconcile result is merged the same way. That
+  unit's Phase 7 replaces `integrate-design-unit.md` for a unit that is not a delivery, so the specification says where
+  those edits go.
+
 ---
