@@ -7,10 +7,12 @@
  */
 
 import { join, dirname } from "node:path";
+import { lstat, realpath, rmdir, unlink } from "node:fs/promises";
 import {
   ensureDir,
   type WriteFileFn, type MkdirFn,
 } from "../template/index.js";
+import { hashContent } from "../manifest/hash.js";
 import type { ReadIO } from "../types.js";
 import { resolveSkillTargets } from "./resolution.js";
 
@@ -267,6 +269,84 @@ export async function removeArcSkills(
   }
 
   return removed;
+}
+
+interface RetiredSkillCopiesOptions extends ReadIO {
+  cwd: string;
+  tools: string[];
+  existingSkillDirs: string[];
+  retiredSkills: ReadonlyMap<string, string>;
+}
+
+/** remove unchanged copies of retired skills and report copies with local edits */
+export async function removeRetiredSkillCopies(options: RetiredSkillCopiesOptions): Promise<string[]> {
+  const { cwd, tools, existingSkillDirs, retiredSkills, readFile } = options;
+  if (retiredSkills.size === 0) return [];
+
+  const targets = new Set([
+    ...resolveSkillTargets(tools, existingSkillDirs).map(({ skillDir }) => skillDir),
+    ...resolveSkillTargets(tools, []).map(({ skillDir }) => skillDir),
+  ]);
+  const root = await realpath(cwd);
+  const warnings: string[] = [];
+  for (const target of existingSkillDirs) {
+    if (!targets.has(target)) continue;
+    const targetPath = join(root, target);
+    // a harness directory can link to a shared directory or the canonical skills
+    if (await missingAsUndefined(() => realpath(targetPath)) !== targetPath) continue;
+    for (const [name, hash] of retiredSkills) {
+      const skillDir = join(targetPath, name);
+      if (await removeRetiredSkillCopy(skillDir, hash, readFile)) {
+        warnings.push(`Kept modified retired skill files in ${target}/${name}. Move them aside to stop the harness loading the retired skill.`);
+      }
+    }
+  }
+  return warnings;
+}
+
+async function removeRetiredSkillCopy(
+  dir: string,
+  installedHash: string,
+  readFile: ReadIO["readFile"],
+): Promise<boolean> {
+  if (!(await missingAsUndefined(() => lstat(dir)))?.isDirectory()) return false;
+  const skillPath = join(dir, "SKILL.md");
+  const skill = await readRegularFile(skillPath, readFile);
+  if (skill === undefined) {
+    await safeRemove(rmdir, dir);
+    return false;
+  }
+  const lfSkill = skill.replaceAll("\r\n", "\n");
+  if (hashContent(skill) !== installedHash && hashContent(lfSkill) !== installedHash
+    && hashContent(lfSkill.replaceAll("\n", "\r\n")) !== installedHash) return true;
+
+  const frontmatter = parseSkillFrontmatter(lfSkill);
+  const agentsDir = join(dir, "agents");
+  const yamlPath = join(agentsDir, "openai.yaml");
+  if ((await missingAsUndefined(() => lstat(agentsDir)))?.isDirectory()) {
+    const yaml = await readRegularFile(yamlPath, readFile);
+    if (yaml !== undefined && frontmatter !== null && yaml.replaceAll("\r\n", "\n") === buildCodexYaml(frontmatter)) {
+      await safeRemove(unlink, yamlPath);
+      await safeRemove(rmdir, agentsDir);
+    }
+  }
+  await safeRemove(unlink, skillPath);
+  await safeRemove(rmdir, dir);
+  return false;
+}
+
+async function readRegularFile(path: string, readFile: ReadIO["readFile"]): Promise<string | undefined> {
+  if (!(await missingAsUndefined(() => lstat(path)))?.isFile()) return undefined;
+  return missingAsUndefined(() => readFile(path));
+}
+
+async function missingAsUndefined<T>(read: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await read();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
 }
 
 /** remove a path, ignoring ENOENT and ENOTEMPTY */
