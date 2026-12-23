@@ -3035,6 +3035,10 @@ unanswered look at the head stays open on an empty source list, old attempts on 
   own merge state decides whether a merge may proceed and ARC reads the checks only to explain a stop, so that unit
   carries no rule for which results count; this one is the stopgap until it lands. Where the branch requires a check it
   closes the empty rollup's question; where it requires none, A9's ask and note stay.
+- **As built (2.R2), with one residual for the Owner at the review stop.** The replacement key is workflow and trigger,
+  so where one commit heads two pull requests, or is pushed to two branches, and the rollup lists only the older run's
+  row, that check stays pending. Proposed: won't fix (unusual; it fails safe by waiting; `host-policy-evidence`
+  replaces this read). An Actions row naming no run at the head still holds its check, as before.
 - **Pointers only, no record change.** The non-goal "A merge approval that carries to a later head" now has its own
   planned unit, `merge-approval-carry`, which takes the repeated-approval counts and the later edit to `DEV-RULES.ARC`
   § Review-Increment Invariant; `host-policy-evidence` no longer edits that section.
