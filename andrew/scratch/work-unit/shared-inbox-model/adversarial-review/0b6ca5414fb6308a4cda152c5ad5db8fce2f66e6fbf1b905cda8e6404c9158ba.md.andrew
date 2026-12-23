@@ -1,0 +1,367 @@
+findings:
+  - id: F1
+    title: The early observation check has a second write-preparation path to cover
+    severity: major
+    locus: Spec D1.1 and D1.10, task 1.1
+    evidence: >-
+      packages/arc-framework/src/lib/store/ref/write.ts:170–189 calls
+      capturedRefHistoryDestinations when the resolution basis changes, before reaching commitRefWrites.
+      write-build.ts:59–76 builds a proposal there through prepareCapturedWrites without receiving observations.
+      write-checks.ts:49–53 also translates observation refusals for projection callers.
+    rationale: >-
+      An inbox can already be stale when a move resolves its records, and another destination ref can appear
+      before locking. The changed-basis path can then prepare the stale merge and read its history. Put the
+      comparison before both proposal paths, preserve refusal translation, and interleave this second change
+      in the no-history test.
+    fails: Source-grounding propagation and test strategy gaps. The named preparation path does not exhaust the store's attempts.
+
+  - id: F2
+    title: Removing observations cannot make every specified race test fail
+    severity: major
+    locus: Spec D1.10, Testing and Success Criterion 1, tasks 1.2.a, 2.2.b and 3.7
+    evidence: >-
+      packages/arc-framework/src/lib/store/ref/write-current.ts:32–55,68–73 returns version-conflict
+      for stale removals independently of observations. mergeCapturedStaleWrite only merges eligible puts.
+      Task 1.2.a requires every race test to fail with observations removed.
+    rationale: >-
+      When two moves delete the same old receipt, the second removal already encounters a version conflict
+      and can retry successfully without observations. A queue change before the command's initial check
+      and a partial marker check also have independent protections. Specify which negative control proves
+      each race, distinguishing prevention of a stale merge from prevention of a stale write.
+    fails: Test strategy gaps and missing acceptance criteria. The prescribed negative-control result is unattainable for some required cases.
+
+  - id: F3
+    title: Queue settlement assumes every conflict describes two versions of one member
+    severity: major
+    locus: Spec D1.3, tasks 3.1.b–c and 3.2.a
+    evidence: >-
+      packages/arc-framework/src/lib/store/concurrency/entry-merge.ts:44–60,139–142 emits entry
+      and hunk conflicts. store/ref/sync-records.ts:95–113,134–154 can produce whole-record conflicts.
+      inbox/conflicts.ts treats non-entry conflicts as document-wide. store/ref/conflicts-read.ts:49–64
+      can refuse the subject read before readQueueState receives the queue.
+    rationale: >-
+      A sync involving a damaged queue, competing document edits or a missing side can leave a conflict
+      with no pair of ranked members. An undecodable sibling can prevent the promised listing altogether.
+      Define the listing, settlement authority and repair route for these cases, including multiple open
+      conflicts about one member. Test a named start against each class.
+    fails: Masked design decisions and interface contracts. The proposed conflict shape does not cover the store's conflict vocabulary.
+
+  - id: F4
+    title: The current routing contract tests break before the workflow rewrite scheduled in Phase 5
+    severity: major
+    locus: Tasks 2.1, 2.2, 2.5, 3.1 and 5.3
+    evidence: >-
+      packages/arc-framework/__tests__/integration/work-unit/routing-workflow-contract.test.ts:270–279,351–418
+      inserts fixed IDs, joins without entry versions, and moves or removes queued personal entries.
+      The test at 388–418 expressly requires the survivor carry before queue reconciliation.
+      packages/arc-framework/arc/system/workflows/arc/supplemental/drain-inbox.md:158–166,200–206
+      teaches that order.
+    rationale: >-
+      Implementing the new insertion, queue and personal-entry guards breaks these executable contracts
+      during the earlier increments. In actual triage a queued survivor cannot follow the existing carry
+      remedy because D1.2 requires unqueuing first. Change the affected fixtures, assertions and recovery
+      order with the increments that introduce the new rules.
+    fails: Ordering and dependency risks, codebase drift and recovery-complete refusals.
+
+  - id: F5
+    title: A fold cannot always report both locations after another session forwards the entry
+    severity: major
+    locus: Spec D1.2, D1.10 row 460 and D2.8 lines 687–696, tasks 2.5.a, 5.3.b and 5.4.a
+    evidence: >-
+      packages/arc-framework/src/lib/inbox/admission.ts:36–42 permits routing out of a backlog unit.
+      inbox/receipts.ts:routingReceiptMutations writes receipts only for inbox endpoints.
+      The specification itself acknowledges at lines 177–178 that unit-to-unit moves leave no receipt.
+      Task 2.5.a promises the new home only when a receipt records it.
+    rationale: >-
+      A triager moves an entry to backlog unit U and incorporates its text. Another session sends it from
+      U to V before removal. The required report cannot identify V from the available receipts, and an ID
+      is only list-local. Specify additional evidence or an explicit unknown-location recovery path.
+      Exercise the report and the person's decision in the race test.
+    fails: Source-grounding, masked design decisions and D1.10 coverage. The task weakens the specified result.
+
+  - id: F6
+    title: Two concurrent duplicate decisions can remove both copies
+    severity: critical
+    locus: Spec Goal 5, D1.1 removal row and D2.8 lines 697–701, tasks 2.4.b, 2.5.a and 5.3.b
+    evidence: >-
+      The merge edits keeper A and subsequently removes B. The removal contract observes B's list,
+      primary and relevant queue, with no precondition on the post-edit version of A.
+      packages/arc-framework/src/lib/inbox/admission.ts:36–42 allows either person to remove project entries.
+      store/record-observations.ts:22–42 compares only the supplied evidence.
+    rationale: >-
+      One person approves folding B into A. After A is edited, another person sees both entries and
+      approves removing A as a duplicate of B. B remains unchanged, so the first removal can still
+      succeed, even on the same list after the prescribed retry. Both people intended to retain one copy.
+      Make the merge atomic or require and observe the post-edit keeper through removal, including across
+      lists. Test deletion and replacement of the keeper between the two steps.
+    fails: Masked design decision, correctness and D1.10 coverage. The specified sequence permits loss of both live copies within one clone.
+
+  - id: F7
+    title: Git's worktree listing does not reliably locate the primary checkout with a separate Git directory
+    severity: major
+    locus: Spec D1.5, task 1.5 lines 141–151
+    evidence: >-
+      packages/arc-framework/src/lib/git/directories.ts:68–72 obtains the common Git directory.
+      git/worktree-roster.ts:168–171 returns the first worktree listing path.
+      git/worktree-marker.ts:212 resolves the marker beneath the checkout.
+      The separate-git-dir probe in review-probes/reproduce.sh returned meta and linked from the linked
+      checkout, while rev-parse --show-toplevel in the primary returned main.
+    rationale: >-
+      A linked worktree in this supported test topology cannot find the primary marker by the proposed
+      fallback. Looking beneath meta can turn an unknown location into an apparently absent marker.
+      Establish a reliable locator or specify what happens when the primary cannot be located, and test
+      that distinction from the linked worktree.
+    fails: Source-grounding and unexposed environmental assumptions. The named fallback fails its required behavior.
+
+  - id: F8
+    title: Metadata-only lookup cannot provide the promised answers for damaged open work
+    severity: major
+    locus: Spec D1.9 and D2.4, tasks 1.6, 4.1 and 4.4.a
+    evidence: >-
+      packages/arc-framework/src/lib/store/ref/metadata.ts:16–26 stores names, placement, primary role,
+      links and formats separately from record content. lookup-trees.ts:captureLookupTrees acquires
+      metadata. Task 1.6 requires naming an item whose record is damaged while reading only metadata.
+    rationale: >-
+      An unreadable primary body with intact metadata is invisible to this check. Conversely, corrupt
+      metadata can hide the current and former names needed to distinguish an absent wait from an
+      unresolved one. Define which faults the read detects and the conservative behavior for names
+      missing from an incomplete inventory. Test both faults through wait resolution, offers and cleanup.
+    fails: Source-grounding, interface contracts and failure behavior. The proposed evidence cannot establish every required result.
+
+  - id: F9
+    title: Project observations add reads of finished-unit lineage that the proposed count test can miss
+    severity: major
+    locus: Spec Performance and Success Criterion 8, tasks 1.1, 1.2 and 5.6.a
+    evidence: >-
+      packages/arc-framework/src/lib/store/ref/write-observations.ts and write-views.ts:35–73 lead
+      project observations to view-state.ts:30–49,66–69. It selects the project registry and loads
+      every selected tree entry's object. snapshot-read.ts:79–90 also includes the registry for
+      project-inbox listings. __tests__/helpers/store/ref-projection-timing-prototypes.ts:117–126
+      writes retirement lineage there. store-cli-counts.e2e.test.ts:60–90 measures Git starts and
+      diagnostic events, not all raw objects in a batch.
+    rationale: >-
+      A checked personal-to-project move in a project with more abandoned or decomposed units can load
+      more registry blobs without increasing the number of Git processes or parsed records.
+      The new triage and review receipt reads encounter the same selection issue. Scope registry
+      acquisition to the identity evidence needed and verify raw object counts across the retirement
+      populations. The supplied clone has no ARC store for remeasuring the quoted production figures.
+    fails: DEV-RULES.PROJECT Cost at scale, source-grounding and verification quality.
+
+  - id: F10
+    title: An accepted one-line field can obscure the entry's ID and every following entry
+    severity: major
+    locus: Spec D1.6 and D2.2, tasks 1.3.a, 2.1.c and 2.4.a–b
+    evidence: >-
+      packages/arc-framework/src/lib/store/concurrency/entries.ts:23–30,114–136 masks an unfinished
+      HTML comment through the end of the document, including inside backticks.
+      store/kinds/entry-fields.ts:128–157 emits the ID last. The parser probe in
+      review-probes/reproduce.sh changed two recognized IDs to one undefined ID by inserting
+      “support for <!-- syntax” as the wait.
+    rationale: >-
+      A person describing a Markdown or HTML defect can supply precisely that one-line value.
+      The value satisfies the proposed grammar, yet the list no longer reads back as intended.
+      The structural validation task covers replacement text only. Define safe representation or
+      refusal for such field and opening values, and verify the complete list after each kind of edit.
+    fails: Unexposed grammar assumption, correctness and test strategy gaps.
+
+  - id: F11
+    title: Retrying a fresh Errand start needs an explicit generation binding
+    severity: major
+    locus: Spec D1.4, task 3.2.a
+    evidence: >-
+      packages/arc-framework/src/lib/errand/open-runtime.ts:88,137,223–225 plans the owner UID
+      before the claim, as does origin/feat/review-orchestration-right-sizing.
+      errand/open.ts:227 uses it for the branch. errand/store-runtime.ts:195 prefers that supplied UID.
+      inbox/errand-adoption.ts:93–116 mints a new description UID on a fresh plan.
+      store/ref/write-build.ts:205–214 refuses companions lacking a primary at their ref.
+    rationale: >-
+      When an unrelated capture forces a fresh start to replan, invoking the existing adoption planner
+      again can produce a description and receipt for a different generation from the already planned
+      branch and primary. Pass the original generation through every attempt and verify identity agreement
+      across the claim, branch, description and receipt, including a competing birth or resume.
+    fails: Unexposed assumptions and interface contracts between the planner and the lifecycle transaction.
+
+  - id: F12
+    title: The two rollout entries do not trigger checks at the first applicable housekeeping
+    severity: major
+    locus: Spec D3.2, D3.6 and Success Criteria lines 1072–1075, tasks 5.1, 5.3.c and 6.4.c
+    evidence: >-
+      .arc/backlog/INBOX.PROJECT.md:31–36 retains a capture date of 2026-09-07, already over
+      90 days old on the review date. D3.2 selects by Reviewed or Created. D2.4 makes an expired
+      date ready and an unquoted condition unknown. Task 6.4.c creates two new entries and the final
+      checkbox verifies their presence.
+    rationale: >-
+      Reviews can be due immediately after the backfill. A new outcome entry can still be under
+      90 days old when the first month ends. The all-checkouts condition has no automatic date at all.
+      Ordinary housekeeping can therefore miss either promised check. Give the housekeeping workflow
+      a separate trigger and a concrete check for each outcome.
+    fails: Missing acceptance criteria and specification-to-task coverage. Recording the follow-ups does not perform them at the required time.
+
+  - id: F13
+    title: The new actionable refusal codes have no specified route through Errand command results
+    severity: major
+    locus: Spec D1.2, D1.4 and Refusals, tasks 1.2.c, 3.2–3.4 and 5.5
+    evidence: >-
+      packages/arc-framework/src/handlers/errand-entry-storage.ts:prepareHandlerErrandAdoption
+      throws the refusal's condition and remedy as text. handlers/errand.ts:585–590,777–786 maps
+      these failures to generic inbox errors. lib/errand/operation-result.ts:46–52 and
+      result-common.ts:15–38 use strict result and refusal vocabularies.
+    rationale: >-
+      A pull that changes the selected entry can leave the caller with a generic operation error,
+      without the typed changed-entry result and version the revised workflow consumes. Specify how
+      the structured refusal survives planning, transaction retries, handler conversion and JSON
+      rendering. Exercise the printed continuation through the public commands.
+    fails: Interface contracts, source-grounding propagation and DEV-RULES.PROJECT Recovery-complete refusals.
+
+  - id: F14
+    title: The short-list workflow queues project entries after a switch to an external tracker
+    severity: major
+    locus: Spec D2.1 lines 494–497 and D2.6, tasks 4.6.a, 5.3.c and 6.1.b
+    evidence: >-
+      D2.1 permits only personal entries to join the queue under external mode and explicitly leaves
+      enforcement to guidance. Task 4.6.a always queues the person's project-inbox picks.
+      Task 6.1.b changes the general strategies. packages/arc-framework/src/lib/inbox/queue.ts:setErrandQueue
+      has no mode check.
+    rationale: >-
+      A project can adopt an external tracker with an existing usable project pool. The picker or
+      housekeeping can then lead a person directly into the unconditional queue instruction. Give this
+      workflow the external-mode branch, including starting existing project entries by name and
+      preserving previously queued entries.
+    fails: Scope ambiguity and propagation of D2.1's explicit exception to the decision point.
+
+  - id: F15
+    title: The full-cycle verification does not require the inbound grammar or split authority
+    severity: major
+    locus: Spec D1.6 and Testing lines 999–1000, tasks 1.3.b, 2.4.c and 5.7
+    evidence: >-
+      Task 5.7 specifies one path per protection mode. packages/arc-framework/src/lib/inbox/errand-adoption.ts:27
+      accepts only personal or project origins. store/kinds/entry-configs.ts gives inbound its own
+      grammar, and store/projection/rights.ts:57–63 restricts editing inbound entries even in the backlog.
+      The split test list omits the authority cases.
+    rationale: >-
+      Both required runs can pass without ever moving through an inbound list, the grammar that drops
+      Kind, Area and Waits on. Pairwise date tests do not establish the full cycle after that transition.
+      Include an inbound detour with the expected relabelling and owner/non-owner split cases before
+      returning to an eligible inbox.
+    fails: Test strategy gaps and incomplete coverage of the specification's full-cycle Testing bullet.
+
+  - id: F16
+    title: Several terminal criteria repeat the specification without specifying the verification evidence
+    severity: minor
+    locus: Task-list Success Criteria lines 953–990
+    evidence: >-
+      .arc/reference/strategies/arc/strategy-task-list-formatting.md:514–518 requires operationalizing
+      the upstream criteria. The dates and project-pool criteria at task-list lines 964–965 and 985–986
+      repeat the corresponding specification criteria essentially verbatim.
+    rationale: >-
+      At verification, an engineer can check today's displayed dates without comparing them with the
+      pre-edit dates. Identify the evidence and comparison that settle those criteria, especially the
+      one-time backfill.
+    fails: Task-list formatting and a marginal acceptance-criteria gap. The intended outcome remains inferable.
+
+  - id: F17
+    title: An already-home result can report success while discarding the requested decision or labels
+    severity: major
+    locus: Spec D1.2, D1.6 and D3.1, tasks 2.1.c and 2.3 lines 266–267
+    evidence: >-
+      packages/arc-framework/src/lib/inbox/route-prepare.ts:67–76 recognizes already-home from
+      receipt endpoints and a matching destination ID. inbox/route.ts:41 returns success without
+      writing. Task 2.3 expressly counts that result as done while adding per-entry move options.
+    rationale: >-
+      Two sessions can move the same entry to the same list with different waits, labels, opening
+      sentences or decision dates. The later request can report completion although its additions
+      never landed. Define when the full requested outcome is demonstrably present and when the
+      command must refuse or report unapplied changes.
+    fails: Masked design decision and interface contracts. The existing idempotence rule proves location alone.
+
+  - id: F18
+    title: The historical movement report lacks a reproducible snapshot rule after sync
+    severity: major
+    locus: Spec D3.4 and task 5.2.a
+    evidence: >-
+      The specification asks for the list as its ref stood 30 days ago. The task asks for the newest
+      record version saved by that time. packages/arc-framework/src/lib/store/ref/sync-merge.ts:156–180
+      can retain two divergent parents or fast-forward. history-order.ts:16–36 defines a graph
+      traversal order independently of wall-clock ordering.
+    rationale: >-
+      Two clones can save different lists before the cutoff and synchronize after it. The latest
+      timestamp, the first-parent history and the local ref's actual earlier value can select different
+      lists. A fast-forward need not preserve the time the local ref changed. Choose observable snapshot
+      semantics and test divergent histories, a fast-forward and a younger list.
+    fails: Masked design decisions and interface contracts. The report's counts depend on an unspecified historical selection rule.
+
+  - id: F19
+    title: Correction — the unreadable-marker limit understates what an unguarded write can do
+    severity: minor
+    locus: Spec D1.5 lines 268–274
+    evidence: >-
+      D1.5 permits moves, edits, splits, removals and queue changes to continue on an unreadable
+      marker. packages/arc-framework/src/lib/inbox/partial-origin.ts:removePartialOrigin operates on
+      the original inbox. The specification's Non-Goals exclude age reviews of backlog inbound entries.
+    rationale: >-
+      If the marker is unreadable while someone routes the held entry into a backlog unit, the entry
+      may never receive the stated next review. A removal can also leave no listed entry. Describe
+      those losses and the need to reconcile the original capture when reporting the warning.
+    fails: Source-grounding of a stated limit. The proposed fail-open decision can remain, but the stated loss is incomplete.
+
+  - id: F20
+    title: Triage never explicitly applies the decision date to the moves the person approved
+    severity: major
+    locus: Spec D3.1–D3.2, tasks 2.1.c and 5.3.b–c
+    evidence: >-
+      Task 2.1.c makes --decided the exclusive writer of Reviewed. Task 5.3.b directs mixed sets
+      of automatic and approved moves without specifying the flag per entry. Task 5.3.c explicitly
+      supplies it only for a review's keep decision.
+    rationale: >-
+      A person can approve moving an old personal entry to the project inbox during triage, then be
+      asked about it again in the same housekeeping because its old Created date still governs.
+      Specify the per-entry flag for answered moves and edits, leave automatic moves undated, and
+      exercise both in one triage followed by review.
+    fails: Specification-to-task propagation and test strategy gaps for the two-date decision.
+
+  - id: F21
+    title: A late edit can conceal an open Errand behind an intermediate inbox
+    severity: major
+    locus: Spec D1.2, D1.5 and D1.6, tasks 2.1.b, 3.2.a and 4.4.a
+    evidence: >-
+      packages/arc-framework/src/lib/inbox/receipts.ts:latestReceiptFrom limits results to receipts
+      touching the queried list. errand-home.ts:openErrandHolding returns no holder for an inbox
+      destination. survivors.ts:markSurvivors checks destination admission without verifying that
+      the row remains there. errand-adoption.ts:144–165 uses that holder check for a named start.
+    rationale: >-
+      Move an entry from personal to project and start it from project into Errand E. A stale hand
+      save can then restore the personal entry. Its latest personal receipt still points to project,
+      so the existing holder check can admit a second named start while E is open. Define how to
+      follow onward receipts or refuse an ambiguous home without treating IDs as globally unique.
+      Test this sequence after the surviving edit is already visible.
+    fails: Source-grounding of the held-entry guarantee, failure behavior and missing race coverage.
+
+withstood:
+  - >-
+    The ordinary checked-write path has a usable atomic boundary. commitRefStep holds the layout lock,
+    refAdmissionBasisChanged compares captured state refs, and checkRecordObservations compares both
+    record versions and conflict references. The existing mechanism supports the proposed admission rule.
+  - >-
+    The failed-start recovery by Errand name is supported by validateResumeContinuity and
+    recoverOpenIdentityBranch. The former permits an omitted origin on recovery and the latter accommodates
+    a missing branch. The distinction between a completely undone start and retained setup is meaningful.
+  - >-
+    The proposed edit authority matches readProjectionEditRights for project, personal and inbound lists.
+    The narrower authority for withdrawing from an Errand description is a distinct change with a named task.
+  - >-
+    The removal trailer has a viable stdin transport through commitRefTreeOid's executor and the repository
+    context wrappers. The existing provenance parser tolerates unknown trailers. The neighbouring branch's
+    concurrent provenance and Errand-runtime edits are acknowledged in the task list.
+  - >-
+    The shipped-text inventory has corresponding implementation tasks, including the new supplemental
+    workflow, skills, settings, command documentation and ADR pointers. The storage-register task covers
+    the three changed persisted shapes and the existing inbox-to-unit coupling row. The follow-on queue
+    unit retains the separate publication and multiple-queue concerns.
+  - >-
+    The clone contains no refs/arc/* store. Historical population, latency, memory and receipt measurements
+    in the specification could not be independently reproduced here. The two focused Git and parser probes
+    and the running findings are under review-probes/.
+
+verdict: "Andrew, no. An engineer would encounter unresolved consistency decisions and verification requirements that cannot hold as written. Independent runner, full task-audit depth, artifact scope, both complete artifacts and all eight categories reviewed, no session files loaded."
+
+Findings: 1 critical, 18 major, 2 minor
