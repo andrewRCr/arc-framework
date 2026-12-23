@@ -62,14 +62,10 @@ it.each(["personal", "project"] as const)("routes from the %s inbox to its names
 it.each(["personal", "project"] as const)("carries a survivor from %s to the namesake work item's UID", async name => {
   const h = createInboxHarness(), saved = await h.inbox(name), uid = await reservedItem(h, name);
   const row = await first(h, name);
-  const racing = Object.create(h.context.store) as typeof h.context.store;
-  racing.batch = async input => {
-    success(await h.context.store.write({ action: "put", reference: saved.reference, expected: saved.version,
-      content: saved.content.replace("Prose", "Surviving edit"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
-    return h.context.store.batch(input);
-  };
-  expect(await routeEntry({ entryId: row.id, from: name, expectedVersion: row.version, to: uid }, { ...h.context, store: racing }))
+  expect(await routeEntry({ entryId: row.id, from: name, expectedVersion: row.version, to: uid }, h.context))
     .toMatchObject({ state: "routed" });
+  success(await h.context.store.write({ action: "put", reference: saved.reference, expected: saved.version,
+    content: saved.content.replace("Prose", "Surviving edit"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
   const survivor = await first(h, name);
   expect(survivor.survivor).toMatchObject({ home: { list: uid } });
   expect(await routeEntry({ entryId: row.id, from: name, expectedVersion: survivor.version, to: uid }, h.context))

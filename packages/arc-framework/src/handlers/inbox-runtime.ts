@@ -57,7 +57,7 @@ export async function openInboxRuntime(command: InboxRuntimeCommand, json: boole
   }
   const resolved = ports.identity ?? await resolveIdentity({ exec }) ?? "";
   identity = SlugSchema.safeParse(resolved).data ?? null;
-  return { store, identity: resolved, now: ports.now ?? (() => new Date()), close: handle?.close };
+  return { store, identity: resolved, now: ports.now ?? (() => new Date()), checkout: { root: cwd, exec }, close: handle?.close };
 }
 
 /** print the command's refusal where state is kept in checkout files, in the command's own result shape */

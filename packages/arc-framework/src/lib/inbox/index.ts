@@ -1,6 +1,6 @@
 /** public entry-list, routing, survivor, and queue services over the storage contract */
 export { listInbox, rowsInList } from "./listing.js";
-export { InboxResultSchema, InboxRowSchema, type InboxContext, type InboxResult, type InboxRow, type InboxOutcome, type InboxRefusal } from "./types.js";
+export { InboxResultSchema, InboxRowSchema, InboxWarningSchema, type InboxContext, type InboxResult, type InboxRow, type InboxOutcome, type InboxRefusal, type InboxWarning } from "./types.js";
 export { resolveEntryList, type ResolvedEntryList } from "./lists.js";
 export { routeEntry, RouteResultSchema, type RouteEntryInput, type RouteResult } from "./route.js";
 export { prepareEntryMove, type EntryMoveInput, type PreparedEntryMove } from "./mover.js";
@@ -15,6 +15,7 @@ export { removeInboxEntry, type EntryRemoval } from "./removal.js";
 export { removePartialOrigin } from "./partial-origin.js";
 export { readPartialErrand, type InFlightEntry, type PartialErrandRead } from "./in-flight-entry.js";
 export { findEntryRemovals, EntryRemovalsResultSchema, type EntryRemovalsResult } from "./past-removals.js";
+export { leaveInFlight, readInFlight, unreadInFlight } from "./in-flight-check.js";
 export { readOpenWorkInClone, type OpenPartialErrand, type OpenWorkInClone, type UnreadPartialErrand } from "./open-work.js";
 export { attemptDecision, decisionWentStale, listRecords, recordsKeptChanging, runDecision, DECISION_ATTEMPTS, type DecisionAttempt, type DecisionPlan, type InboxDecision, type LeftEntry, type ReadRecord, type SettledDecision } from "./decision.js";
 export { changedEntry, entryGone, entryHeld, entryInFlight, entryMoved, entryQueued, keptGone, type EntryName, type EntryPlace, type EntryRefusal, type EntryVerdict, type LeftVerdict } from "./left-entry.js";

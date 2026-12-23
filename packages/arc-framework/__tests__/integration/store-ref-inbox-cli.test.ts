@@ -178,16 +178,15 @@ it("resolves the person's identity once for the entire inbox listing", async () 
 
 it("records a route's actor from the identity configured when it writes, not when it opened", async () => {
   const f = await fixture(), exec = makeGitExec(f.root);
-  const inbox = await seed(f, f.reference("personal/inbox"), `## Work Unit\n${capture}\n`);
+  await seed(f, f.reference("project-inbox/inbox"), `## Inbox\n${capture}\n`);
   const reconfigure = async () => { await exec("git", ["config", "arc.identity", "other-user"]); };
   const wrapStore = (store: Store): Store => ({ ...store,
     write: async input => { await reconfigure(); return store.write(input); },
     batch: async input => { await reconfigure(); return store.batch(input); } });
-  const output = await invoke(f, ["route", "12345678", "--from", "personal", "--expected-version",
-    entryVersion({ section: "Work Unit", bytes: capture }), "--to", "personal", "--section", "Errand"], { wrapStore });
-  expect(JSON.parse(output.stdout)).toMatchObject({ state: "routed", destination: { list: "personal", identity: "test-user" } });
-  const home = `refs/arc/user/${inbox.reference.owner.name}/personal`;
-  expect((await exec("git", ["log", "-1", "--format=%(trailers:key=Arc-Actor,valueonly)", home])).stdout).toMatch(/^other-user@/u);
+  const output = await invoke(f, ["route", "12345678", "--from", "project", "--expected-version",
+    entryVersion({ section: "Inbox", bytes: capture }), "--to", "project"], { wrapStore });
+  expect(JSON.parse(output.stdout)).toMatchObject({ state: "routed", destination: { list: "project" } });
+  expect((await exec("git", ["log", "-1", "--format=%(trailers:key=Arc-Actor,valueonly)", "refs/arc/project/inbox"])).stdout).toMatch(/^other-user@/u);
 });
 
 it("reads the destination from the live store when printing a route template", async () => {

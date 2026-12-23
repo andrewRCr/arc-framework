@@ -1,4 +1,4 @@
-/** Entry moves retain lifecycle and ownership authority through the atomic commit. */
+/** entry moves are judged again by whatever lifecycle and ownership their work item has when they are written */
 import { expect, it } from "vitest";
 import { createLifecycleHarness, lifecycleSuccess as ok } from "../../../helpers/store/lifecycle-harness.js";
 import { entry } from "../../../helpers/inbox-harness.js";
@@ -10,7 +10,7 @@ import { listInbox } from "../../../../src/lib/inbox/listing.js";
 import { readRoutingReceipts } from "../../../../src/lib/inbox/receipts.js";
 import type { InboxContext } from "../../../../src/lib/inbox/types.js";
 
-it.each(["destination-state", "source-owner"] as const)("refuses changed %s without moving entries, then retries after repair", async race => {
+it.each(["destination-state", "source-owner"] as const)("refuses for a changed %s without moving entries, then lands once it is changed back", async race => {
   const h = createLifecycleHarness(), primary = await h.seedMeta("target", { owner: "alice" });
   const person = OwnerIdentitySchema.parse({ type: "person", name: "alice" });
   const sourceRef = race === "source-owner" ? recordReferences["work-item/inbound"](primary.reference.owner) : recordReferences["personal/inbox"](person);
@@ -28,7 +28,7 @@ it.each(["destination-state", "source-owner"] as const)("refuses changed %s with
     return h.store.batch(input);
   };
   const input = { entryId: source.id, expectedVersion: source.version, from, to };
-  expect(await routeEntry(input, { ...context, store })).toMatchObject({ state: "refused", code: "version-conflict" });
+  expect(await routeEntry(input, { ...context, store })).toMatchObject({ state: "refused", code: race === "source-owner" ? "owner-required" : "destination-refused" });
   expect(await listInbox({ list: from }, context)).toMatchObject({ entries: [{ id: source.id, raw: source.raw }] });
   expect(await listInbox({ list: to }, context)).toMatchObject({ entries: [] });
   expect(await readRoutingReceipts(context)).toMatchObject({ status: "ok", result: [] });
@@ -39,7 +39,7 @@ it.each(["destination-state", "source-owner"] as const)("refuses changed %s with
   expect(await listInbox({ list: to }, context)).toMatchObject({ entries: [{ id: source.id }] });
 });
 
-it("refuses inconsistent primary versions when source and destination are the same work item", async () => {
+it("goes again when the work item changes between the reads of a move within its own list", async () => {
   const h = createLifecycleHarness(), primary = await h.seedMeta("target", { owner: "alice" });
   await h.seed(recordReferences["work-item/inbound"](primary.reference.owner), `## Inbound\n\n${entry()}`);
   const store = Object.create(h.store) as typeof h.store;
@@ -54,7 +54,7 @@ it("refuses inconsistent primary versions when source and destination are the sa
   const listed = await listInbox({ list: "target" }, context);
   if (listed.state !== "listed" || !listed.entries[0]) throw new Error("Entry required");
   const row = listed.entries[0], input = { entryId: row.id, expectedVersion: row.version, from: "target", to: "target" };
-  expect(await routeEntry(input, { ...context, store })).toMatchObject({ state: "refused", code: "version-conflict" });
-  expect(await listInbox({ list: "target" }, context)).toMatchObject({ entries: [{ id: row.id, raw: row.raw }] });
-  expect(await routeEntry(input, context)).toMatchObject({ state: "routed" });
+  expect(await routeEntry(input, { ...context, store })).toMatchObject({ state: "routed" });
+  expect(await listInbox({ list: "target" }, context)).toMatchObject({ entries: [{ id: row.id }] });
+  expect(ok(await h.store.read({ reference: primary.reference })).content, "the other session's change stays").toContain("P2");
 });

@@ -7,7 +7,7 @@ import type { Mutation } from "../store/write.js";
 import { isCompletedWorkItemTie, readSlugHistory } from "../store/slug-history.js";
 import { resolveEntryList, resolveWorkItemList, failure, withProvenance, type ResolvedEntryList } from "./lists.js";
 import { rowsInList } from "./listing.js";
-import { prepareEntryMove, type PreparedEntryMove } from "./mover.js";
+import { guardPrimaries, prepareEntryMove, type PreparedEntryMove } from "./mover.js";
 import { listCoordinate, latestRoutingReceipt } from "./receipts.js";
 import { openErrandHolding } from "./errand-home.js";
 import { readQueueState, renderQueueSet } from "./queue-storage.js";
@@ -72,7 +72,9 @@ async function prepareCaptureMove(slug: string, source: ResolvedEntryList, entry
   if (held.status === "refused") return held;
   if (held.result.some(row => row.id === entry.id)) return failure("id-clash", `Errand ${slug} already holds ID ${entry.id}.`, "Inspect its description before linking this entry.");
   const prepared = await prepareEntryMove({ source, destination: destination.result, entry, section: "Description" }, context);
-  return prepared.status === "refused" ? prepared : { status: "ok", result: { ...prepared.result, primary: destination.result.primary } };
+  if (prepared.status === "refused") return prepared;
+  const guarded = guardPrimaries(prepared.result.writes, [source, destination.result]);
+  return guarded.status === "refused" ? guarded : { status: "ok", result: { ...prepared.result, writes: guarded.result, primary: destination.result.primary } };
 }
 
 async function descriptionFor(slug: string, context: InboxContext): Promise<InboxOutcome<ResolvedEntryList>> {

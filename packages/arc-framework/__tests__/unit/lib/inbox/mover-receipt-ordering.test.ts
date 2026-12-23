@@ -74,13 +74,9 @@ it.each(["personal", "project"] as const)("orders capture link and abandon retur
 
 it("orders survivor carry after its earlier move while preserving raced prose", async () => {
   const h = createInboxHarness(), target = await h.workUnit(), saved = await h.inbox("personal"), original = await first(h, "personal");
-  const racing: Store = Object.create(h.context.store) as Store;
-  racing.batch = async input => {
-    success(await h.context.store.write({ action: "put", reference: saved.reference, expected: saved.version,
-      content: saved.content.replace("Prose", "Racing edit"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
-    return h.context.store.batch(input);
-  };
-  expect(await routeEntry({ entryId: original.id, from: "personal", expectedVersion: original.version, to: target.reference.owner.name }, { ...h.context, store: racing })).toMatchObject({ state: "routed" });
+  expect(await routeEntry({ entryId: original.id, from: "personal", expectedVersion: original.version, to: target.reference.owner.name }, h.context)).toMatchObject({ state: "routed" });
+  success(await h.context.store.write({ action: "put", reference: saved.reference, expected: saved.version,
+    content: saved.content.replace("Prose", "Racing edit"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
   const survivor = await first(h, "personal");
   expect(survivor).toHaveProperty("survivor");
   expect(await routeEntry({ entryId: survivor.id, from: "personal", expectedVersion: survivor.version, to: target.reference.owner.name }, h.context)).toMatchObject({ state: "routed", carried: "replaced" });

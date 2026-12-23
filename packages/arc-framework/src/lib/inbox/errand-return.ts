@@ -5,7 +5,7 @@ import { resolveEntryList, resolveWorkItemList, failure, type ResolvedEntryList 
 import { rowsInList } from "./listing.js";
 import { latestRoutingReceipt, listCoordinate, sameRoutingList } from "./receipts.js";
 import { openErrandHolding } from "./errand-home.js";
-import { prepareEntryMove } from "./mover.js";
+import { guardPrimaries, prepareEntryMove } from "./mover.js";
 import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
 import { entryConflictRefusal } from "./conflicts.js";
 /** returned descriptions retain entries held by another open Errand */
@@ -77,7 +77,9 @@ async function returnToDestination(entry: InboxRow, source: ResolvedEntryList, d
   }
   const section = previousSection ?? (destination.inbox === "project" ? "Inbox" : "Errand");
   const prepared = await prepareEntryMove({ source, destination, entry, section }, context);
-  return prepared.status === "refused" ? prepared : { status: "ok", result: { kind: "move", destination, writes: prepared.result.writes } };
+  if (prepared.status === "refused") return prepared;
+  const guarded = guardPrimaries(prepared.result.writes, [source, destination]);
+  return guarded.status === "refused" ? guarded : { status: "ok", result: { kind: "move", destination, writes: guarded.result } };
 }
 
 function mergeWrite(writes: Mutation[], write: Mutation): void {

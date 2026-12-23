@@ -3,18 +3,25 @@ import { z } from "zod";
 import { RemedySchema } from "../store/refusal.js";
 import { SlugSchema } from "../kernel/index.js";
 import { RoutingListSchema } from "../store/kinds/routing-receipt.js";
-import type { InboxContext, InboxRefusal } from "./types.js";
-import { resolveEntryList, withProvenance } from "./lists.js";
+import { InboxWarningSchema, type InboxContext, type InboxOutcome, type InboxWarning } from "./types.js";
+import { resolveEntryList } from "./lists.js";
+import { failure } from "./refusals.js";
 import { acceptsEntries } from "./admission.js";
-import { prepareRoute } from "./route-prepare.js";
+import { runDecision, type InboxDecision } from "./decision.js";
+import type { EntryRefusal } from "./left-entry.js";
+import type { PreparedEntryMove } from "./mover.js";
+import { insertDecision } from "./route-insert.js";
+import { moveDecision, type MoveRequest } from "./route-move.js";
 import { prepareTemplate, RouteTemplateSchema } from "./route-template.js";
 import { routeStep } from "../store/pre-flip-steps.js";
 /** move form fields, insert form stdin bytes, or a request for the destination section's template */
 export interface RouteEntryInput { entryId?: string; from?: string; expectedVersion?: string; to: string; section?: string; content?: string; template?: boolean }
 /** the registered route result never reports success for a refused batch */
 export const RouteResultSchema = z.discriminatedUnion("state", [
-  z.strictObject({ schemaVersion: z.literal(1), mode: z.literal("route"), state: z.enum(["routed", "already-home"]), entryId: z.string(), destination: RoutingListSchema, carried: z.enum(["replaced", "cited"]).optional() }),
-  z.strictObject({ schemaVersion: z.literal(1), mode: z.literal("route"), state: z.literal("refused"), code: z.string(), reason: z.string(), remedy: RemedySchema, foundVersion: z.string().optional(), provenance: z.unknown().optional() }),
+  z.strictObject({ schemaVersion: z.literal(1), mode: z.literal("route"), state: z.enum(["routed", "already-home"]), entryId: z.string(), destination: RoutingListSchema, carried: z.enum(["replaced", "cited"]).optional(),
+    warnings: z.array(InboxWarningSchema).optional() }),
+  z.strictObject({ schemaVersion: z.literal(1), mode: z.literal("route"), state: z.literal("refused"), code: z.string(), reason: z.string(), remedy: RemedySchema, foundVersion: z.string().optional(),
+    home: RoutingListSchema.optional(), errand: z.string().optional(), provenance: z.unknown().optional() }),
   RouteTemplateSchema.extend({ schemaVersion: z.literal(1), mode: z.literal("route"), state: z.literal("template") }),
 ]);
 /** versioned routing command result */
@@ -27,26 +34,52 @@ export type RouteResult = z.infer<typeof RouteResultSchema>;
 export async function routeEntry(input: RouteEntryInput, context: InboxContext): Promise<RouteResult> {
   if (!context.store.capabilities.stateOffBranch) return routeRefusal({ code: "unsupported", condition: "arc route requires stateOffBranch capability.", remedy: { text: routeStep() } });
   if (!SlugSchema.safeParse(context.identity).success) return routeRefusal({ code: "identity-missing", condition: "Routing requires a valid ARC identity.", remedy: { text: "Configure your ARC identity, then retry." } });
+  if (input.template === true) return printTemplate(input, context);
+  return input.entryId === undefined ? insertEntry(input, context) : moveEntry(input, context);
+}
+
+async function printTemplate(input: RouteEntryInput, context: InboxContext): Promise<RouteResult> {
   const destination = await resolveEntryList(input.to, context);
   if (destination.status === "refused") return routeRefusal(destination.refusal);
   const admission = acceptsEntries(destination.result);
   if (admission.status === "refused") return routeRefusal(admission.refusal);
-  if (input.template === true) {
-    const supplied = [input.entryId, input.from, input.expectedVersion, input.content].some((value) => value !== undefined);
-    const printed = prepareTemplate({ supplied, ...(input.section === undefined ? {} : { section: input.section }) }, destination.result);
-    return printed.status === "refused" ? routeRefusal(printed.refusal) : { schemaVersion: 1, mode: "route", state: "template", ...printed.result };
-  }
-  const prepared = await prepareRoute(input, destination.result, context);
-  if (prepared.status === "refused") return routeRefusal(prepared.refusal);
-  if (prepared.result.kind === "already-home") return { schemaVersion: 1, mode: "route", state: "already-home", entryId: prepared.result.entryId, destination: prepared.result.destination };
-  const { plan } = prepared.result;
-  const result = await context.store.batch({ writes: plan.writes, provenance: { verb: "route", lifecycleAction: "route" } });
-  return result.status === "refused" ? routeRefusal(withProvenance(result.refusal))
-    : { schemaVersion: 1, mode: "route", state: "routed", entryId: plan.entryId, destination: plan.destination, ...(plan.carried === undefined ? {} : { carried: plan.carried }) };
+  const supplied = [input.entryId, input.from, input.expectedVersion, input.content].some((value) => value !== undefined);
+  const printed = prepareTemplate({ supplied, ...(input.section === undefined ? {} : { section: input.section }) }, destination.result);
+  return printed.status === "refused" ? routeRefusal(printed.refusal) : { schemaVersion: 1, mode: "route", state: "template", ...printed.result };
 }
 
-function routeRefusal(refusal: InboxRefusal): RouteResult {
-  return { schemaVersion: 1, mode: "route", state: "refused", code: refusal.code, reason: refusal.condition, remedy: refusal.remedy,
-    ...(refusal.foundVersion === undefined ? {} : { foundVersion: refusal.foundVersion }),
-    ...(refusal.provenance === undefined ? {} : { provenance: refusal.provenance }) };
+async function insertEntry({ to, section, content, from, expectedVersion }: RouteEntryInput, context: InboxContext): Promise<RouteResult> {
+  if (from !== undefined || expectedVersion !== undefined || !content?.trim()) return routeRefusal(failure("invalid-input", "Insertion needs entry bytes on stdin and no --from or --expected-version.", "Use arc route --to <destination> with one entry on stdin.").refusal);
+  const settled = await runRoute(insertDecision({ to, content, ...(section === undefined ? {} : { section }) }, context), context);
+  return settled.status === "refused" ? routeRefusal(settled.refusal) : routed(settled.result);
+}
+
+async function moveEntry({ entryId, from, expectedVersion, to, section }: RouteEntryInput, context: InboxContext): Promise<RouteResult> {
+  if (from === undefined || expectedVersion === undefined || !/^[0-9a-f]{8}$/u.test(entryId ?? "")) return routeRefusal(failure("invalid-input", "A move requires an entry ID, --from, and --expected-version.", "List the source with arc inbox <list>, then pass the ID and version it reports.").refusal);
+  const request: MoveRequest = { list: from, id: entryId ?? "", expectedVersion, to, ...(section === undefined ? {} : { section }) };
+  const settled = await runRoute(moveDecision(request, context), context);
+  if (settled.status === "refused") return routeRefusal(settled.refusal);
+  return settled.result.state === "routed" ? routed(settled.result.plan, settled.result.warnings) : { schemaVersion: 1, mode: "route", ...settled.result };
+}
+
+/** run a decision that names one entry or none, so whatever is left is the whole answer */
+async function runRoute<Entry, Records, Passed, Result>(decision: InboxDecision<Entry, Records, Passed, Result>,
+  { store }: InboxContext): Promise<{ status: "refused"; refusal: EntryRefusal } | Extract<InboxOutcome<Result>, { status: "ok" }>> {
+  const settled = await runDecision(decision, { store, provenance: () => ({ verb: "route", lifecycleAction: "route" }) });
+  if (settled.status === "refused") return settled;
+  const { left: [left], written } = settled.result;
+  if (left !== undefined) return { status: "refused", refusal: left.refusal };
+  if (written === null) throw new Error("a decision that leaves nothing has a result");
+  return { status: "ok", result: written.result };
+}
+
+function routed(plan: PreparedEntryMove, warnings: readonly InboxWarning[] = []): RouteResult {
+  return { schemaVersion: 1, mode: "route", state: "routed", entryId: plan.entryId, destination: plan.destination,
+    ...(plan.carried === undefined ? {} : { carried: plan.carried }), ...(warnings.length === 0 ? {} : { warnings: [...warnings] }) };
+}
+
+function routeRefusal({ code, condition, remedy, foundVersion, home, errand, provenance }: EntryRefusal): RouteResult {
+  return { schemaVersion: 1, mode: "route", state: "refused", code, reason: condition, remedy,
+    ...(foundVersion === undefined ? {} : { foundVersion }), ...(home === undefined ? {} : { home }),
+    ...(errand === undefined ? {} : { errand }), ...(provenance === undefined ? {} : { provenance }) };
 }

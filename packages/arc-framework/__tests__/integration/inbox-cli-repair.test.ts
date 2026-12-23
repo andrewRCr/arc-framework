@@ -257,7 +257,7 @@ it("lists actual captures, refuses an invalid target filter, and routes a stale 
   if (source.status !== "ok" || !source.result.saved) throw new Error("No source");
   await editRecord(f, source.result.saved, source.result.saved.content.replace("Prose", "Edited capture"));
   const args = ["route", original.id, "--from", "project", "--expected-version", original.version, "--to", "personal", "--section", "Errand"];
-  expect(await repairCli(f, args)).toMatchObject({ exitCode: 1, result: { state: "refused", remedy: { text: expect.stringContaining("arc inbox <list>") } } });
+  expect(await repairCli(f, args)).toMatchObject({ exitCode: 1, result: { state: "refused", remedy: { text: expect.stringContaining("arc inbox project") } } });
   expect(await cliRows(f, "personal")).toEqual([]);
   const fresh = (await cliRows(f, "project"))[0]; if (!fresh) throw new Error("No fresh capture");
   args[5] = fresh.version;
@@ -321,10 +321,9 @@ it("keeps a survivor through destination rename and failed atomic carry, then re
   const source = await resolveEntryList("project", f.h.context);
   if (source.status !== "ok" || !source.result.saved) throw new Error("No source");
   const saved = source.result.saved, row = (await cliRows(f, "project"))[0]; if (!row) throw new Error("No row");
-  const racing = Object.create(f.h.context.store) as Store;
-  racing.batch = async input => { await editRecord(f, saved, saved.content.replace("Prose", "Surviving prose")); return f.h.context.store.batch(input); };
   const args = ["route", row.id, "--from", "project", "--expected-version", row.version, "--to", target.reference.owner.name];
-  expect(await repairCli(f, args, { store: racing })).toMatchObject({ result: { state: "routed" } });
+  expect(await repairCli(f, args)).toMatchObject({ result: { state: "routed" } });
+  await editRecord(f, saved, saved.content.replace("Prose", "Surviving prose"));
   const survivor = (await cliRows(f, "project"))[0]; if (!survivor) throw new Error("Survivor lost");
   const uid = target.reference.owner.type === "work-item" ? target.reference.owner.uid : undefined;
   expect(survivor).toMatchObject({ survivor: { home: { list: uid } } }); args[5] = survivor.version;

@@ -1,4 +1,4 @@
-/** Built-CLI entry insertion, version-bound moves, and recovery of a raced edit. */
+/** Built-CLI entry insertion, version-bound moves, and recovery of raced and late edits. */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
@@ -94,7 +94,7 @@ it("lists the inserted ID and version, refuses a stale move, and commits the ref
   const refs = await refSnapshot(root);
   const refused = await invoke(root, routeArgs(id, original.version, "project", "personal", "Errand"), 1);
   expect(JSON.parse(refused.stdout)).toMatchObject({ state: "refused", code: "changed-entry", foundVersion: fresh.version,
-    reason: expect.stringContaining(id), remedy: { text: expect.stringContaining("arc inbox <list>") } });
+    reason: expect.stringContaining(id), remedy: { text: expect.stringContaining("arc inbox project") } });
   expect(await refSnapshot(root)).toEqual(refs);
   expect(await readStoreRecord(root, identity, projectInbox)).toEqual(edited);
   expect(await readStoreRecord(root, identity, personalInbox)).toEqual(personal);
@@ -123,7 +123,49 @@ it("lists the inserted ID and version, refuses a stale move, and commits the ref
   expect((await refSnapshot(root))[1]).toBe(refs[1]);
 }, SEQUENCE_TIMEOUT_MS);
 
-it.skipIf(process.platform === "win32")("lists the raced edit under its derived home and retries an atomic carry into the renamed owner", async () => {
+it.skipIf(process.platform === "win32")("leaves an entry edited while its move is being written, and moves the edit at the version found", async () => {
+  const root = await repository(), name = "survey-plan";
+  await seedWorkUnit(root, name, { identity, meta: { owner: identity, state: "Planning", currentWorkflow: "draft-design" } });
+  await insert(root);
+  const [original] = await listing(root, "project");
+  if (original === undefined) throw new Error("Source entry was not readable");
+  const saved = await readStoreRecord(root, identity, projectInbox);
+  const oldTip = await stateGit(root, ["rev-parse", projectInboxRef]);
+  await seedStore(root, identity, [{ reference: saved.reference, expected: saved.version,
+    content: saved.content.replace("Original field notes", "Raced field notes") }]);
+  const editedTip = await stateGit(root, ["rev-parse", projectInboxRef]);
+  expect(editedTip).not.toBe(oldTip);
+  await stateGit(root, ["update-ref", projectInboxRef, oldTip, editedTip]);
+  const trigger = join(root, ".git", "pending-source-edit");
+  await writeFile(trigger, "");
+  // publish the competing edit after the mover has prepared the original removal and before its Git transaction
+  const env = await interruptGit(root, [
+    'for arg in "$@"; do',
+    '  case "$arg" in',
+    "    commit-tree)",
+    '      if test -f "$ARC_TEST_TRIGGER"; then',
+    '        git --git-dir="$ARC_TEST_STATE_DIR" update-ref "$ARC_TEST_SOURCE_REF" "$ARC_TEST_EDIT" "$ARC_TEST_OLD" || exit 1',
+    '        rm "$ARC_TEST_TRIGGER" || exit 1',
+    "      fi ;;",
+    "  esac",
+    "done",
+  ], { ARC_TEST_TRIGGER: trigger, ARC_TEST_STATE_DIR: await stateDirectory(root),
+    ARC_TEST_SOURCE_REF: projectInboxRef, ARC_TEST_OLD: oldTip, ARC_TEST_EDIT: editedTip });
+  const refused = RouteResultSchema.parse(JSON.parse((await invoke(root, routeArgs(original.id, original.version, "project", name), 1, { env })).stdout));
+  await expect(readFile(trigger), "the race ran").rejects.toMatchObject({ code: "ENOENT" });
+  const [edited] = await listing(root, "project");
+  if (edited === undefined) throw new Error("Racing edit was lost");
+  expect(edited).toMatchObject({ id: original.id, raw: expect.stringContaining("Raced field notes") });
+  expect(edited).not.toHaveProperty("survivor");
+  expect(refused).toMatchObject({ state: "refused", code: "changed-entry", foundVersion: edited.version });
+  expect(await listing(root, name)).toEqual([]);
+
+  expect(JSON.parse((await invoke(root, routeArgs(edited.id, edited.version, "project", name))).stdout)).toMatchObject({ state: "routed" });
+  expect(await listing(root, "project")).toEqual([]);
+  expect(await listing(root, name)).toMatchObject([{ id: original.id, raw: expect.stringContaining("Raced field notes") }]);
+}, SEQUENCE_TIMEOUT_MS);
+
+it("lists a late edit under its derived home and retries an atomic carry into the renamed owner", async () => {
   const root = await repository();
   const { meta } = await seedWorkUnit(root, "survey-plan", { identity,
     meta: { owner: identity, state: "Planning", currentWorkflow: "draft-design" } });
@@ -137,30 +179,11 @@ it.skipIf(process.platform === "win32")("lists the raced edit under its derived 
   if (original === undefined) throw new Error("Source entry was not readable");
   const { id, version } = original;
   const saved = await readStoreRecord(root, identity, projectInbox);
-  const oldTip = await stateGit(root, ["rev-parse", projectInboxRef]);
+  expect(JSON.parse((await invoke(root, routeArgs(id, version, "project", name))).stdout))
+    .toMatchObject({ state: "routed", entryId: id, destination: { list: uid, section: "Inbound" } });
+  // an edit made from the copy read before the move, as another clone's sync brings one
   await seedStore(root, identity, [{ reference: saved.reference, expected: saved.version,
     content: saved.content.replace("Original field notes", "Surviving field notes") }]);
-  const editedTip = await stateGit(root, ["rev-parse", projectInboxRef]);
-  expect(editedTip).not.toBe(oldTip);
-  await stateGit(root, ["update-ref", projectInboxRef, oldTip, editedTip]);
-  const trigger = join(root, ".git", "pending-source-edit");
-  await writeFile(trigger, "");
-  // Publish the competing edit after the mover has prepared the original removal and before its Git transaction.
-  const env = await interruptGit(root, [
-    'for arg in "$@"; do',
-    '  case "$arg" in',
-    '    commit-tree)',
-    '      if test -f "$ARC_TEST_TRIGGER"; then',
-    '        git --git-dir="$ARC_TEST_STATE_DIR" update-ref "$ARC_TEST_SOURCE_REF" "$ARC_TEST_EDIT" "$ARC_TEST_OLD" || exit 1',
-    '        rm "$ARC_TEST_TRIGGER" || exit 1',
-    "      fi ;;",
-    "  esac",
-    "done",
-  ], { ARC_TEST_TRIGGER: trigger, ARC_TEST_STATE_DIR: await stateDirectory(root),
-    ARC_TEST_SOURCE_REF: projectInboxRef, ARC_TEST_OLD: oldTip, ARC_TEST_EDIT: editedTip });
-  expect(JSON.parse((await invoke(root, routeArgs(id, version, "project", name), 0, { env })).stdout))
-    .toMatchObject({ state: "routed", entryId: id, destination: { list: uid, section: "Inbound" } });
-  await expect(readFile(trigger)).rejects.toMatchObject({ code: "ENOENT" });
   const [survivor] = await listing(root, "project");
   expect(survivor).toMatchObject({ id, raw: expect.stringContaining("Surviving field notes"),
     survivor: { home: { list: uid, section: "Inbound" } } });

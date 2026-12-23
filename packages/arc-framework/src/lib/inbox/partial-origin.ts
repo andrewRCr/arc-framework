@@ -31,7 +31,12 @@ export async function removePartialOrigin(binding: { originEntry: string | null;
     : { status: "ok", result: { disposition: "retained", foundVersion: row.version } };
 }
 
-function legacyOriginCandidates(rows: readonly InboxRow[], title: string): InboxRow[] {
+/** find the personal entries that an origin recorded by title alone may name
+ * @param rows - the personal inbox's entries
+ * @param title - the recorded title
+ * @returns every entry with that title, under either reading of its heading
+ */
+export function legacyOriginCandidates(rows: readonly InboxRow[], title: string): InboxRow[] {
   return rows.filter(entry => entry.title === title
     || matchInboxEntryTitle(maskComments(entry.raw).split("\n")[0] ?? "") === title.trim());
 }

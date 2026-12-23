@@ -23,7 +23,8 @@ export interface PreparedEntryMove { writes: Mutation[]; entryId: string; destin
 /** compose a move without performing any write
  * @param input - resolved records at their observed versions
  * @param context - complete receipt reader, clock and fresh receipt keys
- * @returns atomic write plan or a receipt-authority refusal
+ * @returns atomic write plan or a receipt-authority refusal. the plan leaves out the primary records that a list's
+ * owner and state were read from, so its caller observes them or guards them with `guardPrimaries`
  */
 export async function prepareEntryMove(input: EntryMoveInput, context: InboxContext): Promise<InboxOutcome<PreparedEntryMove>> {
   const { source, destination, entry } = input;
@@ -45,8 +46,6 @@ export async function prepareEntryMove(input: EntryMoveInput, context: InboxCont
   const destinationContent = appendEntry(same ? sourceContent ?? "" : destination.saved?.content ?? "", input.section, raw);
   const writes: Mutation[] = [{ action: "put", reference: destination.reference, content: destinationContent, expected: destination.saved?.version ?? null }];
   if (source !== null && !same && source.saved !== null) writes.push({ action: "put", reference: source.reference, content: sourceContent ?? "", expected: source.saved.version });
-  const guarded = bindPrimaryAuthority(writes, [source, destination]);
-  if (guarded.status === "refused") return guarded;
   writes.push(...routingReceiptMutations(source, destination, { entryId: entry.id, source: origin, destination: home, time: new Date(time).toISOString() }, context));
   return { status: "ok", result: { writes, entryId: entry.id, destination: home } };
 }
@@ -70,7 +69,13 @@ function capturerOf(source: ResolvedEntryList | null, destination: ResolvedEntry
   return source.inbox === "personal" ? source.reference.owner.name : undefined;
 }
 
-function bindPrimaryAuthority(writes: Mutation[], lists: readonly (ResolvedEntryList | null)[]): InboxOutcome<Mutation[]> {
+/** bind a plan to the primary records its lists were read with, by writing each back as it is, for a batch that carries no
+ * observations
+ * @param writes - the move's writes, to which the guards are added
+ * @param lists - the move's source and destination
+ * @returns the writes, or a refusal when they hold another version of a primary record
+ */
+export function guardPrimaries(writes: Mutation[], lists: readonly (ResolvedEntryList | null)[]): InboxOutcome<Mutation[]> {
   for (const primary of lists.map(list => list?.primary)) {
     if (primary == null) continue;
     const guard = writes.find(write => sameReference(write.reference, primary.reference));

@@ -163,7 +163,8 @@ Resume from the remaining listed parts after the remedy completes the move or ma
 
 - **Survivor** — follow the binding's survivor check and carry to `survivor.home` through the move form. If the
   carry would narrow the work already routed, take the source and home back to the confirmation interlock.
-  Once the carry settles the source, reconcile any queue reference in § 5.
+  `arc route` leaves a queued personal entry where it is (`entry-queued`), so take a queued survivor off the queue, by
+  the queue set in § 5, before you carry it. The same goes for any queued capture whose confirmed route is a move.
 - **Existing-stub home** — a gate-confirmed `fold` or `hold` into a backlog stub. The drain folds only a trivially
   additive, on-topic note into the stub's draft, saved with `arc save`; otherwise it moves the entry into the stub's
   inbound list with its `_Shapes:_`. The owner folds or dispositions every inbound entry before the draft is ready,

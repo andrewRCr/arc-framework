@@ -13,12 +13,8 @@ async function racedSurvivor(owner = "test-user") {
   const original = await listInbox({ list: "personal" }, h.context);
   if (original.state === "refused" || original.entries[0] === undefined) throw new Error("Source required");
   const row = original.entries[0];
-  const racingStore = Object.create(h.context.store) as typeof h.context.store;
-  racingStore.batch = async (input) => {
-    success(await h.context.store.write({ action: "put", reference: saved.reference, expected: saved.version, content: saved.content.replace("Prose", "New survivor prose"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
-    return h.context.store.batch(input);
-  };
-  expect((await routeEntry({ entryId: row.id, from: "personal", expectedVersion: row.version, to: target.reference.owner.name }, { ...h.context, store: racingStore })).state).toBe("routed");
+  expect((await routeEntry({ entryId: row.id, from: "personal", expectedVersion: row.version, to: target.reference.owner.name }, h.context)).state).toBe("routed");
+  success(await h.context.store.write({ action: "put", reference: saved.reference, expected: saved.version, content: saved.content.replace("Prose", "New survivor prose"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
   const survivor = await listInbox({ list: "personal" }, h.context);
   if (survivor.state === "refused" || survivor.entries[0] === undefined) throw new Error("Survivor required");
   return { h, target, row: survivor.entries[0], input: { entryId: row.id, from: "personal", expectedVersion: survivor.entries[0].version, to: target.reference.owner.name } };
@@ -56,14 +52,10 @@ describe("survivor carry boundaries", () => {
     const h = createInboxHarness(), saved = await h.inbox("project"); await h.inbox("personal", "");
     const initial = await listInbox({ list: "project" }, h.context);
     if (initial.state === "refused" || initial.entries[0] === undefined) throw new Error("Expected source");
-    const racing = Object.create(h.context.store) as typeof h.context.store;
-    racing.batch = async input => {
-      success(await h.context.store.write({ action: "put", reference: saved.reference, expected: saved.version,
-        content: saved.content.replace("Prose", "Survivor prose"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
-      return h.context.store.batch(input);
-    };
     expect(await routeEntry({ entryId: "12345678", from: "project", expectedVersion: initial.entries[0].version,
-      to: "personal", section: "Errand" }, { ...h.context, store: racing })).toMatchObject({ state: "routed" });
+      to: "personal", section: "Errand" }, h.context)).toMatchObject({ state: "routed" });
+    success(await h.context.store.write({ action: "put", reference: saved.reference, expected: saved.version,
+      content: saved.content.replace("Prose", "Survivor prose"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
     const survivor = await listInbox({ list: "project" }, h.context);
     if (survivor.state === "refused" || survivor.entries[0] === undefined) throw new Error("Expected survivor");
     const input = { entryId: "12345678", from: "project", expectedVersion: survivor.entries[0].version, to: "personal" };
@@ -85,14 +77,10 @@ describe("survivor carry boundaries", () => {
     await h.inbox("personal", "");
     const listed = await listInbox({ list: "project" }, h.context);
     if (listed.state === "refused" || !listed.entries[0]) throw new Error("No capture");
-    const racing = Object.create(h.context.store) as typeof h.context.store;
-    racing.batch = async input => {
-      success(await h.context.store.write({ action: "put", reference: saved.reference, expected: saved.version,
-        content: saved.content.replace("### **Concern**", `### [x] ${heading}`).replace("Actual prose", "Surviving prose"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
-      return h.context.store.batch(input);
-    };
     const route = { entryId: "12345678", from: "project", expectedVersion: listed.entries[0].version, to: "personal", section: "Errand" };
-    expect(await routeEntry(route, { ...h.context, store: racing })).toMatchObject({ state: "routed" });
+    expect(await routeEntry(route, h.context)).toMatchObject({ state: "routed" });
+    success(await h.context.store.write({ action: "put", reference: saved.reference, expected: saved.version,
+      content: saved.content.replace("### **Concern**", `### [x] ${heading}`).replace("Actual prose", "Surviving prose"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
     const survivor = await listInbox({ list: "project" }, h.context);
     if (survivor.state === "refused" || !survivor.entries[0]) throw new Error("No survivor");
     h.context.now = () => new Date("2026-02-02T12:00:00Z");
@@ -109,7 +97,7 @@ describe("survivor carry boundaries", () => {
     expect(home).toMatchObject({ entries: [expect.objectContaining({ id: row.id }), expect.objectContaining({ fields: expect.objectContaining({ Cites: row.id }), raw: expect.stringContaining("New survivor prose") })] });
     expect(await listInbox({ list: "personal" }, h.context)).toMatchObject({ entries: [] });
   });
-  it("preserves a destination edit racing replacement as a conflict instead of overwriting it", async () => {
+  it("refuses to replace a copy that its owner edits after the check, with the version found", async () => {
     const { h, target, input } = await racedSurvivor();
     const ref = recordReferences["work-item/inbound"](target.reference.owner);
     const saved = success(await h.context.store.read({ reference: ref }));
@@ -118,11 +106,12 @@ describe("survivor carry boundaries", () => {
       success(await h.context.store.write({ action: "put", reference: ref, expected: saved.version, content: saved.content.replace("Prose", "Owner edit"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
       return h.context.store.batch(batch);
     };
-    expect((await routeEntry(input, { ...h.context, store: racingStore })).state).toBe("routed");
-    const destination = success(await h.context.store.read({ reference: ref }));
-    expect(destination.content).toContain("Owner edit");
-    expect(destination.conflicts).toHaveLength(1);
-    expect(success(await h.context.store.read({ reference: destination.conflicts[0] ?? ref })).content).toContain("New survivor prose");
+    const refused = await routeEntry(input, { ...h.context, store: racingStore });
+    const copy = await listInbox({ list: target.reference.owner.name }, h.context);
+    expect(copy).toMatchObject({ entries: [{ raw: expect.stringContaining("Owner edit") }] });
+    expect(refused).toMatchObject({ state: "refused", code: "changed-entry", foundVersion: copy.state === "refused" ? "" : copy.entries[0]?.version });
+    expect(await listInbox({ list: "personal" }, h.context)).toMatchObject({ entries: [{ raw: expect.stringContaining("New survivor prose") }] });
+    expect(success(await h.context.store.read({ reference: ref })).conflicts).toEqual([]);
   });
   it("a failed atomic batch leaves the survivor, and a successful retry leaves only its carry", async () => {
     const { h, input } = await racedSurvivor();

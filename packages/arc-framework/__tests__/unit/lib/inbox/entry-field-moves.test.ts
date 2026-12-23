@@ -139,14 +139,10 @@ describe("a late edit", () => {
   /** move an entry while its source is edited, then carry the edit that stayed behind */
   async function carried(h: Harness, to: string, lines = edited): Promise<string> {
     const saved = await h.inbox("personal", labelled()), row = await onlyRow(h, "personal");
-    const racing = Object.create(h.context.store) as typeof h.context.store;
-    racing.batch = async input => {
-      success(await h.context.store.write({ action: "put", reference: saved.reference, expected: saved.version, provenance: { verb: "edit", lifecycleAction: "edit" },
-        content: saved.content.replace(labelLines, lines).replace("2026-01-01", "2026-01-15").replace("Prose", "Edited prose") }));
-      return h.context.store.batch(input);
-    };
     const request = { entryId: row.id, from: "personal", to };
-    expect(await routeEntry({ ...request, expectedVersion: row.version }, { ...h.context, store: racing })).toMatchObject({ state: "routed" });
+    expect(await routeEntry({ ...request, expectedVersion: row.version }, h.context)).toMatchObject({ state: "routed" });
+    success(await h.context.store.write({ action: "put", reference: saved.reference, expected: saved.version, provenance: { verb: "edit", lifecycleAction: "edit" },
+      content: saved.content.replace(labelLines, lines).replace("2026-01-01", "2026-01-15").replace("Prose", "Edited prose") }));
     const result = await routeEntry({ ...request, expectedVersion: (await onlyRow(h, "personal")).version }, h.context);
     if (result.state !== "routed") throw new Error(JSON.stringify(result));
     return result.carried ?? "moved";

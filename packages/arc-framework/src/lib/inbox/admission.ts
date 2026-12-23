@@ -28,7 +28,8 @@ export function acceptsEntries(list: ResolvedEntryList): InboxOutcome<true> {
   }
   return { status: "ok", result: true };
 }
-/** a started work unit's owner alone removes an entry from its inbound list
+/** a started work unit's owner alone removes an entry from its inbound list, and an Errand's owner alone takes one out of
+ * its description
  * @param source - exact source primary and placement
  * @param identity - router's identity
  * @returns removal authority or a copy-only continuation
@@ -36,6 +37,9 @@ export function acceptsEntries(list: ResolvedEntryList): InboxOutcome<true> {
 export function mayRemoveEntry(source: ResolvedEntryList, identity: string): InboxOutcome<true> {
   if (source.kind === "work-item/inbound" && source.primary?.placement?.kind !== "backlog" && source.owner !== identity) {
     return failure("owner-required", `${source.selector} belongs to ${source.owner ?? "an unreadable owner"}; only that owner removes its inbound entries.`, "Use arc route --to <destination> with a copy of the entry on stdin, or ask the owner to move it.");
+  }
+  if (source.kind === "work-item/description" && source.owner !== identity) {
+    return failure("owner-required", `Errand ${source.primary?.reference.owner.name ?? source.selector} belongs to ${source.owner ?? "an unreadable owner"}; only that owner takes an entry out of it.`, "Ask the owner to move it, or use arc route --to <destination> with a copy of the entry on stdin.");
   }
   return { status: "ok", result: true };
 }

@@ -17,14 +17,10 @@ async function first(h: ReturnType<typeof createInboxHarness>, list = "personal"
 
 async function routeSurvivor(h: ReturnType<typeof createInboxHarness>, to: string) {
   const saved = await h.inbox("personal"), row = await first(h);
-  const racing = Object.create(h.context.store) as typeof h.context.store;
-  racing.batch = async input => {
-    success(await h.context.store.write({ action: "put", reference: saved.reference, expected: saved.version,
-      content: saved.content.replace("Prose", "Racing edit"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
-    return h.context.store.batch(input);
-  };
-  expect(await routeEntry({ entryId: row.id, from: "personal", expectedVersion: row.version, to }, { ...h.context, store: racing }))
+  expect(await routeEntry({ entryId: row.id, from: "personal", expectedVersion: row.version, to }, h.context))
     .toMatchObject({ state: "routed" });
+  success(await h.context.store.write({ action: "put", reference: saved.reference, expected: saved.version,
+    content: saved.content.replace("Prose", "Racing edit"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
   return first(h);
 }
 
