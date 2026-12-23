@@ -48,7 +48,7 @@ The cohort is cut around the autonomy-levels model. Each unit builds one part of
   approved before a commit stays with it (`9473b395`), and its other entries and its old draft's sections are placed
   (`draft-autonomy-levels.md`, § A Unit Narrowed). It runs after `review-orchestration-right-sizing`, at a first size of
   6 to 10 of the person's hours that no plan holds yet; whether it fits before the first public release is decided when
-  the plan is next reviewed. The record that supersedes ADR-017 is written with its build.
+  the plan is next reviewed. The record that supersedes ADR-017 and ADR-018 is written with its build.
 - **The delegation doctrine no longer precedes part 2.** `execution-delegation-doctrine`'s draft orders itself before
   `unit-scoped-review`'s planning, for the orchestration that unit once held. Levels say when the person looks and the
   doctrine says who executes, so part 2 depends on part 1 alone; orchestration and relays are the doctrine's.
@@ -115,8 +115,8 @@ The cohort is cut around the autonomy-levels model. Each unit builds one part of
   envelope; the review cohort must derive any exact disposition authorization from that envelope, the complete
   source-bound set, and its policy rather than trusting an agent-authored approval claim.
 - **`review-orchestration-right-sizing`** — lands before part 1, the merge given ahead and the release commands: it
-  rewrites the Errand's review and landing path, and owns the arm of the finding mutation guard that a grant's policy
-  uses.
+  rewrites the Errand's review and landing path. Its spec leaves approving fixes in advance to this cohort (its
+  Non-Goals), so the arm of the finding mutation guard that a grant's policy uses is built here.
 - **`host-policy-evidence`** — settles what a merge approval covers and when it ends, which `merge-confirmation`
   follows.
 
@@ -134,8 +134,7 @@ _Exposes:_ the model: one level for each work unit naming where the agent next s
 level releases, the grant and the autonomy log. It builds part 1: the grant, and the Errand level under
 `branch.protection: full`.
 
-_Consumes:_ `review-orchestration-right-sizing`'s review contracts and the guard's arm; `interlock-release-refinement`'s
-commit command.
+_Consumes:_ `review-orchestration-right-sizing`'s review contracts; `interlock-release-refinement`'s commit command.
 
 ### `commit-increments`
 
@@ -186,7 +185,9 @@ _Consumes:_ the model; `commit-increments`' vocabulary.
 
 - `adr-002` — the session model and agent-compatibility envelope, whose reckoning sits with
   `execution-delegation-doctrine`.
-- `adr-016` — superseded by the model's record, written with part 1's build; `adr-018` takes a dated amendment there.
-- `adr-017` — superseded by the record written with `interlock-release-refinement`'s build.
+- `adr-016` — superseded by the model's record, written with part 1's build; `adr-018` and `adr-030` take a
+  cross-reference there.
+- `adr-017`, `adr-018` — superseded by the record written with `interlock-release-refinement`'s build, which carries
+  `adr-018`'s trigger-set values forward.
 
 ---
