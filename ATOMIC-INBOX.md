@@ -3468,25 +3468,6 @@
 - _Captured during:_ the retirement of `interlock-release-refinement`; joins that unit's entry on the interlock-marker
   audit with the one-answer audit from its entry `2888a04b` and the direct-commands note from its entry `4a976e1f`.
 
-### `[ ]` **Settle whether the complex-commit path is workflow-emitted or off-workflow**
-
-- _Created:_ `2026-12-22`
-- _Id:_ `b9b19a51`
-- _Kind:_ Decide
-- _Area:_ Guidance and skills
-- _Waits on:_ whether the release wrappers remain, an open question in `autonomy-levels`' draft, which may make this moot.
-- _First captured:_ `2026-07-30`
-
-- _Observation:_ `prepare-commits.md` is the only committing workflow with no release-routing class tag, so it defaults
-  to raw Git even when wrappers are enabled. It is skill-owned and workflow-shaped, leaving two defensible but
-  mechanically different readings of the off-workflow exemption.
-
-- _Approach:_ settle the classification for skill-owned workflow bodies, then either add the class tag and approval
-  callout or state the raw-routing exemption at the commit step. The always-loaded review invariant already supplies
-  the gate; this is routing authority, not a missing approval rule.
-
-- _Captured during:_ `judgment-authority-model` Task 4.3; placed at the retirement of `interlock-release-refinement`.
-
 ### `[ ]` **Name the waiting inbound entries in `arc abandon`'s impact plan**
 
 - _Created:_ `2026-12-22`
