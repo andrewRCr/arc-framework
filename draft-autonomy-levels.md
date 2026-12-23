@@ -112,8 +112,8 @@ without the agent judging what it may do or the Owner being surprised.
       project's ceiling as it stood, and `determinate` Errands are capped at it like other work. A grant runs the
       complete passes the lane's policy owes and no others; a pass the policy does not owe takes one ask, inside the
       ceiling too. Fix reads, which nothing bounded, take two rounds after each complete pass. An Errand's merge ask
-      says what review ran on its head, read from review's own state, and where none settled it takes the person's
-      answer that none is needed (§ Errands, § What a stop hands the Owner). The question to
+      says what review settled on its head, as review itself answers for that head, and where no code review settled it
+      takes the person's answer that none is needed (§ Errands, § What a stop hands the Owner). The question to
       `review-orchestration-right-sizing` of a grant supplying its lane's ceiling falls away.
     - **What `interlock-release-refinement`'s old draft held** (§ A Unit Narrowed). Each section is placed. The check
       that a person approved before a commit stays with that unit and is in its purpose: where a commit waits on a
@@ -154,9 +154,9 @@ without the agent judging what it may do or the Owner being surprised.
       level names). `implementation` runs through the build, verification and both reads. `merge-ready` hands over the
       look's dispositions under the reviewer's-grade policy, with publication. Part 3's spec counts design-unit
       dispositions by grade before it builds, and the policy returns to the person if most looks with a critical or
-      major finding would still stop. The verification task closes once the reads are settled. A second model's
-      agreement is not a gate for a provisional decision, and the evidence for `design-delegated` is how often a design
-      stop's answer differed from what the session recommended.
+      major finding would still stop. The verification task closes once the reads that run before publication are
+      settled. A second model's agreement is not a gate for a provisional decision, and the evidence for
+      `design-delegated` is how often a design stop's answer differed from what the session recommended.
     - **What this model needs from `merge-approval-carry`** (that unit's inbound entry `ed1fd147`). Its carry decides
       the merge approval and a person's confirmation together, on one proof. It extends an approval a person gave and
       makes none, so a merge approval stays a person's own, which no level supplies. A merge approval given ahead is
@@ -272,7 +272,7 @@ a matrix:
   the look's findings, or publication when the look is clean, and publication first where the code read can only run on
   the pull request. What review will run and cost is shown when the level is set, since no task approval is left to show
   it at. `review-orchestration-right-sizing` keeps one stop inside verification, for a commit of files verification
-  itself changed; from `phase` up that commit is released like any task's (§ Commits and pushes inside a span).
+  itself changed (D2.1); from `phase` up that commit is released like any task's (§ Commits and pushes inside a span).
 - **`merge-ready` hands over the look's dispositions,** under the reviewer's-grade policy and the bound of two rounds of
   fix reads that § Errands states for a granted Errand, with publication, later review inside the envelope and replies
   on the host. It stops at the merge ask, or earlier where a finding the reviewer graded critical or major would be left
@@ -281,9 +281,9 @@ a matrix:
 - **The verification task closes once the reads that run before publication are settled,** before the publication the
   level releases. A code read that needs the pull request follows publication, by review's own order
   (`review-orchestration-right-sizing`, D2.1 and D2.2). `review-orchestration-right-sizing` closes it at the publication
-  ask, which `merge-ready` does not ask, so part 3 amends that sentence and the success criterion there that requires
-  the ask. A fix committed ahead of that close is covered by a task closing at its commit (§ Commits and pushes inside a
-  span).
+  ask (D2.1), which `merge-ready` does not ask, so part 3 amends that sentence and the success criterion there that
+  requires the ask. A fix committed ahead of that close is covered by a task closing at its commit (§ Commits and pushes
+  inside a span).
 - **Segments** (`slice` / `layer` / `replication`) are a rung only plans with segments have. Their mode informs the
   advisory recommendation — replication is the most determinate, a layer is substrate others build on — without
   becoming an axis.
@@ -431,10 +431,11 @@ its commits, review, in-scope fixes and publication to the merge ask.
 - **Review spend under a grant.** Today every look ends in an ask, which is where a loop would be noticed, and a grant
   takes those asks away. So the grant's envelope bounds what review may run without one:
     - **The pass ceiling is the project's,** as it stood when the grant was given (`review.standard_max_passes`, 2
-      here), and a later change of the setting never widens it. No tier has a lower one: a `determinate` ceiling of one
-      would change nothing where the lane owes one pass, and where it owes a second it would ask whether to run a pass
-      review already owes. So a `determinate` Errand's review spend is capped as other work's is: the project's ceiling
-      of complete passes, and two rounds of fix reads after each.
+      here), and a later change of the setting never widens it. The count of passes against it is review's own
+      (`review-orchestration-right-sizing`, D2.7). No tier has a lower one: a `determinate` ceiling of one would change
+      nothing where the lane owes one pass, and where it owes a second it would ask whether to run a pass review already
+      owes. So a `determinate` Errand's review spend is capped as other work's is: the project's ceiling of complete
+      passes, and two rounds of fix reads after each.
     - **The grant runs the passes the lane owes, and no others.** What the lane owes is review's own answer, from its
       routing, its sources and what its looks found (above; `review-orchestration-right-sizing`, D2.7), and the grant
       runs it without asking, inside the ceiling. Where the last allowed pass still finds something critical or major,
@@ -1006,23 +1007,23 @@ relays.
   the policy permits. A fourth, for a `determinate` Errand only, is its merge, under the conditions and the decision
   record in `draft-errand-merge-release.md`. No others. The confirmation text a person answers lists them, so they are
   approved knowingly, at an Errand's granted level and from `merge-ready` for a design unit. The two reads
-  `implementation` runs before publication are not among them: their terms are shown when the level is set (below). They
-  are the ones `review-orchestration-right-sizing` classes as progress stops, or as the carrying out of a disposition
-  already permitted. Two things are not in question: a push of the work's own branch and a sync of ARC's state stay
-  mechanics at every level, under the push and sync settings (§ Commits and pushes inside a span), and the merge
-  approval covers the cleanup that follows it, the deletion of an Errand's branch at close, as today. Every other act
-  that cannot be undone stops at every level, named or not: deleting any other branch or remote ref, rewriting pushed
-  history, anything outside the change's own repository and change request, spend past the envelope, and any merge the
-  person has not approved, at its ask or ahead.
+  `implementation` runs before publication are not among them: their terms are shown when the level is set (below). Two
+  things are not in question: a push of the work's own branch and a sync of ARC's state stay mechanics at every level,
+  under the push and sync settings (§ Commits and pushes inside a span), and the merge approval covers the cleanup that
+  follows it, the deletion of an Errand's branch at close, as today. Every other act that cannot be undone stops at
+  every level, named or not: deleting any other branch or remote ref, rewriting pushed history, anything outside the
+  change's own repository and change request, spend past the envelope, and any merge the person has not approved, at its
+  ask or ahead.
 - **A stage once reached is never authority.** Every checkpoint that repeats is a decision asked again, and where a unit
   stood before a reopen permits nothing by itself: only the grant does. Inside its span a grant permits the ceremonies
   that are reversible or safe to repeat, and an act that cannot be undone only where the grant names it. A route a
   person chose at a checkpoint is kept across re-entry only while the head, the classified path set, the outstanding
   delivery member and the alternatives on offer are all unchanged. The one exception is
-  `review-orchestration-right-sizing`'s own rule for review after the head moves; no other checkpoint keeps a choice
-  once any of the four has changed. `delivery-rebuild-continuity` holds the case of a landing retried after no effect. A
-  stop keeps its driver resumable, so a run never becomes a chain of fixed stops. Which facts prove an effect is
-  uniquely derived from an approved decision is each driver's to state, under the Approval-Gate Invariant's rule.
+  `review-orchestration-right-sizing`'s own rule for whether a review carries after the head moves (D1.3); no other
+  checkpoint keeps a choice once any of the four has changed. `delivery-rebuild-continuity` holds the case of a landing
+  retried after no effect. A stop keeps its driver resumable, so a run never becomes a chain of fixed stops. Which facts
+  prove an effect is uniquely derived from an approved decision is each driver's to state, under the Approval-Gate
+  Invariant's rule.
 - **Replay safety, and its limits:** each action records the identity of the grant it ran under and that grant's
   generation, so an effect stays traceable after its grant ends or is replaced; every resumed action first re-reads the
   current generation and whether the grant was revoked, and writes to the grant are version-checked. Each action carries
@@ -1042,7 +1043,7 @@ relays.
   store syncs, a storage decision that spec names, and the second by revoking where the run is. An act already admitted:
   a revocation stops the next act, never one a command has already admitted. The window is that command's own call to
   the host, seconds long, and the loss is that one act, one review run or a merge given ahead that lands and is undone
-  by a revert. The envelope's count of passes is review's own count against the ceiling.
+  by a revert.
 - **A ratchet in one direction only.** Tightening is free — the Owner, the agent, or the CLI may do it. Loosening
   happens only on the Owner's explicit word. The agent may recommend a level from the work's shape, when a unit starts
   or the person asks; it never suggests a raise because recent stops carried no decision, and never makes one on its
@@ -1057,9 +1058,8 @@ relays.
   completes the raise — the confirm-by-echo shape `arc errand close` already uses for a foreign generation
   (`authorizeErrandTerminal`). An Errand's grant is such a raise: a queue's approval answers one confirmation text for
   its named entries, and a plan ask carries the text in the question it ends with (§ Errands). `implementation` is
-  outside the tier. Its two reads are the ones `review-orchestration-right-sizing` runs unasked once review's terms were
-  shown, so the level shows those terms when it is set, or at the unit's start when a default seeds it, and takes no
-  confirmation.
+  outside the tier. Its two reads run on review's terms (`review-orchestration-right-sizing`, D2.5), so the level shows
+  those terms when it is set, or at the unit's start when a default seeds it, and takes no confirmation.
 - **The guard is against drift, not forgery.** The confirmed tier hands over acts `DEV-RULES.ARC` § Rule Authority names
   as ones that cannot be undone or unspent, so one casual "ok" must not become standing authority over them, and an
   agent-written "approved by grant" assertion establishes nothing by itself. Nothing on the machine prevents deliberate
@@ -1095,16 +1095,17 @@ relays.
 - **Not manufactured from the grant:** an Owner-accepted review terminus (accepting residual risk after seeing the
   result stays its own decision, unless a later amendment to the Approval-Gate Invariant, separately approved, expressly
   says otherwise), a complete pass the lane's policy does not owe, inside the ceiling or past it, and a merge approval
-  the person did not give. Such a pass takes one exact approval, shown with the price and terms review gives for it
-  (`review-orchestration-right-sizing`, D1.12), the convergence result that recommends it and the session's own
-  recommendation, and the grant then resumes. An accepted stop is a normal end to review, not a failed or lesser one:
-  once the person gives it, the run goes on as it would after a clean pass. Beyond these, a grant carries a finding's
+  the person did not give. Such a pass takes one exact approval, in the ask review gives for it
+  (`review-orchestration-right-sizing`, D2.7; D1.12 for how the choice is held), and the grant then resumes. An accepted
+  stop is the person's to give (D1.11), and once it is given the run goes on. Beyond these, a grant carries a finding's
   disposition, new material review spend, a destructive act or merge authority only where the contract that owns that
   boundary expressly grants it. For the merge that contract is the decision record in `draft-errand-merge-release.md`.
-  For a finding's disposition that contract is `review-orchestration-right-sizing`'s, and § Errands' policy asks two
-  things of it, which part 1 makes after that unit lands. A dispositions ask may be released while a decline or deferral
-  of a finding the reviewer graded minor waits, proposed and undecided, for the merge ask, and every reader of review
-  state reads that finding as a decline the person approved. And under a grant those readers take the reviewer's grade.
+  For a finding's disposition that contract is `review-orchestration-right-sizing`'s, and § Errands' policy asks three
+  things of it, which the unit that builds the policy makes after that unit lands. A dispositions ask may be released
+  while a decline or deferral of a finding the reviewer graded minor waits, proposed and undecided, for the merge ask,
+  and every reader of review state reads that finding as a decline the person approved. Under a grant those readers take
+  the reviewer's grade. And a riding finding's settlement on the host is admitted at the merge ask's head (§ What a stop
+  hands the Owner).
 - **The CLI computes.** Boundary verbs return a typed `continue | stop | relay | break-out` with precomposed text; `arc
   autonomy set <level>` returns a precomposed confirmation naming the concrete next stop. The results are typed
   parameters and continuations that a workflow compiler can compose (`composable-workflows`); the model adds no
