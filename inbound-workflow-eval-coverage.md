@@ -123,3 +123,14 @@
   compare how far the outcomes differ. For full-length work, use 20 to 30 tasks taken from real sessions, some that fail
   today, and run the unchanged version several times first: a difference smaller than that spread is no result.
 - _Captured during:_ `workflow-eval-harness`'s draft close, splitting its inbound entry `d7bd305b`.
+
+### `[ ]` **Test that a fresh session resumes after a compaction without the person restating anything**
+
+- _Shapes:_ `§ Scope — a retest in real context`
+- _Created:_ `2026-12-23`
+- _Id:_ `1fe5be85`
+
+- _Observation:_ `workflow-eval-harness` tests carry-over from a handoff. Carry-over across a compaction, the other half
+  of the same promise, has no scenario, and it needs a real compaction summary to start from.
+- _Approach:_ build it with the retest in real context, which starts from the same kind of state.
+- _Captured during:_ `workflow-eval-harness`'s draft close, splitting its inbound entry `993152a0`.
