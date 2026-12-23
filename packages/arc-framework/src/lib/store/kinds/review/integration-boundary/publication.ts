@@ -15,6 +15,8 @@ interface NativePublicationClaimInput {
   boundary: IntegrationBoundaryLocusV2 | SingletonPublicationBoundary;
   expectedVersion: string | null;
   readReadinessBinding(): Promise<ReviewReadinessBinding>;
+  /** the head the stored readiness names, where publication committed the design copy on it and claims that commit */
+  reviewedHead?: string;
 }
 
 /** A claim the stored boundary or live review progress no longer supports, with the remedy that repairs it. */
@@ -60,7 +62,7 @@ async function assertSingletonClaim(input: NativePublicationClaimInput,
   stored: Awaited<ReturnType<typeof readStoredSubmissionBoundaryVersioned>>["boundary"]): Promise<void> {
   const { boundary } = input;
   if (boundary.schemaVersion !== 3 || boundary.locus !== "publication-claimed" || stored?.schemaVersion !== 3
-    || stored.locus === "review-pending" || stored.headSha !== boundary.headSha || stored.ownerUid !== boundary.ownerUid) {
+    || stored.locus === "review-pending" || stored.headSha !== (input.reviewedHead ?? boundary.headSha) || stored.ownerUid !== boundary.ownerUid) {
     throw prePublicationRefusal(boundary.workUnit, "The stored publication boundary does not name this design unit and head.");
   }
   const readiness = await input.readReadinessBinding();

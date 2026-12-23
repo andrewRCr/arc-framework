@@ -10,6 +10,8 @@ import { readReviewCheckoutErrandSelection } from "../hosts/local/review-errand.
 import type { GitExec } from "../../../lib/git/exec.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { ReviewLaunchBasis } from "../core/review-launch-basis.js";
+import type { ReviewLaunchDesign } from "../core/review-launch-design.js";
+import { launchDesignText } from "./review-launch-design.js";
 
 type ReviewLaunchCheckout = ReviewWorkUnitLookup & { exec: GitExec };
 type LinkedUnit = NonNullable<Awaited<ReturnType<typeof readReviewWorkUnitByRef>>>;
@@ -18,6 +20,7 @@ interface LaunchSource {
   basis: ReviewLaunchBasis;
   observed: StoreRecord[];
   taskList?: StoreRecord;
+  design?: ReviewLaunchDesign;
 }
 
 async function requiredArtifact(store: Store, reference: RecordReference): Promise<StoreRecord> {
@@ -55,7 +58,7 @@ async function singletonSource(store: Store, branch: string, unit: LinkedUnit): 
   ]);
   return { basis: { kind: "singleton", branch, owner, artifacts: {
     design: design.versions, taskList: taskList.version,
-  } }, observed: [unit.record, ...design.records, taskList], taskList };
+  } }, observed: [unit.record, ...design.records, taskList], taskList, design: launchDesignText(design.versions, design.records) };
 }
 
 /** read the checkout branch and exact committed head */

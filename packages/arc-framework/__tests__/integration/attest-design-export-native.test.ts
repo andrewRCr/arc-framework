@@ -31,13 +31,13 @@ import { frontlinePolicyBoundaryV1, frontlineResolverBoundaryV1, frontlineResolv
 
 afterEach(() => { vi.restoreAllMocks(); process.exitCode = 0; });
 
-async function fixture(options: { complete?: boolean; tracking?: "none" | "specs"; generation?: "branch" | "bound"; exactActive?: boolean } = {}) {
+async function fixture(options: { complete?: boolean; tracking?: "none" | "specs" | "absent"; generation?: "branch" | "bound"; exactActive?: boolean } = {}) {
   const h = await createReviewRepositoryHarness();
   onTestFinished(h.cleanup);
   const { cwd, exec } = h.native;
   await mkdir(join(cwd, ".arc/system"), { recursive: true });
   await writeFile(join(cwd, ".arc/system/arc-config.yml"),
-    `branch.base: main\narchive.cadence: manual\nstorage.track_design_docs: ${options.tracking ?? "specs"}\n`);
+    `branch.base: main\narchive.cadence: manual\n${options.tracking === "absent" ? "" : `storage.track_design_docs: ${options.tracking ?? "specs"}\n`}`);
   await exec("git", ["config", "arc.identity", "test-user"], { cwd });
   await exec("git", ["add", "."], { cwd });
   await exec("git", ["commit", "-m", "Configure fixture"], { cwd });
@@ -249,6 +249,13 @@ it.each(["refused", "disabled"] as const)("exports no copy when attestation is %
   const h = await fixture(mode === "refused" ? { complete: false } : { tracking: "none" });
   const result = await h.attest();
   expect(result).toMatchObject({ status: mode === "refused" ? "rejected" : "attested" });
+  await expect(readFile(join(h.cwd, ".arc/specs/example/spec-example.md"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+  expect((await h.exec("git", ["diff", "--cached", "--name-only"], { cwd: h.cwd })).stdout).toBe("");
+}, 30_000);
+
+it("exports no copy at attestation when the setting is absent", async () => {
+  const h = await fixture({ tracking: "absent" });
+  expect(await h.attest()).toMatchObject({ status: "attested" });
   await expect(readFile(join(h.cwd, ".arc/specs/example/spec-example.md"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
   expect((await h.exec("git", ["diff", "--cached", "--name-only"], { cwd: h.cwd })).stdout).toBe("");
 }, 30_000);

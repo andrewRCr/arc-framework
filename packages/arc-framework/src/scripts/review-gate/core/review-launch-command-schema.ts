@@ -7,6 +7,7 @@ import { CriteriaFixSelectionSchema, CriteriaPassNumberSchema, ReviewLaunchCrite
 import { ReviewCanonicalDigestSchema } from "./gate-contract-v2-schema.js";
 import { StandardReviewSourceIdSchema } from "../policy/review-source-id.js";
 import { ReviewLaunchCriterionIdentitySchema, ReviewLaunchMarkSchema } from "../../../lib/store/kinds/review/launch/criteria.js";
+import { ReviewLaunchDesignSchema } from "./review-launch-design.js";
 
 export const ReviewLaunchRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
@@ -53,6 +54,8 @@ export const RecordedReviewLaunchEnvelopeSchema = reviewCommandEnvelopeVariant("
   criteriaMarks: ReviewLaunchCriteriaMarkingSchema.optional(),
   criteriaAmendment: CriteriaAmendmentSchema.optional(),
   chunkedCodeRead: ChunkedCodeReadChoicesSchema.optional(),
+  /** the bound design as text, given to the criteria read the launch admits */
+  design: ReviewLaunchDesignSchema.optional(),
 }));
 export const ReviewLaunchEnvelopeSchema = z.discriminatedUnion("state", [
   RecordedReviewLaunchEnvelopeSchema,

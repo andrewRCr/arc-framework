@@ -17,13 +17,15 @@ import { recordReviewLaunch } from "./review-launch-command.js";
 import { readPriorLaunchMarks } from "./review-launch-marks.js";
 import type { ReviewInvocationInput } from "./invocation.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
-import type { LaneProgressState } from "../core/operation-state-schema.js";
+import type { LaneProgressState, LocalReviewState } from "../core/operation-state-schema.js";
 import type { LocalReviewAuthority } from "../core/local-review-authority.js";
 import type { LocalPrepareDependencies, LocalPrepareRequest } from "./local-prepare.js";
 import { LocalPrepareCommandError } from "./local-prepare-error.js";
 import { readReviewLaunchHead, readReviewLaunchSource } from "./review-launch-source.js";
 import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
+import type { ReviewLaunchDesign } from "../core/review-launch-design.js";
+import { readBoundLaunchDesign } from "./review-launch-design.js";
 
 type LocalCodeRead = Extract<ReviewLaunchCodeRead, { kind: "local" }>;
 type LaunchContext = ReviewInvocationInput & { store: Store; workItem: OwnerIdentity; projectId: () => Promise<string> };
@@ -40,6 +42,8 @@ export interface LocalLaunchAdmissionPort {
   read(id: string): Promise<LocalLaunchReplay>;
   findRead?(requestId: string): Promise<LocalCodeRead | undefined>;
   requestIds(): Promise<ReadonlySet<string>>;
+  /** the design text a design unit's launch bound for this request, refusing one that moved since */
+  readDesign?(requestId: string, relaunch: (launchId: string) => string): Promise<ReviewLaunchDesign | undefined>;
   publish(request: ReviewLaunchRequest | undefined, admission: LocalReviewAdmission, baseTipSha: string,
     supersedes?: string, orderedRead?: OrderedLocalRead): Promise<void>;
 }
@@ -83,6 +87,11 @@ export function createLocalLaunchAdmissionPort(input: LaunchContext,
     findRead: async requestId => (await readLaunches()).map(launch => launch.codeRead)
       .find((read): read is LocalCodeRead => read?.kind === "local" && read.requestId === requestId),
     requestIds: async () => reviewLaunchRequestIds(await readLaunches()),
+    readDesign: async (requestId, relaunch) => {
+      const launch = (await readLaunches()).filter(value => value.codeRead?.requestId === requestId).at(-1);
+      return launch === undefined || !("artifacts" in launch) ? undefined
+        : readBoundLaunchDesign(input.store, input.workItem, launch.artifacts.design, relaunch(launch.id));
+    },
     publish: async (request, admission, baseTipSha, supersedes, orderedRead) => {
       const { logicalPass, retryGeneration, target } = admission;
       const requestId = localLaunchRequestId(admission);
@@ -111,6 +120,18 @@ export async function readLocalAttemptLaunch(input: { request: LocalPrepareReque
   if (input.request.launchReplay !== undefined) return input.request.launchReplay.codeRead;
   const requestId = reviewAttemptLaunchRequestId(attempt);
   return requestId === null ? undefined : input.dependencies.launches?.findRead?.(requestId);
+}
+
+/** the design the attempt's launch bound, as text for the code read's brief; nothing for a read no design unit launched */
+export async function readLocalReviewerDesign(launches: LocalLaunchAdmissionPort | undefined, state: LocalReviewState):
+Promise<{ design?: ReviewLaunchDesign }> {
+  const requestId = reviewLaunchRequestId({ kind: "local", operationId: state.operationId,
+    evaluatorRequestId: state.request.requestId, logicalPass: state.logicalPass, retryGeneration: state.retryGeneration });
+  const relaunch = (launchId: string) => `cancel review operation ${state.operationId} with arc review local cancel -, `
+    + `then size the changeset and prepare its replacement with a new launch naming retryOfLaunchId ${launchId}, `
+    + "which binds the design as it stands.";
+  const design = await launches?.readDesign?.(requestId, relaunch);
+  return design === undefined ? {} : { design };
 }
 
 /** derive the launch request ID from an already resolved local admission */

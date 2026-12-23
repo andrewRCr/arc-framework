@@ -44,6 +44,8 @@ import { materializeArcPath } from "../lib/layout/index.js";
 import { buildLifecycleIndex } from "../lib/work-unit/lifecycle-index.js";
 import { runSingletonStorePublish } from "../lib/work-unit/verbs/publish-store.js";
 import { olderSingletonBoundary, readSingletonPublicationOwner, singletonPrePublicationRequired } from "../scripts/review-gate/runtime/singleton-publication.js";
+import { boundaryAtPublishedHead, publicationHeadMoved, publishWithDesignCopy, readPublicationCopy, readPublicationHead } from
+  "../scripts/review-gate/runtime/singleton-publication-copy.js";
 import { readSingletonPublicationReadiness } from "../scripts/review-gate/runtime/readiness-binding.js";
 import { prepareNativePublicationClaim } from "../lib/store/kinds/review/integration-boundary/publication.js";
 import { runPublish, type PublishResult } from "../lib/work-unit/verbs/publish.js";
@@ -677,7 +679,8 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
     : undefined;
   if (nativeSnapshot !== undefined && await readSingletonPublicationOwner(reviewInvocation, target, settings["branch.base"]) !== null) {
     if (nativeSnapshot.boundary !== null && nativeSnapshot.boundary.schemaVersion !== 3) throw olderSingletonBoundary(target);
-    return publishSingleton({ base, input, target, executor, reviewInvocation, reference, snapshot: nativeSnapshot });
+    return publishSingleton({ base, input, target, executor, reviewInvocation, reference, snapshot: nativeSnapshot,
+      trackDesignDocs: settings["storage.track_design_docs"] });
   }
   const rawGit = base.reads?.rawExec() ?? createRawGitExec(base.cwd);
   const readCandidateAuthorization = async () => {
@@ -895,7 +898,7 @@ async function publishSingleton(args: {
   base: VerbBase; input: PublishOptions; target: string; reference?: RecordReference;
   executor: Awaited<ReturnType<typeof buildExecutor>>["executor"];
   reviewInvocation: Awaited<ReturnType<typeof resolveNamedReviewWorkUnitInvocation>>;
-  snapshot: Awaited<ReturnType<typeof readStoredSubmissionBoundaryVersioned>>;
+  snapshot: Awaited<ReturnType<typeof readStoredSubmissionBoundaryVersioned>>; trackDesignDocs: string;
 }): Promise<void> {
   const { base, input, target, executor, reviewInvocation, reference, snapshot } = args;
   const { store, workItem: owner } = reviewInvocation;
@@ -910,9 +913,14 @@ async function publishSingleton(args: {
   const context = createReviewCompositionContext(reviewInvocation);
   const repositoryId = await reviewInvocation.projectId();
   const readHead = async () => (await base.io.exec("git", ["rev-parse", "HEAD"], { cwd: base.cwd })).stdout.trim();
+  const checkout = { cwd: base.cwd, exec: base.io.exec, workUnit: target };
+  const copy = boundary.locus === "publication-ready"
+    ? await readPublicationCopy({ ...reviewInvocation, ...checkout, owner, trackDesignDocs: args.trackDesignDocs }) : null;
+  const head = await readPublicationHead(checkout, boundary.headSha, copy);
+  let published = head === null || boundary.locus !== "publication-ready" ? boundary : boundaryAtPublishedHead(boundary, head);
   const readClosure = (readOnly = false) => readSingletonLandingClosure({ ...reviewInvocation, owner, repositoryId, workUnit: target,
-    act: "publish", readHead, readOnly, hostedReservationHead: boundary.reservation?.target.kind === "pinned-head"
-      ? boundary.reservation.target.headSha : undefined });
+    act: "publish", readHead, readOnly, hostedReservationHead: published.reservation?.target.kind === "pinned-head"
+      ? published.reservation.target.headSha : undefined });
   let closure = await readClosure();
   const blocker = closure.blockers[0];
   if (blocker !== undefined) {
@@ -925,25 +933,28 @@ async function publishSingleton(args: {
     } else refuseWithRemedy(reason, remedy, false);
     return;
   }
-  if (await readHead() !== boundary.headSha) {
+  if (head === null) {
     await base.reads?.close();
-    const reason = "The checkout moved after pre-publication readiness.";
-    refuseWithRemedy(reason, spineRemedy(reason, "Resolve pre-publication review at this head and retry",
-      ["arc", "review", "pre-publication", target]), input.json === true);
+    const moved = publicationHeadMoved(target);
+    refuseWithRemedy(moved.reason, moved.remedy, input.json === true);
     return;
   }
   const lock = context.family.ports.inFlight.withReviewAdmissionLock;
   if (lock === undefined) throw new Error("The singleton admission lock is unavailable.");
-  const result = await lock(() => runSingletonStorePublish({ ...executor, store }, {
-    name: target, reference, boundary, readHead, nextAction: input.action, allowAdvisories: input.allowAdvisories,
-    readClosureBlocker: async () => {
-      closure = await readClosure(true);
-      return closure.blockers[0]?.remedy;
-    },
-    mergeGate: { approvedHead: boundary.headSha, run: async () => (await import("./check/run-cli.js")).runMergeGate(base.cwd),
-      readHeadTree: (head, tree) => readCheckedOutHeadTree(base.io.exec, base.cwd, head, tree) },
-    prepareClaim: next => prepareNativePublicationClaim({ cwd: base.cwd, store, owner, boundary: next, expectedVersion: version,
-      readReadinessBinding: () => readSingletonPublicationReadiness({ store, workItem: owner, repositoryId, inFlight: context.family.ports.inFlight }) }),
+  const result = await lock(() => publishWithDesignCopy(checkout, boundary, copy, (next, reviewedHead) => {
+    published = next;
+    return runSingletonStorePublish({ ...executor, store }, {
+      name: target, reference, boundary: next, readHead, nextAction: input.action, allowAdvisories: input.allowAdvisories,
+      readClosureBlocker: async () => {
+        closure = await readClosure(true);
+        return closure.blockers[0]?.remedy;
+      },
+      mergeGate: { approvedHead: next.headSha, run: async () => (await import("./check/run-cli.js")).runMergeGate(base.cwd),
+        readHeadTree: (approved, tree) => readCheckedOutHeadTree(base.io.exec, base.cwd, approved, tree) },
+      prepareClaim: claim => prepareNativePublicationClaim({ cwd: base.cwd, store, owner, boundary: claim, expectedVersion: version,
+        reviewedHead, readReadinessBinding: () => readSingletonPublicationReadiness({ store, workItem: owner, repositoryId,
+          inFlight: context.family.ports.inFlight }) }),
+    });
   }));
   await base.reads?.close();
   const risk = standingAcceptedRisk(closure);

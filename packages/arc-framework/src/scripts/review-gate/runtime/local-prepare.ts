@@ -90,7 +90,7 @@ import { completedReplayAttemptMatches, localReplayAdmissionMatches, localReques
 import { replayCompletedNativeLocalAdmission, replayEndedLocalLaunch } from "./local-completed-replay.js";
 import { LocalPrepareRequestSchema, type LocalPrepareRequest } from "./local-prepare-request.js";
 import type { LaunchedReviewPassProgress } from "../core/review-pass-allocation.js";
-import { bindLocalLaunchReplay, localLaunchProgress, readLocalAttemptLaunch, type LocalLaunchAdmissionPort } from "./local-launch-admission.js";
+import { bindLocalLaunchReplay, localLaunchProgress, readLocalAttemptLaunch, readLocalReviewerDesign, type LocalLaunchAdmissionPort } from "./local-launch-admission.js";
 import { bindOrderedLocalRead, confirmLocalComparisonSelection, type LocalComparisonOrder } from "./local-ordered-read.js";
 export { LocalPrepareRequestSchema, type LocalPrepareRequest } from "./local-prepare-request.js";
 export { LocalPrepareCommandError } from "./local-prepare-error.js";
@@ -405,7 +405,7 @@ async function replayReadyLocalAdmission(
         guidance: replayState.guidance,
         guidanceDigest: replayState.guidanceDigest,
         reviewerInstructions: describeOrderedLocalReview(readInput, replayState.reviewerInstructions),
-        ...(readInput === undefined ? {} : { readInput }),
+        ...(readInput === undefined ? {} : { readInput }), ...await readLocalReviewerDesign(input.dependencies.launches, replayState),
       },
       sourceRef: replayState.sourceRef,
       sourceDigest: replayState.sourceDigest,
@@ -801,12 +801,12 @@ async function settleLocalPreparation(input: LocalAdmissionSettlementInput) {
     return admitted === null ? null : { ...admitted, readInput: orderedRead?.input };
 }
 
-function presentLocalPreparationResult(input: {
+async function presentLocalPreparationResult(input: {
   settled: Awaited<ReturnType<typeof settleLocalPreparation>> | null;
   allDiagnostics: readonly string[];
   target: ReviewTarget;
-  guidance: LocalReviewGuidance;
-}): z.infer<typeof LocalPrepareEnvelopeSchema> {
+  guidance: LocalReviewGuidance; launches: LocalPrepareDependencies["launches"];
+}): Promise<z.infer<typeof LocalPrepareEnvelopeSchema>> {
   const { settled } = input;
   if (settled === null) throw new Error("local review preparation exceeded version-conflict retry attempts");
   if (settled.state === "replayed") return settled.envelope;
@@ -855,7 +855,7 @@ function presentLocalPreparationResult(input: {
         guidance: input.guidance.projection,
         guidanceDigest: input.guidance.guidanceDigest,
         reviewerInstructions: describeOrderedLocalReview(readInput, preparation.state.reviewerInstructions),
-        ...(readInput === undefined ? {} : { readInput }),
+        ...(readInput === undefined ? {} : { readInput }), ...await readLocalReviewerDesign(input.launches, preparation.state),
       },
       sourceRef: preparation.sourceRef,
       sourceDigest: preparation.sourceDigest,
@@ -1032,5 +1032,5 @@ async function prepareLocalReviewRequest(
     authority,
     assurance,
   })));
-  return presentLocalPreparationResult({ settled, allDiagnostics, target, guidance: assurance.guidance });
+  return presentLocalPreparationResult({ settled, allDiagnostics, target, guidance: assurance.guidance, launches: dependencies.launches });
 }

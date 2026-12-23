@@ -24,7 +24,7 @@ interface DesignExportInput {
   fs?: Pick<typeof filesystem, "readFile" | "mkdir" | "writeFile" | "rm" | "lstat">;
 }
 
-async function checkExportDestination(input: DesignExportInput, path: string,
+async function checkExportDestination(input: Pick<DesignExportInput, "cwd">, path: string,
   fs: NonNullable<DesignExportInput["fs"]>): Promise<void> {
   const parts = path.split("/");
   let current = input.cwd;
@@ -64,7 +64,12 @@ export async function exportWorkUnitSpec(input: DesignExportInput): Promise<Desi
   const slug = SlugSchema.parse(input.workUnit);
   const content = await readStoredSpec(input.store, slug, input.owner);
   if (content === null) return null;
-  const path = resolveWorkUnitSpecExportPath(slug);
+  return writeDesignCopy(input, resolveWorkUnitSpecExportPath(slug), content);
+}
+
+/** write and stage one design copy at its export path, staging a matching one only when asked */
+export async function writeDesignCopy(input: Pick<DesignExportInput, "cwd" | "exec" | "fs" | "stageMatching">, path: string,
+  content: string): Promise<DesignExportResult | null> {
   const fs = input.fs ?? filesystem;
   await checkExportDestination(input, path, fs);
   let prior: string | null;

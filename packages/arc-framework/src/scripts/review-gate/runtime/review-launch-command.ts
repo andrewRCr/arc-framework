@@ -19,6 +19,8 @@ import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { ReviewLaunchCriterion } from "../../../lib/store/kinds/review/launch/criteria.js";
 import type { StoredReviewFact } from "../core/ports.js";
 import type { z } from "zod";
+import type { ReviewLaunchDesign } from "../core/review-launch-design.js";
+import { readBoundLaunchDesign } from "./review-launch-design.js";
 
 type LaunchInput = ReviewInvocationInput & ReturnType<typeof resolveReviewLaunchInvocation>;
 type LaunchSource = Awaited<ReturnType<typeof readReviewLaunchSource>>;
@@ -43,12 +45,23 @@ function launchRecordedAt(previousRecordedAt: string | undefined): string {
 
 function recordedEnvelope(written: StoredReviewFact<ReviewLaunch>,
   diagnostics: LaunchResult["diagnostics"] = [],
-  facts: { criteriaAmendment?: CriteriaAmendment; chunkedCodeRead?: LaunchRouting["chunkedCodeRead"] } = {}): LaunchResult {
+  facts: { criteriaAmendment?: CriteriaAmendment; chunkedCodeRead?: LaunchRouting["chunkedCodeRead"]; design?: ReviewLaunchDesign } = {}): LaunchResult {
   const { reference, version, value: launch } = written;
   return { schemaVersion: 1, mode: "review-launch", state: "recorded", nextAction: "none", diagnostics,
     payload: { reference, version, launch,
       ...("criteriaMarking" in launch && launch.criteriaMarking !== undefined ? { criteriaMarks: launch.criteriaMarking } : {}),
       ...facts } };
+}
+
+// a launch's criteria read is given the design the launch bound; one whose design moved since cannot be
+async function criteriaReadDesign(launch: ReviewLaunch, source: LaunchSource, store: LaunchInput["store"]):
+Promise<{ design?: ReviewLaunchDesign }> {
+  if (!("criteriaRead" in launch) || launch.criteriaRead === undefined || source.design === undefined) return {};
+  if (source.basis.kind === "singleton" && isDeepStrictEqual(launch.artifacts.design, source.basis.artifacts.design)) {
+    return { design: source.design };
+  }
+  return { design: await readBoundLaunchDesign(store, source.basis.owner, launch.artifacts.design,
+    "size the changeset and record a criteria-walk launch, which binds the design as it stands.") };
 }
 
 function findLaunchAmendment(source: LaunchSource, request: ReviewLaunchRequest, input: LaunchInput, target: ReviewTarget,
@@ -100,7 +113,7 @@ export async function prepareReviewLaunch(submitted: ReviewLaunchRequest, option
   const resume = await resumeFollowUp(source, request, input, target, admission);
   if (resume !== undefined) return async () => {
     await confirmHead();
-    return recordedEnvelope(resume);
+    return recordedEnvelope(resume, [], await criteriaReadDesign(resume.value, source, input.store));
   };
   const amendment = await findLaunchAmendment(source, request, input, target, admission);
   const routing: LaunchRouting = amendment === undefined
@@ -119,7 +132,8 @@ export async function prepareReviewLaunch(submitted: ReviewLaunchRequest, option
   const publish = async (): Promise<z.infer<typeof ReviewLaunchEnvelopeSchema>> => {
     await confirmHead();
     const written = await createReviewLaunch(input.store, source.basis.owner, launch, source.observed);
-    return recordedEnvelope(written, diagnostics, { ...amendmentPayload(amendment, request), ...chunked });
+    return recordedEnvelope(written, diagnostics, { ...amendmentPayload(amendment, request), ...chunked,
+      ...await criteriaReadDesign(launch, source, input.store) });
   };
   return amendment === undefined ? publish : () => publishCriteriaAmendment({
     ...input, owner: source.basis.owner, repositoryId: target.repositoryId, headSha: target.headSha,

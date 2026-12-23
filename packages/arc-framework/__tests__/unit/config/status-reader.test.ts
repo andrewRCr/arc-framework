@@ -442,6 +442,34 @@ describe("readConfigSettings — archive.cadence", () => {
   });
 });
 
+describe("readConfigSettings — storage.track_design_docs", () => {
+  let fixture: Fixture;
+  beforeEach(async () => {
+    fixture = await createFixture();
+  });
+  afterEach(async () => {
+    await rm(fixture.root, { recursive: true, force: true });
+  });
+
+  it("exports no design copy when the key is absent", async () => {
+    await writeFile(fixture.configPath, "pm.mode: arc-in-git\n");
+    const result = await readConfigSettings(fixture.root);
+    expect(result.settings["storage.track_design_docs"]).toBe("none");
+    expect(result.defaultsApplied).toContain("storage.track_design_docs");
+    expect(result.warnings).toHaveLength(0);
+  });
+
+  it("keeps an explicit none and an opted-in specs", async () => {
+    for (const value of ["none", "specs"]) {
+      await writeFile(fixture.configPath, `storage.track_design_docs: ${value}\n`);
+      const result = await readConfigSettings(fixture.root);
+      expect(result.settings["storage.track_design_docs"]).toBe(value);
+      expect(result.defaultsApplied).not.toContain("storage.track_design_docs");
+      expect(result.warnings).toHaveLength(0);
+    }
+  });
+});
+
 describe("readConfigSettings — worktree.location_template", () => {
   let fixture: Fixture;
   beforeEach(async () => {

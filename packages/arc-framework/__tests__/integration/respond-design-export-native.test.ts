@@ -1,5 +1,5 @@
 /** Native response composition stages only the one-way stored spec copy. */
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
@@ -14,6 +14,8 @@ it("replaces and stages the selected stored spec, then leaves a matching replay 
   await h.reference.seed(recordReferences["work-item/spec"](primary.reference.owner), "# Stored specification\n");
   await mkdir(join(cwd, ".arc/specs/example"), { recursive: true });
   await writeFile(join(cwd, path), "# Hand-edited review copy\n");
+  await mkdir(join(cwd, ".arc/system"), { recursive: true });
+  await appendFile(join(cwd, ".arc/system/arc-config.yml"), "\nstorage.track_design_docs: specs\n");
   let mayStage = true;
   const dependencies = createRespondDependencies({ ...h.native, workItem: primary.reference.owner,
     exec: async (command, args, options) => {

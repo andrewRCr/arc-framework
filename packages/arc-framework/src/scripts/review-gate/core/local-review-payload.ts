@@ -11,6 +11,7 @@ import {
   ReviewCanonicalDigestSchema,
 } from "./gate-contract-v2-schema.js";
 import { IncrementalReviewScopeSchema } from "./incremental-review-scope.js";
+import { ReviewLaunchDesignSchema } from "./review-launch-design.js";
 
 const DurableReferenceSchema = z.string().trim().min(1);
 
@@ -31,5 +32,7 @@ export const LocalReviewerPayloadSchema = z.strictObject({
   guidance: StandardReviewGuidanceProjectionSchema,
   guidanceDigest: ReviewCanonicalDigestSchema,
   reviewerInstructions: z.string().min(1),
+  /** the design its launch bound, as text, for a design unit's read */
+  design: ReviewLaunchDesignSchema.optional(),
 });
 export type LocalReviewerPayload = z.infer<typeof LocalReviewerPayloadSchema>;

@@ -39,8 +39,8 @@ describe("ARC config field catalog", () => {
     expect(invalid.lines).toContain("ERROR layout.active: 'unknown' is not valid (expected: nested flat)");
   });
 
-  it("defaults design tracking to specs and validates both export choices", async () => {
-    expect(field("storage.track_design_docs").defaultValue).toBe("specs");
+  it("defaults design tracking to none and validates both export choices", async () => {
+    expect(field("storage.track_design_docs").defaultValue).toBe("none");
     for (const value of ["specs", "none"]) {
       assertSchemaAccepts(field("storage.track_design_docs").schema, value);
       const result = await validateConfigFile({ readPath: "selected.yml", displayPath: "selected.yml",
@@ -288,7 +288,7 @@ describe("ARC config field catalog", () => {
       ["session.init_pull.base", "prompt"],
       ["sync.auto_pull", "false"],
       ["archive.cadence", "with-integration"],
-      ["storage.track_design_docs", "specs"],
+      ["storage.track_design_docs", "none"],
       ["layout.active", "nested"],
       ["inbox.remind_after_days", "1"],
       ["inbound.retriage_after_entries", "10"],

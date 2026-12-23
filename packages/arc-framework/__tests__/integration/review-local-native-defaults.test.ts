@@ -914,3 +914,73 @@ function cancelRaceBarrier() {
   const promise = new Promise<void>(resolve => { complete = resolve; });
   return { promise, release: () => complete?.() };
 }
+
+async function preparedDesignRead() {
+  const fixture = await launchableLocalReview();
+  const { h, owner, invoke, launch, request } = fixture;
+  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch }));
+  if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
+  const [original] = await listReviewLaunches(h.reference.store, owner);
+  if (original === undefined || !("artifacts" in original.value)) throw new Error("Expected the singleton launch");
+  const spec = recordReferences["work-item/spec"](owner);
+  const cancel = () => invoke(handleReviewLocalCancel, { schemaVersion: 1, operationId: prepared.payload.operationId,
+    operationRef: prepared.payload.operationRef });
+  const replace = async () => {
+    const sizing = await invoke(handleReviewChunkingResolve, { schemaVersion: 1, forLaunch: true,
+      target: { kind: "change-set", headSha: await fixture.git("rev-parse", "HEAD"), diffBaseSha: fixture.base, baseRef: "main" } });
+    return LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare,
+      { ...request, launch: { ...launch, ...launchSizing(sizing) }, retryOfLaunchId: original.value.id }));
+  };
+  return { ...fixture, prepared, original: original.value, bound: original.value.artifacts.design, spec, cancel, replace };
+}
+
+it("gives a launched local read the design its launch bound, as text, on admission and replay", async () => {
+  const { invoke, request, prepared, original, bound } = await preparedDesignRead();
+  const design = [{ part: "spec", version: bound[0].version, content: "# Example\n" }];
+  expect(prepared.payload.reviewerPayload.design).toEqual(design);
+  expect(await invoke(handleReviewLocalPrepare, { ...request, launchId: original.id })).toMatchObject({ state: "ready",
+    payload: { operationId: prepared.payload.operationId, reviewerPayload: { design } } });
+}, 60_000);
+
+it.each(["changed", "missing"] as const)("refuses a prepared read whose design is %s since its launch, then its replacement reads the design as it stands",
+  async change => {
+    const { h, invoke, request, prepared, original, bound, spec, cancel, replace } = await preparedDesignRead();
+    const current = lifecycleSuccess(await h.reference.store.read({ reference: spec }));
+    lifecycleSuccess(await h.reference.store.write(change === "changed"
+      ? { action: "put", reference: spec, expected: current.version, content: "# Amended example\n",
+        provenance: { verb: "save", lifecycleAction: "edit" } }
+      : { action: "remove", reference: spec, expected: current.version, provenance: { verb: "save", lifecycleAction: "edit" } }));
+    const refused = await invoke(handleReviewLocalPrepare, { ...request, launchId: original.id }, h.native, [1]);
+    expect(refused).toMatchObject({ error: { message: expect.stringContaining(change === "changed"
+      ? `spec-example.md changed after the launch bound version ${bound[0].version}`
+      : `spec-example.md, which the launch bound at version ${bound[0].version}, is missing`) } });
+    expect(JSON.stringify(refused)).toContain(`arc review local cancel`);
+    expect(JSON.stringify(refused)).toContain(`size the changeset and prepare its replacement with a new launch naming retryOfLaunchId ${original.id}`);
+    if (change === "missing") await h.reference.seed(spec, "# Restored example\n");
+    expect(await cancel()).toMatchObject({ state: "cancelled" });
+    const replacement = await replace();
+    if (replacement.state !== "ready") throw new Error(JSON.stringify(replacement));
+    const restored = lifecycleSuccess(await h.reference.store.read({ reference: spec }));
+    expect(replacement.payload.operationId).not.toBe(prepared.payload.operationId);
+    expect(replacement.payload.reviewerPayload.design).toEqual([{ part: "spec", version: restored.version,
+      content: change === "changed" ? "# Amended example\n" : "# Restored example\n" }]);
+  }, 60_000);
+
+it("refuses a prepared read whose design holds a conflict, then replays it once the conflict is resolved", async () => {
+  const { h, owner, invoke, request, prepared, original, bound } = await preparedDesignRead();
+  const conflict = recordReferences["work-item/conflict-record"](owner, "spec-conflict");
+  const read = h.reference.store.read.bind(h.reference.store);
+  let held = true;
+  h.reference.store.read = async input => {
+    const result = await read(input);
+    return held && input.reference.kind === "work-item/spec" && result.status === "ok"
+      ? { status: "ok", result: { ...result.result, conflicts: [conflict] } } : result;
+  };
+  expect(await invoke(handleReviewLocalPrepare, { ...request, launchId: original.id }, h.native, [1])).toMatchObject({ error: {
+    message: expect.stringContaining(`spec-example.md holds unresolved conflicts. Conflict records: ${JSON.stringify(conflict)}`),
+  } });
+  held = false;
+  expect(await invoke(handleReviewLocalPrepare, { ...request, launchId: original.id })).toMatchObject({ state: "ready",
+    payload: { operationId: prepared.payload.operationId,
+      reviewerPayload: { design: [{ part: "spec", version: bound[0].version, content: "# Example\n" }] } } });
+}, 60_000);
