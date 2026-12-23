@@ -603,6 +603,8 @@ just _otherwise_ deferred review".
 - `draft-design.md`'s readiness pass removes an inbound entry only after its edits are confirmed stored, and only while
   the entry's ID and version still match (#1607). A contract test holds both. `arc entry remove` has to keep them, and
   the test changes with it (tasks 2.5.c and 5.4.b).
+- `routing-workflow-contract.test.ts` runs commands as well as reading shipped text. Change each case with the task that
+  changes the command it runs or the text it reads. Task 2.5.c changes text that two of them read.
 
 ### Small points for the guidance
 
