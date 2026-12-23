@@ -49,6 +49,28 @@ there (#1595).
   administrator override on `BLOCKED` and `BEHIND` (`allowsAdminOverride`). No pull request was found that shows what
   the state reads for an account allowed to bypass a rule that is not met.
 
+## Where the merge state fits in the code
+
+Read at right-sizing's branch `e31d662409`, for the spec.
+
+- **One shared read already exists.** `observeChangeRequestMergeAdmission` serves the checkpoint
+  (`checkpoint-composition.ts`), the design unit's merge (`merge-composition.ts`) and the Errand's merge
+  (`errand-merge-composition.ts`). Its adapter, `createGhChangeRequestMergeObservationPort`, gets
+  `repos/{owner}/{repo}/pulls/{number}` and uses only `mergeable` from the answer.
+- **The same answer carries the merge state,** as `mergeable_state` in lowercase. On 26 open pull requests in three
+  repositories it matched GraphQL's `mergeStateStatus` every time: 20 blocked, 3 clean, 3 dirty, with 5 drafts among
+  them. So no new query is needed there.
+- **All three reduce it the same way,** through `composeCheckpointMovementPlan`, which already returns `host-pending`
+  and `host-refused`. The read already repeats while GitHub is computing, up to three times (`MAX_PULL_READS`).
+- **ARC's own check reading comes first today.** Both merge commands return on a pending or failed `observeChecks`
+  before they read the final plan, and the checkpoint refuses anything but `green` or an unreported head. For GitHub's
+  state to decide, it has to be read before those returns, with the checks read to explain a `blocked`.
+- **Two steps make no such read:** `resolveErrandActClosure`, and `arc review checks await`, whose inputs are the
+  repository, the pull request and the head.
+- **The branch's rules are already fetched** for the required checks and a current base, by `readGhRequiredStatusPolicy`
+  from `rules/branches/{branch}`. The merge method's port, `createGhMergeMethodPolicyPort`, reads the repository's three
+  flags only.
+
 ## The reconcile gate and base history
 
 `analyzeIntegrationEvidence` marks its coverage `partial` when a first-parent base commit is not a merge and the
