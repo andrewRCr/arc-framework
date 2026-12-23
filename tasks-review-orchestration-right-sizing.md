@@ -925,7 +925,7 @@ continuation, session start follows the split, and the asks read what they show 
 - _Note:_ Holds a proposed answer to check against the code before building on it:
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
 
-    - `[ ]` **6.2.a The change request and the design**
+    - `[x]` **6.2.a The change request and the design**
         - `arc review change-request open` opens, reopens or reuses the pull request for an exact branch and head from
           a title file and a body file, wherever a result calls for one. It finds the request by head branch, reads
           the live merge lock, runs closure and the comparison against the tip it observes, and finds the exact
