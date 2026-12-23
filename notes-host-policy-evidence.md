@@ -354,6 +354,19 @@ part of its F5 is F10.
 - **Right-sizing's branch, read again at `91a9fa8aca`:** the Errand's merge now closes the Errand itself, and `arc
   review hosted await` reports the checks without holding on them. Neither changes this design.
 
+### Fix check round 1 after pass 2
+
+An independent reader returned 5 findings. All were confirmed, graded minor after checking (four were reported as major)
+and fixed. None changed the design, so the review ended here as converged.
+
+- **The base-history rule (F1):** gone from `main`, but `manualBaseReconcile` on right-sizing's branch still applies it
+  to the command for a conflict resolved by hand. That unit's notes plan its removal at its next merge of `main`. The
+  prerequisite list now names it.
+- **Where the edits go (F5):** right-sizing's D2.1 keeps the merge in `integrate-design-unit.md`, and its Task 7.1.b
+  replaces that file for a singleton. The specification now names neither outcome.
+- **Text only (F2, F3, F4):** the hosted wait in `code-review.md` that ends on a failed check, "unfinished" for
+  "running" in the merge wait, and a row for a lock that could not be put back.
+
 ### Coupling to GitHub
 
 - **The rule:** ADR-005 keeps shared code in host-neutral words, and ARC's host reads follow it as ports with one
