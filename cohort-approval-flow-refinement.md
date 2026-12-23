@@ -20,12 +20,12 @@ The cohort is cut around the autonomy-levels model. Each unit builds one part of
 
 | Unit                                | What it builds                                                            | Built after                                            |
 | ----------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `autonomy-levels`                   | The model, and part 1: the grant and the Errand level                     | `review-orchestration-right-sizing`, by plan           |
 | `errand-merge-release`              | The merge given ahead, first step                                         | `review-orchestration-right-sizing`                    |
+| `autonomy-levels`                   | The model, and part 1: the grant and the Errand level                     | `review-orchestration-right-sizing`, by plan           |
 | `errand-review-release`             | The release of a granted Errand's review rounds                           | `autonomy-levels`, `review-orchestration-right-sizing` |
 | `merge-confirmation`                | A person's confirmation before merge                                      | `host-policy-evidence`                                 |
 | `unit-scoped-review`                | Part 2: `task` through `implementation` for design units                  | `autonomy-levels`                                      |
-| `merge-ready-and-design-delegation` | Part 3: `merge-ready` and above for design units                          | `unit-scoped-review`                                   |
+| `merge-ready-and-design-delegation` | Part 3: `merge-ready` and above for design units                          | `unit-scoped-review`, `errand-review-release`          |
 | `interlock-release-refinement`      | The always-on release commands, and the check of approval before a commit | `review-orchestration-right-sizing`                    |
 | `merge-approval-carry`              | A merge approval and a confirmation kept across a clean base merge        | right-sizing's count of repeated approvals             |
 | `commit-increments`                 | Nothing: it retires into `unit-scoped-review` once part 1's spec exists   | —                                                      |
@@ -183,7 +183,7 @@ _Consumes:_ `host-policy-evidence`.
 
 _Exposes:_ the levels `merge-ready`, `design-delegated` and `hands-off` for a design unit.
 
-_Consumes:_ the model; `unit-scoped-review`.
+_Consumes:_ the model; `unit-scoped-review`; `errand-review-release`'s policy and bounds.
 
 ### `unit-scoped-review`
 
