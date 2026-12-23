@@ -238,3 +238,16 @@
 
 - _Captured during:_ `adopter-install-authority` draft-design close, 2026-10-23.
 
+### `[ ]` **Correct the push setting's values in open question (e)**
+
+- _Shapes:_ `Open question (e), commit and push interlock enum granularity: the values it starts from`
+- _Created:_ `2026-12-23`
+- _Id:_ `55ecad2b`
+
+- _Observation:_ this draft's open question (e) gives the push setting's three values as `manual`, `on-handoff` and
+  `on-workflow`. In the code the middle value is `on-sync` (`PushInterlock`); `on-handoff` is the sync setting's middle
+  value (`SyncInterlock`). ADR-018 gives the three interlocks one ladder of trigger sets, each value widening the one
+  before it, so the question of how many values each setting needs, and what they are called, starts from that ladder.
+- _Approach:_ correct the values where the question lists them, and read the question against ADR-018 when this unit's
+  planning takes it up.
+- _Captured during:_ `autonomy-levels` draft-design, placing `interlock-release-refinement`'s old draft.
