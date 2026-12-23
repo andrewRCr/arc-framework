@@ -201,15 +201,9 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
           entry.
 
     - `[ ]` **2.4.c Split an entry in one write**
-        - `arc entry split <id> --in <list> --expected-version <v> --file <file>` replaces one entry with the parts,
-          given as Markdown entries.
-        - The original ID stays on the part that carries it, or on the first when none does. The others get new IDs.
-          Every part keeps `Created`, `Captured by` and `Reviewed`.
-        - Build `test-first` (one behavior at a time):
-            - all parts land in one write, with the IDs and dates above
-            - an entry that changed or is in flight is not split, and nothing is written
-            - one part that cannot be read, or that leaves a comment open, refuses the whole split
-            - each kind of list accepts the people who may edit its file and refuses the rest
+        - `split.ts` and `split-parts.ts`. A split needs at least two parts, and each also keeps `Routed from`. A label
+          that a part leaves out is gone.
+        - A queue shows the entry's old title until it is next set, because it keeps its own copy.
 
 ### `[ ]` **2.5 Remove an entry with a reason, and find it later — D1.6, D1.7, D1.10**
 
