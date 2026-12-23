@@ -30,14 +30,15 @@ command refuses it until the call carries their answer.
   streamlined into two always-on commands with a fixed grammar; the opt-in, the marker, the routing tags, the interlock
   check, the audit entries and the pass-through of Git flags go, each as a cut with what is lost; dropping the wrappers
   whole and leaving them as they are were both set aside, on the comparison below; the check that a person approved
-  before a commit stays with this unit; and the record written with this unit's build supersedes ADR-017 and ADR-018.
-  What the commit boundary owes a level stays with the model (`draft-autonomy-levels.md`, § The commit boundary). This
-  unit's planning reopens none of these without new evidence.
-- **Open:** the questions this unit's inbound list holds. Two came from the review of the design below: what an amend
-  reads to know a commit is pushed (`3674f3ef`), and the two conditions for admitting an amend where state is in the
-  store (`8d5686fc`).
-- **Next:** draft-design for this unit after `review-orchestration-right-sizing` lands, which rewrites the workflows
-  that hold most of the routing tags.
+  before a commit stays with this unit; an amend of an unpushed commit is admitted where state is in the store, on the
+  two conditions the comparison states (Amends), which this unit builds (inbound entry `8d5686fc`); and the record
+  written with this unit's build supersedes ADR-017 and ADR-018. What the commit boundary owes a level stays with the
+  model (`draft-autonomy-levels.md`, § The commit boundary). This unit's planning reopens none of these without new
+  evidence.
+- **Open:** the questions this unit's inbound list holds. One came from the review of the design below: what an amend
+  reads to know a commit is pushed (`3674f3ef`).
+- **Next:** draft-design for this unit. The change itself follows `review-orchestration-right-sizing`, which rewrites
+  the workflows that hold most of the routing tags (Order and the interim).
 
 ## The release wrappers, streamlined
 
@@ -221,10 +222,11 @@ commands.
 This unit is kept under a rewritten purpose (`cohort-approval-flow-refinement.md`). The sections from § Problem /
 Motivation on predate it and describe routing this unit no longer refines. This table places each of them, so that
 nothing the unit held is dropped unsaid; the inbound entries it held then are placed in `draft-autonomy-levels.md`, §
-Inbound Dispositions. In the table the old draft means those sections. An independent reader compared the table with
-them twice. The first read found ten items unplaced and eight rows incomplete or wrong, and led to a scope call. The
-second, after it, found six items unplaced and seven rows incomplete, nearly all a statement about today's code, or
-about what a cut loses, put too widely or too narrowly. The rows below carry both sets of corrections.
+Inbound Dispositions. In the table the old draft means this draft as it stood before the rewrite: its header and those
+sections. An independent reader compared the table with it twice. The first read found ten items unplaced and eight rows
+incomplete or wrong, and led to a scope call. The second, after it, found six items unplaced and seven rows incomplete,
+nearly all a statement about today's code, or about what a cut loses, put too widely or too narrowly. The rows below
+carry both sets of corrections.
 
 | Section                                                               | Outcome                                         | Where it is now, or what is lost                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | --------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
