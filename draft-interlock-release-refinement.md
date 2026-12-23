@@ -6,8 +6,9 @@ interlock check, the audit entries and the pass-through of Git flags. Where a co
 command refuses it until the call carries their answer.
 
 - **Direction:** the purpose was rewritten on 2026-12-23, when the release wrappers were kept and streamlined. The
-  sections below predate it and describe routing this unit no longer refines; its planning starts from its inbound
-  entry and reworks them.
+  design this unit starts from is § The release wrappers, streamlined. The sections from § Problem / Motivation on
+  predate it and describe routing this unit no longer refines; § The earlier sections, placed says where each goes, and
+  this unit's planning reworks them.
 
 - **State:** Draft — captured 2026-05-16. Pre-PRD.
 - **Created:** 2026-05-16
@@ -20,6 +21,238 @@ command refuses it until the call carries their answer.
   to the other plans while making "where does interlock work stand" answerable from one place.
 
 ---
+
+## Planning Continuity
+
+- **Readiness:** rough. The purpose and the starting design are settled, and the earlier sections are not yet rewritten
+  around them.
+- **Resolved,** decided in `autonomy-levels`' draft-design and moved here as decided: the wrappers are kept and
+  streamlined into two always-on commands with a fixed grammar; the opt-in, the marker, the routing tags, the interlock
+  check, the audit entries and the pass-through of Git flags go, each as a cut with what is lost; dropping the wrappers
+  whole and leaving them as they are were both set aside, on the comparison below; the check that a person approved
+  before a commit stays with this unit; and the record written with this unit's build supersedes ADR-017 and ADR-018.
+  What the commit boundary owes a level stays with the model (`draft-autonomy-levels.md`, § The commit boundary). This
+  unit's planning reopens none of these without new evidence.
+- **Open:** the questions this unit's inbound list holds. Two came from the review of the design below: what an amend
+  reads to know a commit is pushed (`3674f3ef`), and the two conditions for admitting an amend where state is in the
+  store (`8d5686fc`).
+- **Next:** draft-design for this unit after `review-orchestration-right-sizing` lands, which rewrites the workflows
+  that hold most of the routing tags.
+
+## The release wrappers, streamlined
+
+The release wrappers are kept and stripped to the commit boundary an autonomy level consults. `arc release commit` and
+`arc release push` become always on with a fixed grammar, and the machinery that made them optional goes. The first lean
+was to drop the wrappers whole, as an artifact of harnesses that prompted on every call. The comparison below, which an
+independent reader checked against the code, found that dropping them needs more machinery than keeping two plain
+commands.
+
+- **The streamlined commands.** A commit takes a message and the task IDs to close, and no Git flag; a push takes no
+  arguments. So `--no-verify` and a forced push cannot be passed. The message may be given with `-m`, as a file or on
+  standard input: 1,048 and 423 of the 2,028 commits in this project's log used the first and the last. The commit
+  command takes an amend of an unpushed commit and refuses one of a pushed commit (`readPushedHead`). That reading is of
+  the checkout's remote-tracking refs, so a clone that tracks only some branches can take a pushed head for an unpushed
+  one; whether an amend reads the remote itself is this unit's to settle (inbound entry `3674f3ef`). Where state is in
+  the store the command refuses every amend today, and admitting one is part of this change (Amends, below). What the
+  commands check before Git runs stays: the message, the protected base, the hooks directory, more than one active unit,
+  the close the commit would make, and the push prechecks. They answer continue-or-stop before the commit, close the
+  tasks in the same call, write the generation an act ran under, and refuse when a grant is missing, stale or suspended.
+  Where a commit waits on a person's approval, at `task` and for an Errand with no grant, the command refuses it until
+  the call carries their answer, which it records as the stop's acceptance (`draft-autonomy-levels.md`, § What a stop
+  hands the Owner). The answer is an argument of the commit call, not a step before it. This unit builds that refusal
+  with the always-on command.
+- **What goes, each a cut.**
+    - **The opt-in and the per-machine marker** (`arc.releaseOptedIn`). Lost: a project's choice of plain `git` for a
+      workflow's commits. Whether a call prompts stays the person's choice, by the rule they allow in their harness.
+    - **The three routing tags and `releaseRouting`** (`resolveReleaseRouting`). Lost: the three resolved routes. A
+      session looks them up at each tagged site, from the session-init result or the recovery probe
+      (`createSessionInitAgenda`, `releaseRoutingFromSettings`); session-init status shows them with their rationale
+      (`buildReleaseRoutingSummary`); and `arc release status` lists them, in its JSON too
+      (`ReleaseStatusJsonEnvelope`). With one command there is nothing left to route, and no reader is kept for the
+      field, since unpublished contracts change in place before the first public release. If the streamlining lands
+      after that release, the field is a published contract by then, and its removal follows the compatibility rule in
+      force, which this unit sizes with its build.
+    - **The interlock check** (`checkInterlock`). Lost: the wrapper's refusal under `manual`, which read configuration
+      and never whether a person approved. A grant takes its place, and with no grant the command's refusal of a commit
+      that still waits on the person's answer does.
+    - **The wrappers' audit entries** (`appendAuditEntry`). Lost: the log of each wrapped call, which holds the commit
+      or push it made, a hook that failed and each refusal, and which no command reads. The autonomy log records what
+      ran under a grant, the commit command records the answer a commit outside a grant carried, and a refusal is not
+      recorded. `arc sync` appends its own entries to the same log (`sync-audit.ts`); whether those stay is this unit's
+      to settle with the cut.
+    - **The pass-through of Git flags.** Lost: every flag, the two that bypass checks being the point. A commit that
+      needs one is made with plain `git`, outside a workflow.
+    - **Most of first-time setup.** The verify command and the marker go. The rule a harness allows and one call the
+      person watches stay.
+- **Order and the interim.** One Errand ahead of the prerelease takes the wrapper step out of first-time setup
+  (`01_verify-and-configure.md`): workflows call the wrappers only where a person opted in, so an allow rule alone would
+  admit a command nothing calls. The streamlining change puts the rule and its watched call back. The change itself
+  follows `review-orchestration-right-sizing`, which rewrites the workflows holding most of the routing tags. If it has
+  not landed at the first public release, the wrappers ship as they are, opt-in and out of first-time setup, and a grant
+  releases a commit only on the wrapper's route until it lands.
+- **The three answers considered.** If the wrappers stay as they are, the level is consulted in two places, the wrapper
+  where a person opted in and `arc task close` where not, or a level above `task` requires the opt-in; ADR-017 is
+  amended. If they are streamlined, the two commands are always on and take a fixed grammar (a commit takes a message
+  and the task IDs to close and no Git flag, and a push takes no arguments), so `--no-verify` and a forced push cannot
+  be passed, and what they check before Git runs stays. The opt-in, the marker, class-tag routing, `checkInterlock`, the
+  wrappers' audit entries and the pass-through flag parsing go; of the setup, the rule a harness allows and its one
+  observed call stay. If none stays, every commit and push a session makes is plain `git`. Under the last two, ADR-017
+  is superseded. Every conditional middle (the wrapper where opted in, only above `task`, or only where a harness
+  prompts) keeps the opt-in and the routing, which is most of the machinery. The streamlined answer is the one taken.
+- **Who holds each need, and whether before or after the commit.**
+    - **Continue or stop.** With the wrappers or the streamlined command, that call answers before the commit. With
+      none, a design unit's answer comes from `arc task close`, after the commit and before the next task. An Errand has
+      no task to close and no verb of its own between its checks and its commit (`run-errand.md`), so the grant's own
+      verb would be asked there, as `draft-autonomy-levels.md`, § The grant, already has a resumed run ask it: one more
+      call for each round of commits.
+    - **A task closing as its commit lands.** One call with the wrappers or the streamlined command, which also admits
+      the close before the commit; two with none.
+    - **A named exception's paths.** Checked before the commit by a command that makes it. `arc task close` has no path
+      check today, and the commits it takes by default can include earlier ones no task holds, so a check there is new
+      work and needs the increment's own commits. Part 1 builds the field and checks nothing: exceptions are part 2's.
+    - **The generation an act ran under.** Written by the command that commits, or afterwards from the commits a close
+      or the grant's verb finds, which needs something recorded beforehand to tie them to the grant. Replay safety is
+      owed to acts that cannot be repeated or undone (a review pass, a reply, a publication, a merge). Each is prepared
+      or admitted by a verb that can re-read the grant first, though the act may then run outside it: `gh pr create`
+      follows `arc review change-request resolve`, and a local reviewer runs after `arc review local prepare`, a window
+      `draft-autonomy-levels.md`, § The grant, states as a limit. A commit on the unit's own branch is not such an act.
+    - **A setting that withholds commits or pushes.** Stated in the boundary result under every answer. Without a grant
+      no answer can tell an approved commit from another: `checkInterlock` reads configuration only, and under `manual`
+      it refuses a wrapped commit a person did approve. With a grant, a command that commits can refuse before the
+      commit when the grant is missing, stale or suspended, where a close after a plain commit can only stop what
+      follows.
+    - **No stall at a commit.** No answer lets the raise pre-flight verify it. The setup marker records that setup ran,
+      and `arc release setup verify` reports that it ran no behavioral test; what shows a call runs unprompted is the
+      one call a person watches during setup. The pre-flight names what the harness must run unprompted: `arc`, or `git
+      commit` and `git push`.
+- **What none staying would have needed, and where each piece could have lived.** The hooks still run under plain `git`:
+  base-branch protection and the declared commit checks in `pre-commit`, the message check in `commit-msg`, and the
+  declared push checks in `pre-push`. What follows does not.
+    - **Admission before the commit.** The commit wrapper stops before Git runs when the checkout has more than one
+      active unit or occupancy it cannot resolve (`ambiguous-active-wu`), when the hooks directory is missing or cannot
+      be probed (`resolveHooksPathVerdict`), and, with `--close`, when the tasks, a pause, the store or the capture base
+      would refuse the close (`close-precheck-failed`). With none, a refusal comes from `arc task close` once the commit
+      exists. Session start still names a missing hooks directory before any commit (`hooks-path-advisory.ts`), but not
+      one lost later.
+    - **Commit and close in one call:** `arc task close` after a plain commit, as two calls, without the wrapper's
+      report of a commit that landed while its close failed.
+    - **The message.** `arc check commit-msg` takes a message file and can run before the commit, as a line of the
+      commit method, but the wrapper also hands Git the bytes it validated. Today an over-long `-m` body is rewrapped
+      silently, and a file or stdin message that fails only on width is refused with a corrected copy for the retry
+      (`wrapCommitMessageBody`). Git lets a `commit-msg` hook rewrite the file, so the hook could rewrap, for every
+      person's commits. Without either, a bad message fails after `pre-commit` has run and is fixed by hand.
+    - **The refusal to rewrite pushed history.** `pre-push` already finds a push that would drop commits from the
+      remote, by its `git merge-base --is-ancestor` test, and only warns. A refusal there would reach pushes the wrapper
+      never sees, and would bind every person's push, a deliberate one after an amend included. The hook can be turned
+      off (`hooks.pre_push`), skips new and deleted refs, and is skipped by `git push --no-verify`, which the push
+      wrapper does not refuse today (`PUSH_DESTRUCTIVE_FLAGS`).
+    - **Amends.** Where state is in the store the wrapper refuses every amend (`stateOffBranch`, since `d6be6d57c5`).
+      The spec that added the refusal keeps it until the wrapper can add the amended commit's new SHA and copy key
+      beside every matching capture and exclusion, keeping each old entry, and can recover a failed record write without
+      amending again (`spec-seam-lifecycle.md` § 5.2, A4). Neither exists yet. What exists is recognition: the next
+      default `arc task close` attributes a commit rewritten with new content to its original task by its author line
+      (`planTaskCaptures`), and a message-only amend or a clean rebase is recognized as the same commit by its copy key.
+      But a commit whose key matches a stored capture is left out of the default capture set
+      (`computeDefaultCaptureSet`), so its new SHA is never recorded, and an amend with no close writes nothing.
+      `DEV-RULES.ARC` § Amend scope permits a same-concern fixup of an unpushed commit, and the refusal sends a session
+      to plain `git commit --amend` for it, 21 times in the wrapper's log for the five months before 2026-10-13. So
+      admitting an amend of an unpushed commit is this change's to build, with those two conditions (inbound entry
+      `8d5686fc`). Cases the attribution misses are part 2's (`unit-scoped-review`'s entry `e965717d`), among them a
+      rewrite that writes a new author line (`history-policy`'s inbound entry `81eba7e1`), an amend after the unit's
+      last task has closed, an amend in the same second as its commit, commits of two tasks that share an author line,
+      and a commit whose copy key could not be computed.
+    - **Push checks and target.** The push wrapper refuses a push from the protected base (`checkBranchProtection`), a
+      detached `HEAD`, a rebase in progress and a branch behind or diverged from its remote, each with a remedy, and
+      supplies `origin`, the branch and `-u` on a first push. Git rejects some of these later; the workflow spells out
+      the rest.
+    - **An allow rule that admits no bypass flag:** no home. No hook can refuse `--no-verify`, which skips the hooks
+      themselves, and a harness's prefix rule on `git commit` admits the flag. It rests on the rule against it, on a
+      harness's own review where one is on, and on the merge gate only where a project's required checks cover what the
+      commit skipped: an Errand's merge proceeds when no check is required (`run-errand.md`).
+- **Which is proportionate.** The wrappers as they are do not pass: nothing reads the audit log, the interlock check has
+  never refused and cannot witness an approval, and the opt-in means a level is consulted somewhere else anyway. None
+  staying looked like the least machinery and is not. The handlers stay under every answer, because delivery's
+  review-fix code commits and pushes through them (`runReleaseCommit`, with a path-limited commit, and
+  `runReleasePush`). What goes is their command-line face, and in exchange the model needs a call before an Errand's
+  commit, a path check and a proof of the increment's commits in `arc task close`, and changes to two hooks that would
+  bind every person's commits and pushes, with the allow rule and the admission before the commit left without a home.
+  The streamlined command keeps those in one place, before the act, binding only a session's path, and is the only
+  answer under which a harness with no automatic approval runs a level above `task` unprompted on a rule that admits no
+  bypass. Its cost is a command that still runs Git and a rule a person allows once.
+- **What the wrappers do today.** Where a person has allowed them in the harness they run without its per-call prompt: a
+  setup workflow installs that rule and has the person watch one call, a per-machine marker records it, and an opt-in
+  with the interlock settings routes a workflow's commits and pushes to them (`resolveReleaseRouting`). They check that
+  the configured interlock covers the call (`checkInterlock`), which reads configuration and not whether a person
+  approved. They refuse flags (`COMMIT_DESTRUCTIVE_FLAGS`, `PUSH_DESTRUCTIVE_FLAGS`), check the message before Git runs,
+  refuse a commit on the protected base, and refuse when the configured hooks directory is missing
+  (`resolveHooksPathVerdict`). With `--close` they admit a task close before the commit and close the tasks once it
+  lands. They write an audit log that no production code reads, one file per identity in each checkout
+  (`resolveAuditLogPath`), so a worktree's log goes when the worktree does; `arc sync` writes to the same file
+  (`sync-audit.ts`).
+- **What the refusals caught,** in this project's own use since May: 70 refusals in about 3,100 wrapped commits and
+  pushes in the primary checkout's log. A hook or Git itself would have caught 59: 34 messages the `commit-msg` hook
+  also refuses, later, after `pre-commit` has run; 4 commits on the protected base, which `pre-commit` refuses; and 21
+  `--amend`, which Git rejects at the next push once the commit was pushed. All 21 date from before the wrapper stopped
+  refusing every amend (`11698042d6`, 2026-10-13), and the log shows no amend since, refused or made. Ten were the
+  wrapper's own admission checks: 5 for more than one active unit, 4 push prechecks and 1 argument mismatch. One, a
+  `--force-with-lease`, came a minute after one of those amends, on a branch pushed ten minutes earlier: the log's one
+  attempt to rewrite pushed history. No hook would have stopped it, since `pre-push` only warns, and GitHub's branch
+  rules for this repository cover the base branch alone; whether a harness's own review would have is not known. The
+  interlock check never refused, and could not have, since every call ran at the widest setting; `--no-verify` and
+  `--force` were never passed; and the missing-hooks refusal writes no log entry, so its count is unknown. The log is
+  one person's, on one machine, already opted in: it says nothing about a new install on a harness's default settings.
+- **Harness defaults, from each vendor's documentation.** Automatic approval is the default in two of these, one of them
+  only by report, and a setting a person turns on in two more, so the premise that it is now standard is partly
+  confirmed. Claude Code starts a new session in a mode where a classifier approves routine commands, and Cursor's
+  desktop agent is reported to for new users (not re-verified). Copilot CLI asks by default and has a model-assisted
+  mode a person turns on. Codex has automatic review as a setting; its page says the default sandbox keeps `.git`
+  read-only and the network off, which could not be tested here. Gemini CLI asked by default, and its page says the
+  product has been replaced. Where no classifier is on, what replaces the wrapper's allow rule is a prefix rule on `git
+  commit` and `git push`, which also admits `--no-verify` and `--force`.
+- **Size and records.** By literal mention of the two commands, their three class tags and `releaseRouting`, the
+  wrappers are in 20 shipped Markdown files, 31 source files and 46 test files, and delivery's review-fix code calls the
+  handlers directly (`runReleaseCommit`, `runReleasePush`), which `review-orchestration-right-sizing` leaves as they
+  are. Streamlining the wrappers reverses ADR-017's decision, so that record is superseded, and ADR-018 with it, its
+  trigger-set values carried forward into the record that replaces both (`draft-autonomy-levels.md`, § Interlock
+  composition).
+
+## The earlier sections, placed
+
+This unit is kept under a rewritten purpose (`cohort-approval-flow-refinement.md`). The sections from § Problem /
+Motivation on predate it and describe routing this unit no longer refines. This table places each of them, so that
+nothing the unit held is dropped unsaid; the inbound entries it held then are placed in `draft-autonomy-levels.md`, §
+Inbound Dispositions. In the table the old draft means those sections. An independent reader compared the table with
+them twice. The first read found ten items unplaced and eight rows incomplete or wrong, and led to a scope call. The
+second, after it, found six items unplaced and seven rows incomplete, nearly all a statement about today's code, or
+about what a cut loses, put too widely or too narrowly. The rows below carry both sets of corrections.
+
+| Section                                                               | Outcome                                         | Where it is now, or what is lost                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| --------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Purpose, state and origin                                             | rewritten; the single home is not kept          | The purpose is the one approved for the streamlining, with the check of approval before a commit. The origin's aim, one place that answers where interlock work stands, is not kept: the commit boundary is § The release wrappers, streamlined, with `draft-autonomy-levels.md`, § The commit boundary, and this unit's inbound entries `35dda44c` and `9473b395`; the level and where it shows are `draft-autonomy-levels.md`'s, and the settings' values are `customization-arch-realign`'s. This table is the map                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Problem / Motivation                                                  | reworked here; in part folded into the model    | One approval for a unit of work, covering the work and its commit, is `draft-autonomy-levels.md`, § What a stop hands the Owner (the ask names the work, the commit action and where the run goes next); how much work a unit is, is the level. Routing by the opt-in and the interlock mode goes with the opt-in and the tags. Its two shipped commits are in Shipped Landscape, and its three remaining items are the rows on wrapper routing, the tag sweep and the provenance gap                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Shipped Landscape                                                     | reworked here                                   | A history of the wrappers. This unit's planning rewrites it, and its build rewrites `strategy-interlock-release-wrappers.md`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Extend wrapper routing to off-workflow incidental commits             | reworked here; one part a cut                   | With one always-on command the question becomes which commits use it: a workflow's, an off-workflow incidental one, a person's own fixup. This unit settles it, and its inbound entry `b9b19a51` asks it whole. This unit's rewrite of `strategy-interlock-release-wrappers.md` carries the cross-reference to the invariant and the statement of what a harness's bypass mode changes, and the task loop's incidental-commit text, with its worked example, is rewritten with it. The old draft meant to keep the wrappers' audit and to keep the tags as documentation; neither is kept, and both are cuts in § The release wrappers, streamlined, with what each loses. `releaseRouting` is cut, so folding its three keys into two, or adding a fourth, is moot, and so is a migration path while the streamlining lands before the first public release: no reader is kept for it, since unpublished contracts change in place until then, and after that release its removal follows the compatibility rule in force (§ The release wrappers, streamlined). That the wrapper leaves the person's approval in force has shipped as rule text (`DEV-RULES.ARC` § Review-Increment Invariant). The old draft's order, the approval check with or before wider use of the wrapper, is met: this unit builds the check with the always-on command. The audit that prompted the section, of one commit made with plain `git` where the rules allowed it, is history, and the migration it led to is replaced by the one command                                                                                                                                                                                                                                                       |
+| Approval-provenance gap on direct `arc-commit` invocations            | stays here; folded into the model under a grant | The check stays with this unit and is in its purpose: where a commit waits on a person's approval, the commit command refuses it until the call carries their answer (inbound entry `9473b395`; § The release wrappers, streamlined). It is built with the always-on command and reaches the commits made through it; which commits must use the command is inbound entry `b9b19a51`, and one made with plain `git` is outside the check. Nothing checks it today, since `checkInterlock` reads configuration only. The autonomy-levels model says where a commit waits and what records the answer, and under a grant the command refuses when the grant is missing, stale or suspended and each act records the grant it ran under (`draft-autonomy-levels.md`, § The grant). Which evidence counts: the acceptance of the stop for a task's or an Errand's commit, and the answer to its own ask for an off-workflow commit (`DEV-RULES.ARC` § Commit Discipline, implied-approval scope), while a ceremony's commit follows from the decision that started it. Of the three text fixes the old draft asked for, the always-loaded brief and rules now say that an approval gate precedes a commit, wrapped or raw, with one bounded exception at integration (`AGENT-BRIEF.ARC`, `DEV-RULES.ARC` § Review-Increment Invariant). The task loop's line that the commit waits for the person's answer, and the commit skill's naming of the slip, go to an Errand (project inbox `5f092303`); staging is not part of the slip, since it commits nothing and is undone in one command. The third, a guardrail in the harness instruction files, is not added: its sentence, that the wrapper does not bypass the person's approval gate, has shipped in the rules every session loads |
+| Class-tag fire-site admonition sweep                                  | moot, a cut                                     | The tags go, so no fire site is left to mark. What the admonition told the agent at a fire site, which approval releases this commit or push and what to do there, comes from the command once the streamlining lands: it answers continue or stop before the commit and refuses one that still waits on the person (§ The release wrappers, streamlined). Until then the workflows not yet swept keep the unmarked form, as now, and no interim sweep is made                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Pre-report checklist prefix verification                              | folded into the model; the interim to an Errand | `draft-autonomy-levels.md`, § What a stop hands the Owner: the CLI composes the ask to fit the recommendation, so no prefix is chosen by hand, and part 2 builds that for the task loop (`draft-autonomy-levels.md`, § Staging). Until then the prefix is chosen by hand, and the checklist item the old draft asked for is in the Errand (project inbox `5f092303`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Commit-interlock inclusive semantic; push and commit naming asymmetry | shipped; one line to an Errand                  | ADR-018 answers both halves: the three interlocks share one ladder of trigger sets, each value widening the one before it, so `on-workflow` extends `on-task-approval` and the push values, `manual`, `on-sync` and `on-workflow`, follow the same pattern (`PushInterlock`). `strategy-session-operations.md` says so where it lists the values. Its § Commit-Interlock Release, the subsection the agent had read, still opens with `on-task-approval` alone; a defining opener there and the cross-reference from `DEV-RULES.ARC` are in the Errand (project inbox `5f092303`). The one-line comparison with the push setting that the old draft also asked for is moot, since there is no asymmetry left to name. How many values the settings need, and what they are called, stay `customization-arch-realign`'s (its open question (e))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Orientation surface for non-`manual` interlock modes                  | not built                                       | It would add a line at session start naming the active commit and push settings when they are not `manual`, the most visible reminder at the moment an ask is composed. The old draft held it as a maybe, to decide once the settings' place in the session-init result had settled in use. The agent receives both settings there already (`commit.interlock` and `push.interlock`), which was the old draft's starting point, and `DEV-RULES.ARC` § Commit Discipline tells it to pick the prompt's prefix from them. Lost: that reminder, for the agent and for a person. The slip it guarded against, a prefix chosen by hand, is covered by the checklist item in the Errand (project inbox `5f092303`) until part 2, when the CLI composes the ask. At orientation the autonomy-levels model shows the level (`draft-autonomy-levels.md`, § Layers and visibility), which is a different signal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Cross-Plan Coordination                                               | placed; one pointer to repoint                  | How many values the settings need, and their names, stay with `customization-arch-realign`, and the agreement between the two units holds as that draft records it: whichever lands first, the other takes up the result. First-class approval provenance is the grant, for what a person decides in advance (`draft-autonomy-levels.md`, § The grant), and the stop's acceptance the commit command records, for an approval with no grant. The deduplication principle is `instruction-optimization`'s own; its bearing here, the operating rule in the always-loaded files and the rationale in the strategy, applies to this unit's rewrite as to any change that places guidance (`strategy-session-operations`). `documentation-surface-routing`'s draft still leaves the task-interlock bypass concern, and a joint decision on a guardrail in the harness instruction files, with this unit. The concern stays with it, as the check above; no guardrail is added to the harness files, so the joint decision falls away; and the pointer is repointed with the others (`cohort-approval-flow-refinement.md`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Sequencing, Status and Provenance                                     | reworked here                                   | Replaced by `cohort-approval-flow-refinement.md`'s order and by this unit's planning. The agreement with `customization-arch-realign` on order is in the row above. The old draft's account of where its items came from stays in this draft until its planning rewrites it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+
+## Repaired in review, not read again
+
+`autonomy-levels`' draft review repaired these passages after its last independent read of them, so this unit's
+readiness review is the first to read the repairs.
+
+- **Lifting the amend refusal** (major). The text held that the remapping the refusal waits for exists. It does not. The
+  bullet on amends now states the two conditions, and admitting an amend is this unit's to build (inbound entry
+  `8d5686fc`).
+- **A pushed head a clone does not track** (major). The reassurance that a later push would refuse the branch was false
+  and is deleted. Whether an amend reads the remote is the fifth gap in inbound entry `3674f3ef`.
+- **`releaseRouting`'s removal after the first public release** (major). The table's row now carries the condition the
+  design states.
+- **The amend cases attribution misses** (minor). They are named as examples and no longer counted.
 
 ## Problem / Motivation
 
