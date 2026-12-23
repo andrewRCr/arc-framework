@@ -320,7 +320,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Outcome:_ The branch carries the known-failures change as merged (`66c4003482`), and every contract § 13 expected
   holds there, so the tasks after this one bind to it unchanged.
 
-### `[ ]` **4.3 Read runs, samples and timeouts in the derivation script — § 6, § 8.1**
+### `[x]` **4.3 Read runs, samples and timeouts in the derivation script — § 6, § 8.1**
 
 - _Goal:_ The derivation script reads the window's nights and any named runs into per-case samples on all three
   platforms and classifies each recorded timeout by the timer that ended it: the one reader the lifted run's plan and
@@ -337,7 +337,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           file, through `reports.ts`'s now exported `filePath`, and full name, keeping each row's location and limit.
           On run `50551771228` and nightly `50769072205` its counts match the reports' rows exactly.
 
-    - `[ ]` **4.3.c Classify timeouts from the shard record**
+    - `[x]` **4.3.c Classify timeouts from the shard record**
         - `classifyTimeLimits` (`timeouts.ts`) reads each archive's record beside its report and returns, by case, each
           stop's timer through `rule.ts`'s new `timeLimitTimer`, which `isTimeLimit` is now defined through; a suite's
           or file's stop with the cases it blocks; a cut following a cut, marked with it; whether the list holds it;
