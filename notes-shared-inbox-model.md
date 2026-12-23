@@ -423,6 +423,56 @@ other looks as `advisory-design-review-report.md`. What was taken, and why:
 - **Next look approved:** pass 2, the last, without a separate fix check, because it reads both files whole and so covers
   these fixes.
 
+### Task list, pass 2 of 2 (2026-12-23)
+
+- **Reviewed:** `tasks-shared-inbox-model.md` at `159a3f52b67a3d31931fc7959f95cb5651a6b329735ccac00a70c2dde9122199` and
+  `spec-shared-inbox-model.md` at `a5f27c7f8e0d762a2913082c0ecf037ea2830bedc9960f55be9f1d704b48acfe`, by an independent
+  reviewer in a disposable clone. Runner independent.
+- **Rubric:** as in pass 1. The reviewer read pass 1's findings and changes after both files.
+- **Report:** `2ef5a6362e6338f104b42a22cb24175aff195029a55aab1dc36df5aed94e5f88`; prompt
+  `f9a770e4e6bd742c41fc98fd8c7c4de7a25e2528bf83de8bb07f289848ec37cf`; pass 1's findings as given to the reviewer
+  `857d919a13fba136e8152404ba3d3407bd11057aaec4315518e3766e8d8f93d6`.
+- **Result:** 18 findings, reported as 1 critical, 13 major and 4 minor, verified as 5 major and 13 minor. 17 fixed, 1
+  rejected.
+
+| Finding  | Grade | Action and tag                                                                                                      |
+| -------- | ----- | ------------------------------------------------------------------------------------------------------------------- |
+| F1, F2   | major | Fix, new design: an entry that the listing marks as edited after it moved is not started, queued or moved elsewhere |
+| F5       | major | Fix, local: a removal gives the version of the entry that stays, and refuses once that has changed                  |
+| F9       | major | Fix, local: the work-organization strategy's account of a start changes with the workflow's                         |
+| F11      | major | Fix, local: where the store alone would merge, the test of a refusal must fail without the check                    |
+| F3       | minor | Fix, new design: the rule for F1 and F2 also keeps an abandoned entry's way back                                    |
+| F4       | minor | Fix, local: the entry that stays may be in an Errand that closes meanwhile                                          |
+| F6       | minor | Fix, local: an added entry takes no `Hold`, answer, capturer or date from its text                                  |
+| F7       | minor | Fix, local: a field is replaced or removed in every spelling the reader accepts                                     |
+| F8       | minor | Fix, local: the count test compares finished units only                                                             |
+| F10      | minor | Fix, local: a contract test changes with the command it runs or the text it reads                                   |
+| F12      | minor | Fix, local: the report of a fold or a merge that stops is written and walked through                                |
+| F13      | minor | Fix, local: the 80% warning goes by the list as stored after the write                                              |
+| F14, F15 | minor | Fix, local: tests of an edit during a partial close, and of an entry queued during a partial start                  |
+| F17, F18 | minor | Fix, local: a malformed entry keeps its answer date; a unit that takes no entries refuses the move                  |
+| F16      | minor | Left to the build: deleting a receipt needs its key and version, which the read already has                         |
+
+- **Origin:** F1, F3, F4, F5, F8, F10 and F11 come from pass 1's fixes. F12 to F15 and F17 come from the task list as
+  drafted, and F2, F6, F7, F9, F16 and F18 from the specification.
+- **Tried out:** three cases in the clone. With two people, the check for a holder finds none after an entry went through
+  the other person's inbox, while the listing marks it for both (F1). A marked copy can be started and queued, and the
+  real one started as well (F2). An added entry keeps `Hold`, and clearing `Hold` leaves it when its bullet is missing or
+  its value is on the next line (F6, F7). None of the 40 held entries is written that way.
+- **Inbound entry `3b52f9e5`, taken in with this set** ("Drop a queued entry the closing Errand finished instead of
+  reporting it held"): D2.7, a row in D1.10 and task 4.4.b. The entry proposed that the close take the finished entry off
+  the queue. The close reports it and passes over it instead, because D1.3 says that a close never writes the queue.
+- **Corrections while folding:** the code `entry-moved` joins the lists of refusals in the specification and in tasks
+  1.2.c, 3.2.c and 5.5; D1.1's table and the entries it names follow F5; D1.10's row on a start covers a queue set and a
+  move, and gains a row for F5; D2.7 says that a start by name does not take an entry in flight or marked; D3.1 says that
+  a command that adds an entry sets `Created`; Testing repeats criterion 1's wording; task 2.1.b's case for an abandoned
+  Errand goes, because nothing follows receipts any more.
+- **Trend:** converging, from 6 serious causes to 4. Three of the five majors come from pass 1's fixes. Entries that an
+  old edit brings back have drawn findings in most looks, so F1's rule settles them, and D1.5 states what is left.
+- **Next look approved:** one fix check over the changed text, and no third full pass after it.
+- **Versions given to the fix check:** task list `7593c5df6c8209df8150a9f6eabad5e9b92078b29803ad80decca47454cd66c5`;
+  specification `6e2d6cc989d56846069d695df11d439f5b91f5b51983deae8647c583d70329a2`.
+
 ## For the task list and the build
 
 Background only. `spec-shared-inbox-model.md` holds every rule and decision.
