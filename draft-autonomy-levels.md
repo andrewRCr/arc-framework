@@ -71,6 +71,16 @@ without the agent judging what it may do or the Owner being surprised.
       are folded here and abandoned (§ Units Taken In). `commit-increments`' two vocabulary entries are folded here,
       since part 1 writes the rule that replaces "review increment". When each later part is built is tentative and
       follows the pace.
+    - **The eval rule and the ladder.** `workflow-eval-harness`'s first batch read a two-task job against a rule that a
+      stop which catches something is kept at every autonomy level. The stop between tasks caught a wrong first version
+      of task 1 in all ten ARC trials and of task 2 in eight, each from a fact the plan left out. The ladder stands: the
+      rule is set aside for levels as too coarse for them. A wider level trades some oversight for fewer stops, which
+      cannot be avoided, and the text shown when a level is raised says so. No ARC trial passed the stop. An agent
+      without ARC did in three, and one look at the end caught both faults in one reply each time. The plan's success
+      criteria named neither fact, so the agent's own verification would have passed both wrong versions: what caught
+      them was a person's look at real output. Part 2's spec waits for an eval run of an ARC level across both tasks,
+      with its pass mark fixed first: the same finished result as the run that stops at every task, with the rework
+      recorded as the cost. `workflow-eval-harness` measures it.
 - **Open:**
     - Whether a grant covers a finding left unfixed (`796c4af3`, `232b0d07`, `dab8a580`). In the same sample, 12 of 19
       review rounds rejected or deferred a finding, 18 rejections to 1 deferral, and 5 of the 12 followed the session
@@ -262,6 +272,15 @@ without the agent judging what it may do or the Owner being surprised.
           wrappers stay as they are, it retires as planned. Ahead of the prerelease, one Errand would take the wrapper
           step out of first-time setup, or cut it to the rule and its one call. The ask puts each behavior that goes as
           a cut, with what is lost and where it goes.
+    - Where an undecided point lands above `task`. § Detecting a break-out stops for an emergent design question or a
+      spec gap, and logs an ambiguity resolved with a defensible reading. The batch's second fault sits between them:
+      the plan did not say what removing a lent book does, nothing settled implied an answer, a user sees the
+      difference, and one reply fixed it. In nine of ten trials the agent named the gap and built its own answer.
+      Leaning: such a point is taken as a provisional decision (`7eeb8405`), in its own commit and shown first at the
+      next stop, where it contradicts nothing approved, no later work in the span builds on it, and undoing it stays
+      inside its own task. Failing any of those it stops, and the work that depends on it parks. A stop before every
+      undecided point was considered and set aside, since it would end a wide span at each one. A second eval run would
+      seed points on each side of this line and continue through verification.
     - The stop on acts that cannot be undone, beside a grant that names some. § Kinds of stop stops on every
       irreversible or destructive action at every level; § Errands lets a grant name publication, review spend and
       replies on the host, and stops only on such an act the grant does not name. Whether naming clears the stop, at
