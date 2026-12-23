@@ -188,7 +188,7 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
 - _Goal:_ A person's answer, a correction or the text of a duplicate lands by command, on the entry as it was when they
   saw it.
 
-    - `[ ]` **2.4.a Change an entry's labels**
+    - `[x]` **2.4.a Change an entry's labels**
         - `edit.ts` decides an edit, and `in-place.ts` holds what an edit and a split both read, judge and write back.
         - `named-lists.ts`, `entry-request.ts` and `entry-set-result.ts` hold what every command that takes several
           entries shares. A set reads the receipts once, through the `ReceiptReader` that `findNamedEntry` takes.
