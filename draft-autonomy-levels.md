@@ -116,10 +116,6 @@ without the agent judging what it may do or the Owner being surprised.
       removes (B5). Still to say from `7eeb8405`: whether a second model's agreement gates a provisional decision, how a
       formal review's fixes inside a design unit's span are taken while the person is away, and whether the rate at
       which a person reverses provisional decisions is the evidence for `design-delegated`.
-    - How a finding proposed and not yet decided is held through publication to the merge ask.
-      `review-orchestration-right-sizing`'s records take a disposition set the person approved, and that unit is past
-      the point where its spec changes in place. Its session is asked whether those records can carry a proposal, and
-      which shipped text states the rule part 1 amends.
     - Whether an Errand's change is approved when it opens, and whether that can ship ahead as rule text. Nothing in
       the CLI checks for an approval before an Errand's commit: `checkInterlock` authorizes from the configured
       interlock alone.
@@ -166,16 +162,26 @@ without the agent judging what it may do or the Owner being surprised.
       merge approval and a person's confirmation together, on one proof, and its amendment extends an approval a person
       gave and makes none, so the rule that no level or grant supplies merge authority stands. The answer goes to that
       unit's inbound list once the grant questions settle.
+    - A check that a person approved before a commit made with no grant (§ A Unit Narrowed).
+      `interlock-release-refinement`'s old draft meant to build one, after three runs in May 2026 committed ahead of the
+      approval; under its narrowed purpose no unit does. Nothing checks it today, since `checkInterlock` reads
+      configuration only. Leaning: this model takes it. At a stop, the commit command refuses unless that stop's
+      acceptance is in the autonomy log, written by a verb on the person's word as a raise is. That guards against drift
+      and not forgery (§ The grant), and it makes the stop entry the record of approval the cohort has looked for. It
+      goes to the person as a scope call, with the alternative of leaving it to rule text.
+    - Whether the commit and push settings' value names should follow one pattern, a commit value widening the one
+      before it and a push value naming one event, is held nowhere: `customization-arch-realign`'s draft holds how many
+      values the settings need and not this. An entry for that unit's inbound list goes to the person with the scope
+      call.
     - Six inbound entries. `232b0d07` and `d2498c84` go with review spend; `7a040e87`, `796c4af3` and `7eeb8405` with
       the design-unit levels; `0af0ef83` with the merge release.
 - **Next:** settle the six open entries with the grant questions; run the extraction; then create-spec for this unit.
   Two things are owed before readiness for `interlock-release-refinement`, which was narrowed without a retirement's
-  accounting: a table that places each section of its old draft (reworked there, folded here, moot with the routing and
-  so a cut with what is lost, or routed elsewhere), checked by one independent reader, with anything that lands nowhere
-  brought as a scope call; and its starting design, which that unit holds only by pointer (`35dda44c`), so § The commit
-  boundary and the release wrappers stays whole through this draft's consolidation until that unit's planning takes it.
-  The readiness ask names two things: that a person's confirmation no longer carries across a clean base merge, and the
-  result of the independent comparisons in § Units Taken In.
+  accounting: the table that places each section of its old draft (§ A Unit Narrowed), checked by one independent
+  reader, with the two items that land nowhere brought as a scope call; and its starting design, which that unit holds
+  only by pointer (`35dda44c`), so § The commit boundary and the release wrappers stays whole through this draft's
+  consolidation until that unit's planning takes it. The readiness ask names two things: that a person's confirmation no
+  longer carries across a clean base merge, and the result of the independent comparisons in § Units Taken In.
 
 ---
 
@@ -340,11 +346,23 @@ its commits, review, in-scope fixes and publication to the merge ask.
   carried a decision, which is the evidence for widening the line later. What changes is a rule of
   `review-orchestration-right-sizing`: declining, deferring or regrading a finding is the person's own word at every
   level, so a level releases a dispositions ask only where it holds none of them. The decision stays the person's, and
-  when a reviewer-minor one is asked moves to the merge ask. Part 1 amends that rule where it ships, once that unit has
-  landed, together with the guard's rule that the complete proposed set is approved before any fix (`DEV-RULES.ARC` §
-  Review finding mutation guard). The guard's rule that declining or dismissing a finding is never the session's to
-  decide stands unchanged: a riding finding is proposed, and the person decides it. How that unit's records hold a
-  proposal through publication is open (§ Grooming Status).
+  when a reviewer-minor one is asked moves to the merge ask. Part 1 amends that rule where that unit ships it, in its
+  throughline ADR and `strategy-integration`'s statement of the throughline, once it has landed. The dispositions ask's
+  mechanics are in `review-triage`, `disposition-report` and `review-response`. With it goes the guard's rule that the
+  complete proposed set is approved before any fix (`DEV-RULES.ARC` § Review finding mutation guard). The guard's rule
+  that declining or dismissing a finding is never the session's to decide stands unchanged: a riding finding is
+  proposed, and the person decides it. The next bullet says how a proposal is recorded.
+- **How a riding finding is recorded.** A look's findings are disposed as one set, approved in one act. The values are
+  `fix`, `defer` and `reject`, the fixes' authorization binds the set's identity (`createFixAuthorization`), and a set
+  that no longer matches its target and findings is blocked (`findingsMatch`). Nothing marks a finding as undecided
+  beside authorized fixes, and on `review-orchestration-right-sizing`'s branch a look with no approved set stops
+  publication and the merge (`responseBlockers`). So the set stays whole under a grant: the arm authorizes it in one
+  act, and a riding finding is a `defer` or `reject` in it that carries a mark saying it is proposed and the person
+  decides it at the merge ask. Review's closure counts a marked finding as owed to the merge ask, not as undisposed. The
+  merge ask shows it and records the person's word. Where the person turns one into a fix, the set is superseded, by the
+  route a fix that grows already takes. The mark, its reading at closure and its record at the merge ask are part 1's to
+  build, on that unit's records once it has landed; its session confirmed the present state and named what a mark would
+  need.
 - **An undecided point on a granted Errand** rides the same way (§ Detecting a break-out, provisional decisions). An
   Errand has no tasks, and its next stop is the merge ask, after review has read the change and it is published. So the
   tests read: the point contradicts nothing the person approved (the stated concern, a `judgment` Errand's plan), and
@@ -980,6 +998,9 @@ Provisional until it reads right where surfaced.
   existing sense, the structured stop that closes a span.
 - **Lower level names stay** (`task`, `phase`, `segment`, `implementation`, `merge-ready`): each always renders with
   its consequence ("next stop: built and verified, before the change request").
+- **`routine` names two things.** The Errand tier `routine`, against `judgment`, and `classify-review-risk`'s `routine`,
+  against `sensitive`, are different axes: a `routine` Errand can be a `sensitive` change. This draft says
+  "ordinary-risk" for the review class. Which of the two is renamed, if either, is not settled here.
 
 ## Scope Boundary (Won't Do)
 
@@ -1029,13 +1050,14 @@ a unit outside it (§ Cohort Restructure).
   reviewer's grade (§ Errands). This unit produces the witnessed grant; the review protocol derives the exact
   authorization for a disposition set from it, the complete source-bound set and its policy, and the build waits for
   that arm or lands with it. Deriving the authorization for each complete set answers the first defect found in that
-  unit's advance word, an approved subset with no binding to the whole set (S4, `796c4af3`). The Errand path takes the
-  review protocol's source selection, typed requests, pass evidence across heads and accepted-stop record as inputs, and
-  owns none of them: they belong to the four units the Errand design named (`review-signal-convergence`,
-  `review-activity-contracts`, `review-request-contracts` and `review-source-authority`), or to
-  `review-orchestration-right-sizing` where it has since taken one over. The Errand level's commit boundary is the
-  commit command. If the wrappers' streamlining has not landed when part 1 is built, they are still opt-in, a grant
-  requires the opt-in, and the raise pre-flight checks it.
+  unit's advance word, an approved subset with no binding to the whole set (S4, `796c4af3`). Part 1 also adds the mark a
+  riding finding carries in its disposition set, and its reading at review's closure and at the merge ask (§ Errands),
+  which changes records the review protocol owns. The Errand path takes the review protocol's source selection, typed
+  requests, pass evidence across heads and accepted-stop record as inputs, and owns none of them: they belong to the
+  four units the Errand design named (`review-signal-convergence`, `review-activity-contracts`,
+  `review-request-contracts` and `review-source-authority`), or to `review-orchestration-right-sizing` where it has
+  since taken one over. The Errand level's commit boundary is the commit command. If the wrappers' streamlining has not
+  landed when part 1 is built, they are still opt-in, a grant requires the opt-in, and the raise pre-flight checks it.
 - **Part 2 — `task` through `implementation` for design units,** in `unit-scoped-review`: the task-loop changes, a task
   closing at its commit, the `task` stop's content, bundling, temporary levels, named exceptions, and parking the work a
   break-out holds while the rest continues. The commit command, which closes the tasks it names, is where task and phase
@@ -1215,7 +1237,7 @@ commit before the abandon: `errand-autonomous-advance` is `f1934491-a788-4243-ac
 | `errand-autonomous-advance`        | Operator-facing closeout                       | carried                                     | § What a stop hands the Owner: an Errand's merge ask under a grant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `errand-autonomous-advance`        | Composition / Ownership                        | carried, in part                            | § Staging, part 1: the grant and the review protocol's authorization. Its relations to sibling units are replaced by § Cohort Restructure. Whether the grant consumes the release wrappers waits on the wrappers question, and part 1 also waits for `review-orchestration-right-sizing`. The term `review increment`, which it took from `commit-increments`, retires (§ Vocabulary)                                                                                                                                                                                   |
 | `errand-autonomous-advance`        | Explicitly Separate Friction                   | dropped                                     | Its side defects are held elsewhere: `review-request-contracts`' inbound list holds the refused review source and the schema mismatch, `review-activity-contracts`' holds the verified-fix ordering, and recovery from a stale self-hosted build shipped; § Scope Boundary keeps them all out of the grant's prerequisites and its authority model                                                                                                                                                                                                                      |
-| `errand-autonomous-advance`        | Design Questions                               | carried                                     | § Open Questions; § Grooming Status, for which dispositions a policy may cover and for the merge                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `errand-autonomous-advance`        | Design Questions                               | carried                                     | § Open Questions; § Errands, for which dispositions a policy may cover; § Grooming Status, for the merge                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `errand-autonomous-advance`        | Scope Boundary                                 | carried                                     | § Scope Boundary                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `errand-autonomous-advance`        | Provenance                                     | carried                                     | § Provenance                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `lifecycle-advancement-provenance` | Origin and purpose                             | dropped                                     | § The grant and the Approval-Gate Invariant carry the purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -1223,6 +1245,27 @@ commit before the abandon: `errand-autonomous-advance` is `f1934491-a788-4243-ac
 | `lifecycle-advancement-provenance` | Direction                                      | carried, with two changes                   | § The grant: a stage once reached is never authority, invalidation, not manufactured from the grant; § Commits and pushes inside a span: the Approval-Gate Invariant's rule for derived effects. Its four conditions for keeping a chosen route are in § The grant; `review-orchestration-right-sizing`'s own rule replaces them after the head moves. It preferred composing with the interlock settings to a new configuration axis; the level is a preset over those settings, and the model adds a project ceiling and a personal default (§ Layers and visibility) |
 | `lifecycle-advancement-provenance` | Design Questions                               | carried                                     | § Open Questions; § The grant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `lifecycle-advancement-provenance` | Scope                                          | carried                                     | § Scope Boundary                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+
+## A Unit Narrowed
+
+`interlock-release-refinement` is kept under a rewritten purpose (§ Cohort Restructure), so its draft is not folded here
+and abandoned as the two above were. Its old sections describe routing it no longer refines. This table places each of
+them, so that nothing the unit held is dropped unsaid; its inbound entries are placed in § Inbound Dispositions. An
+independent reader checks the table against that unit's old draft before this draft's readiness.
+
+| Section                                                               | Outcome                                       | Where it is now, or what is lost                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --------------------------------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Purpose, state and origin                                             | rewritten                                     | The purpose is the one approved for the streamlining. The origin's aim, interlock work answerable from one place, is met by § The commit boundary and the release wrappers and by that unit's inbound entry `35dda44c`                                                                                                                                                                                                                                                                                                                                                 |
+| Problem / Motivation                                                  | reworked there; in part folded here           | One approval per unit of work is this model's level (§ The level names where the agent next stops for the Owner). Routing by the opt-in and the interlock mode goes with the opt-in and the tags. Its three remaining items are the rows on wrapper routing, the provenance gap and the tag sweep                                                                                                                                                                                                                                                                      |
+| Shipped Landscape                                                     | reworked there                                | A history of the wrappers. That unit's planning rewrites it, and its build rewrites `strategy-interlock-release-wrappers.md`                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Extend wrapper routing to off-workflow incidental commits             | reworked there; one part moot                 | With one always-on command the question becomes which commits use it, settled there with `b9b19a51`. Folding `releaseRouting`'s three keys into two is moot, since `releaseRouting` is cut and nothing a person sees is lost. Its sharpening, that the wrapper skips the harness's prompt and never the person's approval, has shipped (`DEV-RULES.ARC` § Review-Increment Invariant)                                                                                                                                                                                  |
+| Approval-provenance gap on direct `arc-commit` invocations            | folded here under a grant; open with no grant | Under a grant the commit command refuses when the grant is missing, stale or suspended, and each act records the grant it ran under (§ The commit boundary and the release wrappers, § The grant). With no grant nothing checks that a person approved before a commit, today or after the streamlining: `checkInterlock` reads configuration only. The old draft meant to build that check, after three runs in May 2026 committed ahead of the approval, and under the narrowed purpose no unit builds it. It goes to the person as a scope call (§ Grooming Status) |
+| Class-tag fire-site admonition sweep                                  | moot, a cut                                   | The tags go, so no fire site is left to mark. Nothing a person sees is lost: every workflow commit is the one command                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Pre-report checklist prefix verification                              | folded here                                   | § What a stop hands the Owner: the CLI composes the ask to fit the recommendation, so no prefix is chosen by hand. Part 2 builds it for the task loop; until then the prefix is chosen by hand, as now                                                                                                                                                                                                                                                                                                                                                                 |
+| Commit-interlock inclusive semantic; push and commit naming asymmetry | shipped; one part open                        | The definition has shipped: `on-workflow` extends `on-task-approval` (`strategy-session-operations.md`, ADR-018's trigger sets). Whether the two settings' value names should follow one pattern is held nowhere: `customization-arch-realign`'s draft holds how many values the settings need (its open question (e)) and not this. An entry for that unit goes to the person with the scope call (§ Grooming Status)                                                                                                                                                 |
+| Orientation surface for non-`manual` interlock modes                  | folded here                                   | § Layers and visibility: the level shows in session-init orientation and in every stop and completion report header                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Cross-Plan Coordination                                               | placed                                        | How many values the settings need stays with `customization-arch-realign`. First-class approval provenance is the grant (§ The grant). The deduplication principle is `instruction-optimization`'s own and was never this unit's work. The records outside the cohort that name this unit are listed in § Cohort Restructure, to be repointed                                                                                                                                                                                                                          |
+| Sequencing, Status and Provenance                                     | reworked there                                | Replaced by § Cohort Restructure's order and by that unit's planning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 ## Provenance
 
