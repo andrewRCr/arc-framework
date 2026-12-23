@@ -16,10 +16,9 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** draft-design § Draft in the resolved level — ask the Owner to approve a plain-agent screen of
-    six to eight loaded instructions, with pass marks and cost
+- **Next Action:** draft-design § Draft in the resolved level — bring every round's results and the audit method into the draft, then settle its § Open
 
-- **State at Handoff:** `c12a72ba65981a4ef0f4ec4a95c4190f8f55e46e`
+- **State at Handoff:** `5ab9fc702ce616a731f1eef6d2b1ad870d3d21ce`
 - **Commit at Handoff:** `03ae737e69882b749e931cf0ef2151d8a86cfe8c`
 
 - **PR URL:** [none]
@@ -35,27 +34,37 @@
 
 No task list yet. Before the draft can close:
 
-1. Put a list of six to eight loaded instructions to the Owner, each with a planted situation where a plain agent is likely
-   to go wrong, with pass marks, the cost, and whether the unit would pass 20 Owner hours. `project-manager.ARC` asked
-   for this screen, and wants an answer either way before `loadset-composition` starts.
-2. After approval: build the jobs, screen them on a plain agent at three trials each, then compare the full text with
-   the instruction removed, only for those the plain agent gets wrong.
-3. Bring the first batch's results and the method lessons into the draft, settle its § Open, drain the inbound record,
-   and continue `draft-design` through readiness and approval.
+1. Bring the results into the draft; none are in it yet: the plain-agent screen, the three comparisons on the planted
+   handoff mismatch, batch 1, the price-weighted view of real sessions, and the check of the plan reviews' unmatched
+   findings.
+2. Write the audit method into the draft as the unit's approach: session records first, then a plain-agent screen,
+   then a retest in real context where the error is costly, then a cut with a named tripwire, with the screen run
+   again at each model change. The retest, a session started from a real compaction summary with the cut text, is not
+   built or tried.
+3. Settle the draft's § Open, drain the inbound record, then continue `draft-design` through readiness, review and
+   approval, and create the follow-on unit `workflow-eval-coverage`.
 
 ### Blockers
 
-No trial may start until the Owner approves that list, its pass marks and its cost. Composing the ask is not blocked.
+- No trial may start without a new approval from the Owner: every approval given so far is used up. Drafting is not
+  blocked.
 
 ### Additional Context
 
 - Read `context/README.md`, § Resume here, in this unit's run folder first. The folder is outside the repository, at
-  `runs/workflow-eval-harness/` in the host's agent-files area for this project. It holds the exact approvals, usage
-  limits, other sessions' requests and the results; none of that is in the draft.
-- Two comparisons have failed to register a loss, so the method is not yet proven. A plain agent avoided the planted
-  failing test and the planted bug unprompted, and removing the task-stop text did not make the agent run on, probably
-  because it still stopped to have each commit approved. Neither result supports cutting any text.
-- The three-step plan for testing the task stop ended at its first step. Its approval is used up and covers no other
-  run.
+  `runs/workflow-eval-harness/` in the host's agent-files area for this project. It holds the approvals, usage limits,
+  other sessions' requests and every result; `analysis/where-tokens-go.md` there is the price view.
+- The method has registered a loss: with two sections removed, 9 of 10 fresh sessions left a planted handoff mismatch
+  out of the opening report, against 0 of 10 with the full text. The same text moved behind a pointer lost nothing in
+  8.
+- A clean result does not show a cut is safe: no failures in ten sessions still allows a true rate near one in four.
+  Only a failure without the text is decisive.
+- Use the price-weighted figures only. The first, token-count version overstated ARC's commands, because it counted a
+  whole shell command as an `arc` command when one appeared anywhere in it.
+- Batch 1 fired two rules, on the design conversation and on the plan review. The Owner held both while the token and
+  truth checks ran, and neither has been acted on or released.
+- Three ideas from the closing discussion are routed: the rule for where a rule loads, to `loadset-composition`'s
+  inbound list (`99b485b7`); a light entry point for short tasks (`709733cd`) and a rules audit for projects
+  (`bbbe60fb`), to the personal inbox.
 
 ---
