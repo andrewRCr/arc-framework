@@ -22,4 +22,15 @@
 - **PR URL:** [none]
 - **Completed:** [none]
 
+## Pause
+
+- **Paused By:** `andrew`
+- **Since:** `2026-12-23T21:13:47.712Z`
+- **Reason:** Measured savings don't justify building it before launch: selecting tests by reach saves free runner minutes and about a minute's wait once CI's E2E shards are evened out.
+- **Waits On:** launch; project-manager.ARC brings it back then
+
+### Resume Notes
+
+Start from the draft's Measured savings section and measure again first. No design work has been done; 605f07bf and f25f91e2 are still in the inbound list.
+
 ---
