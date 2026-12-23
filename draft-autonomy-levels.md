@@ -185,13 +185,16 @@ without the agent judging what it may do or the Owner being surprised.
               the wrapper never sees, and would bind every person's push, a deliberate one after an amend included. The
               hook can be turned off (`hooks.pre_push`), skips new and deleted refs, and is skipped by `git push
               --no-verify`, which the push wrapper does not refuse today (`PUSH_DESTRUCTIVE_FLAGS`).
-            - **Amends.** Where state is in the store the wrapper refuses every amend (`stateOffBranch`), since a task's
-              commit link keeps the old SHA after one. It allowed an amend of an unpushed commit for one day
-              (`11698042d6`) before a review fix refused them all on the store (`d6be6d57c5`), though `DEV-RULES.ARC` §
-              Amend scope permits one as a same-concern fixup. A plain `git commit --amend` or a rebase of unpushed
-              commits leaves the same stale link, nothing stops either, and the repair is `arc task uncapture` by hand.
-              The refusal guards one of three ways to the same loss, and a commit no task holds, every Errand's
-              included, has no link to lose.
+            - **Amends.** Where state is in the store the wrapper refuses every amend (`stateOffBranch`, since
+              `d6be6d57c5`), saying it awaits additive capture remapping. That remapping exists. The next default `arc
+              task close` attributes a commit rewritten with new content to its original task by its author line,
+              keeping the old SHA beside the new one (`planTaskCaptures`); a message-only amend or a clean rebase is
+              recognized as the same commit by its copy key; and the listing of unclosed task commits shows a content
+              amend with its close commands. So a plain `git commit --amend` of an unpushed commit, which
+              `DEV-RULES.ARC` § Amend scope permits as a same-concern fixup, loses no link, and the refusal is no
+              argument for keeping a guard: it refuses what the rule allows. Two cases stay outside the attribution: a
+              rewrite that writes a new author line (`history-policy`'s inbound entry `81eba7e1`), and an amend after
+              the unit's last task has closed (§ Commits and pushes inside a span).
             - **Push checks and target.** The push wrapper refuses a push from the protected base
               (`checkBranchProtection`), a detached `HEAD`, a rebase in progress and a branch behind or diverged from
               its remote, each with a remedy, and supplies `origin`, the branch and `-u` on a first push. Git rejects
@@ -212,8 +215,8 @@ without the agent judging what it may do or the Owner being surprised.
           binding only a session's path, and is the only answer under which a harness with no automatic approval runs a
           level above `task` unprompted on a rule that admits no bypass. Its cost is a command that still runs Git and a
           rule a person allows once. Left to settle with it: whether the grammar keeps `-m` and stdin messages beside a
-          file (1,048 and 423 of 2,028 commits in the log), whether it takes an amend of an unpushed commit and moves
-          the task's link itself, and how much of first-time setup stays.
+          file (1,048 and 423 of 2,028 commits in the log), whether it takes an amend of an unpushed commit, which the
+          next close already attributes to its task, and how much of first-time setup stays.
         - **What the wrappers do today.** Where a person has allowed them in the harness they run without its per-call
           prompt: a setup workflow installs that rule and has the person watch one call, a per-machine marker records
           it, and an opt-in with the interlock settings routes a workflow's commits and pushes to them
@@ -544,12 +547,14 @@ This absorbs `commit-increments`' vocabulary and its decoupling of commits from 
   decision it derives from, not by a level, and a setting that withholds commits or pushes still withholds it (§
   Interlock composition).
 - **A task closes when its commit lands,** at every level. Closed means built, committed and passing its checks;
-  approval belongs to the span, not the task. At `task` the order stays approval, commit, close. From `phase` up a
-  task closes as its commit lands, so a wide level never shows a whole plan unfinished and a resumed session is not
-  sent back to the span's first task. Today `process-task-loop.md` keeps a deferred range's tasks open until the range
-  is approved. A closed task then no longer says its work was approved, so the grant carries the open span's start,
-  and status and a resumed session show the range awaiting approval from it. That replaces the "awaiting review" line
-  the interim fix for today's deferred ranges keeps in a unit's notes.
+  approval belongs to the span, not the task. At `task` the order stays approval, commit, close. From `phase` up a task
+  closes as its commit lands, so a wide level never shows a whole plan unfinished and a resumed session is not sent back
+  to the span's first task. Today `process-task-loop.md` keeps a deferred range's tasks open until the range is
+  approved. A closed task then no longer says its work was approved, so the grant carries the open span's start, and
+  status and a resumed session show the range awaiting approval from it. That replaces the "awaiting review" line the
+  interim fix for today's deferred ranges keeps in a unit's notes. Left to part 2's spec: a commit amended after its
+  task closed. The next default close attributes it to that task (`planTaskCaptures`), but after the unit's last task
+  closes no close follows and the listing of unclosed task commits is empty (`computeUnclosedTaskCommits`).
 - **Bundling.** One commit per task stays the default. A signal — the next task touches files just modified, the two
   are sibling subtasks, or the task list marks the pair — prompts the agent to consider deferring the commit to the
   next task; no signal, no evaluation. At `task` the choice rides the task stop's prompt; from `phase` up it is the
@@ -949,8 +954,8 @@ a unit outside it (§ Cohort Restructure).
   retirement repoints them.
 - **The cohort document** already puts the two retired units' subjects under `autonomy-levels` and lists neither as a
   member. Its Purpose, Coordination, Members and Closeout are rewritten whole at the extraction. `merge-approval-carry`,
-  split from `host-policy-evidence`, is added as a member there if its meta names this cohort by then, with how
-  extending an approval a person gave fits the floor of approval at the exact head.
+  split from `host-policy-evidence`, is a member by its meta and outside the re-cut's count; the rewrite adds it, with
+  how extending an approval a person gave fits the floor of approval at the exact head.
 
 ## Prior Art
 
