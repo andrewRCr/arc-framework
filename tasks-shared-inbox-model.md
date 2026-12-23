@@ -196,18 +196,9 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
           writes it. A queued entry may be edited, because the queue names it by its ID alone.
 
     - `[ ]` **2.4.b Replace an entry's text, for a merge**
-        - `--text <file>` replaces everything below the fields. In a set it is a field of each entry. With `--opening`,
-          the sentence goes before the new text.
-        - The check in 2.1.c leaves the entry (`invalid-text`) unless the list reads back with exactly that text, and
-          with every heading, field and other entry unchanged.
-        - Build `test-first` (one behavior at a time):
-            - the text is replaced, and the heading, the ID, the fields and the `Routed from` line keep their bytes
-            - the entry that stays changes after the two were compared: the edit refuses with the version found, and
-              neither entry is removed
-            - an empty text is refused, and so is one with a field line, a heading, a `---` line or a comment that is
-              never closed. The list is unchanged each time
-            - a text that names a field in the middle of a sentence is accepted
-            - in a set, a text that is refused leaves only its own entry
+        - `entry-body.ts` puts the new text under the heading and fields, or names the line that is no text.
+        - A `####` heading counts as text. A comment at the very end is refused, because the list keeps it outside the
+          entry.
 
     - `[ ]` **2.4.c Split an entry in one write**
         - `arc entry split <id> --in <list> --expected-version <v> --file <file>` replaces one entry with the parts,
