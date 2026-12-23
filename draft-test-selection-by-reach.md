@@ -1,21 +1,76 @@
 # Draft: Test Selection by Reach
 
-- **Origin:** [internal]. Split from `test-suite-contention-hardening` at its draft-design on 2026-12-09, approved by
-  the Owner at 7:20 am CT; its inbound entries were folded below at that unit's planning pass.
+- **Origin:** [internal]. Split from `test-suite-contention-hardening` at its draft-design on 2026-12-09; its inbound
+  entries were folded below at that unit's planning pass.
 - **Purpose:** Select integration and E2E tests by what a change reaches, including the files they read at run time.
 - **Cohort:** `test-suite-health`. Read the cohort's shared premise: the hosted timeouts come mostly from limits sized
   for Linux and macOS, not from contention.
-- **Readiness:** rough. The concern and its evidence are here; nothing is designed yet.
+- **Readiness:** rough, and set aside. The savings are measured below and don't justify the build for now; nothing is
+  designed yet.
 
 ---
+
+## Measured savings
+
+Measured on 2026-12-23 over the 130 full pull-request runs since 2026-12-12, with each test file weighted by its
+recorded duration and compared with real job timings. Scripts and data: `savings-2026-12-23`, kept outside the
+repository.
+
+The baseline assumes the E2E shards are evened out first: about 135 runner minutes a run and a median wait of 15.3
+minutes.
+
+| Option                                                | Runner minutes saved a run | Median wait saved |
+| ----------------------------------------------------- | -------------------------- | ----------------- |
+| Store selection, with ideal import boundaries         | 12                         | none              |
+| Integration and E2E, by traced reach                  | 22 to 30                   | 0.7 to 1.4 min    |
+| Both                                                  | 34 to 42                   | 0.9 to 2.2 min    |
+
+The lower traced figure selects on the modules a test loads, the higher on the code it executes. Both are estimates from
+45 sampled test files.
+
+- **Store selection.** The tier costs about 50 runner minutes when it runs in full; that is its cost, not the saving.
+  Selection already skips about 30% of its time and ideal boundaries would skip about 55%. 32 of the 130 runs change
+  `lib/store` itself. Cutting only the imports in `605f07bf`, with those from `lib/git` and `lib/*.ts` left in place,
+  saves about 3 minutes.
+- **Import closures can't select E2E.** Nearly every E2E test runs the built CLI, so following imports as `ReachGraph`
+  does selects 98% of that tier's time. For integration and E2E together it saves about 8 runner minutes and no real
+  wait. 175 places build a path that `ReachGraph` can't resolve, and each would need a declaration first.
+- **Even traced reach stays broad.** It selects 62% of integration time and 72% of E2E time. 17 of 24 sampled E2E tests
+  read over 100 shipped text files; if shipped text selected nothing, E2E would fall to 54%.
+- **A backstop costs something.** A push to `main` runs neither integration nor E2E. A full run of both takes about 79
+  runner minutes: about 10 hours a day on every push, against 4 to 5 saved, or 1.3 hours a day as one nightly run. The
+  nightly form means the merge gate no longer runs the complete suite, which `strategy-quality-gates` asks for, and that
+  decision is still open.
+- **Coverage held in a backtest.** Of 23 failing test files from pull requests since 2026-12-01, traced selection would
+  have run 21. One miss was a folder renamed since, the other a timing flake. Two very short tests couldn't be traced.
+- **Not measured:** the value of catching integration and E2E breakage locally before a push (`fe725742`), and of a
+  narrower content tier (`b7d0d092`).
+
+The median wait rose from about 14 minutes to about 22 when #1567 added two long E2E files with no recorded duration.
+`HeavyFirstSequencer` gives such a file the fallback in `PROJECT_DURATION_ESTIMATES` and starts it last. A push to `main`
+skips both tiers (run 51432367282), so a new file stays unrecorded until the weekly run or a full dispatch. Evening the
+shards is separate work: an Errand takes the ordering, and `test-cost-budgets` takes recording new files sooner.
+
+### Taking this up again
+
+`project-manager.ARC` brings the unit back after launch. Measure again first, since the shares come from two weeks of
+changes and the shards and time limits will have moved. The case then rests mostly on local feedback before a push, so
+price that beside the runner minutes.
+
+### Inbound dispositions
+
+| Entry      | Outcome                  | Where                                                               |
+| ---------- | ------------------------ | ------------------------------------------------------------------- |
+| `4aac5d71` | Errand, with `90b30429`  | Project inbox: `ERRAND_ID`                                          |
+| `90b30429` | Errand, with `4aac5d71`  | Project inbox: `ERRAND_ID`                                          |
 
 ## Test selection by reach
 
 - **Purpose:** Select integration and E2E tests by what a change reaches, including the files they read at run time,
   so increment feedback reaches the tests a change affects and gates stop paying for the whole tier.
 - **From:** `test-suite-contention-hardening`'s split, 2026-12-09.
-- **Order:** plans after `guidance.ARC`'s Errand `e61f3900` ("Have `arc check increment` run the increment's related
-  tests") lands, and reads it. Whether a whole-suite backstop on `main` may stand in for the complete suite that
+- **Order:** builds after `test-suite-contention-hardening` lands, since both change the same runner code. Errand
+  `e61f3900` has landed: `arc check increment` runs the increment's related unit and local E2E tests. Whether a whole-suite backstop on `main` may stand in for the complete suite that
   `strategy-quality-gates` places at the merge gate is the Owner's call.
 
 ### Folded inbound entries
