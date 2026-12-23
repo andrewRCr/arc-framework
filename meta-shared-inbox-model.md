@@ -1,8 +1,8 @@
 # Metadata: Shared-Inbox Model
 
-| **State**  | **Owner** | **Branch** | **Class** | **Priority** |
-| ---------- | --------- | ---------- | --------- | ------------ |
-| `Planning` | `andrew`  | [none]     | `Heavy`   | `P3`         |
+| **State** | **Owner** | **Branch**                | **Class** | **Priority** |
+| --------- | --------- | ------------------------- | --------- | ------------ |
+| `Active`  | `andrew`  | `feat/shared-inbox-model` | `Heavy`   | `P3`         |
 
 - **Cohort:** [none]
 - **Depends On:** [none]
@@ -11,7 +11,7 @@
 - **Design:** `spec-shared-inbox-model.md`
 - **Task List:** `tasks-shared-inbox-model.md`
 
-- **Current Workflow:** `generate-tasks`
+- **Current Workflow:** `process-task-loop`
 - **Last Completed:** Grooming pass (2026-07-02) — reframed the WU from rot-fix sweep to shared-inbox model
   (renamed `shared-inbox-housekeep` → `shared-inbox-model`); settled the scope + tenure semantics, the
   promote-by-default drain fork, the consumption wiring, dual-mode `drain-inbox`, and the concurrency shape
@@ -19,7 +19,7 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Task list finalized — ready to activate
+- **Next Action:** activate-design-unit Step 4 — Publish the work branch
 
 - **State at Handoff:** `1f505bf0c8e50f3fe1732c8deb2694bef2c4c2ed`
 - **Commit at Handoff:** `03ae737e69882b749e931cf0ef2151d8a86cfe8c`
