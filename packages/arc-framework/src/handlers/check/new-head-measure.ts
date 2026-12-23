@@ -3,8 +3,8 @@
  *
  * the time runs from the command's entry to its result. it is named with the tree the request checked and what the
  * invocation did there, so a run, a replay of earlier passes and a request that ran nothing stay apart. this command
- * reads no host run, so it states no match: the checkpoint states the tree each host run exercised, and a landing
- * report joins the two by tree.
+ * reads no host run, so it states no match: the checkpoint and the Errand merge state the tree each host run
+ * exercised, and a landing report joins the two by tree.
  *
  * @module
  */
@@ -54,8 +54,8 @@ function checkOutcome(result: CheckResult): NewHeadCheckOutcome {
   return outcomes.has("reused") ? "reused" : "none selected";
 }
 
-const JOINS: HostRunMatch = { match: "unknown", reason: "This command reads no host run. The checkpoint states the tree each "
-  + "host run exercised, and a landing report joins this time to a run by this tree." };
+const JOINS: HostRunMatch = { match: "unknown", reason: "This command reads no host run. The checkpoint and the Errand merge "
+  + "state the tree each host run exercised, and a landing report joins this time to a run by this tree." };
 const DIVERGES: HostRunMatch = { match: "unknown", reason: "A check read worktree inputs that differ from the checked tree, "
   + "so no host run joins this time by that tree." };
 const SKIPPED: HostRunMatch = { match: "skipped", reason: "No check ran, so there is no check time to join to a host run." };

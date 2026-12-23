@@ -340,7 +340,7 @@ import {
   LocalPrepareRequestSchema,
   prepareLocalReview,
 } from "../scripts/review-gate/runtime/local-prepare.js";
-import { fixRoundMergesMember, withLocalFixRoundMerges } from "../scripts/review-gate/runtime/fix-round-base-merges.js";
+import { fixRoundMergesMember, requestedHostedLook, withLocalFixRoundMerges } from "../scripts/review-gate/runtime/fix-round-base-merges.js";
 import { continueAfterRespond, ReviewRespondPrintedEnvelopeSchema } from "../scripts/review-gate/review-respond-continuations.js";
 import {
   continueAfterResolve, ReviewResolvePrintedEnvelopeSchema, withChangeRequestContinuation,
@@ -2608,7 +2608,7 @@ function defaultLocalPrepareDependencies(context: InteractionContext, invocation
     prepare: async (request, root) => {
       await requireReviewRepository(exec, root);
       const input = await resolveLocalReviewInvocation({ ...invocationFor(root), cwd: root, rawGit: invocation.rawGit });
-      return retainReviewOperationReference(input, await withLocalFixRoundMerges({ ...input, cwd: root }, request,
+      return retainReviewOperationReference(input, await withLocalFixRoundMerges({ ...input, cwd: root },
         await prepareLocalReview(request, createLocalPrepareDependencies(input)).catch(completingFrontlineReviewVehicle(() => input))));
     },
   };
@@ -3367,12 +3367,11 @@ async function executeDefaultHostedRequest(
       const { family, replay, launchReplay, indexed, ...bound } = await readHostedRequestContext({ ...initial, cwd: root, exec,
         index, repositoryId, request, launchInput });
       vehicleOwner = bound;
-      // a request that carried a fix round into its launch states the count, a replay of it as much as its first run
+      // every request the host acknowledged states the count, a replay of it as much as its first run
       const counted = async <T,>(result: T): Promise<T> => {
-        if (launch?.fixRound === undefined || typeof result !== "object" || result === null || !("state" in result)
-          || result.state !== "requested") return result;
-        return { ...result, ...await fixRoundMergesMember({ ...bound, cwd: root, owner: bound.workItem,
-          producer: "arc review hosted request" }, launch.fixRound) };
+        const look = requestedHostedLook(result);
+        return look === undefined ? result : { ...result, ...await fixRoundMergesMember({ ...bound, cwd: root, owner: bound.workItem,
+          producer: "arc review hosted request" }, look) };
       };
       if (replay?.state === "admitted") {
         return counted(await resumeReservedHostedRequest({ ...bound, root, exec, publisher, index, repositoryId, request, replay, adapters, launchReplay }));

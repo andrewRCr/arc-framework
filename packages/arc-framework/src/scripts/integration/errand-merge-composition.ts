@@ -48,6 +48,7 @@ import {
   finalBaseMovementUnavailableDetail,
 } from "./merge-composition.js";
 import { IntegrationBindingChangedError, type IntegrationMergeTarget } from "./merge.js";
+import { observeHostRunTrees } from "./checkpoint-host-runs.js";
 import type {
   ErrandMergeDependencies,
   ErrandMergeFinalPlan,
@@ -238,6 +239,7 @@ export function createErrandMergeDependencies(input: {
     },
     refreshTarget: (target) => common.refreshTarget(target),
     observeChecks: (target) => common.observeChecks(target, false),
+    observeHostRuns: (headSha, checks) => observeHostRunTrees({ exec: input.exec, cwd: input.cwd, headSha, checks }),
     resolveMergeMethod: async (repository) => common.resolveMergeMethod(repository, "non-delivery"),
     readFinalPlan: async (target, admissionOverride) => {
       const config = await readConfigSettings(input.cwd);

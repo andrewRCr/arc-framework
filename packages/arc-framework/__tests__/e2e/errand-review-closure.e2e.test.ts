@@ -21,8 +21,8 @@ import { branch, claimId, createCrisscross, identity, pullRequest, repository, r
   writeHostedBoundary } from "../helpers/hosted-admission-e2e.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { setupWorktreeSiblings } from "../helpers/multi-clone.js";
-import { additionalRead, approveScenarioFinding, approveScenarioFindings, approveScenarioFix, attestRead, installReviewScenarioHost, moveReviewBase, prepareRead,
-  olderCandidate, readResult, revertAdoptedReview, stopReason, stopWithFix, watchCandidate } from "../helpers/review-closure-e2e.js";
+import { additionalRead, approveScenarioFinding, approveScenarioFindings, approveScenarioFix, attestRead, installReviewScenarioHost, landOnBase,
+  moveReviewBase, prepareRead, olderCandidate, readResult, revertAdoptedReview, stopReason, stopWithFix, watchCandidate } from "../helpers/review-closure-e2e.js";
 import { launchSizing, localPrepareRequest } from "../helpers/review-protocol.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import { runArc, runArcAnchored, runArcWithStdin } from "./helpers.js";
@@ -194,6 +194,10 @@ async function completeErrandHostedPass(f: Fixture, producerId: string) {
     launch: { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up", marks: [] },
   }, env), 0);
   expect(request).toMatchObject({ state: "requested", handle: { admission: { logicalPass: 2, reviewTarget: { headSha: f.head } } } });
+  // the acknowledged request finds the launch its admission wrote, after the looks before it
+  const hosted = (await f.launches()).map(({ value }) => value).find(launch => launch.codeRead?.kind === "hosted");
+  expect(request.baseMergesBetweenFixRounds, JSON.stringify(request.baseMergesBetweenFixRounds)).toMatchObject({
+    producer: "arc review hosted request", status: "observed", launches: { current: hosted?.id } });
   await writeHostedBoundary(f.hostedBin, f.head, f.base, "main", { cwd: f.cwd });
   expect(readResult(await f.cli(["review", "hosted", "await", "-"], request.action, env), 0)).toMatchObject({ state: "clean" });
 }
@@ -953,6 +957,37 @@ async function sizeHead(f: Fixture) {
     schemaVersion: 1, forLaunch: true, target: { kind: "change-set", baseRef: "main", diffBaseSha: f.base, headSha: f.head },
   }), 0);
 }
+
+it("counts the base's landings on the change's paths at each Errand look after the first, a fix round included", async () => {
+  const f = await errand(false);
+  const look = async (runId: string, finding?: string) => {
+    const sizing = readResult(await f.review(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
+      target: { kind: "change-set", baseRef: "main", diffBaseSha: f.base, headSha: await f.git("rev-parse", "HEAD") } }), 0);
+    const prepared = await prepareRead(f.review, { ...reviewRequest,
+      launch: { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up", marks: [] } }, "complete");
+    await attestRead(f.review, prepared, runId, finding);
+    return { prepared, counted: prepared.baseMergesBetweenFixRounds };
+  };
+  const commit = async (version: number) => {
+    await writeFile(join(f.cwd, fixedPath), `export const retained = ${version};\n`);
+    await writeFile(join(f.cwd, reviewedPath), `export const reviewed = ${version};\n`);
+    await f.git("commit", "-am", "Change the contribution");
+  };
+  const first = await look("errand-round-finding", fixedPath);
+  expect(first.counted).toMatchObject({ producer: "arc review local prepare", status: "not-applicable" });
+  const fix = await approveScenarioFix(f, first.prepared, fixedPath, identity);
+  await fixErrand(f);
+  expect(readResult(await fix.perform(), 0)).toMatchObject({ state: "errand-advanced" });
+  const unmoved = await look("errand-round-unmoved");
+  expect(unmoved.counted).toMatchObject({ status: "observed", value: 0, merges: [],
+    launches: { previous: first.counted?.launches.current } });
+  await commit(2);
+  const [one] = await landOnBase(f, [reviewedPath]);
+  expect((await look("errand-round-one")).counted).toMatchObject({ status: "observed", value: 1, merges: [one] });
+  await commit(3);
+  const [overlapping, , again] = await landOnBase(f, [fixedPath, "docs/notes.md", reviewedPath]);
+  expect((await look("errand-round-two")).counted).toMatchObject({ status: "observed", value: 2, merges: [again, overlapping] });
+}, scenarioTimeout);
 
 async function promotedArtifacts(f: Fixture, name: string) {
   const meta = await readStoreRecord(f.cwd, identity, recordReferences["work-item/meta"](f.owner));

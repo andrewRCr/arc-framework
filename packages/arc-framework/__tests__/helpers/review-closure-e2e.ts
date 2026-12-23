@@ -1,11 +1,12 @@
 /** Shared protocol and GitHub fixtures for review closure through the packaged CLI */
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { expect } from "vitest";
 import { recordReferences, type OwnerIdentity } from "../../src/lib/store/identity.js";
 import { createCandidateAttestation, createCandidateSubjectSnapshot, serializeCandidateManagedRecord } from
   "../../src/lib/work-unit/candidate-attestation.js";
 import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
+import type { BaseMergesBetweenFixRounds } from "../../src/scripts/review-gate/core/fix-round-measure.js";
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
@@ -188,7 +189,8 @@ registerHooks({
 }
 
 export type OrderedInput = { trees: [string, string]; commits: [string, string]; conflictedPaths: string[] };
-export type PreparedRead = LocalPreparePayload & { reviewerPayload: { readInput?: OrderedInput } };
+export type PreparedRead = LocalPreparePayload & { reviewerPayload: { readInput?: OrderedInput };
+  baseMergesBetweenFixRounds?: BaseMergesBetweenFixRounds };
 
 export function readResult(result: Result, exit?: number) {
   if (exit !== undefined) expect(result.exitCode, result.stdout + result.stderr).toBe(exit);
@@ -330,6 +332,27 @@ export async function moveReviewBase(fixture: {
   await git("push", "origin", `${tip}:refs/heads/${destination}`);
   await git("switch", branch);
   return tip;
+}
+
+/**
+ * land one commit on the base for each path, and return the landed commits oldest first; a path the head holds lands
+ * with the head's own content, so the head still merges cleanly with the moved base
+ */
+export async function landOnBase(fixture: Parameters<typeof moveReviewBase>[0], paths: readonly string[]) {
+  const { cwd, git, branch } = fixture;
+  const held = await Promise.all(paths.map(path => git("show", `HEAD:${path}`).then(text => `${text}\n`, () => undefined)));
+  await git("switch", "--detach", "refs/remotes/origin/main");
+  const landed: string[] = [];
+  for (const [index, path] of paths.entries()) {
+    await mkdir(dirname(join(cwd, path)), { recursive: true });
+    await writeFile(join(cwd, path), held[index] ?? `export const landed = ${index + 1};\n`);
+    await git("add", "--", path);
+    await git("commit", "-m", `Land a change to ${path} on the base`);
+    landed.push(await git("rev-parse", "HEAD"));
+  }
+  await git("push", "origin", "HEAD:refs/heads/main");
+  await git("switch", branch);
+  return landed;
 }
 
 /** revert a reviewed commit that was adopted into the base */

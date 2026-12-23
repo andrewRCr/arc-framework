@@ -22,9 +22,9 @@ export async function handleReviewLaunch(source: string, overrides: Partial<Revi
       const parsed = ReviewLaunchRequestSchema.parse(request);
       const options = { ...invocation, commandReads, cwd: root, exec };
       const result = await recordReviewLaunch(parsed, options);
-      if (result.state !== "recorded" || parsed.fixRound === undefined) return result;
+      if (result.state !== "recorded") return result;
       const counted = await fixRoundMergesMember({ ...resolveReviewInvocation(options), cwd: root,
-        owner: result.payload.reference.owner, producer: "arc review launch" }, parsed.fixRound, result.payload.launch.id);
+        owner: result.payload.reference.owner, producer: "arc review launch" }, { launchId: result.payload.launch.id });
       return { ...result, payload: { ...result.payload, ...counted } };
     },
   });

@@ -236,7 +236,6 @@ export const LocalPrepareEnvelopeSchema = z.union([
       ...OperationPayloadShape,
       target: ReviewTargetSchema,
       readInput: OrderedReviewInputSchema.optional(),
-      baseMergesBetweenFixRounds: BaseMergesBetweenFixRoundsSchema.optional(),
     }),
   ),
   envelopeVariant(

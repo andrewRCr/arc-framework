@@ -74,10 +74,10 @@ function reconcileCounts(workUnit: string, facts: CheckpointMergeFacts) {
   return {
     overlappingReconcile: performedReconcile(CHECKPOINT_PRODUCER, { base: expectedBase, head: expectedHead, mergedHead },
       facts.merge === "made" ? facts.plan : undefined, UNPLANNED),
-    // an approval is a merge run with a checkpoint's handle, and nothing this run reads says one named the head it moved
+    // a merge refusal that sent an approval here counted its re-ask already, and a first checkpoint follows no approval
     approvalAskedAgain: approvalAskedAgain(CHECKPOINT_PRODUCER, { workUnit, approvedHead: expectedHead }, { unavailable:
-      `The merge moved the head from ${expectedHead} to ${mergedHead}, and the checkpoint reads no approval, so whether one `
-      + "named the earlier head is unknown." }),
+      `The merge moved the head from ${expectedHead} to ${mergedHead}. The checkpoint reads no approval; where a merge `
+      + "refusal sent one here, that merge counted the re-ask under its checkpoint handle." }),
   };
 }
 

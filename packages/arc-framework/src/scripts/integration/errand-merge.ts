@@ -8,8 +8,10 @@ import { CanonicalDigestSchema } from "../../lib/kernel/schema/vocabulary.js";
 import { LocusTokenSchema } from "../../lib/locus/schema/index.js";
 import {
   RequiredCheckSchema,
+  type RequiredCheck,
   type RequiredChecksObservationResult,
 } from "../review-gate/checks-await.js";
+import { HostRunTreeSchema, type HostRunTree } from "./checkpoint-host-runs.js";
 import {
   hostAdmissionRefusalCorrection,
   type ChangeRequestMergeObservation,
@@ -75,6 +77,7 @@ const resultCommon = {
   approvedTarget: IntegrationMergeTargetSchema,
   lane: z.enum(["auto", "reviewed"]),
   approvalAskedAgain: ErrandApprovalAskedAgainSchema.optional(),
+  hostRuns: z.array(HostRunTreeSchema).optional(),
 };
 const DetailSchema = z.string().trim().min(1).max(4_096);
 const coordinates = z.strictObject({
@@ -222,6 +225,8 @@ export interface ErrandMergeDependencies {
   }>;
   refreshTarget(target: IntegrationMergeTarget): Promise<IntegrationMergeTarget>;
   observeChecks(target: IntegrationMergeTarget): Promise<RequiredChecksObservationResult>;
+  /** the tree each host run the check read witnessed exercised, from the local history alone */
+  observeHostRuns?(headSha: string, checks: readonly RequiredCheck[]): Promise<HostRunTree[]>;
   resolveMergeMethod(repository: string): Promise<MergeMethodResolveResult>;
   readFinalPlan(
     target: IntegrationMergeTarget,
@@ -544,9 +549,15 @@ export async function mergeErrand(
   dependencies: ErrandMergeDependencies,
 ): Promise<ErrandMergeResult> {
   const request = ErrandMergeRequestSchema.parse(requestInput);
-  const result = await runErrandMerge(request, dependencies);
-  return result.approvalAskedAgain !== undefined ? result
-    : ErrandMergeResultSchema.parse({ ...result, approvalAskedAgain: errandApprovalAskedAgain(request) });
+  let hostRuns: HostRunTree[] | undefined;
+  // the runs come from the check read the merge already makes, so a run that reads no checks states no trees
+  const result = await runErrandMerge(request, { ...dependencies, observeChecks: async target => {
+    const checks = await dependencies.observeChecks(target);
+    if ("checks" in checks) hostRuns = await dependencies.observeHostRuns?.(target.headSha, checks.checks);
+    return checks;
+  } });
+  return ErrandMergeResultSchema.parse({ ...result, ...(hostRuns === undefined ? {} : { hostRuns }),
+    approvalAskedAgain: result.approvalAskedAgain ?? errandApprovalAskedAgain(request) });
 }
 
 async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandMergeDependencies,

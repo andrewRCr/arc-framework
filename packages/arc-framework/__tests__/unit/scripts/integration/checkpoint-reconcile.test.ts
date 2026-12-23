@@ -198,12 +198,12 @@ describe("the landing counts the checkpoint's own base merge carries", () => {
       .toBe(made.state === "reconciled" && made.overlappingReconcile?.identity);
   });
 
-  it("reports the re-ask unavailable, since it reads no approval of the head its merge moved", async () => {
+  it("reports the re-ask unavailable, naming the merge that counts it under its approval", async () => {
     for (const result of [await runIntegrationCheckpoint(request, singleton(checkout({}))),
       await runIntegrationCheckpoint(request, singleton(checkout({ merges: [] }), unpublished))]) {
       expect(result).toMatchObject({ state: "reconciled", approvalAskedAgain: {
         measure: "merge-approval-asked-again", producer: "arc integrate checkpoint", units: "asks",
-        status: "unavailable", reason: expect.stringContaining("approval") } });
+        status: "unavailable", reason: expect.stringContaining("that merge counted the re-ask") } });
     }
   });
 

@@ -25,8 +25,8 @@ import { verificationTaskList } from "../fixtures/verification-task.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { launchSizing, localPrepareRequest } from "../helpers/review-protocol.js";
-import { additionalRead, approveScenarioFinding, approveScenarioFindings, approveScenarioFix, attestRead, installReviewScenarioHost, moveReviewBase,
-  prepareRead, readResult, revertAdoptedReview, stopReason, stopWithFix, watchCandidate, type OrderedInput } from "../helpers/review-closure-e2e.js";
+import { additionalRead, approveScenarioFinding, approveScenarioFindings, approveScenarioFix, attestRead, installReviewScenarioHost, landOnBase,
+  moveReviewBase, prepareRead, readResult, revertAdoptedReview, stopReason, stopWithFix, watchCandidate, type OrderedInput } from "../helpers/review-closure-e2e.js";
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
@@ -296,6 +296,34 @@ it("states the tree the pull request's own run exercised, from the base its entr
     checkEvidence: [{ name: "CI", witness: { runId: 151, baseSha: base } }],
     hostRuns: [{ runId: 151, checks: ["CI"], baseSha: base, tree: { state: "head", oid: await f.git("rev-parse", "HEAD^{tree}") } }],
   } } });
+}, testTimeout);
+
+it("counts the base's landings on the change's paths at each look of a code-only round before publication", async () => {
+  const f = await singleton({ seed: false, adopt: false });
+  const look = async (runId: string) => {
+    const prepared = await prepareRead(f.review, { ...request(f), launch: await followUpLaunch(f) }, "complete");
+    await attestRead(f.review, prepared, runId, runId === "singleton-round-finding" ? retainedPath : undefined);
+    return { prepared, counted: prepared.baseMergesBetweenFixRounds };
+  };
+  const commit = async (version: number) => {
+    await writeFile(join(f.cwd, retainedPath), `export const retained = ${version};\n`);
+    await writeFile(join(f.cwd, reviewedPath), `export const reviewed = ${version};\n`);
+    await f.git("commit", "-am", "Change the contribution");
+  };
+  const first = await look("singleton-round-finding");
+  expect(first.counted).toMatchObject({ producer: "arc review local prepare", status: "not-applicable" });
+  const fix = await approveScenarioFix(f, first.prepared, retainedPath, "test-user");
+  await applySingletonFix(f);
+  expect(readResult(await fix.perform(), 0)).toMatchObject({ state: "singleton-advanced" });
+  const unmoved = await look("singleton-round-unmoved");
+  expect(unmoved.counted).toMatchObject({ status: "observed", value: 0, merges: [],
+    launches: { previous: first.counted?.launches.current } });
+  await commit(2);
+  const [one] = await landOnBase(f, [reviewedPath]);
+  expect((await look("singleton-round-one")).counted).toMatchObject({ status: "observed", value: 1, merges: [one] });
+  await commit(3);
+  const [overlapping, , again] = await landOnBase(f, [retainedPath, "docs/notes.md", reviewedPath]);
+  expect((await look("singleton-round-two")).counted).toMatchObject({ status: "observed", value: 2, merges: [again, overlapping] });
 }, testTimeout);
 
 it.each([false, true])("blocks publication and landing on a pending look (resumed publication: %s)", async resumed => {

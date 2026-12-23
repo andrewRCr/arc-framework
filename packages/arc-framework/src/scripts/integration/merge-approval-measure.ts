@@ -3,8 +3,9 @@
  *
  * an approval binds the head, the target, the merge method and its policy fingerprint. a merge result counts one ask
  * where it requires a new merge ask because one of those no longer binds what would land, and zero where it lands,
- * replays or retries under the approval. a base move alone changes none of the four, so it counts zero. the identity
- * names the approval and whether it was asked again, so every result that asks it again is one count.
+ * replays or retries under the approval. a base move alone changes none of the four, so it counts zero, unless the
+ * refusal it causes can only be remedied by a reconcile that lands a new head. the identity names the approval and
+ * whether it was asked again, so every result that asks it again is one count.
  *
  * @module
  */
@@ -115,6 +116,10 @@ function integrationMethodChanges(payload: Record<string, unknown>): ApprovalBin
   return changed ?? { unavailable: "The merge method could not be resolved, so whether it moved is unknown." };
 }
 
+/** the refusals remedied only by a reconcile or a fix, either of which lands a head the approval does not name */
+const HEAD_MUST_CHANGE: ReadonlySet<unknown> = new Set(["head-moved", "checks-failed", "drift-reconcile",
+  "base-currentness-required", "base-reconcile-required"]);
+
 interface IntegrationMergeOutcome {
   state: string;
   reason?: string;
@@ -130,11 +135,11 @@ interface IntegrationMergeOutcome {
  */
 export function integrationApprovalAskedAgain(checkpointHandle: string, result: IntegrationMergeOutcome) {
   const payload = (typeof result.payload === "object" && result.payload !== null ? result.payload : {}) as Record<string, unknown>;
-  const reason = result.state === "invalidated" ? result.reason : payload.invalidationReason;
+  const reason = result.state === "invalidated" ? result.reason : payload.invalidationReason ?? result.reason;
   const approved = result.coordinates?.approvedTarget ?? null;
   const changed = reason === "checkpoint-missing"
     ? { unavailable: "The approved checkpoint's composition is unavailable, so its binding cannot be compared." }
-    : reason === "head-moved" ? ["head" as const]
+    : HEAD_MUST_CHANGE.has(reason) ? ["head" as const]
       : reason === "head-mismatch" ? headMismatchChanges(approved, result.coordinates?.observedTarget ?? null, payload)
         : reason === "merge-method-moved" ? integrationMethodChanges(payload)
           : [];

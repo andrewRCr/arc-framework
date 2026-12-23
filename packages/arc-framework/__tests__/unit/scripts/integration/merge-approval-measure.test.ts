@@ -1,6 +1,8 @@
 /** A merge approval counts as asked again only where its head, target, method or policy no longer binds what would land. */
 import { describe, expect, it } from "vitest";
-import { approvalAskedAgain, methodChanges, targetChanges } from "../../../../src/scripts/integration/merge-approval-measure.js";
+import { approvalAskedAgain, integrationApprovalAskedAgain, methodChanges, targetChanges } from
+  "../../../../src/scripts/integration/merge-approval-measure.js";
+import { IntegrationMergeInvalidationReasonSchema, MERGE_REFUSAL_REASONS } from "../../../../src/scripts/integration/merge.js";
 import type { MergeMethodResolveResult } from "../../../../src/scripts/review-gate/merge-method.js";
 
 const oid = (character: string): string => character.repeat(40);
@@ -61,5 +63,32 @@ describe("the count a merge result carries", () => {
   it("reports the count unavailable with its reason where the binding cannot be compared", () => {
     expect(approvalAskedAgain("arc errand merge", binding, { unavailable: "The merge method could not be resolved." }))
       .toMatchObject({ status: "unavailable", reason: "The merge method could not be resolved." });
+  });
+});
+
+describe("the count a design unit's merge refusal carries", () => {
+  const checkpointHandle = `checkpoint-v1:${oid("c")}:${digest("e")}`;
+  // each of these refusals is remedied by a reconcile or a fix that lands a new head, so the approval cannot be reused
+  const headMustChange = ["head-moved", "checks-failed", "drift-reconcile", "base-currentness-required",
+    "base-reconcile-required"];
+  const readFromPayload = ["checkpoint-missing", "head-mismatch", "merge-method-moved", "relock-failed"];
+
+  it.each(MERGE_REFUSAL_REASONS.filter(reason => !readFromPayload.includes(reason)))("counts %s by whether the head must change",
+    reason => {
+      const invalidation = (IntegrationMergeInvalidationReasonSchema.options as readonly string[]).includes(reason);
+      const counted = integrationApprovalAskedAgain(checkpointHandle, { state: invalidation ? "invalidated" : "blocked", reason });
+      const changed = headMustChange.includes(reason) ? ["head"] : [];
+      expect(counted).toMatchObject({ status: "observed", value: changed.length, changed });
+    });
+
+  it("counts a refusal that could not restore the lock by the invalidation it followed", () => {
+    expect(integrationApprovalAskedAgain(checkpointHandle, { state: "blocked", reason: "relock-failed",
+      payload: { invalidationReason: "drift-reconcile" } })).toMatchObject({ value: 1, changed: ["head"] });
+  });
+
+  it("counts every refusal on one stale handle as one ask", () => {
+    const reconcile = integrationApprovalAskedAgain(checkpointHandle, { state: "blocked", reason: "base-reconcile-required" });
+    const drift = integrationApprovalAskedAgain(checkpointHandle, { state: "invalidated", reason: "drift-reconcile" });
+    expect(drift.identity).toBe(reconcile.identity);
   });
 });

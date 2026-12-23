@@ -1327,3 +1327,34 @@ it.each([
     green: { checks: [{ witness: { event: "pull_request", runId: 151 } }] },
   }[checks] });
 });
+
+it("states the tree each run its own check read witnessed exercised, by the checkpoint's rule", async () => {
+  const { value } = dependencies();
+  const base = oid("b");
+  const runner = publishedCheckHost({ contexts: [], runs: () => [pullRequestRun({ pull_requests: [{ number: 42,
+    head: { sha: approvedTarget.headSha }, base: { sha: base, repo: { id: 49 } } }] })] });
+  const cwd = await mkdtemp(join(tmpdir(), "arc-errand-runs-"));
+  onTestFinished(() => rm(cwd, { recursive: true, force: true }));
+  await mkdir(join(cwd, ".arc/system"), { recursive: true });
+  await writeFile(join(cwd, ".arc/system/arc-config.yml"), "review.checks_await_initial_poll_interval_seconds: 1\n");
+  const { exec, calls } = scriptGitExec([
+    { match: ["merge-base", "--is-ancestor", base, approvedTarget.headSha], responses: [{ stdout: "", stderr: "" }] },
+    { match: ["rev-parse", "--verify", `${approvedTarget.headSha}^{tree}`], responses: [{ stdout: `${oid("7")}\n`, stderr: "" }] },
+  ]);
+  const composed = createErrandMergeDependencies({ cwd, exec, slug: identity.slug, identity: "andrew", hostedRunner: runner });
+  const result = await mergeErrand(request, { ...value, observeChecks: composed.observeChecks, observeHostRuns: composed.observeHostRuns });
+  expect(result).toMatchObject({ state: "merged",
+    hostRuns: [{ runId: 151, workflowId: 73, attempt: 1, baseSha: base, tree: { state: "head", oid: oid("7") } }] });
+  expect(calls.map(call => call.args[0])).toEqual(["merge-base", "rev-parse"]);
+});
+
+it("states no tree where the run read no checks, as a replay of a landed Errand does", async () => {
+  const { value, state } = dependencies();
+  state.merged = true;
+  value.observeHostRuns = async () => {
+    throw new Error("a landed Errand's replay reads no checks, so it has no runs to state");
+  };
+  const result = await mergeErrand(request, value);
+  expect(result).toMatchObject({ state: "merged" });
+  expect(result).not.toHaveProperty("hostRuns");
+});

@@ -1,10 +1,10 @@
-/** a fix round's launch counts the base's landings since the previous look that touch the change's own paths */
+/** each look after the first counts the base's landings since the previous look that touch the change's own paths */
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
+import { reviewLaunchRequestId } from "../../src/lib/store/kinds/review/launch/request-id.js";
 import { ReviewLaunchSchema, type ReviewLaunch } from "../../src/lib/store/kinds/review/launch/schema.js";
-import { bindReviewFixRound, ReviewFixRoundSchema } from "../../src/scripts/review-gate/core/review-fix-round.js";
 import { countFixRoundBaseMerges } from "../../src/scripts/review-gate/runtime/fix-round-base-merges.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
@@ -49,9 +49,18 @@ async function history() {
   return { cwd, exec, git, start, head, tips: { overlapping, apart, again } };
 }
 
-function errandLook(baseTipSha: string, headSha: string): ReviewLaunch {
+function errandLook(baseTipSha: string, headSha: string, requestId = digest("a")): ReviewLaunch {
   return ReviewLaunchSchema.parse({ schemaVersion: 1, id: randomUUID(), repositoryId: "project-1", recordedAt: new Date().toISOString(),
-    codeRead: { kind: "local", requestId: digest("a"), logicalPass: 1, baseTipSha, retryGeneration: 0, orderedRead: null },
+    codeRead: { kind: "local", requestId, logicalPass: 2, baseTipSha, retryGeneration: 1, orderedRead: null },
+    binding: { kind: "errand", headSha } });
+}
+
+function hostedLook(baseTipSha: string, headSha: string, admissionId: string): ReviewLaunch {
+  return ReviewLaunchSchema.parse({ schemaVersion: 1, id: randomUUID(), repositoryId: "project-1", recordedAt: new Date().toISOString(),
+    codeRead: { kind: "hosted", logicalPass: 3, retryGeneration: 0,
+      requestId: reviewLaunchRequestId({ kind: "hosted", hostedAdmissionId: admissionId, logicalPass: 3, retryGeneration: 0 }),
+      admission: { headSha, admittedBase: "main", earlierStartingPoint: null,
+        observation: { baseTipSha, mergeBaseSha: baseTipSha, pullRequestBase: "main" } } },
     binding: { kind: "errand", headSha } });
 }
 
@@ -65,7 +74,7 @@ function singletonLook(baseTipSha: string, headSha: string, extra: Record<string
 const count = (h: Awaited<ReturnType<typeof history>>, launches: ReviewLaunch[], current: ReviewLaunch) =>
   countFixRoundBaseMerges({ exec: h.exec, cwd: h.cwd, producer: "arc review launch" }, launches, { launchId: current.id });
 
-describe("the overlapping base merges between two fix rounds", () => {
+describe("the overlapping base merges between two looks", () => {
   it.each([
     ["zero where the base did not move", "start", 0],
     ["one for a landing on the change's paths", "overlapping", 1],
@@ -76,7 +85,7 @@ describe("the overlapping base merges between two fix rounds", () => {
     const round = errandLook(tip === "start" ? h.start : h.tips[tip], h.head);
     const counted = await count(h, [earlier, round], round);
     expect(counted).toMatchObject({ measure: "overlapping-base-merges-between-fix-rounds", producer: "arc review launch",
-      event: "launch carrying a fix round", units: "merges", status: "observed", value,
+      event: "review look recorded", units: "merges", status: "observed", value,
       launches: { previous: earlier.id, current: round.id } });
     expect(counted.status === "observed" && counted.merges).toEqual(
       value === 0 ? [] : value === 1 ? [h.tips.overlapping] : [h.tips.again, h.tips.overlapping]);
@@ -93,25 +102,47 @@ describe("the overlapping base merges between two fix rounds", () => {
     expect(counts[0]?.identity).not.toBe(counts[1]?.identity);
   }, caseLimitMs);
 
-  it("finds a published round's launch by the answers it holds, and keeps one identity when read again", async () => {
+  it("finds a local look's launch by the read it admitted, and keeps one identity when read again", async () => {
     const h = await history();
-    const answers = [{ fixId: "report:F1", shippedOutcomeChanged: true, addsDeferral: false }];
-    const fixRound = bindReviewFixRound(ReviewFixRoundSchema.parse({ repositoryId: "project-1", owner,
-      code: { source: { kind: "attested-local", receiptRef: "receipt-1" }, dispositionSetId: digest("d") }, answers }));
+    const read = { operationId: "operation-1", evaluatorRequestId: digest("b") };
+    const requestId = reviewLaunchRequestId({ kind: "local", ...read, logicalPass: 2, retryGeneration: 1 });
     const earlier = singletonLook(h.start, h.head);
-    const launch = singletonLook(h.tips.overlapping, h.head, { postPublicationFixes: answers });
+    const launch = errandLook(h.tips.overlapping, h.head, requestId);
     const input = { exec: h.exec, cwd: h.cwd, producer: "arc review local prepare" } as const;
-    const first = await countFixRoundBaseMerges(input, [earlier, launch], { fixRound });
-    const again = await countFixRoundBaseMerges(input, [earlier, launch, singletonLook(h.tips.again, h.head)], { fixRound });
+    const first = await countFixRoundBaseMerges(input, [earlier, launch], { localRead: read });
+    const again = await countFixRoundBaseMerges(input, [earlier, launch, singletonLook(h.tips.again, h.head)], { localRead: read });
     expect(first).toMatchObject({ status: "observed", value: 1, launches: { previous: earlier.id, current: launch.id } });
     expect(again).toEqual(first);
+  }, caseLimitMs);
+
+  it("finds a hosted look's launch by the request the host admitted", async () => {
+    const h = await history();
+    const earlier = errandLook(h.start, h.head);
+    const launch = hostedLook(h.tips.again, h.head, "admission-1");
+    await expect(countFixRoundBaseMerges({ exec: h.exec, cwd: h.cwd, producer: "arc review hosted request" }, [earlier, launch],
+      { hostedAdmission: "admission-1" })).resolves.toMatchObject({ status: "observed", value: 2,
+      merges: [h.tips.again, h.tips.overlapping], launches: { previous: earlier.id, current: launch.id } });
+  }, caseLimitMs);
+
+  it("states the count as not applicable at the owner's first look, with no Git read", async () => {
+    const first = errandLook("a".repeat(40), "b".repeat(40));
+    const exec = () => Promise.reject(new Error("a first look reads no history"));
+    await expect(countFixRoundBaseMerges({ exec, cwd: ".", producer: "arc review launch" }, [first], { launchId: first.id }))
+      .resolves.toMatchObject({ status: "not-applicable", reason: expect.stringContaining("first look"),
+        launches: { previous: null, current: first.id } });
+  });
+
+  it("is unavailable where no stored launch holds the look", async () => {
+    const h = await history();
+    await expect(countFixRoundBaseMerges({ exec: h.exec, cwd: h.cwd, producer: "arc review local prepare" },
+      [errandLook(h.start, h.head)], { localRead: { operationId: "operation-2", evaluatorRequestId: digest("c") } }))
+      .resolves.toMatchObject({ status: "unavailable", reason: expect.stringContaining("No stored launch holds this look") });
   }, caseLimitMs);
 
   it.each([
     ["the previous look admitted no read", "no base tip"],
     ["the base was rewritten between the looks", "not in the history"],
     ["the previous base tip is not in the local history", "cannot be read"],
-    ["no launch precedes this one", "No launch precedes"],
   ] as const)("is unavailable, with why, where %s", async (condition, reason) => {
     const h = await history();
     const round = errandLook(h.tips.again, h.head);
@@ -119,7 +150,6 @@ describe("the overlapping base merges between two fix rounds", () => {
       ? ReviewLaunchSchema.parse({ ...errandLook(h.start, h.head), codeRead: undefined })
       : errandLook(condition === "the base was rewritten between the looks" ? h.head
         : condition === "the previous base tip is not in the local history" ? "e".repeat(40) : h.start, h.head);
-    const launches = condition === "no launch precedes this one" ? [round] : [earlier, round];
-    await expect(count(h, launches, round)).resolves.toMatchObject({ status: "unavailable", reason: expect.stringContaining(reason) });
+    await expect(count(h, [earlier, round], round)).resolves.toMatchObject({ status: "unavailable", reason: expect.stringContaining(reason) });
   }, caseLimitMs);
 });

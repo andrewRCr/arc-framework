@@ -306,9 +306,12 @@ describe("integration merge", () => {
       coordinates: { observedBaseOid: oid("d") },
       remedy: { argv: ["arc", "base", "merge", "--expected-base", oid("d"), "--expected-head", oid("c")] },
       payload: { checkpointHandle },
-      approvalAskedAgain: { producer: "arc integrate merge", status: "observed", value: 0, changed: [] },
+      approvalAskedAgain: { producer: "arc integrate merge", status: "observed", value: 1, changed: ["head"] },
     });
     expect(state).toEqual({ held: true, merged: false });
+    // a retry on the same stale handle asks the same approval again, so it is the same count
+    const first = await mergeIntegration(request, value), retried = await mergeIntegration(request, value);
+    expect(retried.approvalAskedAgain?.identity).toBe(first.approvalAskedAgain?.identity);
     value.readFinalPlan = readFinalPlan;
     await expect(mergeIntegration(request, value)).resolves.toMatchObject({ state: "merged",
       approvalAskedAgain: { value: 0 } });
@@ -613,6 +616,7 @@ describe("integration merge", () => {
       state: "invalidated",
       nextAction: "reconcile-base",
       reason: "base-currentness-required",
+      approvalAskedAgain: { status: "observed", value: 1, changed: ["head"] },
       remedy: {
         argv: [
           "arc", "base", "merge",
@@ -670,6 +674,7 @@ describe("integration merge", () => {
         coordinates: { observedBaseOid: oid("d") },
         payload: { checkpointHandle, observation: { admission: { state: "mergeable", base: oid("d") } } },
         remedy: { argv: ["arc", "integrate", "merge", "example", "--checkpoint", checkpointHandle] },
+        approvalAskedAgain: { status: "observed", value: 0, changed: [] },
       });
       expect(state).toEqual({ held: true, merged: false });
       await expect(mergeIntegration(request, value)).resolves.toMatchObject({ state: "merged" });
@@ -860,6 +865,7 @@ describe("integration merge", () => {
       state: "blocked",
       nextAction: "retry",
       reason: "host-pending",
+      approvalAskedAgain: { status: "observed", value: 0, changed: [] },
       payload: {
         checkpointHandle,
         target: { headSha: oid("c") },
@@ -1086,7 +1092,8 @@ describe("integration merge", () => {
   ] as const)("re-locks before returning %s", async (reason, arrange) => {
     const { value, state } = dependencies();
     arrange(value);
-    const changed = { "head-mismatch": ["head"], "merge-method-moved": ["method", "policy"] }[reason as string] ?? [];
+    const changed = { "head-mismatch": ["head"], "merge-method-moved": ["method", "policy"], "checks-failed": ["head"],
+      "drift-reconcile": ["head"] }[reason as string] ?? [];
 
     await expect(mergeIntegration(request, value)).resolves.toMatchObject({ state: "invalidated", reason,
       approvalAskedAgain: { status: "observed", value: changed.length > 0 ? 1 : 0, changed } });

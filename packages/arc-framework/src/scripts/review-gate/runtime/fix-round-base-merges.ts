@@ -1,6 +1,6 @@
 /**
- * count the base's landings between the previous look and the launch a fix round wrote, from the stored launches and
- * the local history.
+ * count the base's landings between the previous look and the one a command recorded, from the stored launches and the
+ * local history.
  *
  * a landing is one commit on the base's first-parent line, so a landing that put several commits on that line, as a
  * rebase merge does, counts each. it overlaps the change where the paths it changed against its first parent meet the
@@ -9,19 +9,19 @@
  *
  * @module
  */
-import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import type { GitExec } from "../../../lib/git/exec.js";
 import { isGitProcessError } from "../../../lib/git/process-error.js";
 import type { Store } from "../../../lib/store/contract.js";
 import type { OwnerIdentity } from "../../../lib/store/identity.js";
 import { listReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
+import { reviewLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import type { ReviewLaunch } from "../../../lib/store/kinds/review/launch/schema.js";
-import { parseReviewFixRound, type ReviewFixRound } from "../core/review-fix-round.js";
 import { LocalPrepareEnvelopeSchema } from "../core/review-command-envelope.js";
 import { resolveReviewInvocation, type ReviewInvocationInput } from "./invocation.js";
 import {
-  observedFixRoundMerges, unavailableFixRoundMerges, type BaseMergesBetweenFixRounds, type FixRoundLaunchProducer,
+  firstLookFixRoundMerges, observedFixRoundMerges, unavailableFixRoundMerges, type BaseMergesBetweenFixRounds,
+  type FixRoundLaunchProducer,
 } from "../core/fix-round-measure.js";
 
 // past this many landings between two looks the scan stops, and the count says so rather than report part of it
@@ -40,16 +40,25 @@ function launchHead(launch: ReviewLaunch): string {
   return launch.binding.kind === "singleton" ? launch.binding.singleton.headSha : launch.binding.headSha;
 }
 
-/** the launch a round that travels into a launch wrote: the one holding its answers, or else its criteria fixes */
-export function fixRoundLaunch(launches: readonly ReviewLaunch[], round: ReviewFixRound): ReviewLaunch | undefined {
-  const { answers, criteria } = round;
-  if (answers !== undefined) {
-    return launches.find(launch => "postPublicationFixes" in launch && isDeepStrictEqual(launch.postPublicationFixes, answers));
-  }
-  if (criteria === undefined) return undefined;
-  const fixed = [...criteria.findingIds].sort();
-  return [...launches].reverse().find(launch => "criteriaFixWitness" in launch && launch.criteriaFixWitness?.pass === criteria.pass
-    && isDeepStrictEqual([...launch.criteriaFixWitness.findingIds].sort(), fixed));
+/** what names the look a command recorded: its launch, the local read it admitted, or the hosted request it admitted */
+export type RecordedLook = { launchId: string } | { localRead: { operationId: string; evaluatorRequestId: string } }
+  | { hostedAdmission: string };
+
+/** the launch that holds a look, the latest where a replacement holds the same read */
+export function lookLaunch(launches: readonly ReviewLaunch[], look: RecordedLook): ReviewLaunch | undefined {
+  if ("launchId" in look) return launches.find(({ id }) => id === look.launchId);
+  return [...launches].reverse().find(({ codeRead }) => {
+    if (codeRead === undefined) return false;
+    // a read's request ID names its pass and retry, which the launch's own read states
+    const { logicalPass } = codeRead;
+    if ("localRead" in look) {
+      return codeRead.kind === "local" && codeRead.requestId === reviewLaunchRequestId({ kind: "local", logicalPass,
+        operationId: look.localRead.operationId, evaluatorRequestId: look.localRead.evaluatorRequestId,
+        retryGeneration: codeRead.retryGeneration });
+    }
+    return codeRead.kind === "hosted" && codeRead.requestId === reviewLaunchRequestId({ kind: "hosted", logicalPass,
+      hostedAdmissionId: look.hostedAdmission, retryGeneration: 0 });
+  });
 }
 
 async function git(exec: GitExec, cwd: string, args: string[]): Promise<string> {
@@ -97,23 +106,23 @@ Promise<Range> {
 }
 
 /**
- * the count a fix round's launch carries, over the owner's launches in the order they were recorded
+ * the count a look carries, over the owner's launches in the order they were recorded
  *
  * @param input - the command's Git binding, and the command whose result carries the count
  * @param launches - the owner's launches, oldest first
- * @param current - the launch itself, or the fix round whose launch it is
+ * @param look - what names the look the command recorded
  */
 export async function countFixRoundBaseMerges(input: { exec: GitExec; cwd: string; producer: FixRoundLaunchProducer },
-  launches: readonly ReviewLaunch[], current: { launchId: string } | { fixRound: string }): Promise<BaseMergesBetweenFixRounds> {
+  launches: readonly ReviewLaunch[], look: RecordedLook): Promise<BaseMergesBetweenFixRounds> {
   const { exec, cwd, producer } = input;
-  const launch = "launchId" in current ? launches.find(({ id }) => id === current.launchId)
-    : fixRoundLaunch(launches, parseReviewFixRound(current.fixRound));
+  const launch = lookLaunch(launches, look);
   if (launch === undefined) {
-    return unavailableFixRoundMerges(producer, { previous: null, current: null }, "No stored launch holds this fix round.");
+    return unavailableFixRoundMerges(producer, { previous: null, current: null },
+      "No stored launch holds this look, so it records no base tip.");
   }
   const previous = launches[launches.indexOf(launch) - 1];
-  const ids = { previous: previous?.id ?? null, current: launch.id };
-  if (previous === undefined) return unavailableFixRoundMerges(producer, ids, "No launch precedes this one, so no earlier look bounds the range.");
+  if (previous === undefined) return firstLookFixRoundMerges(producer, launch.id);
+  const ids = { previous: previous.id, current: launch.id };
   const [from, to] = [launchBaseTip(previous), launchBaseTip(launch)];
   if (from === undefined || to === undefined) {
     return unavailableFixRoundMerges(producer, ids, `${from === undefined ? "The previous look's" : "This"} launch admitted no read, `
@@ -125,50 +134,46 @@ export async function countFixRoundBaseMerges(input: { exec: GitExec; cwd: strin
 }
 
 /**
- * the count a fix round's launch carries, read from the owner's stored launches through the command's store binding
- *
- * @param input - the command's store and Git bindings, the owner, and the command whose result carries the count
- * @param current - the launch itself, or the fix round whose launch it is
- */
-export async function readFixRoundBaseMerges(input: { store: Store; exec: GitExec; cwd: string; owner: OwnerIdentity;
-  producer: FixRoundLaunchProducer }, current: { launchId: string } | { fixRound: string }): Promise<BaseMergesBetweenFixRounds> {
-  const launches = (await listReviewLaunches(input.store, input.owner)).map(({ value }) => value);
-  return countFixRoundBaseMerges(input, launches, current);
-}
-
-/**
- * the member a recording command's result adds where its request carried a fix round, read through its own bindings
+ * the member a recording command's result adds, read from the owner's stored launches through the command's own bindings
  *
  * @param input - the command's bound store, live reads and Git, its checkout, the owner and the producer
- * @param fixRound - the round the request carried, if any
- * @param launchId - the launch the command recorded or found, where it names one
+ * @param look - what names the look the command recorded
  */
 export async function fixRoundMergesMember(input: { store: Store; reads?: { live: Store }; exec: GitExec; cwd: string;
-  owner?: OwnerIdentity; producer: FixRoundLaunchProducer }, fixRound: string | undefined, launchId?: string):
+  owner?: OwnerIdentity; producer: FixRoundLaunchProducer }, look: RecordedLook):
 Promise<{ baseMergesBetweenFixRounds?: BaseMergesBetweenFixRounds }> {
   const { owner } = input;
-  if (fixRound === undefined || owner === undefined) return {};
-  return { baseMergesBetweenFixRounds: await readFixRoundBaseMerges({ ...input, owner, store: input.reads?.live ?? input.store },
-    launchId === undefined ? { fixRound } : { launchId }) };
+  // a look with no owner records no launch, so no stored look precedes it
+  if (owner === undefined) return {};
+  // the live store, since the launch this command just wrote is not in a snapshot taken before it
+  const launches = (await listReviewLaunches(input.reads?.live ?? input.store, owner)).map(({ value }) => value);
+  return { baseMergesBetweenFixRounds: await countFixRoundBaseMerges(input, launches, look) };
 }
 
-const CarriedRoundSchema = z.looseObject({ launch: z.looseObject({ fixRound: z.string() }) });
+const RequestedHostedLookSchema = z.looseObject({ state: z.literal("requested"),
+  handle: z.looseObject({ admission: z.looseObject({ admissionId: z.string() }) }) });
+
+/** the hosted look a request result admitted, or none where the request did not reach the host */
+export function requestedHostedLook(result: unknown): RecordedLook | undefined {
+  const requested = RequestedHostedLookSchema.safeParse(result);
+  return requested.success ? { hostedAdmission: requested.data.handle.admission.admissionId } : undefined;
+}
+
 type LocalPrepareEnvelope = z.infer<typeof LocalPrepareEnvelopeSchema>;
 
 /**
- * a local preparation's result, with the count where the launch it admitted carried a fix round
+ * a local preparation's result, with the count where it admitted a read
  *
  * @param input - the preparation's bound invocation
- * @param request - the preparation's request
  * @param result - what the preparation returned, a replay of an earlier one included
  */
-export async function withLocalFixRoundMerges(input: ReviewInvocationInput, request: unknown,
-  result: LocalPrepareEnvelope): Promise<LocalPrepareEnvelope> {
-  const carried = CarriedRoundSchema.safeParse(request);
-  if (!carried.success || (result.state !== "ready" && result.state !== "review-complete")) return result;
-  // the preparation's own bindings, resolved again only for a request that carried a round
+export async function withLocalFixRoundMerges(input: ReviewInvocationInput, result: LocalPrepareEnvelope):
+Promise<LocalPrepareEnvelope> {
+  // a result that admitted no read here, an attested replay included, names no request to find its launch by
+  if (result.state !== "ready") return result;
   const bound = resolveReviewInvocation(input);
+  const { operationId, request } = result.payload;
   const counted = await fixRoundMergesMember({ ...bound, cwd: input.cwd, owner: bound.workItem, producer: "arc review local prepare" },
-    carried.data.launch.fixRound);
+    { localRead: { operationId, evaluatorRequestId: request.requestId } });
   return LocalPrepareEnvelopeSchema.parse({ ...result, payload: { ...result.payload, ...counted } });
 }
