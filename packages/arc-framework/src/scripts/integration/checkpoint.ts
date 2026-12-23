@@ -107,6 +107,7 @@ export const CheckpointMovementObservationSchema = z.strictObject({
   // What left the movement unknown. The classifier reports one token for three conditions, and two of them —
   // an ambiguous base and an unrelated one — are cleared by a merge rather than by reading again.
   movementCause: z.enum(["ambiguous", "unrelated", "unavailable"]).optional(),
+  // reported for the reader; whether every base commit could be classified decides no plan
   integrationEvidenceComplete: z.boolean(),
   feasibility: GitMergeFeasibilitySchema,
   admission: ChangeRequestMergeObservationSchema,
@@ -198,7 +199,7 @@ function mutatingReconciliationBar(observation: CheckpointMovementObservation): 
   return null;
 }
 
-/** Reduce movement, feasibility, admission, and mutation evidence to one continuation. */
+/** reduce movement, feasibility, and admission to one continuation */
 export function composeCheckpointMovementPlan(input: {
   movement: BaseMovement;
   integrationEvidenceComplete: boolean;
@@ -228,31 +229,16 @@ export function composeCheckpointMovementPlan(input: {
   const barred = mutatingReconciliationBar(observation);
   if (barred !== null) return barred;
   if (observation.movement === "unknown") {
-    // The pair has no provable overlap to reconcile against, so the merge is the whole remedy — and it meets
-    // the evidence bar every other mutating reconciliation meets before it is allowed to run.
-    return observation.integrationEvidenceComplete
-      ? { state: "reconcile", nextAction: "reconcile-base", rule: "ambiguous-merge-base" }
-      : {
-          state: "blocked",
-          reason: "unsafe-reconcile",
-          detail: "A mutating reconciliation requires complete integration evidence.",
-        };
+    // the pair has no provable overlap to reconcile against, so the merge is the whole remedy
+    return { state: "reconcile", nextAction: "reconcile-base", rule: "ambiguous-merge-base" };
   }
-  const reconcilePlan = observation.feasibility.state === "regenerable-conflict"
+  return observation.feasibility.state === "regenerable-conflict"
     ? { state: "reconcile", nextAction: "reconcile-regenerable", rule: "regenerable-conflict" } as const
     : observation.admission.state === "base-currentness-required"
       ? { state: "reconcile", nextAction: "reconcile-base", rule: "base-currentness-required" } as const
       : observation.movement === "overlapping"
         ? { state: "reconcile", nextAction: "reconcile-base", rule: "overlapping" } as const
-        : null;
-  if (reconcilePlan === null) return { state: "proceed" };
-  return observation.integrationEvidenceComplete
-    ? reconcilePlan
-    : {
-        state: "blocked",
-        reason: "unsafe-reconcile",
-        detail: "A mutating reconciliation requires complete integration evidence.",
-      };
+        : { state: "proceed" };
 }
 
 export const CandidateTailDiffReferenceSchema = z.strictObject({
@@ -578,7 +564,7 @@ const CHECKPOINT_REMEDIES: Record<CheckpointRemedyReason, (workUnit: string) => 
     checkpointResumeArgv(workUnit),
   ),
   "unsafe-reconcile": (workUnit) => spineRemedy(
-    "Checkpoint movement, feasibility, admission, and integration evidence must authorize one continuation.",
+    "Checkpoint movement, feasibility, and admission must authorize one continuation.",
     "Refresh the typed drift and checkpoint observations, then re-run",
     checkpointResumeArgv(workUnit),
   ),
