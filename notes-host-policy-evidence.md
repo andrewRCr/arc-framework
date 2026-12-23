@@ -315,4 +315,35 @@ All were confirmed and fixed in place.
   unit's Phase 7 replaces `integrate-design-unit.md` for a unit that is not a delivery, so the specification says where
   those edits go.
 
+### Fix check round 2 on the specification
+
+An independent reader returned 6 findings: 2 graded major and 4 minor after checking, two of them lowered from major.
+The order of decisions had now drawn major findings in three looks, so it was settled by two rules instead of another
+repair in place.
+
+- **The host's verdict has its own read (F4),** always last and only outside deliveries. The admission observation that
+  deliveries share is untouched.
+- **One order (F2):** the base, then review closure at that base, then the host's verdict. `mergeErrand` has this order,
+  and right-sizing settled it for the checkpoint. The exception for `base-reconcile-owed` from round 1 is gone, since
+  the plan now comes first.
+- **Cut or corrected (F1, F3, F5, F6):** the spec no longer names the regenerable reconcile, whose
+  `--regenerate-roadmap` option the CLI does not have; `cutover-in-repo-removal` owns its removal. The wait keeps the
+  approval only where D7 does. One rule says when a merge command retries or stops, which also covers a head the host
+  cannot rebase. The sentence on today's refusal handling is gone.
+
+### Coupling to GitHub
+
+- **The rule:** ADR-005 keeps shared code in host-neutral words, and ARC's host reads follow it as ports with one
+  adapter under `hosts/github/` (`HostReviewPort`, `RequiredChecksPort`, `MergeMethodPolicyPort`). The earlier D1 put
+  GitHub's state names in a module it called provider-neutral. D1 is now a port that answers in ARC's words. No behavior
+  changed.
+- **It fits another host.** GitLab's API documentation lists `detailed_merge_status` with `mergeable`, `checking`,
+  `conflict`, `need_rebase`, `draft_status`, and one value each for approvals, discussions, pipelines and status checks
+  (read 2026-12-23). There the verdict and most of its explanation come from one field.
+- **Where ARC stands today:** GitHub is the only host with an adapter. Nine source files outside `hosts/github/` also
+  run `gh` directly, most of them for opening, promoting and withdrawing change requests. This design touches none of
+  those calls.
+- **The rule that a reconcile needs the base's history explained** is gone from `main` (#1596), so the specification no
+  longer lists it as pending.
+
 ---
