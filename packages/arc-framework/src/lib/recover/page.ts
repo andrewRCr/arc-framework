@@ -9,19 +9,13 @@ import { posix } from "node:path";
 
 import { resolveArcPath } from "../layout/index.js";
 import type { LoadSetManifest } from "../load-set/types.js";
+import { workflowDocument } from "../load-set/workflow-route.js";
 import type { TaskListCursor } from "../task-list/cursor.js";
 import { transientWorkflow, type RecoveryLocusFrame } from "./locus-context.js";
 import type { RecoverAuditReport } from "./report.js";
 
 const DETAIL_LIMIT = 300;
 const DIRTY_PATH_LIMIT = 10;
-
-/** The documents that recorded lifecycle workflow values name; every other value is its document's own name. */
-const LIFECYCLE_DOCUMENTS: Readonly<Record<string, string>> = {
-  "verify-work-unit": "verify-design-unit",
-  "prepare-work-unit": "prepare-design-unit",
-  "integrate-work-unit": "integrate-design-unit",
-};
 
 type LoadSetEntry = LoadSetManifest["entries"][number];
 type Recover = NonNullable<RecoverAuditReport["recover"]>;
@@ -116,7 +110,9 @@ function verifiedTaskAnchor(report: RecoverAuditReport): TaskListCursor | null {
 
 function missingWorkflowLines(frame: RecoveryLocusFrame, entries: readonly LoadSetEntry[]): string[] {
   if (frame.kind !== "resolved") return [];
-  const document = `${LIFECYCLE_DOCUMENTS[frame.workflow] ?? frame.workflow}.md`;
+  // a lifecycle workflow value names its installed document through the route; every other value is its document's name
+  const lifecycle = workflowDocument(frame.workflow, null);
+  const document = lifecycle === null ? `${frame.workflow}.md` : posix.basename(lifecycle);
   if (entries.some((entry) => posix.basename(entry.path) === document)) return [];
   return [`The list omits the ${frame.workflow} workflow, a projection defect: read ${document} from`
     + ` ${procedurePath("workflows")} too, and report the omission.`];

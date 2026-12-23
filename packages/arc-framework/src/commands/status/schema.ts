@@ -46,6 +46,7 @@ import {
   SupersessionSnapshotAnalysisResultSchema,
 } from "../../lib/git/supersession.js";
 import { LoadSetManifestSchema, LoadSetPathSchema } from "../../lib/load-set/types.js";
+import { admitsWorkflow } from "../../lib/load-set/workflow-route.js";
 import { SessionInitRecoveryValueSchema } from "../../lib/session-init/branch-gone-cascade.js";
 import { ErrandStalenessSweepResultSchema } from "../../lib/session-init/errand-staleness-sweep.js";
 import { HooksPathSessionAdvisorySchema } from "../../lib/session-init/hooks-path-advisory.js";
@@ -433,21 +434,10 @@ function sessionTypeAcceptsWorkflow(
   sessionType: "planning" | "execution" | "prepublication" | "integration" | null,
   taskCursor: z.infer<typeof TaskListCursorFileResultSchema> | null,
   workflow: string | null,
+  boundary: StoredReviewIntegrationBoundary | null,
   completedRecovery = false,
 ): boolean {
-  if (sessionType === "planning") return workflow === "planning";
-  if (sessionType === "execution") {
-    return workflow === (taskCursor?.status === "no-open-task"
-      ? "verify-work-unit"
-      : "process-task-loop");
-  }
-  if (sessionType === "prepublication") return workflow === "prepare-work-unit";
-  if (sessionType === "integration") {
-    if (completedRecovery) return workflow === "integrate-work-unit";
-    if (taskCursor?.status === "found") return workflow === "process-task-loop";
-    return workflow === "integrate-work-unit" || workflow === "verify-work-unit";
-  }
-  return workflow === null;
+  return admitsWorkflow({ sessionType, taskCursor, workflow, boundary, completedRecovery });
 }
 
 const SessionInitProbeResultRuntimeSchema =
@@ -484,6 +474,7 @@ const SessionInitProbeResultRuntimeSchema =
       activeSession.sessionType,
       projectedTaskCursor,
       activeSession.currentWorkflow,
+      activeSession.integrationBoundary,
       completedIntegrationRecovery,
     )) {
       context.addIssue({
@@ -512,6 +503,7 @@ const SessionInitProbeResultRuntimeSchema =
       derivedContext.sessionType,
       derivedContext.taskCursor,
       derivedContext.workflow,
+      derivedContext.integrationBoundary,
       completedIntegrationRecovery,
     )) {
       context.addIssue({

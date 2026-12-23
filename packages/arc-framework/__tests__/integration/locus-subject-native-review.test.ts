@@ -80,9 +80,10 @@ it("keeps the preparing singleton in execution until review starts", async () =>
 });
 
 it.each([
-  ["prepare-work-unit", "prepublication"],
-  ["integrate-work-unit", "integration"],
-] as const)("keeps active status readable and stops the agenda during %s when the boundary read is refused", async (workflow, sessionType) => {
+  ["prepare-work-unit", "prepublication", "verify-work-unit"],
+  ["integrate-work-unit", "integration", "integrate-work-unit"],
+] as const)("keeps active status readable and stops the agenda during %s when the boundary read is refused", async (workflow, sessionType,
+  resolved) => {
   const { h, cwd, exec, primary, branch, projectId, boundary: pending } = await singletonCheckout(workflow);
   const store = h.reference.store, { owner } = primary.reference;
   const boundary = workflow === "integrate-work-unit"
@@ -118,7 +119,7 @@ it.each([
   const repaired = await run();
   const activeMeta = { resolution: "single", path: expect.stringMatching(/\/meta-example\.md$/u),
     taskListPath: expect.stringMatching(/\/tasks-example\.md$/u) };
-  expect(repaired.active).toMatchObject({ ok: true, value: { ...activeMeta, sessionType, currentWorkflow: workflow,
+  expect(repaired.active).toMatchObject({ ok: true, value: { ...activeMeta, sessionType, currentWorkflow: resolved,
     integrationBoundary: boundary, warnings: [] } });
   expect(refused.active, JSON.stringify(refused.active)).toMatchObject({ ok: true, value: { ...activeMeta, sessionType: null,
     integrationBoundary: null, warnings: expect.arrayContaining([expect.stringContaining(condition), expect.stringContaining(remedy)]) } });
@@ -167,7 +168,7 @@ it("recovers a stored pending fix after execution pruning and keeps its source o
   for (const path of [".arc/active/tasks-example.md", ".arc/system/.internal/candidates/example.json",
     ".arc/system/.internal/candidates/example.boundary.json"]) await expect(access(join(cwd, path))).rejects.toThrow();
   expect((await probe()).active?.context).toMatchObject({ kind: "resolved", sessionType: "prepublication",
-    workflow: "prepare-work-unit", branch });
+    workflow: "verify-work-unit", branch });
   expect(await projectedBoundary()).toEqual(boundary);
   const approved = await context.family.ports.dispositions.readDispositionRecord(prepared.payload.operationId);
   if (approved?.source.kind !== "attested-local") throw new Error("Expected native local source");

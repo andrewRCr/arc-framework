@@ -803,3 +803,69 @@ it("reads a saved cause restart in a later process and counts only the launched 
       ({ producerId, findingIds: ["ordering"] })) }],
   } } });
 }, testTimeout);
+
+/** start a fresh session in the checkout and require the second workflow, at the push, with no Candidate read */
+async function restartAtPush(f: Fixture) {
+  const started = readResult(await f.cli(["status", "--session-init", "--json"]), 0);
+  expect(started.active, JSON.stringify(started.active)).toMatchObject({ ok: true,
+    value: { sessionType: "integration", currentWorkflow: "integrate-work-unit", integrationBoundary: { locus: "publication-claimed" } } });
+  expect(started.loadSet.value.entries.map((entry: { path: string }) => entry.path))
+    .toContain(".arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md");
+}
+
+/** the push the second workflow starts at: it checks closure against the tip observed now and never pushes itself */
+async function openAtPush(f: Fixture, headSha: string) {
+  const files = { title: join(f.cwd, ".git", "title.txt"), body: join(f.cwd, ".git", "body.txt") };
+  await writeFile(files.title, "Land the reviewed unit\n");
+  await writeFile(files.body, "Adds the reviewed content.\n");
+  return f.cli(["review", "change-request", "open", "--head-ref", branch, "--head-sha", headSha,
+    "--title-file", files.title, "--body-file", files.body]);
+}
+
+it("resumes at the push after a restart between the approval and the push, and reads a base difference there", async () => {
+  const f = await singleton({ watch: true });
+  await readyForPublish(f);
+  expect(readResult(await publish(f), 0)).toMatchObject({ status: "published" });
+  await restartAtPush(f);
+  const advanced = await moveReviewBase(f, f.adopted);
+  expect(readResult(await openAtPush(f, f.head), 0)).toMatchObject({ state: "push-required", nextAction: "push",
+    closure: { comparison: { kind: "carries" }, blockers: [] }, continuation: { argv: ["git", "push", "-u", "origin", branch] } });
+  await revertAdoptedReview(f, advanced, f.adopted);
+  const owed = readResult(await openAtPush(f, f.head), 1);
+  expect(owed, JSON.stringify(owed)).toMatchObject({ state: "closure-open", nextAction: "finish-review",
+    closure: { comparison: { kind: "difference", startingHeadSha: f.head, currentHeadSha: f.head },
+      blockers: [{ kind: "code-read-owed", remedy: expect.stringContaining("arc review local prepare") }] } });
+  expect(await f.git("ls-remote", "origin", `refs/heads/${branch}`)).toBe("");
+}, testTimeout);
+
+it("sends only a conflict with the base to the reconcile after a restart, then settles publication again", async () => {
+  const f = await singleton({ adopt: false, binary: true, watch: true });
+  await readyForPublish(f);
+  expect(readResult(await publish(f), 0)).toMatchObject({ status: "published" });
+  await restartAtPush(f);
+  const base = await pushConflictingBase(f);
+  const conflicted = readResult(await openAtPush(f, f.head), 1);
+  expect(conflicted, JSON.stringify(conflicted)).toMatchObject({ state: "closure-open", closure: {
+    comparison: { kind: "reconcile-first" },
+    blockers: [{ kind: "base-reconcile-owed", remedy: `Run git merge ${base}, resolve the conflicts, then retry.` }] } });
+  const paths = [retainedPath, reviewedPath];
+  await expect(f.git("merge", "--no-edit", base)).rejects.toThrow();
+  await f.git("checkout", "--theirs", reviewedPath);
+  await writeFile(join(f.cwd, retainedPath), "export const retained = Boolean(process.env.VALUE);\n");
+  await f.git("add", ...paths);
+  await f.git("commit", "-m", "Resolve both conflicts");
+  const head = await f.git("rev-parse", "HEAD");
+  const owed = readResult(await openAtPush(f, head), 1);
+  expect(owed, JSON.stringify(owed)).toMatchObject({ reason: "publication-owed",
+    remedy: { argv: ["arc", "review", "pre-publication", slug] } });
+  const read = readResult(await replayReadiness(f), 1);
+  expect(read, JSON.stringify(read)).toMatchObject({ closure: {
+    comparison: { kind: "conflicted-reapplication", startingHeadSha: f.head, currentHeadSha: head, conflictedPaths: paths },
+    blockers: [{ kind: "code-read-owed", remedy: expect.stringContaining("arc review local prepare") }] } });
+  const prepared = await prepareRead(f.review, { ...request(f), launch: await followUpLaunch(f) }, "complete");
+  await attestRead(f.review, prepared, "restart-hand-resolution");
+  expect(readResult(await readiness(f), 0)).toMatchObject({ locus: "publication-claimed", headSha: head,
+    closure: { blockers: [], creditedLook: { producerId: prepared.operationId, headSha: head } } });
+  expect(readResult(await openAtPush(f, head), 0)).toMatchObject({ state: "push-required",
+    continuation: { argv: ["git", "push", "-u", "origin", branch] } });
+}, testTimeout);

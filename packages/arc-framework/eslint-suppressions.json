@@ -1039,11 +1039,6 @@
       "count": 1
     }
   },
-  "src/lib/load-set/projection.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/lib/local-test-admission.ts": {
     "jsdoc/require-jsdoc": {
       "count": 1

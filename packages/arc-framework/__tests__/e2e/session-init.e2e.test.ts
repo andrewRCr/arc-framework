@@ -671,7 +671,7 @@ describe("session-init E2E — sessionType across type variants", () => {
     const closeout = parseJsonEnvelope(closeoutSeeded.stdout);
     expect(closeout.active).toMatchObject({
       ok: true,
-      value: { currentWorkflow: "verify-work-unit", sessionType: "execution" },
+      value: { currentWorkflow: "verify-work-unit", sessionType: "prepublication" },
     });
     expect(closeout.taskCursor).toEqual({ ok: true, value: { status: "no-open-task" } });
     expect(closeout.loadSet?.value?.entries).toContainEqual({
@@ -685,7 +685,7 @@ describe("session-init E2E — sessionType across type variants", () => {
     expect(closeoutRecovered.exitCode, closeoutRecovered.stdout + closeoutRecovered.stderr).toBe(0);
     expect(parseJsonEnvelope(closeoutRecovered.stdout).recoveryFrame).toMatchObject({
       ok: true,
-      value: { workflow: "verify-work-unit", sessionType: "execution" },
+      value: { workflow: "verify-work-unit", sessionType: "prepublication" },
     });
 
     const closeoutAudit = await runArc(["recover", "audit", "--json"], tmpDir, { env });
@@ -955,7 +955,7 @@ describe("session-init E2E — sessionType across type variants", () => {
     expect(result.exitCode).toBe(0);
     const envelope = parseJsonEnvelope(result.stdout);
     expect(envelope.active.value?.sessionType).toBe("prepublication");
-    expect(envelope.active.value?.currentWorkflow).toBe("prepare-work-unit");
+    expect(envelope.active.value?.currentWorkflow).toBe("verify-work-unit");
     expect(envelope.active.value?.integrationBoundary).toMatchObject({
       schemaVersion: 3, locus: "review-pending",
       nextAction: { kind: "continue-review", command: expect.stringContaining("arc review pre-publication foo") },

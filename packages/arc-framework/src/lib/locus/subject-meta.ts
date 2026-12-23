@@ -46,6 +46,9 @@ import {
   resolveLoadSetManifest,
   type LoadSetWorkUnitStage,
 } from "../load-set/projection.js";
+import {
+  classifyOpenTask, routeWorkUnit, terminalVerificationTaskId, withholdsSingletonBoundary,
+} from "../load-set/workflow-route.js";
 import type { LoadSetManifest } from "../load-set/types.js";
 import { resolveTaskListCursor, type TaskListCursor } from "../task-list/cursor.js";
 import { resolveActiveCohortDocPath } from "../session-init/cohort-doc.js";
@@ -313,11 +316,10 @@ export async function projectCheckoutSubjectMeta(options: {
   const inferredSessionType = options.metaRoot.kind === "completed" || options.workUnit?.record.placement?.kind === "completed"
     ? "integration"
     : inferSessionType(record.state, taskListPath, record.branch);
-  const executingReopenedTask = singletonBoundary?.locus === "review-pending" && record.state === "Active"
-    && record.currentWorkflow === "process-task-loop"
-    && singletonBoundary.nextAction.command === `arc review pre-publication ${options.subjectKey}`;
+  const openTask = classifyOpenTask(taskCursor, storedTasks?.verificationTaskId ?? null);
+  const executingTask = withholdsSingletonBoundary({ state: record.state, boundary: singletonBoundary, openTask });
   const { boundary: integrationBoundary, warning: integrationBoundaryWarning } = singletonBoundary !== null || storedBoundary?.warning !== undefined
-    ? { boundary: executingReopenedTask ? null : singletonBoundary, warning: storedBoundary?.warning } : await projectSubjectBoundary(options, {
+    ? { boundary: executingTask ? null : singletonBoundary, warning: storedBoundary?.warning } : await projectSubjectBoundary(options, {
     state: record.state, branch: record.branch, candidateId, candidateSubjectDigest,
     requireExactDurableBoundary, pendingCandidateFix, storedBoundary,
   });
@@ -361,11 +363,11 @@ export async function projectCheckoutSubjectMeta(options: {
       ? "prepublication"
       : inferredSessionType;
   const planningStage = resolvePlanningStage(record.currentWorkflow, sessionType);
-  const workUnitStage = projectWorkUnitStage({
-    sessionType,
-    taskCursor,
-    candidateRenewalRequired: requireExactDurableBoundary,
-    deliveryCorrection,
+  const { workUnitStage, workflow } = routeWorkUnit({
+    sessionType, boundary: integrationBoundary, taskCursor, openTask,
+    landed: options.workUnit?.record.links?.landingCommit !== undefined,
+    completed: options.metaRoot.kind === "completed" || options.workUnit?.record.placement?.kind === "completed",
+    candidateRenewalRequired: requireExactDurableBoundary, deliveryCorrection: deliveryCorrection.status, planningStage,
   });
   const storedCohort = options.workUnit !== undefined && options.store !== undefined
     ? await readStoreCohortDoc(options.store, record.cohort)
@@ -385,7 +387,7 @@ export async function projectCheckoutSubjectMeta(options: {
     ...(options.workUnit === undefined ? {} : { pause: ParsedMetaPauseSchema.nullable().parse(record.pause) }),
     branch: normalizePointer(record.branch),
     sessionType,
-    workflow: workflowFor(sessionType, workUnitStage),
+    workflow,
     stage: planningStage,
     taskListPath,
     taskCursor,
@@ -441,44 +443,6 @@ function normalizePointer(value: string | null): string | null {
   return value === null || value === "" || value === "[none]" ? null : value;
 }
 
-function workflowFor(
-  sessionType: SessionType | null,
-  workUnitStage: LoadSetWorkUnitStage | null,
-): string | null {
-  if (sessionType === "planning") return "planning";
-  if (sessionType === "execution" || sessionType === "integration") {
-    if (workUnitStage === "verification-closeout") return "verify-work-unit";
-    if (workUnitStage === "task-work" || sessionType === "execution") return "process-task-loop";
-  }
-  if (sessionType === "prepublication") return "prepare-work-unit";
-  if (sessionType === "integration") return "integrate-work-unit";
-  return null;
-}
-
-function projectWorkUnitStage(input: {
-  sessionType: SessionType | null;
-  taskCursor: TaskListCursorFileResult | null;
-  candidateRenewalRequired: boolean;
-  deliveryCorrection: DeliveryCorrectionProjection;
-}): LoadSetWorkUnitStage | null {
-  if (input.sessionType === "execution") {
-    return input.taskCursor?.status === "no-open-task" ? "verification-closeout" : "task-work";
-  }
-  if (input.sessionType !== "integration") return null;
-  if (input.taskCursor?.status === "found") return "task-work";
-  if (input.taskCursor?.status === "no-open-task"
-    && (input.deliveryCorrection.status === "authoring-required"
-      || input.deliveryCorrection.status === "scoped-verification-required")) {
-    return "delivery-correction";
-  }
-  if (input.taskCursor?.status === "no-open-task"
-    && (input.candidateRenewalRequired
-      || input.deliveryCorrection.status === "verification-required")) {
-    return "verification-closeout";
-  }
-  return null;
-}
-
 type StoreCohortDocument = { kind: "read"; path: string | null } | { kind: "conflicted"; message: string };
 
 async function readStoreCohortDoc(store: Store, cohort: string | null): Promise<StoreCohortDocument> {
@@ -495,14 +459,14 @@ async function readStoreCohortDoc(store: Store, cohort: string | null): Promise<
   return { kind: "read", path: cohortDocumentPath(read.result) };
 }
 
-type StoreTaskCursor = { kind: "read"; path: string | null; cursor: TaskListCursorFileResult | null }
+type StoreTaskCursor = { kind: "read"; path: string | null; cursor: TaskListCursorFileResult | null; verificationTaskId: string | null }
   | { kind: "unresolved"; message: string };
 
 async function readStoreTaskCursor(checkoutRoot: string, store: Store, primary: import("../store/read.js").StoreRecord,
   slug: string, cohort: string | null, declaration: string | null): Promise<StoreTaskCursor> {
   const read = await store.read({ reference: recordReferences["work-item/task-list"](primary.reference.owner) });
   if (read.status === "refused") {
-    if (read.refusal.code === "not-found") return declaration === null ? { kind: "read", path: null, cursor: null }
+    if (read.refusal.code === "not-found") return declaration === null ? { kind: "read", path: null, cursor: null, verificationTaskId: null }
       : { kind: "unresolved", message: `The declared task list ${JSON.stringify(declaration)} is unavailable: ${read.refusal.condition} Restore the task-list record or repair its meta declaration, then retry session entry.` };
     throw new Error(`${read.refusal.condition} ${read.refusal.remedy.text}`);
   }
@@ -513,7 +477,7 @@ async function readStoreTaskCursor(checkoutRoot: string, store: Store, primary: 
   if (store.capabilities.stateOffBranch && cursor.status === "found") {
     cursor.cursor = await projectTaskCursorLines(checkoutRoot, path, read.result.content, cursor.cursor);
   }
-  return { kind: "read", path, cursor };
+  return { kind: "read", path, cursor, verificationTaskId: terminalVerificationTaskId(read.result.content) };
 }
 
 async function projectTaskCursorLines(checkoutRoot: string, path: string, content: string, cursor: TaskListCursor): Promise<TaskListCursor> {

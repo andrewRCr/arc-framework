@@ -15,9 +15,11 @@
  *    `[none]` before one exists), and the `draft → spec` repoint rides
  *    create-spec finalization, so `generate-tasks` implies a `spec-*` `Design`.
  *  - under `State: Active`, `process-task-loop` names task execution and
- *    `prepare-work-unit` names a Candidate in private preparation. verification
- *    closeout stays inside the `process-task-loop` stage: the resolver derives
- *    `verify-work-unit` from the task cursor, and nothing stores it.
+ *    `prepare-work-unit` names a Candidate in private preparation, or a
+ *    singleton's withdrawn publication, which the workflow route sends back to
+ *    verification. verification stays inside the `process-task-loop` stage:
+ *    the route derives `verify-work-unit` from the task cursor and the
+ *    integration boundary, and nothing stores it.
  *  - under `State: Integrating`, `integrate-work-unit` represents public
  *    integration.
  *  - any non-planning state may carry `[none]` (or an absent legacy field) when

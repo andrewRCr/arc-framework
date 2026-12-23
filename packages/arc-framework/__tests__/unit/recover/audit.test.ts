@@ -971,30 +971,22 @@ describe("auditRecoveryState", () => {
     expect(result.stopReasons).toContainEqual(expect.objectContaining({ kind: "task-cursor-malformed" }));
   });
 
-  it.each(["retained", "singleton"] as const)("recovers an exact execution-shaped seed through %s pre-publication", async mode => {
-    const candidateId = `sha256:${"c".repeat(64)}`;
-    const prepublicationLoadSet = {
-      manifestVersion: 1 as const,
-      entries: [
-        LOAD_SET.entries[0]!,
-        {
-          path: ".arc/system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md",
-          readMode: { kind: "full" as const },
-        },
-      ],
-    } satisfies LoadSetManifest;
+  const singletonPending = () => SingletonPublicationBoundarySchema.parse({ schemaVersion: 3, mode: "integration-boundary",
+    workUnit: "demo", ownerUid: "11111111-1111-4111-8111-111111111111", headSha: "b".repeat(40),
+    locus: "review-pending", readinessBinding: null, reservation: null,
+    nextAction: { kind: "continue-review", command: "arc review pre-publication demo", interactionText: "Continue review." } });
+
+  /** recover an execution closeout seed into a fresh prepublication frame with the given boundary and workflow */
+  async function recoverIntoPrepublication(input: { boundary: ReturnType<typeof singletonPending>
+    | ReturnType<typeof projectCandidateReviewBoundary>; workflow: "prepare-work-unit" | "verify-work-unit"; loadSet: LoadSetManifest }) {
     const row = workUnitRow({
       context: {
         ...workUnitRow().context!,
         sessionType: "prepublication",
-        workflow: "prepare-work-unit",
+        workflow: input.workflow,
         taskCursor: { status: "no-open-task" },
-        loadSet: prepublicationLoadSet,
-        integrationBoundary: mode === "retained" ? projectCandidateReviewBoundary({ workUnit: "demo", candidateId })
-          : SingletonPublicationBoundarySchema.parse({ schemaVersion: 3, mode: "integration-boundary", workUnit: "demo",
-            ownerUid: "11111111-1111-4111-8111-111111111111", headSha: "b".repeat(40),
-            locus: "review-pending", readinessBinding: null, reservation: null,
-            nextAction: { kind: "continue-review", command: "arc review pre-publication demo", interactionText: "Continue review." } }),
+        loadSet: input.loadSet,
+        integrationBoundary: input.boundary,
       },
     });
     const state = derivedFrame({
@@ -1002,32 +994,54 @@ describe("auditRecoveryState", () => {
       entering: { kind: "selected", row },
       active: { checkoutPath: "/repo", subject: { kind: "work-unit", key: "demo" }, context: row.context! },
     });
-
-    const result = await run({
-      seed: seed({
-        dirty: false,
-        currentWorkflow: "verify-work-unit",
-        taskCursor: null,
-        loadSet: CLOSEOUT_LOAD_SET,
-        uncommittedFiles: [],
-      }),
+    return run({
+      seed: seed({ dirty: false, currentWorkflow: "verify-work-unit", taskCursor: null, loadSet: CLOSEOUT_LOAD_SET, uncommittedFiles: [] }),
       recover: recover({
         derivedLocusState: ok(DerivedLocusFrameSchema.parse(state)),
-        recoveryFrame: ok(recoveryFrame({ workflow: "prepare-work-unit", sessionType: "prepublication" })),
+        recoveryFrame: ok(recoveryFrame({ workflow: input.workflow, sessionType: "prepublication" })),
         dirty: ok({ state: "clean", fileCount: 0 }),
-        loadSet: ok(prepublicationLoadSet),
+        loadSet: ok(input.loadSet),
         taskCursor: ok({ status: "no-open-task" }),
       }),
       freshUncommittedFiles: [],
       freshHead: "b".repeat(40),
       resolveCommittedProgress: async () => ({ advanced: true, files: new Set() }),
     });
+  }
+
+  const prepublicationLoadSet = {
+    manifestVersion: 1 as const,
+    entries: [
+      LOAD_SET.entries[0]!,
+      { path: ".arc/system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md", readMode: { kind: "full" as const } },
+    ],
+  } satisfies LoadSetManifest;
+
+  it("recovers an exact execution-shaped seed through a retained Candidate's preparation", async () => {
+    const result = await recoverIntoPrepublication({ workflow: "prepare-work-unit", loadSet: prepublicationLoadSet,
+      boundary: projectCandidateReviewBoundary({ workUnit: "demo", candidateId: `sha256:${"c".repeat(64)}` }) });
 
     expect(result.status).toBe("ready");
     expect(result.taskCursor).toBeNull();
     expect(result.explainedDrift).toContainEqual(expect.objectContaining({
       kind: "load-set-prepublication-projection",
     }));
+  });
+
+  it("recovers an execution closeout seed into a singleton's reads with no drift to explain", async () => {
+    const result = await recoverIntoPrepublication({ workflow: "verify-work-unit", loadSet: CLOSEOUT_LOAD_SET,
+      boundary: singletonPending() });
+
+    expect(result).toMatchObject({ status: "ready", stopReasons: [], taskCursor: null });
+    expect(result.explainedDrift.map(drift => drift.kind)).toEqual(["head-advanced"]);
+  });
+
+  it("keeps the preparation projection from explaining a singleton boundary", async () => {
+    const result = await recoverIntoPrepublication({ workflow: "prepare-work-unit", loadSet: prepublicationLoadSet,
+      boundary: singletonPending() });
+
+    expect(result.status).toBe("stop");
+    expect(result.stopReasons).toContainEqual(expect.objectContaining({ kind: "load-set-drift" }));
   });
 
   it("accepts exact cursorless execution verification closeout", async () => {

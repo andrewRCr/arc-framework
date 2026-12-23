@@ -7,6 +7,7 @@ import { readWorkUnit, readWorkUnitTaskList } from "../store/lifecycle-write.js"
 import { readReviewWorkUnitByRef, type ReviewWorkUnitLookup } from "../store/review-work-unit.js";
 import type { RecordObservation } from "../store/write.js";
 import { ParentTaskIdSchema, scanTaskListStructure } from "../task-list/scanner.js";
+import { findTerminalVerificationTask } from "../task-list/terminal-verification.js";
 
 /** The selected verification parent and the version of the record that carried it. */
 export const VerificationTaskEvidenceSchema = z.strictObject({
@@ -39,19 +40,9 @@ function verificationParent(content: string) {
   if (scan.status === "malformed") {
     throw new VerificationTaskRefusal(`The task list is malformed at line ${scan.error.line}. ${scan.error.message}`, repairTaskList);
   }
-  const phases = scan.events.filter(event => event.type === "phase");
-  const phase = phases.at(-1);
-  if (phase?.title !== "Verification" || phases.filter(({ title }) => title === "Verification").length !== 1) {
-    throw new VerificationTaskRefusal("The task list has no unique terminal Verification phase.", repairTaskList);
-  }
-  const parents = scan.events.filter(event => event.type === "parent");
-  const end = scan.events.find(event => event.line > phase.line && event.type === "section")?.line ?? Infinity;
-  const verification = parents.filter(({ line }) => line > phase.line && line < end);
-  const parent = verification[0];
-  if (parent === undefined || verification.length !== 1 || new Set(parents.map(({ item }) => item.id)).size !== parents.length) {
-    throw new VerificationTaskRefusal("The terminal Verification phase does not name one unique verification task.", repairTaskList);
-  }
-  return parent;
+  const terminal = findTerminalVerificationTask(scan.events);
+  if (terminal.status === "absent") throw new VerificationTaskRefusal(terminal.reason, repairTaskList);
+  return terminal.parent;
 }
 
 /** Read the current task record for an exact selected generation. */
