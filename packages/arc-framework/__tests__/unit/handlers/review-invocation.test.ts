@@ -1,9 +1,14 @@
 /** Public review handlers retain the caller's operational authority. */
+import { tmpdir } from "node:os";
+import { resolve } from "node:path";
 import { expect, it } from "vitest";
 import { createLifecycleHarness } from "../../helpers/store/lifecycle-harness.js";
 import { scriptGitExec } from "../../helpers/git-exec-fake.js";
 import { handleReviewPrePublication } from "../../../src/handlers/review.js";
 import { ReviewCommandErrorEnvelopeSchema } from "../../../src/scripts/review-gate/core/review-command-envelope.js";
+
+// windows takes only a native absolute path as a checkout root
+const unavailableRoot = resolve(tmpdir(), "arc-review-invocation-unavailable");
 
 it("preserves the supplied Store's refusal and checks delivery intent after repair", async () => {
   const harness = createLifecycleHarness();
@@ -12,7 +17,7 @@ it("preserves the supplied Store's refusal and checks delivery intent after repa
   const read = async () => {
     const output: string[] = [];
     await handleReviewPrePublication("example", {}, {
-      resolveRoot: () => "/unavailable", readRootGitHead: async () => "a".repeat(40),
+      resolveRoot: () => unavailableRoot, readRootGitHead: async () => "a".repeat(40),
       write: text => { output.push(text); }, setExitCode: () => {},
     }, undefined, { exec, store: harness.store, workItem: meta.reference.owner });
     return ReviewCommandErrorEnvelopeSchema.parse(JSON.parse(output.join("")));
