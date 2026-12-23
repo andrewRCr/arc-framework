@@ -3564,7 +3564,6 @@
 - _Id:_ `8d5686fc`
 - _Kind:_ Fix
 - _Area:_ Checks and hooks
-- _Waits on:_ the release-wrappers decision in `draft-autonomy-levels.md` (§ Grooming Status, Open)
 - _In the personal inbox since:_ `2026-12-22`
 
 - _Observation:_ `arc release commit` refuses every `--amend` where state is in the store (`stateOffBranch` in
@@ -3577,9 +3576,9 @@
   log shows 21 amend attempts in the five months before 2026-10-13. Open before lifting it: why the review that added
   the refusal still found wrapper amends losing capture identity after the attribution had landed.
 - _Approach:_ Find what `d6be6d57c5`'s finding saw, then let the command amend an unpushed commit on the store and keep
-  its refusal for a pushed one (`readPushedHead`). If the wrappers are dropped, this closes with them
-  (`draft-autonomy-levels.md`, § Grooming Status, Open). Not part of this: a rewrite that writes a new author line
-  (`history-policy`'s inbound entry `81eba7e1`), and an amend after a unit's last task closes, which `autonomy-levels`
-  holds for part 2's spec.
-- _Sequencing:_ before launch, once the release-wrappers decision is made.
+  its refusal for a pushed one (`readPushedHead`). The wrappers are to be streamlined, not dropped, and their fixed
+  grammar keeps an amend of an unpushed commit, so this change stands under it. Not part of this: a rewrite that writes
+  a new author line (`history-policy`'s inbound entry `81eba7e1`), and an amend after a unit's last task closes, which
+  `autonomy-levels` holds for part 2's spec.
+- _Sequencing:_ before launch, and before `interlock-release-refinement` starts, since that unit rewrites this command.
 - _Captured during:_ `autonomy-levels` draft-design, the release-wrappers comparison, 2026-12-22
