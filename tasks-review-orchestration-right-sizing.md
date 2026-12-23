@@ -995,7 +995,7 @@ continuation, session start follows the split, and the asks read what they show 
               `arc archive <unit> --pr-url <url>`; the checkpoint's `lifecycle-incomplete` remedy composes what is
               missing and runs no archive, and `manual` is unchanged (A7)
 
-### `[ ]` **6.4 Session start and recovery follow the split — D2.1**
+### `[x]` **6.4 Session start and recovery follow the split — D2.1**
 
 - _Goal:_ For a singleton, session start and recovery select the first workflow until publication is approved, as the
   integration boundary records it, and the second after, so an interruption between the approval and the push
