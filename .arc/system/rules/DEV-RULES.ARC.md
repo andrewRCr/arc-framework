@@ -467,8 +467,9 @@ ambiguities, edge cases, or design alternatives that need decisions — ask.
 
 At an advisory fork or an approval gate, state the option you recommend with a one-line rationale, never a bare fork or
 a bare "approve?". Use the recommendation a command's result supplies, adding your own only for what it leaves open.
-End the ask with one question whose "yes" accepts every recommendation, naming each thing it approves. A merge, and any
-approval ARC keeps separate, keeps its own question. The user still decides.
+End the ask with one question whose "yes" accepts every recommendation, naming each thing it approves. A merge, any
+approval ARC keeps separate, and any stop that needs a named answer, such as 'apply', keep their own question. The user
+still decides.
 
 ### Consult strategy guidance
 
