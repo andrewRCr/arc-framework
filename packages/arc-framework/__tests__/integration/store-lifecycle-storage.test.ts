@@ -31,12 +31,22 @@ async function fixture() {
   const put = async (path: string, content: string) => {
     await mkdir(dirname(join(root, path)), { recursive: true }); await writeFile(join(root, path), content);
   };
-  const save = async () => { await exec("git", ["add", "."]); return makeCommit(root, "Save lifecycle records"); };
+  const indexed = new Map<string, string>();
+  const putIndexed = (path: string, content: string): void => { indexed.set(path, content); };
+  const save = async () => {
+    await exec("git", ["add", "."]);
+    // a case-folding worktree cannot preserve the archive's two directory spellings
+    for (const [path, content] of indexed) {
+      const { stdout: blob } = await exec("git", ["hash-object", "-w", "--stdin"], { input: content });
+      await exec("git", ["update-index", "--add", "--cacheinfo", `100644,${blob},${path}`]);
+    }
+    return makeCommit(root, "Save lifecycle records");
+  };
   const metaVersion = async (name: string, asOf: string) => success(await store.read({
     reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name } }),
     asOf: StateVersionSchema.parse(asOf),
   })).version;
-  return { root, exec, ports, store, storage, put, save, metaVersion };
+  return { root, exec, ports, store, storage, put, putIndexed, save, metaVersion };
 }
 const completion = "\n## Completion Notes\n\nDelivered the work unit.\n";
 function changeRequestPort(head: string) {
@@ -233,7 +243,9 @@ describe("store lifecycle snapshot", () => {
         : ".arc/backlog/planned/other/meta-broken.md";
       const path = fault === "parser" ? valid : misplaced;
       const content = makeMetaFixture("broken", { state: surface === "archive" ? "Shipped" : "Planning" }) + completion;
-      await h.put(path, fault === "placement" ? content : content.replace("- **Design:** [none]", "- **Design:** [TBD]"));
+      const original = fault === "placement" ? content : content.replace("- **Design:** [none]", "- **Design:** [TBD]");
+      if (surface === "archive" && fault !== "parser") h.putIndexed(path, original);
+      else await h.put(path, original);
       const head = await h.save();
       const listing = await h.store.list({ family: "work-item", kind: "work-item/meta", asOf: StateVersionSchema.parse(head) });
       expect(listing).toMatchObject({ status: "ok", result: { status: "complete", missed: true,
@@ -249,7 +261,8 @@ describe("store lifecycle snapshot", () => {
         if (fault === "placement") await expect(read()).resolves.toBeDefined();
         else await expect(read()).rejects.toMatchObject({ code: "store.lifecycle-incomplete", message: expect.stringContaining(path) });
       }
-      await h.put(path, content);
+      if (surface === "archive" && fault !== "parser") h.putIndexed(path, content);
+      else await h.put(path, content);
       const repaired = await h.save();
       expect((await h.storage.readSnapshot()).version).toBe(repaired);
       expect(await checkpoint.readLifecycle("example")).toMatchObject({ complete: true, storageVersion: repaired });
@@ -282,7 +295,7 @@ describe("store lifecycle snapshot", () => {
     await h.put(".arc/completed/2026-q4/index.md", "Not a record");
     await h.put(".arc/completed/2026-q4/02_empty/README.md", "No meta");
     await h.put(".arc/completed/2026-q4/01_example/meta-example.md", makeMetaFixture("example", { state: "Shipped" }) + completion);
-    await h.put(".arc/completed/2026-Q4/01_upper/meta-upper.md", makeMetaFixture("upper", { state: "Shipped" }) + completion);
+    h.putIndexed(".arc/completed/2026-Q4/01_upper/meta-upper.md", makeMetaFixture("upper", { state: "Shipped" }) + completion);
     const head = await h.save();
     const listing = await h.store.list({ family: "work-item", kind: "work-item/meta", asOf: StateVersionSchema.parse(head) });
     expect(listing).toMatchObject({ status: "ok", result: { status: "complete", missed: true,
@@ -302,7 +315,7 @@ describe("store lifecycle snapshot", () => {
     await h.put(".arc/system/arc-config.yml", "archive.cadence: manual\n");
     await h.put(".arc/active/meta-example.md", makeMetaFixture("example", { state: "Integrating" }) + completion);
     const head = await h.save();
-    await h.put(".arc/completed/2026-Q4/01_upper/meta-upper.md", makeMetaFixture("upper", { state: "Shipped" }) + completion);
+    h.putIndexed(".arc/completed/2026-Q4/01_upper/meta-upper.md", makeMetaFixture("upper", { state: "Shipped" }) + completion);
     const next = await h.save();
     const checkpoint = createIntegrationCheckpointDependencies({ cwd: h.root, exec: h.exec, store: h.store });
     expect(await checkpoint.readLifecycle("example")).toMatchObject({ storageVersion: next, complete: true });
@@ -327,7 +340,7 @@ describe("store lifecycle snapshot", () => {
     const broken = ".arc/active/meta-broken.md";
     await h.put(".arc/system/arc-config.yml", "archive.cadence: with-integration\n");
     await h.put(".arc/completed/2026-q4/01_example/meta-example.md", makeMetaFixture("example", { state: "Shipped" }) + completion);
-    await h.put(".arc/completed/2026-Q4/01_upper/meta-upper.md", makeMetaFixture("upper", { state: "Shipped" }) + completion);
+    h.putIndexed(".arc/completed/2026-Q4/01_upper/meta-upper.md", makeMetaFixture("upper", { state: "Shipped" }) + completion);
     await h.put(broken, makeMetaFixture("broken").replace("- **Design:** [none]", "- **Design:** [TBD]"));
     const head = await h.save();
     const checkpoint = createIntegrationCheckpointDependencies({ cwd: h.root, exec: h.exec, store: h.store });
