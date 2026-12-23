@@ -470,7 +470,7 @@ other looks as `advisory-design-review-report.md`. What was taken, and why:
 - **Trend:** converging, from 6 serious causes to 4. Three of the five majors come from pass 1's fixes. Entries that an
   old edit brings back have drawn findings in most looks, so F1's rule settles them, and D1.5 states what is left.
 - **Next look approved:** one fix check over the changed text, and no third full pass after it.
-- **Versions given to the fix check:** task list `7593c5df6c8209df8150a9f6eabad5e9b92078b29803ad80decca47454cd66c5`;
+- **Versions given to the fix check:** task list `3ce42bf3d94a48bd1e223818f9544695d8877e5ca3d6fb2368db7c50835a27fe`;
   specification `6e2d6cc989d56846069d695df11d439f5b91f5b51983deae8647c583d70329a2`.
 
 ## For the task list and the build
