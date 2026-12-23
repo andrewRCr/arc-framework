@@ -26,3 +26,21 @@
   `notes-ci-cross-platform-hardening.md` § Landing findings.
 - _Captured during:_ `ci-cross-platform-hardening` Task 5.7, routed by `project-manager.ARC` (Owner, 7:20 am CT
   2026-12-21).
+
+### `[ ]` **Keep the lineage template build from restoring the store override after a cut**
+
+- _Shapes:_ `§ 15 (the shared-templates mechanism) and Task 5.R.c`
+- _Created:_ `2026-12-23`
+- _Id:_ `b378eaaf`
+
+- _Observation:_ `candidate-lineage-suite.ts`'s `initializedTemplate`, as `ci-cross-platform-hardening` leaves it, names
+  its store through a handler turn's environment, and its comment reads as if that settles it. It doesn't:
+  `captureHandler` writes that key for the whole process during the turn and puts back its start-of-turn value at the
+  end. So a template build that outlives a case cut at its limit can switch the next case's store and, in one order,
+  every later case's. That unit's third review pass reproduced three orders with the real helpers under a stubbed
+  Vitest. Task 5.R.c already names this build and says it neither reads nor restores the override, so this is evidence
+  for that task, not new scope.
+- _Approach:_ at 5.R.a, list the site as still broken whatever its comment says. At 5.R.c, give the build's `arc init`
+  its store as § 15 states, and use the three orders as cases of the controlled-overlap test. A fix inside
+  `captureHandler` would reach every file that runs a handler.
+- _Captured during:_ `ci-cross-platform-hardening`'s third code review pass, as a sibling of `9c741a69`.
