@@ -5,9 +5,9 @@
 - **Purpose:** Build a behavioral evaluation and regression harness for ARC's agent-executed workflows, beginning with a
   small pre-release scenario suite and growing toward CI-integrated coverage.
 
-**Readiness:** maturing. The scope, the scenario list, the cost rules, the pass marks with their keep, fix or drop
-rules, and the order of evidence for auditing loaded text are settled, and § Decisions lists each decision with its ADR
-disposition. The runner is chosen, and the first batch, a screen and two comparisons have run (§ First results).
+**Readiness:** formalization-ready. The scope, the scenario list, the cost rules, the pass marks with their keep, fix or
+drop rules, and the order of evidence for auditing loaded text are settled, and § Decisions lists each decision with its
+ADR disposition. The runner is chosen, and the first batch, a screen and two comparisons have run (§ First results).
 
 ---
 
