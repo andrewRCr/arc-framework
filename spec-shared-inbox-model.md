@@ -42,7 +42,7 @@ builds lists each addition.
 - **Description.** The list inside a full Errand's record that holds the entry it was started from
   (`work-item/description`).
 - **Errand queue.** One person's ordered references to entries in either inbox (`QueueReferenceSchema`). It holds no
-  entries itself.
+  entries itself. It is a record in ARC's store, shown by `arc errand queue`, and never written out as a file.
 - **Full and partial protection.** Under `branch.protection: full` an Errand has its own branch and record, and its
   start moves the entry into its description. Under `partial`, the default, it works on the base branch, its only record
   is a marker in one checkout, and its entry stays in the inbox until the close removes it. This spec calls the second a
