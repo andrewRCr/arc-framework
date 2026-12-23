@@ -33,31 +33,32 @@ has changed yet apart from what an entry keeps when it moves.
   the entry alone and gives a code the caller can act on.
 
     - `[ ]` **1.2.a Interleave two sessions at the store's write boundary**
-        - `inbox-race.ts` runs a rival write between a command's check and its write, over the ref store, with or without
-          the observations. `expectObservationsToRefuse` proves that a refusal rests on them. `createInboxHarness` uses
-          the production `Queue` grammar. Under it, two racing sets that each add another member merge, so one race in
-          `queue.test.ts` now adds the same member at two ranks.
+        - `inbox-race.ts` runs a rival write between a command's check and its write, over the ref store, with or
+          without the observations. `expectObservationsToRefuse` proves that a refusal rests on them.
+          `createInboxHarness` uses the production `Queue` grammar. Under it, two racing sets that each add another
+          member merge, so one race in `queue.test.ts` now adds the same member at two ranks.
 
     - `[ ]` **1.2.b Read, judge and write, up to three times**
-        - `runDecision` in `lib/inbox/decision.ts` is the loop. `attemptDecision` is one attempt without the write, for a
-          start, a link and an abandon, which have a transaction of their own. A third failure gives `version-conflict`.
+        - `runDecision` in `lib/inbox/decision.ts` is the loop. `attemptDecision` is one attempt without the write, for
+          a start, a link and an abandon, which have a transaction of their own. A third failure gives
+          `version-conflict`.
 
     - `[ ]` **1.2.c Say why an entry was left**
         - `left-entry.ts` builds each refusal, and `findNamedEntry` finds an entry at the version named or says where it
           went. Each command adds the checks for `entry-in-flight`, `entry-queued`, `entry-moved` and `kept-gone`.
 
-- _Outcome:_ Each race test of a refusal runs with and without the observations, and fails without them. A list in a store
-  that has no project identity record can no longer be written by a command on this runner, because the store cannot
-  observe it.
+- _Outcome:_ Each race test of a refusal runs with and without the observations, and fails without them. A list in a
+  store that has no project identity record can no longer be written by a command on this runner, because the store
+  cannot observe it.
 
 ### `[x]` **1.3 Entry fields and the two dates — D2.2, D3.1**
 
 - _Goal:_ An entry keeps its labels, who captured it and when, through every move, return and late edit.
 
     - `[x]` **1.3.a Five fields in the entry grammar**
-        - `ENTRY_FIELDS` and `ENTRY_CONFIGS` gain the five. `Waits on` reads as one joined line with its backticks, only
-          as a bullet, as `Shapes` does. The writer finds a field with the reader's own grammar, so one typed without its
-          bullet or with its value on the next line is replaced and removed.
+        - `ENTRY_FIELDS` and `ENTRY_CONFIGS` gain the five. `Waits on` reads as one joined line with its backticks,
+          only as a bullet, as `Shapes` does. The writer finds a field with the reader's own grammar, so one typed
+          without its bullet or with its value on the next line is replaced and removed.
 
     - `[x]` **1.3.b Dates and the capturer survive a move**
         - `movedEntry` in `mover.ts` writes an entry as it stands after a move or an addition. `capturerOf` is the one
