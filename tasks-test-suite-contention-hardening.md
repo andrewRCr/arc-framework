@@ -353,23 +353,10 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Goal:_ A plan names every case and suite-level hook to lift, each on the platform where it ended at a limit, packed
   into jobs that each fit the planned share of the 150-minute job.
 
-- _Note:_ The run needs at least one nightly on `main` carrying the shard record, or, while none does, a completed run
-  started by hand on `main` after the known-failures change merges, read by its run ID (A2, § 7).
-
-- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 4.4's audit, 2026-12-23
-
-    - On a throwaway branch cut from this branch, a planner that imports 4.3's reader and never reaches `main`.
-    - Stops come from the runs that carry the shard record: `51431944110`, and the first scheduled night that carries
-      it once that night has completed. Passes come from every report read, the eight kept nightlies from
-      `49092206196` and the four branch-head runs included, so a case that passed in any of them is not lifted.
-    - With the lift switched on in the throwaway branch, the unit tier runs before 4.5.a, and any test that pins an
-      unlifted value is adjusted there.
-    - Selection follows § 7 "What it lifts" platform by platform: a case that never passed on the platform where it
-      ended is selected there even when it passes on another, as `local-vitest-related.test.ts`'s cases pass on macOS.
-    - The budget follows § 7 "The job plan": every suite hook a job's files run, at its capped lifted limit; every
-      occurrence a selected name matches; and a split file's hooks once in each job it runs in.
-    - The planned share and the lift cap are set in the throwaway commit, and the plan goes into
-      `notes-test-suite-contention-hardening.md` § Lifted-limit run.
+- _Outcome:_ On the throwaway side, a planner (`src/scripts/lifted-run-plan.ts`) reads 4.3's reader one run at a time
+  and plans 100 Windows cases in 27 files into 13 jobs under a 60-minute lift cap and a 120-minute share; macOS and
+  Linux have none. The unit tier passes under the lift with one test adjusted. The plan, its budgets and what it
+  leaves uncounted are in `notes-test-suite-contention-hardening.md` § Lifted-limit run.
 
 ### `[ ]` **4.5 Run the lifted-limit run and reconcile it with its plan — § 7**
 
