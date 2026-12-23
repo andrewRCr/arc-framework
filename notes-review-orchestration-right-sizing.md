@@ -2961,6 +2961,23 @@ unanswered look at the head stays open on an empty source list, old attempts on 
   archive clears it. State kept on the branch gets only what it shares with the store's code until its removal
   (Non-Goals), so this stays.
 
+#### Task 6.1.d's first half, as built (2026-12-23)
+
+- **The obligation level.** Every owed status (`review-required`, `approval-required`, `coverage-required`) states
+  `obligationLevel` from the terms its route already read: `required`, `recommended`, or `unbound` where the route read
+  none. A status owing nothing states none. Local-ahead routing still routes `run-review`.
+- **The waits.** `arc review hosted await` reads the required checks and the host's review on every call, outside the
+  seal, so a replay never shows old checks. Its pending results carry a `wait`: owner, pull request, head, an absolute
+  deadline carried in the returned action (no stored field), progress, and how it is resumed or extended. Only the
+  explicit extension moves the deadline. `arc check` has no handle, so the machine wait is the hosted one.
+- **Typed pauses.** A continuation that waits on the Owner says `awaits: "owner-decision"`, names the judgment in
+  `supply` and the ask by `reference`. `arc review stop`'s accept takes `offerReference` and the judgment, and a moved
+  offer refuses with the offer command for the same terms.
+- **Decided: three pauses keep their carried input.** The response approval and the separation reply carry the
+  response request and the unrecorded local result in the continuation's stdin, and the ceiling override carries its
+  consequence. The caller adds only the judgment; the CLI checks the ask's revision, so an altered input refuses. Packing
+  each into a reference would add mechanism and churn across the policy request's shape for no harm it removes.
+
 #### Task 6.5: first pass held for a second (2026-12-23)
 
 - **Held, not applied.** The first pass carries the new-head check's time, the merge approval asked again and the
