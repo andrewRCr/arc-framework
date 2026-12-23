@@ -81,6 +81,15 @@ without the agent judging what it may do or the Owner being surprised.
       them was a person's look at real output. Part 2's spec waits for an eval run of an ARC level across both tasks,
       with its pass mark fixed first: the same finished result as the run that stops at every task, with the rework
       recorded as the cost. `workflow-eval-harness` measures it.
+    - **Undecided points above `task`.** Between a design stop and a logged deviation sits the provisional decision (§
+      Detecting a break-out): taken by the agent when it contradicts nothing approved, nothing later in the span builds
+      on it and undoing it stays inside its own task, committed by itself, and shown first at the next stop for the
+      person to confirm or reverse. A stop before every undecided point was set aside, since every bump would then end a
+      wide span. A span's report also shows changed behavior itself, and a raise says what the level trades. Eval runs
+      asked of `workflow-eval-harness` to qualify this: the level across both tasks, one seeding a point on each side of
+      the line and continuing through verification, and one putting the batch's wrong first versions to ARC's code
+      review. What `7eeb8405` still asks, an in-scope finding fix taken during an absence and what bounds the undo cost,
+      goes with the findings question below.
 - **Open:**
     - Whether a grant covers a finding left unfixed (`796c4af3`, `232b0d07`, `dab8a580`). In the same sample, 12 of 19
       review rounds rejected or deferred a finding, 18 rejections to 1 deferral, and 5 of the 12 followed the session
@@ -272,15 +281,6 @@ without the agent judging what it may do or the Owner being surprised.
           wrappers stay as they are, it retires as planned. Ahead of the prerelease, one Errand would take the wrapper
           step out of first-time setup, or cut it to the rule and its one call. The ask puts each behavior that goes as
           a cut, with what is lost and where it goes.
-    - Where an undecided point lands above `task`. § Detecting a break-out stops for an emergent design question or a
-      spec gap, and logs an ambiguity resolved with a defensible reading. The batch's second fault sits between them:
-      the plan did not say what removing a lent book does, nothing settled implied an answer, a user sees the
-      difference, and one reply fixed it. In nine of ten trials the agent named the gap and built its own answer.
-      Leaning: such a point is taken as a provisional decision (`7eeb8405`), in its own commit and shown first at the
-      next stop, where it contradicts nothing approved, no later work in the span builds on it, and undoing it stays
-      inside its own task. Failing any of those it stops, and the work that depends on it parks. A stop before every
-      undecided point was considered and set aside, since it would end a wide span at each one. A second eval run would
-      seed points on each side of this line and continue through verification.
     - The stop on acts that cannot be undone, beside a grant that names some. § Kinds of stop stops on every
       irreversible or destructive action at every level; § Errands lets a grant name publication, review spend and
       replies on the host, and stops only on such an act the grant does not name. Whether naming clears the stop, at
@@ -389,8 +389,11 @@ a matrix:
   interlock.
 - **Errands,** each one self-evident concern worked in a single session, have no task plan and no spec, so their ladder
   has two positions (§ Errands): without a grant, today's stops; with one, a run to the merge ask.
-- **Every surface renders the consequence with the name,** precomposed by the CLI — e.g. "Resume at **phase**
-  autonomy (next stop: end of Phase 4), or drop to **task** autonomy (stop after every task)?"
+- **Every surface renders the consequence with the name,** precomposed by the CLI — e.g. "Resume at **phase** autonomy
+  (next stop: end of Phase 4), or drop to **task** autonomy (stop after every task)?" A raise also says what the wider
+  level trades, since some loss of oversight comes with it and a person should choose it knowingly: they no longer see
+  each task as it lands, small undecided points are settled provisionally and shown at the next stop, and a fact only
+  they hold is caught there, after the commit.
 
 ### Errands
 
@@ -447,9 +450,10 @@ applied here to every stop:
 
 - **Progress stops** — "here is what I did; continue?" Levels release these, and only these.
 - **Design stops** — "there is a design call to make." Held through `merge-ready`. The largest is the **design
-  approval**, the person's approval of the finalized spec, which only `hands-off` releases. At `design-delegated`,
-  in-WU design calls are the agent's — made, logged, and shown at the next approval gate — bounded by the approved
-  spec. At `hands-off`, the agent may also amend its own unapproved spec forward, logged.
+  approval**, the person's approval of the finalized spec, which only `hands-off` releases. At `design-delegated`, in-WU
+  design calls are the agent's — made, logged, and shown at the next approval gate — bounded by the approved spec. At
+  `hands-off`, the agent may also amend its own unapproved spec forward, logged. Above `task`, a point small enough to
+  take provisionally (§ Detecting a break-out) is no design stop: the person confirms or reverses it at the next stop.
 - **Gate stops** — a red quality gate with no in-scope fix, or an unmet success criterion. They occur whenever their
   condition does, at every level.
 - **Break-outs** — stop at every level: anything reaching outside the WU (other systems, shared contracts, other owners'
@@ -497,6 +501,17 @@ Detection is identical at every level: the CLI supplies signals, and the agent c
   a same-concern cleanup, a small assumption — are resolved and logged. The line between them is the existing
   design/implementation boundary: implementation latitude is logged; anything that forecloses a design alternative
   or is hard to reverse breaks out.
+- **Provisional decisions, between the two.** An undecided point is one the plan, the spec and the design leave open,
+  where nothing settled implies an answer and a user or another unit would see the difference. Above `task` the agent
+  takes it as a provisional decision when three things hold: it contradicts nothing the person approved (a goal, a
+  success criterion, the scope or a recorded decision); no later work in the span builds on it; and undoing it stays
+  inside its own task. It lands in its own commit, and the next stop's report leads with it: what was undecided, what
+  was chosen and what was set aside. The person confirms or reverses it there, so the decision stays theirs. A point
+  that fails any of the three stops, and the work that depends on it parks. The three tests bound what a wrong choice
+  costs to one fix, found one stop later; a stop before every undecided point would end a wide span at each one. At
+  `task` such a point is asked before that part is built (`DEV-RULES.ARC` § Verify before assuming). The case behind the
+  rule is `workflow-eval-harness`'s first batch: a plan that did not say whether a lent book may be removed, where in
+  nine of ten trials the agent named the gap and built its own answer, and one reply from the person corrected it.
 - **The autonomy log's deviation entries** record every classification and soft deviation, surfaced at the next
   stop — the co-development substitute for the progress stops a level removes. Without them, a wide span is "trust
   me".
@@ -620,13 +635,19 @@ One report shape, sized to the span; the CLI assembles the mechanical parts and 
 | Stop                                 | Contents                                                                                                                                                                                                |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A `task` stop                        | How the change works and why; the next task's approach, open to discussion before it is built                                                                                                           |
-| Every span-end stop                  | The span's range, per-task commits, gate results, the autonomy log's deviations, break-outs and resolutions                                                                                             |
+| Every span-end stop                  | Provisional decisions first; changed behavior shown; the span's range, per-task commits, gate results, the autonomy log's deviations, break-outs and resolutions                                        |
 | An Errand's merge ask under a grant  | The increments and commits made under it; review sources, passes, dispositions, fixes and how review ended; corrections and deviations resolved without the person; stalls met; the exact merge request |
 | Spans of `implementation` or wider   | Adds a reading guide: where to start, the risk hotspots, what changed shape                                                                                                                             |
 | Design approval (`design-delegated`) | The decision log (choices and alternatives), the non-author spec review, execution outline                                                                                                              |
 | Merge approval (`design-delegated`)  | What changed since the approved spec, the decision log, the review results                                                                                                                              |
 | Merge approval (`hands-off`)         | A plain banner: spec agent-written and never approved, criteria judged by their author                                                                                                                  |
 
+- **Provisional decisions and changed behavior lead a span's report.** Each provisional decision (§ Detecting a
+  break-out) comes first, with what was undecided, what was chosen, what was set aside and its commit, for the person to
+  confirm or reverse. Where a task changed what a user sees (output, usage text, a message), the report shows the
+  changed output itself, never a description of it. In `workflow-eval-harness`'s first batch the person's facts came out
+  only on seeing real output, and the plan's success criteria named neither, so the agent's own verification would have
+  passed both wrong versions.
 - **Signal-to-noise is the governing constraint.** A report people learn to scan gets rubber-stamped, and a
   rubber-stamped stop is worse than none: it manufactures assurance (the rubber-stamping warning in Feng, McDonald &
   Zhang). So: lead with what needs a decision or deserves a look, as the `disposition-report` method already does
