@@ -36,10 +36,10 @@ export async function denyRead(path: string): Promise<() => Promise<void>> {
   return restore;
 }
 
-/** whether a task, or one beneath it, failed first at Vitest's own test or hook time limit or a helper's */
+/** whether a task, or one beneath it, failed at Vitest's own test or hook time limit or a helper's, whatever failed before it */
 function endedAtTimeLimit(task: RunnerTask): boolean {
-  const first = task.result?.state === "fail" ? task.result.errors?.[0] : undefined;
-  if (first?.name === "TestTimeLimitError" || VITEST_TIME_LIMIT.test(first?.message ?? "")) return true;
+  const errors = task.result?.state === "fail" ? task.result.errors ?? [] : [];
+  if (errors.some(error => error.name === "TestTimeLimitError" || VITEST_TIME_LIMIT.test(error.message ?? ""))) return true;
   return "tasks" in task && task.tasks.some(endedAtTimeLimit);
 }
 

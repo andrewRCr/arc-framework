@@ -75,16 +75,16 @@ it.runIf(process.platform === "win32")("refuses an ordinary program a denied fil
   expect(await expectedRejection(type(child))).toMatchObject({ code: 1 });
 });
 
-// a case cut at its limit can ask for a denial later, from its abandoned continuation, while another case runs
-it("rejects a denial that finishes after its case was cut and skips no other case", async () => {
+// a case or hook cut at its limit can ask for a denial later, from its abandoned continuation, while another case runs
+it("rejects a denial that finishes after its case or hook was cut and skips no other case", async () => {
   const root = await mkdtemp(join(tmpdir(), "arc-deny-read-late-"));
   roots.push(root);
   const helper = fileURLToPath(new URL("../../helpers/deny-read.ts", import.meta.url)).split(sep).join("/");
   await writeFile(join(root, "record.md"), "record\n");
   await writeFile(join(root, "vitest.config.mjs"),
-    'export default { test: { include: ["late.test.mjs"], reporters: ["json"], outputFile: "report.json" } };\n');
-  await writeFile(join(root, "late.test.mjs"), `
-import { it, vi } from "vitest";
+    'export default { test: { include: ["late*.test.mjs"], reporters: ["json"], outputFile: "report.json" } };\n');
+  const prelude = `
+import { afterEach, describe, it, vi } from "vitest";
 import { denyRead } from ${JSON.stringify(helper)};
 
 // no icacls runs, so nothing is denied and every denial takes the read-past path; a restore waits for its release
@@ -108,11 +108,12 @@ const file = ${JSON.stringify(join(root, "record.md"))};
 const platform = Object.getOwnPropertyDescriptor(process, "platform");
 const asWindows = () => Object.defineProperty(process, "platform", { value: "win32" });
 const asItself = () => Object.defineProperty(process, "platform", platform);
-// each cut case's denial, settled to what it rejected with
+// each cut case's or hook's denial, settled to what it rejected with
 const late = [];
 let resume = () => {};
 const resumed = new Promise((resolve) => { resume = resolve; });
-
+`;
+  await writeFile(join(root, "late.test.mjs"), `${prelude}
 it("is cut at its limit before it asks for a denial", async () => {
   const denial = resumed.then(() => denyRead(file));
   late.push(denial.catch((error) => error));
@@ -137,18 +138,46 @@ it("passes while both late denials finish", async ({ task }) => {
   } finally { asItself(); }
 });
 `);
+  // a hook's limit is this file's only one, and it is recorded after the case's own failure
+  await writeFile(join(root, "late-hook.test.mjs"), `${prelude}
+describe("a case whose hook is cut", () => {
+  afterEach(async () => {
+    const denial = resumed.then(() => denyRead(file));
+    late.push(denial.catch((error) => error));
+    await denial;
+  }, 1_000);
+
+  it("fails before its hook is cut at its limit", () => { throw new Error("an ordinary failure"); });
+});
+
+it("passes while the hook's late denial finishes", async ({ task }) => {
+  icacls.release();
+  asWindows();
+  try {
+    resume();
+    task.meta.late = (await Promise.all(late)).map((error) => error.message);
+  } finally { asItself(); }
+});
+`);
   const vitest = fileURLToPath(new URL("../vitest.mjs", import.meta.resolve("vitest/node")));
   const run = await expectedRejection(execFileWithTimeLimit(process.execPath, [vitest, "run"],
     { cwd: root, timeout: NESTED_CALL_LIMIT })) as { code?: number; stderr?: string };
   expect(run.code, run.stderr).toBe(1);
 
   const report = JSON.parse(await readFile(join(root, "report.json"), "utf8")) as {
-    testResults: Array<{ assertionResults: unknown[] }>;
+    testResults: Array<{ name: string; assertionResults: unknown[] }>;
   };
+  const results = (name: string) => report.testResults.find((result) => result.name.endsWith(`/${name}`))?.assertionResults;
   const readsPast = expect.stringContaining("reads past a Windows read denial");
-  expect(report.testResults[0]?.assertionResults).toMatchObject([
+  expect(results("late.test.mjs")).toMatchObject([
     { title: "is cut at its limit before it asks for a denial", status: "failed" },
     { title: "is cut at its limit while its restore is held", status: "failed" },
     { title: "passes while both late denials finish", status: "passed", meta: { late: [readsPast, readsPast] } },
+  ]);
+  expect(results("late-hook.test.mjs")).toMatchObject([
+    // the report gives the hook's limit as its stack alone, which does not carry the message
+    { title: "fails before its hook is cut at its limit", status: "failed",
+      failureMessages: [expect.stringContaining("an ordinary failure"), expect.any(String)] },
+    { title: "passes while the hook's late denial finishes", status: "passed", meta: { late: [readsPast] } },
   ]);
 }, 2 * NESTED_CALL_LIMIT);
