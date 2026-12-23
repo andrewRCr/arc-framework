@@ -1,7 +1,8 @@
 # Notes: Host Policy Evidence
 
-Evidence behind `draft-host-policy-evidence.md`. Source readings are at `main` `a072d7b51f` and at
-`review-orchestration-right-sizing`'s branch `34976d2f24`.
+Evidence behind `draft-host-policy-evidence.md`. Source readings are at `main` `a072d7b51f`.
+`review-orchestration-right-sizing`'s branch was read at `34976d2f24` and later at `062a07db5e`; an entry names the
+commit where it matters.
 
 ## What GitHub reports about a branch
 
@@ -159,19 +160,30 @@ Where each finding went:
   critical, 7 major and 4 minor as verified. The reviewer graded F2 critical, and F9 and F10 major.
 - **From an earlier cause:** F2. A fallback had made ARC's reading of the checks decide again, so it was cut. F7 is
   close to it, and its fix also stops that reading from deciding.
-- **A decision it narrowed:** "ask anyway" was open to any account and is now only for one that may bypass the rules
-  (F1).
+- **Fix check round 1,** independent, returned 7 findings: 5 major and 2 minor, all confirmed. Every major came from a
+  rule the pass 1 fixes had added, so the fixes cut those rules back instead of repairing them.
+- **A decision it reversed:** an approver could say to ask for a merge while a required review was missing. That
+  exception drew a critical or major finding in both looks, and it was the last place where ARC's reading decided
+  whether a merge is sent. A person who may bypass the rules can merge on GitHub, and ARC closes the work afterwards.
+- **For a later look:** the draft lock has drawn a finding in all five looks across both loops. Its text now only names
+  a stop and a limit.
 
-| Finding    | Where it went                                                                                                         |
-| ---------- | --------------------------------------------------------------------------------------------------------------------- |
-| F1         | § A review the host still waits for holds the ask                                                                     |
-| F2         | cut: the fallback in § Unknowns and Assumptions                                                                       |
-| F3, F4, F5 | § GitHub's merge state decides: the cases under `BLOCKED`                                                             |
-| F6, F7     | § GitHub's merge state decides: every step that admits a merge                                                        |
-| F8         | § GitHub's merge state decides: the `DIRTY` row                                                                       |
-| F9         | § An approval ends only when something it covers has changed; the question at a new head is in `merge-approval-carry` |
-| F10        | § The merge method follows the branch                                                                                 |
-| F11        | the problem table, and § An approval ends only when something it covers has changed                                   |
-| F12        | § Cost                                                                                                                |
+| Finding         | Where it went                                                                                                         |
+| --------------- | --------------------------------------------------------------------------------------------------------------------- |
+| F1              | fixed by narrowing "ask anyway", then cut in round 1                                                                  |
+| F2              | cut: the fallback in § Unknowns and Assumptions                                                                       |
+| F3, F5          | § GitHub's merge state decides: the cases under `BLOCKED`                                                             |
+| F4              | § GitHub's merge state decides: a check tied to the draft lock, as cut back in round 1                                |
+| F6, F7          | § GitHub's merge state decides: every step that admits a merge                                                        |
+| F8              | § GitHub's merge state decides: the `DIRTY` row                                                                       |
+| F9              | § An approval ends only when something it covers has changed; the question at a new head is in `merge-approval-carry` |
+| F10             | § The merge method follows the branch                                                                                 |
+| F11             | the problem table; the description beside the rule was cut in round 1                                                 |
+| F12             | § Cost, cut back in round 1                                                                                           |
+| Round 1: F1     | cut: "ask anyway"                                                                                                     |
+| Round 1: F2, F3 | cut: waiting with the lock off; the early landing is a stated limit                                                   |
+| Round 1: F4     | § An approval ends only when something it covers has changed: a changed diff asks again                               |
+| Round 1: F5     | cut: an Errand's approval covers what its merge request holds                                                         |
+| Round 1: F6, F7 | cut: the description of today's behavior, and the query estimate                                                      |
 
 ---
