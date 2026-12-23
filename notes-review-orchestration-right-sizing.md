@@ -2912,6 +2912,20 @@ unanswered look at the head stays open on an empty source list, old attempts on 
 - **Not built:** O2's first half, a withdrawal between the claim and the first pull request, which the entry re-check's
   dispositions did not take.
 
+#### Task 6.2.b, as built (2026-12-23)
+
+- **The record and the publication ask.** D1.2 has the record written at the first ask after the read returns, by
+  the ask that ends it, and the act that ask approves needs the record. A pass record carries its approval, so the
+  first publication ask shows the returned clean result as `returned`, checked against its launch, and the approved
+  act writes the record. Set aside: writing it when the ask is composed, which records an approval not yet given.
+- **What the CLI cannot check:** that the approval a post-publication record is written under is the one that called
+  for the read; the caller supplies it, as the recorder always took it.
+- **`--criteria-result` on a unit with a private delivery plan** is ignored, not refused; the read stays unfinished, so
+  closure still refuses.
+- **Applied with one layout change:** `command-surface-documentation.test.ts` pins `handlers/lifecycle.ts` by line
+  number. The build had put the new option on existing lines to keep that line; it now has its own lines, and the test
+  names the moved line.
+
 #### Task 6.1.c: an Errand's answers after publication (held for the Owner, 2026-12-23)
 
 - **What the build found.** The respond ask puts the two questions after publication (does the fix change a shipped
