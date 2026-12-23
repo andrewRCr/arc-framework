@@ -955,16 +955,11 @@ continuation, session start follows the split, and the asks read what they show 
   confirmed merge, so the case arises only for a Shipped unit, under the errata convention as today.
 
     - `[ ]` **6.3.a Reopen**
-        - Build `test-first` (one behavior at a time):
-            - a no-task reopen of a singleton returns to the first workflow and no longer resets the integration
-              boundary to `candidate-review-pending` (`src/lib/work-unit/verbs/reopen-store.ts`)
-            - the comparison runs at the resumed publication, at an unchanged head too
-            - putting the pull request back before people is a publication, asked like any other
-            - reopened with a task, the unit goes through execution and verification as now
-            - a publication approval given before a reopen is unusable after it, even with a kept pull request at the
-              same head
-            - a replayed reopen finishes a pull-request close or draft whose result was lost after the record write;
-              an unknown host state still refuses
+        - A singleton's no-task reopen stores `verify-work-unit` with the boundary at `review-pending` and its review
+          records untouched; a task reopen and a private plan's are unchanged. `arc review change-request open`
+          checks the publication claim before it reuses a kept pull request. Under `merge.lock: none` it marks a kept
+          draft ready again, and confirms that by a second lookup. A reopen run again on a unit a reopen made Active
+          finishes the lost close or draft and writes nothing; a merge state it cannot read refuses with the retry.
 
     - `[ ]` **6.3.b Completion content on a deviation only**
         - Build `test-first` (one behavior at a time):
