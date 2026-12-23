@@ -314,8 +314,8 @@ Part 2 delivers `task` through `implementation` for design units: the task-loop 
 the `task` stop's content and its ask, which the CLI composes, bundling, temporary levels, named exceptions, parking the
 work a break-out holds while the rest continues, and the `implementation` row as `draft-autonomy-levels.md` reads it,
 with the reads inside the span and their terms shown when the level is set. The commit command, which closes the tasks
-it names, is where task and phase stops consult the level (`draft-autonomy-levels.md`, § The commit boundary and the
-release wrappers), so its authorization should stay source-neutral (`spec-seam-lifecycle.md` § 9.3 and § 9.5).
+it names, is where task and phase stops consult the level (`draft-autonomy-levels.md`, § The commit
+boundary), so its authorization should stay source-neutral (`spec-seam-lifecycle.md` § 9.3 and § 9.5).
 
 It also builds the provisional decision above `task` (`draft-autonomy-levels.md`, § Detecting a break-out).
 `commit-increments` retires into this unit once part 1's spec exists (`cohort-approval-flow-refinement.md`). This unit
@@ -323,5 +323,45 @@ depends on `autonomy-levels`.
 
 The model is in `draft-autonomy-levels.md`. Where a section above differs from it, the model governs, and this unit's
 planning rewrites that section around the levels.
+
+## Tasks inside a span
+
+Part 2's task mechanics, decided in `autonomy-levels`' draft-design and moved here as decided; this unit's planning
+reopens none of them without new evidence. The rule they serve, that every autonomy span closes with an approval gate
+and commits inside it precede the gate, is the model's (`draft-autonomy-levels.md`, § Commits and pushes inside a span).
+
+- **A task closes when its commit lands,** at every level. Closed means built, committed and passing its checks;
+  approval belongs to the span, not the task. A task that changed no tracked file closes when its checks pass, as
+  `--state-only` does today. At `task` the order stays approval, commit, close. From `phase` up a task closes as its
+  commit lands, so a wide level never shows a whole plan unfinished and a resumed session is not sent back to the span's
+  first task. Today `process-task-loop.md` keeps a deferred range's tasks open until the range is approved. A closed
+  task then no longer says its work was approved, so the grant carries the open span's start
+  (`draft-autonomy-levels.md`, § The grant), and status and a resumed session show the range awaiting approval from it.
+  That replaces the "awaiting review" line the interim fix for today's deferred ranges keeps in a unit's notes. Left to
+  this unit's spec: a commit amended after its task closed. The next default close attributes it to that task
+  (`planTaskCaptures`), but after the unit's last task closes no close follows and the listing of unclosed task commits
+  is empty (`computeUnclosedTaskCommits`).
+- **Bundling.** One commit per task stays the default. A signal — the next task touches files just modified, the two are
+  sibling subtasks, or the task list marks the pair — prompts the agent to consider deferring the commit to the next
+  task; no signal, no evaluation. At `task` the choice rides the task stop's prompt; from `phase` up it is the agent's
+  call, logged in the autonomy log — unpushed commits are reversible in one turn. Never bundle across a push or a span
+  boundary.
+- **Temporary levels.** "Just do 4.1–4.3" is a temporary span: commits release at each task inside it (replacing today's
+  deferred review, which leaves the range uncommitted), and the standing level resumes after it. A temporary level ends
+  at a named task range or at the person's word, as for a stated absence; either end is a span-end stop whose report
+  leads with what needs deciding.
+- **Park, don't halt.** Above `task`, a break-out or a gate stop holds the line of work that depends on it, and the ask
+  is raised at once; tasks in the span that do not depend on it continue, and the run halts when none is left. The agent
+  classifies the dependence and logs it. A task that shares a file with a held task's uncommitted edits, or whose checks
+  would run over them, counts as dependent and waits. A break-out about the plan or the unit's scope, a suspended grant
+  and a recovery stop halt the whole run. Today a gate failure with no fix in scope ends a whole deferred range
+  (`process-task-loop.md`). Left to this unit's spec: how a held task's uncommitted edits stay out of later tasks'
+  commits, how the tasks that depend on it are ordered, and how a close names its tasks and its commits while a task is
+  held, since the default close takes the cursor's task and every uncaptured commit (`prepareTaskTargets`,
+  `planTaskCaptures`).
+
+One repair has had no independent read: under park, don't halt, the default close would take a held task or its commits,
+so how a close names its tasks and commits while a task is held is left to this unit's spec, a finding graded major
+(inbound entry `e965717d`).
 
 ---
