@@ -2586,6 +2586,16 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
     - The third (`51212919197`): macOS clean. Windows, `main`'s kind only: `review-status-base-movement`'s five new
       cases fail as its twelve that fail on the nightly do, `review-status-errand-fallback`'s four are the no-token
       `gh` call in more detail, and `status-composition`'s four carry the nightly's text.
+    - The reruns at `88e8628c16`, which carries the `review-invocation` fix. `51226133419`: `review-invocation`,
+      `errand-base-conflict.e2e` (16 of 16) and `review-extra-pass-continuation` pass. What fails is `main`'s:
+      `pre-publication-correction-proof`'s two 30 s time-outs, which both nightlies of 12-18 and 12-21 also fail, and
+      the no-token `gh` call, there and in `review-status-errand-correction`'s 29 cases. `51230105861`: macOS clean.
+      Windows, `main`'s: `review-fan-out-lifecycle`'s 19 (17 with the nightly's text; one time-out; the case this
+      branch renamed to "admits a second same-head Errand pass…", the no-token call; and "admits a moved-head
+      Candidate request…", which the nightly fails at an earlier assertion), and `errand.e2e`'s six (four time-outs,
+      two no-token). In `review-accepted-stop.e2e`, the cancelled-dispatches cases pass (84 s and 156 s), and
+      "supersedes an unperformed singleton fix approval after a stop" hit its CLI call's 20 s limit. It runs again
+      alone as `51246223271`.
 - **Task 5.2, first round (2026-12-22).** Built in a lane on 5.5's staged tree, where its full tiers passed.
   `arc review respond`'s first call is the ask. It carries the criteria read's dispositions beside the code read's,
   counted apart; each code fix's reader (`provisionalPassAssessment.fixReader`); closure's `cancelled` and `codeBar`;
