@@ -73,13 +73,15 @@ Each item routed out names who holds it, what is lost meanwhile and when it retu
   nightly. It returns when that unit delivers. Running the whole suite on both platforms for every pull request is set
   aside, not routed: about an hour of hosted shards per run.
 - **The timing suites' Linux leg** (`store-ref-timing`, `store-ref-projection-timing`). `store-cross-call-sharing` adds
-  it. Loss: no Linux timing signal until it lands. This unit does not change the timing jobs. It landed on `main` in
-  `f1eebfb23e` while this unit was open, so the nightly's timing job also runs on Linux.
+  it. Loss: no Linux timing signal until it lands. This unit does not change the timing jobs.
 - **A review path for app-authored dependency-update pull requests** (`dependency-update-review-path`, provisional,
   P3) and **a module-graph cycle gate** (Errand capture `6d032d12`). Loss: Dependabot's monthly pull request for the
   pinned actions merges by hand outside ARC's records, and an import cycle can pass every gate, as today. Each returns
   when its holder runs.
 - **Per-file fixes** beyond the shared causes in § 6. They run as the queue in § 8 after this unit lands.
+
+Amended 2026-12-23 — the timing suites' Linux leg landed on `main` in `f1eebfb23e` while this unit was open, so the
+nightly's timing job also runs on Linux — pass-2 review, F804
 
 ## Proposed Design
 
@@ -232,8 +234,9 @@ earlier run.
 throws or rejects with it, keeping its message. It returns a time-limit result only to a caller that asks for one,
 because the limit is what that test checks, as `anchored-sequence.e2e` does with `runArcAnchoredSequence`'s `timedOut`.
 Otherwise it never returns a result for a limit, since a returned result cannot carry the error into the record. Every
-promise a helper returns settles on its first terminal reason: an exit or a failure the process showed before the
-limit, such as a malformed report, handed back as it would be without a limit, or else the limit. The sites include:
+promise a helper returns settles on the first terminal reason it reads: an exit, or a failure the process showed and the
+helper read before the limit, such as a malformed report, handed back as it would be without a limit, or else the limit
+(A6). The sites include:
 
 - `runCli` (`helpers/run-cli.ts`) and `runScript` (`helpers/run-script.ts`);
 - the ref writer (`helpers/store/ref-process.ts`), whose `ready` today rejects with "Writer exited" after its limit,
@@ -476,9 +479,10 @@ into its directory exit `3221225781`, because they cannot find Git's runtime DLL
   desktop probe of the likely cause, a grandchild process that keeps running in the copy after its parent is killed,
   removed the copy cleanly. The build diagnoses the cause on Windows from one of these cases and fixes it at the helper.
   § 1's landing condition holds it for prepared copies; the verification Errand reads the rest among the errors after a
-  time limit (§ 8). A teardown that removes several roots waits for every removal and reports every failure, so a
-  prepared copy's failed removal never hides behind another root's, as it can today where `delivery-position-suite` and
-  `errand.e2e` remove roots in one `Promise.all`. A test fails the prepared copy's removal second and shows it reported.
+  time limit (§ 8). A teardown that removes a prepared copy beside other roots waits for every removal and reports every
+  failure, so the copy's failed removal never hides behind another root's (A6), as it can today where
+  `delivery-position-suite` and `errand.e2e` remove roots in one `Promise.all`. A test fails the prepared copy's removal
+  second and shows it reported.
 
 **Filesystem limits** take a decision per case under § 10, under `per-file`:
 
@@ -728,6 +732,10 @@ not reach a verdict. That sentence changes in this unit's pull request.
   failure.
 - **An error a test records after a time limit** does not turn the check red until the limit stops firing, which the
   contention unit's limits bring. The summary shows it, and Goal 1's verification reads it.
+- **A failure a helper reads only after its limit**, such as an output overflow whose killed process has not exited by
+  then or a report the parent rejects while the process still runs, is handed back as the limit. Loss: that failure is
+  excused as a time limit until the limit stops firing, which the contention unit's limits bring. Frequency: none seen
+  in the whole-suite runs. Route: none; it ends with the limit (A6).
 - **A case cut at its time limit** keeps running, since Vitest does not stop it, and what it changes afterwards (process
   state, a variable its file's cases share, a fixture or its cleanup) can reach a later case, which most often fails red
   as its own failure and can also run against the wrong state. No helper skips a later case for it. The two shared
@@ -735,6 +743,10 @@ not reach a verdict. That sentence changes in this unit's pull request.
   signal, which the Candidate suite does. Loss: a red failure on the wrong case, which the night's reader traces to the
   time limit before it in the same file, or one night's run of a later case against the wrong state. Frequency:
   unknown. Route: `test-suite-contention-hardening`, which owns every time limit (§ 9), takes isolating a cut case (A4).
+- **A root a fixture made before a later setup step failed**, or one a teardown did not reach because an earlier removal
+  in it failed, stays on the runner, outside a teardown that removes a prepared copy. The case or hook is already red,
+  so no verdict changes. Loss: a temporary directory, which a hosted runner discards. Frequency: unknown. Route: none
+  (A6).
 - **A listed test that another branch renames** shows the next night as a gone entry and, if it still fails, as one red
   failure under its new name. How often is unknown, at most once per rename. Route: that night's reader moves the
   entry.
@@ -803,6 +815,8 @@ This unit lands when:
 13. The read-denial helper's test shows that a denial whose access is restored after its case ended skips no other case
     (A4).
 14. Each platform skip the change adds names its reason in the test, and the reason is one § 10 allows (A5).
+15. Each helper site hands back an exit or a failure it read before its limit as it would without a limit, and every
+    teardown that removes a prepared copy beside other roots waits for every removal and reports each failure (A6).
 
 Goal 1 is the queue's: its verification Errand confirms it (§ 8).
 
@@ -829,3 +843,7 @@ None blocks the build. Two diagnoses are the build's, each with its outcome fixe
 - **A5** — 2026-12-22 — design: a platform skip also covers a case whose helper or fixture needs something Windows
   lacks. _Supersedes:_ § 10 ¶1's sole reason. _Trigger:_ pass-2-F706 review. _Work:_ review-fix. _Revalidated:_
   review-fix.
+- **A6** — 2026-12-23 — design: a failure a helper reads only after its limit is handed back as the limit, and the
+  every-removal rule covers teardowns that remove a prepared copy. _Supersedes:_ § 4's sentence on a helper's first
+  terminal reason, § 6's teardown sentence under failed removals. _Trigger:_ pass-3 review (F301, F804 and siblings).
+  _Work:_ review-fix. _Revalidated:_ review-fix.
