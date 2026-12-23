@@ -215,9 +215,9 @@ there, so in a repair every member joins and carries its version.
 **A start takes only its own member off.** Other members and conflicts about them stay. When the member it takes off
 is itself in conflict, the start settles that one conflict, because neither version is needed once the entry has
 started: an entry keeps its ID when it moves, so both versions are about one entry. Should two random IDs ever match,
-one pick is lost and can be queued again. Only a start by name reaches that case, since the queue's offer passes over
-a member in conflict (`inspectMember`). Neither a close nor an abandon writes the queue. A close reads it for the next
-offer it prints, and refuses when it cannot be read, as today (`settleStorePartialCapture`).
+one pick is lost and can be queued again. Only a start by name meets such a conflict, since the queue's offer passes
+over a member in conflict (`inspectMember`). Neither a close nor an abandon writes the queue. A close reads it for the
+next offer it prints, and refuses when it cannot be read, as today (`settleStorePartialCapture`).
 
 #### D1.4 — A start
 
