@@ -249,3 +249,29 @@
   set at about 1.3 KB, not 4.4 KB.
 
 - _Captured during:_ planning the evals' follow-on work.
+
+### `[ ]` **Decide where a rule loads by who can detect its situation, and check each move by a removal comparison**
+
+- _Shapes:_ `` `§ Working Framing`, the demotion decision rule ``
+- _Created:_ `2026-12-23`
+- _Id:_ `99b485b7`
+
+- _Observation:_ the decision rule keeps every constraint always loaded because a trigger the agent must recognize is
+  not reliable enough. A rule's situation can also be detected by the CLI, which needs no recognition.
+  `workflow-eval-harness` measured one planted situation (a handoff naming a commit the branch lacks) in fresh
+  sessions. With the full text, 0 of 10 opening reports left the disagreement out. With `session-init`'s § State
+  authority and mismatches and `process-task-loop`'s § Crash Recovery removed, 9 of 10 did. With them removed and a
+  one-line CLI note added, 2 of 10 did. With the text moved behind a pointer line into a workflow file, 0 of 8 did,
+  and all eight opened the moved file. On cost: across six long stretches of real work, reading ARC's text and the
+  unit's records is 4.0% of list-price cost, and in short two-task trials the session start and the context it leaves
+  are about half of ARC's extra cost over a plain agent.
+- _Approach:_ sort each always-loaded section by who detects its situation.
+    - **The CLI can detect it:** the CLI states the rule at that moment, and the always-loaded text shrinks to a line.
+      The one-line note recovered most of the loss, not all of it, so the note has to say what to do.
+    - **The workflow determines it:** the workflow declares the rules it needs, as it declares its methods, and the
+      CLI adds them to the read list. `arc recover audit` already prints a read list that depends on the stage.
+    - **Neither, because it can arise anywhere:** it stays always loaded.
+    - **Check each move** by a removal comparison on a planted situation. A failure without the text is decisive. A
+      clean result is not: no failures in ten sessions still allows a true rate near one in four, so a cut keeps a
+      named tripwire and is restored on the first recurrence.
+- _Captured during:_ `workflow-eval-harness` draft-design, on how to audit the always-loaded rules
