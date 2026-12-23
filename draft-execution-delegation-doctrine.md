@@ -224,4 +224,26 @@ invariant, the § Sub-agent scope decomposition (a/b/c) and wedge case, the two-
 four-flow rubric, the continuity-as-rubric-factor resolution, the trust-boundary floor, and the capability
 envelope / stall taxonomy. Captured as a planned stub directly (no inbox graduation) given the design density.
 
+## Executors: relays and independence
+
+From the autonomy-levels model (`draft-autonomy-levels.md`), whose fourth part this unit delivers.
+
+- **Independence is a floor.** Any span crossing implementation → verification gets a verifier context that did not
+  write the code. Independence governs verdicts and findings; applying fixes may stay with the author under the finding
+  mutation guard. Configuration can strengthen this, never weaken it.
+- **Relays.** Where the configured executor (harness, model, effort) differs between stages, the boundary is a relay:
+  computed from configuration, shown with the level ("autonomy: merge-ready · relays: before verification"), asking
+  nothing. The next session resumes with `arc-session --next` at the same level, without re-approval. In-harness relays
+  can run automatically through subagent profiles; a cross-vendor relay is a session launch until a headless dispatcher
+  exists.
+- **Handoff rule.** `DEV-RULES.ARC` § Handoff says handoff is human-invoked; a relay is a handoff the Owner placed in
+  advance, and that section needs one amendment line.
+- **Assignment belongs to `execution-delegation-doctrine`.** Stage role → executor, with team defaults and personal
+  overrides, is that work unit's configuration; this design names the stage roles (design, task generation,
+  implementation, verification, review) and carries `relay` in the boundary result. Its role taxonomy composes: stage
+  assignment says who drives a stage, `worker` / `peer` say what that driver may spawn. Its gap is that it is
+  subagent-centric within one harness; relays cover session-by-session, cross-vendor practice. A relay's fresh session
+  becomes the stage's primary and delegates nothing, so relays need nothing from it; verification through a subagent
+  needs its `peer` role.
+
 ---
