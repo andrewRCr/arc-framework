@@ -1,0 +1,119 @@
+You are performing one fresh adversarial-review pass.
+
+Work only in this directory: /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone-codex
+It is a disposable clone. Your session may start somewhere else, so begin every shell command with `cd /home/andrew/dev/agents/arc-framework/runs/shared-inbox-model/review/review-clone-codex` and give
+every file tool an absolute path inside it. Read nothing from any other checkout of this repository.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Do the work yourself; don't delegate. Advisor: none.
+
+Rubric:
+Gate question: is this specification complete, coherent and grounded enough to build a task list from?
+Run all three methods over the whole specification, each read whole from the file named:
+1. `.arc/system/methods/assess-design-proportionality.md`
+2. `.arc/system/methods/design-audit.md`: efficacy and fit, at the spec audit point.
+3. `.arc/system/methods/spec-review.md` at the `detailed` form: both common reader checks, the coherence slice and the
+   grounding slice. Its grounding slice runs `.arc/system/methods/source-grounding.md` at `artifact` scope.
+Severity follows `.arc/system/methods/adversarial-review.md` § Severity model and each method's own severity section.
+
+This project also grades design reviews by these rules:
+- A wrong or incomplete claim about today's code is a material finding only where a decision or a build step would change
+  if it were corrected. Otherwise report it as `minor`, marked as a correction.
+- Where the design states a race or window that ARC cannot observe as a limit, with its loss and its frequency, grade it
+  as a stated limit: check that those are true.
+- New designs prefer a strong default with an explicit override over a hard invariant. Where the specification makes
+  something absolute, it should say why an override is not workable.
+- `.arc/system/rules/DEV-RULES.PROJECT.md` § Engineering Standards, Cost at scale and Recovery-complete refusals, bind
+  every design here.
+- For each finding, say what has to happen in real use for the case to occur.
+
+Artifacts (paths — read them directly before forming any finding):
+- The specification under review: `.arc/active/current/spec-shared-inbox-model.md`
+- Its upstream design draft: `.arc/active/current/draft-shared-inbox-model.md`. It grounds the specification's claims and
+  shows what was settled. It cannot supply meaning the specification leaves out.
+- Neighbouring designs the draft names: `.arc/backlog/planned/errand-queue-lists/draft-errand-queue-lists.md`,
+  `.arc/backlog/provisional/stalled-work-handover/draft-stalled-work-handover.md`,
+  `.arc/active/in-flight/design-units/autonomy-levels/draft-autonomy-levels.md`
+- The storage specification: `.arc/completed/2026-q4/04_storage-contract/spec-storage-contract.md`
+- The storage-coupling register: `.arc/backlog/planned/state-storage/cohort-state-storage.md`
+- The project inbox as it stands: `.arc/backlog/INBOX.PROJECT.md`
+- Key files, not necessarily complete: `packages/arc-framework/src/lib/inbox/`,
+  `packages/arc-framework/src/lib/store/` (including `kinds/`, `concurrency/` and `ref/`),
+  `packages/arc-framework/src/lib/errand/`, `packages/arc-framework/src/lib/session-init/`,
+  `packages/arc-framework/src/commands/agenda/`, `packages/arc-framework/src/commands/user/`,
+  `packages/arc-framework/src/handlers/`, `packages/arc-framework/src/lib/config/schema.ts`,
+  `.arc/system/workflows/arc/supplemental/drain-inbox.md`, `.arc/system/workflows/arc/supplemental/run-errand.md`,
+  `.arc/system/methods/route-discovered-work.md`, `.arc/system/methods/classify-design-unit.md`,
+  `.arc/reference/strategies/arc/strategy-session-operations.md`,
+  `.arc/reference/strategies/arc/strategy-planning-module.md`,
+  `.arc/reference/strategies/arc/strategy-adr-methodology.md`,
+  `.arc/reference/strategies/project/strategy-storage-evolution.md`,
+  `.arc/reference/strategies/project/strategy-procedure-evolution.md`,
+  `.arc/reference/strategies/project/strategy-knowledge-evolution.md`, `.arc/reference/PROJECT-PRD.md`,
+  `.arc/reference/TECHNICAL-OVERVIEW.md`, and ADR-035, ADR-037, ADR-042, ADR-047 and ADR-049 in `.arc/reference/adr/`.
+
+All paths are relative to that directory, a disposable clone of the repository at a commit of its main branch. The
+artifacts above that Git does not track were copied in. The clone holds no ARC store (`refs/arc/*`), so figures measured
+from the store cannot be measured again here; say so where one matters.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+This is pass two. Pass one's findings, the action taken on each and the other changes made since are in
+`review-inputs/pass-1-findings-and-changes.md`. Read that only after the whole specification and the rubric. It is context,
+not a list of where to look, and it is not evidence that a repair is right.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+You may write only under `review-probes/`: put small, focused probes there if a behaviour claim is cheaper to run than to
+trace, and keep a running copy of your findings in `review-probes/findings.md` so a stopped run still leaves them. Run no
+whole test suites.
+
+Return exactly this report shape, as your final message, with an `id` (F1, F2, ...) added to each finding:
+
+findings:
+  - id:
+    title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner (source-grounding § Runner) and any session files
+                #   you loaded
+
+Findings: <n> critical, <n> major, <n> minor
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
