@@ -1286,3 +1286,13 @@
   have all shipped. The doctrine's own plan to retire `cohort-cut-coherence` is one of the cases above.
 
 - _Captured during:_ `autonomy-levels` draft-design, at the retirement of two cohort members into it.
+
+### `[ ]` **Repair a task's commit link after an amend or rebase of unpushed commits**
+
+- _WU_Target:_ `TBD`
+- _Created:_ `2026-12-22`
+- _Id:_ `8d5686fc`
+
+- _Observation:_ A task's capture link (`taskCaptures` in the meta's links) holds a commit SHA. An amend or a rebase of unpushed commits, both of which `DEV-RULES.ARC` § Commit Discipline allows, replaces the commit, and the link keeps the old SHA. No verb was found that notices or repairs it: the repair is `arc task uncapture` by hand, then a close that names the new commit. The one guard sits at the wrong place. `arc release commit` refuses every `--amend` where state is in the store (`stateOffBranch`, since `d6be6d57c5`). That covers one of three ways to the same loss, refuses an amend of a commit no task holds (every Errand's commit), is stricter than § Amend scope, and sends a session to a raw `git commit --amend`, where the link is lost with no refusal. The wrapper's log shows 21 amend attempts in the five months before 2026-10-13; raw amends are not logged. It matters more once a task closes as its commit lands at every level (`autonomy-levels`), since links then exist before review.
+- _Approach:_ Where links are read (`arc task close`, status, `unclosed-task-commits.ts`), notice a held commit that is no longer on the branch. Re-point it when the replacement is unambiguous, and otherwise stop with the repair command. Then let the commit command amend an unpushed commit a task holds and move the link in the same call, keeping its refusal for a pushed commit. The second half waits on the release-wrappers decision (`draft-autonomy-levels.md`, § Grooming Status, Open).
+- _Captured during:_ `autonomy-levels` draft-design, the release-wrappers comparison, 2026-12-22
