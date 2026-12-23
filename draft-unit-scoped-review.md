@@ -2,12 +2,9 @@
 
 **Cohort:** `approval-flow-refinement`
 
-**Purpose:** Make "widen the review increment to the whole work unit" a first-class, principle-aligned, opt-in
-capability — the user may authorize an activated WU to execute its entire task list through the validation phase
-and stop there (at the success-criteria / integration boundary) rather than at each leaf, with the structured
-approval gate relocated to the WU boundary rather than abandoned. Not the default; advisory guidance frames when
-it fits and when it doesn't; hard floors and a runtime break-out discipline keep it identity-consistent rather
-than a concession to "anything-goes" autonomy.
+**Purpose:** Deliver the levels `task` through `implementation` for a design unit, as the autonomy-levels model defines
+them: the task loop consults the unit's level at each boundary, commits each task as it completes, and stops for the
+person where the level says.
 
 - **State:** Draft — captured 2026-06-15. Pre-PRD.
 - **Created:** 2026-06-15
@@ -310,5 +307,21 @@ supported from an active-WU primary worktree — `out-of-wu-entry` territory —
 short-lived branch). Captured as a plan doc directly (no inbox graduation) given the design density: the reframe
 (scope-widening, not bypass), the break-out matrix + ledger, the eligibility predicate, the config gate, the
 orchestration reconciliation, and the ADR-002 reckoning were all shaped in that conversation.
+
+## Part 2 of the autonomy-levels model
+
+Part 2 delivers `task` through `implementation` for design units: the task-loop changes, a task closing at its commit,
+the `task` stop's content and its ask, which the CLI composes, bundling, temporary levels, named exceptions, parking the
+work a break-out holds while the rest continues, and the `implementation` row as `draft-autonomy-levels.md` reads it,
+with the reads inside the span and their terms shown when the level is set. The commit command, which closes the tasks
+it names, is where task and phase stops consult the level (`draft-autonomy-levels.md`, § The commit boundary and the
+release wrappers), so its authorization should stay source-neutral (`spec-seam-lifecycle.md` § 9.3 and § 9.5).
+
+It also builds the provisional decision above `task` (`draft-autonomy-levels.md`, § Detecting a break-out).
+`commit-increments` retires into this unit once part 1's spec exists (`cohort-approval-flow-refinement.md`), and this
+unit then depends on `autonomy-levels`.
+
+The model is in `draft-autonomy-levels.md`. Where a section above differs from it, the model governs, and this unit's
+planning rewrites that section around the levels.
 
 ---
