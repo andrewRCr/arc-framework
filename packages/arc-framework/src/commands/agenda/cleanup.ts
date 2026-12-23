@@ -163,8 +163,8 @@ function manualHuskCleanup(worktreePath: string, saves: boolean): string {
       + " there, copy out by hand the files you want."
     : "Before manual cleanup, copy out by hand the files you want; this storage backend has no save for them.";
   return `Inspect this husk before making a manual decision to remove it. ${preserve}`
-    + ` List every other file with \`git -C ${path} status --ignored --untracked-files=all\` and every commit only`
-    + ` its HEAD holds with \`git -C ${path} log --oneline HEAD --not --branches --remotes\`, and keep any you want, a`
+    + ` List every other file with \`git -C ${path} status --ignored --untracked-files=all\` and every commit no`
+    + ` local branch holds with \`git -C ${path} log --oneline HEAD --not --branches\`, and keep any you want, a`
     + " commit by creating a branch for it, before removing it. Then from the primary checkout have its lock's owner run "
     + `\`git worktree unlock ${path}\` if locked, followed by \`git worktree remove ${path}\`.`;
 }
@@ -254,12 +254,18 @@ function orphanCommands(report: OrphanBranchReport): PublishedCommand[] {
   return orphanRemedies(report).flatMap(action => action.argv === undefined ? [] : [{ ...action, argv: action.argv }]);
 }
 
+function orphanDisposition(report: OrphanBranchReport): string {
+  if (report.shippedWorkUnit !== null) {
+    return `design unit shipped${report.merged ? "" : ", but could not confirm this branch merged"} → clean up?`;
+  }
+  if (report.merged === true) return "merged to base → remove?";
+  return report.merged === null ? "remote evidence unavailable; no cleanup authority"
+    : "could not confirm it merged; surfaced, not removed (never -D)";
+}
+
 function orphanReportLine(report: OrphanBranchReport): string {
-  const disposition = report.shippedWorkUnit !== null ? "design unit shipped → clean up?"
-    : report.merged === true ? "merged to base → remove?" : report.merged === null
-      ? "remote evidence unavailable; no cleanup authority" : "not merged; surfaced, not removed (never -D)";
   const remedies = orphanRemedies(report).map(action => `\`${action.text}\``).join("; ");
-  return `- \`${report.branch}\` — ${disposition}${remedies === "" ? "" : `; ${remedies}`}`;
+  return `- \`${report.branch}\` — ${orphanDisposition(report)}${remedies === "" ? "" : `; ${remedies}`}`;
 }
 
 
@@ -274,6 +280,7 @@ function removableWorktreeDisposition(report: WorktreeReport): string {
 function blockedReasonText(reason: string, husk: boolean): string {
   if (husk && reason === "uncommitted") return "dirty";
   if (reason === "user-surfaces") return "user surfaces not reconciled";
+  if (reason === "unmerged") return "could not confirm it merged";
   if (reason === "head-moved") return "HEAD moved";
   return reason;
 }

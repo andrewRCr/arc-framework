@@ -31,7 +31,9 @@ export async function validateStoreHuskEvidence(input: { store: Store; exec: Git
     throw error;
   }
   if (!nativeHuskOwnerMatches(input.marker, evidence)) return false;
-  const context: EvidenceInput = { ctx: { exec: input.exec }, evidence, baseOid: input.baseOid };
+  // session start only looks, so a commit missing here must not start a fetch
+  const exec: GitExec = (command, args, options) => input.exec(command, args, { ...options, objectAccess: "local-only" });
+  const context: EvidenceInput = { ctx: { exec }, evidence, baseOid: input.baseOid };
   return await huskEvidenceMatches(context, stamp.evidence)
     && (evidence.rule !== "landed" || await stampedHeadPreserved(context, stamp.sha, stamp.branch));
 }
@@ -71,13 +73,14 @@ async function readHusk(input: HuskInput, worktrees: readonly RegisteredWorktree
   if (decision.action !== "removable") throw Error(`Selected husk cleanup is blocked (${decision.reason}); preserve or discard changes, restore its stamped HEAD if appropriate, then retry.`);
   const stamp = marker.marker.husk;
   if (input.evidence.rule === "landed" && !await stampedHeadPreserved(input, stamp.sha, stamp.branch)) {
-    throw Error(`The selected husk's stamped commit ${stamp.sha} is not proven landed in base or preserved on its upstream. Preserve that exact commit on base or origin/${stamp.branch}, refresh those refs, then retry arc teardown ${teardownSubjectOperand({ kind: "owner", owner: input.evidence.record.reference.owner })} --husk ${input.path}.`);
+    throw Error(`The selected husk's stamped commit ${stamp.sha} is not proven landed in base or held by a local branch. Land it, or put that exact commit on a local branch named ${stamp.branch}, then retry arc teardown ${teardownSubjectOperand({ kind: "owner", owner: input.evidence.record.reference.owner })} --husk ${input.path}.`);
   }
   return { path: checkout.path, head: checkout.head, marker: marker.marker };
 }
+/** whether base or the husk's own local branch holds its commit; a copy on origin can be gone after the next prune */
 async function stampedHeadPreserved(input: EvidenceInput, sha: string, branch: string): Promise<boolean> {
-  return await isLandedInBase(input.ctx.exec, sha, input.baseOid)
-    || await isContainedIn(input.ctx.exec, sha, `refs/remotes/origin/${branch}`);
+  return await isLandedInBase(input.ctx.exec, sha, input.baseOid, input.evidence.record.links?.landingCommit?.sha)
+    || await isContainedIn(input.ctx.exec, sha, `refs/heads/${branch}`);
 }
 async function huskEvidenceMatches(input: EvidenceInput, stamp: NonNullable<WorktreeMarker["husk"]>["evidence"]): Promise<boolean> {
   const selected = input.evidence.evidence;

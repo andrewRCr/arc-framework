@@ -119,6 +119,36 @@ describe("pre-commit CHECK[meta-project-references] (meta-project references)", 
     expect(rejected.stdout).toContain(requirement);
   });
 
+  it.each([["a literal tab", "\t"], ["an escaped tab", "\\t"]])(
+    "recognizes Git rename status with %s and still catches a same-line planning ID",
+    async (_kind, separator) => {
+      const root = await freshRepo();
+      const score = ["R", "100"].join("");
+      const status = `export const status = "${[score, "old.ts", "new.ts"].join(separator)}";`;
+      await writeRepoFile(root, "src/status.ts", `${status}\n`);
+      await git(root, ["add", "src/status.ts"]);
+      expect((await runHook(root)).code).toBe(0);
+
+      const id = ["R", "123"].join("");
+      const requirement = `export const requirement = "${id}${separator}";`;
+      await writeRepoFile(root, "src/status.ts", `${status} ${requirement}\n`);
+      await git(root, ["add", "src/status.ts"]);
+      const rejected = await runHook(root);
+      expect(rejected.code).toBe(1);
+      expect(rejected.stdout).toContain("Meta-project references found in production code");
+      expect(rejected.stdout).toContain(requirement);
+    },
+  );
+
+  it("keeps snapshot contents out of the planning-reference scan", async () => {
+    const root = await freshRepo();
+    const snapshot = "src/__snapshots__/template.test.ts.snap";
+    await writeRepoFile(root, snapshot, STRICT_SOURCE);
+    await git(root, ["add", snapshot]);
+
+    expect((await runHook(root)).code).toBe(0);
+  });
+
   it("accepts complete Context footer examples without hiding a planning ID beside them", async () => {
     const root = await freshRepo();
     const footers = [

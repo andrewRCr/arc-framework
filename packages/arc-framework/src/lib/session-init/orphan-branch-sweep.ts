@@ -35,8 +35,7 @@ import { readOrphanStoreCandidates, type OrphanStoreOptions, type OrphanStoreCan
 import { z } from "zod";
 import { SessionActionsSchema } from "./actions.js";
 
-import { isLandedInBase } from "../git/branch-containment.js";
-import { isLandedInBaseStrict } from "../git/branch-containment.js";
+import { carriesUnlandedMerge, isLandedInBaseStrict, landingHoldsBranch, patchesLandedInBase } from "../git/branch-containment.js";
 import type { GitExec } from "../git/exec.js";
 import { listGoneUpstreamBranches } from "../git/gone-upstream-branches.js";
 import type { WorktreeIdentity } from "../git/worktree-identity.js";
@@ -128,7 +127,7 @@ export async function analyzeOrphanBranchesSnapshot(
     const shippedSlug = shippedName === null ? null : SlugSchema.safeParse(shippedName);
     return {
       branch,
-      merged: await orphanWorkLanded(localOnlyExec, branch, baseOid, true),
+      merged: await orphanWorkLanded(localOnlyExec, branch, baseOid, { strict: true }),
       shippedWorkUnit: shippedSlug?.success === true ? shippedSlug.data : null,
     };
   }));
@@ -191,7 +190,7 @@ export async function runOrphanBranchSweep(
     if (selected.candidates.length === 0) return { orphans: [], remoteEvidence: "not-applicable" };
     if (options.baseEvidence !== undefined) return analyzeStoreSnapshot({ ...options, ...options.baseEvidence, branches }, selected.candidates);
     const orphans = await Promise.all(selected.candidates.map(async candidate => storeOrphanReport(candidate,
-      await orphanWorkLanded(exec, candidate.branch, `origin/${baseBranch}`))));
+      await orphanWorkLanded(exec, candidate.branch, `origin/${baseBranch}`, { landing: recordedLanding(candidate) }))));
     return { orphans, remoteEvidence: "not-applicable" };
   }
   // without the errand-record index an errand branch is indistinguishable from
@@ -241,18 +240,18 @@ export async function runOrphanBranchSweep(
   return { orphans: orphans.map(withOrphanActions), remoteEvidence: "not-applicable" };
 }
 
-async function orphanWorkLanded(exec: GitExec, branch: string, base: string, strict = false): Promise<boolean> {
-  const ref = `${LOCAL_BRANCH_REF_PREFIX}${branch}`;
-  const patchesLanded = strict ? await isLandedInBaseStrict(exec, ref, base) : await isLandedInBase(exec, ref, base);
-  if (!patchesLanded) return false;
-  try {
-    const { stdout } = await exec("git", ["rev-list", "--min-parents=2", ref, `^${base}`]);
-    return stdout.trim() === "";
-  } catch (error) {
-    throw new Error(`Merge preservation for '${branch}' could not be inspected: ${error instanceof Error ? error.message : String(error)} Inspect git rev-list --min-parents=2 ${ref} ^${base}, repair the Git error, then retry arc status --session-init --json.`, { cause: error });
-  }
+function recordedLanding(candidate: OrphanStoreCandidate): string | undefined {
+  return candidate.authority.record.links?.landingCommit?.sha;
 }
 
+async function orphanWorkLanded(exec: GitExec, branch: string, base: string,
+  { strict = false, landing }: { strict?: boolean; landing?: string } = {}): Promise<boolean> {
+  const ref = `${LOCAL_BRANCH_REF_PREFIX}${branch}`;
+  if (strict) return isLandedInBaseStrict(exec, ref, base, landing);
+  // an unreadable base only withholds the offer, while an unreadable merge list stops the sweep with its repair
+  if (await patchesLandedInBase(exec, ref, base) && !await carriesUnlandedMerge(exec, ref, base)) return true;
+  return landing !== undefined && landingHoldsBranch(exec, ref, base, landing);
+}
 
 function withOrphanActions(report: OrphanBranchReport): OrphanBranchReport {
   if (report.shippedWorkUnit !== null) {
@@ -282,7 +281,7 @@ async function analyzeStoreSnapshot(options: AnalyzeOrphanBranchesSnapshotOption
   if (options.history.kind !== "complete") throw new Error("Orphan history completeness could not be inspected.");
   const localOnlyExec: GitExec = (command, args, execOptions) => options.exec(command, args, { ...execOptions, objectAccess: "local-only" });
   const orphans = await Promise.all(candidates.map(async candidate => storeOrphanReport(candidate,
-    await orphanWorkLanded(localOnlyExec, candidate.branch, baseOid, true))));
+    await orphanWorkLanded(localOnlyExec, candidate.branch, baseOid, { strict: true, landing: recordedLanding(candidate) }))));
   return { ...evidence, orphans };
 }
 
