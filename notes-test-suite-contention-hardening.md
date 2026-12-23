@@ -368,6 +368,31 @@ cases the plan selects and the jobs' budgets. Context for the build:
 - `main`'s runs have no Linux leg, so no Linux case has a recorded stop and the plan lifts nothing on Linux.
 - 84 of the 171 stops followed a cut in their file; a lifted job runs them without a cut body beside them.
 
+## Lifted-limit run
+
+**The plan** (4.4), at `51f9e5732f` with the lift on: every class-routed limit becomes ten times its value, at most 60
+minutes (`TIME_LIMIT_LIFT = { cap: 3_600_000 }`), and each job's planned share is 120 of its 150 minutes, setup
+included. Stops come from `51431944110`; passes from it, the eight nightlies from `49092206196` to `50769072205` and the
+four branch-head runs.
+
+- **Windows:** 100 cases in 27 files: 66 stopped at the case limit, 8 at a helper's, and 26 that
+  `markdown-file-lint.test.ts`'s file-level `beforeAll`, the one hook stop, blocks. 94 stops are left out because their
+  case passed on Windows in some report read, none because it is listed. 34 limits are estimated from a lift-off
+  collection of the selected files (`verify-integrity.test.ts`'s 7 at 30 s, `store-ref-processes.test.ts`'s 1 at
+  90 s, the 26 blocked cases at 30 s); for the 66 the collection agrees with the limit each stop names.
+- **Jobs:** 13, budgeted at 76.8 to 116.8 minutes each: 6.8 minutes of setup (the longest observed, 1.8, plus 5), the
+  selected cases at their capped lifted limits, and every suite hook their files run, the removal sweep's 15 minutes a
+  file among them. `local-vitest-related.test.ts` splits 6 + 6 + 1 across three jobs and `markdown-file-lint.test.ts`
+  18 + 8 across two. Each job runs `test:full` with `--shard=1/1`, its files and one anchored name pattern of its full
+  names; a collection under each job's pattern selects exactly its planned cases.
+- **macOS:** none, since both of its stops passed on macOS in some report read. **Linux:** none.
+- **Not counted:** suite hooks registered inside helper functions, left with per-test hooks and upload to each job's
+  last 30 minutes.
+- **Under the lift**, the unit tier passes with one test adjusted: `time-limit.test.ts`'s case that every interim class
+  keeps its value now expects the lifted value.
+- Before the dispatch, the plan runs again with the first scheduled night that carries the shard record as a second
+  stop run, its collection on a checkout with the lift off.
+
 ## Task-list review, loop 1
 
 - **Pass 1 of 2** (2026-12-17; `Class` `Heavy`): one fresh headless Codex pass (gpt-6.3-astra, xhigh) through the
