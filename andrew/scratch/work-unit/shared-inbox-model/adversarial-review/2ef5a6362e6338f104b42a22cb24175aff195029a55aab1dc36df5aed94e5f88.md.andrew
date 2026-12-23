@@ -1,0 +1,156 @@
+findings:
+  - id: F1
+    title: A teammate cannot follow a shared entry through someone else’s personal inbox
+    severity: critical
+    locus: Spec D1.2, D1.5, D1.9 and D3.5. Tasks 2.1.b, 2.2.b and 3.2.a.
+    evidence: "Under packages/arc-framework, __tests__/unit/lib/inbox/survivor-carry.test.ts:65–74 exercises project-to-personal routing. src/lib/inbox/receipts.ts routingReceiptMutations writes a subsequent personal-to-Errand receipt only to that person’s ref. readRoutingReceipts sees the reader’s personal ref and the project ref. src/lib/store/ref/read.ts:159–169 excludes another identity. RefMetadataSchema in metadata.ts carries no entry IDs."
+    rationale: "One person moves a project entry to personal and starts it there. A concurrent project edit survives the move at sync. Even after both clones sync, the editor cannot see the second hop to identify the open holder. This can happen within a day, outside the stated pre-sync limitation. Decide what shared evidence identifies the holder, or define an unresolved-home refusal and recovery. Test the reverse chain with two identities."
+    fails: "Unexposed assumption and masked design decision. The promised post-sync check cannot work with the specified receipt visibility."
+
+  - id: F2
+    title: Starting the revived copy by name can leave the actual home free for a second start
+    severity: major
+    locus: Spec D1.1–D1.2 and D2.5–D2.7. Tasks 2.1.b, 3.2.a and 4.5.b.
+    evidence: "src/lib/inbox/offer.ts inspectMember checks markSurvivors. errand-adoption.ts readAdoptedCapture checks openErrandHolding and then rowsInList. Task 2.1.b stops tracing at a list still holding the ID. Task 4.5.b exposes every personal Errand entry. receipts.ts latestReceiptFrom filters by the selected list."
+    rationale: "An edit revives the personal copy after a move to project. The user selects the revived copy before anyone starts the project one. No Errand holds it yet. Its start writes a personal receipt, leaving the project copy independently startable even in that clone. Define whether a named start must first reconcile the survivor and test this ordering."
+    fails: "Masked decision and race coverage. The existing test starts the actual home first. The stated unchecked-other-inbox limitation concerns offer order and readiness."
+
+  - id: F3
+    title: Carrying a late edit can change where the original returns on abandon
+    severity: major
+    locus: Spec D1.2, D1.6 and D2.1. Tasks 2.1.b and 3.4.b.
+    evidence: "In src/lib/inbox, admission.ts mayReplaceEntry excludes descriptions. carry.ts prepareSurvivorCarry keeps mover.ts’s receipt for the original ID while giving the citation a fresh ID. errand-return.ts prepareReturnEntry chooses the latest receipt’s source and otherwise defaults to personal. __tests__/unit/lib/inbox/errand-return.test.ts checks the combined returned titles. The return rule appears in arc/system/workflows/arc/supplemental/run-errand.md:153–156."
+    rationale: "A personal entry goes through project into an Errand. A revived personal edit is carried to the Errand as 2.1.b allows. The newest receipt now sends the project original to personal too, while the citation has no receipt of its own. Define how each ID retains its origin and section and assert both destinations after carry and abandon."
+    fails: "Interface contract and test strategy. The multi-hop carry breaks the return promise even when both texts survive."
+
+  - id: F4
+    title: Checking only the keeper’s description misses a concurrent Errand close
+    severity: major
+    locus: Spec D1.1 removal row and D1.7. Task 2.5.a.
+    evidence: "D1.7 requires an open Errand for a description keeper. In src/lib/store/ref, write-archive.ts copyArchiveEntries preserves companion blobs and read.ts readArchivedFolder returns them after close. record-version.ts refRecordVersion excludes placement from a description’s version. store/record-observations.ts compares version and conflict references."
+    rationale: "If the named keeper’s Errand closes after validation but before removal, its archived description still passes the proposed list observation. The removal can succeed against a keeper the command would reject on a fresh read. Observe the keeper’s primary too, recheck eligibility and test close at the batch boundary."
+    fails: "Interface contracts and D1.1. The write omits a record that determines the decision."
+
+  - id: F5
+    title: The named keeper can lose the agreed content before the other copy is removed
+    severity: major
+    locus: Spec Goal 5, D1.1, D1.7 and D2.8. Tasks 2.4.b, 2.5.a:365–380 and 5.3.b.
+    evidence: "The removal takes only --kept <list>:<id>. Task 2.5.a explicitly requires removal to land after a keeper change. Task 2.4.b allows replacement of all prose under the same ID. src/lib/store/kinds/entry-fields.ts entryVersion already distinguishes changed text."
+    rationale: "While one session removes a duplicate, another corrects the keeper’s scope so it no longer covers the duplicate. The same window exists after a merge edit succeeds. A retry sees the same ID and deletes the only remaining coverage. Bind removal to the compared or post-merge keeper version and test a text change between the two commands."
+    fails: "Masked decision and interface contract. Presence alone cannot establish continued coverage for an approved decision."
+
+  - id: F6
+    title: Fresh Markdown can reintroduce Hold and inherit a previous entry’s review decision
+    severity: major
+    locus: Spec D2.1–D2.2 and D3.1. Tasks 1.3, 2.2.a and 4.5.a.
+    evidence: "src/lib/inbox/route-prepare.ts prepareInsert passes supplied entry bytes to prepareEntryMove. inbox/entry-text.ts entryForDestination retains admitted fields through writeEntryFields. PERSONAL_FIELDS includes Hold and task 1.3.a adds Reviewed and Captured by. Task 2.2.a replaces the supplied ID. A focused entryForDestination probe preserved Hold=true for a new personal entry."
+    rationale: "A user resubmits an old capture as a fresh one, a case 2.2.a explicitly supports. The command can write Hold again or carry a previous answer and capturer to an independent entry. Specify which supplied fields a fresh addition rejects or stamps, distinguish this from moving or splitting existing work, and test copied entries in both inboxes."
+    fails: "Propagation and interface contract. Legacy readability and fresh creation require different field handling."
+
+  - id: F7
+    title: Clearing Hold needs to handle both stored spellings the writer misses
+    severity: major
+    locus: Spec D1.6 and D2.2. Tasks 1.3.a and 2.4.a.
+    evidence: "src/lib/store/concurrency/entries.ts managedFieldLine accepts a value on the next indented line and a field without a bullet. store/kinds/entry-fields.ts fieldOnLine requires a bullet and fieldItem joins only prose fields. A focused parseEntryList → writeEntryFields({Hold: undefined}) → parseEntryList probe returned Hold=true before and after for both forms."
+    rationale: "A person formats a capture with the backticked true below the label or without a bullet. The reader recognizes the hold, but the shared writer leaves it in place. A read-back check can only refuse that edit. Make clearing and replacement consume the same field spans as the reader and test moves that drop such fields."
+    fails: "Source-grounding propagation and test strategy. The planned clear operation depends on a narrower writer grammar than its reader supports."
+
+  - id: F8
+    title: Project receipt listings still load the full registry
+    severity: major
+    locus: Spec D1.9, Performance and SC8. Tasks 1.1, 2.2.b, 4.4.a and 5.6.a.
+    evidence: "src/lib/inbox/receipts.ts readRoutingReceipts uses list({asOf}) for project receipts. store/ref/backend.ts dispatches to snapshot-read.ts listSnapshotRecords. selectSnapshotTips includes refs/arc/project/registry and snapshotView takes captureRefViewState for a list. view-state.ts stateFromTrees loads every blob. Task 1.1 narrows only the point comparison."
+    rationale: "As abandoned or split units accumulate, a nonempty arc inbox project through markSurvivors, a queued offer through inspectMember and a move through prepareEntryMove all read more objects. The new triage and review paths inherit the scan. Scope registry loading for receipt lists too, before 5.6.a measures the difference."
+    fails: "Source-grounding propagation, Cost at scale and ordering. The proposed object-count check encounters another history-dependent path late in the plan."
+
+  - id: F9
+    title: A shipped strategy still promises stale starts and retained queue members
+    severity: major
+    locus: Spec Shipped text that changes. Tasks 5.5, 6.1 and 6.5.
+    evidence: "packages/arc-framework/arc/reference/strategies/arc/strategy-work-organization.md:1033–1046 says a concurrent edit stays while the start takes its old copy, and a re-ranked reference stays queued. Task 5.5 updates run-errand.md. Neither the table nor 6.5’s search covers these statements in the strategy."
+    rationale: "A reader handling a same-clone edit or reorder learns the opposite of D1.3–D1.4. Update the strategy alongside the workflow and distinguish the surviving cross-clone behavior."
+    fails: "Source-grounding propagation and missing acceptance criteria for shipped guidance."
+
+  - id: F10
+    title: Retiring inbox-remove breaks text assertions before their assigned phase
+    severity: major
+    locus: Tasks 2.1 note, 2.5.c, 3.7 and 5.3–5.4.
+    evidence: "packages/arc-framework/__tests__/integration/work-unit/routing-workflow-contract.test.ts:57–65,144 requires the literal old invocation in activation and the routing method. Task 2.5.c replaces both invocations, but the 2.1 note leaves cases that read text to Phase 5."
+    rationale: "Running integration feedback after 2.5.c or checking the Phase 3 segment fails even when the implementation is correct. Move those particular assertions with the Phase 2 text edits and leave the later workflow changes for Phase 5."
+    fails: "Ordering and dependency risks, test strategy. The command-versus-text split misses texts changed with the command."
+
+  - id: F11
+    title: The Phase 3 exit still requires failures that removing observations cannot produce
+    severity: major
+    locus: Spec Testing and SC1. Tasks 1.2.a, 3.1.a–b, Phase 3 exit and 3.7:610.
+    evidence: "D1.10 includes an already open, unnamed queue conflict and a queue changed since listing. src/lib/inbox/queue.ts checks staleExpectation before writing. Even at the write boundary, store/ref/write-current.ts staleMutation and mergeCapturedStaleWrite refuse a concurrent first queue creation with expected null independently of observations."
+    rationale: "Run the prescribed switch with a stale listing, an unnamed conflict or two first sets. No batch is reached in the first cases, and the last still refuses. A correct implementation cannot make every refusal test fail. Separate preflight and independent store guards from observation-dependent cases, and require the negative control on a mergeable existing queue."
+    fails: "Test strategy and missing acceptance criteria. The segment exit exceeds the narrower final criterion and includes independently enforced refusals."
+
+  - id: F12
+    title: The fold and merge race tests stop before the required report
+    severity: major
+    locus: Spec D1.10:495,497, D2.8 and SC1. Tasks 2.5.a, 5.3.b, 5.4 and 5.7.
+    evidence: "Tasks 2.5.a:374–376 check only the removal result and any known new home or Errand. src/lib/inbox/receipts.ts routingReceiptMutations emits nothing between two units. Only the workflow knows where it already copied the text. Task 5.7 asks for one generic mid-triage change."
+    rationale: "If someone sends an entry on between copying it into a plan and removing it, or starts the other half of a merge, every specified command assertion can pass while the report omits where the text went. Require the reporting step and test both places, including an unknown second destination and the follow-up decision."
+    fails: "Test strategy and missing acceptance criteria. Two D1.10 rows require an observable workflow outcome beyond refusal."
+
+  - id: F13
+    title: The 80% warning lacks a path through save and a test of the committed size
+    severity: major
+    locus: Spec D3.3. Task 5.2.b.
+    evidence: "src/lib/store/serialization.ts checkSerializationRules checks the hard cap on candidate bytes. store/write.ts WriteResultSchema and BatchResultSchema carry no sizes. store/projection/save.ts projectionSaveResult and save-changed.ts saveProjectionChanges return a version and possible relocks after projection processing. Task 5.2.b gives no integration cases."
+    rationale: "A projected edit is saved while another session appends to the same inbox. Either input can be below 80% while their committed merge is above it. Checking command inputs misses that warning, and printing during preparation can warn for a refused write. Plan how a successful write reports final UTF-8 size to the initiating command. Cover save, a multi-list command and a refused write."
+    fails: "Interface contracts and test strategy for a cross-command requirement on shared storage code."
+
+  - id: F14
+    title: The partial-close exception lacks a test at the write boundary
+    severity: major
+    locus: Spec D1.1 and D1.5. Tasks 2.5.a and 3.4.c.
+    evidence: "src/lib/inbox/partial-origin.ts removePartialOrigin delegates the bound ID to removeInboxEntry. handlers/errand-entry-storage.ts settleStorePartialCapture treats refusal differently from retained. Task 2.5.a changes ordinary stale removals to refusals and tests a successful done record. Task 3.4.c specifies no interleaving. __tests__/unit/lib/inbox/partial-origin.test.ts covers consumption, replay and legacy digests."
+    rationale: "An edit saved after close checks its capture must leave the changed entry, finish closing and record no false removal. An unrelated capture must retry and record done once. The generic removal tests demand a different outcome and the Phase 3 concurrency exercise uses full protection. Add both cases through settlement and marker release."
+    fails: "Test strategy. The exception to the new refusal rule is untested where a stale write would cross it."
+
+  - id: F15
+    title: A member first queued during a partial start escapes the existing drop guard
+    severity: minor
+    locus: Spec D1.4. Task 3.3.
+    evidence: "In src/lib/inbox/errand-adoption.ts a partial start plans no writes for an unqueued entry. src/handlers/errand-entry-storage.ts completePartialQueueDrop returns on !writes.length. src/lib/errand/open.ts:313–330 still returns originEntry."
+    rationale: "A named start sees no member, then a queue set adds that entry before the marker lands. Test the empty-plan case and key the fresh drop on the returned origin, so the new reference also comes off."
+    fails: "Test strategy. The intended result is inferable, but a re-rank test alone misses this branch."
+
+  - id: F16
+    title: Correction — the receipt reader drops the evidence needed for deletion
+    severity: minor
+    locus: Spec D3.5:845 and task 2.2.b.
+    evidence: "src/lib/inbox/receipts.ts readRoutingReceipts returns only parsed payloads. store/kinds/routing-receipt.ts has no storage key or version. store/write.ts MutationSchema requires a reference and a non-null expected version for removal."
+    rationale: "The first eligible cleanup needs the exact stored copy in each touched ref. Keep those references and versions alongside the parsed receipts from the initial read so the move can delete them without a second scan."
+    fails: "Source-grounding correction. The existing read obtains the records but its return value loses the mutation evidence."
+
+  - id: F17
+    title: Correction — set-aside inbound entries lose Reviewed before age is calculated
+    severity: minor
+    locus: Spec D3.1 and task 1.3.c.
+    evidence: "src/lib/inbox/listing.ts:91 and session-init/inbound-back-pressure.ts:51 map malformed rows through inbox/pending.ts setAsidePending before calling inboundPendingFigures. A parser probe with malformed Cites and valid Created and Reviewed produced only Created."
+    rationale: "An old inbound entry reviewed yesterday but malformed elsewhere can still trigger an age warning today. Carry the readable Reviewed field through this adapter and check the age in both callers."
+    fails: "Source-grounding propagation. Changing the shared age function alone misses the malformed-row path."
+
+  - id: F18
+    title: Correction — the stated result of losing the scope window is too broad
+    severity: minor
+    locus: Spec D2.8:699 and task 2.1.a.
+    evidence: "src/lib/status/slug-position.ts projectScopeWindow can close the window in verification. src/lib/inbox/admission.ts acceptsEntries rejects Integrating, Shipped or completed destinations. Task 2.1.a already requires a refusal when admission changes."
+    rationale: "If a unit enters integration after the last status check but before routing, the observed primary changes and the recheck refuses. Limit the promise that the unit still gets the entry to window changes that leave it admissible."
+    fails: "Source-grounding correction. The implementation task already requires the right behavior."
+
+withstood:
+  - "The revised queue conflict design distinguishes member conflicts, whole-document conflicts and unreadable evidence. The store’s explicit resolves mechanism and entry-level conflict inspection support that distinction."
+  - "The retry plan preserves the Errand generation across attempts and separates entry replanning from branch and checkout provisioning. The relevant overlap with origin/feat/review-orchestration-right-sizing is identified in the tasks, including the provenance and Errand runtime changes."
+  - "The commit-message change can retain the existing Git execution wrapper. src/lib/store/ref/repository-context.ts preserves the execution options while supplying identity handling for commit-tree."
+  - "The structural phase and verifier arrangement follows strategy-task-list-formatting.md. The supplemental workflow is covered by packages/arc-framework/init-recipe.json:70."
+  - "A direct parser probe found 161 project inbox entries with 161 distinct IDs. All 161 have Kind and Area labels without the managed backticks. The planned repository edit addresses that actual input."
+  - "The stated pre-sync competing-start limitation remains consistent with the following errand-queue-lists unit’s deferred publication work. The clone has no refs/arc/*, so the historical store measurements, memory figures and repository latency could not be independently reproduced."
+
+verdict: "No, Andrew. An engineer would have to resolve receipt visibility and several write contracts, and would encounter verification failures in the prescribed order. Runner independent, artifact scope, full depth. No personal or session-context files loaded."
+
+Findings: 1 critical, 13 major, 4 minor
