@@ -42,7 +42,7 @@ function execWithCompletedProjection(options: { ancestry?: boolean; includeProje
     }
     if (args[0] === "rev-parse" && args.includes("origin/feat/sample")) throw new Error("no upstream");
     if (args[0] === "rev-parse") return { stdout: `${baseOid}\n` };
-    if (args[0] === "cherry") return { stdout: "" };
+    if (args[0] === "cherry" || args[0] === "rev-list") return { stdout: "" };
     throw new Error(`unexpected git command: ${args.join(" ")}`);
   };
 }
@@ -77,6 +77,7 @@ describe("shipped teardown retirement evidence", () => {
     const exec: GitExec = async (_cmd, args) => {
       if (args[0] === "rev-parse" && args.includes("origin/feat/sample")) throw new Error("no upstream");
       if (args[0] === "rev-parse") return { stdout: `${baseOid}\n` };
+      if (args[0] === "rev-list") return { stdout: "" };
       if (args[0] === "cherry") {
         observedBaseRefs.push(args[1] ?? "");
         return { stdout: "" };

@@ -229,15 +229,17 @@ async function prepareCreatedBranch(ctx: Bound, branch: string): Promise<boolean
   }
   return true;
 }
+const UNCONFIRMED_LANDING = "ARC could not confirm that its commits landed in base";
+function recordedLanding(ctx: Bound): string | undefined { return ctx.evidence.record.links?.landingCommit?.sha; }
 async function reapRetiringBranch(ctx: Bound, link: RetirementLink, generation: RetiringGeneration): Promise<{ local: boolean; remote: boolean }> {
   return locked(ctx, async () => {
     if (!await mayRetireBranch(ctx, link)) return { local: false, remote: false };
     const branch = workBranchName(link.ref);
     const local = await localLifecycleTip(ctx.exec, ctx.cwd, `refs/heads/${branch}`), tracking = await localLifecycleTip(ctx.exec, ctx.cwd, `refs/remotes/origin/${branch}`);
     if (local !== generation.localHead || tracking !== generation.trackingHead) throw new Error("The retiring branch ref generation changed; retry teardown.");
-    const landed = tracking === null || await isLandedInBase(ctx.exec, tracking, ctx.baseOid);
+    const landed = tracking === null || await isLandedInBase(ctx.exec, tracking, ctx.baseOid, recordedLanding(ctx));
     if (ctx.evidence.rule === "landed" && local !== null) {
-      const safety = await assessReapSafety(ctx.exec, { branch, base: ctx.baseOid });
+      const safety = await assessReapSafety(ctx.exec, { branch, base: ctx.baseOid, landing: recordedLanding(ctx) });
       if (!safety.safe) { ctx.notices.push(`Kept ${branch}: ${safety.reason}`); return { local: false, remote: false }; }
     }
     if (!await prepareCreatedBranch(ctx, branch)) return { local: false, remote: false };
@@ -314,7 +316,7 @@ async function readRetiringGeneration(ctx: Bound, retiring: string | null): Prom
 
 async function reapRetiringRemote(ctx: Bound, branch: string, landed: boolean, localHead: string | null): Promise<{ deleted: boolean; keepTracking: boolean }> {
   if (ctx.evidence.rule === "landed" && !landed) {
-    ctx.notices.push(`Kept origin/${branch}: its commits have not landed in base.`);
+    ctx.notices.push(`Kept origin/${branch}: ${UNCONFIRMED_LANDING}.`);
     return { deleted: false, keepTracking: true };
   }
   if (!await hasOrigin(ctx)) return { deleted: false, keepTracking: false };
@@ -331,10 +333,10 @@ async function reapRetiringRemote(ctx: Bound, branch: string, landed: boolean, l
     return { deleted: false, keepTracking: true };
   }
   const safe = ctx.evidence.rule === "discard" ? localHead !== null && await isContainedIn(ctx.exec, advertised, localHead)
-    : await isLandedInBase(ctx.exec, advertised, ctx.baseOid);
+    : await isLandedInBase(ctx.exec, advertised, ctx.baseOid, recordedLanding(ctx));
   if (!safe) {
     ctx.notices.push(`Kept origin/${branch}: ${ctx.evidence.rule === "discard"
-      ? "its advertised tip is not contained in the retiring local branch" : "its commits have not landed in base"}.`);
+      ? "its advertised tip is not contained in the retiring local branch" : UNCONFIRMED_LANDING}.`);
     return { deleted: false, keepTracking: true };
   }
   const result = await deleteRemoteBranch(ctx.exec, "origin", branch, advertised);

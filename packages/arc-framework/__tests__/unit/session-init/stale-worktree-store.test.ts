@@ -31,6 +31,7 @@ const checkout = { path: "/checkout", branch: null, head, detached: true, primar
 async function options(store: NonNullable<RunStaleWorktreeSweepOptions["store"]>, subject: ReturnType<typeof boundWorkUnitSubject> | undefined, merged = true, spawned = true): Promise<RunStaleWorktreeSweepOptions> {
   const exec: GitExec = async (_command, args) => {
     if (args[0] === "worktree") return { stdout: worktreePorcelainZ(`worktree /primary\nHEAD ${base}\nbranch refs/heads/main`) };
+    if (args[0] === "rev-list") { expect(args).toEqual(["rev-list", "--min-parents=2", head, `^${base}`]); return { stdout: "" }; }
     if (args[0] === "cherry") { expect(args).toEqual(["cherry", base, head]); return { stdout: merged ? "" : `+ ${head}\n` }; }
     if (args[0] === "status") return { stdout: "" };
     throw new Error(`Unexpected Git ${args.join(" ")}`);
@@ -409,7 +410,7 @@ it.each([false, true])("offers only the archived holder's teardown beside live w
   const ended = { ...checkout, branch: detached ? null : "feat/archived", detached };
   const liveCheckout = { ...checkout, path: "/live", branch: "feat/live", detached: false };
   const input = await withDerivedRows({ ...original,
-    exec: async (command, args, opts) => args[0] === "cherry" ? { stdout: "" } : original.exec(command, args, opts),
+    exec: async (command, args, opts) => args[0] === "cherry" || args[0] === "rev-list" ? { stdout: "" } : original.exec(command, args, opts),
     scanWorktrees: async () => ({ ok: true, worktrees: [ended, liveCheckout] }),
     readMarker: async path => ({ kind: "present", marker: { spawnedByArc: true, wuName: "done",
       createdFor: boundWorkUnitSubject(path === "/live" ? live : archived), spawningIdentity: "test-user", createdAt: "2026-10-14T00:00:00Z" } }),
@@ -442,4 +443,26 @@ it.each([false, true])("reports a pre-store work-unit husk blocked for manual cl
     actions: [{ text: expect.stringContaining("manual decision") }] })]);
   expect(JSON.stringify(result.worktrees)).not.toContain("arc teardown");
   expect(StaleWorktreeSweepResultSchema.safeParse(result).success).toBe(true);
+});
+
+it.each([
+  { landing: "whole", decision: { action: "removable" } },
+  { landing: "partial", decision: { action: "blocked", reason: "unmerged" } },
+])("offers a squashed checkout for removal only when its recorded landing holds it ($landing)", async ({ landing, decision }) => {
+  const h = createLifecycleHarness(), sha = "e".repeat(40);
+  const primary = await h.seedMeta("done", { state: "Shipped", currentWorkflow: null },
+    { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") },
+    { branches: [{ repository: "project", ref: "feat/done", linkedAs: "created", excluded: [] }], landingCommit: { repository: "project", sha } });
+  const input = await options(h.store, boundWorkUnitSubject(primary), false);
+  const exec: GitExec = async (command, args, execOptions) => {
+    if (args[0] === "merge-base") return { stdout: "" };
+    if (args[0] === "rev-parse" && args.at(-1) === `${sha}^{tree}`) return { stdout: "landed-tree" };
+    if (args[0] === "merge-tree") {
+      expect(args).toEqual(["merge-tree", "--write-tree", `${sha}^1`, head]);
+      return { stdout: landing === "whole" ? "landed-tree" : "later-tree" };
+    }
+    return input.exec(command, args, execOptions);
+  };
+  const result = await runStaleWorktreeSweep({ ...input, exec });
+  expect(result.worktrees).toMatchObject([{ kind: "detached", worktreePath: checkout.path, decision }]);
 });

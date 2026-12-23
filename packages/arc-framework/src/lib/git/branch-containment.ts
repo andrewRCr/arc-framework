@@ -8,12 +8,12 @@
  * in its remote upstream (pushed — the work lives on the remote) or have landed
  * in `base` (merged — the work lives there).
  *
- * The base check is **merge-strategy-independent** via {@link isLandedInBase}
- * (`git cherry`, patch identity), so it holds even when the remote-tracking ref
- * is gone — the auto-delete-on-merge / pruning-pull case where a reachability or
- * upstream-only check false-negatives a fully-merged branch. The one residual it
- * cannot prove is a *multi-commit squash* (N patch-ids collapsed into one); that
- * needs `--force` or a platform PR-state signal.
+ * The base check ({@link isLandedInBase}) holds for a merge, a rebase or a squash,
+ * and when the remote-tracking ref is gone, as after a host deletes a merged
+ * branch. It accepts either of two proofs: every commit's patch is on base and
+ * no merge commit on the branch is missing from it, or the recorded landing
+ * commit already holds everything the branch would add. A squash of several
+ * commits needs the second, because it collapses their patches into one.
  *
  * The git seam is injected (three-layer architecture).
  *
@@ -41,6 +41,8 @@ export interface AssessReapSafetyParams {
   base: string;
   /** The remote whose upstream containment proves preservation; defaults to `origin`. */
   remote?: string;
+  /** The commit recorded as having landed the branch, when there is one; its repository need not be checked first. */
+  landing?: string;
 }
 
 /**
@@ -65,24 +67,22 @@ export async function isContainedIn(exec: GitExec, ref: string, container: strin
 }
 
 /**
- * Whether every commit on `branch` has landed in `base` by patch identity, via
- * `git cherry <base> <branch>`. Each output line is `+ <sha>` (a commit with no
- * patch-equivalent in `base` — unmerged) or `- <sha>` (an equivalent is already
- * there). No `+` line → every commit landed.
+ * whether `branch` carries a merge commit that `base` lacks
  *
- * This subsumes ancestry (merge-commit / fast-forward — the commits are literally
- * in `base`) and additionally catches rebase and single-commit squash (the SHA
- * differs but the patch matches). A *multi-commit* squash collapses N commits'
- * patch-ids into one, so its members cannot be matched here — that residual needs
- * `--force` or a platform PR-state signal. Any exec failure reads as not-landed
- * (the safe default).
- *
- * @param exec - Injected git executor.
- * @param branch - The branch tested for having landed.
- * @param base - The integration base its commits should have landed in.
- * @returns Whether every commit on `branch` is patch-present in `base`.
+ * `git cherry` never lists merge commits, so work that only a merge holds, such as a file added while resolving it,
+ * is invisible to a patch comparison.
  */
-export async function isLandedInBase(exec: GitExec, branch: string, base: string): Promise<boolean> {
+export async function carriesUnlandedMerge(exec: GitExec, branch: string, base: string): Promise<boolean> {
+  const args = ["rev-list", "--min-parents=2", branch, `^${base}`];
+  try {
+    return (await exec("git", args)).stdout.trim() !== "";
+  } catch (error) {
+    throw new Error(`Merge commits on '${branch}' could not be compared with base: ${error instanceof Error ? error.message : String(error)} Run git ${args.join(" ")}, repair the Git error, then retry.`, { cause: error });
+  }
+}
+
+/** whether base holds a patch equal to every commit on `branch`, saying nothing about its merge commits */
+export async function patchesLandedInBase(exec: GitExec, branch: string, base: string): Promise<boolean> {
   try {
     const { stdout } = await exec("git", ["cherry", base, branch]);
     return stdout.split("\n").every((line) => !line.startsWith("+"));
@@ -92,17 +92,63 @@ export async function isLandedInBase(exec: GitExec, branch: string, base: string
 }
 
 /**
- * Prove patch containment without collapsing local execution or parse failures.
+ * whether the commit that landed a branch already holds everything the branch would add
+ *
+ * True only when `landing` is on `base` and merging `branch` into the landing's first parent gives exactly the
+ * landing's tree. That holds for a merge, a squash or a rebase of any number of commits, and stops holding once the
+ * branch gains work the landing lacks. A conflict, a missing commit or a Git without `merge-tree --write-tree` proves
+ * nothing, so each reads as false. A landing recorded for another repository fails the same way.
+ */
+export async function landingHoldsBranch(exec: GitExec, branch: string, base: string, landing: string): Promise<boolean> {
+  try {
+    await exec("git", ["merge-base", "--is-ancestor", landing, base]);
+    const landed = (await exec("git", ["rev-parse", "--verify", `${landing}^{tree}`])).stdout.trim();
+    const merged = (await exec("git", ["merge-tree", "--write-tree", `${landing}^1`, branch])).stdout.trim();
+    return landed !== "" && merged === landed;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether everything on `branch` has landed in `base`, by patch identity or
+ * else by its recorded landing commit.
+ *
+ * `git cherry <base> <branch>` prints `+ <sha>` for a commit with no
+ * patch-equivalent in `base` and `- <sha>` for one already there. It covers a
+ * merge commit, a fast-forward, a rebase and a squash of one commit, and it says
+ * nothing about merge commits, so one that base lacks also fails this proof.
+ * Any exec failure reads as not landed (the safe default).
+ *
+ * @param exec - Injected git executor.
+ * @param branch - The branch tested for having landed.
+ * @param base - The integration base its commits should have landed in.
+ * @param landing - The commit recorded as having landed the branch, when there is one.
+ * @returns Whether `base` holds everything `branch` carries.
+ */
+export async function isLandedInBase(exec: GitExec, branch: string, base: string, landing?: string): Promise<boolean> {
+  try {
+    if (await patchesLandedInBase(exec, branch, base) && !await carriesUnlandedMerge(exec, branch, base)) return true;
+  } catch {
+    // the recorded landing can still show it
+  }
+  return landing !== undefined && landingHoldsBranch(exec, branch, base, landing);
+}
+
+/**
+ * Prove a landing without collapsing local execution or parse failures.
  *
  * @param exec - Git executor bound to the caller's object-access policy.
  * @param branch - Local ref or exact advertised source commit tested for landing.
  * @param base - Exact advertised base commit.
- * @returns Whether every branch-side commit is patch-present in the base.
+ * @param landing - The commit recorded as having landed the branch, when there is one.
+ * @returns Whether the base holds everything the branch carries.
  */
 export async function isLandedInBaseStrict(
   exec: GitExec,
   branch: string,
   base: string,
+  landing?: string,
 ): Promise<boolean> {
   const { stdout } = await exec("git", ["cherry", base, branch]);
   const lines = stdout === ""
@@ -114,7 +160,8 @@ export async function isLandedInBaseStrict(
     if (match === null) throw new Error("Malformed git cherry output.");
     if (match[1] === "+") landed = false;
   }
-  return landed;
+  if (landed && !await carriesUnlandedMerge(exec, branch, base)) return true;
+  return landing !== undefined && landingHoldsBranch(exec, branch, base, landing);
 }
 
 /**
@@ -122,11 +169,9 @@ export async function isLandedInBaseStrict(
  * local delete loses nothing.
  *
  * Safe when the branch is contained in its remote upstream (`<remote>/<branch>`,
- * pushed) or has landed in `base` (merged, by any provable strategy). Unsafe
- * only when neither holds — an unpushed, unmerged branch, or a multi-commit
- * squash whose remote ref was already pruned (preserved under no name git can
- * check). The upstream leg uses exact reachability; the base leg uses patch
- * identity, so a pruned remote-tracking ref never false-negatives a merge.
+ * pushed) or has landed in `base` ({@link isLandedInBase}). Unsafe when neither
+ * can be shown, which is not proof that the work is unmerged: a squash of several
+ * commits with no recorded landing reads the same way.
  *
  * @param exec - Injected git executor.
  * @param params - The branch, base, and optional remote.
@@ -147,13 +192,13 @@ export async function assessReapSafety(exec: GitExec, params: AssessReapSafetyPa
   if (upstreamExists && (await isContainedIn(exec, branch, upstream))) {
     return { safe: true, reason: "" };
   }
-  if (await isLandedInBase(exec, branch, base)) {
+  if (await isLandedInBase(exec, branch, base, params.landing)) {
     return { safe: true, reason: "" };
   }
   return {
     safe: false,
     reason: upstreamExists
-      ? `'${branch}' has commits not on its upstream or landed in '${base}'`
-      : `'${branch}' is unmerged (not landed in '${base}') and unpushed — push or merge it first, or remove it manually`,
+      ? `could not confirm that '${branch}' landed in '${base}', and it has commits its upstream lacks`
+      : `could not confirm that '${branch}' landed in '${base}', and it has no upstream branch; delete it by hand if its work is already there`,
   };
 }

@@ -29,4 +29,24 @@ describe("native husk advisory evidence", () => {
     unavailable.read = () => Promise.reject(new Error("store unavailable"));
     await expect(check(unavailable)).rejects.toThrow("store unavailable");
   });
+
+  it.each([true, false])("accepts a squashed head only when its recorded landing holds it (whole=%s)", async whole => {
+    const h = createLifecycleHarness(), sha = "a".repeat(40), landing = "e".repeat(40);
+    const meta = await h.seedMeta("demo", { state: "Shipped", currentWorkflow: null },
+      { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") },
+      { branches: [{ repository: "repo", ref: "feat/demo", linkedAs: "created", excluded: [] }], landingCommit: { repository: "repo", sha: landing } });
+    const subject = boundWorkUnitSubject(meta);
+    const marker = { spawnedByArc: true, createdFor: subject, spawningIdentity: "test-user", createdAt: "2026-11-13T00:00:00Z",
+      husk: makeHuskStamp({ sha, at: "2026-11-13T00:00:00Z", subject, branch: "feat/demo",
+        authorization: "merged-preserved", evidence: { kind: "shipped", expectedLifecycle: "completed",
+          resultDigest: canonicalDigest(meta.content), baseProofOid: sha } }) };
+    const exec: GitExec = async (_command, args) => {
+      if (args[0] === "cherry") return { stdout: `+ ${sha}\n` };
+      if (args[0] === "rev-list" && args.at(-1) === "^refs/remotes/origin/feat/demo") return { stdout: `${sha}\n` };
+      if (args[0] === "rev-parse") return { stdout: "landed-tree" };
+      if (args[0] === "merge-tree") return { stdout: whole ? "landed-tree" : "later-tree" };
+      return { stdout: "" };
+    };
+    await expect(validateStoreHuskEvidence({ store: h.store, exec, marker, baseOid: sha })).resolves.toBe(whole);
+  });
 });

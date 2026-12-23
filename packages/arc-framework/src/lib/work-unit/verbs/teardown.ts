@@ -1027,8 +1027,8 @@ async function teardownBranchProjection(
       if (!branchDeleted) {
         if (!localBranchDeleteFailed) {
           notices.push(
-            `Branch \`${branchForCleanup}\` is not contained on its upstream or landed in \`${baseRef}\` — left intact ` +
-              `(unpushed, unmerged commits would be lost).`,
+            `Could not confirm that branch \`${branchForCleanup}\` is on its upstream or landed in \`${baseRef}\` — left ` +
+              `intact; delete it by hand if its work is already there.`,
           );
         }
       } else if (landedInBase) {

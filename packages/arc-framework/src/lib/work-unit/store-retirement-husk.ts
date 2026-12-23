@@ -76,7 +76,7 @@ async function readHusk(input: HuskInput, worktrees: readonly RegisteredWorktree
   return { path: checkout.path, head: checkout.head, marker: marker.marker };
 }
 async function stampedHeadPreserved(input: EvidenceInput, sha: string, branch: string): Promise<boolean> {
-  return await isLandedInBase(input.ctx.exec, sha, input.baseOid)
+  return await isLandedInBase(input.ctx.exec, sha, input.baseOid, input.evidence.record.links?.landingCommit?.sha)
     || await isContainedIn(input.ctx.exec, sha, `refs/remotes/origin/${branch}`);
 }
 async function huskEvidenceMatches(input: EvidenceInput, stamp: NonNullable<WorktreeMarker["husk"]>["evidence"]): Promise<boolean> {

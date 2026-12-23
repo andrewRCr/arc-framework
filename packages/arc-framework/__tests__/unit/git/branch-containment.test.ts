@@ -47,17 +47,40 @@ describe("isLandedInBase", () => {
   it("is true for empty cherry output (nothing ahead of base)", async () => {
     const { exec, calls } = makeExec();
     expect(await isLandedInBase(exec, "feat/x", "main")).toBe(true);
-    expect(calls.map(({ command, args }) => [command, ...args])).toEqual([["git", "cherry", "main", "feat/x"]]);
+    expect(calls.map(({ command, args }) => [command, ...args])).toEqual([
+      ["git", "cherry", "main", "feat/x"],
+      ["git", "rev-list", "--min-parents=2", "feat/x", "^main"],
+    ]);
   });
 
   it("is true when every commit has a patch-equivalent in base (rebase / single-commit squash → all '-')", async () => {
-    const { exec } = makeExec({ stdoutFor: () => "- 1111111\n- 2222222\n" });
+    const { exec } = makeExec({ stdoutFor: (args) => args[0] === "cherry" ? "- 1111111\n- 2222222\n" : "" });
     expect(await isLandedInBase(exec, "feat/x", "main")).toBe(true);
   });
 
   it("is false when any commit has no patch-equivalent in base ('+')", async () => {
     const { exec } = makeExec({ stdoutFor: () => "- 1111111\n+ 3333333\n" });
     expect(await isLandedInBase(exec, "feat/x", "main")).toBe(false);
+  });
+
+  it("is false when the merge commits cannot be listed, though every patch landed", async () => {
+    const { exec } = makeExec({ failOn: (args) => args[0] === "rev-list" });
+    expect(await isLandedInBase(exec, "feat/x", "main")).toBe(false);
+  });
+
+  it("asks for the recorded landing only when the patches cannot show it", async () => {
+    const { exec, calls } = makeExec();
+    expect(await isLandedInBase(exec, "feat/x", "main", "abc123")).toBe(true);
+    expect(calls.some(({ args }) => args[0] === "merge-tree")).toBe(false);
+  });
+
+  it("is false when Git cannot write the merge that would check a recorded landing", async () => {
+    const { exec, calls } = makeExec({
+      failOn: (args) => args[0] === "merge-tree",
+      stdoutFor: (args) => (args[0] === "cherry" ? "+ 3333333\n" : args[0] === "rev-parse" ? "tree\n" : ""),
+    });
+    expect(await isLandedInBase(exec, "feat/x", "main", "abc123")).toBe(false);
+    expect(calls.at(-1)?.args).toEqual(["merge-tree", "--write-tree", "abc123^1", "feat/x"]);
   });
 
   it("reads an exec failure as not-landed (safe default)", async () => {
@@ -93,6 +116,7 @@ describe("assessReapSafety", () => {
     expect(calls.map(({ command, args }) => [command, ...args])).toEqual([
       ["git", "rev-parse", "--verify", "--quiet", "origin/feat/x"],
       ["git", "cherry", "main", "feat/x"],
+      ["git", "rev-list", "--min-parents=2", "feat/x", "^main"],
     ]);
   });
 
@@ -100,8 +124,8 @@ describe("assessReapSafety", () => {
     // upstream exists but branch is ahead of it (rev-list non-empty); cherry → landed.
     const { exec } = makeExec({
       stdoutFor: (args) => {
-        if (args[0] === "rev-list") return "aaaa\n"; // ahead of upstream
-        return ""; // cherry empty → landed
+        if (args[0] === "rev-list" && args[1] !== "--min-parents=2") return "aaaa\n"; // ahead of upstream
+        return ""; // cherry empty and no unlanded merge → landed
       },
     });
     expect(await assessReapSafety(exec, { branch: "feat/x", base: "main" })).toEqual({
@@ -110,17 +134,17 @@ describe("assessReapSafety", () => {
     });
   });
 
-  it("is unsafe (unpushed message) when no upstream and not landed in base", async () => {
+  it("is unsafe when no upstream and not landed in base", async () => {
     const { exec } = makeExec({
       failOn: (args) => args[0] === "rev-parse",
       stdoutFor: (args) => (args[0] === "cherry" ? "+ 3333333\n" : ""),
     });
     const result = await assessReapSafety(exec, { branch: "fix/wip", base: "main" });
     expect(result.safe).toBe(false);
-    expect(result.reason).toMatch(/unmerged.*unpushed/u);
+    expect(result.reason).toMatch(/could not confirm that 'fix\/wip' landed in 'main', and it has no upstream branch/u);
   });
 
-  it("is unsafe (upstream message) when ahead of upstream and not landed in base", async () => {
+  it("is unsafe when ahead of upstream and not landed in base", async () => {
     const { exec } = makeExec({
       stdoutFor: (args) => {
         if (args[0] === "rev-list") return "aaaa\n"; // ahead of upstream
@@ -130,7 +154,7 @@ describe("assessReapSafety", () => {
     });
     const result = await assessReapSafety(exec, { branch: "feat/x", base: "main" });
     expect(result.safe).toBe(false);
-    expect(result.reason).toMatch(/not on its upstream or landed/u);
+    expect(result.reason).toMatch(/could not confirm that 'feat\/x' landed in 'main', and it has commits its upstream lacks/u);
   });
 
   it("honors an explicit remote for the upstream", async () => {

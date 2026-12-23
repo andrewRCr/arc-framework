@@ -111,6 +111,7 @@ describe("reconcileBranch", () => {
     expect(calls).toEqual([
       ["git", "rev-parse", "--verify", "--quiet", "origin/feat/demo-wu"],
       ["git", "cherry", "main", "feat/demo-wu"],
+      ["git", "rev-list", "--min-parents=2", "feat/demo-wu", "^main"],
       ["git", "branch", "-D", "feat/demo-wu"],
     ]);
   });
@@ -119,7 +120,7 @@ describe("reconcileBranch", () => {
     // Upstream exists but stale (rev-list non-empty → not contained); cherry shows
     // the rewritten commits are patch-present in base → safe.
     const { ctx, calls } = buildCtx(undefined, undefined, (args) => {
-      if (args[0] === "rev-list") return "abc123\n";
+      if (args[0] === "rev-list") return args[1] === "--min-parents=2" ? "" : "abc123\n";
       if (args[0] === "cherry") return "- abc123\n";
       return "";
     });

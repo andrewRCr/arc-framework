@@ -7,6 +7,9 @@ import { DerivedCheckoutRowSchema } from "../../../src/lib/locus/derived-schema.
 import type { DerivedCheckoutRow } from "../../../src/lib/locus/derived-roster.js";
 import type { GitExec } from "../../../src/lib/git/exec.js";
 import { worktreePorcelainZ } from "../../helpers/worktree-porcelain.js";
+import { createLifecycleHarness } from "../../helpers/store/lifecycle-harness.js";
+import { boundWorkUnitSubject } from "../../helpers/store/bound-checkout.js";
+import { ArchiveQuarterSchema } from "../../../src/lib/kernel/index.js";
 
 const diagnostic = { code: "work-unit-locus-conflict", message: "Work unit 'demo' has multiple marker holders: /wt/one, /wt/two. Inspect and release the stray checkout's claim." };
 function row(path: string, unresolved: boolean, administrative: boolean): DerivedCheckoutRow {
@@ -28,6 +31,7 @@ it.each([
   const exec: GitExec = async (_command, args) => {
     if (args[0] === "worktree") return { stdout: worktreePorcelainZ("worktree /primary\nHEAD 1111111111111111111111111111111111111111\nbranch refs/heads/main\n") };
     if (args[0] === "status") return { stdout: "" };
+    if (args[0] === "rev-list" && args[1] === "--min-parents=2") return { stdout: "" };
     if (args[0] === "cherry") return { stdout: scenario.merged ? "" : `+ ${"d".repeat(40)}\n` };
     throw new Error(`Unexpected Git: ${args.join(" ")}`);
   };
@@ -59,7 +63,7 @@ it.each([
 it.each([undefined, "11111111-1111-4111-8111-111111111111"])("offers the derived holder's teardown operand (%s)", async uid => {
   const exec: GitExec = async (_command, args) => {
     if (args[0] === "worktree") return { stdout: worktreePorcelainZ("worktree /primary\nHEAD 1111111111111111111111111111111111111111\nbranch refs/heads/main\n") };
-    if (args[0] === "status" || args[0] === "cherry") return { stdout: "" };
+    if (args[0] === "status" || args[0] === "cherry" || args[0] === "rev-list") return { stdout: "" };
     throw new Error(`Unexpected Git: ${args.join(" ")}`);
   };
   const derived = row("/wt/one", false, false);
@@ -74,4 +78,29 @@ it.each([undefined, "11111111-1111-4111-8111-111111111111"])("offers the derived
   expect(result).toMatchObject({ kind: "resolved", candidate: { proposedAction: "removable", workUnitName: operand } });
   expect(inferBranchGoneRecovery(result, { state: "clean", fileCount: 0 }).actions)
     .toContainEqual({ argv: ["arc", "teardown", operand], text: `arc teardown ${operand}` });
+});
+
+it.each([
+  { landing: "whole", action: "removable" },
+  { landing: "partial", action: "switch" },
+])("reads a squashed branch's landing from its completed record ($landing)", async ({ landing, action }) => {
+  const h = createLifecycleHarness(), sha = "e".repeat(40);
+  const meta = await h.seedMeta("demo", { state: "Shipped", currentWorkflow: null },
+    { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") },
+    { branches: [{ repository: "project", ref: "feat/one", linkedAs: "created", excluded: [] }], landingCommit: { repository: "project", sha } });
+  const subject = boundWorkUnitSubject(meta);
+  const exec: GitExec = async (_command, args) => {
+    if (args[0] === "worktree") return { stdout: worktreePorcelainZ("worktree /primary\nHEAD 1111111111111111111111111111111111111111\nbranch refs/heads/main\n") };
+    if (args[0] === "status" || args[0] === "merge-base") return { stdout: "" };
+    if (args[0] === "cherry") return { stdout: `+ ${"d".repeat(40)}\n` };
+    if (args[0] === "rev-parse" && args.at(-1) === `${sha}^{tree}`) return { stdout: "landed-tree" };
+    if (args[0] === "merge-tree") return { stdout: landing === "whole" ? "landed-tree" : "later-tree" };
+    throw new Error(`Unexpected Git: ${args.join(" ")}`);
+  };
+  const result = await runBranchGoneRecovery({ store: h.store, currentBranch: "feat/gone", baseBranch: "main", recentBranches: [], exec,
+    roster: { entries: [{ worktreePath: "/wt/one", branch: "feat/one", workUnit: "demo", metaFilePath: "/wt/one/meta-demo.md" }], warnings: [] },
+    derivedRoster: [DerivedCheckoutRowSchema.parse({ ...row("/wt/one", false, false), subject: { kind: "work-unit", key: "demo", uid: subject.uid } })],
+    folderExists: async () => true,
+    readMarker: async () => ({ kind: "present", marker: { spawnedByArc: true, wuName: "demo", createdFor: subject, spawningIdentity: "test-user", createdAt: "2026-10-16T00:00:00Z" } }) });
+  expect(result).toMatchObject({ kind: "resolved", candidate: { proposedAction: action } });
 });
