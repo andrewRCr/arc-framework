@@ -14,6 +14,8 @@ import { createSessionStatusContext } from "../../src/handlers/status/session-co
 import { composeSessionInitStatus } from "../../src/handlers/status.js";
 
 import { runStaleWorktreeSweep } from "../../src/lib/session-init/stale-worktree-sweep.js";
+import { compileCleanupOrientation } from "../../src/commands/agenda/cleanup.js";
+import { createAgendaFixtureInput } from "../helpers/agenda-fixtures.js";
 import { StaleWorktreeSweepResultSchema } from "../../src/lib/session-init/stale-worktree-sweep-schema.js";
 import { readStoreRetirementEvidence } from "../../src/lib/work-unit/store-retirement-evidence.js";
 import { runTeardownForOperand } from "../../src/handlers/teardown-operand.js";
@@ -192,20 +194,37 @@ it("offers no retry without remote evidence for a husk whose projection release 
   expect(husk?.actions).toBeUndefined();
 }, 60_000);
 
-it("reports a manual husk's commit that no branch holds until its HEAD is back at the stamped commit", async () => {
-  const h = await target(), path = join(h.root, "checkout-pre-store");
+/** the switch session start prints for a moved husk, split into the arguments a shell would pass Git */
+async function printedSwitch(h: Awaited<ReturnType<typeof target>>, path: string): Promise<string[]> {
+  const surfaces = compileCleanupOrientation(createAgendaFixtureInput(await compose(h), { signals: { next: true } }));
+  const text = surfaces.flatMap(surface => surface.steps).map(step => step.type === "render" ? step.text : "").join("\n");
+  const command = text.split("`").find(part => part.startsWith("git -C ") && part.includes(" switch ") && part.includes(path));
+  if (command === undefined) throw new Error(`Expected the printed switch: ${text}`);
+  return [...command.matchAll(/'([^']*)'|(\S+)/gu)].map(match => match[1] ?? match[2] ?? "").slice(1);
+}
+
+it("returns a manual husk's moved HEAD through the printed switch, which refuses to overwrite an ignored file", async () => {
+  const h = await target(), path = join(h.root, "checkout-pre-store"), local = join(path, "work");
   await h.exec("git", ["worktree", "add", "--detach", path, h.workOid]);
   await ensureWorktreeMarkerIgnored(path, h.exec, nodeWorktreeMarkerIgnoreFs);
   const subject = { kind: "work-unit" as const, name: "before-the-store" };
   await writeWorktreeMarker(path, { spawnedByArc: true, wuName: subject.name, createdFor: subject,
     spawningIdentity: "test-user", createdAt: "2026-10-14T00:00:00Z",
     husk: makeHuskStamp({ sha: h.workOid, at: "2026-10-14T00:00:00Z", subject, branch: "feat/before-the-store" }) });
-  await h.exec("git", ["commit", "--allow-empty", "-m", "Only this checkout holds me"], { cwd: path });
+  await h.exec("git", ["rm", "--cached", "work"], { cwd: path });
+  await writeFile(join(path, ".gitignore"), "/work\n", { flag: "a" });
+  await h.exec("git", ["commit", "-am", "Only this checkout holds me"], { cwd: path });
+  await writeFile(local, "My local notes.\n");
   const current = (await h.exec("git", ["rev-parse", "HEAD"], { cwd: path })).stdout;
   expect(await sweptHusk(h, path)).toMatchObject({ kind: "husk", stamp: { kind: "manual-only", reason: "pre-store-husk" },
     movedHead: { stamped: h.workOid, current } });
   await h.exec("git", ["branch", "kept", current], { cwd: path });
-  await h.exec("git", ["switch", "--detach", h.workOid], { cwd: path });
+
+  const args = await printedSwitch(h, path);
+  await expect(h.exec("git", args)).rejects.toThrow();
+  expect(await readFile(local, "utf8")).toBe("My local notes.\n");
+  await rm(local);
+  await h.exec("git", args);
   const returned = await sweptHusk(h, path);
   expect(returned).toMatchObject({ kind: "husk" });
   expect(returned).not.toHaveProperty("movedHead");
