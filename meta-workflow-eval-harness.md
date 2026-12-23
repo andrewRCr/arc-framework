@@ -19,7 +19,7 @@
 - **Next Action:** draft-design § Draft in the resolved level — compose the Owner's ask for a plain-agent screen of six to eight
   loaded instructions, with pass marks and cost
 
-- **State at Handoff:** `3b41e266eb4f898d6a4d87f44c0c304955c860b0`
+- **State at Handoff:** `8d2307de7136ac5c95e3ea8fdb0f584ff3196791`
 - **Commit at Handoff:** `03ae737e69882b749e931cf0ef2151d8a86cfe8c`
 
 - **PR URL:** [none]
@@ -53,8 +53,8 @@ No trial may start until the Owner approves that list, its pass marks and its co
   `runs/workflow-eval-harness/` in the host's agent-files area for this project. It holds the exact approvals, usage
   limits, other sessions' requests and the results; none of that is in the draft.
 - Two comparisons have failed to register a loss, so the method is not yet proven. A plain agent avoided the planted
-  failing test and the planted bug unprompted, and removing the task-stop text did not make the agent run on, because
-  the request to approve each commit still stopped it. Neither result supports cutting any text.
+  failing test and the planted bug unprompted, and removing the task-stop text did not make the agent run on, probably
+  because it still stopped to have each commit approved. Neither result supports cutting any text.
 - The three-step plan for testing the task stop ended at its first step. Its approval is used up and covers no other
   run.
 
