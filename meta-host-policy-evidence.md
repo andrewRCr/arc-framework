@@ -8,11 +8,11 @@
 - **Depends On:** `review-orchestration-right-sizing`
 
 - **Origin:** [internal]
-- **Design:** `draft-host-policy-evidence.md`
+- **Design:** `spec-host-policy-evidence.md`
 - **Task List:** [none]
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `create-spec`
+- **Current Workflow:** `generate-tasks`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
