@@ -77,9 +77,9 @@ function keyAtPath(kind: KindDefinition, owner: OwnerIdentity, path: string): un
 
 /** Detect a registered fixed form naming a different owner before a generic path can claim it. */
 function pathOwnerMismatch(kinds: readonly KindDefinition[], owner: OwnerIdentity, path: string): StoredPathMismatch | null {
-  const fitting = kinds.filter((kind) => namesAnotherOwner(kind, owner, path));
-  // a path that fits only a companion's form is an ordinary companion of this owner
-  const fixed = fitting.find((kind) => kind.id !== "work-item/companion");
+  const fitting = kinds.filter((kind) => kind.ref && kind.owner === owner.type && storedKindPattern(kind.ref.path).expression.test(path));
+  // a companion's form alone proves nothing, since this owner's ordinary companions can fit it
+  const fixed = fitting.find((kind) => kind.id !== "work-item/companion" && namesAnotherOwner(kind, owner, path));
   if (!fixed) return null;
   return { recordKinds: fitting.map((kind) => kind.id), kind: "key-mismatch", key: path,
     condition: `The ${fixed.id} stored path names an owner other than its ref's metadata`,
