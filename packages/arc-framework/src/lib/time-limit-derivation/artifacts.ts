@@ -14,7 +14,12 @@ export interface DerivationArtifact {
   readonly fileName: string;
 }
 
-/** match a full-portability shard or timing report archive for any attempt */
+/**
+ * match a full-portability shard or timing report archive for any attempt
+ *
+ * a lifted-limit job uploads as `full-portability-report-<platform>-<job number>-<attempt>`, so it matches as a shard
+ * named for its job while its record names shard 1 of 1
+ */
 export function derivationArtifact(name: string): DerivationArtifact | undefined {
   const match = namePattern.exec(name);
   const platform = match?.[1];

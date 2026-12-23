@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
+import { PORTABILITY_RECORD_FILE } from "../portability-record.js";
 import type { DerivationArtifact } from "./artifacts.js";
 
 const actions = "repos/{owner}/{repo}/actions";
@@ -24,6 +25,12 @@ type Run = z.infer<typeof apiRun>;
 type ListedRun = Run & { readonly id: string };
 type Artifact = z.infer<typeof apiArtifact>;
 
+/** the report read from an archive and, when the archive holds one, its shard record */
+export interface ArchiveFiles {
+  readonly report: string;
+  readonly record?: string;
+}
+
 /** read workflow runs and report artifacts from the checkout's repository */
 export interface DerivationPort {
   run(id: string): Run;
@@ -31,8 +38,8 @@ export interface DerivationPort {
   nightlies(): readonly ListedRun[];
   /** list a run's artifacts across all attempts */
   artifacts(id: string): readonly Artifact[];
-  /** read the selected report file in each archive, keyed by archive name */
-  download(id: string, artifacts: readonly DerivationArtifact[]): ReadonlyMap<string, string>;
+  /** read the selected report file and any shard record in each archive, keyed by archive name */
+  download(id: string, artifacts: readonly DerivationArtifact[]): ReadonlyMap<string, ArchiveFiles>;
 }
 
 function gh(args: readonly string[]): string {
@@ -48,15 +55,28 @@ function listPages<T>(endpoint: string, key: string, schema: z.ZodType<T>): T[] 
   return pages.flatMap(page => page[key] ?? []);
 }
 
-function downloadReports(id: string, artifacts: readonly DerivationArtifact[]): ReadonlyMap<string, string> {
+// the timing archives and runs before the record carry no record file
+function readIfPresent(path: string): string | undefined {
+  try {
+    return readFileSync(path, "utf8");
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return undefined;
+    throw error;
+  }
+}
+
+function downloadReports(id: string, artifacts: readonly DerivationArtifact[]): ReadonlyMap<string, ArchiveFiles> {
   if (artifacts.length === 0) return new Map();
   const directory = mkdtempSync(join(tmpdir(), "time-limit-derivation-"));
   try {
     const names = artifacts.flatMap(({ name }) => ["--name", name]);
     gh(["run", "download", runId.parse(id), "--dir", directory, ...names]);
     return new Map(artifacts.map(({ name, fileName }) => {
-      const path = artifacts.length === 1 ? join(directory, fileName) : join(directory, name, fileName);
-      return [name, readFileSync(path, "utf8")];
+      // gh writes a single archive's files directly into the directory
+      const archive = artifacts.length === 1 ? directory : join(directory, name);
+      const report = readFileSync(join(archive, fileName), "utf8");
+      const record = readIfPresent(join(archive, PORTABILITY_RECORD_FILE));
+      return [name, record === undefined ? { report } : { report, record }];
     }));
   } finally {
     rmSync(directory, { recursive: true, force: true });

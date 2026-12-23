@@ -3,6 +3,10 @@ import type { DerivationPort } from "../../../../src/lib/time-limit-derivation/g
 import { collectCaseSamples } from "../../../../src/lib/time-limit-derivation/samples.js";
 import { TEST_COST_VITEST_TIMEOUT_META } from "../../../../src/lib/test-cost/metrics.js";
 import { readRunReports } from "../../../../src/lib/time-limit-derivation/runs.js";
+import { describeReading, readDerivation } from "../../../../src/lib/time-limit-derivation/reading.js";
+import type { CaseTimeLimits, TimeLimitStop } from "../../../../src/lib/time-limit-derivation/timeouts.js";
+import type { PortabilityError, PortabilityTask } from "../../../../src/lib/portability-record.js";
+import type { KnownFailureEntry } from "../../../../src/lib/portability-known-failures.js";
 
 const workflow = ".github/workflows/full-portability.yml";
 type Night = ReturnType<DerivationPort["nightlies"]>[number];
@@ -14,6 +18,7 @@ function night(id: string, changes: Partial<Night> = {}): Night {
 }
 
 type Archive = { files: Record<string, string>; expired?: boolean };
+const recordFile = "full-portability-record.json";
 
 function fakePort(
   nights: readonly Night[] = [],
@@ -31,9 +36,11 @@ function fakePort(
       ([name, archive]) => ({ name, expired: archive.expired ?? false }),
     )),
     download: vi.fn<DerivationPort["download"]>((id, artifacts) => new Map(artifacts.map(({ name, fileName }) => {
-      const content = archives[id]?.[name]?.files[fileName];
-      if (content === undefined) throw new Error(`Missing fixture ${fileName} in ${name}`);
-      return [name, content];
+      const files = archives[id]?.[name]?.files;
+      const report = files?.[fileName];
+      if (report === undefined) throw new Error(`Missing fixture ${fileName} in ${name}`);
+      const record = files?.[recordFile];
+      return [name, record === undefined ? { report } : { report, record }];
     }))),
   } satisfies DerivationPort;
 }
@@ -146,6 +153,22 @@ describe("full-portability archives", () => {
       expect.objectContaining({ id: "200", kind: "named", attempt: 1, platforms: ["Linux"] }),
     ]);
   });
+});
+
+it("reads each archive's shard record beside its report only where the archive holds one", () => {
+  const record = JSON.stringify({ schemaVersion: 1 });
+  const port = fakePort([night("104")], {}, {
+    "104": {
+      [windows]: { files: { [recordFile]: record, [shardFile]: shardReport } },
+      [macOS]: { files: { [shardFile]: shardReport } },
+      [windowsTiming]: { files: { [timingFile]: timingReport } },
+    },
+  });
+
+  expect(readRunReports({ nights: 1 }, port)).toEqual([expect.objectContaining({
+    reports: new Map([[windows, shardReport], [macOS, shardReport], [windowsTiming, timingReport]]),
+    records: new Map([[windows, record]]),
+  })]);
 });
 
 it("refuses an expired first-attempt report and permits a newer run instead", () => {
@@ -336,3 +359,327 @@ it.each(["{", '{"testResults":[{"name":42,"assertionResults":[]}]}'])(
     );
   },
 );
+
+const caseLimit = error("Test timed out in 5000ms.\nIf this is a long-running test, pass a timeout value as the last argument.");
+const hookLimit = error("Hook timed out in 10000ms.\nIf this is a long-running hook, pass a timeout value as the last argument.");
+const aroundLimit = error('The setup phase of "aroundAll" hook timed out after 10000ms.', "AroundHookSetupError");
+const helperLimit = error('promise rejected "TestTimeLimitError: runCli timed out after 5000ms" instead of resolving',
+  "AssertionError", [{ name: "TestTimeLimitError", message: "runCli timed out after 5000ms" }]);
+const ordinary = error("expected 1 to be 2", "AssertionError");
+
+function error(message: string, name = "Error", causes: PortabilityError["causes"] = []): PortabilityError {
+  return { name, message, causes };
+}
+
+function test(id: string, name: string, errors: readonly PortabilityError[] = [],
+  changes: Partial<PortabilityTask> = {}): PortabilityTask {
+  return { id, parentId: "file", kind: "test", file, name, state: errors.length > 0 ? "failed" : "passed", errors, ...changes };
+}
+
+function group(id: string, name: string, errors: readonly PortabilityError[] = [],
+  changes: Partial<PortabilityTask> = {}): PortabilityTask {
+  return { ...test(id, name, errors, changes), kind: "suite", ...changes };
+}
+
+const fileTask: PortabilityTask = { id: "file", parentId: null, kind: "file", file, name: "", state: "passed", errors: [] };
+
+// each archive's report rows are written from its record's test tasks, so the two always agree
+function recorded(platform: string, tasks: readonly PortabilityTask[], shard = { index: 1, count: 1 }): Record<string, string> {
+  const files = [...new Set(tasks.map(task => task.file))];
+  const rows = (path: string) => tasks.filter(task => task.kind === "test" && task.file === path).map(task => assertion({
+    fullName: task.name, status: task.state === "queued" ? "pending" : task.state,
+    failureMessages: task.errors.map(({ name, message }) => `${name}: ${message}`),
+  }));
+  return {
+    [shardFile]: report(...files.map(path => reportFile(`packages/arc-framework/${path}`, rows(path)))),
+    [recordFile]: recordText(platform, tasks, shard),
+  };
+}
+
+function recordText(platform: string, tasks: readonly PortabilityTask[], shard = { index: 1, count: 1 }): string {
+  return JSON.stringify({ schemaVersion: 1, platform, shard, tasks, runErrors: [] });
+}
+
+function stop(changes: Partial<TimeLimitStop> & Pick<TimeLimitStop, "timer" | "firstLine">): TimeLimitStop {
+  return { runId: "104", artifactName: windows, kind: "test", listed: false, ...changes } as TimeLimitStop;
+}
+
+function timeLimits(changes: Partial<CaseTimeLimits> & Pick<CaseTimeLimits, "fullName">): CaseTimeLimits {
+  return { platform: "Windows", file, stops: [], unclassified: [], ...changes };
+}
+
+const lifted = "full-portability-report-Linux-27-1";
+
+describe("time-limit stops from the shard record", () => {
+  it("classifies each failed case by the timer its first recorded error names, in a shard or lifted job", () => {
+    const tasks = [
+      fileTask,
+      test("case", "stops at its case limit", [caseLimit, ordinary]),
+      test("ordinary", "fails an assertion first", [ordinary, caseLimit]),
+      test("passes", "passes"),
+      test("each", "stops in its beforeEach", [hookLimit]),
+      test("helper", "stops at a helper's limit", [helperLimit]),
+    ];
+    const port = fakePort([night("104")], {}, { "104": {
+      [windows]: { files: recorded("win32", tasks, { index: 14, count: 14 }) },
+      [lifted]: { files: recorded("linux", [fileTask, test("lifted", "stops at its lifted limit", [caseLimit])]) },
+    } });
+
+    const reading = readDerivation({ nights: 1 }, [], port);
+
+    expect(reading.timeLimits).toEqual([
+      timeLimits({ fullName: "stops at its case limit", stops: [stop({ timer: "case", firstLine: "Test timed out in 5000ms." })] }),
+      timeLimits({ fullName: "stops in its beforeEach", stops: [stop({ timer: "hook", firstLine: "Hook timed out in 10000ms." })] }),
+      timeLimits({ fullName: "stops at a helper's limit", stops: [stop({ timer: "helper", firstLine: helperLimit.message })] }),
+      timeLimits({ platform: "Linux", fullName: "stops at its lifted limit", stops: [
+        stop({ artifactName: lifted, timer: "case", firstLine: "Test timed out in 5000ms." }),
+      ] }),
+    ]);
+    expect(reading.unjoined).toEqual([]);
+  });
+
+  it("lists the cases a suite's or file's own stop blocks, through its descendants and never as stops", () => {
+    const hookFile = "__tests__/unit/hooks.test.ts";
+    const inHooks = (task: PortabilityTask): PortabilityTask => ({ ...task, file: hookFile });
+    const tasks = [
+      fileTask,
+      group("setup", "setup stops", [hookLimit], { state: "failed" }),
+      test("skipped", "setup stops skipped", [], { parentId: "setup", state: "skipped" }),
+      test("bare", "setup stops fails with no error of its own", [], { parentId: "setup", state: "failed" }),
+      test("own", "setup stops fails on its own", [ordinary], { parentId: "setup" }),
+      test("passed", "setup stops passed before teardown", [], { parentId: "setup" }),
+      group("nested", "setup stops nested", [], { parentId: "setup", state: "skipped" }),
+      test("deep", "setup stops nested waits", [], { parentId: "nested", state: "skipped" }),
+      test("sibling", "setup stops elsewhere", [], { state: "skipped" }),
+      group("helped", "helper setup", [helperLimit], { state: "failed" }),
+      test("helped-child", "helper setup waits", [], { parentId: "helped", state: "skipped" }),
+      inHooks({ ...fileTask, id: "hooks", state: "failed", errors: [aroundLimit] }),
+      inHooks(test("queued", "never starts", [], { parentId: "hooks", state: "queued" })),
+    ];
+    const port = fakePort([night("104")], {}, { "104": { [windows]: { files: recorded("win32", tasks) } } });
+
+    const reading = readDerivation({ nights: 1 }, [], port);
+
+    expect(reading.timeLimits).toEqual([
+      timeLimits({ fullName: "setup stops", stops: [stop({
+        kind: "suite", timer: "hook", firstLine: "Hook timed out in 10000ms.",
+        blocked: ["setup stops skipped", "setup stops fails with no error of its own", "setup stops nested waits"],
+      })] }),
+      timeLimits({ fullName: "helper setup", stops: [stop({
+        kind: "suite", timer: "helper", firstLine: helperLimit.message, blocked: ["helper setup waits"],
+      })] }),
+      timeLimits({ file: hookFile, fullName: "", stops: [stop({
+        kind: "file", timer: "hook", firstLine: aroundLimit.message, blocked: ["never starts"],
+      })] }),
+    ]);
+  });
+
+  it("marks a test cut right after another cut test in its file within one record, and nothing else", () => {
+    const otherFile = "__tests__/unit/other.test.ts";
+    const suiteFile = "__tests__/unit/suite.test.ts";
+    const tasks = [
+      fileTask,
+      test("a", "first cut", [caseLimit]),
+      test("b", "cut right after a cut", [caseLimit]),
+      test("c", "cut in its beforeEach after a cut", [hookLimit]),
+      test("d", "helper limit after a cut", [helperLimit]),
+      test("e", "cut after a helper limit", [caseLimit]),
+      test("f", "passes after a cut"),
+      test("g", "cut after a pass", [caseLimit]),
+      { ...fileTask, id: "other", file: otherFile },
+      test("h", "cut first in another file", [caseLimit], { parentId: "other", file: otherFile }),
+      { ...fileTask, id: "suite-file", file: suiteFile },
+      group("s", "stops its setup", [hookLimit], { parentId: "suite-file", file: suiteFile, state: "failed" }),
+      test("k", "stops its setup cut after the suite's stop", [caseLimit], { parentId: "s", file: suiteFile }),
+    ];
+    const port = fakePort([night("104"), night("103")], {}, {
+      "104": { [windows]: { files: recorded("win32", tasks) } },
+      "103": { [windows]: { files: recorded("win32", [fileTask, test("a", "first cut", [caseLimit])]) } },
+    });
+
+    const reading = readDerivation({ nights: 2 }, [], port);
+
+    const cut = { timer: "case", firstLine: "Test timed out in 5000ms." } as const;
+    expect(reading.timeLimits).toEqual([
+      timeLimits({ fullName: "first cut", stops: [stop(cut), stop({ ...cut, runId: "103" })] }),
+      timeLimits({ fullName: "cut right after a cut", stops: [stop({ ...cut, followedCut: "first cut" })] }),
+      timeLimits({ fullName: "cut in its beforeEach after a cut", stops: [stop({
+        timer: "hook", firstLine: "Hook timed out in 10000ms.", followedCut: "cut right after a cut",
+      })] }),
+      timeLimits({ fullName: "helper limit after a cut", stops: [stop({ timer: "helper", firstLine: helperLimit.message })] }),
+      timeLimits({ fullName: "cut after a helper limit", stops: [stop(cut)] }),
+      timeLimits({ fullName: "cut after a pass", stops: [stop(cut)] }),
+      timeLimits({ file: otherFile, fullName: "cut first in another file", stops: [stop(cut)] }),
+      timeLimits({ file: suiteFile, fullName: "stops its setup", stops: [stop({
+        kind: "suite", timer: "hook", firstLine: "Hook timed out in 10000ms.", blocked: [],
+      })] }),
+      timeLimits({ file: suiteFile, fullName: "stops its setup cut after the suite's stop", stops: [stop(cut)] }),
+    ]);
+  });
+});
+
+describe("stops the known-failures list holds", () => {
+  it("marks a stop listed only by an entry for its platform, file, kind and name that its time-limit error matches", () => {
+    const hookFile = "__tests__/unit/hooks.test.ts";
+    const entry = (changes: Partial<KnownFailureEntry> = {}): KnownFailureEntry => ({
+      platform: "windows", file, kind: "test", name: "stops at its case limit", cause: "per-file", text: "timed out in 5000ms", ...changes,
+    });
+    const entries = [
+      entry(),
+      entry({ name: "stops before a listed assertion", text: "expected 1 to be 2" }),
+      entry({ name: "stops at a listed helper", text: "runCli timed out after 5000ms" }),
+      entry({ name: "setup stops", text: "Hook timed out" }),
+      entry({ file: hookFile, kind: "file", name: "", text: "aroundAll" }),
+      entry({ platform: "macos", name: "stops on macOS" }),
+    ];
+    const windowsTasks: PortabilityTask[] = [
+      fileTask,
+      test("case", "stops at its case limit", [caseLimit]),
+      test("assertion", "stops before a listed assertion", [caseLimit, ordinary]),
+      test("helper", "stops at a listed helper", [helperLimit]),
+      group("setup", "setup stops", [hookLimit], { state: "failed" }),
+      { ...fileTask, id: "hooks", file: hookFile, state: "failed", errors: [aroundLimit] },
+    ];
+    const elsewhere = [fileTask, test("case", "stops at its case limit", [caseLimit]), test("mac", "stops on macOS", [caseLimit])];
+    const port = fakePort([night("104")], {}, { "104": {
+      [windows]: { files: recorded("win32", windowsTasks) },
+      [macOS]: { files: recorded("darwin", elsewhere) },
+      [lifted]: { files: recorded("linux", elsewhere) },
+    } });
+
+    const reading = readDerivation({ nights: 1 }, entries, port);
+
+    expect(reading.timeLimits.flatMap(({ platform, file: path, fullName, stops }) =>
+      stops.map(({ kind, listed }) => [platform, path, kind, fullName, listed]))).toEqual([
+      ["Windows", file, "test", "stops at its case limit", true],
+      ["Windows", file, "test", "stops before a listed assertion", false],
+      ["Windows", file, "test", "stops at a listed helper", true],
+      ["Windows", file, "suite", "setup stops", false],
+      ["Windows", hookFile, "file", "", true],
+      ["macOS", file, "test", "stops at its case limit", false],
+      ["macOS", file, "test", "stops on macOS", true],
+      ["Linux", file, "test", "stops at its case limit", false],
+      ["Linux", file, "test", "stops on macOS", false],
+    ]);
+  });
+});
+
+it.each([
+  { label: "unreadable", text: "{", reason: /JSON/u },
+  { label: "unsupported", text: JSON.stringify({ schemaVersion: 2, platform: "win32", shard: null, tasks: [], runErrors: [] }),
+    reason: /shape or schema version is unsupported/u },
+  { label: "another platform's", text: recordText("darwin", [fileTask], { index: 14, count: 14 }),
+    reason: /names platform darwin, but the archive is a Windows \(win32\) archive/u },
+])("refuses an $label shard record with its run and archive, and reads a run whose record is sound", ({ text, reason }) => {
+  const sound = recorded("win32", [fileTask, test("case", "stops at its case limit", [caseLimit])]);
+  const port = fakePort([], { "200": night("200"), "201": night("201") }, {
+    "200": { [windows]: { files: { ...sound, [recordFile]: text } } },
+    "201": { [windows]: { files: sound } },
+  });
+
+  expect(() => readDerivation({ nights: 0, namedRunIds: ["200"] }, [], port)).toThrow(
+    new RegExp(`^Invalid shard record in ${windows} for run 200\\. .*${reason.source}`, "u"),
+  );
+  expect(readDerivation({ nights: 0, namedRunIds: ["201"] }, [], port).timeLimits).toEqual([
+    timeLimits({ fullName: "stops at its case limit", stops: [
+      stop({ runId: "201", timer: "case", firstLine: "Test timed out in 5000ms." }),
+    ] }),
+  ]);
+});
+
+describe("failed rows the shard record cannot classify", () => {
+  it("sets apart a failed row of an archive without a record, and one its record does not hold", () => {
+    const timedOut = ["Error: Test timed out in 5000ms."];
+    const failed = (fullName: string, failureMessages = timedOut) => assertion({ fullName, status: "failed", failureMessages });
+    const tasks = [
+      fileTask,
+      test("case", "stops at its case limit", [caseLimit]),
+      test("ordinary", "fails an assertion", [ordinary]),
+      group("named", "names only a suite", [], { state: "failed" }),
+    ];
+    const port = fakePort([night("104"), night("103")], {}, {
+      "104": {
+        [windows]: { files: {
+          [shardFile]: report(reportFile(repoPath, [
+            failed("stops at its case limit"), failed("fails an assertion", ["AssertionError: expected 1 to be 2"]),
+            failed("missing from the record"), failed("names only a suite"),
+          ])),
+          [recordFile]: recordText("win32", tasks),
+        } },
+        [windowsTiming]: { files: { [timingFile]: report(reportFile(repoPath, [
+          failed("stops at its case limit"), failed("times out in the timing job"), assertion({ fullName: "passes in the timing job" }),
+        ])) } },
+        [macOS]: { files: { [shardFile]: report(reportFile(repoPath, [failed("fails in an archive without the file")])) } },
+      },
+      "103": { [linux]: { files: { [shardFile]: report(reportFile(repoPath, [failed("fails before the record")])) } } },
+    });
+
+    const reading = readDerivation({ nights: 2 }, [], port);
+
+    const noRecord = (runId: string, artifactName: string) => ({ runId, artifactName, reason: "no-record" } as const);
+    expect(reading.timeLimits).toEqual([
+      timeLimits({ fullName: "stops at its case limit", stops: [stop({ timer: "case", firstLine: "Test timed out in 5000ms." })],
+        unclassified: [noRecord("104", windowsTiming)] }),
+      timeLimits({ fullName: "times out in the timing job", unclassified: [noRecord("104", windowsTiming)] }),
+      timeLimits({ platform: "macOS", fullName: "fails in an archive without the file", unclassified: [noRecord("104", macOS)] }),
+      timeLimits({ platform: "Linux", fullName: "fails before the record", unclassified: [noRecord("103", linux)] }),
+    ]);
+    expect(reading.unjoined).toEqual([
+      { platform: "Windows", file, fullName: "missing from the record", runId: "104", artifactName: windows },
+      { platform: "Windows", file, fullName: "names only a suite", runId: "104", artifactName: windows },
+    ]);
+  });
+});
+
+it("describes the runs read, the samples and the classified stops by platform and timer", () => {
+  const tasks = [
+    fileTask,
+    test("a", "first cut", [caseLimit]),
+    test("b", "second cut", [caseLimit]),
+    test("h", "listed helper", [helperLimit]),
+    test("p", "passes"),
+    group("s", "setup stops", [hookLimit], { state: "failed" }),
+    test("w", "setup stops waits", [], { parentId: "s", state: "skipped" }),
+  ];
+  const failed = (fullName: string) => assertion({ fullName, status: "failed", failureMessages: ["Error: Test timed out in 5000ms."] });
+  const port = fakePort([night("104")], { "200": night("200") }, {
+    "104": {
+      [windows]: { files: {
+        ...recorded("win32", [...tasks, test("x", "missing\tfrom the record", [ordinary])]),
+        [recordFile]: recordText("win32", tasks),
+      } },
+      [windowsTiming]: { files: { [timingFile]: report(reportFile(repoPath, [failed("times out in the timing job"), assertion({ fullName: "passes" })])) } },
+      [macOS]: { files: recorded("darwin", [fileTask, test("m", "stops on macOS", [caseLimit])]) },
+    },
+    "200": { [linux]: { files: { [shardFile]: report(reportFile(repoPath, [failed("fails before the record")])) } } },
+  });
+  const entries: KnownFailureEntry[] = [
+    { platform: "windows", file, kind: "test", name: "listed helper", cause: "per-file", text: "runCli timed out" },
+  ];
+
+  expect(describeReading(readDerivation({ nights: 1, namedRunIds: ["200"] }, entries, port)).split("\n")).toEqual([
+    "Runs read: 2",
+    "  104\tnight\tattempt 1\tWindows, macOS",
+    "  200\tnamed\tattempt 1\tLinux",
+    "Samples by platform",
+    "  Windows\tsamples 2\tcases with samples 1\tfailed rows 5",
+    "  macOS\tsamples 0\tcases with samples 0\tfailed rows 1",
+    "  Linux\tsamples 0\tcases with samples 0\tfailed rows 1",
+    "Time-limit stops by platform and timer",
+    "  Windows\tcase 2\thook 1\thelper 1",
+    "  macOS\tcase 1\thook 0\thelper 0",
+    "  Linux\tcase 0\thook 0\thelper 0",
+    "Windows case stops: 2",
+    `  test\t${file}\tfirst cut\trun 104\tunlisted\tTest timed out in 5000ms.`,
+    `  test\t${file}\tsecond cut\trun 104\tunlisted\tafter cut "first cut"\tTest timed out in 5000ms.`,
+    "Windows hook stops: 1",
+    `  suite\t${file}\tsetup stops\trun 104\tunlisted\tblocks 1 case\tHook timed out in 10000ms.`,
+    "Windows helper stops: 1",
+    `  test\t${file}\tlisted helper\trun 104\tlisted\t${helperLimit.message}`,
+    "macOS case stops: 1",
+    `  test\t${file}\tstops on macOS\trun 104\tunlisted\tTest timed out in 5000ms.`,
+    "Unclassified failed rows (no shard record): 2\tWindows 1\tmacOS 0\tLinux 1",
+    "Failed rows their shard record does not hold: 1",
+    `  Windows\t${file}\tmissing\\tfrom the record\trun 104\t${windows}`,
+  ]);
+});

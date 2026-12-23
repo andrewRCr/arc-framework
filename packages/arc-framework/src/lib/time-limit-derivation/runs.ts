@@ -12,11 +12,12 @@ export interface DerivationRun {
   readonly attempt: 1;
 }
 
-/** the run record, selected archives and report JSON keyed by archive name */
+/** the run record, selected archives, and report JSON and any shard record JSON keyed by archive name */
 export interface RunReports extends DerivationRun {
   readonly platforms: readonly DerivationPlatform[];
   readonly artifacts: readonly DerivationArtifact[];
   readonly reports: ReadonlyMap<string, string>;
+  readonly records: ReadonlyMap<string, string>;
 }
 
 /** the number of scheduled runs and any run IDs explicitly requested */
@@ -60,9 +61,11 @@ function readReports(run: DerivationRun, port: DerivationPort): RunReports {
     }
     return [artifact];
   });
-  const reports = artifacts.length === 0 ? new Map<string, string>() : port.download(run.id, artifacts);
+  const downloaded = [...artifacts.length === 0 ? [] : port.download(run.id, artifacts)];
+  const reports = new Map(downloaded.map(([name, { report }]) => [name, report]));
+  const records = new Map(downloaded.flatMap(([name, { record }]) => record === undefined ? [] : [[name, record]]));
   const platforms = [...new Set(artifacts.map(artifact => artifact.platform))];
-  return { ...run, platforms, artifacts, reports };
+  return { ...run, platforms, artifacts, reports, records };
 }
 
 /** read attempt 1 reports from the completed scheduled window and any named runs */

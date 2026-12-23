@@ -111,13 +111,24 @@ function indexEntries(entries: PortabilityInput["knownFailures"]): ReadonlyMap<s
   return index;
 }
 
-function isTimeLimit(error: PortabilityError): boolean {
-  return /^(?:(?:Test|Hook) timed out in \d+ms\.|The \S+ phase of "[^"]+" hook timed out after \d+ms\.)/u.test(error.message)
-    || error.name === "TestTimeLimitError"
-    || error.causes.some(cause => cause.name === "TestTimeLimitError");
+/** the timer whose limit ended a time-limit case: Vitest's case or hook timer, or a test helper's own */
+export type TimeLimitTimer = "case" | "hook" | "helper";
+
+/** name the timer a recorded error says ended its task, or none when it is no time limit */
+export function timeLimitTimer(error: PortabilityError): TimeLimitTimer | undefined {
+  // Vitest's own messages come first, so a helper error wrapped in a Vitest limit counts as that limit
+  if (/^Test timed out in \d+ms\./u.test(error.message)) return "case";
+  if (/^(?:Hook timed out in \d+ms\.|The \S+ phase of "[^"]+" hook timed out after \d+ms\.)/u.test(error.message)) return "hook";
+  if (error.name === "TestTimeLimitError" || error.causes.some(cause => cause.name === "TestTimeLimitError")) return "helper";
+  return undefined;
 }
 
-function matches({ text }: KnownFailureEntry, error: PortabilityError): boolean {
+function isTimeLimit(error: PortabilityError): boolean {
+  return timeLimitTimer(error) !== undefined;
+}
+
+/** whether a known-failure entry's text appears in a recorded error's message or any cause's */
+export function matches({ text }: KnownFailureEntry, error: PortabilityError): boolean {
   return error.message.includes(text) || error.causes.some(cause => cause.message.includes(text));
 }
 
