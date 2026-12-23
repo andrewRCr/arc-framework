@@ -378,7 +378,7 @@
     },
     "system/methods/code-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "4f0cba8854fece257f1e5f4aa5c906ac4f2b56750ad6a6c76bf4481e9888e34f"
+      "pristine_hash": "90b9995fec94d3ddc8420795cd62f291b3125880820a993eef3792239c454229"
     },
     "system/methods/commit-footer.md": {
       "classification": "Configurable",
@@ -482,7 +482,7 @@
     },
     "system/rules/DEV-RULES.ARC.md": {
       "classification": "Framework",
-      "pristine_hash": "5eafaa12362baba8a1cd31e6ba043cc2c588f1d5c000d4706322e98348b9021f"
+      "pristine_hash": "842911c0b9f001ed5ff3081227a7d8347d1e7d473e33b22f0688ea68181a51ca"
     },
     "system/rules/DEV-RULES.PROJECT.md": {
       "classification": "Configurable",
@@ -558,7 +558,7 @@
     },
     "system/workflows/arc/initial-setup/01_verify-and-configure.md": {
       "classification": "Framework",
-      "pristine_hash": "f43672e5e49b62473d5781ad6a158c97ada69686277d95fb46ddda377c778053"
+      "pristine_hash": "162207f764e4b142b594a36bc382bce0aa90e32e233ba9887e5727ea5d8120ba"
     },
     "system/workflows/arc/initial-setup/02_define-project.md": {
       "classification": "Framework",
@@ -622,7 +622,7 @@
     },
     "system/workflows/arc/supplemental/setup-release-wrapper.md": {
       "classification": "Framework",
-      "pristine_hash": "2e5c77d04b730f4054eca1ef906f99f6a102b035219b58423b28e2cfb5439b31"
+      "pristine_hash": "f3d76ce3c9e830dfa017cd48f1d9e54b23757f410908a56d21ab16744883eefa"
     },
     "system/workflows/arc/supplemental/verify-arc-integrity.md": {
       "classification": "Framework",

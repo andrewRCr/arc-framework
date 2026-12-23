@@ -251,6 +251,17 @@ checks:
       - packages/arc-framework/src/scripts/repo-root.ts
       - packages/arc-framework/src/lib/load-set/**
       - packages/arc-framework/src/lib/layout/**
+  lint:import-cycles:
+    command:
+      - npm
+      - run
+      - -s
+      - lint:import-cycles
+    gate: commit
+    inputs:
+      - packages/arc-framework/src/**/*.ts
+      - packages/arc-framework/src/**/*.mjs
+      - packages/arc-framework/import-cycles.json
   lint:arc:links:
     command:
       - npm

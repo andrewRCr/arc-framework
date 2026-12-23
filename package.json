@@ -52,6 +52,7 @@
     "lint:arc:domain-rules": "node --import tsx packages/arc-framework/src/scripts/audit-domain-rules.ts",
     "lint:arc:section-refs": "node --import tsx packages/arc-framework/src/scripts/audit-section-refs.ts",
     "lint:arc:read-budget": "node --import tsx packages/arc-framework/src/scripts/audit-read-budget.ts",
+    "lint:import-cycles": "node --import tsx packages/arc-framework/src/scripts/audit-import-cycles.ts",
     "lint:arc:links": "node --import tsx packages/arc-framework/src/scripts/audit-links.ts",
     "lint:arc:install": "node --import tsx packages/arc-framework/src/scripts/audit-install.ts",
     "audit:coupling": "node --import tsx packages/arc-framework/src/scripts/audit-coupling-blast-radius.ts",
