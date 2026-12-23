@@ -8,10 +8,10 @@
 - **Depends On:** [none]
 
 - **Origin:** [internal]
-- **Design:** `draft-shared-inbox-model.md`
+- **Design:** `spec-shared-inbox-model.md`
 - **Task List:** [none]
 
-- **Current Workflow:** `create-spec`
+- **Current Workflow:** `generate-tasks`
 - **Last Completed:** Grooming pass (2026-07-02) — reframed the WU from rot-fix sweep to shared-inbox model
   (renamed `shared-inbox-housekeep` → `shared-inbox-model`); settled the scope + tenure semantics, the
   promote-by-default drain fork, the consumption wiring, dual-mode `drain-inbox`, and the concurrency shape
