@@ -407,6 +407,15 @@ function parseLifecyclePulls(stdout: string): GhPullRequestLifecycle[] {
   });
 }
 
+/**
+ * the merged host truth a caller confirmed itself, such as the merge that just landed the request, so a close that
+ * follows it does not observe the host again
+ */
+export function confirmedMergedLifecycle(changeRequest: LocusChangeRequestV1, mergeCommitSha: string | null):
+ChangeRequestLifecycleEvidence {
+  return evidence("merged", changeRequest, mergeCommitSha ?? undefined);
+}
+
 function evidence(
   kind: ChangeRequestLifecycleTruth,
   changeRequest: LocusChangeRequestV1,

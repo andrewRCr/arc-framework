@@ -67,13 +67,14 @@ async function checkout(kind: "singleton" | "errand" | "member") {
   const location = join(primary, ".git", "scenario-host");
   const host = await installReviewScenarioHost({ directory: location, origin, branch, repository, pull: pullRequest, ...(kind === "member" ? { stackTip } : {}) });
   const traced = await reviewTrace();
-  const cli = (args: string[], input?: unknown, needsCommon = true) => traced(args.join(" "), needsCommon, environment => {
-    const options = { timeout: cliLimit, env: { ...host.env, ...environment } };
-    // projection leases have their own live read and write protocol
-    const argv = ["--skip-projection", ...args];
-    return input === undefined ? runArcNoTty(argv, cwd, options)
-      : runArcWithStdin(argv, cwd, JSON.stringify(input), options);
-  });
+  const cli = (args: string[], input?: unknown, needsCommon = true, pulledListings = 0) => traced(args.join(" "), needsCommon,
+    environment => {
+      const options = { timeout: cliLimit, env: { ...host.env, ...environment } };
+      // projection leases have their own live read and write protocol
+      const argv = ["--skip-projection", ...args];
+      return input === undefined ? runArcNoTty(argv, cwd, options)
+        : runArcWithStdin(argv, cwd, JSON.stringify(input), options);
+    }, pulledListings);
   const open = async () => { await runGit("push", "-u", "origin", branch); await host.open(); };
   return { cwd, branch, slug, base, head, cli, open, location };
 }
@@ -140,11 +141,13 @@ it("bounds Git and store reads through an Errand landing", async () => {
   const status = await f.cli(["review", "status", "--target", JSON.stringify({ repository, headSha: f.head, headRef: f.branch })]);
   expect(readResult(status, 0)).toMatchObject({ target: { headSha: f.head } });
   const { method, policyFingerprint } = readResult(await f.cli(["review", "merge-method", "resolve"], undefined, false), 0);
+  // the merge closes the landed generation, whose identity read first pulls the store: the pull observes the ref layout,
+  // and the read session it ends reopens, two listings the merge's snapshot cannot serve
   expect(readResult(await f.cli(["errand", "merge", f.slug, "-", "--json"], { schemaVersion: 1,
     identity: { slug: f.slug, claimId, branch: f.branch, generation: `errand-v1/${f.slug}/${claimId}` },
     approvedTarget: { ...target, baseRef: "main", headRef: f.branch },
     lane: "reviewed", mergeMethod: { method, policyFingerprint },
-  }), 0)).toMatchObject({ state: "merged" });
+  }, true, 2), 0)).toMatchObject({ state: "merged" });
 }, landingLimit);
 
 async function seedStack(f: Checkout, owner: Awaited<ReturnType<typeof configureSingleton>>["owner"]) {

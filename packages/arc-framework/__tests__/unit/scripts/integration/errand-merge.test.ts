@@ -348,6 +348,80 @@ describe("Errand merge operation", () => {
     expect(state).toEqual({ held: true, merged: true, mergeCalls: 0 });
   });
 
+  it("reports a head merged before its Errand closed without needing the closed identity", async () => {
+    const { value, state } = dependencies();
+    state.merged = true;
+    value.readCurrentIdentity = async () => {
+      throw new Error("The Errand is finalized, so no current identity reads.");
+    };
+    await expect(mergeErrand(request, value)).resolves.toMatchObject({ state: "merged", nextAction: "complete" });
+    expect(state.mergeCalls).toBe(0);
+  });
+
+  it("closes the exact merged generation on the merge's own answer, and closes it again idempotently on a replay", async () => {
+    const { value, state } = dependencies();
+    const closed: unknown[] = [];
+    value.closeGeneration = async (identity, landed) => {
+      closed.push({ generation: identity.generation, landed });
+      return { outcome: closed.length === 1 ? "applied" : "idempotent" };
+    };
+    await expect(mergeErrand(request, value)).resolves.toMatchObject({ state: "merged", close: { state: "closed", outcome: "applied" } });
+    value.readCurrentIdentity = async () => {
+      throw new Error("The Errand is finalized, so no current identity reads.");
+    };
+    await expect(mergeErrand(request, value)).resolves.toMatchObject({ state: "merged", close: { state: "closed", outcome: "idempotent" } });
+    const landed = { generation: request.identity.generation, landed: { target: request.approvedTarget, mergeCommitSha: "merge-123" } };
+    expect(closed).toEqual([landed, landed]);
+    expect(state.mergeCalls).toBe(1);
+  });
+
+  it("keeps a merge whose close stopped, naming the retry, and closes when the retry runs", async () => {
+    const { value } = dependencies();
+    let refused = true;
+    value.closeGeneration = async () => refused ? { outcome: "refused", detail: "The Errand checkout has uncommitted changes." }
+      : { outcome: "applied" };
+    const stopped = await mergeErrand(request, value);
+    expect(stopped).toMatchObject({ state: "merged", close: { state: "blocked",
+      detail: "The Errand checkout has uncommitted changes.",
+      remedy: { argv: ["arc", "errand", "merge", request.identity.slug, "-", "--json"], stdin: request } } });
+    refused = false;
+    const remedy = stopped.state === "merged" && stopped.close?.state === "blocked" ? stopped.close.remedy : null;
+    await expect(mergeErrand(ErrandMergeRequestSchema.parse(remedy?.stdin), value)).resolves.toMatchObject({
+      state: "merged", close: { state: "closed" } });
+  });
+
+  it("resumes a close interrupted after the merge through the merge's remedy, without merging twice", async () => {
+    const { value, state } = dependencies();
+    let interrupted = true;
+    value.closeGeneration = async () => {
+      if (interrupted) throw new Error("The close was interrupted before it read the Errand identity.");
+      return { outcome: "applied" };
+    };
+    const stopped = await mergeErrand(request, value);
+    expect(stopped).toMatchObject({ state: "merged", close: { state: "blocked",
+      detail: "The close was interrupted before it read the Errand identity." } });
+    interrupted = false;
+    const remedy = stopped.state === "merged" && stopped.close?.state === "blocked" ? stopped.close.remedy : null;
+    await expect(mergeErrand(ErrandMergeRequestSchema.parse(remedy?.stdin), value)).resolves.toMatchObject({
+      state: "merged", close: { state: "closed", outcome: "applied" } });
+    expect(state.mergeCalls).toBe(1);
+  });
+
+  it("never closes a generation claimed under the slug since the merge", async () => {
+    const { value, state } = dependencies();
+    state.merged = true;
+    const later = { ...request.identity, claimId: "later-claim", generation: `errand-v1/${request.identity.slug}/later-claim` };
+    value.readCurrentIdentity = async () => later;
+    let closes = 0;
+    value.closeGeneration = async () => {
+      closes++;
+      return { outcome: "applied" };
+    };
+    await expect(mergeErrand(request, value)).resolves.toMatchObject({ state: "merged", close: { state: "not-run",
+      detail: expect.stringContaining(later.generation) } });
+    expect(closes).toBe(0);
+  });
+
   it("returns a typed failure when the current Errand identity is unavailable", async () => {
     const { value, state } = dependencies();
     value.readCurrentIdentity = async () => {

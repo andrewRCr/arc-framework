@@ -1,4 +1,5 @@
 /** exercise review closure at the full Errand's push ask, merge ask and merge */
+import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
@@ -214,9 +215,10 @@ it.each([false, true])("merges without an earlier look after disjoint base movem
       });
       expect(await f.host.merges()).toEqual([]);
     }
-    await finishMerge(f, approved);
+    // the merge closes the landed generation, which proves its checkout still held the approved head before removing it
+    await finishMerge(f, approved, { close: { state: "closed", outcome: "applied" } });
     expect(await f.host.attempts()).toEqual(duringHostMerge ? [f.base, tip] : [tip]);
-    expect(await f.git("rev-parse", "HEAD")).toBe(f.head);
+    expect(existsSync(f.cwd)).toBe(false);
   }, scenarioTimeout);
 
 /** read the Errand's merge ask and its waiter at one head, as the session does before and after approval */

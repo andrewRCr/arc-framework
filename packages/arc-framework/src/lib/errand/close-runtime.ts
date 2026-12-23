@@ -13,6 +13,7 @@ import type { GitExec, GitExecInput } from "../git/exec.js";
 import { scanRegisteredWorktrees } from "../git/worktree-roster.js";
 import type { DerivedLocusFrame } from "../locus/derived-reader.js";
 import {
+  confirmedMergedLifecycle,
   createGhChangeRequestLifecyclePort,
   observeExactChangeRequest,
   resolveChangeRequestLifecycleConfiguration,
@@ -51,6 +52,11 @@ export interface CloseOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageO
   readonly execInput: GitExecInput;
   readonly readFrame: () => Promise<DerivedLocusFrame>;
   readonly confirmForeignGeneration?: string;
+  /**
+   * the merged request the caller confirmed itself, taken as the host's truth in place of the close observing the host;
+   * a bare close leaves it unset and reads the host
+   */
+  readonly landed?: ConfirmedCloseLanding;
   readonly onAuthority?: (authority: Awaited<ReturnType<typeof authorizeErrandTerminal>>) => void;
   /** read-only inbox readiness after authority, before checkout or ref cleanup */
   readonly prepareInbox?: (parentCheckoutPath: string | null) => Promise<
@@ -94,10 +100,13 @@ export async function closeOrdinaryErrandAtRuntime(
   const dependencies: CloseOrdinaryErrandDependencies = {
     readIdentity: () => readReconciledCloseIdentity(identityIO, options.slug, remote, options),
     resolveTarget: async (record) => await guardCloseSubjectBranch(runtimeOptions, record)
-      ?? resolveCloseChangeRequest(runtimeOptions, record),
-    readLifecycle: (target) => target.kind === "merged"
-      ? lifecyclePort.read(target.changeRequest, target.changeRequest)
-      : Promise.reject(new Error("An unchanged-base close has no change request lifecycle.")),
+      ?? (options.landed === undefined ? resolveCloseChangeRequest(runtimeOptions, record)
+        : resolveLandedChangeRequest(runtimeOptions, record, options.landed)),
+    readLifecycle: async (target) => {
+      if (target.kind !== "merged") throw new Error("An unchanged-base close has no change request lifecycle.");
+      return options.landed === undefined ? lifecyclePort.read(target.changeRequest, target.changeRequest)
+        : confirmedMergedLifecycle(target.changeRequest, options.landed.mergeCommitSha);
+    },
     readOccupancy: (target) => readCloseOccupancy(runtimeOptions, target, occupancyIO, (path) => { fallbackCwd = path; }),
     retainTarget: (target) => retainCloseTarget(identityIO, options.base, remote, target, options),
     cleanupRefs: (target, guard) => cleanupOrdinaryErrandRefs(exec, target, guard),
@@ -310,6 +319,41 @@ async function readCloseOccupancy(
       };
     },
   };
+}
+
+/** the merged request a caller confirmed, by its host coordinates and the head it landed */
+export interface ConfirmedCloseLanding {
+  readonly repository: string;
+  readonly baseRef: string;
+  readonly headRef: string;
+  readonly headSha: string;
+  readonly mergeCommitSha: string | null;
+}
+
+/**
+ * bind the caller's confirmed landing to this Errand's retained or local head, proving the head in local Git as the host
+ * read would; a landing of any other request or head is refused
+ */
+async function resolveLandedChangeRequest(options: CloseOrdinaryErrandRuntimeOptions, record: OrdinaryErrandRecord,
+  landed: ConfirmedCloseLanding): Promise<CloseTargetResolution> {
+  const configured = await resolveChangeRequestLifecycleConfiguration(options.exec, options.base);
+  const unverifiable = (message: string): CloseTargetResolution => ({ kind: "refused", reason: "change-request-unverifiable", message });
+  if (configured === null) return unverifiable("Origin repository coordinates are unsupported.");
+  if (configured.repositoryRef.toLowerCase() !== landed.repository.toLowerCase() || configured.baseRef !== landed.baseRef
+    || landed.headRef !== record.branch) {
+    return unverifiable("The merge landed a change request other than this Errand's.");
+  }
+  const changeRequest = { ...configured, headRef: record.branch, headSha: landed.headSha };
+  if (record.state === "awaiting-merge") {
+    if (record.changeRequest.headSha === landed.headSha) return { kind: "resolved", changeRequest: record.changeRequest };
+    return await resolveMovedRecordedHead(options.exec, record.branch, record.changeRequest.headSha) === landed.headSha
+      ? { kind: "resolved", changeRequest, recordedHeadAncestry: "locally-proven" }
+      : unverifiable("The merge landed a head this Errand's retained request does not reach.");
+  }
+  const head = await resolveOptionalCommit(options.exec, `refs/heads/${record.branch}`);
+  if (head.kind === "error") return { kind: "error", message: head.message };
+  return head.kind === "present" && head.oid === landed.headSha ? { kind: "resolved", changeRequest }
+    : { kind: "refused", reason: "preservation-unproven", message: "The Errand branch no longer holds the head the merge landed." };
 }
 
 /** resolve exact merged-change-request or unchanged-base completion evidence */

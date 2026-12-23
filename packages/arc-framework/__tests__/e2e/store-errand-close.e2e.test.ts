@@ -175,6 +175,9 @@ async function mergedHost(repo: ErrandRepository, branch: string, head: string, 
     `  "pr list --repo owner/repo --state merged --head ${branch} --limit 2 --json baseRefName,headRefName,headRefOid") printf '%s\\n' '${JSON.stringify([exact])}' ;;`,
     `  "${prefix}number,state,baseRefName,headRefName,headRefOid,reviewDecision,mergeCommit") printf '%s\\n' '${JSON.stringify([{ ...lifecycle, mergeCommit: { oid: landing } }])}' ;;`,
     `  "${prefix}number,url,state,baseRefName,headRefName,headRefOid") printf '%s\\n' '${JSON.stringify([{ ...exact, number: 1, state: "MERGED", url: "https://github.com/owner/repo/pull/1" }])}' ;;`,
+    // the merge confirms the landing commit of a request it reads as merged, and its close records that commit
+    `  "api repos/owner/repo/pulls/1") printf '%s\\n' '${JSON.stringify({ number: 1, merged: true, merge_commit_sha: landing,
+      base: { ref: "main" }, head: { ref: branch, sha: head } })}' ;;`,
     '  *) printf "unexpected gh invocation: %s\\n" "$*" >&2; exit 2 ;;',
     "esac",
     "",
@@ -244,11 +247,12 @@ it.runIf(process.platform !== "win32")("repairs unreadable claims before merge a
     const brokenTree = execFileSync("git", ["mktree"], { cwd: repo.root, input: `${broken.entries.join("\n")}\n`, encoding: "utf8" }).trim();
     const brokenTip = await repo.git(["commit-tree", brokenTree, "-p", goodTip, "-m", `Claims with ${broken.label}`]);
     await repo.git(["update-ref", claims, brokenTip, goodTip]);
+    // the host already merged, so the merge reports it, and the close it runs stops on the unreadable claims
     const blockedMerge = await mergeCommand();
     expect(blockedMerge.exitCode, blockedMerge.stdout + blockedMerge.stderr).toBe(0);
     expect(blockedMerge.results[0], blockedMerge.stdout + blockedMerge.stderr).toMatchObject({
-      state: "invalidated", reason: "identity-moved", nextAction: "request-approval",
-      detail: expect.stringContaining(broken.diagnostic),
+      state: "merged", close: { state: "blocked", detail: expect.stringContaining(broken.diagnostic),
+        remedy: { argv: ["arc", "errand", "merge", slug, "-", "--json"] } },
     });
     const blockedClose = await closeCommand();
     expect(blockedClose.exitCode, blockedClose.stdout + blockedClose.stderr).toBe(1);
@@ -268,12 +272,14 @@ it.runIf(process.platform !== "win32")("repairs unreadable claims before merge a
     expect(await repo.read(claim)).toEqual(goodClaim);
   }
 
+  // once the claims read again, the merge closes the landed generation on its own answer, and a later close finds it done
   const merged = await mergeCommand();
   expect(merged.exitCode, merged.stdout + merged.stderr).toBe(0);
-  expect(merged.results[0], merged.stdout + merged.stderr).toMatchObject({ state: "merged" });
+  expect(merged.results[0], merged.stdout + merged.stderr).toMatchObject({ state: "merged", providerMergeId: landing,
+    close: { state: "closed", outcome: "applied" } });
   const closed = await closeCommand();
   expect(closed.exitCode, closed.stdout + closed.stderr).toBe(0);
-  expect(closed.results[0], closed.stdout + closed.stderr).toMatchObject({ outcome: "applied", operation: "errand-close" });
+  expect(closed.results[0], closed.stdout + closed.stderr).toMatchObject({ outcome: "idempotent", operation: "errand-close" });
   const completed = await repo.read(active.reference);
   expect(completed.placement?.kind).toBe("completed");
   expect(completed.links?.landingCommit).toEqual({ repository: projectId, sha: landing });

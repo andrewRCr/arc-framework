@@ -28,6 +28,7 @@ import {
   type ErrandMergeResult,
 } from "../scripts/integration/errand-merge.js";
 import { createErrandMergeDependencies } from "../scripts/integration/errand-merge-composition.js";
+import { closeMergedErrandGeneration } from "./errand-merge-close.js";
 import { SpineRemedySchema, spineRemedy } from "../scripts/integration/spine-refusal.js";
 
 import {
@@ -176,7 +177,9 @@ function defaultDependencies(
     merge: (root, identity, request) => command.run(async () => {
       await requireUnreplacedGitObjects(exec, root, "Errand merge");
       const reads = command.forCheckout(root, { readIdentity: () => Promise.resolve(SlugSchema.parse(identity)) });
-      return mergeErrand(request, createErrandMergeDependencies({ cwd: root, exec: reads.exec, store: reads.store, reads, identity, slug: request.identity.slug }));
+      return mergeErrand(request, { ...createErrandMergeDependencies({ cwd: root, exec: reads.exec, store: reads.store, reads, identity,
+        slug: request.identity.slug }),
+      closeGeneration: (generation, landed) => closeMergedErrandGeneration(reads, root, identity, generation, landed, interaction) });
     }),
     reconcile: (root, identity, input) => command.run(() => {
       const reads = command.forCheckout(root, { readIdentity: () => Promise.resolve(SlugSchema.parse(identity)) });

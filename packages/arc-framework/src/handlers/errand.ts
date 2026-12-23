@@ -76,6 +76,10 @@ import {
 } from "../lib/errand/close-runtime.js";
 import { settlePartialErrandAtRuntime } from "../lib/errand/partial-settle-runtime.js";
 import { cleanTerminalReview } from "./terminal-review-cleanup.js";
+import type { GitExecInput } from "../lib/git/index.js";
+import type { Store } from "../lib/store/contract.js";
+import type { StoreRecord } from "../lib/store/read.js";
+import type { ConfirmedCloseLanding } from "../lib/errand/close-runtime.js";
 import { abandonOrdinaryErrandAtRuntime } from "../lib/errand/abandon-runtime.js";
 import {
   completeErrandTerminalResult,
@@ -1269,22 +1273,27 @@ async function runErrandCloseHandler(
     refuse: (code, message) => { emitErrandCloseFailure(`locus.errand-close.${code}`, message, opts.json === true); } });
   if (opened === null) return;
   const { store, execInput } = opened;
-  const projectionRemovalSlots = createProjectionRemovalSlots({ store, identity });
   const selected = await selectErrandTerminalSubject(store, slug, "errand-close");
   if (selected.kind === "stop") { emitErrandCloseResult(selected.result, opts.json === true); return; }
+  if (protection === "full") {
+    emitErrandCloseResult(await closeFullProtectionErrand({ cwd, base, identity, io, store, execInput, operand: slug, selected,
+      ...(opts.confirmForeignGeneration === undefined ? {} : { confirmForeignGeneration: opts.confirmForeignGeneration }) }),
+    opts.json === true);
+    return;
+  }
   const inboxContext = { store, identity, now: () => new Date() };
   let captureDisposition: "removed" | "retained" | "absent" = "absent";
   const queueReport: { value: QueueExecutionOffer | null } = { value: null };
   let result: TerminalOperationOutcome;
   let observedAuthority: ErrandTerminalAuthority | null = null;
   try {
-    if (protection === "partial") {
+    {
       result = await settlePartialErrandAtRuntime({
         store,
         cleanReview: cleanTerminalReview,
         slug: selected.slug,
         action: "close",
-        projectionRemovalSlots,
+        projectionRemovalSlots: createProjectionRemovalSlots({ store, identity }),
         base,
         exec: io.exec,
         readFrame: () => runDerivedLocusStateProbe({ cwd, identity, baseBranch: base, exec: io.exec, store }),
@@ -1323,69 +1332,101 @@ async function runErrandCloseHandler(
           return { kind: removed.removed ? "applied" : "idempotent", nextOffer: offer.nextOffer };
         },
       });
-    } else {
-      result = await closeOrdinaryErrandAtRuntime({
-        store,
-        cleanReview: cleanTerminalReview,
-        cleanupCwd: cwd,
-        projectionRemovalSlots,
-        selectedRecord: selected.selectedRecord,
-        operand: slug,
-        slug: selected.slug,
-        base,
-        protection: "full",
-        identity,
-        exec: io.exec,
-        execInput,
-        readFrame: () => runDerivedLocusStateProbe({ cwd, identity, baseBranch: base, exec: io.exec, store }),
-        confirmForeignGeneration: opts.confirmForeignGeneration,
-        onAuthority: (authority) => { observedAuthority = authority; },
-        ...(store.capabilities.stateOffBranch ? { prepareInbox: async (parentCheckoutPath: string | null) => {
-          const offer = await resolveQueueExecutionOffer(inboxContext, parentCheckoutPath);
-          if (offer.status === "refused") return { kind: "refused" as const, reason: `${offer.refusal.condition} ${offer.refusal.remedy.text}` };
-          queueReport.value = offer.result;
-          return { kind: "ready" as const };
-        } } : {}),
-        removeInbox: async (record, parentCheckoutPath, settlementCheckoutPath) => {
-          if (store.capabilities.stateOffBranch) {
-            if (queueReport.value === null) return { kind: "error", message: "The close queue offer was not prepared before cleanup." };
-            return { kind: "absent", nextOffer: queueReport.value.nextOffer };
-          }
+    }
+  } catch (err) {
+    result = createTerminalOperationOutcome({
+      outcome: "error",
+      operation: "errand-close",
+      error: { code: "locus.errand-close.handler", message: err instanceof Error ? err.message : String(err) },
+      recommendedPromptText: "Inspect the retained Errand identity and exact ref evidence before retrying.",
+    });
+  }
+  const projection = prepareTerminalProjection({
+    authority: observedAuthority,
+    settlement: partialCaptureSettlement(observedAuthority, store.capabilities.stateOffBranch ? captureDisposition : "removed"),
+  });
+  const completed = completeErrandTerminalResult({ result, ...projection });
+  emitErrandCloseResult(queueReport.value === null ? completed : ErrandTerminalResultSchema.parse({ ...completed, leftOut: queueReport.value.leftOut, skipped: queueReport.value.skipped }), opts.json === true);
+}
 
-          const inboxCwd = settlementCheckoutPath ?? parentCheckoutPath ?? cwd;
-          if (record.originEntry === null) {
-            const offer = await resolveCurrentExecutionNextOffer({
-              cwd: inboxCwd,
-              io,
-              identity,
-              completedTitle: null,
-              parentCheckoutPath,
-            });
-            if (offer.kind === "refused") return offer;
-            return { kind: "absent", nextOffer: offer.nextOffer };
-          }
-          const removed = await removeCurrentInboxEntry({
+/**
+ * finalize one full-protection Errand from its identity and landing, settling its capture and projections; its own
+ * close verb and the merge that landed it both close through here, each on its own store and Git executor
+ */
+export async function closeFullProtectionErrand(input: {
+  cwd: string; base: string; identity: string; io: ReturnType<typeof createUserIOContext>; store: Store; execInput: GitExecInput;
+  operand: string; selected: { slug: string; selectedRecord?: StoreRecord }; confirmForeignGeneration?: string;
+  landed?: ConfirmedCloseLanding;
+}): Promise<ErrandTerminalResult> {
+  const { cwd, base, identity, io, store, execInput, selected } = input;
+  const projectionRemovalSlots = createProjectionRemovalSlots({ store, identity });
+  const inboxContext = { store, identity, now: () => new Date() };
+  const queueReport: { value: QueueExecutionOffer | null } = { value: null };
+  let result: TerminalOperationOutcome;
+  let observedAuthority: ErrandTerminalAuthority | null = null;
+  try {
+    result = await closeOrdinaryErrandAtRuntime({
+      store,
+      cleanReview: cleanTerminalReview,
+      cleanupCwd: cwd,
+      projectionRemovalSlots,
+      selectedRecord: selected.selectedRecord,
+      operand: input.operand,
+      slug: selected.slug,
+      base,
+      protection: "full",
+      identity,
+      exec: io.exec,
+      execInput,
+      readFrame: () => runDerivedLocusStateProbe({ cwd, identity, baseBranch: base, exec: io.exec, store }),
+      confirmForeignGeneration: input.confirmForeignGeneration,
+      ...(input.landed === undefined ? {} : { landed: input.landed }),
+      onAuthority: (authority) => { observedAuthority = authority; },
+      ...(store.capabilities.stateOffBranch ? { prepareInbox: async (parentCheckoutPath: string | null) => {
+        const offer = await resolveQueueExecutionOffer(inboxContext, parentCheckoutPath);
+        if (offer.status === "refused") return { kind: "refused" as const, reason: `${offer.refusal.condition} ${offer.refusal.remedy.text}` };
+        queueReport.value = offer.result;
+        return { kind: "ready" as const };
+      } } : {}),
+      removeInbox: async (record, parentCheckoutPath, settlementCheckoutPath) => {
+        if (store.capabilities.stateOffBranch) {
+          if (queueReport.value === null) return { kind: "error", message: "The close queue offer was not prepared before cleanup." };
+          return { kind: "absent", nextOffer: queueReport.value.nextOffer };
+        }
+
+        const inboxCwd = settlementCheckoutPath ?? parentCheckoutPath ?? cwd;
+        if (record.originEntry === null) {
+          const offer = await resolveCurrentExecutionNextOffer({
             cwd: inboxCwd,
             io,
             identity,
-            title: record.originEntry,
-          });
-          if (removed.postImage.state !== "present") {
-            return { kind: removed.removed ? "removed" : "absent", nextOffer: null };
-          }
-          const offer = resolveExecutionNextOffer({
-            content: removed.postImage.content,
-            completedTitle: record.originEntry,
+            completedTitle: null,
             parentCheckoutPath,
           });
           if (offer.kind === "refused") return offer;
-          return {
-            kind: removed.removed ? "removed" : "absent",
-            nextOffer: offer.nextOffer,
-          };
-        },
-      });
-    }
+          return { kind: "absent", nextOffer: offer.nextOffer };
+        }
+        const removed = await removeCurrentInboxEntry({
+          cwd: inboxCwd,
+          io,
+          identity,
+          title: record.originEntry,
+        });
+        if (removed.postImage.state !== "present") {
+          return { kind: removed.removed ? "removed" : "absent", nextOffer: null };
+        }
+        const offer = resolveExecutionNextOffer({
+          content: removed.postImage.content,
+          completedTitle: record.originEntry,
+          parentCheckoutPath,
+        });
+        if (offer.kind === "refused") return offer;
+        return {
+          kind: removed.removed ? "removed" : "absent",
+          nextOffer: offer.nextOffer,
+        };
+      },
+    });
   } catch (err) {
     result = createTerminalOperationOutcome({
       outcome: "error",
@@ -1397,19 +1438,16 @@ async function runErrandCloseHandler(
   const terminalIdentity = ordinaryOutcomeIdentity(result);
   const projection = prepareTerminalProjection({
     authority: observedAuthority,
-    settlement: protection === "partial"
-      ? partialCaptureSettlement(observedAuthority, store.capabilities.stateOffBranch ? captureDisposition : "removed")
-      : {
-          kind: "capture",
-          disposition: store.capabilities.stateOffBranch || terminalIdentity?.originEntry === null ? "absent" : "removed",
-          originEntry: terminalIdentity?.originEntry ?? null,
-          originEntrySourceDigest: terminalIdentity?.origin === "inbox"
-            ? terminalIdentity.originEntrySourceDigest
-            : null,
-        },
+    settlement: {
+      kind: "capture",
+      disposition: store.capabilities.stateOffBranch || terminalIdentity?.originEntry === null ? "absent" : "removed",
+      originEntry: terminalIdentity?.originEntry ?? null,
+      originEntrySourceDigest: terminalIdentity?.origin === "inbox" ? terminalIdentity.originEntrySourceDigest : null,
+    },
   });
   const completed = completeErrandTerminalResult({ result, ...projection });
-  emitErrandCloseResult(queueReport.value === null ? completed : ErrandTerminalResultSchema.parse({ ...completed, leftOut: queueReport.value.leftOut, skipped: queueReport.value.skipped }), opts.json === true);
+  return queueReport.value === null ? completed : ErrandTerminalResultSchema.parse({ ...completed,
+    leftOut: queueReport.value.leftOut, skipped: queueReport.value.skipped });
 }
 
 async function resolveCurrentExecutionNextOffer(options: {

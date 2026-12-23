@@ -73,7 +73,7 @@ function exactQuestion(argv: string[]): boolean {
   return command === "rev-parse" && operands.some(value => oid.test(value));
 }
 
-function checkTrace(events: TraceEvent[], label: string, needsCommon: boolean): void {
+function checkTrace(events: TraceEvent[], label: string, needsCommon: boolean, pulledListings: number): void {
   expect(events.some(value => value.boundary === "loaded"), label).toBe(true);
   const locks = new Set<number>();
   const writes = new Set<number>();
@@ -97,7 +97,8 @@ function checkTrace(events: TraceEvent[], label: string, needsCommon: boolean): 
   }
   expect.soft(common, `${label} Git common directory reads`).toBe(needsCommon ? 1 : 0);
   expect.soft(identity, `${label} identity config reads`).toBeLessThanOrEqual(1);
-  expect.soft(listings, `${label} unlocked store listings`).toBeLessThanOrEqual(1 + completedLocks + fetches + completedWrites);
+  expect.soft(listings, `${label} unlocked store listings`)
+    .toBeLessThanOrEqual(1 + completedLocks + fetches + completedWrites + pulledListings);
 }
 
 /** Instrument the built CLI and check each command in its own Trace2 stream */
@@ -107,13 +108,15 @@ export async function reviewTrace() {
   const preload = join(directory, "trace.cjs");
   await writeFile(preload, observer);
   let serial = 0;
-  return async <T extends { stderr: string }>(label: string, needsCommon: boolean, run: (env: NodeJS.ProcessEnv) => Promise<T>): Promise<T> => {
+  /** `pulledListings` are the listings a store pull the command makes needs, which no snapshot can serve */
+  return async <T extends { stderr: string }>(label: string, needsCommon: boolean, run: (env: NodeJS.ProcessEnv) => Promise<T>,
+    pulledListings = 0): Promise<T> => {
     const trace = join(directory, `${++serial}.jsonl`);
     const result = await run({ GIT_TRACE2_EVENT: trace,
       NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require=${JSON.stringify(preload)}` });
     const content = await readFile(trace, "utf8").catch((error: unknown) => { throw new Error(result.stderr, { cause: error }); });
     const events = content.split("\n").filter(Boolean).map(line => JSON.parse(line) as TraceEvent);
-    checkTrace(events, label, needsCommon);
+    checkTrace(events, label, needsCommon, pulledListings);
     return result;
   };
 }
