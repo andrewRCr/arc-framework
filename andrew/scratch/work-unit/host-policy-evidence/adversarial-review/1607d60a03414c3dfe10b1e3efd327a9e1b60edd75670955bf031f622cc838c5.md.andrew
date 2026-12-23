@@ -1,0 +1,63 @@
+findings:
+
+- title: F1. The new pre-approval route inherits a reconcile command the CLI rejects
+  severity: major  
+  locus: D4’s `reconcile-regenerable` result, the pre-approval base-merge instructions, and criterion 6.  
+  evidence: The Errand planner emits `arc base merge … --regenerate-roadmap` for this result. The CLI does not register that option, and an existing end-to-end test expects it to be rejected before dispatch. The singleton checkpoint already handles this case by stopping for a hand merge. A throwaway Git probe reproduced a conflict confined to `.arc/backlog/ROADMAP.md`. [Errand remedy](/home/andrew/dev/agents/arc-framework/runs/host-policy-evidence/review-clone/prerequisite/packages/arc-framework/src/scripts/integration/errand-merge.ts:457) · [CLI test](/home/andrew/dev/agents/arc-framework/runs/host-policy-evidence/review-clone/prerequisite/packages/arc-framework/__tests__/e2e/review-cli-surfaces.e2e.test.ts:351) · [Singleton handling](/home/andrew/dev/agents/arc-framework/runs/host-policy-evidence/review-clone/prerequisite/packages/arc-framework/src/scripts/integration/checkpoint-reconcile.ts:54)  
+  rationale: The sole-blocker exception reaches the planner, but following its existing continuation still strands the Errand before the ask. Specify a supported, pinned route for regenerable conflicts and exercise it through the returned command.  
+  fails: Closure of prior F2, behavioral grounding, and completeness.  
+  trigger: unusual. The base and a reviewed Errand conflict only in regenerable files. The Git conflict was reproduced locally.
+
+- title: F2. The Errand can reconcile a different base from the one that blocked its review comparison
+  severity: major  
+  locus: D4’s sole-`base-reconcile-owed` exception and pre-approval reconcile.  
+  evidence: `resolveErrandActClosure` binds closure to its observed `baseTipSha`. The reused `readFinalPlan` independently fetches the authoritative base. D4 specifies a retry when the second plan finds nothing to merge, but gives no matching-base requirement when that plan calls for reconciliation. A Git probe reproduced a conflicting first base followed by a second base that merged cleanly with overlapping changes and exposed a difference from the reviewed tree. [Closure coordinates](/home/andrew/dev/agents/arc-framework/runs/host-policy-evidence/review-clone/prerequisite/packages/arc-framework/src/scripts/review-gate/runtime/errand-act-closure.ts:144) · [Final-plan refresh](/home/andrew/dev/agents/arc-framework/runs/host-policy-evidence/review-clone/prerequisite/packages/arc-framework/src/scripts/integration/errand-merge-composition.ts:243) · [Comparison outcomes](/home/andrew/dev/agents/arc-framework/runs/host-policy-evidence/review-clone/prerequisite/packages/arc-framework/src/lib/git/review-comparison.ts:163)  
+  rationale: Pinning the command to the second base protects the Git mutation. It does not establish that review closure for that base has only the allowed blocker. One implementation would proceed with the second plan, while another would reread closure and surface the unfinished review. Require re-observation when the two base OIDs differ.  
+  fails: Closure of prior F2, new failure, and the rule for observed movement between reads.  
+  trigger: unusual. The base advances between closure and planning, removing the conflict while leaving clean overlap and an unread difference. The Git history was reproduced locally.
+
+- title: F3. The post-approval wait retains authority after it observes a changed head
+  severity: major  
+  locus: D4’s “every other result” rule, D7’s exact-head binding, and criterion 8.  
+  evidence: The existing waiter returns `stale-target / stop` with the actual head. Failed-check log retrieval can also promote a result to that exact-target stop. `mergeErrand` treats the same observation as `invalidated / request-approval`. D4 gives every result other than `settled` the same-request continuation. [Wait and log result schemas](/home/andrew/dev/agents/arc-framework/runs/host-policy-evidence/review-clone/prerequisite/packages/arc-framework/src/scripts/review-gate/checks-await.ts:280) · [Errand invalidation](/home/andrew/dev/agents/arc-framework/runs/host-policy-evidence/review-clone/prerequisite/packages/arc-framework/src/scripts/integration/errand-merge.ts:565)  
+  rationale: Retaining the request as evidence is compatible with D7. Offering it again as approved authority is not. The workflow needs separate continuations for a failure on the same target and an observed change to the approved binding. The latter otherwise sends the operator back through a request the merge command will reject.  
+  fails: Propagation of prior F4 through the waiter’s exact-target results and new failure.  
+  trigger: normal use. A fix or another push changes the PR head after approval and before the wait or its log retrieval finishes.
+
+- title: F4. Delivery can still inherit the new shared read and result field
+  severity: major  
+  locus: D1’s shared `hostMerge` observation and recomputation rule, D2’s delivery exclusion, and criterion 10.  
+  evidence: The shared adapter controls retries before the caller decides whether to apply the verdict. The ready checkpoint returns the entire `movementObservation`, including its nested admission, and the refusal path also returns the observation. D1 says delivery ignores the field, but does not say where delivery bypasses verdict-driven retries or where the field is kept out of its results. [Shared adapter](/home/andrew/dev/agents/arc-framework/runs/host-policy-evidence/review-clone/prerequisite/packages/arc-framework/src/scripts/review-gate/hosts/github/merge-observation.ts:139) · [Ready result](/home/andrew/dev/agents/arc-framework/runs/host-policy-evidence/review-clone/prerequisite/packages/arc-framework/src/scripts/integration/checkpoint.ts:1953) · [Refusal result](/home/andrew/dev/agents/arc-framework/runs/host-policy-evidence/review-clone/prerequisite/packages/arc-framework/src/scripts/integration/merge.ts:1057)  
+  rationale: Skipping the verdict preserves the planner’s decision. It does not preserve the delivered read sequence or machine result if the adapter has already retried or attached the field. Specify the delivery boundary at both acquisition and projection, and test it with an otherwise usable admission and an `unknown` verdict.  
+  fails: Propagation of prior F1 through the shared adapter and delivery result.  
+  trigger: normal use for the result change when a terminal delivery receives a populated merge state. Extra reads require a transient verdict while its existing admission evidence is usable.
+
+- title: F5. The post-refusal read has no stop for an unrecognized state
+  severity: minor  
+  locus: D4’s `host-state-unrecognized` stop and D7’s unchanged-target refusal row.  
+  evidence: Both merge commands have a separate refusal classifier after `mergePinned`. D7 adds a verdict read there and directs a retry, with extra findings only for `blocked`. D4 says a merge command that sees an unrecognized value stops and names it. [Design-unit classifier](/home/andrew/dev/agents/arc-framework/runs/host-policy-evidence/review-clone/prerequisite/packages/arc-framework/src/scripts/integration/merge.ts:1021) · [Errand classifier](/home/andrew/dev/agents/arc-framework/runs/host-policy-evidence/review-clone/prerequisite/packages/arc-framework/src/scripts/integration/errand-merge.ts:828)  
+  rationale: The two rules give different instructions for the same newly observed value. The first mutation has already been refused, so the immediate loss is the diagnostic and an unnecessary retry. State whether the named stop takes precedence in this refusal path while the approval stands.  
+  fails: Propagation of prior F5 to the post-refusal read.  
+  trigger: unusual. The pre-merge read permits an attempt, the host definitively refuses it without target movement, and the diagnostic read returns an unfamiliar value. No live occurrence was established.
+
+- title: F6. Correction for D7’s claim that today’s refusal has no explanation
+  severity: minor  
+  locus: D7’s “so nothing explains it” sentence.  
+  evidence: `mergePinned` retains the provider’s error or response message and can identify strict currentness. Both refusal classifiers carry the provider detail into their result. Neither reads `mergeable_state` on the unchanged-target refusal path. [Provider detail and currentness](/home/andrew/dev/agents/arc-framework/runs/host-policy-evidence/review-clone/prerequisite/packages/arc-framework/src/scripts/integration/merge-composition.ts:546) · [Design-unit detail](/home/andrew/dev/agents/arc-framework/runs/host-policy-evidence/review-clone/prerequisite/packages/arc-framework/src/scripts/integration/merge.ts:1057) · [Errand detail](/home/andrew/dev/agents/arc-framework/runs/host-policy-evidence/review-clone/prerequisite/packages/arc-framework/src/scripts/integration/errand-merge.ts:889)  
+  rationale: The new read adds structured policy findings to the provider’s existing explanation. Correcting that description leaves the design decision intact.  
+  fails: Behavioral grounding of prior F7’s correction.  
+  trigger: normal use. An unchanged-target refusal carries a provider diagnostic.
+
+withstood:
+
+- `behind` now follows the shared movement decision. The containment check makes an already-current head retry, avoiding the existing base-merge command’s no-op path.
+- The thread rule now agrees across D3, D4, and criterion 6. A host-required conversation can hold the ask, while an optional conversation adds no new gate. The prior draft’s approval-closes-the-thread exception is superseded.
+- D2 and D8 reach the Errand workflow’s existing green-only dispatch and give a same-head check failure an exact-request continuation. The design-unit edit targets the ordinary landing route, which still lives in the shared `integrate-design-unit.md` at the inspected prerequisite commit.
+- D5 makes a definite choice for a visibly lagging test merge. It states the possible loss, the timing and conditions that make it uncommon, and the host-side merge condition needed to close the gap.
+
+unchecked:
+
+- The GitHub timing, bypass, required-thread, rebaseability, and REST/GraphQL parity observations were read in the supplied evidence and were not independently reproduced against GitHub. The evidence does not establish whether merge-state freshness and test-merge parent freshness always move together.
+- GitHub Enterprise Server responses and bypass behavior for the untested rule kinds remain unverified.
+
+verdict: The fixes do not all withstand the `fold` check of the kept specification versions and upstream chain against prerequisite `5eaa85b722`. Runner `independent`. Session files loaded: none.
