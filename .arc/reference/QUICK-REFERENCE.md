@@ -424,9 +424,10 @@ arc route --to <destination> [--section <name>] --template
 arc route --to <destination> [--section <name>] [<options>]
 
 # Change entries where they are, each only at the version you read — a label, an opening or a decision from the same
-# <options>, or a field to drop. --file takes several entries as JSON: schemaVersion 1, and entries with id, in,
-# expectedVersion, and kind, area, waitsOn, shapes, opening, decided or clear
-arc entry edit <id> --in <list> --expected-version <version> [<options>] [--clear <field>]... [--json]
+# <options>, a field to drop, or a new text for everything below the fields. --file takes several entries as JSON:
+# schemaVersion 1, and entries with id, in, expectedVersion, and kind, area, waitsOn, shapes, opening, decided, clear or
+# text
+arc entry edit <id> --in <list> --expected-version <version> [<options>] [--clear <field>]... [--text <file|->] [--json]
 arc entry edit --file <file|-> [--json]
 
 # Past removals — find why entries were removed, by ID or since a date, in the project inbox, design-unit lists, and

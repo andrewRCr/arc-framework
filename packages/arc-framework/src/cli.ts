@@ -1655,6 +1655,7 @@ const entryEditCommand = entryCmd
   .option("--expected-version <version>", "Entry version observed in the listing")
   .option("--clear <field>", "Drop a field a person sets: Kind, Area, Waits on, Shapes, Hold, Remind or WU_Target (repeatable)",
     (value: string, previous: string[]) => [...previous, value], [])
+  .option("--text <file>", "Replace everything below the entry's fields with the text in a file or - for stdin")
   .option("--file <file>", "Read a JSON request that names several entries from a file or - for stdin")
   .option("--json", "Emit the typed result")
   .action(withInteractionContext({ machineReadable: (opts) => opts.json === true }, async (context, id: string | undefined, opts: EntryEditOptions) => {

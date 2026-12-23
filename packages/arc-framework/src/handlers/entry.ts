@@ -11,8 +11,8 @@ import { inboxOutput, openInboxRuntime, readInboxCommandInput, type InboxHandler
 
 type Searched = Extract<EntryRemovalsResult, { state: "searched" }>;
 
-/** one entry's edit by its own options, or the file that holds several */
-export interface EntryEditOptions extends EntryOptions { in?: string; expectedVersion?: string; clear?: string[]; file?: string; json?: boolean }
+/** one entry's edit by its own options, `text` naming the file that holds its new text; or the file that holds several edits */
+export interface EntryEditOptions extends EntryOptions { in?: string; expectedVersion?: string; clear?: string[]; text?: string; file?: string; json?: boolean }
 
 /**
  * change one entry where it is, or each entry a request file names
@@ -33,20 +33,23 @@ export async function handleEntryEdit(id: string | undefined, options: EntryEdit
 }
 
 async function runEdit(id: string | undefined, options: EntryEditOptions, context: InboxContext, ports: InboxHandlerPorts): Promise<EntryEditResult> {
-  const edits = options.file === undefined ? oneEdit(id, options) : await editsInFile(id, { ...options, file: options.file }, ports);
+  const edits = options.file === undefined ? await oneEdit(id, options, ports) : await editsInFile(id, { ...options, file: options.file }, ports);
   return edits.status === "refused" ? { ...refusedRequest(edits.refusal), mode: "entry-edit" } : editEntries(edits.result, context);
 }
 
-function oneEdit(id: string | undefined, { in: list, expectedVersion, clear = [], ...rest }: EntryEditOptions): InboxOutcome<EntryEdit[]> {
+async function oneEdit(id: string | undefined, { in: list, expectedVersion, clear = [], text: file, ...rest }: EntryEditOptions, ports: InboxHandlerPorts): Promise<InboxOutcome<EntryEdit[]>> {
   if (!InboxRowSchema.shape.id.safeParse(id).success || !list || !InboxRowSchema.shape.version.safeParse(expectedVersion).success) {
     return failure("invalid-input", "An edit requires an entry ID, --in and --expected-version, or --file alone.",
       "List the entry with `arc inbox <list> --json`, then pass the ID and version it reports.");
   }
-  return { status: "ok", result: [{ id: id ?? "", in: list, expectedVersion: expectedVersion ?? "", ...pickEntryOptions(rest), ...(clear.length === 0 ? {} : { clear }) }] };
+  const text = file === undefined ? null : await readCommandFile(file, ports);
+  if (text?.status === "refused") return text;
+  return { status: "ok", result: [{ id: id ?? "", in: list, expectedVersion: expectedVersion ?? "", ...pickEntryOptions(rest),
+    ...(clear.length === 0 ? {} : { clear }), ...(text === null ? {} : { text: text.result }) }] };
 }
 
-async function editsInFile(id: string | undefined, { in: list, expectedVersion, clear = [], file, ...rest }: EntryEditOptions & { file: string }, ports: InboxHandlerPorts): Promise<InboxOutcome<EntryEdit[]>> {
-  if (id !== undefined || list !== undefined || expectedVersion !== undefined || clear.length > 0 || Object.keys(pickEntryOptions(rest)).length > 0) {
+async function editsInFile(id: string | undefined, { in: list, expectedVersion, clear = [], text, file, ...rest }: EntryEditOptions & { file: string }, ports: InboxHandlerPorts): Promise<InboxOutcome<EntryEdit[]>> {
+  if (id !== undefined || list !== undefined || expectedVersion !== undefined || text !== undefined || clear.length > 0 || Object.keys(pickEntryOptions(rest)).length > 0) {
     return failure("invalid-input", "--file takes every entry and its changes from the request, so it goes with no other option but --json.", "Put the entry in the request, or leave out --file.");
   }
   const read = await readCommandFile(file, ports);

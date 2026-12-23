@@ -45,6 +45,19 @@ describe("a change after an edit's check", () => {
     });
   });
 
+  it("refuses a merge into an entry that changed after the two were compared, and removes neither", async () => {
+    await expectObservationsToRefuse(async observations => {
+      const { h, personal } = await inboxes(), edit = await editOf(h.context, "personal", one, { text: "What both entries said." });
+      const { context, writes } = raced(h, { observations, rival: () => saveList(h.other, personal, text => text.replace("Prose", "Other prose")) });
+      const result = await editEntries([edit], context);
+      return { writes, assertRefused: async () => {
+        const rows = await listed(h.context, "personal");
+        expect(leftIn(result)).toMatchObject({ code: "changed-entry", foundVersion: rows[0]?.version });
+        expect(rows).toMatchObject([{ id: one, raw: expect.stringContaining("Other prose") }, { id: two, raw: expect.stringContaining("Prose") }]);
+      } };
+    });
+  });
+
   it("goes again and lands over an unrelated capture, keeping both", async () => {
     const { h, project } = await inboxes(), edit = await editOf(h.context, "project", three, { kind: "Fix" });
     const { context, writes } = raced(h, { rival: () => saveList(h.other, project, text => appendEntry(text, "Inbox", entry(four, "Capture"))) });

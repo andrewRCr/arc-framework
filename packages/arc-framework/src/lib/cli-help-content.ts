@@ -165,13 +165,14 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
     examples: [
       ["arc entry edit 1a2b3c4d --in project --expected-version <v> --kind Fix", "Label an entry"],
       ["arc entry edit 1a2b3c4d --in personal --expected-version <v> --clear Hold", "Drop a field"],
+      ["arc entry edit 1a2b3c4d --in project --expected-version <v> --text merged.md", "Replace everything below the fields"],
       ["arc entry edit --file edits.json --json", "Edit several entries in one write"],
     ],
     notes: [
-      ["What it changes:", "Only what you name. An entry that changed since you listed it is left as it is, with the version found. "
+      ["What it changes:", "Only what you name. A new text leaves the heading and the fields as they are. An entry that changed since you listed it is left as it is, with the version found. "
         + "Anyone edits the project inbox, each person their own inbox, and the owner a design unit's list or an Errand's description."],
       ["Several at once:", "The request is {\"schemaVersion\": 1, \"entries\": [{\"id\", \"in\", \"expectedVersion\", ...}]}, and - reads standard input. "
-        + "Each entry takes kind, area, waitsOn, shapes, opening, decided and clear, a list of fields. "
+        + "Each entry takes kind, area, waitsOn, shapes, opening, decided, text and clear, a list of fields. "
         + "Entries that cannot be edited are named and left, the rest land, and the exit code is then 1."],
     ],
   },
