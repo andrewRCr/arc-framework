@@ -14,6 +14,7 @@ import { rowsInList } from "./listing.js";
 import { resolveEntryList, type ResolvedEntryList } from "./lists.js";
 import { prepareEntryMove, type PreparedEntryMove } from "./mover.js";
 import { findEntryPlace, findNamedEntry } from "./named-entry.js";
+import { prepareReceiptRemovals } from "./old-receipts.js";
 import { readQueueState, type QueueState } from "./queue-storage.js";
 import { latestRoutingReceipt, listCoordinate, sameRoutingList, type RoutingCoordinate } from "./receipts.js";
 import { failure } from "./refusals.js";
@@ -57,8 +58,9 @@ export function moveDecision(request: MoveRequest, context: InboxContext): Inbox
       if (prepared.status === "refused") return prepared;
       const unfit = readBackMove(input, prepared.result, localCalendarDate(now));
       if (unfit !== null) return unfit;
-      const unread = unreadInFlight(records.partial);
-      return { status: "ok", result: { writes: prepared.result.writes, result: { state: "routed", plan: prepared.result, warnings: unread === null ? [] : [unread] } } };
+      const { writes, receipts } = prepared.result, old = await prepareReceiptRemovals(writes, receipts, dated), unread = unreadInFlight(records.partial);
+      return { status: "ok", result: { writes: [...writes, ...old],
+        result: { state: "routed", plan: prepared.result, warnings: unread === null ? [] : [unread] } } };
     },
   };
 }

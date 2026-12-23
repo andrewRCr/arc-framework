@@ -3,7 +3,7 @@ import { sameReference } from "../store/identity.js";
 import { localCalendarDate } from "../local-calendar-date.js";
 import { applyEntryOptions, type EntryOptions } from "./entry-options.js";
 import { appendEntry, withoutEntry, entryForDestination } from "./entry-text.js";
-import { listCoordinate, readRoutingReceipts, routingReceiptMutations, sameRoutingList } from "./receipts.js";
+import { listCoordinate, readSavedReceipts, routingReceiptMutations, sameRoutingList, type SavedReceipt } from "./receipts.js";
 import type { Mutation } from "../store/write.js";
 import type { ResolvedEntryList } from "./lists.js";
 import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
@@ -21,8 +21,9 @@ export interface EntryMoveInput {
   /** labels, an opening and a decision to write on the entry as it lands */
   options?: EntryOptions;
 }
-/** companion writes join the caller's primary operation in one atomic batch. `raw` is the entry as the destination will hold it. */
-export interface PreparedEntryMove { writes: Mutation[]; entryId: string; raw: string; destination: RoutingCoordinate; carried?: "replaced" | "cited" }
+/** companion writes join the caller's primary operation in one atomic batch. `raw` is the entry as the destination will hold it.
+ * `receipts` are every receipt as it was read, for `prepareReceiptRemovals`; an added entry reads none. */
+export interface PreparedEntryMove { writes: Mutation[]; entryId: string; raw: string; destination: RoutingCoordinate; receipts: readonly SavedReceipt[]; carried?: "replaced" | "cited" }
 /** compose a move, or the adding of a new entry, without performing any write
  * @param input - resolved records at their observed versions
  * @param context - complete receipt reader, clock and fresh receipt keys
@@ -36,8 +37,8 @@ export async function prepareEntryMove(input: EntryMoveInput, context: InboxCont
     const conflict = await entryConflictRefusal(list, entry.id, context);
     if (conflict !== null) return conflict;
   }
-  const now = context.now(), dated = { ...context, now: () => now };
-  const receipts = source === null ? { status: "ok" as const, result: [] } : await prepareReceipts({ ...input, source }, dated);
+  const now = context.now();
+  const receipts = source === null ? { status: "ok" as const, result: [] } : await readSavedReceipts(context);
   if (receipts.status === "refused") return receipts;
   const raw = movedEntry(input, context.identity, now);
   const sourceContent = source === null ? null : withoutEntry(source.saved?.content ?? "", source.kind, entry.id);
@@ -45,19 +46,17 @@ export async function prepareEntryMove(input: EntryMoveInput, context: InboxCont
   const destinationContent = appendEntry(same ? sourceContent ?? "" : destination.saved?.content ?? "", input.section, raw);
   const writes: Mutation[] = [{ action: "put", reference: destination.reference, content: destinationContent, expected: destination.saved?.version ?? null }];
   if (source !== null && !same && source.saved !== null) writes.push({ action: "put", reference: source.reference, content: sourceContent ?? "", expected: source.saved.version });
-  writes.push(...receipts.result);
-  return { status: "ok", result: { writes, entryId: entry.id, raw, destination: listCoordinate(destination, input.section) } };
+  if (source !== null) writes.push(...moveReceipts({ ...input, source }, receipts.result, { ...context, now: () => now }));
+  return { status: "ok", result: { writes, entryId: entry.id, raw, destination: listCoordinate(destination, input.section), receipts: receipts.result } };
 }
 
 /** compose a move's receipts, dated after every earlier one that either of its lists has for the entry */
-async function prepareReceipts({ source, destination, entry, section }: EntryMoveInput & { source: ResolvedEntryList }, context: InboxContext): Promise<InboxOutcome<Mutation[]>> {
-  const receipts = await readRoutingReceipts(context);
-  if (receipts.status === "refused") return receipts;
+function moveReceipts({ source, destination, entry, section }: EntryMoveInput & { source: ResolvedEntryList }, earlier: readonly SavedReceipt[], context: InboxContext): Mutation[] {
   const origin = listCoordinate(source, entry.section), home = listCoordinate(destination, section);
-  const time = receipts.result.filter(receipt => receipt.entryId === entry.id && [receipt.source, receipt.destination].some(coordinate =>
+  const time = earlier.filter(({ receipt }) => receipt.entryId === entry.id && [receipt.source, receipt.destination].some(coordinate =>
     sameRoutingList(coordinate, home) || sameRoutingList(coordinate, origin)))
-    .reduce((latest, receipt) => Math.max(latest, Date.parse(receipt.time) + 1), context.now().getTime());
-  return { status: "ok", result: routingReceiptMutations([source, destination], { entryId: entry.id, source: origin, destination: home, time: new Date(time).toISOString() }, context) };
+    .reduce((latest, { receipt }) => Math.max(latest, Date.parse(receipt.time) + 1), context.now().getTime());
+  return routingReceiptMutations([source, destination], { entryId: entry.id, source: origin, destination: home, time: new Date(time).toISOString() }, context);
 }
 
 /** write an entry as it stands once it is moved or added

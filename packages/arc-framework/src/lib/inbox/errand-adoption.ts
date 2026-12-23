@@ -10,6 +10,7 @@ import { rowsInList } from "./listing.js";
 import { guardPrimaries, prepareEntryMove, type PreparedEntryMove } from "./mover.js";
 import { listCoordinate, latestRoutingReceipt } from "./receipts.js";
 import { openErrandHolding } from "./errand-home.js";
+import { prepareReceiptRemovals } from "./old-receipts.js";
 import { readQueueState, renderQueueSet } from "./queue-storage.js";
 import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
 import { entryConflictRefusal } from "./conflicts.js";
@@ -74,7 +75,9 @@ async function prepareCaptureMove(slug: string, source: ResolvedEntryList, entry
   const prepared = await prepareEntryMove({ source, destination: destination.result, entry, section: "Description" }, context);
   if (prepared.status === "refused") return prepared;
   const guarded = guardPrimaries(prepared.result.writes, [source, destination.result]);
-  return guarded.status === "refused" ? guarded : { status: "ok", result: { ...prepared.result, writes: guarded.result, primary: destination.result.primary } };
+  if (guarded.status === "refused") return guarded;
+  const old = await prepareReceiptRemovals(guarded.result, prepared.result.receipts, context);
+  return { status: "ok", result: { ...prepared.result, writes: [...guarded.result, ...old], primary: destination.result.primary } };
 }
 
 async function descriptionFor(slug: string, context: InboxContext): Promise<InboxOutcome<ResolvedEntryList>> {

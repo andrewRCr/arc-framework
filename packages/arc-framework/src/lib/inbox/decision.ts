@@ -20,7 +20,8 @@ export interface ReadRecord { reference: RecordReference; saved: StoreRecord | n
 export interface LeftEntry<Entry> { entry: Entry; refusal: EntryRefusal }
 
 /** a plan for the entries that passed. it can still leave some that only writing them out shows to be unfit, and can
- * name records that it alone depends on, such as a receipt it deletes. no writes means there is nothing left to do. */
+ * name records that it alone depends on. a record it deletes needs no naming, since its version is always compared. no
+ * writes means there is nothing left to do. */
 export interface DecisionPlan<Entry, Result> {
   result: Result; writes: readonly Mutation[]; left?: readonly LeftEntry<Entry>[]; observed?: readonly ReadRecord[];
 }
@@ -82,16 +83,17 @@ export async function attemptDecision<Entry, Records, Passed, Result>(
   return { status: "ok", result: { left, planned: { result, writes, observations: observe([...observed, ...plan.result.observed ?? []]) } } };
 }
 
-/** decide whether a refused batch is worth another attempt: a record it observed has changed, or another session
- * created the project inbox that it was to create
+/** decide whether a refused batch is worth another attempt: a record it observed or deletes has changed, or another
+ * session created the project inbox that it was to create
  * @param refusal - the store's refusal
  * @param batch - the batch as it was sent, a transaction's own writes included
  */
 export function decisionWentStale(refusal: StoreRefusal, batch: Pick<BatchInput, "writes"> & { observations?: readonly RecordObservation[] }): boolean {
   if (refusal.code !== "version-conflict") return false;
   const createsProjectInbox = batch.writes.some(({ reference, expected }) => reference.kind === "project-inbox/inbox" && expected === null);
+  const deletes = batch.writes.filter(({ action }) => action === "remove");
   return refusal.records.some(record => (createsProjectInbox && record.kind === "project-inbox/inbox")
-    || (batch.observations ?? []).some(({ reference }) => sameReference(reference, record)));
+    || [...batch.observations ?? [], ...deletes].some(({ reference }) => sameReference(reference, record)));
 }
 
 /** refuse a decision whose last attempt went stale too */

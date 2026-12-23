@@ -4,7 +4,7 @@ export { InboxResultSchema, InboxRowSchema, InboxWarningSchema, type InboxContex
 export { resolveEntryList, type ResolvedEntryList } from "./lists.js";
 export { routeEntry, RouteResultSchema, type RouteEntryInput, type RouteResult } from "./route.js";
 export { prepareEntryMove, type EntryMoveInput, type PreparedEntryMove } from "./mover.js";
-export { latestRoutingReceipt, readRoutingReceipts, latestReceiptFrom, listCoordinate, sameRoutingList, type RoutingCoordinate } from "./receipts.js";
+export { latestRoutingReceipt, readRoutingReceipts, readSavedReceipts, latestReceiptFrom, listCoordinate, sameRoutingList, type RoutingCoordinate, type SavedReceipt } from "./receipts.js";
 export { listErrandQueue, setErrandQueue, ErrandQueueResultSchema, ErrandQueueSetRequestSchema, type ErrandQueueResult, type QueueMember } from "./queue.js";
 export { resolveQueueExecutionOffer, type QueueExecutionOffer, type QueueOfferProblem } from "./offer.js";
 export { openErrandHolding, type EntryErrandHome } from "./errand-home.js";
@@ -23,3 +23,4 @@ export { readOpenWorkInClone, type OpenPartialErrand, type OpenWorkInClone, type
 export { attemptDecision, decisionWentStale, listRecords, recordsKeptChanging, runDecision, DECISION_ATTEMPTS, type DecisionAttempt, type DecisionPlan, type InboxDecision, type LeftEntry, type ReadRecord, type SettledDecision } from "./decision.js";
 export { changedEntry, entryGone, entryHeld, entryInFlight, entryMoved, entryQueued, keptGone, type EntryCarry, type EntryName, type EntryPlace, type EntryRefusal, type EntryVerdict, type LeftVerdict } from "./left-entry.js";
 export { findEntryPlace, findNamedEntry } from "./named-entry.js";
+export { prepareReceiptRemovals } from "./old-receipts.js";

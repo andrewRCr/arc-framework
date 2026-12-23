@@ -3,9 +3,10 @@ import type { Mutation } from "../store/write.js";
 import { RecordVersionSchema, sameReference, sameOwner } from "../store/identity.js";
 import { resolveEntryList, resolveWorkItemList, failure, type ResolvedEntryList } from "./lists.js";
 import { rowsInList } from "./listing.js";
-import { latestRoutingReceipt, listCoordinate, sameRoutingList } from "./receipts.js";
+import { latestRoutingReceipt, listCoordinate, sameRoutingList, type SavedReceipt } from "./receipts.js";
 import { openErrandHolding } from "./errand-home.js";
 import { guardPrimaries, prepareEntryMove } from "./mover.js";
+import { prepareReceiptRemovals } from "./old-receipts.js";
 import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
 import { entryConflictRefusal } from "./conflicts.js";
 /** returned descriptions retain entries held by another open Errand */
@@ -13,7 +14,7 @@ export interface ErrandReturn { writes: Mutation[]; disposition: "retained" | "a
 /** compose every description return at observed record versions without writing
  * @param slug - Errand whose entries return
  * @param context - abandoner's identity and clock
- * @returns one companion batch, including receipts and remaining description
+ * @returns one companion batch, including receipts, deletions of old ones, and remaining description
  */
 export async function prepareErrandReturn(slug: string, context: InboxContext): Promise<InboxOutcome<ErrandReturn>> {
   const found = await resolveWorkItemList(slug, context);
@@ -27,21 +28,24 @@ export async function prepareErrandReturn(slug: string, context: InboxContext): 
   if (entries.status === "refused") return entries;
   const result: ErrandReturn = { writes: [], disposition: "absent", returned: [], held: [] };
   const destinations = new Map<string, ResolvedEntryList>();
+  let receipts: readonly SavedReceipt[] = [];
   for (const entry of entries.result) {
     const prepared = await prepareReturnEntry(entry, source, destinations, context);
     if (prepared.status === "refused") return prepared;
     if (prepared.result.kind === "held") { result.held.push({ id: entry.id, errand: prepared.result.errand }); continue; }
     const { destination, writes } = prepared.result;
+    ({ receipts } = prepared.result);
     for (const write of writes) mergeWrite(result.writes, write);
     destinations.set(destination.selector, overlay(destination, writes));
     source = overlay(source, writes);
     result.returned.push(entry.id);
   }
+  result.writes.push(...await prepareReceiptRemovals(result.writes, receipts, context));
   result.disposition = result.returned.length ? "retained" : "absent";
   return { status: "ok", result };
 }
 
-type ReturnEntry = { kind: "held"; errand: string } | { kind: "move"; destination: ResolvedEntryList; writes: Mutation[] };
+type ReturnEntry = { kind: "held"; errand: string } | { kind: "move"; destination: ResolvedEntryList; writes: Mutation[]; receipts: readonly SavedReceipt[] };
 async function prepareReturnEntry(entry: InboxRow, source: ResolvedEntryList, destinations: ReadonlyMap<string, ResolvedEntryList>, context: InboxContext): Promise<InboxOutcome<ReturnEntry>> {
   const latest = await latestRoutingReceipt(entry.id, listCoordinate(source), context);
   if (latest.status === "refused") return latest;
@@ -79,7 +83,7 @@ async function returnToDestination(entry: InboxRow, source: ResolvedEntryList, d
   const prepared = await prepareEntryMove({ source, destination, entry, section }, context);
   if (prepared.status === "refused") return prepared;
   const guarded = guardPrimaries(prepared.result.writes, [source, destination]);
-  return guarded.status === "refused" ? guarded : { status: "ok", result: { kind: "move", destination, writes: guarded.result } };
+  return guarded.status === "refused" ? guarded : { status: "ok", result: { kind: "move", destination, writes: guarded.result, receipts: prepared.result.receipts } };
 }
 
 function mergeWrite(writes: Mutation[], write: Mutation): void {

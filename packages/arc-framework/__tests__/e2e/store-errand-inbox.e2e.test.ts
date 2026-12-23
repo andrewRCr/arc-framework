@@ -3,12 +3,15 @@ import { access, readFile } from "node:fs/promises";
 
 import { expect, it } from "vitest";
 
+import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { parseEntryList } from "../../src/lib/store/kinds/entry-list.js";
+import { writeRoutingReceipt } from "../../src/lib/store/kinds/routing-receipt.js";
 import {
   capture, ERRAND_TIMEOUT_MS, errandQueue, errandRepository, listCapture, markerPath, openErrand,
   personalInbox, primaryReference, projectInbox, resultJson, setProjectQueue, workItemUid,
 } from "../helpers/store-errand-fixture.js";
+import { seedStore } from "../helpers/store/seed-store.js";
 import { runArc } from "./helpers.js";
 
 it("moves a queued project capture and repairs an abandon collision by carrying its listed survivor", async () => {
@@ -139,4 +142,25 @@ it("binds a partial Errand to the listed version and leaves its capture and rema
   await expect(access(markerPath(repo.root))).rejects.toMatchObject({ code: "ENOENT" });
   expect(await repo.git(["branch", "--show-current"])).toBe("main");
   expect(await repo.git(["rev-parse", "HEAD"])).toBe(repo.base);
+}, ERRAND_TIMEOUT_MS);
+
+it("deletes an old receipt of a closed entry when an Errand starts, and another when it is abandoned", async () => {
+  const repo = await errandRepository(), slug = "tidy-receipts";
+  await repo.put(projectInbox, `## Inbox\n\n${capture("Tidy concern")}`);
+  const { reference: { owner } } = await repo.read(projectInbox);
+  const plant = async (key: string, entryId: string) => {
+    const reference = recordReferences["project-inbox/routing-receipt"](owner, key);
+    await seedStore(repo.root, SlugSchema.parse("test-user"), [{ reference, content: writeRoutingReceipt({ entryId,
+      source: { list: "personal", identity: "test-user", section: "Errand" }, destination: { list: "project", section: "Inbox" },
+      time: "2026-01-01T00:00:00.000Z" }) }], "route");
+    return reference;
+  };
+  const kept = await plant("kept", "12345678"), started = await plant("before-start", "aaaaaaaa");
+  await openErrand(repo, slug, "--from-inbox", "project:12345678");
+  await expect(repo.read(started)).rejects.toThrow(/not-found/u);
+  const abandoned = await plant("before-abandon", "bbbbbbbb");
+  expect(resultJson(await repo.arc(["errand", "abandon", slug, "--json"]))).toMatchObject({ outcome: "applied" });
+  await expect(repo.read(abandoned)).rejects.toThrow(/not-found/u);
+  expect(await repo.read(kept)).toMatchObject({ reference: kept });
+  expect(await listCapture(repo, "project")).toMatchObject({ id: "12345678", section: "Inbox" });
 }, ERRAND_TIMEOUT_MS);

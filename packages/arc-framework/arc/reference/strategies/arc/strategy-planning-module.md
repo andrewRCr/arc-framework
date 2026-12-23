@@ -63,8 +63,8 @@ retained in the personal inbox by explicit choice. The anti-rider concern-identi
 receiving change already covers. When planning incorporates an entry into the design unit's spec or task list,
 activation's cleanup step removes it after the transition; entries not incorporated stay. Independent concerns can run
 as Errands. The Errand workflow moves the source entry at start under full protection, unless it is edited after the
-start reads it, and removes it at completion under partial protection if its version still matches. The store records
-deletions, and routing receipts record moves into and out of the inboxes. Spec-worthy work routes to a design unit.
+start reads it, and removes it at completion under partial protection if its version still matches. The store's
+history records deletions and moves into and out of the inboxes. Spec-worthy work routes to a design unit.
 
 **Entry shape:** H3 with a `[ ]` checkbox and bold title, followed by italic-descriptor bullets — `_Observation:_`,
 `_Proposed action:_`, `_Scope:_`, `_Branch:_`, `_Captured during:_` (and others as the entry warrants). Entries sit

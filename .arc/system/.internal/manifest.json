@@ -82,7 +82,7 @@
     },
     "reference/strategies/arc/strategy-planning-module.md": {
       "classification": "Framework",
-      "pristine_hash": "b5309ed9b5fd018e0626e72ebb0f40dbe3b46fc92e3a6da5a1f593e7d9667683"
+      "pristine_hash": "a3395e28e8d8aa81085947aaf18032fd46c15e678292d461f05b4859c0a78ca6"
     },
     "reference/strategies/arc/strategy-quality-gates.md": {
       "classification": "Framework",
@@ -446,7 +446,7 @@
     },
     "system/methods/route-discovered-work.md": {
       "classification": "Configurable",
-      "pristine_hash": "0dcbbc64d34579f987de3d86202850d19c1534ed0c16a34125e76842616cde88"
+      "pristine_hash": "cdff1ea306a064141492ac3b3ac9ec31b0826508f17b54035e52ac36c2d48ff6"
     },
     "system/methods/session-state.md": {
       "classification": "Configurable",

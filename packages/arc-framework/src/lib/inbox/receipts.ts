@@ -2,12 +2,15 @@
 import { randomUUID } from "node:crypto";
 import { parseRoutingReceipt, writeRoutingReceipt, type RoutingReceipt } from "../store/kinds/routing-receipt.js";
 import { OwnerIdentitySchema, recordReferences } from "../store/identity.js";
+import type { StoreRecord } from "../store/read.js";
 import type { Mutation } from "../store/write.js";
 import { failure, withProvenance, type ResolvedEntryList } from "./lists.js";
 import type { InboxContext, InboxOutcome } from "./types.js";
 
 /** the semantic list coordinate recorded at a move's time */
 export type RoutingCoordinate = RoutingReceipt["destination"];
+/** a receipt with the record that holds it, whose version its deletion names */
+export interface SavedReceipt { receipt: RoutingReceipt; saved: StoreRecord }
 /** derive a stable work-item generation or identity-qualified inbox coordinate
  * @param list - exact resolved list
  * @param section - entry's source or destination section
@@ -29,12 +32,12 @@ export function sameRoutingList(a: RoutingCoordinate | null, b: RoutingCoordinat
 }
 /** read both receipt kinds at one store snapshot, refusing incomplete evidence
  * @param context - store and current person
- * @returns every validated receipt the reader may inspect
+ * @returns every validated receipt the reader may inspect, with its record
  */
-export async function readRoutingReceipts(context: InboxContext): Promise<InboxOutcome<RoutingReceipt[]>> {
+export async function readSavedReceipts(context: InboxContext): Promise<InboxOutcome<SavedReceipt[]>> {
   const version = await context.store.version();
   if (version.status === "refused") return { status: "refused", refusal: withProvenance(version.refusal) };
-  const receipts: RoutingReceipt[] = [];
+  const receipts: SavedReceipt[] = [];
   const person = OwnerIdentitySchema.parse({ type: "person", name: context.identity });
   for (const input of [{ family: "personal" as const, kind: "personal/routing-receipt" as const, owner: person },
     { family: "project-inbox" as const, kind: "project-inbox/routing-receipt" as const }]) {
@@ -47,10 +50,15 @@ export async function readRoutingReceipts(context: InboxContext): Promise<InboxO
     for (const saved of value.records) {
       const parsed = parseRoutingReceipt(saved.content);
       if (!parsed.success) return failure("record-malformed", parsed.error, "Repair the malformed routing receipt, then retry.");
-      receipts.push(parsed.data);
+      receipts.push({ receipt: parsed.data, saved });
     }
   }
   return { status: "ok", result: receipts };
+}
+/** read every receipt as `readSavedReceipts` does, for a caller that only looks entries up in them */
+export async function readRoutingReceipts(context: InboxContext): Promise<InboxOutcome<RoutingReceipt[]>> {
+  const read = await readSavedReceipts(context);
+  return read.status === "refused" ? read : { status: "ok", result: read.result.map(({ receipt }) => receipt) };
 }
 /** select only receipts relevant to this ID in this list, then compare actual instants
  * @param receipts - complete receipt reading

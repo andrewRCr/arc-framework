@@ -8,7 +8,7 @@ import { RouteResultSchema } from "../../src/lib/inbox/route.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { parseEntryList } from "../../src/lib/store/kinds/entry-list.js";
-import { RoutingReceiptSchema } from "../../src/lib/store/kinds/routing-receipt.js";
+import { RoutingReceiptSchema, writeRoutingReceipt } from "../../src/lib/store/kinds/routing-receipt.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import { seededWorkUnitSubject, seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { identity, interruptGit, invoke, personalInbox, personalRef, projectInbox, projectInboxRef, refSnapshot,
@@ -358,4 +358,24 @@ it("publishes the project and personal inbox tips in one committed Git transacti
   const transactions = (await readFile(log, "utf8")).trim().split(/\r?\n\r?\n/u)
     .map(transaction => transaction.split(/\r?\n/u));
   expect(transactions).toContainEqual(expect.arrayContaining(updates));
+}, SEQUENCE_TIMEOUT_MS);
+
+it("deletes the old receipts that no listed entry needs, in the commits of the move itself", async () => {
+  const root = await repository();
+  await insert(root);
+  const [entry] = await listing(root, "project");
+  if (entry === undefined) throw new Error("Source entry was not readable");
+  const { reference: { owner } } = await readStoreRecord(root, identity, projectInbox);
+  const old = (entryId: string) => writeRoutingReceipt({ entryId, source: { list: "personal", identity, section: "Errand" }, destination: { list: "project", section: "Inbox" }, time: "2026-01-01T00:00:00.000Z" });
+  await seedStore(root, identity, [
+    { reference: recordReferences["project-inbox/routing-receipt"](owner, "closed"), content: old("aaaaaaaa") },
+    { reference: recordReferences["personal/routing-receipt"](personalInbox.owner, "closed"), content: old("aaaaaaaa") },
+    { reference: recordReferences["project-inbox/routing-receipt"](owner, "listed"), content: old(entry.id) },
+  ], "route");
+  const commits = () => Promise.all([projectInboxRef, personalRef].map(async ref => Number(await stateGit(root, ["rev-list", "--count", ref]))));
+  const before = await commits();
+  await invoke(root, routeArgs(entry.id, entry.version, "project", "personal", "Errand"));
+  expect((await receipts(root, projectInboxRef, "receipts/")).map(({ entryId }) => entryId)).toEqual([entry.id, entry.id]);
+  expect((await receipts(root, personalRef, `${identity}/receipts/`)).map(({ entryId }) => entryId)).toEqual([entry.id]);
+  expect(await commits()).toEqual(before.map(count => count + 1));
 }, SEQUENCE_TIMEOUT_MS);

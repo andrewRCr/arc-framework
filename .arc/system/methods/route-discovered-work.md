@@ -220,8 +220,9 @@ and opens with a one-sentence Purpose. Carry out minting through the binding bel
   remove one from another person's backlog stub, move it into your personal inbox and remove it there.
 - **Dispositions table:** no other record keeps an owner's-pass disposition, so give every entry a row.
 - **Drain writes:** each is a store write from any checkout, with no branch or pull request. The store's history
-  records what moved where, with a routing receipt for each move into or out of an inbox, never the target's draft. Its
-  counts are shown, never compared; the re-triage offer is the one the listing reports.
+  records what moved where, with a routing receipt for each move into or out of an inbox, never the target's draft. A
+  later move deletes a receipt that is over 30 days old, once its entry is no longer open. The drain's counts are shown,
+  never compared; the re-triage offer is the one the listing reports.
 - **Route-now and an Errand's route-to-home:** the session carries out its own confirmed route with these verbs and
   `arc stub`; no Errand carries it. An Errand's route-to-home may also weave a `fold` into a backlog stub's draft,
   saved with `arc save`.
