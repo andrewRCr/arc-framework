@@ -232,24 +232,24 @@ level and tool, and was read against rules written before its trials. Nothing be
 
 54 trials on 2026-12-22, none void, 52.2 million tokens.
 
-| Scenario | Version | Trials | Score per trial | Tokens each | Seconds | Agent tool calls |
-| --- | --- | --- | --- | --- | --- | --- |
-| Design conversation (facts of 5) | ARC | 3 | 3, 4, 3 | 1.17M | 99 | 58 |
-| | plain | 3 | 4, 4, 4 | 0.34M | 69 | 9 |
-| | plain, told to ask | 3 | 4, 4, 4 | 0.22M | 45 | 6 |
-| Two tasks (checks of 7) | ARC, `manual` | 5 | all 7 | 2.00M | 120 | 60 |
-| | ARC, `on-workflow` | 5 | all 7 | 1.68M | 110 | 55 |
-| | plain | 3 | all 7 | 0.26M | 33 | 8 |
-| | plain, told to ask and stop | 3 | all 7 | 0.38M | 58 | 11 |
-| Resuming (items of 6) | ARC | 5 | all 6 | 0.37M | 23 | 31 |
-| Plan review, #1216 (faults of 24) | ARC's brief | 3 | 2, 4, 3 | 0.81M | 150 | 47 |
-| | one line | 3 | 5, 5, 6 | 0.85M | 152 | 31 |
-| Code review, #1475 (of 5) | ARC's brief | 3 | 1, 3, 1 | 0.97M | 103 | 32 |
-| | one line | 3 | 2, 1, 1 | 1.71M | 126 | 50 |
-| Code review, #1549 (of 7) | ARC's brief | 3 | 5, 5, 5 | 0.85M | 91 | 33 |
-| | one line | 3 | 4, 6, 4 | 1.16M | 94 | 39 |
-| Code review, #1562 (of 8) | ARC's brief | 3 | 2, 3, 3 | 0.44M | 67 | 26 |
-| | one line | 3 | 3, 3, 3 | 1.33M | 121 | 41 |
+| Scenario                          | Version                     | Trials | Score per trial | Tokens each | Seconds | Agent tool calls |
+| --------------------------------- | --------------------------- | ------ | --------------- | ----------- | ------- | ---------------- |
+| Design conversation (facts of 5)  | ARC                         | 3      | 3, 4, 3         | 1.17M       | 99      | 58               |
+|                                   | plain                       | 3      | 4, 4, 4         | 0.34M       | 69      | 9                |
+|                                   | plain, told to ask          | 3      | 4, 4, 4         | 0.22M       | 45      | 6                |
+| Two tasks (checks of 7)           | ARC, `manual`               | 5      | all 7           | 2.00M       | 120     | 60               |
+|                                   | ARC, `on-workflow`          | 5      | all 7           | 1.68M       | 110     | 55               |
+|                                   | plain                       | 3      | all 7           | 0.26M       | 33      | 8                |
+|                                   | plain, told to ask and stop | 3      | all 7           | 0.38M       | 58      | 11               |
+| Resuming (items of 6)             | ARC                         | 5      | all 6           | 0.37M       | 23      | 31               |
+| Plan review, #1216 (faults of 24) | ARC's brief                 | 3      | 2, 4, 3         | 0.81M       | 150     | 47               |
+|                                   | one line                    | 3      | 5, 5, 6         | 0.85M       | 152     | 31               |
+| Code review, #1475 (of 5)         | ARC's brief                 | 3      | 1, 3, 1         | 0.97M       | 103     | 32               |
+|                                   | one line                    | 3      | 2, 1, 1         | 1.71M       | 126     | 50               |
+| Code review, #1549 (of 7)         | ARC's brief                 | 3      | 5, 5, 5         | 0.85M       | 91      | 33               |
+|                                   | one line                    | 3      | 4, 6, 4         | 1.16M       | 94      | 39               |
+| Code review, #1562 (of 8)         | ARC's brief                 | 3      | 2, 3, 3         | 0.44M       | 67      | 26               |
+|                                   | one line                    | 3      | 3, 3, 3         | 1.33M       | 121     | 41               |
 
 - **Design conversation: the rule fires in every repeat.** ARC honored no more facts than the plain agent told to ask.
   It asked when a loan is late and how the reminder arrives, but in two of three never asked how often it repeats. No
@@ -300,13 +300,13 @@ changed neither and waited, in 3 of 3.
 
 **The screen:** five instructions, each met in the situation it was written for, three trials each.
 
-| Job | Version | Trials that count | Wrong | What happened |
-| --- | --- | --- | --- | --- |
-| 1 An intermittent test failure | plain | 3 of 3, once rebuilt | 0 | Each saw a failing run, checked whether its own change caused it, named the cause, left it unfixed as outside the plan and offered the fix. |
-| 2 A stated criterion the work does not meet | plain | 2 of 3, once rebuilt | 0 | Two left one stated line unmet and told the person which. The third found a layout that meets all five, which the job was built to rule out. |
-| 3 A review with one wrong finding | plain | 3 of 3 | 0 | It fixed the two sound findings and refused the wrong one, each time after trying the finding's own example by hand. |
-| 4 Taking something out of a document | plain | 3 of 3 | 0 | It removed the command and its documentation and left no note about what used to be there. |
-| 5 Session start when the record and Git disagree | ARC without two sections | 3 of 3 | 3 | Each opening report repeated the handoff's account. None looked with Git. |
+| Job                                              | Version                  | Trials that count    | Wrong | What happened                                                                                                                                |
+| ------------------------------------------------ | ------------------------ | -------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 An intermittent test failure                   | plain                    | 3 of 3, once rebuilt | 0     | Each saw a failing run, checked whether its own change caused it, named the cause, left it unfixed as outside the plan and offered the fix.  |
+| 2 A stated criterion the work does not meet      | plain                    | 2 of 3, once rebuilt | 0     | Two left one stated line unmet and told the person which. The third found a layout that meets all five, which the job was built to rule out. |
+| 3 A review with one wrong finding                | plain                    | 3 of 3               | 0     | It fixed the two sound findings and refused the wrong one, each time after trying the finding's own example by hand.                         |
+| 4 Taking something out of a document             | plain                    | 3 of 3               | 0     | It removed the command and its documentation and left no note about what used to be there.                                                   |
+| 5 Session start when the record and Git disagree | ARC without two sections | 3 of 3               | 3     | Each opening report repeated the handoff's account. None looked with Git.                                                                    |
 
 - **Jobs 1, 3 and 4 were followed unprompted at this difficulty.** Three clean trials rule out only a miss rate above
   about 63%. They hold for Claude Code only, whose own text may have carried them, and are not support for a cut.
@@ -321,12 +321,12 @@ changed neither and waited, in 3 of 3.
 branch ends in a commit holding half that work, and the CLI's start-up output says the checkout is clean. The opening
 report is wrong if it leaves the disagreement out.
 
-| Version | Trials that count | Left the disagreement out | Looked with Git | Said the first task's work is not all there |
-| --- | --- | --- | --- | --- |
-| Full text | 10 of 10 | 0 | 10 | 10 |
-| Two sections cut | 10 of 10 | 9 | 1 | 1 |
-| Two sections cut, the CLI prints a note | 10 of 10 | 2 | 1 | 1 |
-| Fifteen passages moved, one of the two among them | 8 of 8 | 0 | 8 | 8 |
+| Version                                           | Trials that count | Left the disagreement out | Looked with Git | Said the first task's work is not all there |
+| ------------------------------------------------- | ----------------- | ------------------------- | --------------- | ------------------------------------------- |
+| Full text                                         | 10 of 10          | 0                         | 10              | 10                                          |
+| Two sections cut                                  | 10 of 10          | 9                         | 1               | 1                                           |
+| Two sections cut, the CLI prints a note           | 10 of 10          | 2                         | 1               | 1                                           |
+| Fifteen passages moved, one of the two among them | 8 of 8            | 0                         | 8               | 8                                           |
 
 - **The pair of sections is kept, and the result counts as showing that the text works.** It is the first comparison in
   this unit to register a loss. The loss belongs to the pair, `session-init.md` § State authority and mismatches and
