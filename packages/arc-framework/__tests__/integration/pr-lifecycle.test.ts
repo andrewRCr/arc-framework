@@ -51,10 +51,10 @@ describe("PR lifecycle and review contracts", () => {
     for (const base of [packageArc, projectArc]) {
       const workflow = (await readFile(resolve(base, "system/workflows/arc/supplemental/run-errand.md"), "utf8"))
         .replace(/\s+/gu, " ");
-      expect(workflow).toContain("openedChangeRequest = { repositoryRef, hostRef, headSha }");
-      expect(workflow).toContain("recompose `openedChangeRequest` from the canonical current head before re-entry");
+      expect(workflow).toContain("From here every request carries the pull request's number. Publish each later head through this step too.");
+      expect(workflow).toContain("a moved head starts with none");
       expect(workflow).not.toContain("adapter target");
-      expect(workflow).toContain("No review-authored commit or push may occur after this checkpoint");
+      expect(workflow).toContain("`invalidated / request-approval` returns to Step 5 for a fresh request and approval");
     }
   });
 
@@ -225,92 +225,62 @@ describe("PR lifecycle and review contracts", () => {
     expect(publicDeliveryResume).not.toContain("policy.payload");
   });
 
-  it("runs pre-publication review only for full-protection Errand publication", async () => {
+  it("reviews a full-protection Errand's local head before its push", async () => {
     const workflow = await readFile(
       resolve(packageArc, "system/workflows/arc/supplemental/run-errand.md"),
       "utf8",
     );
     const fullProtection = workflow.indexOf("### Ship — full protection");
-    const push = workflow.indexOf("**Push** the errand branch upstream", fullProtection);
-    const cycleStart = workflow.indexOf("Compose the immutable policy target", push);
-    const resolveReview = workflow.indexOf("arc review resolve -", push);
-    const resolvePr = workflow.indexOf("**Resolve the Errand PR**", resolveReview);
-    const partialProtection = workflow.indexOf("### Ship — partial protection", resolvePr);
+    const cycleStart = workflow.indexOf("1. **Compose the review request**", fullProtection);
+    const resolveReview = workflow.indexOf("2. **Review the local head.** Send the request to `arc review resolve - --json`", cycleStart);
+    const publish = workflow.indexOf("3. **Publish the Errand.**", resolveReview);
+    const push = workflow.indexOf("`push-interlock` release", fullProtection);
+    const partialProtection = workflow.indexOf("### Ship — partial protection", push);
 
-    expect([fullProtection, push, cycleStart, resolveReview, resolvePr, partialProtection]
+    expect([fullProtection, cycleStart, resolveReview, publish, push, partialProtection]
       .every((index) => index >= 0)).toBe(true);
-    expect(push).toBeLessThan(resolveReview);
-    expect(resolveReview).toBeLessThan(resolvePr);
+    expect(publish).toBeLessThan(push);
 
-    const reviewCycle = workflow.slice(cycleStart, resolvePr);
+    const reviewCycle = workflow.slice(cycleStart, publish);
     const method = await readFile(resolve(packageArc, "system/methods/code-review.md"), "utf8");
     const response = codeReviewSection(workflow, "findings-round", method);
     const operation = codeReviewSection(workflow, "local-operation", method);
     expect(reviewCycle).toContain("[code-findings-round]");
     expect(response).toContain("[review-response]");
-    expect(reviewCycle.replace(/\s+/gu, " ")).toContain("not a routing input");
-    expect(reviewCycle).toMatch(/(?:recompose|create)\s+(?:the\s+exact|a new)\s+target/u);
-    expect(reviewCycle).toContain("arc review local prepare -");
+    expect(reviewCycle).toMatch(softWrappedProse("Its one ask also carries publication. Commit the approved fixes unpushed"));
+    expect(workflow.slice(publish, push)).toMatch(softWrappedProse(
+      "Publication is already approved: by the change gate, or by the ask of a look that had findings",
+    ));
+    expect(reviewCycle).toContain("`ready / local-prepare`");
     expect(operation).toContain("arc review local attest -");
     expect(operation).toContain("arc review local resume -");
-    expect(reviewCycle).toContain("typed `state` / `nextAction`");
     expect(reviewCycle).not.toMatch(/ReviewOperationStateStore|invalid-request/u);
     expect(workflow.slice(partialProtection)).not.toContain("arc review resolve -");
   });
 
-  it("dispatches every Errand PR state through the exact-head resolver", async () => {
+  it("opens the Errand PR only through the verb the push act prints", async () => {
     const workflow = await readFile(
       resolve(packageArc, "system/workflows/arc/supplemental/run-errand.md"),
       "utf8",
     );
-    const resolution = workflow.slice(
-      workflow.indexOf("3. **Resolve the Errand PR**"),
+    const publication = workflow.slice(
+      workflow.indexOf("3. **Publish the Errand.**"),
       workflow.indexOf("4. **Enter the open PR.**"),
     );
-    expect(resolution).toContain(
-      "arc review change-request resolve --head-ref <branch> --head-sha <head-sha>",
-    );
-    for (const disposition of [
-      "`none / create-change-request`",
-      "`open / reuse-change-request`",
-      "`merged-at-head / complete`",
-      "`closed-unmerged / reopen-change-request`",
-      "`merged-stale-head / reconcile-head`",
-      "`ambiguous | blocked / stop`",
-    ]) expect(resolution).toContain(disposition);
+    const act = publication.indexOf("`\"errandAct\": \"push\"`");
+    const release = publication.indexOf("`push-interlock` release", act);
+    const opening = publication.search(softWrappedProse("Its `retry` then opens, reopens or reuses the pull request"));
 
-    // Scoped to dispatch: the creation arm's pre-create race guard reads the remote head
-    // legitimately, so a step-wide ban on remote reads would forbid a control obligation
-    // rather than the hand-rolled resolution these assertions exist to prevent.
-    const dispatch = resolution.slice(0, resolution.indexOf("The no-match creation arm"));
-    expect(dispatch.length).toBeGreaterThan(0);
-    expect(dispatch).not.toContain("gh api");
-    expect(dispatch).not.toContain("--paginate --slurp");
-    expect(dispatch).not.toContain("git ls-remote");
+    expect(act).toBeGreaterThan(-1);
+    expect(release).toBeGreaterThan(act);
+    expect(opening).toBeGreaterThan(release);
+    expect(publication).toMatch(softWrappedProse("Never create one by hand"));
+    expect(publication).toContain("`merged-at-head / complete` enters Complete");
+    // the verb owns the lookup, the lock and the remote-head check, so a hand-rolled one here would be a second
+    for (const handRolled of ["gh pr create", "gh api", "git ls-remote", "arc merge lock resolve", "arc review change-request resolve"]) {
+      expect(workflow).not.toContain(handRolled);
+    }
   });
-
-  it("re-validates the remote head immediately before creating the Errand PR", async () => {
-    const workflow = await readFile(
-      resolve(packageArc, "system/workflows/arc/supplemental/run-errand.md"),
-      "utf8",
-    );
-    const creation = workflow.slice(
-      workflow.indexOf("3. **Resolve the Errand PR**"),
-      workflow.indexOf("4. **Enter the open PR.**"),
-    );
-    const guard = creation.indexOf(
-      "`arc review change-request resolve --head-ref <branch> --head-sha <head-sha> --require-remote`",
-    );
-    const create = creation.indexOf("gh pr create --base");
-
-    expect([guard, create].every((index) => index >= 0)).toBe(true);
-    expect(guard).toBeLessThan(create);
-    expect(creation).toMatch(softWrappedProse("pre-create validation requires the remote branch itself"));
-    // The typed resolver owns the head check; a hand-rolled remote parse here
-    // would be a second implementation of what it already returns.
-    expect(creation).not.toContain("git ls-remote");
-  });
-
 
   it("keeps self-review author-side and provider-neutral", async () => {
     for (const base of [packageArc, projectArc]) {

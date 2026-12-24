@@ -543,22 +543,21 @@ describe("trusted review-gate workflows", () => {
     );
     const prResolution = sectionBetween(
       packaged,
-      "3. **Resolve the Errand PR**",
+      "3. **Publish the Errand.**",
       "4. **Enter the open PR.**",
     );
-    expect(prResolution).toContain("arc review change-request resolve --head-ref");
     expect(prResolution).toMatch(/`merged-at-head \/ complete`[\s\S]*Complete/u);
-    expect(prResolution).toContain("`closed-unmerged / reopen-change-request`");
+    expect(prResolution).toMatch(softWrappedProse("opens, reopens or reuses the pull request"));
 
     const terminal = sectionBetween(packaged, "5. **Settle the final head.**", "7. **Leave");
     expect(terminal.match(/arc errand merge <slug> - --json/gu)).toHaveLength(1);
-    expect(terminal).toMatch(/errandMergeRequest[\s\S]*integration-interlock[\s\S]*arc errand merge/iu);
+    expect(terminal).toMatch(softWrappedPattern(/"errandAct": "merge"[\s\S]*integration-interlock[\s\S]*arc errand merge/iu));
     expect(terminal).toMatch(softWrappedPattern(/approval\s+authorizes[\s\S]*bounded\s+exact-head\s+wait/iu));
-    expect(terminal).toMatch(softWrappedPattern(/green\s+\|\s+not-required\s+\/\s+complete[\s\S]*pass\s+`errandMergeRequest`\s+unchanged/iu));
-    expect(terminal).toMatch(softWrappedPattern(/pending\s+\/\s+await[\s\S]*exact\s+`errandMergeRequest`/iu));
+    expect(terminal).toMatch(softWrappedPattern(/green\s+\|\s+not-required\s+\|\s+unreported\s+\/\s+complete[\s\S]*pass\s+the\s+approved\s+request\s+unchanged/iu));
+    expect(terminal).toMatch(softWrappedPattern(/pending\s+\/\s+await[\s\S]*retain\s+the\s+approved\s+request/iu));
     expect(terminal).toMatch(softWrappedPattern(/awaiting-checks\s+\/\s+retry[\s\S]*exact\s+continuation/iu));
     expect(terminal).toMatch(/reconcile-base[\s\S]*reconcile-regenerable[\s\S]*supplied\s+remedy/iu);
-    expect(terminal).toMatch(softWrappedPattern(/applicability-judgment-required[\s\S]*fresh\s+integration\s+approval/iu));
+    expect(terminal).toMatch(softWrappedPattern(/invalidated\s+\/\s+request-approval[\s\S]*fresh\s+request\s+and\s+approval/iu));
     expect(terminal).toMatch(softWrappedPattern(/arc merge lock release -[\s\S]*separate\s+operation\s+authorizes\s+no\s+merge/iu));
     expect(terminal).not.toContain("gh pr merge");
     expect(terminal.match(/arc review checks await/gu)).toHaveLength(1);
@@ -569,6 +568,7 @@ describe("trusted review-gate workflows", () => {
     expect(terminal).not.toContain("arc merge lock hold");
 
     const complete = sectionBetween(packaged, "### Complete");
+    expect(complete).toMatch(softWrappedProse("`closed` is done, so run no second close"));
     expect(complete).toMatch(
       softWrappedPattern(/arc errand close <slug> --json[\s\S]*finalizes\s+the\s+exact\s+v3\s+identity\s+tail[\s\S]*reaps\s+refs[\s\S]*removes\s+nothing\s+from\s+an\s+inbox/iu),
     );
@@ -609,8 +609,8 @@ describe("trusted review-gate workflows", () => {
     expect(documents.errand).not.toContain("arc review planning-lane");
     expect(documents.errand).toContain("arc errand merge <slug> - --json");
     expect(documents.errand).not.toContain("gh pr merge");
-    expect(documents.errand).toMatch(softWrappedPattern(
-      /Continue\s+only\s+from\s+a\s+`clean`\s+or\s+`reconcile`\s+verdict[^.]*whose\s+`headOid`\s+equals\s+the\s+exact\s+Errand\s+head;\s+an\s+`unavailable`\s+verdict\s+stops/u,
+    expect(documents.errand).toMatch(softWrappedProse(
+      "merge request for this exact claim, pull request and head, and gives the last observed base as `baseTipSha`",
     ));
     expect(documents.errand).not.toMatch(/healthy\s+reading/u);
     const arming = /before\s+arming|ARC\s+arms|arms\s+auto-merge|never\s+arms|armed\s+by\s+ARC|arming\s+and\s+merge\s+authorities|and\s+is\s+not\s+armed/iu;
@@ -714,9 +714,11 @@ describe("trusted review-gate workflows", () => {
     for (const [state, nextAction] of Object.entries(actions)) {
       expect(terminal).toContain(`\`${state} / ${nextAction}\``);
     }
-    expect(terminal).toMatch(softWrappedPattern(/merged\s+\/\s+run-quality-gates`[\s\S]*arc check new-head --from <pre-merge head>[\s\S]*pushes[\s\S]*Step 4/iu));
+    expect(terminal).toMatch(softWrappedPattern(/merged\s+\/\s+run-quality-gates`[\s\S]*arc check new-head --from <pre-merge head>[\s\S]*publish\s+by\s+Step 3[\s\S]*Step 5\s+for\s+fresh\s+approval/iu));
     expect(terminal).toMatch(softWrappedPattern(/skipped-clean\s+\/\s+continue-reconcile[\s\S]*without\s+gates\s+or\s+push/iu));
     expect(terminal).toMatch(softWrappedPattern(/conflict\s+\/\s+stop[\s\S]*blocked\s+\/\s+stop[\s\S]*explanation\s+and\s+stop/iu));
+    const publication = sectionBetween(packaged, "3. **Publish the Errand.**", "4. **Enter the open PR.**");
+    expect(publication).toMatch(softWrappedPattern(/`workflow-interlock`: Stop before committing the resolution[\s\S]*each\s+alternative/iu));
   });
 
   it("passes the exact approved Errand target to release-only lock transition", async () => {

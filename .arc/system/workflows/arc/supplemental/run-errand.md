@@ -4,7 +4,6 @@ audience: agent
 arc:
   methods:
     - code-review
-    - assess-evidence-applicability
     - route-discovered-work
     - classify-design-unit
     - assess-parallel-fit
@@ -163,7 +162,11 @@ Run each review increment (one for a typical errand; a few for an extended one):
 
    > [!IMPORTANT]
    > `workflow-interlock`: Stop after the change is complete and its gates pass. Surface the diff and verification
-   > status; await approval before committing. For the final increment, approval also releases into Integrate.
+   > status; await approval before committing. For the final increment, approval also releases into Integrate. Under
+   > full protection, show the review terms with it: the sources in the order `review.standard_sources` gives them, or
+   > that review is off; whether Ship's Step 1 makes the review required; a fresh read of each approved fix; and the
+   > ceiling on complete passes from `review.standard_max_passes`. Say that approval also publishes the Errand once its
+   > review is clean.
 
 2. **Commit** on approval — load [commit-format][commit-format] for the message and
    [pull-request-format][pull-request-format] for its decision guide in both protection modes. The change carries a
@@ -198,267 +201,182 @@ remote base all name the same exact head. Any tracked change continues through t
 
 ### Ship — full protection
 
-1. **Compose Errand review facts.** Atomic determinacy is a routing fact alongside the canonical change facts and
-   `vehicle: errand`; it can scale the obligation only through registered policy.
+Review comes before the push. A local source reads the local head; a hosted source reads the pull request once it is
+open. Pass `--json` to every review and landing command whose result a step reads, retries and printed commands
+included. Follow each result by [code-review § Following a printed step][code-printed-step]; these steps add only what
+an Errand decides, supplies or stops for. Request gates through `arc check` with no forced run, so a pass for the same
+content counts. Save each result as it arrives, for [the landing report](#complete).
 
-   **Method fire-point** · [`classify-review-risk`][classify-review-risk]: Load and apply it to set the risk fact.
+1. **Compose the review request** at the committed head, before any push. Judge the change by five facts:
 
-2. **Push** the errand branch upstream.
+   - `contentKind`: `documentation` or `code-bearing`.
+   - `reviewRisk`: `routine` or `sensitive`, by the method below.
+   - `changeDeterminacy`: `atomic`, as every Errand is.
+   - `ownership` of what it changes: `self`, `foreign`, `mixed`, `ownerless`, `not-applicable` or `unknown`.
+   - `surfaceAuthority`: `ordinary`, `design-authority`, `constitutional`, `unverifiable-derived` or `unknown`.
 
-   > [!CAUTION]
-   > `push-interlock` release — `workflowPush`: `-u origin <branch>`.
+   **Method fire-point** · [`classify-review-risk`][classify-review-risk]: Load and apply it to set `reviewRisk`.
 
-   Compose the immutable policy target `{ repository, pullRequest: null, headSha }`, the routed `standardReview`
-   projection, and explicit review-routing facts. Errand atomicity fixes `scopeSelection` to
-   `{ mode: "whole-target", target: <immutable-policy-target> }`; chunk selection is not an Errand review action. Pass
-   that exact whole-target selection to `arc review resolve -`; the merge lane is not a routing input. Configured
-   standard-source order is the default. For an explicit Owner selection of a configured source, pass
-   `invocation: { mode: "force", sourceId: "<source-id>" }` on every policy call for that target until a look fixes a
-   material finding. Then drop a forced hosted invocation and follow the driver's local action; a forced hosted source
-   refuses. The Errand binding carries the selected source and its ordered fallbacks through hosted request and await.
-   Forward a forced `invocation.sourceId` as `--source <source-id>` on each `arc review status` call.
+   **Author check.** A `code-bearing`, `sensitive` or unclassified change takes [code-review's author
+   check][code-author-check] first, over the aggregate diff against the base branch with this Errand's verification and
+   `standalone (code review)` context. Its findings need approval before any fix. Commit the approved fixes, leave them
+   unpushed until Step 3, and judge the facts again at the new head.
 
-   Apply [code-review's convergence procedure][code-convergence] to each concluded look or eligible plain commit.
-   Carry an authorized additional complete pass as `additionalPassAuthorization` on resolve/hosted admission, or its
-   targetless fields as `policyJudgment.additionalPassAuthorization` on local prepare. At the open PR, the exact
-   `arc review status --target <targetRef> --additional-pass '<authorization>'` scope reports that outstanding review.
-
-   **Converged-fix-check successor.** Before standard source dispatch, apply [code-review's successor
-   decision][code-successor-decision] with the exact Errand subject. An open PR supplies the
-   [Errand stop continuation][code-errand-stop]; before PR creation, supply this surface's explicit stop limit.
-
-   Findings rounds use `arc check increment` for this Errand and `standalone (code review)` as their commit context.
-
-   **Author check.** The composed facts make the author self-review required for an `unknown`, `sensitive`, or
-   `code-bearing` change set. Before resolving standard review, apply [code-review's author check][code-author-check]
-   over the aggregate diff against the base branch with this Errand's verification and `standalone (code review)`
-   context, and push its approved fixes. After any fix, compose the facts again over the pushed head so review
-   resolves on the final change set.
-
-   Resolve pre-PR standard review and follow only the driver's typed `state` / `nextAction`:
-
-   - `no-op | pass-complete / none` — complete the lane at this boundary.
-   - `awaiting-change-request / open-change-request` — retain progress and continue to PR creation.
-   - `ready / hosted-request` — follow the selected provider through Step 4's hosted dispatch, including the complete
-     pass selected by configured rank after a converged look.
-   - `coverage-required / select-coverage` — apply [code-review's coverage selection][code-coverage-selection].
-     Its declined pre-PR look continues to Step 3; at the open PR use the exact Errand stop continuation.
-   - `ready / local-prepare` — if the Owner declined the pass a fix triggers, prepare nothing; continue to Step 3 and
-     offer the Owner-directed review stop at the open PR. Otherwise invoke `arc review local prepare -` and apply
-     [code-review's coverage selection][code-coverage-selection] whenever it asks. Run
-     [the local operation][code-local-operation] only from its returned ready action.
-   - `findings / respond` — apply [code-review's findings round][code-findings-round] with the exact producer and
-     this Errand's verification/context. Complete its committed verified-fix replay before any push.
-   - `approval-required / obtain-ceiling-override` — apply [code-review's ceiling override][code-ceiling-override]
-     with this exact target/lane call and the available Errand stop continuation. The Errand carries an approved
-     consequence into its named hosted or local admission.
-   - `stale-target / select-scope` — recompose the exact target, bind its whole-target scope, and rerun the driver.
-   - `blocked | unavailable | invalid-override / stop` — surface the typed diagnostics and stop.
-
-   Use [code-review's local operation][code-local-operation] for resume, reduction, and command remedies. Retain the
-   returned operation and exact whole-target bindings.
-
-3. **Resolve the Errand PR** before creation. Invoke the exact-head resolver:
-
-   ```bash
-   arc review change-request resolve --head-ref <branch> --head-sha <head-sha>
-   ```
-
-   Follow only its typed state and action:
-
-   - `none / create-change-request` — enter the creation arm below.
-   - `open / reuse-change-request` — reuse `candidate` and enter Step 4.
-   - `merged-at-head / complete` — enter Complete.
-   - `closed-unmerged / reopen-change-request` — reopen `candidate`, then enter Step 4.
-   - `merged-stale-head / reconcile-head` — surface the stale candidate and reconcile before rerunning this step.
-   - `ambiguous | blocked / stop` — surface the typed evidence and stop.
-
-   In the no-match creation arm, load [pull-request-format][pull-request-format] before composing the title or
-   body. Follow its title rule and shared body guidance, including target-project prescriptions and qualifying
-   decisions. Compose from the change, design, and verification.
-
-   Immediately before creation, re-invoke:
-
-   `arc review change-request resolve --head-ref <branch> --head-sha <head-sha> --require-remote` with the current head
-   and dispatch on its typed state again. Continue only from `none / create-change-request`. This pre-create validation
-   requires the remote branch itself to carry the exact creation head.
-
-   Then invoke `arc merge lock resolve -` with `{ "schemaVersion": 1, "treeRoot": "<absolute-checkout-path>" }`;
-   `treeRoot` is the checkout path, not a Git tree object ID. Follow only its typed action: `locked / open-locked`
-   creates the PR locked; `none / open-plain` creates it plain; `blocked / stop` halts creation before any PR exists.
-   No lane input reaches this call.
-
-   ```bash
-   gh pr create --base <base-branch> --head <branch>            # open-plain
-   gh pr create --base <base-branch> --head <branch> --draft    # open-locked
-   ```
-
-4. **Enter the open PR.** On both newly-created and reused-open paths, compose
-   `openedChangeRequest = { repositoryRef, hostRef, headSha }`. After any head-changing action, recompose
-   `openedChangeRequest` from the canonical current head before re-entry.
-
-   Before spending a hosted pass on a branch already behind its base, read `arc base drift --json`. Keep `clean`
-   and regenerable-only drift silent and surface substantive or uncertain interaction as review context. This read
-   is advisory only: it authorizes no merge, commit, push, or target recomposition. Base mutation belongs
-   exclusively to Step 5's authoritative terminal planner and its typed base-merge arm.
-
-   A retained hosted terminal failure reporting a completed receipt without reviewed-commit binding enters the
-   Owner-directed review stop below before resolving the lane again. Retain its failed outcome and exact handle.
-   Other outcomes continue below.
-
-   Bind the opened target's `scopeSelection` directly to whole-target and invoke `arc review resolve -` for
-   each incomplete lane. Before either standard-lane ready source dispatch, apply the successor check above.
-   If the Owner has directed that no further standard-review pass be spent, take the exact
-   Owner-directed review stop below only from `ready / hosted-request`, `ready / local-prepare`, or
-   `approval-required / obtain-ceiling-override`, or `coverage-required / select-coverage` once
-   `payload.responseRequired` is false; stop before source dispatch. Every other driver state follows the resolve
-   dispatch above, and an unperformed response enters its disposition protocol first. On `ready / hosted-request`, read
-   `arc review status --target <targetRef>` with any ceiling override or additional-pass authorization the driver call
-   carried. When it returns `review-required / review-hosted-request` with an `action` naming the selected provider,
-   pass that action unchanged to `arc review hosted request -`. A hosted source runs only the lane's first pass or the
-   complete pass after a converged look, with `coverage: complete`; fix checks and delta checks run locally. Status
-   offers no request for a head with no recorded review, so for the Errand's first pass, hand it the driver result's own
-   `action` unchanged instead. When neither result carries an `action`, stop and surface both typed results and the
-   selected source for diagnosis.
-
-   Status returns `review-required / decide-review-continuation` when the head moved past a converged review by
-   changes no approved response made; request nothing on that result alone.
-
-   > [!IMPORTANT]
-   > `workflow-interlock`: Stop at `decide-review-continuation`. Surface `decision.interactionText`, the change since
-   > `decision.reviewedHeadSha`, and a recommendation; await the Owner's choice before requesting review or stopping.
-
-   On `request-complete-pass`, pass `decision.hostedAction` unchanged to `arc review hosted request -`. On
-   `owner-directed-stop`, present the Owner-directed review stop below. Never substitute the driver result's own
-   `action` for this decision.
-
-   For `requested / await` and pending results, apply [code-review's hosted await and
-   settlement][code-hosted-await-and-settlement] to the returned exact action.
-
-   Before feeding any `clean`, `findings`, or `settled-findings` attempt to the driver, set `completedPasses` to the
-   `pass` from the driver envelope that authorized it. A completed review advances that logical coordinate; pending
-   chunk series and non-pass outcomes retain the prior count. Only complete coverage counts toward the standard ceiling;
-   fix checks run outside it.
-
-   - `clean / complete` — feed the returned `attempt` unchanged to `arc review resolve -`; its
-     `reviewOperationId` identifies the producer, while `hostedResultId` identifies the result content.
-   - `findings / triage` — apply [code-review's findings round][code-findings-round] with the Errand verification
-     request and standalone context. Complete the committed verified-fix replay before push, then the remaining
-     [hosted settlement][code-hosted-settlement]. Re-enter this resolve/status route only after response completion.
-   - `rate-limited | transient-unavailable / try-next-source` — feed that safe outcome to the same driver call.
-   - `terminal-failure / stop` reporting a trusted completed receipt without reviewed-commit binding — preserve the
-     failed result and exact handle, surface its reason and receipt, then offer the Owner-directed review stop below.
-     On decline, retain the stop. Do not claim clean evidence, increment completed passes, or request another review.
-   - Ambiguous delivery, stale target, malformed output, source failure, or terminal failure stops; never replay an
-     uncertain request. The completed receipt's acceptance offer above is the sole terminal-failure exception.
-
-   **Owner-directed review stop (open PR only).** Apply [code-review's Errand stop][code-errand-stop] with the
-   current claim, repository/PR, base/head, reviewed delta, and completed response. Its accepted continuation goes
-   to the reviewed merge lane below; recheck its exact authority at Step 5 and immediately before release.
-
-   On interruption, keep the returned operation ID and follow the last typed `state` / `nextAction`. Resume a
-   suspended local operation with `arc review local resume -`; re-invoke the owning idempotent verb for hosted await,
-   response, settlement, or reduction. Never reconstruct review state from workflow prose or invent
-   design-unit state: the Errand branch, PR, and public operation references are sufficient continuity.
-
-   After every target movement, return through the routed review action and dispatch its typed continuation. Do not
-   classify movement or choose review scope from prose. When Step 6 supplies a `supplemental` recommendation, request
-   the complete pass the review status offers; when it supplies `fresh`, repeat the complete applicable review. Under an
-   Owner-directed review stop, a changed target, or a base movement the [Errand stop's disjoint-drift
-   condition][code-errand-stop] does not keep, requires a new exact offer describing the changed delta and the returned
-   review-applicability result; never carry the prior acceptance forward.
-
-   After an approved base reconcile (Step 6's `merged / run-quality-gates`), read the new head's
-   `arc review status --target <targetRef>` before resolving review. A `settled` routed obligation completes the
-   standard lane at that head, for the reason its `detail` gives: review carried from an earlier reviewed head, review
-   converged at that head, or standard review off. Skip its `arc review resolve -`. Any other state resolves the lane
-   as usual.
-
-   Request `arc check increment` after every review-driven change. A new target invalidates clearance and integration
-   authority. An Errand merges on the reviewed lane.
-
-5. **Settle the final head.** Establish `vehicle: errand` from the strict Errand record, branch, and exact PR. That
-   vehicle is exempt from design-unit composition-product requirements. **Never infer the exemption from absent or
-   malformed design-unit state** · `[invariant]`; a missing or contradictory Errand identity stops.
-
-   After any fix, request action, or append-only base reconcile changes the head, push through the configured
-   release route, rebind whole-target scope, and return through Step 4's review-applicability route. Compose the final
-   `openedChangeRequest` and retain the exact strict Errand identity.
-
-   Run `arc base drift --json` once immediately before approval composition. Continue only from a `clean` or `reconcile`
-   verdict, whatever its `movement` or overlap, whose `headOid` equals the exact Errand head; an `unavailable` verdict
-   stops on its `continuation.terminalExplanation`. Retain the reading's `baseOid` as pre-approval evidence, not
-   mutation authority. The terminal operation will perform its own post-approval observation. Invoke
-   `arc review merge-method resolve` once and continue only from `validated / use-method`. Retain the returned `method`
-   and `policyFingerprint`; `blocked / stop` stops. Compose one strict `errandMergeRequest` from those returned values
-   plus `schemaVersion: 1`, the strict Errand `slug`, `claimId`, `branch`, and `generation`, the exact `repository`,
-   `pullRequest`, `baseRef`, `headRef`, and `headSha`, and `lane: "reviewed"`.
+   No command supplies the first request, so compose it whole. Every later one is a request a command printed, or this
+   one with the changes these steps name:
 
    ```json
    {
      "schemaVersion": 1,
-     "identity": {
-       "slug": "<errand-slug>",
-       "claimId": "<claim-id>",
-       "branch": "<errand-branch>",
-       "generation": "errand-v1/<errand-slug>/<claim-id>"
+     "lane": "standard",
+     "target": { "repository": "<owner>/<name>", "pullRequest": null, "headSha": "<head-sha>" },
+     "standardReview": {
+       "obligation": "<required | recommended>",
+       "reasons": ["<reason>"],
+       "retrigger": "<full-final | incremental>",
+       "count": 1,
+       "rubricVersion": "standard-review/v1",
+       "rubricDigest": "sha256:cea850203b3e821cc9f81563b30d01c91a2cc85832fd2edff8b4a1da7dae6295"
      },
-     "approvedTarget": {
-       "repository": "<owner>/<name>",
-       "pullRequest": 123,
-       "baseRef": "<base-ref>",
-       "headRef": "<errand-branch>",
-       "headSha": "<head-sha>"
-     },
-     "lane": "reviewed",
-     "mergeMethod": {
-       "method": "<resolved-method>",
-       "policyFingerprint": "<resolved-policy-fingerprint>"
-     }
+     "completedPasses": 0,
+     "attempts": []
    }
    ```
 
-   Two fields are composed rather than read, and the request refuses when either disagrees. `generation` is
-   always `errand-v1/<slug>/<claim-id>` built from the two identity fields beside it, and `identity.branch` and
-   `approvedTarget.headRef` must name the same branch. `lane` is always `reviewed`, and `method` and
-   `policyFingerprint` are the resolver's returned values, never chosen here.
+   The facts give `standardReview` its `obligation`, `retrigger` and `reasons`:
 
-   Read `arc review status --target <targetRef>` once for the final head and surface its `hostReview`, the host's
-   own review verdict. It is a merge blocker separate from ARC's review state, so neither settled review nor an
-   Owner-directed stop clears it. `changes-requested` names each blocking review's author, ID, and reviewed commit;
-   the host refuses the merge while one stands, so obtain Owner direction to dismiss it or request re-review before
-   the integration interlock. To dismiss a review service's review on that direction, pass
-   `{ "schemaVersion": 1, "target": <target>, "review": <blocking review> }` to `arc review hosted dismiss -`, with
-   the exact `{ repository, pullRequest, headSha }` target and the blocking review unchanged. It refuses a person's
-   review or one whose service still has an unresolved thread, and writes its own dismissal message.
-   `approval-required` names a host approval still missing. `unavailable` surfaces its `detail`; inspect the PR's
-   native review on the host instead.
+   - `sensitive`: `required` and `full-final`, for `sensitive-change-set`.
+   - `routine` and `documentation`: `recommended` and `incremental`, for `reviewed-routine-documentation`.
+   - `routine` and `code-bearing`: `recommended` and `incremental`, for `routine-code`, `atomic-determinate` and
+     `atomic-softened`.
 
-   Under an Owner-directed review stop, `review-required` remains expected; a status refusal or pending/response
-   action stops. Recheck the accepted Errand claim, PR, base OID, head, and known review/response state before the
-   integration interlock. A changed coordinate (including the Errand claim), new finding, or unfinished fix returns to
-   Step 4 for a new exact offer; a base that alone moved follows Step 4's disjoint-drift condition. Inspect the PR's
-   unresolved conversations as well; the stop clears no host blocker, so obtain separate Owner direction for any
-   dismissal or thread action before proceeding.
+   For a `routine` change, two facts raise that and each adds its reason:
 
-   No review-authored commit or push may occur after this checkpoint.
+   - An owner who is `foreign` (`foreign-owned-artifact`), `mixed` (`mixed-ownership`) or `unknown`
+     (`unknown-ownership`) makes it `required`.
+   - A `design-authority` surface (`design-authority`), a `constitutional` one (`constitutional-surface`), or any other
+     that is not `ordinary` (`unverifiable-derived-surface`) makes it `required` and `full-final`.
+
+   An Errand is always read whole, never in chunks. Add these only where they apply, and keep them on later requests:
+
+   - `invocation: { "mode": "force", "sourceId": "<source-id>" }`, for a configured source the Owner chose. Give each
+     `arc review status` call `--source <source-id>` to match. Drop a forced hosted source once a fix or a difference
+     owes a read, which a local source takes where one can run.
+   - `localCodeReaderUnavailable: true`, when the configured local reader cannot run.
+
+2. **Review the local head.** Send the request to `arc review resolve - --json`.
+
+   - `ready / local-prepare`: run [code-review's local operation][code-local-operation]. Its `routingFacts` are the five
+     facts. Its launch is a `follow-up` with empty `marks`, since an Errand has no criteria.
+   - `awaiting-change-request / open-change-request`, or `no-op / none` where review is off: go to Step 3. Review being
+     off is not a clean result.
+   - **Findings:** run [code-review's findings round][code-findings-round] with this Errand's verification and
+     `standalone (code review)` context. Its one ask also carries publication. Commit the approved fixes unpushed; each
+     gets its read at the fixed head. A fix that grows past its approval goes back to the Owner: approve the wider fix,
+     reject or defer the growth, or take the [Promote Errand path][promote-errand].
+   - `approval-required / obtain-ceiling-override`: use [code-review's ceiling override][code-ceiling-override].
+   - **No reader can run, or the Owner would end review:** use [code-review's stop line][code-stop-line], before any
+     pass too. Never skip a review yourself.
+
+   Once a read has concluded, Steps 3 and 5 say what the head still owes, so don't resolve the lane again to find out:
+   it offers another pass whether or not one is owed. In each later request, `completedPasses` counts the concluded
+   reads, and `attempts` holds the `attempt` a hosted result returned at this same head, so a moved head starts with
+   none.
+
+   After an interruption, run the last printed command again, or `arc review local resume -` for a suspended local read.
+   The Errand's branch, pull request and recorded reviews are its whole state. Never reconstruct it from prose, or
+   invent design-unit state for it.
+
+3. **Publish the Errand.** Publication is already approved: by the change gate, or by the ask of a look that had
+   findings. Don't ask again here.
+
+   Load [pull-request-format][pull-request-format] before composing the title or body. Follow its title rule and shared
+   body guidance, including target-project prescriptions and qualifying decisions, and write each to a file outside the
+   checkout. Send the request with `"errandAct": "push"` to `arc review resolve - --json`. `act-ready / push` prints the
+   command that opens the pull request; give it the two files. It first returns the push this head needs:
+
+   > [!CAUTION]
+   > `push-interlock` release — `workflowPush`: `-u origin <branch>`.
+
+   Its `retry` then opens, reopens or reuses the pull request under the project's merge lock. Never create one by hand.
+   `merged-at-head / complete` enters Complete. From here every request carries the pull request's number. Publish each
+   later head through this step too.
+
+   `closure-open / finish-review`, here or in Step 5, names what the head still owes: a read, an unfinished response, or
+   another pass the Owner chose. Where it names `arc review local prepare` without printing its input, run that read as
+   Step 2 does. A read that only the pull request can run takes Step 4. Then run the printed return.
+
+   A `base-reconcile-owed` blocker says how to bring in the base first, usually a merge to run by hand. Stop before
+   committing any hand-resolved base conflict, here or in Step 6:
+
+   > [!IMPORTANT]
+   > `workflow-interlock`: Stop before committing the resolution. Show it, and each alternative you set aside with why
+   > it is strictly worse. Await approval, which also publishes the merge once its review is settled.
+
+   Commit the approved resolution as `taskCommit`. Reinstall the project's dependencies when the merge changed them, and
+   request `arc check new-head --from <pre-merge head> --json`. Then run this step again: it names any read the merge
+   owes, which comes before the push where a local source can run it.
+
+4. **Enter the open PR.** Take this step only when the push result named `deferredSources`, or when Step 5 owes a
+   hosted read. Otherwise skip the opening's continuation and go to Step 5.
+
+   Before spending a hosted pass on a branch already behind its base, read `arc base drift --json`. Keep `clean` and
+   regenerable-only drift silent and surface substantive or uncertain interaction as review context. This read is
+   advisory only: it authorizes no merge, commit, push, or target recomposition.
+
+   The opening's continuation, or Step 5's, prints the hosted request; where Step 5 only names the read, resolve the
+   lane at this head to get it. Send the request whole, with its vehicle and launch, and finish it by [code-review's
+   hosted await and settlement][code-hosted-await-and-settlement]. Its findings take an ask of their own through the
+   [findings round][code-findings-round], then the remaining [hosted settlement][code-hosted-settlement]. The pull
+   request must already be at the head a request names, so where a recorded fix prints its hosted request directly, push
+   the checked fix first:
+
+   > [!CAUTION]
+   > `push-interlock` release — `workflowPush`: `origin <branch>`.
+
+   Any other change to the head, such as a CI repair, is a new increment: take it through Execute's gate, then Step 3.
+   The commands compare what would land and say what a moved head owes. Never judge that yourself.
+
+5. **Settle the final head.** Send the request with `"errandAct": "merge"`. `act-ready / request-approval` prints the
+   merge request for this exact claim, pull request and head, and gives the last observed base as `baseTipSha`. Fill in
+   its `mergeMethod` with the `method` and `policyFingerprint` that `arc review merge-method resolve` returns as
+   `validated / use-method`; `blocked / stop` stops.
+
+   An Errand is exempt from design-unit composition products. **Never infer that exemption from absent or malformed
+   design-unit state** · `[invariant]`; a missing or contradictory Errand identity stops.
+
+   Read `arc review status --target <targetRef> --json` once for the final head, where `<targetRef>` is
+   `{ repository, headRef, headSha }` as JSON. Surface its required checks and its `hostReview`, the host's own review
+   verdict. It is a merge blocker separate from ARC's review state, so neither settled review nor an accepted stop
+   clears it. `changes-requested` names each blocking review's author, ID, and reviewed commit; the host refuses the
+   merge while one stands, so obtain Owner direction to dismiss it or request re-review before the integration
+   interlock. To dismiss a review service's review on that direction, pass
+   `{ "schemaVersion": 1, "target": <target>, "review": <blocking review> }` to `arc review hosted dismiss - --json`,
+   with the exact `{ repository, pullRequest, headSha }` target and the blocking review unchanged. It refuses a person's
+   review or one whose service still has an unresolved thread, and writes its own dismissal message. `approval-required`
+   names a host approval still missing. `unavailable` surfaces its `detail`; inspect the PR's native review on the host
+   instead. Inspect the PR's unresolved conversations as well, and obtain separate Owner direction for any thread
+   action.
 
 > [!IMPORTANT]
-> `integration-interlock`: Stop after the exact Errand merge request is settled. Surface the request,
-> exact head, review applicability calls and targeted verification, approved responses already performed, proposed
-> final dispositions, required checks and approvals, and base freshness. State that completed responses are not
-> re-approved at this gate. Name
-> the retained last-observed base OID; disclose that required checks are bound to the approved head unless the host
-> supplies a stronger currency guarantee, and that base movement during the provider's in-call merge window remains
-> a residual race. The base OID qualifies the evidence but is not merge authority. Distinguish an Owner-accepted
-> residual review risk from provider-clean evidence, and surface each `hostReview` blocker separately with the Owner
-> direction obtained for it.
-> State that approval applies remaining dispositions and channel settlement, ends review or confirms the exact
-> Owner-directed stop, invokes exact-head release, and authorizes the exact-head merge represented
-> by this request. Approval authorizes that exact request and
-> the bounded exact-head wait below; it never satisfies required checks, and merge proceeds only after they report
-> green or not-required. A redirect may instead select release-only for asynchronous host review or later manual
-> merge. Close with `Approve (or redirect)?`.
+> `integration-interlock`: Stop after the exact Errand merge request is settled. Surface the request, exact head,
+> verification, approved responses already performed, proposed final dispositions, required checks and approvals, and
+> base freshness. State that completed responses are not re-approved at this gate. Name the last observed base OID;
+> disclose that required checks are bound to the approved head unless the host supplies a stronger currency guarantee,
+> and that base movement during the provider's in-call merge window remains a residual race. The base OID qualifies the
+> evidence but is not merge authority. Say what review covered: a clean result, review off, or the risk the Owner
+> accepted, which is never a clean result. Surface each `hostReview` blocker separately with the Owner direction
+> obtained for it. State that approval applies remaining dispositions and channel settlement, releases the draft lock,
+> and authorizes the exact-head merge represented by this request. Approval authorizes that exact request and the
+> bounded exact-head wait below; it never satisfies required checks, and merge proceeds only after they report. A
+> redirect may instead select another complete review pass, or release-only for asynchronous host review or later
+> manual merge. Close with `Approve (or redirect)?`.
+
+**Another complete pass** is recorded with
+`arc review status --target <targetRef> --additional-pass '<authorization>' --json`, where the authorization holds
+`target: { repository, pullRequest, headSha }`, `lane: "standard"`, `completedPasses`, `nextPass` (one more), and
+`basis: { "kind": "producer", "producerId": <closure.creditedLook.producerId> }`. The pass is then owed at every head
+until it concludes or an accepted stop names it. Return to Step 5, which prints it.
 
 After approval, apply the approved final dispositions and channel settlements. An explicit release-only redirect
 composes `releaseRequest` with `schemaVersion: 1`, the absolute checkout path as `treeRoot`, the exact approved PR as
@@ -467,65 +385,57 @@ composes `releaseRequest` with `schemaVersion: 1`, the absolute checkout path as
 `released / proceed` or `no-lock / none`; `blocked / stop` renders its typed reason and stops.
 This separate operation authorizes no merge. Otherwise, continue to the terminal operation.
 
-6. **Run the approved terminal operation.** Under an Owner-directed review stop, immediately recheck the accepted
-   Errand claim, PR, base OID, head, and known review/response state. A base that alone moved follows Step 4's
-   disjoint-drift condition, and the completion report names the new base OID; any other movement or new finding
-   returns to Step 4 for a new exact offer. Required checks and host-native review blockers remain independent stops.
-   Owner acceptance never satisfies a required check.
-
-   For both routes, invoke the existing bounded waiter against the approved target. Omit timing options so the
-   project's configured bounded-call defaults apply:
+6. **Run the approved terminal operation.** Wait for the approved target's required checks first. Omit timing options so
+   the project's configured bounded-call defaults apply:
 
    ```bash
    arc review checks await \
      --repository <approvedTarget.repository> \
      --pull-request <approvedTarget.pullRequest> \
-     --head-sha <approvedTarget.headSha>
+     --head-sha <approvedTarget.headSha> --json
    ```
 
    Dispatch only on its typed result:
 
-   - `green | not-required / complete` — pass `errandMergeRequest` unchanged exactly once:
+   - `green | not-required | unreported / complete` — surface an `unreported` result's note, then pass the approved
+     request unchanged exactly once:
 
      ```bash
      arc errand merge <slug> - --json
      ```
 
-   - `pending / await` — surface current `checks` and any `diagnosticFailures`, retain the exact
-     `errandMergeRequest` and waiter coordinates, and stop at the bounded attention threshold.
+   - `pending / await` — surface current `checks` and any `diagnosticFailures`, retain the approved request and waiter
+     coordinates, and stop at the bounded attention threshold.
    - `unavailable / retry` — surface `cause`, `detail`, current `checks`, and any `diagnosticFailures`; retain the
-     exact request and waiter coordinates, then stop.
-   - `failed / stop`, `stale-target / stop`, `target-mismatch / stop`, and `blocked / stop` — surface the typed
-     evidence and stop. When `failureLogs` is present, inspect every `logs[].path` before diagnosis and surface any
-     retrieval `failures`.
+     approved request and waiter coordinates, then stop.
+   - `failed | stale-target | target-mismatch | blocked / stop` — surface the typed evidence and stop. When
+     `failureLogs` is present, inspect every `logs[].path` before diagnosis and surface any retrieval `failures`.
 
-   For an invoked terminal merge, render the returned `state`, `nextAction`, `detail`, and its supplied remedy or
-   terminal explanation. Dispatch only on that typed result:
+   The merge checks the claim, head, base and review again. Render its `state`, `nextAction` and `detail`, and dispatch
+   only on that typed result:
 
    - `merged / complete` enters Complete.
-   - `awaiting-checks / retry`, `host-pending / retry`, and retryable operational or unknown-mutation results stop
-     with the exact continuation intact. A later re-entry invokes only its supplied remedy; never poll or recursively
-     invoke the terminal command.
-   - `reconcile-base / reconcile-base` and `reconcile-regenerable / reconcile-regenerable` invoke only the supplied
-     remedy. Dispatch its typed base-merge result: `merged / run-quality-gates` requests
-     `arc check new-head --from <pre-merge head>`, using the returned `expectedHead`, then pushes through the generic
-     contract and returns through Step 4 before fresh approval. When that result's `dependencyChange` is not null,
-     reinstall the project's dependencies before requesting the checks. `skipped-clean / continue-reconcile`,
-     `base-moved / rerun-checkpoint`, `head-moved / rerun-checkpoint`, and `head-contained-by-base / rerun-checkpoint`
-     return through Step 4 without gates or push. `conflict / stop` and `blocked / stop`
-     render the supplied explanation and stop; any other result is a contract violation. When the reconcile result
-     carries `applicability`, review does not carry across the base movement it absorbs: surface its `verdict` and
-     `reason`, and its `residual` when present, with the remedy. The new head's review status settles it through Step 4;
-     it does not fire the method below.
-   - `invalidated / request-approval` returns through Step 4 and settles a fresh exact request before approval.
-   - `conflict / stop`, `host-refused / stop`, and non-retryable operational results stop on their supplied
-     explanation. Lock recovery and mutation-state classification remain owned by the verb.
+   - `review-closure-open / retry` finishes the review it names by Step 2 or 4, then runs its continuation.
+   - `awaiting-checks / retry`, `host-pending / retry`, and any other `retry` stop with the exact continuation intact. A
+     later re-entry runs only that continuation; never poll or repeat the merge.
+   - `invalidated / request-approval` returns to Step 5 for a fresh request and approval.
+   - `conflict / stop`, `host-refused / stop`, and other stops render their explanation and stop. Lock recovery and
+     mutation-state classification remain owned by the verb.
+   - `reconcile-base` and `reconcile-regenerable` invoke only the supplied remedy, which merges the base locally.
 
-   **Method fire-point** · [`assess-evidence-applicability`][assess-evidence-applicability]: Only an
-   `applicability-judgment-required / assess-applicability` result with `applicability.judgmentRequired: true` loads and
-   applies the method to its bounded review residual. Follow its `supplemental | fresh` recommendation through Step 4's
-   review/applicability route, then compose a new request and obtain fresh integration approval before any terminal
-   mutation. A `judgmentRequired: false` result is final, and `merge-safety` never fires the method.
+   Dispatch that base merge's own result:
+
+   - `merged / run-quality-gates` — when `dependencyChange` is not null, reinstall the project's dependencies first.
+     Then request `arc check new-head --from <pre-merge head> --json`, using the returned `expectedHead`, publish by
+     Step 3, and return to Step 5 for fresh approval.
+   - `skipped-clean / continue-reconcile`, `base-moved / rerun-checkpoint`, `head-moved / rerun-checkpoint`, and
+     `head-contained-by-base / rerun-checkpoint` return to Step 5 without gates or push.
+   - `conflict / stop` with a `remedy` leaves the merge in progress. Resolve the named paths, stop as Step 3 says before
+     committing, then run the remedy. Its `merged / run-quality-gates` also names the `review` the resolution owes. Run
+     a `local-read` before the push, preparing it with the supplied difference and paths. For `push-for-hosted`, push
+     the checked head under the push interlock, then run its continuation for the hosted request. `accepted-stop` takes
+     the [stop line][code-stop-line]. Publish a head not yet pushed by Step 3, then return to Step 5.
+   - Any other `conflict / stop` or `blocked / stop` renders the supplied explanation and stops.
 
 7. **Leave at a terminal session exit or before a genuine blocking-Errand detour.** When the session is ending with
    the merge tail unresolved, or work is moving machines, invoke:
@@ -539,11 +449,12 @@ This separate operation authorizes no merge. Otherwise, continue to the terminal
    restoration checkout, then open the blocker there. Never open a different Errand from an active transient. After
    the blocker lands, resume only the original exact identity through its owning open or materialize driver.
 
-   If the session is ending before PR creation, commit and push the checkpoint first, then use `--state paused`.
-   Partial mode and unpushed or unproven heads refuse. Post-leave work resumes only through the identity's owning
-   open or materialize driver; never use the checkout closed by `leave` as a re-entry surface. Consume the typed
-   terminal result above; its exact `subject` / `generation`, checkout paths, and identity-tail `settlement` are the
-   sole preservation and restoration evidence.
+   If the session is ending before PR creation, commit and push the checkpoint first, then use `--state paused`. That
+   push takes its own push interlock. It opens no pull request and settles no review, so a resumed Errand starts at the
+   review its head still owes. Partial mode and unpushed or unproven heads refuse. Post-leave work resumes only through
+   the identity's owning open or materialize driver; never use the checkout closed by `leave` as a re-entry surface.
+   Consume the typed terminal result above; its exact `subject` / `generation`, checkout paths, and identity-tail
+   `settlement` are the sole preservation and restoration evidence.
 
 ### Ship — partial protection
 
@@ -561,7 +472,12 @@ role before the session can leave.
 
 ### Complete
 
-On merge or exact no-tracked-change proof (full), or final commit (partial), invoke
+Under full protection, `arc errand merge` closes the Errand it lands. Follow the result's `close`: `closed` is done, so
+run no second close, and `not-run` or `blocked` gives a `detail` and a `remedy` to follow. Then return to the
+`parentCheckoutPath` retained at launch, or to the primary checkout when there was none. That is the
+`restorationCheckoutPath` below, and `arc errand next --json` there supplies `nextOffer`, `leftOut` and `skipped`.
+
+On exact no-tracked-change proof or a merge made outside this workflow (full), or final commit (partial), invoke
 `arc errand close <slug> --json` and consume the typed terminal result above. Its exact `subject` / `generation`,
 checkout paths, and `settlement` are the sole closure evidence.
 
@@ -572,6 +488,16 @@ checkout paths, and `settlement` are the sole closure evidence.
 - **Partial protection** — the completion arm verifies the direct-base result, pops the exact partial role, and
   removes its origin entry by its ID at the version observed at open, leaving an entry edited since in place and
   reporting it. It creates no branch, PR, or portable identity.
+
+**Report a full Errand's landing** from the results you saved and this session's transcript. Count each measure's
+`identity` once, and give an unavailable one its reason in place of a zero.
+
+- From results: a merge approval asked again (`approvalAskedAgain`), an overlapping reconcile (`overlappingReconcile`),
+  base merges between two fix rounds (`baseMergesBetweenFixRounds`), and the minutes of each local `arc check new-head`
+  run on a tree that the merge's `hostRuns` says the host also checked.
+- From the transcript: machine waits, commands and repeats, output size, head changes after review, complete against
+  partial passes, Owner asks by kind with release stops apart from review decisions, attended time, and any ask shown
+  twice.
 
 Report each supplied `leftOut` and `skipped` queue member by inbox and entry ID with its reason and remedy. Report
 these diagnostics even when `nextOffer` is null.
@@ -595,7 +521,6 @@ idempotent and may return the queue's next offer.
 ---
 
 [assess-parallel-fit]: ../../../methods/assess-parallel-fit.md
-[assess-evidence-applicability]: ../../../methods/assess-evidence-applicability.md
 [classify-review-risk]: ../../../methods/classify-review-risk.md
 [finalize-pass]: ../session-lifecycle/session-handoff.md#same-session-finalize-pass
 [dev-rules-arc]: ../../../../system/rules/DEV-RULES.ARC.md
@@ -609,13 +534,11 @@ idempotent and may return the queue's next offer.
 [classify-design-unit]: ../../../methods/classify-design-unit.md
 [pull-request-format]: ../../../methods/pull-request-format.md
 
+[code-printed-step]: ../../../methods/code-review.md#following-a-printed-step
 [code-author-check]: ../../../methods/code-review.md#author-check
-[code-convergence]: ../../../methods/code-review.md#convergence
-[code-successor-decision]: ../../../methods/code-review.md#successor-decision
-[code-coverage-selection]: ../../../methods/code-review.md#coverage-selection
 [code-ceiling-override]: ../../../methods/code-review.md#ceiling-override
 [code-findings-round]: ../../../methods/code-review.md#findings-round
 [code-hosted-await-and-settlement]: ../../../methods/code-review.md#hosted-await-and-settlement
 [code-hosted-settlement]: ../../../methods/code-review.md#hosted-settlement
-[code-errand-stop]: ../../../methods/code-review.md#errand-stop
+[code-stop-line]: ../../../methods/code-review.md#stop-line
 [code-local-operation]: ../../../methods/code-review.md#local-operation

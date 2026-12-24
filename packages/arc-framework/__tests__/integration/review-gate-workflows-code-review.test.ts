@@ -78,7 +78,7 @@ describe("shared code-review workflow contracts", () => {
   it("routes local review through the public command surface", async () => {
     const paths = [
       ["system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md", /targeted[\s\S]*focused[\s\S]*full/iu],
-      ["system/workflows/arc/supplemental/run-errand.md", /supplemental[\s\S]*fresh/iu],
+      ["system/workflows/arc/supplemental/run-errand.md", null],
     ] as const;
     for (const [path, applicabilityPattern] of paths) {
       const [packaged, project] = await Promise.all([
@@ -97,6 +97,8 @@ describe("shared code-review workflow contracts", () => {
       ]) {
         const home = command === "arc review respond -" ? response
           : /local (?:attest|resume)|review reduce/u.test(command) ? operation : packaged;
+        // an Errand's local read starts from the prepare its lane prints
+        if (applicabilityPattern === null && command === "arc review local prepare -") continue;
         expect(home).toContain(command);
       }
       if (path.includes("prepare-design-unit")) {
@@ -105,11 +107,13 @@ describe("shared code-review workflow contracts", () => {
         expect(packaged).toContain("arc review resolve -");
       }
       expect(operation).toMatch(softWrappedPattern(/runtime-owned\s+bindings/iu));
-      expect(packaged).toContain("`findings / respond`");
+      if (applicabilityPattern !== null) expect(packaged).toContain("`findings / respond`");
       expect(response).toContain("approvedVerification");
       expect(response).toMatch(softWrappedPattern(/scope\s+never\s+selects\s+fewer\s+checks/iu));
-      expect(packaged).toMatch(softWrappedPattern(/review\s+applicability|applicability\s+from\s+the\s+actual\s+delta/u));
-      expect(packaged).toMatch(applicabilityPattern);
+      if (applicabilityPattern !== null) {
+        expect(packaged).toMatch(softWrappedPattern(/review\s+applicability|applicability\s+from\s+the\s+actual\s+delta/u));
+        expect(packaged).toMatch(applicabilityPattern);
+      }
       expect(operation).toMatch(softWrappedPattern(/command\s+error\s+carries\s+no\s+dispatchable\s+state/iu));
       expect(packaged).not.toMatch(/ReviewOperationStateStore|invalid-request/u);
       expect(packaged).not.toMatch(softWrappedPattern(/review-suspension|promoted\s+watcher|scheduled\s+wakeup/iu));
@@ -199,14 +203,14 @@ describe("shared code-review workflow contracts", () => {
     expect(integrationInterlock).toBeGreaterThan(finalHead);
     expect(packaged).not.toContain("planning-grooming");
     expect(packaged).not.toContain("arc review planning-lane");
-    expect(packaged).toMatch(softWrappedPattern(/atomic\s+determinacy[\s\S]*routing\s+fact/iu));
+    expect(packaged).toContain("`changeDeterminacy`: `atomic`, as every Errand is.");
     expect(packaged).toMatch(/arc review resolve -[\s\S]*code-findings-round/iu);
-    expect(packaged).toMatch(softWrappedPattern(/On\s+interruption[\s\S]*typed\s+`state`\s+\/\s+`nextAction`/iu));
+    expect(packaged).toMatch(softWrappedProse("After an interruption, run the last printed command again"));
     expect(packaged).not.toMatch(softWrappedPattern(/vehicle-neutral\s+response-state\s+store|review-suspension|promoted\s+watcher/u));
-    expect(packaged).toMatch(softWrappedPattern(/Never\s+reconstruct\s+review\s+state[\s\S]*invent\s+design-unit\s+state/iu));
+    expect(packaged).toMatch(softWrappedPattern(/Never\s+reconstruct\s+it\s+from\s+prose[\s\S]*invent\s+design-unit\s+state/iu));
     const settlement = packaged.slice(finalHead, integrationInterlock);
-    expect(settlement).toContain('`lane: "reviewed"`');
-    expect(settlement).toMatch(softWrappedProse("`lane` is always `reviewed`"));
+    expect(settlement).toMatch(softWrappedProse("`act-ready / request-approval` prints the merge request"));
+    expect(settlement).toMatch(softWrappedProse("Fill in its `mergeMethod`"));
   });
 
   it("surfaces exact-head CI failures while a hosted review remains pending", async () => {
@@ -312,8 +316,8 @@ describe("shared code-review workflow contracts", () => {
     ]);
 
     await expectProducerBackedResponseOrder(prepare, "For every durable producer findings action", "Proceed only from");
-    await expectProducerBackedResponseOrder(errand, "   - `findings / respond`", "   - `approval-required");
-    await expectProducerBackedResponseOrder(errand, "   - `findings / triage`", "   - `rate-limited");
+    await expectProducerBackedResponseOrder(errand, "   - **Findings:**", "   - `approval-required");
+    await expectProducerBackedResponseOrder(errand, "4. **Enter the open PR.**", "5. **Settle the final head.**");
   });
 
   it("keeps author self-review on the direct non-producer triage path", async () => {
@@ -364,8 +368,8 @@ describe("shared code-review workflow contracts", () => {
     expect(prepare).toMatch(
       softWrappedPattern(/After\s+each\s+review\s+operation,[\s\S]*typed\s+pre-publication[\s\S]*nextAction\.command[\s\S]*opaque\s+resume\s+carries\s+judgment/u),
     );
-    expect(errand).toMatch(/invocation:\s*\{ mode: "force", sourceId: "<source-id>" \}/u);
-    expect(errand).toMatch(softWrappedPattern(/every\s+policy\s+call\s+for\s+that\s+target/u));
+    expect(errand).toMatch(/invocation:\s*\{ "mode": "force", "sourceId": "<source-id>" \}/u);
+    expect(errand).toMatch(softWrappedProse("keep them on later requests"));
     expect(integrate).toMatch(
       softWrappedPattern(/publication-pending\s+\/\s+continue-publication[\s\S]*arc review status --target[\s\S]*complete\s+hosted\s+request\s+action[\s\S]*arc review hosted request -/u),
     );
@@ -408,13 +412,12 @@ describe("shared code-review workflow contracts", () => {
     );
     const full = sectionBetween(packaged, "### Ship — full protection", "### Ship — partial protection");
     expect(full).toContain("arc base drift --json");
-    expect(full).toContain("review applicability");
-    expect(full).toMatch(/applicability-judgment-required[\s\S]*supplemental[\s\S]*fresh/u);
+    expect(full).not.toContain("applicability");
     expect(full).toMatch(/load \[pull-request-format\]\[pull-request-format\]/iu);
     expect(full).not.toContain("**Local review:**");
-    expect(full).toMatch(softWrappedPattern(/`vehicle: errand`[\s\S]*exempt\s+from\s+design-unit\s+composition-product\s+requirements/u));
+    expect(full).toMatch(softWrappedPattern(/An Errand\s+is\s+exempt\s+from\s+design-unit\s+composition\s+products/u));
     expect(full).toMatch(softWrappedPattern(/never\s+infer[\s\S]*absent\s+or\s+malformed\s+design-unit\s+state/iu));
-    expect(full).toMatch(softWrappedPattern(/strict\s+Errand\s+record[\s\S]*exact\s+PR/iu));
+    expect(full).toMatch(softWrappedProse("a missing or contradictory Errand identity stops"));
 
     const interlock = full.lastIndexOf("`integration-interlock`");
     const terminalMerge = full.lastIndexOf("arc errand merge <slug> - --json");
@@ -441,18 +444,11 @@ describe("shared code-review workflow contracts", () => {
     const workflow = await readRepositoryFile(
       "packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md",
     );
-    const stop = (await sharedSection(workflow, "errand-stop")).replace(/\s+/gu, " ");
-    const review = sectionBetween(workflow, "4. **Enter the open PR.**", "5. **Settle the final head.**")
-      .replace(/\s+/gu, " ");
-
-    const stopLine = sectionBetween(await readCodeMethod(), "### Stop line", "#### Errand stop").replace(/\s+/gu, " ");
-    expect(stop).toContain("The accepted stop is the same on every vehicle that has one: follow the [stop line][stop-line].");
-    expect(stopLine).toContain("before the first pass and before a pull request included");
-    expect(stopLine).toContain("recorded as accepted risk and never reads as a clean result");
-    expect(stopLine).toContain("Await the Owner's explicit acceptance of it before recording anything");
-    expect(review).toContain("`terminal-failure / stop`");
-    expect(review).toContain("On decline, retain the stop");
-    expect(review).toContain("before resolving the lane again");
+    const stop = (await sharedSection(workflow, "stop-line")).replace(/\s+/gu, " ");
+    expect(stop).toContain("before the first pass and before a pull request included");
+    expect(stop).toContain("recorded as accepted risk and never reads as a clean result");
+    expect(stop).toContain("Await the Owner's explicit acceptance of it before recording anything");
+    expect(workflow).toMatch(softWrappedProse("No reader can run, or the Owner would end review"));
   });
 
   it("carries explicit Errand review-risk acceptance through the protected merge path", async () => {
@@ -462,31 +458,14 @@ describe("shared code-review workflow contracts", () => {
     ]);
     expect(project).toBe(packaged);
 
-    const review = sectionBetween(packaged, "4. **Enter the open PR.**", "5. **Settle the final head.**");
-    const stop = (await sharedSection(packaged, "errand-stop")).replace(/\s+/gu, " ");
-    const compactReview = review.replace(/\s+/gu, " ");
-    const stopBeforeDispatch = indexOfSoftWrappedProse(review, "stop before source dispatch");
-    expect(stopBeforeDispatch).toBeGreaterThan(-1);
-    expect(stopBeforeDispatch).toBeLessThan(review.indexOf("`arc review hosted request -`"));
-    expect(compactReview).toContain("`ready / local-prepare`");
-    expect(compactReview).toContain("Owner-directed review stop (open PR only)");
-    expect(compactReview).toContain("arc review status --target <targetRef>");
-    const stopLine = sectionBetween(await readCodeMethod(), "### Stop line", "#### Errand stop").replace(/\s+/gu, " ");
-    expect(stop).toContain("follow the [stop line][stop-line]");
-    expect(stopLine).toContain("approved fixes are still made unless the Owner withdrew them");
-    expect(stopLine).toContain("it survives its fixes and any movement after which the same content would land");
-    expect(stopLine).toContain("A finding posted later on the pull request does not end it and is not taken in.");
-    expect(stopLine).toContain("A required check, a blocking review or a required conversation still holds the merge");
-    expect(compactReview).toContain("[code-errand-stop]");
-    expect(compactReview).toContain("requires a new exact offer describing the changed delta");
-    expect(compactReview).toContain("Its accepted continuation goes to the reviewed merge lane below");
-    expect(compactReview).toContain("An Errand merges on the reviewed lane.");
-    const preRequest = sectionBetween(packaged, "Compose the immutable policy target", "3. **Resolve the Errand PR**")
-      .replace(/\s+/gu, " ");
-    expect(preRequest).toContain(
-      "`ready / local-prepare` — if the Owner declined the pass a fix triggers, prepare nothing; continue to Step 3 "
-        + "and offer the Owner-directed review stop at the open PR. Otherwise invoke `arc review local prepare -`",
-    );
+    const stop = (await sharedSection(packaged, "stop-line")).replace(/\s+/gu, " ");
+    const compact = packaged.replace(/\s+/gu, " ");
+    expect(compact).toContain("use [code-review's stop line][code-stop-line], before any pass too. Never skip a review yourself.");
+    expect(stop).toContain("approved fixes are still made unless the Owner withdrew them");
+    expect(stop).toContain("it survives its fixes and any movement after which the same content would land");
+    expect(stop).toContain("A finding posted later on the pull request does not end it and is not taken in.");
+    expect(stop).toContain("A required check, a blocking review or a required conversation still holds the merge");
+    expect(compact).toContain("`accepted-stop` takes the [stop line][code-stop-line]");
 
     const triage = (await readRepositoryFile("packages/arc-framework/arc/system/methods/review-triage.md"))
       .replace(/\s+/gu, " ");
@@ -500,21 +479,14 @@ describe("shared code-review workflow contracts", () => {
 
     const landing = sectionBetween(packaged, "5. **Settle the final head.**", "7. **Leave");
     const compactLanding = landing.replace(/\s+/gu, " ");
-    expect(compactLanding).toContain("`review-required` remains expected");
-    expect(compactLanding).toContain(
-      "A changed coordinate (including the Errand claim), new finding, or unfinished fix returns to Step 4 for a new "
-        + "exact offer; a base that alone moved follows Step 4's disjoint-drift condition.",
-    );
-    expect(compactLanding).toContain("the completion report names the new base OID");
-    expect(compactLanding).not.toContain("including base OID");
-    expect(compactLanding).toContain(
-      "Read `arc review status --target <targetRef>` once for the final head and surface its `hostReview`",
-    );
-    expect(compactLanding).toContain("neither settled review nor an Owner-directed stop clears it");
+    expect(compactLanding).toContain("Read `arc review status --target <targetRef> --json` once for the final head");
+    expect(compactLanding).toContain("Surface its required checks and its `hostReview`");
+    expect(compactLanding).toContain("neither settled review nor an accepted stop clears it");
+    expect(landing).toMatch(softWrappedProse("the risk the Owner accepted, which is never a clean result"));
     expect(compactLanding).toContain("Inspect the PR's unresolved conversations as well");
-    expect(compactLanding).toContain("Owner acceptance never satisfies a required check");
-    expect(compactLanding).toContain("obtain separate Owner direction for any dismissal or thread action");
-    expect(compactLanding).toContain("pass `errandMergeRequest` unchanged exactly once");
+    expect(compactLanding).toContain("it never satisfies required checks");
+    expect(compactLanding).toContain("obtain separate Owner direction for any thread action");
+    expect(compactLanding).toContain("pass the approved request unchanged exactly once");
     expect(compactLanding).toContain("arc errand merge <slug> - --json");
   });
 
@@ -523,22 +495,17 @@ describe("shared code-review workflow contracts", () => {
       "packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md",
     );
     expect(packaged).not.toContain("arc review changeset resolve");
-    const prePublication = sectionBetween(
-      packaged,
-      "Compose the immutable policy target",
-      "3. **Resolve the Errand PR**",
-    );
-    expect(prePublication).toMatch(softWrappedPattern(/Errand\s+atomicity[\s\S]*whole-target/iu));
-    expect(prePublication).toContain("`findings / respond`");
+    const prePublication = sectionBetween(packaged, "1. **Compose the review request**", "3. **Publish the Errand.**");
     expect(prePublication).toContain("[code-findings-round]");
+    for (const outcome of ["`ready / local-prepare`", "`awaiting-change-request / open-change-request`", "`no-op / none`",
+      "`approval-required / obtain-ceiling-override`"]) expect(prePublication).toContain(outcome);
+    // the lane offers another pass at a covered head, so the acts say what is owed
+    expect(prePublication).toMatch(softWrappedProse("so don't resolve the lane again to find out"));
     const round = await sharedSection(packaged, "findings-round");
     expect(round).toContain("arc review respond -");
     expect(round).toContain("the caller's review-fix quality request");
-    expect(prePublication).toContain("Findings rounds use `arc check increment`");
     expect(round).toMatch(softWrappedPattern(/quality\s+request[\s\S]*actual\s+new\s+target/iu));
     expect(prePublication).not.toContain("`chunk-pending / continue-chunks`");
-    expect(prePublication).toMatch(/`stale-target \/ select-scope`[\s\S]*recompose[\s\S]*whole-target/iu);
-    expect(prePublication).toContain("`blocked | unavailable | invalid-override / stop`");
     expect(round).toMatch(softWrappedPattern(/complete\s+no-action\s+record-only\s+set[\s\S]*approval\s+for\s+its\s+exact\s+target/iu));
 
     const openPr = sectionBetween(
@@ -546,11 +513,9 @@ describe("shared code-review workflow contracts", () => {
       "4. **Enter the open PR.**",
       "5. **Settle the final head.**",
     );
-    expect(openPr).toMatch(softWrappedPattern(/opened\s+target[\s\S]*whole-target/iu));
-    expect(openPr).toMatch(softWrappedPattern(/rate-limited\s+\|\s+transient-unavailable\s+\/\s+try-next-source/iu));
-    expect(openPr).toMatch(softWrappedPattern(/ambiguous\s+delivery[\s\S]*terminal\s+failure\s+stops/iu));
-    expect(openPr).toMatch(softWrappedPattern(/target\s+movement[\s\S]*routed\s+review\s+action[\s\S]*typed\s+continuation/iu));
-    expect(openPr).toMatch(softWrappedPattern(/On\s+interruption[\s\S]*typed\s+`state`\s+\/\s+`nextAction`/iu));
+    expect(openPr).toMatch(softWrappedProse("only when the push result named `deferredSources`, or when Step 5 owes a hosted read"));
+    expect(openPr).toMatch(softWrappedProse("Send the request whole, with its vehicle and launch"));
+    expect(openPr).toMatch(softWrappedProse("push the checked fix first"));
     expect(openPr).not.toMatch(softWrappedPattern(/review-suspension|promoted\s+watcher|bounded\s+schedule/u));
 
   });

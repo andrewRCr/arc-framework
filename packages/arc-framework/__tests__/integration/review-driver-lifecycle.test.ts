@@ -33,10 +33,8 @@ describe("lifecycle review driver", () => {
       readFile(resolve(projectArc, path), "utf8"),
     ]);
     expect(project).toBe(packaged);
-    for (const command of [
-      "arc review resolve -",
-      "arc review hosted request -",
-    ]) expect(packaged).toContain(command);
+    expect(packaged).toContain("arc review resolve -");
+    if (path !== errandWorkflow) expect(packaged).toContain("arc review hosted request -");
     const hosted = await sharedReviewSection(packaged, "Hosted await and settlement");
     expect(hosted).toContain("arc review hosted await -");
     expect(hosted).toContain("arc review hosted settle -");
@@ -44,21 +42,22 @@ describe("lifecycle review driver", () => {
       expect(packaged).toContain("arc review changeset resolve -");
     } else {
       expect(packaged).not.toContain("arc review changeset resolve -");
-      expect(packaged).toContain("Errand atomicity fixes `scopeSelection`");
+      expect(packaged).toContain("An Errand is always read whole, never in chunks");
+      expect(packaged).toMatch(softWrappedProse("say what a moved head owes. Never judge that yourself"));
+      expect(packaged).not.toContain("assess-evidence-applicability");
     }
-    expect(packaged).toContain("review applicability");
-    expect(packaged).toContain("assess-evidence-applicability");
-    expect(packaged).toContain("judgmentRequired: true");
-    expect(packaged).toContain("supplemental | fresh");
+    if (path !== errandWorkflow) {
+      expect(packaged).toContain("review applicability");
+      expect(packaged).toContain("assess-evidence-applicability");
+      expect(packaged).toContain("judgmentRequired: true");
+      expect(packaged).toContain("supplemental | fresh");
+    }
     expect(packaged).not.toContain("agent-selected supplemental review");
     expect(hosted).toContain("`reply-and-resolve`");
     expect(hosted).toContain("A `not-applicable` finding appears in neither phase");
     expect(hosted).toContain("originating `target`");
     expect(hosted).toContain("changed `fixTarget`");
-    if (path === errandWorkflow) {
-      expect(packaged).toContain("`coverage: complete`; fix checks and delta checks run locally");
-      expect(await sharedReviewSection(packaged, "Coverage selection")).toContain("`coverageAdmission`");
-    } else {
+    if (path !== errandWorkflow) {
       const convergence = await sharedReviewSection(packaged, "Convergence");
       expect(convergence).toContain("Fix and delta");
       expect(convergence).toContain("checks run locally");
@@ -121,8 +120,9 @@ describe("lifecycle review driver", () => {
     expect(chunkGate).toMatch(softWrappedProse("semantically unchanged"));
     expect(chunkGate).toMatch(softWrappedProse("render `recommendedActionText` verbatim"));
     expect(chunkGate).toContain("uses the bound plan without also offering chunks");
-    expect(errand).toMatch(/chunk selection is not an\s+Errand review action/u);
-    expect(errand).toMatch(softWrappedProse("Bind the opened target's `scopeSelection` directly to whole-target"));
+    expect(errand).toContain("An Errand is always read whole, never in chunks");
+    // a scope bound to the unopened target is stale once the opening adds the pull request's number
+    expect(errand).not.toContain("scopeSelection");
   });
 
   it("shares an overridable change-focused policy with binding title constraints", async () => {

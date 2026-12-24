@@ -512,10 +512,6 @@ outstanding risk, then await explicit acceptance. Before publication carry
 acceptance continuation. A member target without one takes no new Owner stop: state that limit and follow its typed
 action.
 
-#### Errand stop
-
-The accepted stop is the same on every vehicle that has one: follow the [stop line][stop-line].
-
 ---
 
 [run-errand]: ../workflows/arc/supplemental/run-errand.md
