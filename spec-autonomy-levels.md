@@ -579,11 +579,11 @@ act.
 
 - **An Errand that never had a grant** meets today's stops and no others. At `publish` its change gate has already come,
   so the boundary adds no stop. Its read finds nothing beside the Errand's record and writes nothing.
-- **An Errand whose grant ended partway takes its missed change gate at the next act,** the merge apart, since that has
-  its own ask. The gate shows the change as it stands and what the run did since the person last approved it. Its answer
-  covers what the change gate covers today: the commit, the review and the publication, whichever are still to come. A
-  review command refused for want of that approval names the `publish` boundary, which gives this ask whether or not the
-  change request is open. The log goes on recording the answers.
+- **An Errand whose grant ended partway takes its missed change gate at the next act that no look's answer covers,** the
+  merge apart, since that has its own ask. The gate shows the change as it stands and what the run did since the person
+  last approved it. Its answer covers what the change gate covers today: the commit, the review and the publication,
+  whichever are still to come. A review command refused for want of that approval names the `publish` boundary, which
+  gives this ask whether or not the change request is open. The log goes on recording the answers.
 
 The workflow has one path for every case, reads the state, and holds no condition of its own.
 
@@ -932,7 +932,7 @@ already open takes its merge at the merge ask, or ahead at its change gate where
 
 **The merge command checks the shipped conditions at the exact head,** and three more:
 
-- nothing is owed (D2.5), a provisional decision included;
+- nothing is owed (D2.5), so no provisional decision still waits for an answer;
 - the log holds no stop that was not in it when the merge was given;
 - the paths and the size limit the project sets are the ones the confirmation showed. A later change to either, looser
   or stricter, brings the merge ask.
