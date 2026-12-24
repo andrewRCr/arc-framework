@@ -197,6 +197,7 @@ export type InFlightEntry = InFlightWorkUnit | InFlightErrand;
 /** Why an observed branch/record could not become an in-flight entry. */
 export type InFlightResidueReason =
   | "no-record-or-meta"
+  | "no-active-work"
   | "errand-record-without-branch"
   | "classification-unavailable";
 

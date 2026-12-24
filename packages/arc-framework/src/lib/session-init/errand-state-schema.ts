@@ -36,7 +36,7 @@ export const ErrandStateResultSchema = withRemoteEvidence({
     warnings: z.array(z.string()),
     residue: z.array(z.strictObject({ branch: z.string(), slug: z.string(),
       actions: SessionActionsSchema.optional(),
-      reason: z.enum(["no-record-or-meta", "errand-record-without-branch", "classification-unavailable"]),
+      reason: z.enum(["no-record-or-meta", "no-active-work", "errand-record-without-branch", "classification-unavailable"]),
       marks: z.array(z.enum(["degraded", "indeterminate", "location-ambiguous"])).readonly().optional() })),
   })
   .superRefine((value, context) => {

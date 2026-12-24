@@ -20,13 +20,18 @@ describe("Errand session actions", () => {
     expect(result.resume).toMatchObject({ resumable: true, actions: [{ text: expect.stringMatching(/resume.*fix-typo/i) }] });
     expect(result.resume.actions?.[0]).not.toHaveProperty("argv");
   });
-  it.each(["no-record-or-meta", "errand-record-without-branch", "classification-unavailable"] as const)(
+  it.each(["no-record-or-meta", "no-active-work", "errand-record-without-branch", "classification-unavailable"] as const)(
     "explains residue %s with its branch and slug", async (reason) => {
       const result = await runErrandState({ ...options, residue: [{ branch: "chore/leftover", slug: "leftover", reason }] });
       expect(result.residue[0]).toMatchObject({ actions: [{ text: expect.stringContaining("chore/leftover") }] });
       expect(result.residue[0]?.actions?.[0]?.text).toContain("leftover");
       expect(result.residue[0]?.actions?.[0]).not.toHaveProperty("argv");
     });
+  it("asks for a check, not a missing record, where no active work names the branch", async () => {
+    const result = await runErrandState({ ...options, residue: [{ branch: "chore/leftover", slug: "leftover", reason: "no-active-work" }] });
+    expect(result.residue[0]?.actions).toEqual([{ text: "Check branch `chore/leftover` before deleting it: no active work item or claim names it, "
+      + "and its work may have ended with commits kept on purpose." }]);
+  });
   it("keeps a non-Errand branch quiet", async () => {
     const result = await runErrandState({ ...options, currentBranch: "main" });
     expect(result.resume).not.toHaveProperty("actions");

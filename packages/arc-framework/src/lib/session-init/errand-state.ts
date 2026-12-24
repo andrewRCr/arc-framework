@@ -98,6 +98,12 @@ export interface RunErrandStateOptions {
   now?: string;
 }
 
+function residueAdvice({ branch, slug, reason }: InFlightResidue): string {
+  return reason === "no-active-work"
+    ? `Check branch \`${branch}\` before deleting it: no active work item or claim names it, and its work may have ended with commits kept on purpose.`
+    : `Inspect Errand residue \`${slug}\` on \`${branch}\` (${reason}); resolve the missing record, branch, or classification before cleanup.`;
+}
+
 /**
  * compose the session-init errand state from the oracle's in-flight entries
  *
@@ -108,9 +114,7 @@ export async function runErrandState(input: RunErrandStateOptions): Promise<Erra
   const options = await bindStoreErrandRecords(input);
   let projectedEvidence = projectCleanupRemoteEvidence(options.baseBranch, options.baseEvidence);
   const oracleWarnings = [...(options.oracleWarnings ?? [])];
-  const residue = (options.residue ?? []).map((item) => ({ ...item,
-    actions: [{ text: `Inspect Errand residue \`${item.slug}\` on \`${item.branch}\` (${item.reason}); resolve the missing record, branch, or classification before cleanup.` }],
-  }));
+  const residue = (options.residue ?? []).map((item) => ({ ...item, actions: [{ text: residueAdvice(item) }] }));
   // branch→slug index: the record-derived identity oracle the probes resolve against
   const slugByBranch = new Map(options.records.flatMap((record) =>
     record.branch === null ? [] : [[record.branch, record.slug] as const]));
