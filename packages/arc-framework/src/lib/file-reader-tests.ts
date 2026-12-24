@@ -1,0 +1,51 @@
+/** unit tests that read a changed file from disk, matched by the paths their own source names */
+
+const PACKAGE_DIRECTORY = "packages/arc-framework";
+const READS_FROM_DISK = /\bread(?:File|dir)(?:Sync)?\b/u;
+const IMPORTS_FILE_SYSTEM = /from "node:fs(?:\/promises)?"/u;
+const STRING_LITERAL = /(["'`])((?:(?!\1)[^\n\\])+)\1/gu;
+const RELATIVE_PREFIX = /^(?:\.\.?\/)+/u;
+
+/** one unit test's repository-relative path and source text */
+export interface UnitTestSource {
+  readonly path: string;
+  readonly source: string;
+}
+
+/** a file or folder a test names, with whether it was written relative to somewhere */
+interface NamedPath {
+  readonly path: string;
+  readonly relative: boolean;
+}
+
+/**
+ * select the tests that read files from disk and name a changed file, or a folder holding one.
+ * a test that works out a file's name as it runs, or reads it through a helper that names it, is not found.
+ * @param tests - unit tests to consider
+ * @param changed - repository-relative paths of the changed files, with forward slashes
+ * @returns the selected tests' paths, in the order given
+ */
+export function selectFileReaderTests(tests: readonly UnitTestSource[], changed: readonly string[]): string[] {
+  return tests.filter(({ source }) => {
+    if (!IMPORTS_FILE_SYSTEM.test(source) || !READS_FROM_DISK.test(source)) return false;
+    const named = namedPaths(source);
+    return changed.some((file) => named.some((name) => names(name, file)));
+  }).map(({ path }) => path);
+}
+
+function namedPaths(source: string): NamedPath[] {
+  return [...source.matchAll(STRING_LITERAL)].map(([, , literal = ""]) => {
+    // what follows a template's last value is the part that names a fixed path
+    const fixed = literal.slice(literal.lastIndexOf("}") + 1).replace(/^\/|\/$/gu, "");
+    const path = fixed.replace(RELATIVE_PREFIX, "");
+    return { path, relative: path !== fixed };
+    // the package folder holds every input, so naming it says nothing about what the test reads
+  }).filter(({ path }) => path !== "" && path !== PACKAGE_DIRECTORY && !path.startsWith(".."));
+}
+
+function names({ path, relative }: NamedPath, file: string): boolean {
+  if (file === path || file.endsWith(`/${path}`)) return true;
+  // a lone word such as "src" is a folder only when it was written as a relative path
+  return (relative || path.includes("/"))
+    && (file.startsWith(`${path}/`) || file.startsWith(`${PACKAGE_DIRECTORY}/${path}/`));
+}
