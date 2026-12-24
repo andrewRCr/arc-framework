@@ -423,22 +423,10 @@ review.
 
 - _Goal:_ "Can this start?" has the same answer wherever an entry is shown, offered or reviewed.
 
-- **Additional Context:** `spec-shared-inbox-model.md` § D2.4, for the two tables this implements.
-
-    - Read each value in backticks as a date, an entry's ID, a slug or something that cannot be checked, in that order.
-      Then give the entry one status from its kind and its wait.
-    - Ask the open-work read once for everything a caller shows, and only when something waits on a name or an ID.
-    - Let a caller name an Errand to treat as ended.
-    - A write that sets a wait warns when a name in it matches nothing open.
-    - Build `test-first` (one behavior at a time):
-        - each row of both tables
-        - a date is open on its own day and over the day after, by the local calendar
-        - a design unit, a cohort and an Errand, each before and after it ends
-        - a renamed unit by its former name, and a name that fits two open items
-        - a partial Errand open in this clone
-        - an entry in the project inbox, in the reader's own inbox, in an open Errand, and in another person's inbox
-        - eight hex digits that are also a unit's name are read as an entry
-        - while some open work cannot be read, a name that matches nothing is unknown, and never over
+- _Outcome:_ `readReadiness` and `readWait` in `readiness.ts` give the answer. `shareEntryReadings` in
+  `entry-readings.ts` holds what they read, once for each caller, and takes an Errand to treat as ended. `ready` with a
+  wait means that its wait looks over. A date no calendar has is unknown. The warning also covers a past date, an entry
+  not found and text that cannot be checked. A wait set by saving the projected file is not warned about.
 
 ### `[ ]` **4.2 The opening sentence, kinds and areas — D2.3**
 
