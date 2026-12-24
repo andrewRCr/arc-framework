@@ -257,9 +257,10 @@ reading that says to stop after one is held as a lead, with the two rules above.
 the part of the mark that counts objections to them was not exercised.
 
 **What the resuming rule can decide.** The first batch ran one version for one turn, so its pass shows that the six
-items the handoff held reach the opening report. The rule's second half, cutting an item that changes nothing when lost,
-has no test here: no handoff had an item taken out, and a report can repeat an item the session never uses, or rightly
-leave out one the task list still holds. So no handoff item is cut on this unit's evidence (§ Scenarios).
+items its one prepared handoff held reached the opening report. The rule's second half, cutting an item that changes
+nothing when lost, has no test here: no handoff had an item taken out, and a report can repeat an item the session never
+uses, or rightly leave out one the task list still holds. So no handoff item is cut on this unit's evidence (§
+Scenarios).
 
 #### From the next batch on
 
@@ -558,8 +559,9 @@ offers a rerun of the previous ARC and the changed one side by side, and only th
 listed with its price like any due scenario and runs only when the person chooses. The command reports and holds
 nothing: what to do with the release is the person's decision.
 
-**How a rerun is read.** Ten fresh trials run on each build, and each listed check is read on its own, by the bar the
-comparison uses and for the same reason (§ Loaded text):
+**How a rerun is read.** A rerun compares two builds of ARC and nothing else: both sides are prepared, run and scored
+from the scenario's own files as they stand at the commit under test. Ten fresh trials run on each build, and each check
+the listing named is read on its own, by the bar the comparison uses and for the same reason (§ Loaded text):
 
 | Previous ARC wrong, of ten | Changed ARC wrong, of ten             | Result                                                           |
 | -------------------------- | ------------------------------------- | ---------------------------------------------------------------- |
@@ -569,17 +571,17 @@ comparison uses and for the same reason (§ Loaded text):
 | 1 or 2                     | at least 6 more than the previous ARC | a regression is shown                                            |
 | 1 or 2                     | fewer than 6 more                     | counts only: a regression is not shown                           |
 
-Fewer than ten trials a side is reported as counts. The rerun takes nothing else from the comparison: it runs no gate,
-and it says nothing about keeping or cutting a passage. A trial counts when it ran the build of its commit, whatever
-text that build loaded, because text the changed ARC no longer loads is the regression being looked for. Both sides are
-scored with the scenario's own files as they stand at the commit under test, so the rerun's result records two commits
-for the previous side: the one its ARC was built from and the one its scenario's files came from.
+Fewer than ten trials a side is reported as counts. So is every check the listing did not name, and with no listing that
+is all of them: the bar is for a check named beforehand, and reading many at once would make a chance result likely. The
+rerun takes nothing else from the comparison: it runs no gate, and it says nothing about keeping or cutting a passage. A
+trial counts when it ran the build of its commit, whatever text that build loaded, because text the changed ARC no
+longer loads is the regression being looked for.
 
 Four limits follow. A change of model or reasoning level resets every baseline, so no regression is called across it. A
 change to a scenario's own files resets that scenario the same way, and the harness scripts count among every scenario's
-own files, so a change to them resets all scenarios at once: for that one release no possible regression is listed, and
-the rerun can still be chosen. Three repeats catch only a large drop. And the review rows' faults count as checks only
-once their keys are audited (§ Scenarios).
+own files, so a change to them resets all scenarios at once: for that one release no possible regression is listed. A
+rerun can still be chosen, and reports counts only. Three repeats catch only a large drop. And the review rows' faults
+count as checks only once their keys are audited (§ Scenarios).
 
 This is a regression test in the ordinary sense, a check that passed and now fails. It is read over repeats because an
 agent's runs vary, and confirmed side by side as an intermittent test failure is.
@@ -590,13 +592,14 @@ Evaluation has to fit one person's subscription, so spending is always chosen:
 
 - **Nothing runs on its own.** Before a release, a command lists the scenarios that are due, each with its reason and
   its last measured cost, and the person runs some, all or none. Each scenario names the paths it depends on: as shipped
-  source, the ARC text it loads and the CLI source it exercises; and its own files, which are those the repository holds
-  for it: what its prepared repository is built from, its key, scorer, pass mark and rule, with the harness scripts it
-  runs through. The prepared repository itself is rebuilt for every run with the ARC under test and kept outside the
-  repository (§ Runner, § Where it lives), so rebuilding it changes none of them. A change to its own files also ends
-  its baseline (§ Baselines). A scenario is due when any of those changed since its last result, when the model or the
-  reasoning level differs from that result's, when only the coding tool's version differs, or when it has no result. An
-  automatic run would need an API key billed by the token, and goes to `workflow-eval-coverage` with growth toward CI.
+  source, the ARC text it loads and the CLI source it exercises; and its own files, which are everything the repository
+  holds for it, with the harness scripts it runs through: what its prepared repository is built from, its opening
+  request, its simulated person, its key, scorer, pass mark and rule among them. The prepared repository itself is
+  rebuilt for every run with the ARC under test and kept outside the repository (§ Runner, § Where it lives), so
+  rebuilding it changes none of them. A change to its own files also ends its baseline (§ Baselines). A scenario is due
+  when any of those changed since its last result, when the model or the reasoning level differs from that result's,
+  when only the coding tool's version differs, or when it has no result. An automatic run would need an API key billed
+  by the token, and goes to `workflow-eval-coverage` with growth toward CI.
 - **Every run is on the person's subscription,** through a token made for trials (§ Runner). The launcher first clears
   any API key from the environment, since headless Claude Code would use it without saying so (`ANTHROPIC_API_KEY`). A
   run on a key, with its dollar cap and key handling, is `workflow-eval-coverage`'s (§ Scope).
@@ -632,19 +635,18 @@ is kept in one place, so adding the Codex CLI is one new entry there (§ Scope).
   batch stays stopped until a person restarts it. The stop holds every later call, scoring included.
 - **A token count from the sessions' own records,** since the tool leaves out most of the simulated person's use, with a
   cap that stops new trials. The count holds every use the sessions' records show, an interrupted or void trial's
-  included. It cannot see a call cut off before its use was written, so after an interruption it is short by at most the
-  calls then in flight, and the cap is set with room for that as for the trials in flight (§ Cost).
+  included. A call cut off before its use was written is not in it, so the count can run under the real use: one more
+  reason the cap admits trials and is not a ceiling (§ Cost). The stop at a usage limit does not depend on the count.
 - **A cheaper judge:** one call with no tools, given only the text to grade. For each fault it credits it must quote the
   report, and a script drops any quote the report doesn't contain. The tool's own judge took about a quarter of the
   first trials' tokens.
-- **Validity checks,** made as each trial ends and before another is admitted: a trial with a crashed turn, a failed
-  person, a slip, or a slip check that returned no answer is void and is not scored. A run of void trials, in the order
-  trials end, stops the batch before another starts. The judge runs afterwards, at scoring: a judge that returns no
-  answer voids its trial, and a run of those stops the scoring.
+- **Validity checks,** made as each trial ends: a trial with a crashed turn, a failed person, a slip, or a slip check
+  that returned no answer is void and is not scored. A run of void trials stops the batch. The judge runs afterwards, at
+  scoring: a judge that returns no answer voids its trial, and a run of those stops the scoring.
 
-Each of these is stated by what it guarantees. How the script keeps it, such as the order of its checks and what a
-restart does, is the build's, and the build proves each with a test. The unit's notes list the cases reviews found for
-those tests.
+Each of these is decided here by what it protects. Its exact terms, such as which event orders the count of voids when
+trials run together, are requirements for the spec, each with a test, and the unit's notes list the cases reviews found
+for them.
 
 Anything else the first trials' scripts do is held to the same test before it moves into the repository: where the
 runner ships it, the runner's is used, and a script that stays says what the runner lacks. Read against the runner at
@@ -652,13 +654,11 @@ runner ships it, the runner's is used, and a script that stays says what the run
 are its experiment variants, with a version that has its own starting repository as a task of its own; and grading a
 finished run again. Repeats stay with the batch script. The runner runs everything one invocation resolves to together
 (`run_batch`), which would put several trials in one sandbox and pass the cap's check once for all of them. So an
-invocation runs exactly one trial, in its own sandbox and admitted by the cap. The runner multiplies an invocation's
-trials by its variants, by a dataset's rows, and by its repeats or its simulation's own trial count
-(`resolve_all_tasks`), so the batch script builds each invocation to resolve to one trial, and it voids whole any
-invocation whose record shows more. The runner's own judge with no tools calls the API with a key
-(`_resolve_direct_judge_transport`), which a run on a subscription does not have, so the judge above stays ours. The
-runner has no stop or budget that spans a batch, no check of what its simulated person said, and no comparison of a
-finished run with an earlier one, so those stay ours.
+invocation runs exactly one trial, in its own sandbox and admitted by the cap: the batch script builds each invocation
+to resolve to one trial, and it voids whole any invocation whose record shows more. The runner's own judge with no tools
+calls the API with a key (`_resolve_direct_judge_transport`), which a run on a subscription does not have, so the judge
+above stays ours. The runner has no stop or budget that spans a batch, no check of what its simulated person said, and
+no comparison of a finished run with an earlier one, so those stay ours.
 
 If the tool stops fitting, the fallback is a small script in the style of the earlier pilot's.
 
