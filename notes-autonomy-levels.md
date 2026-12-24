@@ -114,3 +114,57 @@ Work the spec's prerequisites wait for, held outside this unit:
 - the archive reads: project inbox `baaa3168`, `14bc02d5` and `6b9c5287`;
 - a sync that pushes a reopened unit's branch ahead of its read: capture `f25f79ad`, for after
   `review-orchestration-right-sizing` lands.
+
+## Names set aside
+
+- **"Autonomy level"** is the term the closest prior art uses. "Ratchet" already names how `Class` is estimated and
+  raised, and the storage import's rule. "Horizon" has a planning sense, "check-in" is version control's commit, and
+  "checkpoint" is `arc integrate checkpoint`.
+- **"Autonomy span"** is the compound because bare "span" is ordinary English across ARC.
+- **`merge-ready`** was chosen over `merge`, since no level includes the merge, and over `merge-candidate`, since a
+  Candidate is review's own record.
+- **`design-delegated`** was chosen over `delegated`, since every level delegates something, and over `spec-gated`,
+  which is jargon.
+- **`determinate`** was `routine` until it met `classify-review-risk`'s class of that name: a `determinate` Errand can
+  be a sensitive change.
+
+## Prior art
+
+Read for the model, and useful to the record that supersedes ADR-016.
+
+- **Feng, McDonald and Zhang 2025, "Levels of Autonomy for AI Agents"** (arXiv 2506.12469). Levels are named by the
+  human's role, and its "approver" level matches the top rungs. It warns of approvals given without reading. It treats
+  autonomy as fixed at design time, so adjusting it while work runs is new ground.
+- **Sarter and Woods, automation surprises.** Surprises come from mode changes the person did not command. So a level
+  never changes by itself, a break-out pauses without lowering it, and every stop names it.
+- **Parasuraman, Sheridan and Wickens 2000.** An automation level is set for each function (information, analysis,
+  decision, action), which is the basis for keeping design stops apart from progress stops. **Sheridan and Verplank
+  1978** is the original scale.
+- **ten Cate, entrustable professional activities.** Entrusting one act and entrusting a level are different, as a
+  one-off "your call" and a level are.
+- **Ship / Show / Ask.** A review mode for each change. "Show" is the summary inside a span that does not stop.
+- **ITIL standard changes.** Classes of work approved in advance.
+- **Agent harnesses.** Claude Code always shows its permission mode and switches it in one gesture. Codex keeps its
+  approval policy apart from its sandbox, and OpenHands its risk analysis apart from its confirmation policy: how far is
+  kept apart from what is forbidden.
+- **Discourse trust levels.** Automatic promotion is the pattern to avoid.
+- **The gap.** Nothing found sets a person's stops along a plan's hierarchy as one adjustable setting, and no evidence
+  exists on how often coding agents stop against errors or approvals given without reading.
+
+## Units that narrow a stated limit
+
+The spec's limits (D2.11) say what would close each. These units narrow one without closing it.
+
+- **A launched review whose session ended:** `review-evaluator-launch`, where ARC launches the evaluator itself. A
+  result lost with its session is its inbound entry `2ab1e147`.
+- **One approved entry started twice:** `errand-queue-lists`, which is to show a start to other clones as it happens.
+
+## Where retired text can be read
+
+- **This unit's draft.** What only a later unit builds from went to `draft-unit-scoped-review.md` and
+  `draft-merge-ready-and-design-delegation.md`. Its last version, with a table of every inbound entry it settled and
+  another of every section it took in from two other units, is in the store's history of this unit's ref,
+  `refs/arc/work/4c1cabc7-9169-4035-bf01-a86514c0550a`.
+- **The two units folded into it.** `errand-autonomous-advance` (`f1934491-a788-4243-ac1a-b479fd8fb27e`) and
+  `lifecycle-advancement-provenance` (`586e784b-fefd-40b3-a3ec-b83f891187ed`) were abandoned after their text was
+  placed. Each is readable under `refs/arc/history/work/<UID>`, in the commit before the abandon.
