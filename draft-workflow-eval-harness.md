@@ -187,12 +187,12 @@ earlier entry's fault, and one was a test for a hold that a repair added. No rev
 two entries that credit opposite outcomes for one case: the first repair let a set-aside capture with a valid target
 refuse only its own unit's gate, and a later fix made the gate refuse for every unit, which is what merged. Three
 reviews were marked as finding both, and a second entry there describes an outcome the same later fix reversed. #1562's
-key stands at eight. So the keys are audited by the whole rule and frozen before the next review batch is scored, and a
-key changed after its batch was scored makes that batch's shares leads, as every code-review share from the first batch
-now is (§ First results). A key built from past reviews holds only what those reviews found, and they used ARC's own
-reviewer brief, so it leans toward ARC's version; a report's other findings are counted apart and never scored as wrong.
-For the one plan checked so far that key proved incomplete (§ First results), so a result that turns on those other
-findings has them checked for truth before anyone acts on it.
+key showed no such reversal when checked. So all three keys are audited in full by the whole rule and frozen before the
+next review batch is scored, and a key changed after its batch was scored makes that batch's shares leads, as every
+code-review share from the first batch now is (§ First results). A key built from past reviews holds only what those
+reviews found, and they used ARC's own reviewer brief, so it leans toward ARC's version; a report's other findings are
+counted apart and never scored as wrong. For the one plan checked so far that key proved incomplete (§ First results),
+so a result that turns on those other findings has them checked for truth before anyone acts on it.
 
 **The existing `adversarial-review` fixtures** are not such cases: most test how a session handles a review's results,
 such as stopping at the pass limit.
