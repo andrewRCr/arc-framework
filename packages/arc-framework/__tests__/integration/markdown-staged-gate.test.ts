@@ -64,11 +64,12 @@ describe("staged Markdown path detection", () => {
   });
 
   it("retains both sides of deletion and rename changes with unusual names", async () => {
+    const renamed = process.platform === "win32" ? "renamed [file].md" : "renamed\nfile.md";
     await execFileAsync("git", ["rm", "delete me.md"], { cwd: root });
-    await execFileAsync("git", ["mv", "rename me.md", "renamed\nfile.md"], { cwd: root });
+    await execFileAsync("git", ["mv", "rename me.md", renamed], { cwd: root });
 
     const paths = await enumerateStagedMarkdownGatePaths(root, makeGitExec(root));
-    expect(paths).toEqual(["delete me.md", "rename me.md", "renamed\nfile.md"]);
+    expect(paths).toEqual(["delete me.md", "rename me.md", renamed]);
     expect(paths.every(isMarkdownGateTriggerPath)).toBe(true);
   });
 

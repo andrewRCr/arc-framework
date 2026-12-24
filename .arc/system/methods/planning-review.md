@@ -70,9 +70,9 @@ This is advisory evidence. It creates no lane-progress record, Candidate, or app
 At the stage gate, select by `artifact`; checks inside the caller's authoring loop remain there.
 
 - **Draft:** run [assess-draft-readiness][draft-readiness]. On a draft-producing path, run
-  [source-grounding][source-grounding] over the finished draft and upstream chain at artifact scope. Fold local
-  corrections through the caller's iteration; surface any decision at its existing capture gate. A determinacy
-  confirmation has no draft to ground.
+  [source-grounding][source-grounding] over the finished draft outside `## For the spec`, and its upstream chain, at
+  artifact scope. Fold local corrections through the caller's iteration; surface any decision at its existing capture
+  gate. A determinacy confirmation has no draft to ground.
 - **Spec:** rerun [assess-design-proportionality][proportionality] over the saved spec. Continue only on
   `proportionate`; route `revise` through the caller's in-place correction or upstream design route. Run
   [spec-review][spec-review] over the complete specification or accessible complementary set, with coherence and
@@ -98,7 +98,7 @@ For an amendment, omit at `low`, offer neutrally at `medium`, and recommend at `
 When accepted, select the independent rubric by artifact:
 
 - draft: [assess-draft-readiness][draft-readiness] divergence, [assess-design-proportionality][proportionality],
-  [design-audit][design-audit], and [source-grounding][source-grounding];
+  [design-audit][design-audit], and [source-grounding][source-grounding], with `## For the spec` as context only;
 - spec: proportionality, design-audit, and spec-review at the resolved form;
 - task list: [task-audit][task-audit], grounding and executability at full depth, over the spec and finished suite;
 - amendment: the original finalization rubric, minus nothing, over the footprint: proportionality, design-audit,
@@ -126,9 +126,11 @@ primary's conclusions or private loop controls.
 
 ### Findings and pass record
 
-After each returned look, apply [adversarial-review's complete-disposition and continuation protocol][exit-gate].
-Beside every disposition set carrying a fix, offer its [fix check][fold-verification] after author grounding, before
-a successor pass or the final reread. Decide each round on the fixes alone under review-model.
+After each returned look, apply [adversarial-review's complete-disposition and continuation protocol][exit-gate]. Beside
+every disposition set carrying a fix, offer its [fix check][fold-verification] after author grounding, before a
+successor pass or the final reread. Decide each round on the fixes alone under review-model. For a draft, author
+grounding and the fix check leave what sits under `## For the spec` ungraded, except to check that moving a detail there
+took no decision with it; say so in the fix check's rubric.
 
 Before proposing a valid finding's disposition, name its trigger, what must happen in real use for the case to occur,
 and its class: seen (it happened, or stored data holds the shape), normal use, unusual (one hand edit, odd
@@ -136,6 +138,14 @@ configuration, or crash at a bad moment), or contrived (another process acting i
 shape the project's own code never writes and no stored data holds, or several unusual conditions at once). When a
 trigger fits more than one class, take the first that fits. Give both in the finding's action, and the class as the
 finding's `trigger` when `arc review report -` [renders the set][exit-gate].
+
+For a draft, first ask whether a decision in it would change were the finding's detail different, by [what a draft
+holds][draft-holds]. A finding that a decision is missing, contradicts another, or can't work as stated stays in the
+draft. When no decision would change, write the strongest case, in one sentence, that one would. If a careful reader
+could accept that case, the finding stays. Otherwise recommend leaving it to the spec, naming the detail, the decision
+that stands without it, and that case: a `reject` whose action starts `Leave to the spec:`. When the draft's own text
+should change, use instead a `fix`, graded `minor` and tagged `local correction`, that only corrects the detail, cuts
+it, or moves it under `## For the spec`. For a finding that stays, go on to the next question.
 
 For a seen or normal-use trigger, ask whether the plan must settle it: it is hard to undo once built, two competent
 builders would build materially different things, the approach fails if it is wrong, or the build would miss it.
@@ -151,18 +161,39 @@ trigger: lost saved work or commits, a durable record silently wrong, or authori
 already have it, which a process that can already write the checkout never gains. For such harm, recommend the smallest
 settlement that fails closed. A settlement that adds a rule, state, or guard layer needs a seen or normal-use trigger,
 severe harm, or behavior the unit's purpose names. Defer a finding outside the unit to its home, the design unit that
-owns it or else an inbox; it gets won't fix only where it would get won't fix inside the unit. Neither leaving a point
-to the build nor marking it won't fix drops behavior the unit's purpose names, and a shorter review is never the reason.
+owns it or else an inbox; it gets won't fix only where it would get won't fix inside the unit. Leaving a point to the
+spec or the build, or marking it won't fix, never drops behavior the unit's purpose names, and a shorter review is never
+the reason.
 
 For a determinacy confirmation without a stored draft, settle and return the findings without recording an adversarial
 pass. For other planning passes, record each pass with `arc review adversarial record` following
 [Pass record][pass-record], including for a stub groomed before its start.
 
-Keep each pass's number, approved dispositions and their accounts, fix-check findings and decisions, stop reason,
-and scratch report paths in the unit's notes. Persist the notes and reports with `arc save` at the caller's save
-point. To resume, read the unit's notes with `arc view notes --for <slug>` and consult the scratch reports when available.
-
 An accepted return to shaping ends the loop as `re-entered`; the caller owns authoring, readiness, and the fresh loop.
+
+### The design unit's notes
+
+`notes-{name}.md` is for someone who wants to understand the work, during it or years later: what was decided and why,
+what was tried and didn't work, what was measured, and the known limits. How the work was run doesn't belong in it: who
+approved what and when, review rounds, session events, scratch paths, or file hashes. An approval still in force, such
+as a deferred review or an [execution relaxation][sub-agent-scope], stays until it ends.
+
+**While a review runs, its history is the exception.** Keep each pass's number, approved dispositions and their
+accounts, fix-check findings and decisions, stop reason, and scratch report paths under one heading in the notes.
+Persist the notes and reports with `arc save` at the caller's save point. To resume, read the unit's notes with
+`arc view notes --for <slug>` and consult the scratch reports when available.
+
+**When the review ends, cut that history.** Once each pass that takes a record has one and no pass or round is offered
+or running, leave only the decisions it settled, each with its reason, the options it rejected, and any risk accepted
+when it stopped. Drop what the artifact itself now says. Two things wait:
+
+- a loop that ended as `re-entered` keeps its findings until the fresh loop's first pass has taken them as
+  `prior-findings`, or until that loop is declined;
+- a fix-check round that no pass record holds keeps its findings and answers until the [notes cleanup][notes-cleanup],
+  since a written record takes no additions.
+
+A later review that needs earlier findings, such as an amendment's, takes them from the [kept reports][pass-record].
+Where those are out of reach, as after a handoff to someone else, it runs without them and says so.
 
 ### Post-settle reread
 
@@ -184,6 +215,7 @@ Return corrections and unresolved decisions to the caller's existing iteration a
 [generate-tasks]: ../workflows/arc/generate-tasks.md
 [amend-design]: ../workflows/arc/supplemental/amend-design.md
 [review-model]: review-model.md
+[draft-holds]: ../workflows/arc/draft-design.md#what-a-draft-holds
 [draft-readiness]: assess-draft-readiness.md
 [proportionality]: assess-design-proportionality.md
 [source-grounding]: source-grounding.md
@@ -196,5 +228,7 @@ Return corrections and unresolved decisions to the caller's existing iteration a
 [exit-gate]: adversarial-review.md#exit-gate
 [fold-verification]: adversarial-review.md#fold-verification
 [pass-record]: adversarial-review.md#pass-record
+[sub-agent-scope]: ../rules/DEV-RULES.ARC.md#sub-agent-scope
+[notes-cleanup]: ../workflows/arc/supplemental/clean-design-unit.md#notes-file-consolidation
 
 [suite-coherence]: ../workflows/arc/generate-tasks.md#final-suite-coherence-pass-once-after-all-phases

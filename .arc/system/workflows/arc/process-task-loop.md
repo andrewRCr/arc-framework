@@ -110,7 +110,7 @@ selector. `canonicalize-provisional` resumes the matching delivery-entry route. 
          (belongs in next task entry or Next Action).
 
          **Soft cap:** ~3 lines for atomic subtasks, ~6 lines for parent tasks summarizing rolled-up scope.
-         Longer content belongs in `notes-{name}.md`.
+         Longer content belongs in `notes-{name}.md`, written for [its reader][notes-purpose].
 
          **Per-subtask outcome content:** the indented description bullet under each subtask shifts from plan
          to outcome at completion. Same shape, no label change — the indent under a closed task already signals
@@ -469,3 +469,4 @@ updates**. Always update the task list file before reporting completion.
 [strat-tlf]: ../../../reference/strategies/arc/strategy-task-list-formatting.md
 [amend-design]: supplemental/amend-design.md
 [amend-design-gate]: supplemental/amend-design.md#entry-gate
+[notes-purpose]: ../../methods/planning-review.md#the-design-units-notes

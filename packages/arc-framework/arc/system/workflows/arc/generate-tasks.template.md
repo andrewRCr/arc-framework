@@ -22,11 +22,12 @@ arc:
 For every write — authoring, revision, gate iteration, and folds — a claim that states what shipped code does names
 the code that does it, in backticked symbol form, per [source-grounding][source-grounding].
 
-The specification-write reviews below apply to every substantive specification edit, regardless of when the
-specification was authored. Review the changed footprint, including removals and affected surrounding obligations
-and definitions, without expanding to unrelated content. Both common reader checks apply at every depth; retain
-the existing depth selection for remaining review work and the existing iteration, approval, and restart boundaries.
-Task-only or notes-only edits and unchanged specification reads do not trigger these reviews.
+The specification-write reviews below apply to every substantive specification edit, whenever the spec was authored.
+Review the changed footprint, including removals and affected surrounding obligations and definitions, and nothing
+unrelated. Both common reader checks apply at every depth; retain the existing depth selection for remaining review work
+and the existing iteration, approval, and restart boundaries. A change to scope or technical choices also [reruns
+create-spec's alignment checks](create-spec.md#rerun-on-amendment) before saving. Task-only or notes-only edits and
+unchanged reads trigger none.
 
 The third authoring stage turns a reviewed spec into the task list that guides implementation and review.
 Planning depth determines how much detail the task list needs.
@@ -588,11 +589,11 @@ If the task or design inventory drifted, run `arc delivery plan abandon --json` 
 Never patch the machine-owned snapshot or publish stale authoring state.
 
 Run [planning-review's post-settle reread][planning-reread] over the settled task list, then run `arc check increment`
-and report its result at the pre-save approval.
+and report its result at the approval below.
 
 > [!IMPORTANT]
 > `workflow-interlock`: Stop after the pre-save checklist passes. Surface the task list location for review;
-> await direction before the save and the meta update.
+> await approval before the meta update.
 
 After approval, run [planning-review's post-settle reread][planning-reread] as the final review before the save. If
 authored text changed after the first request, including this reread, run `arc check increment` again. Then save the

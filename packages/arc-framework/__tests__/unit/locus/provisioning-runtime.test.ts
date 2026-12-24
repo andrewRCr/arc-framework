@@ -2,7 +2,7 @@
 
 import { mkdir, mkdtemp, readFile, readlink, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -59,7 +59,9 @@ describe("node provisioning runtime", () => {
     await runtime.setupWorktree(destination, primary);
 
     const copiedLink = join(destination, ".claude/skills/arc-inbox");
-    expect(await readlink(copiedLink)).toBe(relativeTarget);
+    const copiedTarget = await readlink(copiedLink);
+    expect(isAbsolute(copiedTarget)).toBe(false);
+    expect(resolve(dirname(copiedLink), copiedTarget)).toBe(destinationSkill);
     expect(await realpath(copiedLink)).toBe(await realpath(destinationSkill));
     expect(await readFile(join(copiedLink, "SKILL.md"), "utf8")).toBe("linked\n");
   });
