@@ -483,29 +483,34 @@ class below today's value, as a reviewed lowering (1.8). Its rules:
 
 **8.5 Mapping a case to its declaration.** A row maps only to a declaration the registering source, as it stands at the
 head the script reads, establishes uniquely (8.2). Each row maps through one locating run (A8), whose row of the same
-file and full name gives the location the mapping reads: for the first derivation the whole-suite dispatch of
-`full-portability.yml` at the head it edits, after the branch's last base merge, and for a later derivation the newest
-night read. A row's own location from any other run is never read, so a sample from an older run reaches the call its
-case is registered at now. Through that location a row maps to the class argument at that call; for a call to a wrapper
-on the wrapper list, to the wrapper's declaration; for a call that declares no limit, to the nearest enclosing suite's
-limit, which applies to every case inside it, as the 120 s `describe` limit in
-`__tests__/integration/review-fan-out-lifecycle.test.ts` does, and only without one to its project's default, adding an
-explicit class at the call when the case needs more. A suite limit is a declaration that registers many cases (1.3). A
-row the locating run holds with no location maps through a wrapper on the wrapper list only when its file's one
-registration is a single call to that wrapper and the wrapper registers every case under its one declaration, as
-`registerProjectionBurstSuite` does in the two projection-burst files (A8). A helper that registers cases under more
+file and full name gives the location the mapping reads: a run the session names as the locating run, as the first
+derivation names the whole-suite dispatch of `full-portability.yml` at the head it edits, after the branch's last base
+merge, and as a derivation before this change lands on `main` names a dispatch at its head, since `main`'s nightlies
+carry locations only once it lands; otherwise the newest night read. A row's own location from any other run is never
+read, so a sample from an older run reaches the call its case is registered at now. Through that location a row maps to
+the class argument at that call; for a call to a wrapper on the wrapper list, to the wrapper's declaration; for a call
+that declares no limit, to the nearest enclosing suite's limit, which applies to every case inside it, as the 120 s
+`describe` limit in `__tests__/integration/review-fan-out-lifecycle.test.ts` does, and only without one to its project's
+default, adding an explicit class at the call when the case needs more. A suite limit is a declaration that registers
+many cases (1.3). A row the locating run holds with no location maps through a wrapper on the wrapper list only when its
+file's one registration is a single call to that wrapper and the wrapper registers every case under its one declaration,
+as `registerProjectionBurstSuite` does in the two projection-burst files (A8). A helper that registers cases under more
 than one limit, as `registerStoreConformanceSuite`, `registerDeliveryPositionSuite` and `registerCandidateLineageSuite`
-do, is not on the wrapper list, and a call to it is not recognized. Listed for the session instead of edited: a row
-whose file and full name the locating run lacks, holds at more than one location, or holds with no location that a
-wrapper maps; a row whose file, wrapper source or binding file changed between the locating run's head and the source
-the script reads; and a row whose call the script does not recognize. A renamed case starts a new history (§ 6). The
-script rewrites the class at each declaration, upward only outside the first derivation, to the highest any of its rows
-needs.
+do, is not on the wrapper list, and a call to it is not recognized. Listed for the session instead of edited, every
+declaration its rows could reach kept from lowering: a row whose file and full name the locating run lacks, holds in
+rows that do not all share one location, a located and an unlocated row of one name included, or holds only with no
+location that a wrapper maps; a row whose file, wrapper source or binding file changed between the locating run's head
+and the source the script reads; and a row whose call the script does not recognize. A renamed case starts a new history
+(§ 6). Before it writes, the script checks that the head is still the one it read and that no file under the package's
+tests or its Vitest config differs from that head, a new file included; any difference withholds every write, which is
+listed for the session to run it again. The script rewrites the class at each declaration, upward only outside the first
+derivation, to the highest any of its rows needs.
 
 **8.6 Reproducibility.** Helper classes, the hook class, the floors, the ordered pairs (A7) and evidenced moves are
 reviewed inputs: the script never derives them. The table names the declaration each concerns by a reference that
 survives a line shift: a named constant by its file and binding, an unnamed call by its file and the full names of the
-cases it registers (A8). A reference that does not resolve to exactly one declaration in the source the script reads
+cases it registers (A8); a limit with neither, a hook's, a helper's or one inside a test body, takes a named binding in
+the change that records it. A reference that does not resolve to exactly one declaration in the source the script reads
 stops the change it guards, which is listed. The table records each with the source revision the change that set it was
 made against, since a change cannot name its own commit, beside the runs read, the settings and the source revision. A
 replay takes the reviewed inputs as given, the first derivation's from the table it wrote, and recomputes only case
@@ -853,10 +858,10 @@ This change lands when:
     ceiling.
 14. **Ordered limits stay in order** (A7): the table records every ordered pair, and in the derived table each pair's
     effective values keep their order on every platform its test runs.
-15. **Each row maps through one locating run** (A8): the mapping's tests map a row through its locating run's row of the
-    same file and full name, list a row that run lacks, holds at more than one location, or holds with no location no
-    wrapper maps, and map a one-limit wrapper's unlocated rows; and a table reference that resolves to no declaration or
-    to more than one stops the change it guards.
+15. **Each row maps through one locating run** (A8): the mapping's tests map a row through its locating run's rows of
+    the same file and full name, list a row that run lacks, holds in rows that do not share one location, or holds only
+    with no location no wrapper maps, and map a one-limit wrapper's unlocated rows; and a table reference resolves to
+    exactly one declaration or stops the change it guards.
 
 **After landing, the success run.** A verification Errand, captured when this change lands, reads `main`'s nightlies
 under the known-failures check (§ 13), from the first nightly after that check starts counting time limits. It passes
