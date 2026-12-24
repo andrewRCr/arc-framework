@@ -28,3 +28,19 @@
   closing. `autonomy-levels`' part 1 uses the same read for its break-out on a matched path, and takes this work itself
   if this unit has not landed when part 1 is built.
 - _Captured during:_ `autonomy-levels` draft-design, at its readiness review
+
+### `[ ]` **Settle what ends a merge given ahead when an older ARC build asks the person something**
+
+- _Shapes:_ `The merge given ahead`
+- _Created:_ `2026-12-24`
+- _Id:_ `aa5a554c`
+
+- _Observation:_ any later ask in the run is meant to end the word given at the change gate, unless the person repeats
+  it there. An older build in the same checkout shows its usual asks and does not know the word, so it leaves the word
+  on the Errand's record. Once a newer build is back, the merge command finds the word still standing. `autonomy-levels`
+  met the same gap for a merge given with a queue's approval, by an independent review of its specification.
+- _Approach:_ `autonomy-levels` adds a condition: its log must hold an act on the exact head, so a head an older build
+  produced brings the merge ask. An Errand with no grant has no log, so this step needs evidence of its own, such as the
+  head that the newer build itself reviewed or published. An older build that asks and moves no head leaves no trace,
+  which can stay a stated limit.
+- _Related:_ `spec-autonomy-levels.md`, D3.11 and § Rollout and compatibility.
