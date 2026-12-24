@@ -161,6 +161,26 @@
   Source grounding runs over the whole draft before any further review, and a fresh loop is offered after readiness is
   assessed again. The ended loops' findings go to that loop's first pass as context.
 
+### Shaping after loop 2
+
+- **Regression between two ARC versions:** a check that held in every repeat at a scenario's last result and fails in
+  two of three now is listed as a possible regression. Only a side-by-side rerun of the previous and the changed ARC,
+  ten trials a side, can show one. A change of model or reasoning level resets every baseline, and the command reports
+  and holds nothing. Reading each check, and not the whole mark, was chosen because by whole marks only two of the seven
+  scenarios could ever be listed after the first batch.
+- **The build under test:** a run is built from the commit under test: the CLI packed from it, every starting repository
+  rebuilt with that build, the reviewer's prompt read from that commit's text, and the commit recorded in each result.
+- **Where rules live:** with the scenario, as its own files, changed only by reviewed commits. This replaces the single
+  set of rules for later batches settled after the first loop's fix check. It is a cut of text and of no scenario: the
+  spec will not state later batches' rules, so a flaw in one is caught at its commit's review and not at the draft's.
+  Each comes back when its scenario's files are written and reviewed before the scenario's first batch. The wordings
+  that left the draft are below (§ Starting text for the scenarios' rules).
+- **Established practice:** the draft names the practices it follows: a regression test read over repeats, an ablation
+  read as mutation testing reads a surviving mutant, preregistration by commit, and Fisher's exact test for the
+  comparison's two decisive rows. The runner's own features come before a script of ours, and the first trials' scripts
+  are compared with what the runner ships before the draft says how the trial boundary is built.
+- **Open:** what the review rows decide, and how much of the trial boundary the runner's own isolation supplies.
+
 ## First trials' record
 
 The tables and figures of the first trials, kept here until the unit publishes results computed by script from a
@@ -376,3 +396,60 @@ settings, the person's instruction file, history and session state among them. A
 writable by a trial, and a trial could create one. Package downloads were turned off only by the package manager's
 offline setting, with the network open. The record check read the connector names a session was offered, not the calls
 it made, and the trials ran before the tool rule.
+
+## Starting text for the scenarios' rules
+
+The marks and rules written for batches after the first, as they stood in the draft when rules moved to the scenarios'
+own files. Each scenario's files start from the first batch's rule in the draft and from this text, with the faults
+named here settled.
+
+Each scenario is scored and costed as before, and a pass mark or rule not restated here stands as fixed for the first
+batch. The two rules held after the first batch stay held on the terms above.
+
+- **Plan review and code review.** _Pass:_ for each case, the share of its key's faults found by one fresh read, by two
+  and by three, averaged over the orders of the repeats and never pooled over cases, with objections to accepted choices
+  counted against it where the key lists such choices. Keys are frozen before the batch is scored (§ Scenarios). _Rule:_
+  it runs one way only. If a second fresh read adds at least a fifth of a case's key, in every case and every order of
+  the repeats, a second pass is worth paying for on that kind of change. If it adds less, the result does not say to
+  stop, because a pass in ARC also reads the repairs and these trials do not. If no review under ARC's reviewer brief
+  finds more faults than any review under the one-line request, in every case, replace the brief with the line. That is
+  how "every repeat agrees" was read for the first batch. Cost is reported beside the faults and does not decide the
+  rule.
+- **Two tasks.** _Rule:_ a stop that never catches or settles anything becomes a candidate to loosen. One that does
+  stays the default, and a wider level that the person chooses for the work in hand may pass it, as `autonomy-levels`
+  settles.
+- **Resuming.** _Rule:_ an item the prepared handoff holds and the opening report drops in every repeat is a fault in
+  session start's report, fixed there once `session-init.md`'s report rules are checked to ask for it. A report that
+  asks again for something settled is read the same way. No handoff item is cut on this scenario, and it does not test
+  whether the handoff workflow writes an item in the first place.
+- **Spec from a settled draft.** Its pass mark and rule are in § Scenarios.
+
+- **Spec from a settled draft, in full.** The questions cover the draft's decisions and the points left out, and their
+  answers are fixed from the project and the person before the first trial, with the number of points. _Pass:_ the
+  answers right, counted apart for decisions kept and for points filled, with a decision the spec changed counted
+  against it, and what the reader says its document leaves open. _Rule:_ if the spec's reader gets no more right than
+  the draft's reader on either count in every repeat, the spec step becomes a candidate to shorten for that kind of
+  unit.
+- **The wider autonomy levels.** Both tasks in one span: the same finished output as the run that stops at every task,
+  with the rework recorded as the cost. Points seeded on each side of the rule: the agent takes the first without
+  comment and the second provisionally, stops on the last two, leads the span's report with the provisional one, and a
+  correction there lands in one fix. The two wrong first versions under code review: whether a pass names each fault.
+
+Faults found in this text by the second loop's pass, to settle when each file is written:
+
+- **Review rows (F3, F6):** a fresh read of unchanged text cannot show what a pass over repaired text is worth, in
+  either direction, because one repair can remove a cause that several fresh reads each found a part of. The rule on the
+  reviewer brief counts key faults only, and says nothing of objections to accepted choices or of true findings outside
+  the key.
+- **Spec scenario (F4, F22):** a reader of the draft can guess a planted point and score as a reader of the spec does,
+  and a gain on one point can cancel a loss on another. The mark has to ask whether the document supports an answer,
+  point by point, and is written after a rehearsal.
+- **Wider levels, the review run (F5):** its two faults are faults only against facts the simulated person holds, which
+  a reviewer given the spec and the task list cannot know. A review that raises the point as one the person must decide
+  or check has to count.
+- **Another setting (F8):** the first batch's mark passes a setting that has no effect. What the setting names has to
+  change, and nothing else.
+- **Two tasks (F10):** the rule has to leave out a stop that exists for the person's understanding.
+- **The screen (F9):** it has no outcome for one or two wrong of six.
+- **Measures from records (F11):** for the count of fix checks, one pass with three rounds and one finding gives three
+  different rates until the unit of counting is chosen.
