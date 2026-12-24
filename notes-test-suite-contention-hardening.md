@@ -447,8 +447,11 @@ fixtures and scanned 3,604 test files; counts of source positions are not counts
   (§ 1.4), every case one call generates coalesced first; a sibling call and the config stay as they are
   (`agenda-handoff-history.test.ts:47` and `:133`). Six projects share three `testTimeout` sites, so a lowering of one
   checks every project and case that inherits it; reread the config with the source.
-- **Today's Windows ×3** (I3). 92 calls take `nestedRunLimit(timeLimit(...))` (`__tests__/helpers/call-limit.ts`), three times their class on Windows (90 s for `interim30s`, 630 s for `interim210s`). Map each to its class argument and to the outer call, with today's effective
-  values by platform, so the first derivation folds the ×3 once, holds an unresolved Windows case at today's Windows value rather than a third of it, and leaves no ×3 over a fitted class. `NESTED_CALL_LIMIT` in helper options is a separate helper limit.
+- **Today's Windows ×3** (I3). 92 calls take `nestedRunLimit(timeLimit(...))` (`__tests__/helpers/call-limit.ts`), three
+  times their class on Windows (90 s for `interim30s`, 630 s for `interim210s`). Map each to its class argument and to
+  the outer call, with today's effective values by platform, so the first derivation folds the ×3 once, holds an
+  unresolved Windows case at today's Windows value rather than a third of it, and leaves no ×3 over a fitted class.
+  `NESTED_CALL_LIMIT` in helper options is a separate helper limit.
 - **Every use of a shared constant** (I4). Index uses from the source, across importers, re-exports and aliases, hooks
   and helpers included, apart from which rows matched: `LIFECYCLE_TIMEOUT_MS` in `store-lifecycle-fixture.ts` has 39
   case calls in 17 files, `SESSION_COMMAND_TIMEOUT_MS` 23 in six and `ERRAND_TIMEOUT_MS` 14 in four. A declaration with
