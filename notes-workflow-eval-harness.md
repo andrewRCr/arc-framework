@@ -36,7 +36,9 @@ decision, its reason is here.
   whether the reviewer brief finds more than a one-line request. They say nothing about a second pass in either
   direction, because one repair can remove a cause that several fresh reads each found a part of. What is lost: this
   unit can no longer show that a second pass is worth paying for, which the first loop's fix check had left it able to.
-  `workflow-eval-coverage` holds the question with its trial on repaired text, and its draft says so.
+  `workflow-eval-coverage` holds the question with its trial on repaired text, and its draft says so. The scenario table
+  first said the review rows decide how many passes are worth paying for, and the resuming row what a handoff must
+  carry. Both cells now state the narrower decision, so the table alone promises nothing the unit dropped.
 - **What the runner ships:** read against the runner at 0.12.20, its own variants and second grading replace what the
   first trials' scripts did for those. Repeats stay with the batch script: the runner runs every repeat of one
   invocation together, which would put several trials in one sandbox and pass the cap's check once, so each trial is its
