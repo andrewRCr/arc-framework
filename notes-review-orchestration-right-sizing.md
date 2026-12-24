@@ -822,12 +822,16 @@ the design copy, the owed hosted read and the return shapes are rechecked after 
       order around a hand-resolved merge, chunk coverage, the list rule's second home, and the deletion case.
 - **Not taken.** A handoff's push before publication is deferred, with `arc sync`'s branch push, to its own capture. An
   exempt projection with no routing facts is won't fix: nothing produces it.
-- **Held until Task 6.6.R lands.** The re-check took Task 6.6 to add tests only. These are re-checked at that head:
-    - the design copy, now with a commit stop: `strategy-state-storage` and the configuration text say publication
-      commits the one copy where a project opts in, and the blanket re-export instruction goes (Task 7.4.b);
-    - a code read owed on the pull request: the whole printed action is run with its input, and the checkpoint's first
-      stop is `review-closure-open` with `code-read-owed` (Tasks 7.1.b, 7.2 and 7.3.a);
-    - the list of what each command now returns, which goes to each builder.
+- **Re-checked after Task 6.6.R,** at the head that holds it and `main`: the design copy's commit stop, the code read
+  owed on the pull request, and what each command now returns. The first two are task text in 7.1 to 7.4. No decision was
+  left open.
+- **The size limits can be met** without cutting anything the design requires. The private plan's detail in
+  `integrate-design-unit` moves to `prepare-design-unit` under headings called only from its private branch; the entry,
+  checkpoint, merge authority and terminal handoff stay. The estimate is about 38,300 bytes and 32,700. `run-errand`
+  shrinks a little, and `deliver-stack` pays for its `--json` flags with one shorter passage.
+- **Order.** Tasks 7.1 to 7.3 share the stop inventory, taken before any text moves. `code-review`, `review-triage`,
+  `adversarial-review` and `prepare-design-unit` each take one editor. Task 7.4.a lands with the workflows, before Task
+  7.6 first runs them, and Task 7.R's wording is applied as Tasks 7.1 to 7.3 are written.
 
 #### Task 6.1.c: an Errand's answers after publication (held for the Owner, 2026-12-23)
 
