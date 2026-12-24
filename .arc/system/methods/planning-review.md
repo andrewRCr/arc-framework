@@ -182,7 +182,7 @@ when it stopped. Drop what the artifact itself now says. Two things wait:
   since a written record takes no additions.
 
 A later review that needs earlier findings, such as an amendment's, takes them from the [kept reports][pass-record].
-Where those are out of reach, as after a handoff to someone else, it takes the notes' decisions instead and says so.
+Where those are out of reach, as after a handoff to someone else, it runs without them and says so.
 
 ### Post-settle reread
 
