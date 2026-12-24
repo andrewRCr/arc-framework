@@ -6,7 +6,7 @@ import { rowsInList } from "./listing.js";
 import type { ResolvedEntryList } from "./lists.js";
 import { findEntryPlace, type ReceiptReader } from "./named-entry.js";
 import { readRoutingReceipts } from "./receipts.js";
-import { homeLeftFor } from "./survivors.js";
+import { anyHome, homeLeftFor } from "./survivors.js";
 import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
 
 /** where an entry that came back had gone, the open Errand when that place is one, and how its edit is carried to the
@@ -26,7 +26,7 @@ export async function findCameBack(entry: InboxRow, list: ResolvedEntryList, con
   receiptsOf: ReceiptReader = () => readRoutingReceipts(context)): Promise<InboxOutcome<CameBack | null>> {
   const receipts = await receiptsOf();
   if (receipts.status === "refused") return receipts;
-  const left = await homeLeftFor(receipts.result, entry.id, list, context);
+  const left = await homeLeftFor(receipts.result, entry.id, list, anyHome(context));
   if (left.status === "refused") return left;
   if (left.result === null) return { status: "ok", result: null };
   const { coordinate, home } = left.result;

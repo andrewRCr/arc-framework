@@ -1,0 +1,130 @@
+/** whether an entry can start, by its kind and what it waits for: one answer wherever an entry is shown, offered or reviewed */
+import { SlugSchema } from "../kernel/index.js";
+import type { OpenWorkType } from "../store/open-work.js";
+import type { EntryReadings } from "./entry-readings.js";
+import { errandHome } from "./errand-home.js";
+import { rowsInList } from "./listing.js";
+import type { InboxRefusal, InboxRow } from "./types.js";
+
+/** what a value on a wait was found to name: open work by its present name, or the inbox an entry is in */
+export interface WaitTarget { readonly type: OpenWorkType | "partial-errand" | "inbox"; readonly name: string }
+
+/** one value in backticks on a wait. `found` holds what it names, so it is empty for a date, for a value that matches
+ * nothing, and for one that cannot be checked. `reason` says why it has its state, and reads on from the value itself. */
+export interface WaitValue {
+  readonly value: string;
+  readonly kind: "date" | "entry" | "name" | "unchecked";
+  readonly state: "open" | "over" | "unknown";
+  readonly found: readonly WaitTarget[];
+  readonly reason: string;
+}
+
+/** a wait: its line as it was written, words included, and each value in backticks on it */
+export interface EntryWait { readonly line: string; readonly values: readonly WaitValue[] }
+
+/** an entry's one status, with its wait if it has one. a ready entry that has a wait is one whose wait looks over. */
+export interface EntryReadiness { readonly status: "ready" | "waiting" | "needs-decision" | "needs-look"; readonly wait: EntryWait | null }
+
+/** decide whether an entry can start. that it is in flight, in conflict or back from a move is no part of this.
+ * @param entry - the entry as its list shows it
+ * @param readings - the caller's readings, shared by every entry it asks about
+ */
+export async function readReadiness({ fields }: Pick<InboxRow, "fields">, readings: EntryReadings): Promise<EntryReadiness> {
+  const line = fields["Waits on"], wait = line === undefined ? null : await readWait(line, readings);
+  if (fields.Kind === "Decide") return { status: "needs-decision", wait };
+  if (wait === null) return { status: "ready", wait };
+  if (wait.values.some(({ state }) => state === "open")) return { status: "waiting", wait };
+  const over = wait.values.length > 0 && wait.values.every(({ state }) => state === "over");
+  return { status: over ? "ready" : "needs-look", wait };
+}
+
+/** a code span: as many backticks at its end as at its start */
+const CODE_SPAN = /(?<!`)(`+)(?!`)(.*?[^`])\1(?!`)/gu;
+
+/** check every value in backticks on a wait
+ * @param line - the field's value, on one line
+ * @param readings - the caller's readings; open work is read only for a name or an ID
+ */
+export async function readWait(line: string, readings: EntryReadings): Promise<EntryWait> {
+  const values = [...line.matchAll(CODE_SPAN)].map(match => (match[2] ?? "").trim()).filter(value => value !== "");
+  return { line, values: await Promise.all(values.map(value => checkValue(value, readings))) };
+}
+
+/** say why each value has its state, in one clause without a final period
+ * @param values - values of one wait
+ */
+export function describeWaitValues(values: readonly WaitValue[]): string {
+  return values.map(({ value, reason }) => `\`${value}\` ${reason}`).join("; ");
+}
+
+async function checkValue(value: string, readings: EntryReadings): Promise<WaitValue> {
+  // a date and an ID are both spelled as names could be, so a name comes last
+  if (/^\d{4}-\d{2}-\d{2}$/u.test(value)) return checkDate(value, readings.today);
+  if (/^[0-9a-f]{8}$/u.test(value)) return checkEntry(value, readings);
+  return SlugSchema.safeParse(value).success ? checkName(value, readings)
+    : { value, kind: "unchecked", state: "unknown", found: [], reason: "is not a date, an entry's ID or a name, so it cannot be checked" };
+}
+
+function checkDate(value: string, today: string): WaitValue {
+  const day = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== value) {
+    return { value, kind: "unchecked", state: "unknown", found: [], reason: "is not a day on the calendar, so it cannot be checked" };
+  }
+  return today > value ? { value, kind: "date", state: "over", found: [], reason: "is past" } : { value, kind: "date", state: "open", found: [], reason: "is not over yet" };
+}
+
+const TYPE_NAMES: Readonly<Record<WaitTarget["type"], string>> = { "work-unit": "design unit", cohort: "cohort", errand: "Errand", "partial-errand": "partial Errand", inbox: "inbox" };
+
+async function checkName(value: string, { openWork }: EntryReadings): Promise<WaitValue> {
+  const read = await openWork(), named = { value, kind: "name" as const };
+  if (read.status === "refused") return { ...named, state: "unknown", found: [], reason: unreadReason([sayRefusal(read.refusal)]) };
+  const { items, unread } = read.result;
+  const found = items.filter(item => item.name === value || ("formerNames" in item && item.formerNames.some(name => name === value)))
+    .map(({ type, name }): WaitTarget => ({ type, name }));
+  const [only] = found;
+  if (found.length > 1) return { ...named, state: "unknown", found, reason: `fits ${found.length} open items: ${found.map(describeTarget).join(", ")}` };
+  if (only !== undefined) return { ...named, state: "open", found, reason: only.name === value ? `is an open ${TYPE_NAMES[only.type]}` : `is a former name of open ${describeTarget(only)}` };
+  if (unread.length > 0) return { ...named, state: "unknown", found, reason: unreadReason(unread.map(item => item.family === "partial-errand" ? item.reason : sayRefusal(item.refusal))) };
+  return { ...named, state: "over", found, reason: "matches nothing open" };
+}
+
+function describeTarget({ type, name }: WaitTarget): string { return `${TYPE_NAMES[type]} ${name}`; }
+
+function unreadReason(conditions: readonly string[]): string {
+  return `matches nothing open that could be read, and some open work could not be read: ${conditions.join(" ").replace(/\.$/u, "")}`;
+}
+
+function sayRefusal({ condition, remedy }: Pick<InboxRefusal, "condition" | "remedy">): string { return `${condition} ${remedy.text}`; }
+
+async function checkEntry(value: string, readings: EntryReadings): Promise<WaitValue> {
+  const entry = { value, kind: "entry" as const }, unread: string[] = [];
+  for (const inbox of ["project", "personal"] as const) {
+    const ids = await readings.entryIds(inbox);
+    if (ids.status === "refused") unread.push(sayRefusal(ids.refusal));
+    else if (ids.result.has(value)) return { ...entry, state: "open", found: [{ type: "inbox", name: inbox }], reason: inbox === "project" ? "is in the project inbox" : "is in your personal inbox" };
+  }
+  const errand = await findHoldingErrand(value, readings, unread);
+  if (errand !== null) return { ...entry, state: "open", found: [{ type: "errand", name: errand }], reason: `is in open Errand ${errand}` };
+  return { ...entry, state: "unknown", found: [], reason: `is not found in either inbox or an open Errand${unread.length === 0 ? "" : `, and not all of them could be read: ${unread.join(" ").replace(/\.$/u, "")}`}` };
+}
+
+/** find the open Errand whose description holds an entry, among those that its receipts name
+ * @param unread - receives the reason for each part that could not be read
+ */
+async function findHoldingErrand(id: string, { receipts, home }: EntryReadings, unread: string[]): Promise<string | null> {
+  const read = await receipts();
+  if (read.status === "refused") { unread.push(sayRefusal(read.refusal)); return null; }
+  const places = new Set(read.result.filter(({ entryId }) => entryId === id).map(({ destination }) => destination.list));
+  for (const place of places) {
+    if (place === "personal" || place === "project") continue;
+    const list = await home(place);
+    if (list.status === "refused") { unread.push(sayRefusal(list.refusal)); continue; }
+    const errand = list.result === null ? null : errandHome(list.result).held;
+    if (list.result === null || errand === null) continue;
+    // the entry may have left the Errand since, which only its description shows
+    const rows = rowsInList(list.result);
+    if (rows.status === "refused") unread.push(sayRefusal(rows.refusal));
+    else if (rows.result.some(row => row.id === id)) return errand.slug;
+  }
+  return null;
+}

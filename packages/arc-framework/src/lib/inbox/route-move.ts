@@ -19,6 +19,7 @@ import { readQueueState, type QueueState } from "./queue-storage.js";
 import { latestReceiptFrom, listCoordinate, readSavedReceipts, sameRoutingList, type SavedReceipt } from "./receipts.js";
 import { placeMoves, type MoveRequest, type PlacedEntry, type ReadyMove } from "./route-place.js";
 import type { InboxContext, InboxOutcome, InboxRow, InboxWarning } from "./types.js";
+import { warnOfWaits } from "./wait-warnings.js";
 
 /** every record the moves are decided from, each read once for all of them. the queue is read only for a personal entry,
  * which it alone can hold back. */
@@ -50,9 +51,10 @@ export function moveDecision(requests: readonly MoveRequest[], context: InboxCon
       const { writes, placed, left } = await placeMoves(moves, receipts.result.map(({ receipt }) => receipt), dated);
       const old = await prepareReceiptRemovals(writes, receipts.result, dated), unread = unreadInFlight(records.partial);
       const moved = new Map<MoveRequest, MovedEntry>([...placed].map(([{ request }, entry]) => [request, { ...entry, state: "routed" }]));
+      const waits = await warnOfWaits([...placed].map(([{ request, options }, { entryId }]) => ({ list: request.to, id: entryId, line: options.waitsOn })), dated);
       for (const verdict of judged) if (verdict.kind === "already-home") moved.set(verdict.request, alreadyHome(verdict));
       return { status: "ok", result: { writes: [...writes, ...old], left: left.map(({ move, refusal }) => ({ entry: move.request, refusal })),
-        result: { moved, warnings: writes.length === 0 || unread === null ? [] : [unread] } } };
+        result: { moved, warnings: [...(writes.length === 0 || unread === null ? [] : [unread]), ...waits] } } };
     },
   };
 }

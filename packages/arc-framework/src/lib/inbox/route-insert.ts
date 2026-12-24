@@ -1,7 +1,7 @@
 /** the insertion form of arc route: one new entry, given as Markdown */
 import { localCalendarDate } from "../local-calendar-date.js";
 import { maskComments, type SplitEntryList } from "../store/concurrency/entries.js";
-import { drawEntryId } from "../store/kinds/entry-fields.js";
+import { drawEntryId, readEntryField } from "../store/kinds/entry-fields.js";
 import { parseEntryList } from "../store/kinds/entry-list.js";
 import { acceptsEntries, destinationSection } from "./admission.js";
 import { entryConflictRefusal } from "./conflicts.js";
@@ -13,7 +13,8 @@ import { resolveEntryList, type ResolvedEntryList } from "./lists.js";
 import { prepareEntryMove, type PreparedEntryMove } from "./mover.js";
 import { failure } from "./refusals.js";
 import { templateCommand } from "./route-template.js";
-import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
+import type { InboxContext, InboxOutcome, InboxRow, InboxWarning } from "./types.js";
+import { warnOfWaits } from "./wait-warnings.js";
 
 /** where a new entry goes, its text, and the labels, opening and decision to write on it */
 export interface InsertRequest { to: string; section?: string; content: string; options: EntryOptions }
@@ -23,7 +24,7 @@ export interface InsertRequest { to: string; section?: string; content: string; 
  * @param request - destination and entry text
  * @param context - store, identity, clock and random source
  */
-export function insertDecision(request: InsertRequest, context: InboxContext): InboxDecision<never, ResolvedEntryList, never, PreparedEntryMove> {
+export function insertDecision(request: InsertRequest, context: InboxContext): InboxDecision<never, ResolvedEntryList, never, PreparedEntryMove & { warnings: InboxWarning[] }> {
   return {
     entries: [], whenLeft: "write-nothing", judge: entry => entry,
     async read() {
@@ -33,7 +34,9 @@ export function insertDecision(request: InsertRequest, context: InboxContext): I
     },
     async plan(_passed, destination) {
       const prepared = await prepareInsert(request, destination, context);
-      return prepared.status === "refused" ? prepared : { status: "ok", result: { result: prepared.result, writes: prepared.result.writes } };
+      if (prepared.status === "refused") return prepared;
+      const { entryId, raw, writes } = prepared.result, line = readEntryField(maskComments(raw), "Waits on");
+      return { status: "ok", result: { result: { ...prepared.result, warnings: await warnOfWaits([{ list: request.to, id: entryId, line }], context) }, writes } };
     },
   };
 }

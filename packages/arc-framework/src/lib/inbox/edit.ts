@@ -13,6 +13,7 @@ import { judgeInPlace, readInPlace, writeInPlace, type EntryInPlace, type EntryR
 import type { EntryVerdict } from "./left-entry.js";
 import { failure } from "./refusals.js";
 import { InboxRowSchema, InboxWarningSchema, type InboxContext, type InboxOutcome, type InboxRefusal, type InboxRow, type InboxWarning } from "./types.js";
+import { warnOfWaits, type WrittenWait } from "./wait-warnings.js";
 
 /** the fields a person sets, which an edit may therefore clear. the ID, the two dates and who captured an entry are
  * written by commands alone, as is the entry that one cites. */
@@ -77,7 +78,11 @@ function editDecision(entries: readonly NamedEdit[], context: InboxContext): Inb
     entries, whenLeft: "write-the-rest",
     read: () => readInPlace(entries, context),
     judge: (entry, records) => judgeEdit(entry, records, context),
-    plan: (passed, { partial }) => ({ status: "ok", result: planEdits(passed, unreadInFlight(partial)) }),
+    async plan(passed, { partial }) {
+      const planned = planEdits(passed, unreadInFlight(partial));
+      planned.result.warnings.push(...await warnOfWaits(waitsSet(planned.result), context));
+      return { status: "ok", result: planned };
+    },
   };
 }
 
@@ -110,6 +115,10 @@ function readChanges(edit: EntryEdit): InboxOutcome<{ options: EntryOptions; cle
     return failure("invalid-input", "The edit names no change.", "Give a label, an opening, a decision, a new text or a field to clear, or leave the entry out of the request.");
   }
   return { status: "ok", result: { options: options.result, cleared: Object.fromEntries(clear.map(field => [field, undefined])) } };
+}
+
+function waitsSet({ edited }: EditedEntries): WrittenWait[] {
+  return [...edited].filter(([, { outcome }]) => outcome === "edited").map(([{ list, id, edit }]) => ({ list, id, line: edit.waitsOn }));
 }
 
 function planEdits(passed: readonly PlannedEdit[], warning: InboxWarning | null): DecisionPlan<NamedEdit, EditedEntries> {

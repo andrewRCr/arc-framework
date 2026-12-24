@@ -33,9 +33,9 @@ const content = async (h: Harness, reference: Parameters<Harness["context"]["sto
 describe("a change of labels", () => {
   it("writes each label on the entry where it is, and gives its new version", async () => {
     const { h } = await inboxes();
-    const result = await editListed(h.context, "project", three, { kind: "Fix", area: "Storage", waitsOn: "`other-unit`, then a release" });
+    const result = await editListed(h.context, "project", three, { kind: "Fix", area: "Storage", waitsOn: "`2027-01-15`, then a release" });
     const after = await listedEntry(h.context, "project", three);
-    expect(after.fields).toMatchObject({ Kind: "Fix", Area: "Storage", "Waits on": "`other-unit`, then a release" });
+    expect(after.fields).toMatchObject({ Kind: "Fix", Area: "Storage", "Waits on": "`2027-01-15`, then a release" });
     expect(result).toEqual({ schemaVersion: 1, mode: "entry-edit", state: "settled", entries: [{ id: three, list: "project", outcome: "edited", version: after.version }] });
   });
 

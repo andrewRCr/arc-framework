@@ -65,7 +65,7 @@ async function insertEntry({ to, section, content, from, expectedVersion, homeVe
   const asked = readEntryOptions(options);
   if (asked.status === "refused") return routeRefusal(asked.refusal);
   const settled = await runRoute(insertDecision({ to, content, options: asked.result, ...(section === undefined ? {} : { section }) }, context), context);
-  return settled.status === "refused" ? routeRefusal(settled.refusal) : routed({ ...settled.result, state: "routed" });
+  return settled.status === "refused" ? routeRefusal(settled.refusal) : routed({ ...settled.result, state: "routed" }, settled.result.warnings);
 }
 
 async function moveEntry({ entryId, from, expectedVersion, homeVersion, to, section, options = {} }: RouteEntryInput, context: InboxContext): Promise<RouteResult> {

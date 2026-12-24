@@ -20,12 +20,14 @@ it("writes the options given for one entry, and clears each field named", async 
   const f = await repairCliFixture(), row = await projectRow(f), name = ["entry", "edit", row.id, "--in", "project", "--expected-version"];
   const labels = ["--kind", "Fix", "--area", "Storage", "--waits-on", "`other-unit`", "--opening", "Settle this first.", "--decided"];
   const edited = await repairCli(f, [...name, row.version, ...labels, "--json"]), after = await projectRow(f);
-  expect(edited).toMatchObject({ exitCode: 0, result: { state: "settled", entries: [{ id: row.id, list: "project", outcome: "edited", version: after.version }] } });
+  expect(edited).toMatchObject({ exitCode: 0, result: { state: "settled", entries: [{ id: row.id, list: "project", outcome: "edited", version: after.version }],
+    warnings: [{ code: "wait-not-open", reason: expect.stringContaining("`other-unit` matches nothing open") }] } });
   assertSchemaAccepts(EntryEditResultSchema, edited.result);
   expect(after).toMatchObject({ fields: { Kind: "Fix", Area: "Storage", "Waits on": "`other-unit`", Reviewed: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/u) }, raw: expect.stringContaining("\n\nSettle this first.\n\nProse") });
   const cleared = await repairCli(f, [...name, after.version, "--clear", "Kind", "--clear", "Waits on"]), last = await projectRow(f);
   expect(cleared).toMatchObject({ exitCode: 0, stdout: `Edited project:${row.id}, at version ${last.version}.\n` });
   expect(Object.keys(last.fields).sort()).toEqual(["Area", "Created", "Id", "Reviewed"]);
+  expect(await repairCli(f, [...name, last.version, "--waits-on", "`other-unit`"])).toMatchObject({ exitCode: 0, stderr: expect.stringContaining("Warning [wait-not-open]: Entry project:") });
 }, 30000);
 
 it("reads a set from a file and from standard input, lands what it can and exits 1 for what it left", async () => {

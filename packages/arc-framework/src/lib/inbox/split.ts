@@ -10,6 +10,7 @@ import type { ResolvedEntryList } from "./lists.js";
 import { failure } from "./refusals.js";
 import { readParts } from "./split-parts.js";
 import { InboxRowSchema, InboxWarningSchema, type InboxContext, type InboxRow } from "./types.js";
+import { warnOfWaits } from "./wait-warnings.js";
 
 /** the entry to split, and the parts as Markdown entries */
 export interface EntrySplit extends EntryInPlace { parts: string }
@@ -47,13 +48,17 @@ function splitDecision(split: EntrySplit, context: InboxContext): InboxDecision<
     entries: [split], whenLeft: "write-nothing",
     read: () => readInPlace([split], context),
     judge: (entry, records) => judgeInPlace(entry, records, context),
-    plan([found], { partial }) {
+    async plan([found], { partial }) {
       if (found === undefined) throw new Error("a split is planned only for an entry that passed");
       const { row, list } = found, parts = readParts(split.parts, row, list, context.random ?? Math.random);
       if (parts.status === "refused") return parts;
-      const { writes, landed, left } = writeInPlace([{ entry: split, id: row.id, list, ...parts.result }]), warning = unreadInFlight(partial);
-      return { status: "ok", result: { writes, left, result: { entries: (landed.get(split) ?? []).map(({ id, title, version }) => ({ id: id ?? "", title, version })),
-        ...(warning === null ? {} : { warnings: [warning] }) } } };
+      const { writes, landed, left } = writeInPlace([{ entry: split, id: row.id, list, ...parts.result }]), unread = unreadInFlight(partial);
+      const placed = (landed.get(split) ?? []).map(({ id, title, version, fields }) => ({ id: id ?? "", title, version, wait: fields["Waits on"] }));
+      // a part that keeps the wait of the entry it came from sets none
+      const waits = placed.map(({ id, wait }) => ({ list: split.list, id, line: wait === row.fields["Waits on"] ? undefined : wait }));
+      const warnings = [...(unread === null ? [] : [unread]), ...await warnOfWaits(waits, context)];
+      return { status: "ok", result: { writes, left, result: { entries: placed.map(({ id, title, version }) => ({ id, title, version })),
+        ...(warnings.length === 0 ? {} : { warnings }) } } };
     },
   };
 }

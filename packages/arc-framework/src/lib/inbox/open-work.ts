@@ -27,14 +27,15 @@ export interface OpenWorkInClone {
  * read all open work once, for a caller to ask about any number of names and IDs
  *
  * a partial Errand open in another clone cannot be seen from here, so its name is in neither list.
- * @param input - the store, the root of the worktree asked from, and the Git executor the marker's lookup may need
+ * @param input - the store, with the root of the worktree asked from and the Git executor the marker's lookup may need, or
+ *   with the caller's own reading of the clone's partial Errand
  * @returns the open and the unread items, or the store's own refusal; a marker or primary checkout that cannot be read
  *   is listed as unread and refuses nothing
  */
-export async function readOpenWorkInClone(input: { readonly store: Pick<Store, "openWork">; readonly checkoutRoot: string;
-  readonly exec: GitExec }): Promise<StoreResult<OpenWorkInClone>> {
+export async function readOpenWorkInClone(input: { readonly store: Pick<Store, "openWork"> } & (
+  { readonly checkoutRoot: string; readonly exec: GitExec } | { readonly partial: Promise<PartialErrandRead> })): Promise<StoreResult<OpenWorkInClone>> {
   if (!input.store.openWork) throw new Error("The store does not implement openWork");
-  const [stored, errand] = await Promise.all([input.store.openWork(), readPartialErrand(input)]);
+  const [stored, errand] = await Promise.all([input.store.openWork(), "partial" in input ? input.partial : readPartialErrand(input)]);
   return stored.status === "refused" ? stored : { status: "ok", result: withPartialErrand(stored.result, errand) };
 }
 

@@ -29,3 +29,6 @@ export { readQueueConflicts, type QueueConflict } from "./queue-conflicts.js";
 export { readMoveRequests, RouteRequestSchema } from "./route-request.js";
 export type { MoveRequest } from "./route-place.js";
 export { removeEntries, readEntryRemoval, readEntryRemovals, EntryRemoveRequestSchema, EntryRemoveResultSchema, type EntryRemovalRequest, type EntryRemoveResult } from "./remove.js";
+export { shareEntryReadings, type EndedErrand, type EntryReadings } from "./entry-readings.js";
+export { describeWaitValues, readReadiness, readWait, type EntryReadiness, type EntryWait, type WaitTarget, type WaitValue } from "./readiness.js";
+export { warnOfWaits, type WrittenWait } from "./wait-warnings.js";
