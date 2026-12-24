@@ -302,7 +302,18 @@
 - **Folds outside the spec:** project inbox `6b9c5287` (a projection refresh after a close reads the whole archive
   quarter) and `errand-queue-lists`' inbound entry `1a28da93` (how several approvals combine).
 - **Folded version:** `6d7043dbf66a12931300d4046f33834d541eb3191963b3cbbfd89ae56295d400`.
-- **Fix check, round 1:** under way over the folded version.
+- **Fix check, round 1:** 11 findings by an independent reader, graded by the reader as 3 critical, 7 major and 1 minor,
+  and verified as 2 critical, 4 major and 5 minor. None was refuted. Repairs are proposed and not yet in the spec:
+    - F1 and F2 (`cross-clone-authority`, sixth look): a generic discard could revive an ended grant, and stop numbers
+      could repeat across two clones. Proposed: the log merges entry by entry by ID, as an Errand's description does,
+      and decides whether a grant has ended. This replaces the rule that a conflict ends the grant.
+    - F5 and F6 (`owed-answers`, second look): a command with no generation skipped the log. Proposed: every acting
+      command reads the log and the grant itself.
+    - F10 (`storage-cost`, sixth look): growth was both forbidden and approvable. Proposed: the project's rule as it is.
+    - F3: an older build leaves no trace of a stop. Proposed: the log must account for the head before a merge given
+      ahead. The same gap is in `errand-merge-release`'s first step.
+    - F4, F7, F8, F9 and F11: one or two lines each.
+- **Round 1's report:** `653f2d0a7d814cf3ed0eb3e7a31ac351d73cebfc307c72417a6f491e18b69b82.md`, with the look files below.
 - **Kept look files,** in this unit's `adversarial-review/` scratch folder: the pass's prompt
   `6588faae995f99a2c32d70a55b121bd17e63c8b6b66b423a049494c04fabec8a.md` and report
   `736bc64caed56879e5d7a5f77d1bb6f5561364f8150a917d17f87738d6fcc25d.md`; round 1's prompt
