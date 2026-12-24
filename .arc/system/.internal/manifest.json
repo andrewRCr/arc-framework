@@ -410,7 +410,7 @@
     },
     "system/methods/planning-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "9cfb509857aed5be585102b2ecdb029ac16e6ba9acccb543370bf862b982a487"
+      "pristine_hash": "f2c941f4fbd86122791f2699e36304f27c9113f46037e2d009bd348c0f89b5d4"
     },
     "system/methods/pull-request-format.md": {
       "classification": "Configurable",

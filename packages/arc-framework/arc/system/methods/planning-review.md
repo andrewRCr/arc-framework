@@ -144,8 +144,8 @@ holds][draft-holds]. A finding that a decision is missing, contradicts another, 
 draft. When no decision would change, write the strongest case, in one sentence, that one would. If a careful reader
 could accept that case, the finding stays. Otherwise recommend leaving it to the spec, naming the detail, the decision
 that stands without it, and that case: a `reject` whose action starts `Leave to the spec:`. When the draft's own text
-should change, use instead a `fix`, graded `minor`, that only corrects the detail, cuts it, or moves it under
-`## For the spec`. For a finding that stays, go on to the next question.
+should change, use instead a `fix`, graded `minor` and tagged `local correction`, that only corrects the detail, cuts
+it, or moves it under `## For the spec`. For a finding that stays, go on to the next question.
 
 For a seen or normal-use trigger, ask whether the plan must settle it: it is hard to undo once built, two competent
 builders would build materially different things, the approach fails if it is wrong, or the build would miss it.
