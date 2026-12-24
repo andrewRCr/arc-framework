@@ -440,8 +440,8 @@ evidence; the measurement is the second dispatch, the whole plan again with the 
 - `store-ref-processes.test.ts`'s four-writer case ran 70 s and failed on a write refused as `lock-held` after the
   store's own 10 s lock wait, which the lift does not reach.
 - `markdown-file-lint.test.ts`'s setup copies part of the tree into a temporary root with `node_modules` linked as a
-  junction and runs `git add .` there with no ignore file; Git walking the junction on Windows would explain a setup past
-  100 s and a teardown that finds the fixture still held. Suspected, not shown.
+  junction and runs `git add .` there with no ignore file; Git walking the junction on Windows would explain a setup
+  past 100 s and a teardown that finds the fixture still held. Suspected, not shown.
 - All 13 `local-vitest-related.test.ts` cases passed, at 147 to 287 s against their 90 s.
 
 ## Task-list review, loop 1
