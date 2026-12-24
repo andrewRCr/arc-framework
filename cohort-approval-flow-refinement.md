@@ -52,6 +52,11 @@ The cohort is cut around the autonomy-levels model. Each unit builds one part of
   always-on commit command lands before the first public release, the condition on which `autonomy-levels`' part 1 lands
   ahead of it; whether the rest does is decided when the plan is next reviewed. The record that supersedes ADR-017 and
   ADR-018 is written with its build.
+- **What is planned before the first public release:** `autonomy-levels`' part 1, the always-on commit command,
+  `errand-merge-release`'s first step and `merge-confirmation`. Any other member moves ahead of that release only if the
+  pace allows.
+- **The limits part 1 states are watched.** Once it lands, the project manager looks for each limit's sign at each inbox
+  drain (`spec-autonomy-levels.md`, D2.11).
 - **The delegation doctrine no longer precedes part 2.** `execution-delegation-doctrine`'s draft orders itself before
   `unit-scoped-review`'s planning, for the orchestration that unit once held. Levels say when the person looks and the
   doctrine says who executes, so part 2 depends on part 1 alone; orchestration and relays are the doctrine's.
