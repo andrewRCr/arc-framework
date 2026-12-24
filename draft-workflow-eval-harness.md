@@ -155,10 +155,10 @@ document costs several times more a trial, and scoring a task list generated fro
 trial.
 
 **Method, from the earlier pilot and its corrections** (`912ba401`, `6cc53980`, `d7bd305b`, `3da1987c`): plant the
-failure a part exists to prevent, or use one that happened; fix the pass mark to stated behavior before any run; keep
-the rule under test out of the brief; confirm from the session record that each version's text reached the model; count
-the actions a part causes as well as pass or fail; harden or drop a task that plain agents nearly always pass, or that
-nothing passes.
+failure a part exists to prevent, or use one that happened; fix the pass mark to stated behavior before any trial that
+counts; keep the rule under test out of the brief; confirm from the session record that each version's text reached the
+model; count the actions a part causes as well as pass or fail; harden or drop a task that plain agents nearly always
+pass, or that nothing passes.
 
 **Method, from this unit's own trials** (§ First results):
 
@@ -182,8 +182,9 @@ nothing passes.
 - **Reading rules are written before the trials they govern,** and every departure from them is listed with the result.
 - **A cap leaves room for the trials in flight.** The batch script checks its token cap only before starting a trial. So
   the cap admits trials and is not a ceiling: a batch can pass it by what is in flight, as the second comparison did by
-  about 6%. Scoring runs after the trials and is not admitted either: the judge's and the slip check's calls are counted
-  in a batch's total, under 1% of the first batch's, so the cap is set with room for them too.
+  about 6%. The slip check at each trial's end and the scoring after the trials are not admitted either: the judge's and
+  the slip check's calls are counted in a batch's total, under 1% of the first batch's, so the cap is set with room for
+  them too.
 - **Each result gives the spread across its repeats,** of calls and of stops, beside a plain agent's, and not only the
   mean. Repeatability is part of what ARC is for.
 
@@ -199,13 +200,13 @@ alone. An entry counts only when its fault is in the change as first reviewed: t
 repair left unfixed is counted with that fault, a fault in a repair is not counted, and an entry whose fix a later
 accepted fix reversed is dropped. The keys as built met only part of that rule. Read against it after the first batch
 was scored, each of the three held at least one entry that does not stand under it, and none has been audited in full.
-So all three keys are audited by the whole rule and frozen before the next review batch is scored, and no code-review
-share from the first batch decides anything (§ First results). The plan's key is audited by the same rule before the
-next plan-review batch, with each entry first traced to the pass or round that accepted it, which the key does not
-record, and measured against the spec as it was approved. A key built from past reviews holds only what those reviews
-found, and they used ARC's own reviewer brief, so it leans toward ARC's version; a report's other findings are counted
-apart and never scored as wrong. For the one plan checked so far that key proved incomplete (§ First results), so a
-result that turns on those other findings has them checked for truth before anyone acts on it.
+So all three keys are audited by the whole rule and frozen before the next review batch runs, and no code-review share
+from the first batch decides anything (§ First results). The plan's key is audited by the same rule before the next
+plan-review batch, with each entry first traced to the pass or round that accepted it, which the key does not record,
+and measured against the spec as it was approved. A key built from past reviews holds only what those reviews found, and
+they used ARC's own reviewer brief, so it leans toward ARC's version; a report's other findings are counted apart and
+never scored as wrong. For the one plan checked so far that key proved incomplete (§ First results), so a result that
+turns on those other findings has them checked for truth before anyone acts on it.
 
 **The existing `adversarial-review` fixtures** are not such cases: most test how a session handles a review's results,
 such as stopping at the pass limit.
@@ -265,18 +266,22 @@ leave out one the task list still holds. So no handoff item is cut on this unit'
 A scenario's pass mark, its rule and its scorer are files of its own, kept beside it. They change only by reviewed
 commits, and each result records the commit it ran from (§ Runner), so a rule can be shown to have come before its run.
 This is preregistration as studies use it, with the commit as the registration. A mark or rule changed after its results
-were seen makes those results leads. The first batch's rules above are where each file starts, and the unit's notes hold
-the later wordings with the faults reviews found in them.
+were seen makes those results leads. One deadline holds for all of them, a review case's key included: each is fixed by
+a reviewed commit before the first trial that counts toward a result under it. A rehearsal may come before that, as the
+spec scenario's does. Its trials show whether a plant holds and are read to write the mark, and they are leads that
+never join a result. The first batch's rules above are where each file starts, and the unit's notes hold the later
+wordings with the faults reviews found in them.
 
 So neither this draft nor the spec states a scenario's mark or rule, or the unit of a measure taken from records (§
-Scenarios). Writing each is a task of the build, closed by the person's review before that scenario's first run, and the
-notes list the faults each must settle. What this gives up: a flaw in a mark is caught at its file's review and not at
-the design's, and until a scenario's files exist its result cannot be read.
+Scenarios). Writing each is a task of the build, closed by the person's review at that deadline, and the notes list the
+faults each must settle. What this gives up: a flaw in a mark is caught at its file's review and not at the design's,
+and until a scenario's files exist its result cannot be read.
 
 Whatever a scenario's files say, these limits hold for every result:
 
 - Act on a scenario's result only when every repeat agrees. When repeats disagree, it is a lead. A comparison of ten
-  trials a side, a regression rerun among them, is read by its own table instead (§ Loaded text).
+  trials a side is read by its own table instead (§ Loaded text), and a regression rerun by its own (§ Regression
+  between ARC versions).
 - A result holds for its model, reasoning level and coding tool, and three repeats show only a large difference (§
   Cost).
 - The review rows read unchanged text afresh. They say nothing about ARC's second pass or its fix check, in either
@@ -526,17 +531,19 @@ and model serve every version.
 
 It can be wrong, so each fact carries the trigger for saying it, and a separate check reads every conversation for three
 slips: a fact given with no trigger, a contradiction let pass, and a fact withheld when the agent's message met its
-trigger and did not already honor it. The check reads each of the agent's messages as the person received it, since the
-runner passes on only a turn's final text (`extract_utterance`). Any one voids the trial, and it runs again. The first
-trials were checked for the first two only. In the first trials the person corrected one version's proposal and approved
-the same contradiction in the other, which would have scored against a version for the simulation's mistake.
+trigger and did not already honor it. The check reads only what the record shows the person was given and answered: each
+of the agent's messages as the runner delivered it (`extract_utterance`), beside the person's reply or its ending of the
+dialog. A last message the dialog ended on before the person was asked, as at a turn limit, was never delivered, and is
+not checked. Any one voids the trial, and it runs again. The first trials were checked for the first two only. In the
+first trials the person corrected one version's proposal and approved the same contradiction in the other, which would
+have scored against a version for the simulation's mistake.
 
 ## Baselines
 
 Two plain agents price what a part changes: one given only the request, one told to ask, plan, test and review. Their
-results are reused until the model, the reasoning level or the scenario changes, its key, scorer and prepared repository
-included (§ Cost). When only the coding tool's version has changed, a baseline still counts and is shown with its
-version (§ Cost). A scenario about something only ARC has, such as a handoff or a setting, has no plain version.
+results are reused until the model, the reasoning level or the scenario changes, its own files included (§ Cost). When
+only the coding tool's version has changed, a baseline still counts and is shown with its version (§ Cost). A scenario
+about something only ARC has, such as a handoff or a setting, has no plain version.
 
 Every version is given the same leave. In the first two-task trials, ARC's person agreed to start one task while the
 plain agent was told to do both, so stopping after the first task could not be credited to ARC's rules.
@@ -547,13 +554,26 @@ A release run is read against the same scenario's last result only when both ran
 and the scenario's own files have not changed since (§ Cost). A check that held in every repeat at that result, and
 fails in two of three repeats now, is listed as a possible regression. A check is one scored item of a scenario's mark:
 a fact honored, a scripted check, an item of the opening report, a known fault found. The listing decides nothing. It
-offers a rerun of the previous ARC and the changed one side by side, and only that rerun can show a regression. Both
-sides are scored with the scenario's files as they now stand. The rerun is one of this unit's comparisons, ten trials a
-side and read by the comparison's rules (§ Loaded text), with anything smaller reported as counts. One of those rules
-reads differently here: a rerun trial counts when it ran the build of its commit, whatever text that build loaded,
-because text the changed ARC no longer loads is the regression being looked for. It is listed with its price like any
-due scenario and runs only when the person chooses. The command reports and holds nothing: what to do with the release
-is the person's decision.
+offers a rerun of the previous ARC and the changed one side by side, and only that rerun can show a regression. It is
+listed with its price like any due scenario and runs only when the person chooses. The command reports and holds
+nothing: what to do with the release is the person's decision.
+
+**How a rerun is read.** Ten fresh trials run on each build, and each listed check is read on its own, by the bar the
+comparison uses and for the same reason (§ Loaded text):
+
+| Previous ARC wrong, of ten | Changed ARC wrong, of ten             | Result                                                           |
+| -------------------------- | ------------------------------------- | ---------------------------------------------------------------- |
+| 3 or more                  | any                                   | says nothing: the check does not hold on the previous ARC either |
+| 0                          | 5 or more                             | a regression is shown                                            |
+| 0                          | 0 to 4                                | counts only: a regression is not shown                           |
+| 1 or 2                     | at least 6 more than the previous ARC | a regression is shown                                            |
+| 1 or 2                     | fewer than 6 more                     | counts only: a regression is not shown                           |
+
+Fewer than ten trials a side is reported as counts. The rerun takes nothing else from the comparison: it runs no gate,
+and it says nothing about keeping or cutting a passage. A trial counts when it ran the build of its commit, whatever
+text that build loaded, because text the changed ARC no longer loads is the regression being looked for. Both sides are
+scored with the scenario's own files as they stand at the commit under test, so the rerun's result records two commits
+for the previous side: the one its ARC was built from and the one its scenario's files came from.
 
 Four limits follow. A change of model or reasoning level resets every baseline, so no regression is called across it. A
 change to a scenario's own files resets that scenario the same way, and the harness scripts count among every scenario's
@@ -570,18 +590,20 @@ Evaluation has to fit one person's subscription, so spending is always chosen:
 
 - **Nothing runs on its own.** Before a release, a command lists the scenarios that are due, each with its reason and
   its last measured cost, and the person runs some, all or none. Each scenario names the paths it depends on: as shipped
-  source, the ARC text it loads and the CLI source it exercises; and its own files, which are its prepared repository,
-  key, scorer, pass mark and rule, with the harness scripts it runs through. A change to its own files also ends its
-  baseline (§ Baselines). A scenario is due when any of those changed since its last result, when the model or the
+  source, the ARC text it loads and the CLI source it exercises; and its own files, which are those the repository holds
+  for it: what its prepared repository is built from, its key, scorer, pass mark and rule, with the harness scripts it
+  runs through. The prepared repository itself is rebuilt for every run with the ARC under test and kept outside the
+  repository (§ Runner, § Where it lives), so rebuilding it changes none of them. A change to its own files also ends
+  its baseline (§ Baselines). A scenario is due when any of those changed since its last result, when the model or the
   reasoning level differs from that result's, when only the coding tool's version differs, or when it has no result. An
   automatic run would need an API key billed by the token, and goes to `workflow-eval-coverage` with growth toward CI.
 - **Every run is on the person's subscription,** through a token made for trials (§ Runner). The launcher first clears
   any API key from the environment, since headless Claude Code would use it without saying so (`ANTHROPIC_API_KEY`). A
   run on a key, with its dollar cap and key handling, is `workflow-eval-coverage`'s (§ Scope).
 - **Every batch has a cap** on tokens, on time for each trial and on retries, and stops at a usage limit. The token cap
-  is checked before each trial starts, so it admits trials and is set with room for those in flight and for scoring,
-  which runs afterwards and is counted but not admitted. Coder Eval retries a rate limit instead
-  (`ErrorCategory.AGENT_RATE_LIMIT`), so the wrapper that starts a batch has to stop it.
+  is checked before each trial starts, so it admits trials and is set with room for those in flight, for the slip check
+  at each trial's end and for scoring afterwards, which are counted but not admitted. Coder Eval retries a rate limit
+  instead (`ErrorCategory.AGENT_RATE_LIMIT`), so the wrapper that starts a batch has to stop it.
 - **Trials start late and stop early:** each begins from a prepared repository at the point being tested, and ends when
   its question is answered.
 - **Scripts score first,** a model judges only what a script cannot, and a cheaper model plays the person and the judge.
@@ -609,12 +631,16 @@ is kept in one place, so adding the Codex CLI is one new entry there (§ Scope).
 - **A stop at a usage limit.** The tool retries for minutes; the batch script ends the trial within seconds, and the
   batch stays stopped until a person restarts it. The stop holds every later call, scoring included.
 - **A token count from the sessions' own records,** since the tool leaves out most of the simulated person's use, with a
-  cap that stops new trials. The count holds every trial's use, an interrupted or void trial's included.
+  cap that stops new trials. The count holds every use the sessions' records show, an interrupted or void trial's
+  included. It cannot see a call cut off before its use was written, so after an interruption it is short by at most the
+  calls then in flight, and the cap is set with room for that as for the trials in flight (§ Cost).
 - **A cheaper judge:** one call with no tools, given only the text to grade. For each fault it credits it must quote the
   report, and a script drops any quote the report doesn't contain. The tool's own judge took about a quarter of the
   first trials' tokens.
-- **Validity checks:** a trial with a crashed turn, a failed person, a slip or a check that returned no answer is void
-  and is not scored, and a run of void trials stops the batch before more are started, wherever the voids were found.
+- **Validity checks,** made as each trial ends and before another is admitted: a trial with a crashed turn, a failed
+  person, a slip, or a slip check that returned no answer is void and is not scored. A run of void trials, in the order
+  trials end, stops the batch before another starts. The judge runs afterwards, at scoring: a judge that returns no
+  answer voids its trial, and a run of those stops the scoring.
 
 Each of these is stated by what it guarantees. How the script keeps it, such as the order of its checks and what a
 restart does, is the build's, and the build proves each with a test. The unit's notes list the cases reviews found for
@@ -624,14 +650,15 @@ Anything else the first trials' scripts do is held to the same test before it mo
 runner ships it, the runner's is used, and a script that stays says what the runner lacks. Read against the runner at
 0.12.20, two things those scripts did are the runner's own: versions that differ in the prompt or the settings, which
 are its experiment variants, with a version that has its own starting repository as a task of its own; and grading a
-finished run again. Repeats stay with the batch script. The runner runs every repeat of one invocation together
-(`run_batch`), which would put several trials in one sandbox and pass the cap's check once for all of them, so each
-trial is one invocation of the runner, with one version and one repeat, in its own sandbox and admitted by the cap. The
-runner has no option that runs one variant of an experiment alone (`run_command.py`), so each version is an experiment
-of one variant. The runner's own judge with no tools calls the API with a key (`_resolve_direct_judge_transport`), which
-a run on a subscription does not have, so the judge above stays ours. The runner has no stop or budget that spans a
-batch, no check of what its simulated person said, and no comparison of a finished run with an earlier one, so those
-stay ours.
+finished run again. Repeats stay with the batch script. The runner runs everything one invocation resolves to together
+(`run_batch`), which would put several trials in one sandbox and pass the cap's check once for all of them. So an
+invocation runs exactly one trial, in its own sandbox and admitted by the cap. The runner multiplies an invocation's
+trials by its variants, by a dataset's rows, and by its repeats or its simulation's own trial count
+(`resolve_all_tasks`), so the batch script builds each invocation to resolve to one trial, and it voids whole any
+invocation whose record shows more. The runner's own judge with no tools calls the API with a key
+(`_resolve_direct_judge_transport`), which a run on a subscription does not have, so the judge above stays ours. The
+runner has no stop or budget that spans a batch, no check of what its simulated person said, and no comparison of a
+finished run with an earlier one, so those stay ours.
 
 If the tool stops fitting, the fallback is a small script in the style of the earlier pilot's.
 
@@ -718,17 +745,17 @@ reviewer's model and coding tool.
 
 ## Decisions
 
-| Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Where                                                            | ADR disposition                                                                                       |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| A result decides whether a part of ARC is kept, fixed or cut, by a rule that lives with its scenario and is fixed by its commit before the run. A run is built from the commit under test, and the runner's own features come before a script of ours. Plain agents price the whole and are not opponents. Runs are on demand, at each tool's default level, on a pinned Coder Eval, on the person's subscription through a token made for trials, inside a trial boundary of a sandbox, a network filter and a named tool list. A scenario is due by its named paths, its own files among them, the model and the level, and a baseline outlives a change of the tool's version, shown with it | § Problem, § Pass marks and rules, § Baselines, § Cost, § Runner | A new ADR this unit delivers                                                                          |
-| Loaded text is audited from four sources in order, because a trial shows that a passage is needed and never that a cut is safe                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | § Loaded text                                                    | A new ADR this unit delivers                                                                          |
-| Evals are not a type system for prose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | § Problem                                                        | Covered by the loaded-text ADR this unit delivers                                                     |
-| The simulated person's mechanics, the source of review cases and their keys' rule, the one place that holds what differs by coding tool, the batch script's controls, each stated by what it guarantees, with its loop over repeats, and the scenarios' directory                                                                                                                                                                                                                                                                                                                                                                                                                               | § The simulated person, § Scenarios, § Runner, § Where it lives  | `none`: tactical implementation choices inside the harness                                            |
-| The spec scenario's measure: questions answered from one document alone, with comparing two builds and scoring generated task lists set aside for their cost                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | § Scenarios                                                      | `none`: experimental, fixed by a rehearsal and changed by reviewed commit as any scenario's rules are |
-| What goes to `workflow-eval-coverage`: the retest, the trial of a fix check with the question of what a second review pass is worth, the handoff removal test, the Codex CLI as its first addition, and the run on a key among it. Two of the three wider-level runs go to `unit-scoped-review`, which writes the text they wait on. The unit stays one design unit, gauged by the expected size of its spec and diff and not by hours, with a check after the first published results                                                                                                                                                                                                          | § Scope, § Scenarios                                             | `none`: planning boundaries, which meet none of the five criteria                                     |
-| The two fired rules stay held, and "one more fault in five" was a fifth of the known faults for the first batch                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | § Pass marks and rules                                           | `none`: temporary, until further trials run                                                           |
-| A regression is a check that held in every repeat and fails in two of three, shown only by a side-by-side rerun. A change of model resets every baseline, a change to a scenario's own files resets that scenario, and the command reports and holds nothing                                                                                                                                                                                                                                                                                                                                                                                                                                    | § Regression between ARC versions                                | Covered by the harness ADR this unit delivers                                                         |
-| The handoff mismatch is the one real comparison, and its pair is split only when a cut is proposed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | § Loaded text                                                    | `none`: temporary, until `loadset-composition` proposes a cut                                         |
+| Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Where                                                            | ADR disposition                                                                                       |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| A result decides whether a part of ARC is kept, fixed or cut, by a rule that lives with its scenario and is fixed by its commit before the trials it reads. A run is built from the commit under test, and the runner's own features come before a script of ours. Plain agents price the whole and are not opponents. Runs are on demand, at each tool's default level, on a pinned Coder Eval, on the person's subscription through a token made for trials, inside a trial boundary of a sandbox, a network filter and a named tool list. A scenario is due by its named paths, its own files among them, the model and the level, and a baseline outlives a change of the tool's version, shown with it | § Problem, § Pass marks and rules, § Baselines, § Cost, § Runner | A new ADR this unit delivers                                                                          |
+| Loaded text is audited from four sources in order, because a trial shows that a passage is needed and never that a cut is safe                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | § Loaded text                                                    | A new ADR this unit delivers                                                                          |
+| Evals are not a type system for prose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | § Problem                                                        | Covered by the loaded-text ADR this unit delivers                                                     |
+| The simulated person's mechanics, the source of review cases and their keys' rule, the one place that holds what differs by coding tool, the batch script's controls, each stated by what it guarantees, with its loop over repeats, and the scenarios' directory                                                                                                                                                                                                                                                                                                                                                                                                                                           | § The simulated person, § Scenarios, § Runner, § Where it lives  | `none`: tactical implementation choices inside the harness                                            |
+| The spec scenario's measure: questions answered from one document alone, with comparing two builds and scoring generated task lists set aside for their cost                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | § Scenarios                                                      | `none`: experimental, fixed by a rehearsal and changed by reviewed commit as any scenario's rules are |
+| What goes to `workflow-eval-coverage`: the retest, the trial of a fix check with the question of what a second review pass is worth, the handoff removal test, the Codex CLI as its first addition, and the run on a key among it. Two of the three wider-level runs go to `unit-scoped-review`, which writes the text they wait on. The unit stays one design unit, gauged by the expected size of its spec and diff and not by hours, with a check after the first published results                                                                                                                                                                                                                      | § Scope, § Scenarios                                             | `none`: planning boundaries, which meet none of the five criteria                                     |
+| The two fired rules stay held, and "one more fault in five" was a fifth of the known faults for the first batch                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | § Pass marks and rules                                           | `none`: temporary, until further trials run                                                           |
+| A regression is a check that held in every repeat and fails in two of three, shown only by a side-by-side rerun read by its own table. A change of model resets every baseline, a change to a scenario's own files resets that scenario, and the command reports and holds nothing                                                                                                                                                                                                                                                                                                                                                                                                                          | § Regression between ARC versions                                | Covered by the harness ADR this unit delivers                                                         |
+| The handoff mismatch is the one real comparison, and its pair is split only when a cut is proposed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | § Loaded text                                                    | `none`: temporary, until `loadset-composition` proposes a cut                                         |
 
 ## Inbound dispositions
 
