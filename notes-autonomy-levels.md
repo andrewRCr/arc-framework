@@ -272,3 +272,38 @@
   moved from `workflow-eval-harness` to `unit-scoped-review`, which holds them as its inbound entry `98515d27`, and two
   sentences of § Grooming Status say so. The third run stays with `workflow-eval-harness`.
 - **Settled version:** `0d3e4d5b2e06396a6850978e52bd568dfb49b44c0faf01e0b383125c2cf89118`.
+
+### Spec, pass 1 of 3 (2026-12-24)
+
+- **Reviewed:** `spec-autonomy-levels.md` at `bcbd424353836641d21d1896973b33f9041417b59f5ff9c1cceda4bbba852424`, against
+  `main` at `b8dca29c5b`, by an independent reviewer in a disposable clone. Verdict: not ready.
+- **Rubric:** proportionality, design audit and spec review at `detailed`.
+- **Result:** 22 findings, graded by the reviewer as 8 critical, 13 major and 1 minor, and verified against source as 1
+  critical, 15 major and 6 minor. None was refuted. All 22 fixed.
+- **Shared causes:**
+    - `owed-answers` (F1, F13): nothing said that what the person owes an answer to outlives the grant. Settled as one
+      rule: the log holds it, and every boundary and acting command reads it first.
+    - `approved-terms` (F2, F3, F8): the spec never listed in one place what an answer covers. Settled as one table of
+      terms, each with how it is compared afterwards.
+    - `dropped-commitments` (F6, F9, F19, F20, F22): decisions of the draft that formalization lost. A sweep of the whole
+      draft against the spec found one more, a head movement that breaks out.
+    - `cross-clone-authority` (F11, F17) and `storage-cost` (F18), each at its fifth look counting the draft's. Both were
+      cut back: a conflict now ends the grant, the limits' signs are places to look and not counts, and the cost section
+      states the rule and its measurement without a list of reads.
+- **Tags:** new design for F1, F3, F10, F11, F13 and F14; local correction for the rest.
+- **Cuts taken with the set:** taking publication or review alone out of a grant; a grant for an Errand opened from
+  several entries; a merge given ahead that survives leaving the Errand; resuming a grant after a sync conflict; the
+  run's whole log in the recovery reading; a count of how often each limit happens.
+- **Set aside:** a return to shaping, and a unit of its own for approval through the queue. Each new rule removes
+  something or uses a record that already exists, and a grant taken once an Errand is open saves no ask on a clean run.
+- **Corrections while folding:** `arc autonomy set task` also settles a conflict, and the generation rises above both
+  sides; a start with a grant opens the Errand before it reads for overlap, so a stop has a log to be recorded in; a
+  person who asks for a run is brought a plan then; the new decision record also covers what is owed outliving a grant.
+- **Folds outside the spec:** project inbox `6b9c5287` (a projection refresh after a close reads the whole archive
+  quarter) and `errand-queue-lists`' inbound entry `1a28da93` (how several approvals combine).
+- **Folded version:** `6d7043dbf66a12931300d4046f33834d541eb3191963b3cbbfd89ae56295d400`.
+- **Fix check, round 1:** under way over the folded version.
+- **Kept look files,** in this unit's `adversarial-review/` scratch folder: the pass's prompt
+  `6588faae995f99a2c32d70a55b121bd17e63c8b6b66b423a049494c04fabec8a.md` and report
+  `736bc64caed56879e5d7a5f77d1bb6f5561364f8150a917d17f87738d6fcc25d.md`; round 1's prompt
+  `5943017f2ae74685954b060e8a6961628176d43ce6f3f3826d7e74ae20176c07.md`.
