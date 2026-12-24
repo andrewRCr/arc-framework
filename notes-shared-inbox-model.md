@@ -129,7 +129,7 @@ the session that owns the unit.
 - **`nudge-offer-evaluation`** owns the rule for unprompted offers. Reviews rely on the session-start offer, so
   removing it needs a replacement. Entry `3427626d` on that unit's list says so.
 - **`cutover-in-repo-removal`** takes the two older paths this leaves alone: matching an entry by title, and removal by
-  title where state is kept in checkout files. Entry `74520261` on its list says so.
+  title where state is kept in checkout files. Entry `74520261` on its list covers the first.
 - **`query-cache`** owns a field index, **`external-pm-composition`** decides about tracker adapters, and
   **`errand-launchpads`** provides checkouts for sessions side by side.
 
