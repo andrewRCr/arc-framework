@@ -432,13 +432,9 @@ review.
 - _Goal:_ A person sees from one screen what is ready, what waits and why, what needs a decision and what cannot start.
 
     - `[ ]` **4.3.a A status for each entry**
-        - The JSON keeps every field of `InboxRowSchema`. It adds each entry's status or why it is set apart, its wait
-          with what each name resolved to, whether it is due, its age in days and its opening sentence.
-        - Build `test-first` (one behavior at a time):
-            - each status, and each reason for being set apart, appears on the entry it belongs to
-            - an entry in flight here, in conflict or edited after it moved never counts as ready
-            - an entry is due by `Reviewed`, by `Created` when `Reviewed` is missing or is not a date, and at once when
-              it has neither
+        - `readProjectInbox` in `project-inbox.ts`. `isDueForReview` and `entryAgeDays` in `pending.ts` count from `Reviewed`,
+          else from `Created`. `due` goes by the dates alone, so an entry set apart can be due.
+        - `entry-readings.ts` is now the one reader of open work, for waits, the offer, the triage and the view.
 
     - `[ ]` **4.3.b The printed view**
         - Print, in order: counts by area and kind with the age of the oldest; entries that need a decision; entries due
