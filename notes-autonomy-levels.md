@@ -35,6 +35,273 @@
   `prepareLocalReview`. A pointer in § Errands was updated for the inserted bullet, "upper tier" reads "confirmed tier"
   in two more bullets, and § Grooming Status gained one sentence.
 - **Folded version:** `3b43582021d5662cbffa408f39e3332c85b9bdc0f593fdafd16ab9841e03d876`.
+- **Fix check, round 1:** one independent reader over the folded version. 19 findings, graded by the reviewer as 3
+  critical, 15 major and 1 minor, and verified against source as 3 critical, 14 major and 2 minor. None was refuted. All
+  19 fixed. Each originates in one of pass 1's fixes; two also rest on a claim the original draft made (F16, F19).
+- **Round 1's shared causes:** `host-settlement` (F1, F4): the approved rule named acts on the host that review's
+  commands do not admit. `grant-reads-review` (F5 to F8, F13), at its second look: the fixes again restated review's
+  rules, so every such sentence in the draft was cut to a pointer. `stated-limits` (F10, F11): a list of limits stated
+  as complete. `amend-admission` (F15, F16, F19): a case for lifting the amend refusal argued from claims about
+  attribution. Tags: new design for F1 and F3, local correction for the rest. Critical and major findings, those sharing
+  a cause counted once: 9 in the pass and 10 in the round.
+- **Decisions taken with round 1's set:**
+    - A person's word settles each riding finding, and its settlement on the host follows before the merge. That today's
+      commands carry this out is not claimed: settling at the merge ask's head is something the new unit adds, and a
+      review that blocks the merge keeps its own choice in the merge ask.
+    - A path the overlap read matched breaks out. What stays unsettled leads the merge ask and blocks a merge given
+      ahead, at the change gate's step too.
+    - The grant and its log add to what a divergent sync reads, bounded by a subject's life and by a quarter, and the
+      log is one record for each subject.
+    - Admitting an amend where state is in the store moves into `interlock-release-refinement` (its inbound entry
+      `8d5686fc`), with the two conditions the refusal waits for, and no Errand lifts the refusal sooner.
+- **Corrections while folding round 1:** the ask for a pass the lane does not owe is cited as review's own (D2.7, and
+  D1.12 for how the choice is held), not as showing a price, which that spec does not state. The sweep replaced five
+  more restatements with pointers and deleted one. § Grooming Status follows F2 and F8 in two more lines.
+- **Folds outside this unit's draft in round 1:** `draft-errand-merge-release.md` (review's own answer for the head; the
+  overlap condition; the 43rd look named), entry `e965717d` on `unit-scoped-review`'s inbound list, and entries
+  `35dda44c`, `3674f3ef` and `8d5686fc` on `interlock-release-refinement`'s.
+- **Folded version after round 1:** `a3a1a68238c14620f73457931ccea3c4889b152e752f34e6c437522c350f1a5f`.
+- **Stop reason: re-entered.** The boundary assessment, run with round 1 as new evidence, returned a cut: three passages
+  are placed in the units that build them, the release-wrappers design in `interlock-release-refinement`, the review
+  half of part 1 in the new unit `errand-review-release`, and part 2's task mechanics in `unit-scoped-review`. Each is
+  another unit's design, settled at that unit's own readiness review. The cut was accepted with the round's set, which
+  ends this loop. A second fix-check round was declined, since the cut supersedes most of the round's repairs: those
+  that stay get the next loop's first pass, and those that move wait for the receiving unit's readiness review.
+  Readiness is run again after the cut, and a fresh loop with a fresh cap is offered with this loop's findings as
+  context.
+- **Kept look files,** in this unit's `adversarial-review/` scratch folder: the pass's prompt
+  `4f4d6966abdd7637b7bf8a18d425d84656e2eb44570da63181140273c50674d0.md` and report
+  `12dc6af5b209a251acdebf42c009f615f473b34088953b33dcff9798fa305ce3.md`; fix check round 1's prompt
+  `08364ff21d038dde4d3e383201f6ee60868950d7366a0add5ef8e9ede676833d.md` and report
+  `3937a3fff7c9ec42a9cefb334b3c8cc443749e6f73e832d0b2abb263e293b027.md`. The stored pass record carries the complete
+  sets.
+
+### Draft, second loop, pass 1 of 3 (2026-12-23)
+
+- **Reviewed:** `draft-autonomy-levels.md` at `cb54eec791324f716fb42975f91d6783ee0f24cc954ebb54cbeed7d8d7e648a0`, after
+  the second extraction and a re-run of the readiness checks, by an independent reviewer in a disposable clone, with the
+  first loop's findings as labeled context. Verdict: not formalization-ready.
+- **Rubric:** as the first loop's.
+- **Result:** 23 findings, graded by the reviewer as 8 critical, 12 major and 3 minor, and verified against source as 6
+  critical, 14 major and 3 minor: F1 and F4 moved to major, the first because another design already states its window,
+  the second because it needs a second process inside one read. None was refuted. 15 fixed, 7 deferred to the unit that
+  builds the mechanism, and 1 left to the build. Every finding originates in the draft as the first loop left it.
+- **Shared causes.** Three have drawn a critical or major finding in every look of both loops, two of them after a
+  decision made for them in the first loop's round:
+    - `overlap-evidence` (F2 to F5, F21): each look found another way today's overlap read reports nothing without
+      having looked. Settled as a rule of three statements in this draft, with what makes the read complete placed in
+      `errand-merge-release` and three defects in the read placed in an Errand.
+    - `cross-clone-authority` (F1, F6, F7): the replay passage grew at each look. Settled as one statement of what a
+      grant guarantees, inside one clone and across clones, one rule that fails closed, and four stated limits.
+    - `storage-cost` (F12, F13): each look found the stated bound short. The bound was corrected to what the code does,
+      and the growth is removed by narrowing the read that causes it.
+    - `span-closure` (F8, F9, F10), `resume-rule` (F16, F17), `mechanics-boundary` (F14, F15) and `preserved-principles`
+      (F19, F20) each had one look. F11 and F18 share no cause.
+- **Trend:** critical and major findings, those sharing a cause counted once: 9 and 10 in the first loop, 9 in this
+  pass. Reading: sustained non-convergence. The draft described mechanisms at a depth their builders' specs settle, so
+  each complete pass found new places where its prose and the code part.
+- **Tags:** new design for F6, F8, F17 and F18; local correction for the other eleven fixes.
+- **Decisions taken with the set:**
+    - The overlap rule stays here as three statements: a matched path breaks out; what the read could not settle or
+      could not list leads the merge ask; and a merge given ahead passes only on a read that is complete and clean.
+    - A grant's guarantee: inside one clone ARC's verbs prove an act landed or refuse; across clones nothing holds
+      beyond the last sync, and a grant whose record has an unresolved sync conflict releases nothing. The rest are
+      stated limits, each with its loss, how often and its route.
+    - A run with no ask closes its span on the word given ahead, by the merge's own record, and the log never shows it
+      as a stop the person accepted.
+    - A commit setting no one chose does not withhold the commits a grant releases; a value a person or the project set
+      does. Set aside: `manual` always withholding, under which a granted Errand at default settings stops at its commit
+      and the first success signal fails.
+    - Part 1 offers no named exceptions. Until part 2, a person who wants a path left alone inside a granted Errand
+      withholds the grant or stops the run.
+    - A resume against a changed coordinate the confirmation named is a new raise with a new confirmation.
+    - ADR-001 stands unchanged, with each level placed under its P2 as written. Set aside: superseding P2's scope
+      clause.
+    - Review of this draft ends after one check of these fixes, as an accepted stop: no complete pass has come back
+      without a critical or major finding, and the stop accepts that. Each cause is settled or placed with its builder,
+      and part 1's spec review is the next complete read, given the list of repairs no independent reader has read
+      again. A second complete pass and a return to shaping were both offered and set aside.
+- **Deferred, each held in scope by its receiver:** F2 to F5 to `errand-merge-release` (its inbound entry `b3c7b3a7`)
+  and to the Errand that repairs today's read (project inbox `eaf24b5e`); F10 to `interlock-release-refinement`
+  (`9473b395`); F15 to `unit-scoped-review` (`e965717d`); F19 to `merge-ready-and-design-delegation` (`c970aa62`). F14's
+  remaining gap, a sync that pushes a reopened unit's branch ahead of its read, is an Errand capture (`f25f79ad`) for
+  after `review-orchestration-right-sizing` lands, since that unit does not guard the push.
+- **Left to the build:** F22. The problem statement's summary of today's stops is unchanged, and part 1's spec states
+  the baseline exactly: deferred ranges, a push on sync, a commit released inside a deferred range, and a gate for each
+  increment of an extended Errand.
+- **An earlier decision corrected:** the first loop's round accepted a sync bound of one quarter on a divergent sync. A
+  sync that moves a history ref reads every archive quarter before it filters by owner, with or without grants. The read
+  is narrowed by an Errand (project inbox `baaa3168`), part 1 relies on it, and its spec brings measured counts for
+  approval if that has not landed.
+- **Folds outside this unit's draft:** `draft-errand-merge-release.md` (the overlap condition reads complete and clean,
+  with what completes the read listed as open), new inbound entries on `errand-merge-release` and
+  `merge-ready-and-design-delegation`, and additions to `9473b395` on `interlock-release-refinement`'s list and
+  `e965717d` on `unit-scoped-review`'s.
+- **Corrections while folding:** the commit-setting rule is scoped to the commits a grant releases, from `phase` up and
+  under an Errand's grant, so `task` is unchanged; the interim commit route reads an unset `manual` the same way, the
+  confirmation text says which commit rule applies, and § Errands and § The commit boundary each gain a clause for it.
+  The sentence that a break-out leaves the grant in force is also in § Detecting a break-out. The no-change close names
+  `closeOrdinaryErrand`. § Recovery drops its claim of a bound by the open span, § Open Questions loses the question the
+  resume rule settles, a pointer in § Units Taken In follows the renamed passage, and § Grooming Status records the
+  pass. The grounding sweep then added five sentences: until the wrappers are streamlined a granted commit also needs
+  their opt-in, so at untouched settings a granted Errand still stops at its commit; a grant in conflict is read as
+  suspended, so every list that names a suspended grant covers it; the log's entry for a span closed on a word given
+  ahead; a span that changed nothing closes on the proof of that, with a report and no gate; and the gap at a sync's own
+  push is named with its capture. § Errands' sentence on resolving a break-out speaks of the run going on under the same
+  grant, a narrowed one or none.
+- **Folded version:** `7dca9308ccb7542a372b1aac74d858499e2d23a37059ef0ec8aae6386fe651e1`.
+- **Kept look files,** in this unit's `adversarial-review/` scratch folder: the pass's prompt
+  `3aa0f76333287b36600206c0a75f5c10da99a0fcf920a23e004fab0f2b337a16.md` and report
+  `ef67a6bf2aaffa2af08bb5b4e8a18bddafcad53d59c8d09fa31ad34a19a6a6a1.md`.
+
+### Draft, second loop, pass 1: fix check, round 1 (2026-12-23)
+
+- **Checked:** the pass's folds, from the reviewed draft
+  `cb54eec791324f716fb42975f91d6783ee0f24cc954ebb54cbeed7d8d7e648a0` to the folded one
+  `7dca9308ccb7542a372b1aac74d858499e2d23a37059ef0ec8aae6386fe651e1`, with both sides of each route:
+  `draft-errand-merge-release.md`, the new inbound entries `b3c7b3a7` and `c970aa62`, the extended `9473b395` and
+  `e965717d`, and capture `f25f79ad`. One independent reviewer in a disposable clone, given the account of approved
+  actions and corrections and no rationale.
+- **Result:** 16 findings, each graded major by the reviewer and each verified at source: 11 major and 5 minor. The five
+  moved to minor are a limit's description (F6), a limit's route whose loss is one evaluator run (F7), a record detail
+  on a rare path (F9), a capture's wording (F12) and one clause on a mistyped setting (F15). None was refuted. 13 fixed
+  and 3 deferred. Five of the pass's repairs withstood the check: F3, F10, F13, F15 and F19.
+- **Shared causes.** Each finding is a sibling a repair did not reach, or a receiving record that listed mechanics where
+  a rule was needed, so each recurring cause is repaired at its rule:
+    - `overlap-evidence` (F2, F3, F4), at its fourth look overall and its first since the rule of three statements.
+      `errand-merge-release`'s record now states the rule, positive evidence for every tip this clone can see on one
+      observation, with today's shortfalls as its instances, and its first step waits for the Errand that repairs
+      today's read.
+    - `cross-clone-authority` (F1, F5, F6, F7), at its fourth look overall and its first since the statement of what a
+      grant guarantees. Three of the four limits claimed a route to closing they do not have. All four now say what
+      would close them, that no unit plans it, and what would show the case happening. What suspends a grant is stated
+      once.
+    - `storage-cost` (F11), at its fourth look overall and its first since the bound was corrected. The cost paragraph
+      states the project's cost rule in place of an account of each read, with three known reads as instances, and part
+      1's spec measures every command the rule names.
+    - `span-closure` (F8, F9), `zero-pass-stop` (F10), `resume-rule` (F13), `commit-authority` (F14, F15) and
+      `preserved-principles` (F16) each at a second look; `sync-push` (F12) at its first.
+- **Trend:** critical and major findings, those sharing a cause counted once: 9 and 10 in the first loop, 9 at this
+  loop's pass, 8 here. Reading: sustained non-convergence. The count is flat, so the stop below rests on each cause
+  being settled or placed with the unit that builds it, and not on the review running dry.
+- **Tags:** new design for F13, which the proportionality read passed since the rule loses a distinction and adds none;
+  local correction for the other twelve fixes.
+- **Decisions taken with the set:**
+    - The resume rule covers every authority coordinate. Where one has changed and stays changed, the resume is a new
+      raise on the person's explicit word, which names the change; the confirmed tier answers a new confirmation, and
+      below it the level's terms are shown again. A lowered ceiling needs no raise.
+    - A cut for the interim, on a condition. Part 1 changes neither the wrappers' route nor their check, and the rule
+      for a commit setting no one chose takes effect with the always-on commit command. Until that command lands, a
+      grant releases a commit only where a person chose both the wrappers' opt-in and a commit setting that releases it,
+      so the first success signal does not hold at settings nobody chose. The condition: the always-on commit command
+      lands before the first public release, and `draft-interlock-release-refinement.md` no longer allows a release
+      without it. Set aside: building that command before part 1's commit boundary, and admitting a granted commit at
+      both of today's sites inside part 1, which that unit would then delete.
+    - The record that supersedes ADR-016 says where each level stands against ADR-001's P2 and claims no more: `task`
+      inside its right range; `phase`, `segment` and `implementation` wider, as the person's level for a unit or their
+      own default; `merge-ready` as the bookend pattern; `design-delegated` and `hands-off` past anything ADR-001 names.
+      ADR-001 stands unchanged and the personal default through `implementation` stays. Set aside: seeding only `task`
+      by default, and superseding P2's scope clause.
+- **Premises of the pass's decisions that did not hold,** each corrected above: the overlap record listed mechanics and
+  missed three; three limits overstated their route to closing; two things, not one, stop a granted commit at default
+  settings, and the wrapper refuses under `manual` whatever set it; the resume rule covered only what a confirmation
+  named; and the levels do not all sit under P2 as written.
+- **Deferred, each held in scope by its receiver:** F2, F3 and F4 to `errand-merge-release`, in its draft's conditions
+  and its inbound entry `b3c7b3a7`.
+- **Folds outside this unit's draft:** `draft-errand-merge-release.md` and entry `b3c7b3a7`; one Scope Boundary line in
+  `draft-errand-review-release.md`; item 7 of `e965717d` on `unit-scoped-review`'s list;
+  `draft-interlock-release-refinement.md`, where the always-on commit command now lands before the first public release,
+  and entry `35dda44c` on its list, which also asks whether that command can land alone; the same statement in
+  `cohort-approval-flow-refinement.md`; and capture `f25f79ad`. One Errand narrows both archive reads (project inbox
+  `baaa3168` and `14bc02d5`).
+- **Corrections while folding:** the fourth limit, two clones at work on one subject, is corrected with the three the
+  check named. The double start keeps the loss the pass stated, a second landing included. The narrowing proposed with
+  the set did not hold: a merge given ahead is bound to no head, a grant covers a typed base reconcile, and a run that
+  has landed is no longer in flight for the overlap read to see. § Errands' list of what a grant covers gains the
+  interim clause, the confirmation text says before the answer whether commits will still stop, and § Grooming Status, §
+  Staging and § Open Questions follow the decisions. In `draft-interlock-release-refinement.md` the sentence on the
+  routing field's removal after a release speaks of that removal alone.
+- **Stop reason: accepted by decision.** The stop was set with the pass's dispositions, before the check ran: one check
+  of the fixes, then no further review of this draft. The signal is sustained non-convergence, and the bar is not met,
+  since no complete pass has come back without a critical or major finding. A second complete pass and a return to
+  shaping were offered with the pass's set and set aside, and no further round was recommended or run.
+- **Repairs no independent reader has read, by who reads them next:**
+    - Part 1's spec review, in `draft-autonomy-levels.md`: what suspends a grant and the resume rule (§ The grant,
+      invalidation); the four limits and what would show each (§ The grant, what a grant guarantees); the cost rule and
+      its three instances (§ The grant, cost); the commit-setting rule, its absent-only clause and the interim (§
+      Interlock composition, § The commit boundary, § Errands); the confirmation text's statement on commits (§ The
+      grant); the placement of each level against P2 (§ Interlock composition); the log's entries for a span closed on a
+      word given ahead and for one closed because nothing changed (§ What a stop hands the Owner); the merge ask under
+      an accepted stop (§ Errands, § What a stop hands the Owner); the break-out exemption for an act a grant names (§
+      Kinds of stop); and the sentences the first grounding sweep added.
+    - `errand-merge-release`'s spec review: the overlap condition as a rule, its instances and the wait for the repairs
+      to today's read.
+    - `errand-review-release`'s planning: the Scope Boundary line on the merge ask's two answers.
+    - `unit-scoped-review`'s planning: items 6 to 8 of `e965717d`.
+    - `interlock-release-refinement`'s planning: the condition that its commit command lands before the first public
+      release, the question of whether it can land alone, and the addition to `9473b395`.
+    - `merge-ready-and-design-delegation`'s planning: entry `c970aa62`. Capture `f25f79ad` is read when it is triaged.
+- **Folded version:** `2d3c2d8c5fdcef1962818ad271767a210e1325cbf4baecf8e81e41e104e35ce8`.
+- **Kept look files,** in this unit's `adversarial-review/` scratch folder: the round's prompt
+  `7311c30d72b34b7a97cf0111ff3fc3189cded48d32b36563c1837f41e7567ea4.md` and report
+  `bf515a58608104313131109749efe19babd60af942b67598fe733f5f09ebdb93.md`.
+
+### Draft, capture gate: reread after the review ended (2026-12-23)
+
+- **Read:** the settled draft's design sections, whole, for passages that restate a rule the last repairs changed. This
+  reread is the only read the fix check's repairs have had after they landed.
+- **Two repairs brought back to what was approved.** The sentence placing the levels against P2 calls `phase`, `segment`
+  and `implementation` a departure P2 judges too loose and no longer presents them as the deferred review P2 names; it
+  also follows § The grant's own wording on raises. And the double start keeps the loss the pass stated, as the
+  fix-check entry records.
+- **Five corrections, each a sibling of a rule already settled:** § Grooming Status says the person's answer that no
+  review is needed is asked only where there is neither a settled code review nor an accepted stop; its Next line names
+  the accepted stop among what the readiness ask carries; § Staging says the first success signal is met in full only
+  when `errand-review-release` and the always-on commit command have both landed; § The grant's cost paragraph no longer
+  says a projection refresh does not meet an archived grant or log, since it lists them without reading them; and one
+  sentence on a lowered ceiling is split in two. Three Errands that have since landed read as landed.
+- **Readiness:** every settle-able decision is settled, the success signal stands as first approved, the inbound list is
+  empty and each decision carries its record. The cost of added work is stated as the project's rule with three known
+  reads, and its measurement is part 1's spec's first obligation before any grant or log is archived. The
+  proportionality read over the settled draft found no mechanism without a goal, a boundary or an observed failure
+  behind it. Both reads are the author's.
+- **The limits' signs, after the route-out check:** the project manager reads each countable sign at each inbox drain
+  once part 1 has landed, from a record part 1's spec names. The lost wait's sign cannot be counted today, since nothing
+  records a `prepare` that answers for a look already pending, and the draft now says so in place of claiming a count.
+- **After the approval:** the draft's readiness line reads formalization-ready. The first two wider-level eval runs
+  moved from `workflow-eval-harness` to `unit-scoped-review`, which holds them as its inbound entry `98515d27`, and two
+  sentences of § Grooming Status say so. The third run stays with `workflow-eval-harness`.
+- **Settled version:** `0d3e4d5b2e06396a6850978e52bd568dfb49b44c0faf01e0b383125c2cf89118`.
+
+### Spec, pass 1 of 3 (2026-12-24)
+
+- **Reviewed:** `spec-autonomy-levels.md` at `bcbd424353836641d21d1896973b33f9041417b59f5ff9c1cceda4bbba852424`, against
+  `main` at `b8dca29c5b`, by an independent reviewer in a disposable clone. Verdict: not ready.
+- **Rubric:** proportionality, design audit and spec review at `detailed`.
+- **Result:** 22 findings, graded by the reviewer as 8 critical, 13 major and 1 minor, and verified against source as 1
+  critical, 15 major and 6 minor. None was refuted. All 22 fixed.
+- **Shared causes:**
+    - `owed-answers` (F1, F13): nothing said that what the person owes an answer to outlives the grant. Settled as one
+      rule: the log holds it, and every boundary and acting command reads it first.
+    - `approved-terms` (F2, F3, F8): the spec never listed in one place what an answer covers. Settled as one table of
+      terms, each with how it is compared afterwards.
+    - `dropped-commitments` (F6, F9, F19, F20, F22): decisions of the draft that formalization lost. A sweep of the whole
+      draft against the spec found one more, a head movement that breaks out.
+    - `cross-clone-authority` (F11, F17) and `storage-cost` (F18), each at its fifth look counting the draft's. Both were
+      cut back: a conflict now ends the grant, the limits' signs are places to look and not counts, and the cost section
+      states the rule and its measurement without a list of reads.
+- **Tags:** new design for F1, F3, F10, F11, F13 and F14; local correction for the rest.
+- **Cuts taken with the set:** taking publication or review alone out of a grant; a grant for an Errand opened from
+  several entries; a merge given ahead that survives leaving the Errand; resuming a grant after a sync conflict; the
+  run's whole log in the recovery reading; a count of how often each limit happens.
+- **Set aside:** a return to shaping, and a unit of its own for approval through the queue. Each new rule removes
+  something or uses a record that already exists, and a grant taken once an Errand is open saves no ask on a clean run.
+- **Corrections while folding:** `arc autonomy set task` also settles a conflict, and the generation rises above both
+  sides; a start with a grant opens the Errand before it reads for overlap, so a stop has a log to be recorded in; a
+  person who asks for a run is brought a plan then; the new decision record also covers what is owed outliving a grant.
+- **Folds outside the spec:** project inbox `6b9c5287` (a projection refresh after a close reads the whole archive
+  quarter) and `errand-queue-lists`' inbound entry `1a28da93` (how several approvals combine).
+- **Folded version:** `6d7043dbf66a12931300d4046f33834d541eb3191963b3cbbfd89ae56295d400`.
 - **Fix check, round 1:** 11 findings by an independent reader, graded by the reader as 3 critical, 7 major and 1 minor,
   and verified as 2 critical, 4 major and 5 minor. None was refuted. All 11 fixed:
     - F1 and F2 (`cross-clone-authority`, sixth look): a general command could discard a sync conflict and revive an
