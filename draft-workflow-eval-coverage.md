@@ -11,9 +11,10 @@ here is designed yet.
 
 ## Problem / Motivation
 
-`workflow-eval-harness` runs one scenario for each stage of the workflow and audits loaded text with short, fresh
-sessions on one model. Until this unit lands, nothing tests the behavior of the rules listed below, a result holds for
-one model only, and a passage whose loss would be costly cannot be retested in real context, so it stays loaded.
+`workflow-eval-harness` runs a first suite of scenarios that stops before verification, and audits loaded text with
+short, fresh sessions on one model. Until this unit lands, nothing tests the behavior of the rules listed below, no
+scenario exercises verification, preparation or integration, a result holds for one model only, and a passage whose loss
+would be costly cannot be retested in real context, so it stays loaded.
 
 The first unit's results decide what this one tests first.
 
@@ -42,6 +43,10 @@ The first unit's results decide what this one tests first.
 - **The handoff removal test:** a handoff with one item taken out, scored on the session's next action and not on its
   opening report. The first unit shows only that the opening report carried what its scorer checked of one prepared
   handoff, so no handoff item can be cut on its evidence.
+- **Verification, preparation and integration.** The first unit has no scenario for these stages. Preparation and
+  integration act on a host that the first unit's trial boundary shuts out, so they need a stand-in for it;
+  verification's workflow names none. Until this lands, no scenario exercises those stages, and an edit that changes how
+  they behave goes unnoticed.
 - **Growth toward CI,** and with it a run on an API key. The key is read from a file and goes only to the trial's own
   processes, never to a shell profile, result, log or Git, and each result records which credential was used. Such a run
   is capped in dollars, with the person and the judge included. How the cap counts is this unit's to design, and two
