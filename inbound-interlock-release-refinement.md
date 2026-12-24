@@ -26,9 +26,12 @@
   command, and the refusal when a grant is missing, stale or suspended. Order: after
   `review-orchestration-right-sizing`, which rewrites the workflows holding most of the routing tags; admitting an amend
   of an unpushed commit is part of this change (entry `8d5686fc`); one Errand ahead of the prerelease takes the wrapper
-  step out of first-time setup, and this change puts the allow rule and its watched call back. If this has not landed at
-  the first public release, the wrappers ship as they are and a grant releases a commit only where it routes to the
-  wrapper until it does. First size: 6 to 10 of the person's hours, in no plan yet.
+  step out of first-time setup, and this change puts the allow rule and its watched call back. The always-on commit
+  command lands before the first public release, the condition on which `autonomy-levels`' part 1 lands ahead of it:
+  until it does, a grant releases a commit only where a person chose both the opt-in and a commit setting that releases
+  it. Say whether that command can land alone, ahead of the push command and the removals, and what it must bring with
+  it; if it cannot, the whole change lands before that release. First size: 6 to 10 of the person's hours, in no plan
+  yet.
 - _Captured during:_ `autonomy-levels` draft-design, the release-wrappers decision, 2026-12-23
 
 ### `[ ]` **Settle whether the complex-commit path is workflow-emitted or off-workflow**
