@@ -4407,3 +4407,32 @@
 - _Approach:_ amend ADR-011 by `strategy-adr-methodology.md` with the rule and the reasons. No setting changes.
 
 - _Captured during:_ a read-through of the shipped workflow text on 2026-12-24.
+
+### `[ ]` **Say why `arc check increment` skipped a planning file that was already saved, and how to check it**
+
+- _Created:_ `2026-12-24`
+- _Id:_ `66409901`
+
+- _Kind:_ Fix
+- _Area:_ Checks and hooks
+- _Waits on:_ `review-orchestration-right-sizing`, which changes `handlers/check/run.ts` and `run-output.ts`
+
+- _Observation:_ the checks on stored files (`lint:md:selection`, `lint:md:underwrap:selection` and
+  `lint:arc:links:selection`) cover only files changed since the last `arc save`. A session that saved its spec first
+  and then ran `arc check increment` got "not selected (no files to check)" for all three, and exit 0. It decided the
+  command can't check a spec at all, linted the file by hand, and so missed the other two checks. The planning
+  workflows do put the check before the save, but they don't say that the order matters.
+
+- _What works today:_ naming the file, saved or not: `arc check run lint:md:selection lint:md:underwrap:selection
+  lint:arc:links:selection --paths <file>`. Confirmed on a saved draft on 2026-12-24.
+
+- _Approach, the command:_ when none is selected because nothing changed since the last save, say that, and print the
+  command above with the unit's own planning files. Don't count those checks as passed.
+
+- _Approach, the workflows:_ in `create-spec.md`, `draft-design.md`, `generate-tasks.md` and `init-design-unit.md`, say
+  that the check covers unsaved edits, so it runs before `arc save`, and give the form that names the file for one
+  already saved.
+
+- _Do with it:_ `14b4df78`, the same misleading result for tracked Markdown that isn't staged. One Errand.
+
+- _Captured during:_ `autonomy-levels` create-spec, 2026-12-24.
