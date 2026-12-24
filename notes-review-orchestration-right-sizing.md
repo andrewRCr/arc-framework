@@ -3062,6 +3062,27 @@ unanswered look at the head stays open on an empty source list, old attempts on 
 - **Proposed:** ask the two questions only of a design unit, so an Errand's ask drops them; set aside writing them into
   an Errand's stop, which no reader consumes, and into its launch, which needs a stored field D1.16 does not list.
 
+#### Task 6.6's walks, and the gaps they found (2026-12-24)
+
+- **Run as printed, end to end.** The landing driver runs every printed step in a fresh process and counts each ask
+  by kind and each release stop. Where no result names a step, the driver enters it by hand, and each such entry is
+  named. 6.6.a's six cases each ask twice, publication and merge.
+- **Fixed in 6.6.b, each settled by the design:**
+    - the `criteria-read-unfinished` remedy reran `arc review pre-publication` and returned the same refusal. Before
+      publication it now names `--criteria-result -` with what the caller supplies; after publication, `arc review
+      adversarial record -` with the approval fields;
+    - status's `settled / continue-reconcile` names `arc integrate checkpoint` on a design unit's own branch;
+    - the marks: `markLaunches` kept a launch's marks only while every artifact version matched, so closing the
+      verification task voided them all, and a hosted-only singleton's follow-up request looped on "marks must cover
+      every criterion". Marks now stand by criterion identity (locus, heading path, ordinal, text digest), as the spec
+      identifies a criterion;
+    - in progress: a clean returned bounded criteria read clears its fix read at publication with no further ask (SC3,
+      D1.7); and under a `manual` commit interlock, publication's design-copy commit keeps its own release stop (D2.4,
+      SC1), returned as the commit with a retry, as the opening's push is.
+- **Left as they are, for the review after Task 7.6:** the publication and merge asks are not typed as Owner decisions
+  (`awaits`), so the driver keys them on the next action; local preparation is named only in prose; status's payload
+  actions name no argv, and status is outside the continuation inventory (19 of its arms would class as uncontinued).
+
 #### The merges of `main` at `4be5266c65` and `43e4dcda7b` (2026-12-23)
 
 - **Before it:** `main`'s new `lint:import-cycles` check (#1601) found a loop this branch made (the lane's pass count
