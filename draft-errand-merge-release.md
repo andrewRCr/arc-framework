@@ -53,11 +53,13 @@ last task.
   review the host requires missing; no file in the paths the project names; at most the size the project sets, 400
   changed lines to start; and an overlap read of other in-flight work that is complete and clean
   (`detectForeignArtifactOverlap`; `draft-autonomy-levels.md`, § Detecting a break-out). What makes that read complete
-  is open (§ Planning Continuity): every owner's in-flight work listed, a warning or an unreadable inventory failing the
-  condition, how fresh the refs it reads must be, and both probes reading one tip, with movement after the last
-  observation stated as a limit. Any failure brings today's merge ask, with the condition named. `merge-confirmation`
-  adds one more condition when it lands: no confirmation owed (`draft-merge-confirmation.md`). Each merge made this way
-  records the word it relied on and the evidence for each condition.
+  is open (§ Planning Continuity), and the rule it must meet is positive evidence: for every other in-flight work item,
+  at every tip this clone can see for it, a path read that loses nothing, all on one observation. Anything the read
+  cannot show fails the condition, and movement after the last observation is stated as a limit. The read rests on the
+  repairs to today's overlap read (project inbox `eaf24b5e`): this step is switched on only after they land, and this
+  unit's spec takes them if they have not. Any failure brings today's merge ask, with the condition named.
+  `merge-confirmation` adds one more condition when it lands: no confirmation owed (`draft-merge-confirmation.md`). Each
+  merge made this way records the word it relied on and the evidence for each condition.
 - **Stopping it.** The person withdraws the word at any time, which stops the next merge and never one the merge command
   has already admitted (`draft-autonomy-levels.md`, § The grant), and a suspended grant releases nothing, which is how a
   hold on a project's merges applies.
