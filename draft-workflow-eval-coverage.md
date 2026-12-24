@@ -31,9 +31,9 @@ The first unit's results decide what this one tests first.
 - **Scenarios seeded from session records.**
 - **The trial of a fix check, and of a pass over repaired text:** a change as first reviewed, its repaired version and
   the approved fixes, scored against what the recorded fix-check round and the next complete pass accepted. The first
-  unit's review trials are fresh reads of unchanged text: they can show that a second pass is worth paying for and never
-  that one is enough, so whether to stop after one pass is decided here. Cases can come from the rounds and passes that
-  unit's three pull requests recorded.
+  unit's review trials are fresh reads of unchanged text and say nothing about a second pass in either direction, so
+  what a second pass is worth, and whether to stop after one, are decided here. Cases can come from the rounds and
+  passes that unit's three pull requests recorded.
 - **The handoff removal test:** a handoff with one item taken out, scored on the session's next action and not on its
   opening report. The first unit shows only that what a handoff holds reaches the report, so no handoff item can be cut
   on its evidence.
