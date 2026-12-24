@@ -480,6 +480,70 @@ fixtures and scanned 3,604 test files; counts of source positions are not counts
   and never registers its suite (it throws on invalid declarations first), so counting importers would count one file
   too many.
 
+## Task 5.3's audit, 2026-12-24
+
+Full depth at `628c5db24c`, by a fresh headless Codex reviewer with the records copied in: 15 findings to fix before
+starting and 3 to carry, one critical. 5.3 is set aside until the replay contract is settled; the findings below are
+grouped by cause, their dispositions pending. Its probes ran the derivation's code on synthetic reports and scoped
+source fixtures; no hosted run was read.
+
+- **The record cannot identify what a replay must read** (G1, U1, C1). `readDerivation` keeps each run's ID, kind,
+  attempt, head and platforms but not the archives it read; with every recorded field equal, dropping one Windows shard
+  took the Windows factor from 3 to 1, and dropping only its shard record lost a hang flag. A replay also reselects a
+  window instead of the runs read, and checks only raises, not the whole table, every declaration's class and the lists.
+- **Which source and code a replay runs** (G2, M1, M2, M3). The index reads the working copy; the known-failures list is
+  read apart from it; the prior table sits in the tree the result rewrites, so a replay started from the result is
+  vacuous; class naming is the caller's and the Vitest defaults are an input, so a different build can name or inherit
+  differently.
+- **A reviewed input's name missing from the recorded source** (O1, critical; I3). § 8.6 gives a hook's, helper's or
+  test body's limit a named binding in the change that records it, but a replay reads the revision before that change,
+  where the name does not exist. The config's three hook defaults have no reference the index can see.
+- **Inputs the fit does not hold** (I1, I2, I4, I5). The fit takes five of § 1.2's nine settings, with the ceiling in
+  milliseconds rather than as the job share; a pair side that is a limit a test checks has no value in the pair API;
+  resolving a reference does not yet withhold what a missing one guards; and a project default's case that needs a class
+  above the top one carries that class only in its listing, which the rewrite's brief now covers.
+- **Six-decimal rounding** (G3, shared with 5.4's G2). Reproduced on the fit's code: `nearestRank(2, 0.50000001)`
+  returns 1, `storedFactor` of 1.100000004 returns 1.1, and `coversSample(1200, 1000.0000001, 1.2)` returns true. Each
+  error is under a millionth of the value rounded and needs a setting given to more than six decimals or a measurement
+  within a millionth of a rounding boundary.
+- **A round-trip test** (T1): derive, write the record, then a fresh invocation from the record alone, against an
+  independent expected result, with every loss of required evidence stopping without a write.
+- **Carried as context:** some descriptions predate the landed reader and conversion (G4); the mapping's unit fixtures
+  read live modules against hard-coded interim tables, so they move with the first table replacement in 5.5.b (D1); the
+  record is replaced only by an applied derivation, never by a list-only or failed run (S1).
+
+## Task 5.4's audit, 2026-12-24
+
+Full depth at `628c5db24c`, by a fresh headless Codex reviewer with the records copied in: 18 major findings to fix
+before starting and one minor correction. The brief named inbound `6d42736d`'s three open items as inputs, so the report
+carries the `separation-failure` runner label: it counts as an independent pass only on the Owner's acceptance. All
+three items are confirmed. The findings below are grouped by cause, their dispositions pending.
+
+- **Lowering in the first derivation** (M1, M2, S1, S2, U1). A case with a timeout among the runs read can take a class
+  below today's value, since the fit sees only passes. Folding in the Windows ×3 can shorten a helper on Windows
+  (`NESTED_CALL_LIMIT` from 90 s to 67.1 s at a Windows factor of 2 and a class ratio of 3.2), and a factor below 1 can
+  shorten macOS. A declaration mixing passing and skipped cases sizes on the passes alone. The lifted run shows no
+  successful hook phase that bounds the hook class. And the raise planner keeps the old classes and fills only above
+  them, so a first replacement needs a fresh ladder and a check of the whole result.
+- **Waits no class covers** (G1, G3, G4). 25 default polls in 10 files (22 `vi.waitFor`, 3 `expect.poll`) give up after
+  Vitest's 1 s; three watchdogs use bare values (`true-race.ts`, `git-ref-transaction.test.ts`,
+  `store-process-time-limits.test.ts`); and `batch-reader.test.ts` reads its limit after switching `process.platform`.
+- **Sites the mapping does not reach** (I1, C2). `declarationSites` indexes registrations, bindings and project
+  defaults, not every class call: Windows cleanup guards, generated child limits, parameter defaults and inline
+  watchdogs have no row and no edit, yet retiring the interim names breaks each of them.
+- **Constraints the ladder cannot meet** (U2, U3, O1). A fixed or non-sample need can exceed the highest class the
+  ceiling allows on some platform; a class ratio barely above 1 makes the ladder loop without end; and a collision of an
+  ordered pair is listed in 5.4 while the pairs are found and set only in 5.R2.
+- **Named-run evidence** (C1). A named run with no attempt-1 archives reads as empty, so a missing lifted run could look
+  like an empty floor set. The first derivation's runs are four branch dispatches, the nights, the locating dispatch and
+  the corrected lifted run `51613506052`, excluding `51599563685` and `51431944110`.
+- **A replay of the first derivation** (I2) shares 5.3's O1, and **six-decimal rounding** (G2) shares 5.3's G3.
+- **Carried as context:** the live fixtures and tests tied to the interim form move with the first replacement in 5.5.b
+  (D1, as 5.3's D1); the nested registrations break down as 34×30 s, 46×60 s, 4×90 s, 4×120 s, 3×150 s and 1×210 s (D2).
+
+Recorded outcome the audit read from § Lifted-limit run: 73 Windows passing samples, two ordinary failures, 26 hidden
+cases and no unresolved case that needs a floor.
+
 ## Lifted-limit run
 
 **The plan** (4.4, planned again before the dispatch), at `51f9e5732f` with the lift on: every class-routed limit
