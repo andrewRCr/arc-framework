@@ -1,0 +1,173 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+This is a fix check of the changes made to planning artifacts after a review pass. The gate question: do the changes
+hold? Attack them on four axes:
+- closure: does each fix resolve its finding?
+- behavioral grounding: `.arc/system/methods/source-grounding.md` at `fold` scope, backed by probes of the source.
+- propagation and completeness: that method's sweep, over everything the changes should have reached.
+- new failure: did a fix introduce a defect?
+
+Grade by two standing rules of this project's design reviews:
+- A wrong or incomplete claim about today's code, or about a recorded result, is critical or major only where a
+  decision in the draft would change if the claim were corrected. Otherwise report it as minor, as a correction.
+- Where the draft states a limit, something it does not do or cannot show, grade it as a stated limit: check that what
+  is lost, how often it bites and how it would be closed are stated and true. The limit itself is not a defect.
+
+Artifacts (paths — read them directly before forming any finding):
+- `.arc/active/current/draft-workflow-eval-harness.md`: the settled draft. Its earlier version, as the previous round
+  of this fix check reviewed it, is `review-probes/kept/draft-workflow-eval-harness.reviewed-at-round-1.md`.
+- `.arc/active/current/notes-workflow-eval-harness.md`: the unit's notes, as the changes left them. Their earlier
+  version is `review-probes/kept/notes-workflow-eval-harness.reviewed-at-round-1.md`.
+- `.arc/backlog/planned/workflow-eval-coverage/draft-workflow-eval-coverage.md`: the draft of the later unit that the
+  draft says holds what it moves out. Its earlier version is
+  `review-probes/kept/draft-workflow-eval-coverage.reviewed-at-round-1.md`.
+- These are stored records copied into this clone, so Git history does not hold them.
+- Upstream chain: none. The draft is the first authored artifact of its design unit.
+- Key files, not necessarily complete:
+  - `review-probes/evidence/unit-scoped-review-inbound-98515d27.md` and
+    `review-probes/evidence/unit-scoped-review-inbound-d6e93e73.md`: the two entries in another unit's inbound list
+    that the draft cites by those ids, as they were routed.
+  - `packages/arc-framework/src/commands/agenda/context.ts`
+  - `packages/arc-framework/package.json`
+  - `.arc/system/workflows/arc/session-lifecycle/session-init.md` and `session-handoff.md` beside it
+  - `.arc/system/workflows/arc/process-task-loop.md` and `.arc/system/workflows/arc/create-spec.md`
+  - `.arc/system/rules/DEV-RULES.ARC.md` and `.arc/system/rules/DEV-RULES.PROJECT.md`
+  - `.arc/system/methods/review-model.md` and `.arc/system/methods/adversarial-review.md`
+  - `.arc/reference/strategies/arc/strategy-adr-methodology.md`
+  - `.arc/reference/strategies/project/strategy-procedure-evolution.md`
+  - the merge histories of pull requests #1475, #1549 and #1562 in this repository's Git history
+  - `review-probes/evidence/`: records to check the draft's figures and claims against. They carry no authority over
+    the design. They hold:
+    - the first trials' rules and results (`rules-*.md`, `results-*.md`), each trial's score (`batch-1-scores.txt`),
+      the review answer keys (`key.json`), the cost analyses (`where-tokens-go.md`, `cost-view-table.md`,
+      `batch-1-cost-raw.txt`), a check of one plan review's unmatched findings (`plan1216-unmatched-findings.md`), the
+      text one trial was sent (`sent-plain.txt`), the coverage map (`coverage-map.tsv`), and the unit's inbound list as
+      it stood before it was drained (`inbound-before-drain.md`);
+    - the scripts that ran the first trials (`box.sh`, `batch.py`, `score.py`, `launch.sh`, `scenarios.py`), and the
+      package-manager and registry commands found in the first batch's session records
+      (`batch-1-package-commands.txt`);
+    - the two rehearsals of the trial boundary: their scripts (`rehearsal-box-token.sh`, `rehearsal-box-net.sh`,
+      `rehearsal-run.py`, each with the location of the private token file removed), their run logs
+      (`rehearsal-1-run.log`, `rehearsal-2-run.log`), the network filter's logs from the second
+      (`rehearsal-2-egress-*.log`), and the log of a dry check of the runner's container commands
+      (`rehearsal-podman.log`);
+    - the Python source of the Coder Eval runner at the pinned version, 0.12.20 (`coder_eval/`).
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+Checked findings, as round 1 of this fix check reported them, each with its approved action and what changed:
+
+- F1 (major): Regression reruns do not bind the scenario revision separately from the ARC builds
+  Reported locus: draft-workflow-eval-harness.md lines 266–269, 547–563, 573–576, and 701–704
+  Approved action: fix.
+  Changed: § Cost, Nothing runs on its own: a scenario's own files are defined as those the repository holds for it, which are what its prepared repository is built from, its key, scorer, pass mark and rule, with the harness scripts; a sentence says rebuilding the prepared repository changes none of them. § Baselines: the list of a scenario's parts is replaced by that term. § Regression between ARC versions: both sides of a rerun are scored with the scenario's own files as they stand at the commit under test, and the rerun's result records two commits for the previous side.
+- F2 (major): The regression rerun inherits actions that apply only to text removal
+  Reported locus: draft-workflow-eval-harness.md lines 279–280, 362–387, and 549–557
+  Approved action: fix.
+  Changed: § Regression between ARC versions: a new passage, How a rerun is read, gives the rerun its own table and says it runs no gate and says nothing about a passage; the sentences that read the rerun by the comparison's rules, with one exception, are removed. § Pass marks and rules, the limits: the limit on agreeing repeats points to the rerun's own reading. § Decisions: the regression row says the rerun is read by its own table.
+- F3 (major): One variant and one repeat can still dispatch multiple trials
+  Reported locus: draft-workflow-eval-harness.md lines 624–632 and notes-workflow-eval-harness.md line 572
+  Approved action: fix.
+  Changed: § Runner: an invocation runs exactly one trial; the batch script builds each invocation to resolve to one trial and voids whole any whose record shows more; a sentence names the four ways the runner multiplies an invocation's trials. The sentences naming one version, one repeat and one variant are removed. Notes, the cases for the build's tests: the case for one trial an invocation gains the void.
+- F4 (major): Post-batch scoring cannot stop admissions for scoring-time voids
+  Reported locus: draft-workflow-eval-harness.md lines 184–187, 582–585, and 617–622
+  Approved action: fix.
+  Changed: § Runner, Validity checks: the checks are made as each trial ends and before another is admitted; a run of void trials, in the order trials end, stops the batch; the judge runs afterwards, and a run of no-answers from it stops the scoring. § Scenarios, the method's line on the cap, and § Cost, Every batch has a cap: the slip check is placed at each trial's end. Notes, the cases for the build's tests: the same.
+- F5 (major): Interrupted calls can leave usage the admission count cannot recover
+  Reported locus: draft-workflow-eval-harness.md lines 610–613 and notes-workflow-eval-harness.md line 569
+  Approved action: fix.
+  Changed: § Runner, the token count: the count holds every use the sessions' records show; a call cut off before its use was written is named as what the count cannot see, with its bound and the cap's room for it. Notes, the cases for the build's tests: the same.
+- F6 (major): Normalizing a reply does not establish that the simulator received it
+  Reported locus: draft-workflow-eval-harness.md lines 528–532 and notes-workflow-eval-harness.md line 571
+  Approved action: fix.
+  Changed: § The simulated person: the slip check reads only what the record shows the person was given and answered, each message as the runner delivered it beside the person's reply or its ending of the dialog; a last message the dialog ended on before the person was asked is not checked. Notes, the cases for the build's tests: the same.
+- F7 (major): The spec rehearsal and the rule freeze have incompatible deadlines
+  Reported locus: draft-workflow-eval-harness.md lines 148–153, 158–169, 266–275, and 728
+  Approved action: fix.
+  Changed: § Pass marks and rules, From the next batch on: one deadline for every mark, rule, scorer and key, with what a rehearsal's trials are; the paragraph on what the build writes points to that deadline. § Scenarios, the method from the earlier pilot: the pass mark is fixed before any trial that counts. § Decisions, the first row: the rule is fixed before the trials it reads.
+- F8 (major): The code-review key can still change after the reviews have run
+  Reported locus: draft-workflow-eval-harness.md lines 195–206 and 266–275, and notes-workflow-eval-harness.md lines 510–513
+  Approved action: fix.
+  Changed: § Scenarios, review cases: the three code keys are frozen before the next review batch runs. Notes, § Starting text for the scenarios' rules: keys are frozen before the batch runs.
+- F9 (minor): The later coverage draft still overstates what the resuming trial shows
+  Reported locus: draft-workflow-eval-coverage.md lines 43–45
+  Approved action: fix.
+  Changed: `draft-workflow-eval-coverage.md`, The handoff removal test: the first unit is said to show only that the items session start's rule asks its report to carry reach the report.
+- F10 (minor): The notes still leave the short-session cost population unnamed
+  Reported locus: notes-workflow-eval-harness.md lines 449–454
+  Approved action: fix.
+  Changed: Notes, the first trials' record, where the tokens go: `manual` is named for the short-session multiples and the `on-workflow` pair is given.
+
+The author's corrections made while checking the fixes against source: none.
+
+Other approved changes since the kept versions:
+
+- Notes, § Draft review: a new entry, Loop 3, fix check, round 1 since pass 1, records that round. It is a record of the review and no part of the design.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - id:         # F1, F2, ... in the order reported
+    title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner (author | separation-failure |
+                #   independent) by source-grounding's rule, and any session files you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
+
+Run conditions:
+- Work in this clone only, and read no file outside it. Write nothing except under `review-probes/`, and change no file
+  under review.
+- Give the report as your final message.
+- Do the work yourself; don't delegate.
+- Advisor: none.
+- Run focused probes only, and no test tier or suite. Start no trial and call no model.
+- The report is kept in a published record. Put in it no person's name or quoted words, no time of day, no token limit
+  or total of anyone's usage, and no absolute path. Cite an evidence file by its name.
