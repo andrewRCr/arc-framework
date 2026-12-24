@@ -136,6 +136,12 @@ The spec's boundary inherits the draft's and sharpens it; never silently drop a 
 Where no `draft-*` exists, the inheritance arrives as the determinacy-confirm carried from `draft-design`
 rather than a draft section — carry it forward the same way.
 
+### Details left for the spec (all forms)
+
+When the draft has a `## For the spec` section, settle each item in the spec or drop it, and name the dropped ones at
+Gate 1. The draft's review didn't check these items, so ground each one before using it. Take an item back to
+[draft-design](draft-design.md) when settling it would change a decision in the draft.
+
 ### `brief` — intent + scope + one signal
 
 The design is determinate. Confirm three things are concrete: the intent, the scope boundary, and the one
