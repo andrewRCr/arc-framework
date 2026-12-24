@@ -5,11 +5,11 @@
 - **Purpose:** Build a behavioral evaluation and regression harness for ARC's agent-executed workflows, beginning with a
   small pre-release scenario suite and growing toward CI-integrated coverage.
 
-**Readiness:** maturing. An independent review of the reshaped draft found it not ready, and three questions are back in
-shaping: what counts as a regression between two ARC versions and what happens when one is found; where a release run's
-ARC text and CLI come from; and whether a batch's rules are settled in this draft or in a file fixed just before the
-batch. The findings that wait on them are in `notes-workflow-eval-harness.md`. The runner is chosen, and the first
-batch, a screen and two comparisons have run (§ First results).
+**Readiness:** maturing. An independent review of the reshaped draft found it not ready, and three questions went back
+to shaping. What counts as a regression between two ARC versions is settled but for two points (§ Regression between ARC
+versions). Still open: where a release run's ARC text and CLI come from, and whether a batch's rules are settled in this
+draft or in a file fixed just before the batch. The findings that wait on them are in `notes-workflow-eval-harness.md`.
+The runner is chosen, and the first batch, a screen and two comparisons have run (§ First results).
 
 ---
 
@@ -516,6 +516,22 @@ version (§ Cost). A scenario about something only ARC has, such as a handoff or
 
 Every version is given the same leave. In the first two-task trials, ARC's person agreed to start one task while the
 plain agent was told to do both, so stopping after the first task could not be credited to ARC's rules.
+
+## Regression between ARC versions
+
+A release run is read against the same scenario's last result only when both ran on the same model and reasoning level.
+A scenario that met its mark in every repeat at its last result, and misses it in two of three repeats now, is listed as
+a possible regression. The listing decides nothing. It offers a rerun of the previous ARC and the changed one side by
+side, and only that rerun can show a regression. The command reports and holds nothing: what to do with the release is
+the person's decision.
+
+Two limits follow. A change of model or reasoning level resets every baseline, so no regression is called across it. And
+three repeats catch only a large drop.
+
+_Open:_ the size of the rerun, and whether the listing reads a scenario's whole mark or each check in it. By whole
+marks, two of the seven scenarios could be listed after the first batch, resuming and the other setting: the design
+conversation and the two tasks did not meet theirs, the two review rows have no mark that is met or missed, and the spec
+scenario is not built.
 
 ## Cost
 
