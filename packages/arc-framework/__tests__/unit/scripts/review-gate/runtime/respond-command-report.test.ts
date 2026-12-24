@@ -466,6 +466,18 @@ it.each([
   expect(text).not.toContain("Approve the complete disposition set");
 });
 
+it.each([
+  { awaits: true, closer: "Approve: 1 fix → focused verification → commit?" },
+  { awaits: false, closer: "Approve: 1 fix → focused verification → commit → push?" },
+])("closes with the push only where no publication ask is still to release it: $awaits", async ({ awaits, closer }) => {
+  const records = fixture();
+  const deps = dependencies(records);
+  deps.awaitsPublication = async () => awaits;
+  const response = await respondToReviewCommand(proposalRequest(records), deps);
+  if (response.state !== "awaiting-approval") throw new Error("expected a proposed report");
+  expect(response.payload.dispositionReportText.endsWith(`\n\n${closer}`)).toBe(true);
+});
+
 it("asks only for the dispositions when the set fixes nothing", async () => {
   const records = fixture();
   const request = proposalRequest(records);

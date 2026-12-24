@@ -485,6 +485,8 @@ export interface RespondCommandDependencies {
   readConfiguredLanePolicy(lane: "standard"): Promise<LanePolicyConfig>;
   /** Read the commit and push interlocks that decide what a disposition approval releases. */
   readReleaseInterlocks(): Promise<{ commit: CommitInterlock; push: PushInterlock }>;
+  /** whether the result's design unit has yet to publish, so its push belongs to the publication ask and not to this approval */
+  awaitsPublication?(result: ReviewResult): Promise<boolean>;
   /** Read the result's own lane and predict incremental eligibility before any proposed fix is performed. */
   readProvisionalPassFacts(input: {
     result: ReviewResult; proposal: ProposedDispositionSet;
@@ -1956,9 +1958,9 @@ async function withdrawConditionalResponseAuthority(
 }
 
 /**
- * What approving the proposal releases: commit and push under the configured interlocks, except a delivery member's
- * correction, which its driver publishes; and the hosted threads it settles, unknown under supersession until the
- * approved set advances it.
+ * what approving the proposal releases: commit and push under the configured interlocks, except a delivery member's
+ * correction, which its driver publishes, and the push of a design unit not yet published, which its publication ask
+ * releases; and the hosted threads it settles, unknown under supersession until the approved set advances it.
  */
 async function proposedApprovalRelease(
   source: ResolvedResponseSource,
@@ -1972,12 +1974,13 @@ async function proposedApprovalRelease(
     ? await dependencies.readReleaseInterlocks()
     : { commit: "on-workflow", push: "on-workflow" } as const;
   const commit = interlocks.commit !== "manual";
+  const push = commit && interlocks.push === "on-workflow" && await dependencies.awaitsPublication?.(source.result) !== true;
   const plan = source.hostedAttempt === undefined || source.hostedAttempt.settled
     ? undefined
     : projectHostedSettlementPlan(source, proposal);
   return {
     commit,
-    push: commit && interlocks.push === "on-workflow",
+    push,
     threads: supersession !== undefined && source.hostedAttempt !== undefined ? null : {
       beforeFix: plan?.beforeFixFindingIds.length ?? 0,
       afterFix: plan?.afterFixFindingIds.length ?? 0,

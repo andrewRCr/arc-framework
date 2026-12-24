@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 
 import { moveReviewBase } from "../helpers/review-closure-e2e.js";
-import { branch, changedPath, exportPath, landFrom, mergeAtCheckpoint, openThrough, publicationAsk, publish, readPending, readsAt,
-  singleton } from "../helpers/landing-singleton.js";
+import { branch, changedPath, commitsFix, exportPath, landFrom, mergeAtCheckpoint, openThrough, publicationAsk, publish, publishApproved,
+  readPending, reads, readsAt, singleton } from "../helpers/landing-singleton.js";
+import { follow } from "../helpers/landing-reads.js";
 import { cleanCriteriaValues, type LandingDriver, type Printed } from "../helpers/landing-driver.js";
 import { git } from "./helpers.js";
 
@@ -95,6 +96,30 @@ it("reads the difference when something reviewable changes after the reads, and 
   expect(d.asks).toEqual([{ kind: "publication", headSha: changed }, { kind: "merge", headSha: changed }]);
   expect(d.stops()).toEqual(["commit", "push"]);
   expect(d.entries()).toEqual([...ENTRIES, "review changeset resolve"]);
+}, testTimeout);
+
+it("leaves the push out of a fix's question while publication has its own ask, and names it once the unit is published", async () => {
+  const f = await singleton({ interlocks: { commit: "on-workflow", push: "on-workflow" } });
+  const d = f.session();
+  const released: string[] = [];
+  const values = reads(f, d, ["findings", "clean", "findings"]);
+  const commit = commitsFix(f, d);
+  const before = async (result: Printed) => {
+    if (result.state !== "awaiting-approval") return commit(result);
+    // the closing question names its dispositions, then what their approval releases
+    const { dispositionReportText } = result.payload as { dispositionReportText: string };
+    released.push((dispositionReportText.split("\n").at(-1) ?? "").replace(/^Approve: [^→]* → /u, ""));
+    return released.length === 1 ? undefined : "stop" as const;
+  };
+  const pending = await d.enter(f.prePublication);
+  await follow(d, pending, { values, before });
+  await openThrough(d, await publishApproved(d, await d.again(pending) ?? {}));
+  // the next fix answers a finding at a head the pull request does not show yet, which the published unit still pushes on approval
+  await writeFile(join(f.cwd, changedPath), "export const landed = false;\nexport const later = 1;\n");
+  await f.git("add", changedPath);
+  await d.commit("Change the landed content after publication");
+  expect(await follow(d, await d.enter(f.prePublication, undefined, null), { values, before })).toMatchObject({ state: "awaiting-approval" });
+  expect(released).toEqual(["commit?", "commit → push?"]);
 }, testTimeout);
 
 /** a fresh session's start in the checkout, which selects the second workflow once publication is approved */

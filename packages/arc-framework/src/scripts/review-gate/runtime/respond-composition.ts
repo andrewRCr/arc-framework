@@ -90,6 +90,8 @@ import { withRepositoryReviewOperationLock } from "../hosts/local/git-common-sta
 import { readLiveReviewVehicle } from "../../../lib/store/kinds/review/live-vehicle.js";
 import { readStopsWithFixWithdrawals, stopNamesCodeFixSet } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
 import { listReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
+import { unwrapReviewRecordResult } from "../../../lib/store/kinds/review/access-shared.js";
+import { readLifecycleMetaFields, readWorkUnit } from "../../../lib/store/lifecycle-write.js";
 import { projectLaneRejections } from "../lane-read.js";
 import { RespondCommandError, type RespondCommandDependencies } from "./respond-command.js";
 import { createLocalPrepareDependencies } from "./local-prepare-composition.js";
@@ -592,6 +594,19 @@ function codeFixWithdrawalReader(input: ReviewInvocationContext): RespondCommand
   };
 }
 
+function publicationReader(input: ReviewInvocationContext): RespondCommandDependencies["awaitsPublication"] {
+  const { store } = input;
+  if (!store.capabilities.stateOffBranch) return undefined;
+  return async result => {
+    const { lineage } = result.admission;
+    const owner = result.workItem ?? input.workItem;
+    if (lineage.kind !== "head-bound" || lineage.vehicleKind !== "singleton" || owner === undefined) return false;
+    // the unit's own record decides, as at pre-publication, since a pull request lookup misses a published unit whose head is unpushed
+    const primary = unwrapReviewRecordResult(store, await readWorkUnit(store, owner.name, owner));
+    return unwrapReviewRecordResult(store, readLifecycleMetaFields(primary)).state === "Active";
+  };
+}
+
 function fixHeadLaunchReader(input: ReviewInvocationContext): RespondCommandDependencies["readLaunchedAt"] {
   if (!input.store.capabilities.stateOffBranch) return undefined;
   return async (result, headSha) => {
@@ -657,6 +672,7 @@ function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInv
     ...responseLaunchReaders(input, family),
     isCodeFixWithdrawn: codeFixWithdrawalReader(input),
     readLaunchedAt: fixHeadLaunchReader(input),
+    awaitsPublication: publicationReader(input),
     parseSourceReference: async (value, kind) => {
       const owner = await selectedSourceOwner(input);
       if (owner === undefined) return parseReviewSourceReferenceForOwner(value, kind);
