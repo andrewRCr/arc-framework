@@ -494,7 +494,7 @@
     },
     "system/workflows/arc/create-spec.md": {
       "classification": "Framework",
-      "pristine_hash": "4066a0160b25d9bfb2d398e9b2b88c7541fe33535dcd2aef781709628873cd61"
+      "pristine_hash": "cc4e456702ab8f25afd17c440d40bfa896c8265123d996a1687c010cb84ef682"
     },
     "system/workflows/arc/design-unit-lifecycle/activate-design-unit.md": {
       "classification": "Framework",
@@ -550,11 +550,11 @@
     },
     "system/workflows/arc/draft-design.md": {
       "classification": "Framework",
-      "pristine_hash": "ddb01cf0e92df9310c0435e2d3ee3a078ee6d1ddbe542bd8225692be5c1307df"
+      "pristine_hash": "776489b33e68fdc6f76a79b5e924544183b7612000233fcfa9b2f75dae9f4bcb"
     },
     "system/workflows/arc/generate-tasks.md": {
       "classification": "Framework",
-      "pristine_hash": "8b379585fb28f8993d38cc2de4a23878be7d13fcaa8e9b6e32ccb9a7c85812b8"
+      "pristine_hash": "db71081dce422ae190c90d4ff37e204c5d8efa87bc64243774e22d0120af8867"
     },
     "system/workflows/arc/initial-setup/01_verify-and-configure.md": {
       "classification": "Framework",
