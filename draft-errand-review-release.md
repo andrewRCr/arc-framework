@@ -86,8 +86,8 @@ What releases a granted Errand's review rounds. Part 1's grant leaves review's a
       passes that raised it. Findings that share a cause carry one `cause` key in the disposition record, so the cause
       is on record, while matching a new finding to it is the session's reading and is shown as that. The stop for one
       cause found in three consecutive looks still holds.
-    - **A run with anything riding never passes the merge ask,** whatever a grant may release
-      (`spec-autonomy-levels.md`, D3.11).
+    - **A run with anything riding never passes the merge ask,** whatever a grant may release. Part 1 has the rule for a
+      provisional decision (`spec-autonomy-levels.md`, D2.5 and D3.11), and this unit extends it to a finding.
 - **What the policy rests on, and what it changes.** In a two-day sample of 19 Errand review rounds, 7 approved fixes
   only. The other 12 left 19 findings unfixed, 18 declined and 1 deferred. In 6 of them every unfixed finding was one
   the reviewer graded minor; in the other 6 the session declined or deferred a reviewer's major, in 5 after lowering the
@@ -165,25 +165,25 @@ What releases a granted Errand's review rounds. Part 1's grant leaves review's a
 - **Break-outs these rounds add,** beside those on every granted Errand's run (`spec-autonomy-levels.md`, D3.9): a
   finding that cannot be verified, is ambiguous, conflicts with the intended design or needs work outside the Errand;
   and a finding the reviewer graded critical or major in a second round of fix reads.
-- **A riding finding leads the merge ask.** Each riding finding comes first, with the reviewer's grade, the session's
-  grade beside it, the proposed disposition and its reason; each provisional decision follows
-  (`spec-autonomy-levels.md`, D3.10). The word on what rides settles each riding finding, and where a decline stands its
-  reply and its thread's resolution on the host follow that word, before the merge runs. Settling at the merge ask's
-  head is an admission review's settlement lacks: on `review-orchestration-right-sizing`'s branch `arc review hosted
-  settle` settles a declined thread only at the head it was raised on, or at its own response's fix head, and a later
-  fix leaves neither current. This unit adds that admission, and how it is admitted is open (§ Planning Continuity). A
-  review that blocks the merge on the host is a separate matter: the ask shows each with its own choice, to dismiss it
-  or to ask for re-review, as `run-errand` has it today, and the word on a riding finding never stands for that choice.
-  A reversal is direction, and the approval of that fix at the current head: a fix, a new head, a read of the fix, and
-  the merge ask again.
+- **A riding finding leads the merge ask.** Among what rides, each riding finding comes first, with the reviewer's
+  grade, the session's grade beside it, the proposed disposition and its reason; each provisional decision follows.
+  Where the ask puts what rides is part 1's (`spec-autonomy-levels.md`, D3.10). The word on what rides settles each
+  riding finding, and where a decline stands its reply and its thread's resolution on the host follow that word, before
+  the merge runs. Settling at the merge ask's head is an admission review's settlement lacks: on
+  `review-orchestration-right-sizing`'s branch `arc review hosted settle` settles a declined thread only at the head it
+  was raised on, or at its own response's fix head, and a later fix leaves neither current. This unit adds that
+  admission, and how it is admitted is open (§ Planning Continuity). A review that blocks the merge on the host is a
+  separate matter: the ask shows each with its own choice, to dismiss it or to ask for re-review, as `run-errand` has it
+  today, and the word on a riding finding never stands for that choice. A reversal is direction, and the approval of
+  that fix at the current head: a fix, a new head, a read of the fix, and the merge ask again.
 - **What the policy asks of right-sizing's contract,** three things, which this unit makes after that unit lands. A
   dispositions ask may be released while a decline or deferral of a finding the reviewer graded minor waits, proposed
   and undecided, for the merge ask, and every reader of review state reads that finding as a decline the person
   approved. Under a grant those readers take the reviewer's grade. And a riding finding's settlement on the host is
   admitted at the merge ask's head (above).
 - **The mark on an older build.** The mark a riding finding carries is a new shape on a review record: an older build
-  stops on it, with updating its CLI as the remedy, and the storage-register row that covers the grant kind says so
-  (`spec-autonomy-levels.md`, D4.5).
+  stops on it, with updating its CLI as the remedy, and this unit says so in the storage register, beside the grant
+  kind's row that part 1 writes (`spec-autonomy-levels.md`, D4.5).
 - **Who builds the arm, and on what.** The release of review rounds needs a policy-authorized arm in the finding
   mutation guard, whose policy is the reviewer's grade (above). `autonomy-levels` produces the witnessed grant; the
   review protocol derives the exact authorization for a disposition set from it, the complete source-bound set and its
@@ -216,10 +216,10 @@ readiness review is the first to read the repairs. The most serious comes first.
 - The grant and its record, the Errand level, the commit boundary, the `judgment` plan ask, the autonomy log and a
   queue's word are part 1's (`spec-autonomy-levels.md`). This unit adds what a grant covers in review, and writes the
   bound on fix-read rounds into the envelope part 1's record holds.
-- Part 1 keeps the merge ask's two answers for an undecided point and for a head with neither a settled code review nor
-  an accepted stop, and the two review break-outs that need no policy: a review source that is unavailable or ambiguous
-  where the choice changes cost or coverage, and a complete pass the lane's policy does not owe, or any pass once the
-  ceiling is reached.
+- Part 1 keeps the merge ask's separate answers for an undecided point and for a head with neither a settled code review
+  nor an accepted stop, and the two review break-outs that need no policy: a review source that is unavailable or
+  ambiguous where the choice changes cost or coverage, and a complete pass the lane's policy does not owe, or any pass
+  once the ceiling is reached.
 - A grant answers the text it was shown. One given before this unit lands covers no disposition and no reply on the
   host, and does not widen when this unit lands.
 - The decision on a finding left unfixed stays the person's. Nothing here lets a session decline, defer or regrade one
