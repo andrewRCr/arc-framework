@@ -8,11 +8,11 @@
 - **Depends On:** [none]
 
 - **Origin:** `[internal] — autonomy-levels design discussion (2026-10-13)`
-- **Design:** `draft-autonomy-levels.md`
+- **Design:** `spec-autonomy-levels.md`
 - **Task List:** [none]
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `create-spec`
+- **Current Workflow:** `generate-tasks`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
