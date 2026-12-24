@@ -32,12 +32,12 @@ that tests judgment prose at all.
 
 ## Scope
 
-**This unit:** one scenario for each stage of the workflow, a way to run them on demand, a way to test which of ARC's
-loaded text earns its place (§ Loaded text), a first set of published results, and a decision on each part tested.
-Planning gets as much weight as building: over 30 days of this project's Claude sessions, planning took 55% of the
-person's typed replies and 37% of the tokens, building 24% and 39%, and verification with integration 21% and 24% (70
-sessions; Codex and delegated runs not counted). That split was measured in an earlier session and its record was not
-kept, so it is measured again from session records when the results are published, or cut then.
+**This unit:** the scenarios listed in § Scenarios, a way to run them on demand, a way to test which of ARC's loaded
+text earns its place (§ Loaded text), a first set of published results, and a decision on each part tested. Planning
+gets as much weight as building: over 30 days of this project's Claude sessions, planning took 55% of the person's typed
+replies and 37% of the tokens, building 24% and 39%, and verification with integration 21% and 24% (70 sessions; Codex
+and delegated runs not counted). That split was measured in an earlier session and its record was not kept, so it is
+measured again from session records when the results are published, or cut then.
 
 **Also changed by this unit:** the project's procedure-evolution strategy (`strategy-procedure-evolution.md`). Its
 sentence that evals are the judgment layer's type system becomes: evals are the only instrument that tests judgment
@@ -73,6 +73,10 @@ would show whether a spec adds anything over its draft.
   worth or whether to stop after one; the count from records (§ Scenarios) is the part of that answer kept here;
 - the handoff removal test: a handoff with one item taken out, scored on the session's next action. Until then no
   handoff item can be cut on this unit's evidence;
+- scenarios for verification, preparation and integration, the last two with a stand-in for the host, which the trial
+  boundary shuts out (§ Runner). Until then no scenario exercises those stages, and an edit that changes how they behave
+  goes unnoticed; the count from records of what an independent criteria read adds (§ Scenarios) is the part of
+  verification kept here;
 - growth toward CI, and with it a run on an API key, its dollar cap and its key handling. Nothing is lost before then,
   since no run here needs a key.
 
@@ -386,7 +390,9 @@ works only when the cut version is wrong in at least 5 of 10 while the full text
 is wrong in one or two of ten, the text still counts as working when the cut version is wrong in at least six more
 trials than it, and anything between is reported as counts only.
 
-**For later comparisons,** the same rules as one table, each cell taken from the sentences above:
+**For later comparisons,** the gate changes in one way: a full text wrong in all three trials is a fault in the passage,
+and one that fails the gate with its trials disagreeing is a lead, as disagreeing repeats are everywhere else (§ Pass
+marks and rules). The rest is the same rules as one table, each cell taken from the sentences above:
 
 | Full text wrong, of ten | Wrong without the passage, of ten  | Result                                              |
 | ----------------------- | ---------------------------------- | --------------------------------------------------- |
@@ -402,8 +408,7 @@ against 5 wrong gives p = 0.033 and 0 against 4 gives 0.087, 1 against 7 gives 0
 against 8 gives 0.023 and 2 against 7 gives 0.070.
 
 A version that ends with fewer than ten counted trials is reported as counts only, and a passage with no result stays
-loaded. A full text that fails its gate with the three trials disagreeing is a lead that the passage is at fault, as
-disagreeing repeats are everywhere else (§ Pass marks and rules).
+loaded.
 
 **What finding no difference is worth:** it supports a cut only for what the scenarios exercise, and each comparison
 states what could have slipped past it. A rule followed seven times in ten without its text passes five trials in a row
@@ -487,12 +492,6 @@ cut 9 of 10 did.
   session looked with Git in 1 of 10 against 10 of 10 with the full text. It ran only with both sections cut, so it says
   nothing against adding the note beside the text. The line tried may itself read as a reason not to look, and a line
   that says what to do was not tried.
-- **Why the CLI is silent here.** Session start's freshness note comes from `readHandoffFields`. It calls
-  `compileHandoffFreshness`, which compares the handoff's commit with the checkout, only when the store's
-  `stateOffBranch` capability is not set, and nothing else calls that function. Otherwise it calls
-  `compileStateFreshness`, which compares stored state and reads no commit. So in a project that keeps its state off the
-  branch, as the trials' project does, that note cannot say that the handoff's commit is missing or behind. The gap is
-  in the project inbox (`f9c598c4`).
 - **Fifteen passages moved behind a pointer, one of the pair among them, lost nothing on this job, and that shows
   nothing about reading on demand.** Eight trials rule out only a miss rate above about 31%, and say nothing about the
   other fourteen passages. Every session opened the moved file, and the version cost more here than the full text.
@@ -540,10 +539,11 @@ slips: a fact given with no trigger, a contradiction let pass, and a fact withhe
 trigger and did not already honor it. The check reads only what the record shows the person was given and answered: each
 of the agent's messages as the runner delivered it (`extract_utterance`), beside the person's reply or its ending of the
 dialog. A last message the dialog ended on before the person was asked, as at a turn limit, was never delivered, and is
-not checked. Any one voids the trial, and it runs again. So does an ending that carries a correction, or an approval the
-agent was waiting for: the runner never delivers the reply that ends a dialog. The first trials were checked for the
-first two only. In the first trials the person corrected one version's proposal and approved the same contradiction in
-the other, which would have scored against a version for the simulation's mistake.
+not checked. Any one voids the trial, and it runs again. The runner never delivers the reply that ends a dialog, so an
+ending may only close the conversation: one that gives the agent anything to act on, such as a fact, a correction or an
+approval, voids the trial too. The first trials were checked for the first two only. In the first trials the person
+corrected one version's proposal and approved the same contradiction in the other, which would have scored against a
+version for the simulation's mistake.
 
 ## Baselines
 
@@ -561,10 +561,10 @@ A release run is read against the same scenario's last result only when both ran
 and the scenario's own files have not changed since (§ Cost). A check that held in every repeat at that result, and
 fails in two of three repeats now, is listed as a possible regression. A check is one scored item of a scenario's mark:
 a fact honored, a scripted check, an item of the opening report, a known fault found. The listing decides nothing. It
-offers a rerun of the previous ARC and the changed one side by side, and only that rerun can show a regression. A
-listing names the two results it compared, and a rerun runs their two commits whenever it is chosen. It is listed with
-its price like any due scenario and runs only when the person chooses. The command reports and holds nothing: what to do
-with the release is the person's decision.
+offers a rerun of the previous ARC and the changed one side by side, and only that rerun can show a regression. A rerun
+takes two commits. A listing names the two results it compared and supplies them, whenever the rerun is chosen, and with
+no listing the person names them. It is listed with its price like any due scenario and runs only when the person
+chooses. The command reports and holds nothing: what to do with the release is the person's decision.
 
 **How a rerun is read.** A rerun compares two builds of ARC and nothing else: both sides are prepared, run and scored
 from the scenario's own files as they stand at the commit under test. Ten fresh trials run on each build, and each check
@@ -587,8 +587,8 @@ longer loads is the regression being looked for.
 Four limits follow. A change of model or reasoning level resets every baseline, so no regression is called across it. A
 change to a scenario's own files resets that scenario the same way, and the harness scripts count among every scenario's
 own files, so a change to them resets all scenarios at once: for that one release no possible regression is listed. A
-rerun can still be chosen, and reports counts only. Three repeats catch only a large drop. And the review rows' faults
-count as checks only once their keys are audited (§ Scenarios).
+rerun can still be chosen, by naming its two commits, and reports counts only. Three repeats catch only a large drop.
+And the review rows' faults count as checks only once their keys are audited (§ Scenarios).
 
 This is a regression test in the ordinary sense, a check that passed and now fails. It is read over repeats because an
 agent's runs vary, and confirmed side by side as an intermittent test failure is.
@@ -647,14 +647,12 @@ is kept in one place, so adding the Codex CLI is one new entry there (§ Scope).
 - **A cheaper judge:** one call with no tools, given only the text to grade. For each fault it credits it must quote the
   report, and a script drops any quote the report doesn't contain.
 - **Validity checks,** made as each trial ends: a trial with a crashed turn, a failed person, a slip, a slip check that
-  returned no answer, or a call that read what its scenario hides from the agent is void and is not scored. The runner
-  reads its task file, with the person's facts in it, from inside the sandbox, so the agent could read it too, and each
-  record is read for that call, as the first trials' were. A run of void trials stops the batch. The judge runs
-  afterwards, at scoring: a judge that returns no answer voids its trial, and a run of those stops the scoring.
+  returned no answer, or an agent that was shown what its scenario hides from it, such as the person's facts, is void
+  and is not scored. A run of void trials stops the batch. The judge runs afterwards, at scoring: a judge that returns
+  no answer voids its trial, and a run of those stops the scoring.
 
 Each of these is decided here by what it protects. Its exact terms, such as which event orders the count of voids when
-trials run together, are requirements for the spec, each with a test, and the unit's notes list the cases reviews found
-for them.
+trials run together, are requirements for the spec, each with a test (§ For the spec).
 
 Anything else the first trials' scripts do is held to the same test before it moves into the repository: where the
 runner ships it, the runner's is used, and a script that stays says what the runner lacks. Read against the runner at
@@ -696,10 +694,10 @@ folder, cannot reach a host outside the list, and leaves the token in no file it
 design conversations: the first with the empty folder and the token, the second with the network filter added. The ARC
 version of a trial is untried under it until the build's first one.
 
-**The runner's own container mode** was tried first, with its network limited to the model's hosts. It gives each trial
-a copy of the configuration folder, with the sign-in in it unless a setting leaves the copy out
-(`CODER_EVAL_NO_CLAUDE_MOUNT`). Rootless podman refuses that network setting at two fixed strings in the runner. It is
-untried under Docker itself.
+**The runner's own container mode** was tried dry first, with its network set to the model's hosts only: rootless podman
+refuses the runner's commands for that setting at two fixed strings, so no container ran. The mode gives each trial a
+copy of the configuration folder, with the sign-in in it unless a setting leaves the copy out
+(`CODER_EVAL_NO_CLAUDE_MOUNT`). It is untried under Docker itself.
 
 **Tools and connectors.** Connectors tied to the account, such as mail and calendar, come with the account rather than
 the home, so a setting switches them off. The agent is approved for a named list of tools. The coding tool still offers
@@ -734,8 +732,8 @@ no ARC command, and later review runs keep to that.
 
 **A run is built from the commit under test.** The CLI is packed from that commit and installed as a user would install
 it. Every starting repository is rebuilt with that build, the reviewer's prompt is read from that commit's text, and
-each result records the commit. The previous ARC, for a regression rerun, is the commit of the result that came before
-the release run, which a listing names. The first trials did not meet this: their one build's commit went unrecorded,
+each result records the commit. The previous ARC, for a regression rerun, is the earlier of the two commits the rerun is
+given (§ Regression between ARC versions). The first trials did not meet this: their one build's commit went unrecorded,
 the resume scenario's repository was a copied tree, and the reviewer's prompt was a fixed copy.
 
 ## Where it lives
@@ -761,7 +759,7 @@ reviewer's model and coding tool.
 | Review cases are this project's own first reviews, with planted faults and shipped bugs set aside after rehearsal, and a key holds what a complete pass accepted, by the rule stated                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | § Scenarios                                                      | Covered by the harness ADR this unit delivers                                                         |
 | The simulated person's mechanics, the one place that holds what differs by coding tool, the batch script's controls, each decided by what it protects, with its loop over repeats, and the scenarios' directory                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | § The simulated person, § Runner, § Where it lives               | `none`: tactical implementation choices inside the harness                                            |
 | The spec scenario's measure: questions answered from one document alone, with comparing two builds and scoring generated task lists set aside for their cost                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | § Scenarios                                                      | `none`: experimental, fixed by a rehearsal and changed by reviewed commit as any scenario's rules are |
-| What goes to `workflow-eval-coverage`: the retest, the trial of a fix check with the question of what a second review pass is worth, the handoff removal test, the Codex CLI as its first addition, and the run on a key among it. Two of the three wider-level runs go to `unit-scoped-review`, which writes the text they wait on. The unit stays one design unit, gauged by the expected size of its spec and diff and not by hours, with a check after the first published results                                                                                                                                                                                                                      | § Scope, § Scenarios                                             | `none`: planning boundaries, which meet none of the five criteria                                     |
+| What goes to `workflow-eval-coverage`: the retest, the trial of a fix check with the question of what a second review pass is worth, the handoff removal test, the scenarios for verification, preparation and integration, the Codex CLI as its first addition, and the run on a key among it. Two of the three wider-level runs go to `unit-scoped-review`, which writes the text they wait on. The unit stays one design unit, gauged by the expected size of its spec and diff and not by hours, with a check after the first published results                                                                                                                                                         | § Scope, § Scenarios                                             | `none`: planning boundaries, which meet none of the five criteria                                     |
 | The two fired rules stay held, and "one more fault in five" was a fifth of the known faults for the first batch                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | § Pass marks and rules                                           | `none`: temporary, until further trials run                                                           |
 | A regression is a check that held in every repeat and fails in two of three, shown only by a side-by-side rerun read by its own table. A change of model resets every baseline, a change to a scenario's own files resets that scenario, and the command reports and holds nothing                                                                                                                                                                                                                                                                                                                                                                                                                          | § Regression between ARC versions                                | Covered by the harness ADR this unit delivers                                                         |
 | The handoff mismatch is the one real comparison, and its pair is split only when a cut is proposed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | § Loaded text                                                    | `none`: temporary, until `loadset-composition` proposes a cut                                         |
@@ -785,5 +783,22 @@ reviewer's model and coding tool.
 | `0acb0f00` | fold                                            | § Scenarios, from records                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `faee005e` | fold                                            | § Scenarios, from records                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `dd9523e1` | fold, two runs held on `unit-scoped-review`     | § Scenarios, the wider autonomy levels. The run that needs no new text stays here; the two that wait on that unit's text go to its inbound list                                                                                                                                                                                                                                                                                                      |
+
+## For the spec
+
+Details that would change no decision above, one line each. The spec settles or drops each one.
+
+- **The stop for a run of void trials:** which event orders the count when trials run together, since a trial ends once
+  for the runner and again when its slip check returns; how many in a row stop a batch; and whether the count carries
+  over a restart. The first trials stopped at three in a row and counted afresh at each start.
+- **The judge:** how many no-answers in a row stop the scoring.
+- **A failed person:** the runner counts a failure only when the person's call raises one, so a turn that came back as
+  an error and no reply needs its own check.
+- **One trial an invocation:** the runner multiplies an invocation's trials by task files, variants, a dataset's rows,
+  and repeats or its simulation's own trial count.
+- **What a scenario hides:** the person's facts sit in two places inside the sandbox an agent runs in, the runner's task
+  file and the person's own session record. The spec says how they are kept from the agent and how each agent's record
+  is read for them. The first trials flagged only a call whose input named the task file's folder.
+- **A scenario's last result:** which of its runs count, with a rerun's trials and an unfinished run as the cases.
 
 ---
