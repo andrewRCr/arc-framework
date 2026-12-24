@@ -3,12 +3,12 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import { acquireAdvisoryLock, releaseAdvisoryLock } from "../../src/lib/advisory-lock.js";
-import { InboxResultSchema } from "../../src/lib/inbox/types.js";
 import { RouteResultSchema } from "../../src/lib/inbox/route.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { parseEntryList } from "../../src/lib/store/kinds/entry-list.js";
 import { RoutingReceiptSchema, writeRoutingReceipt } from "../../src/lib/store/kinds/routing-receipt.js";
+import { parseInboxListing } from "../helpers/inbox-listing.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import { seededWorkUnitSubject, seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { identity, interruptGit, invoke, personalInbox, personalRef, projectInbox, projectInboxRef, refSnapshot,
@@ -22,7 +22,7 @@ const routeArgs = (id: string, version: string, source: string, destination: str
     ...(section === undefined ? [] : ["--section", section])];
 
 async function listing(root: string, list: string) {
-  const result = InboxResultSchema.parse(JSON.parse((await invoke(root, ["inbox", list, "--json"])).stdout));
+  const result = parseInboxListing(list, JSON.parse((await invoke(root, ["inbox", list, "--json"])).stdout));
   expect(result).toMatchObject({ state: "listed", list });
   if (result.state === "refused") throw new Error(result.reason);
   return result.entries;

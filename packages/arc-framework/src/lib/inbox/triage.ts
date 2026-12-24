@@ -5,7 +5,6 @@ import type { MalformedListEntry } from "../store/kinds/entry-list.js";
 import { inboxListStep } from "../store/pre-flip-steps.js";
 import { RemedySchema } from "../store/refusal.js";
 import { describeHome, EntryHomeSchema, shareEntryReadings } from "./entry-readings.js";
-import type { PartialErrandRead } from "./in-flight-entry.js";
 import { rowsInList } from "./listing.js";
 import { resolveEntryList, type ResolvedEntryList } from "./lists.js";
 import { NamedUnitSchema, readNamedUnits } from "./named-units.js";
@@ -14,7 +13,7 @@ import { QueueConflictSchema } from "./queue-conflicts.js";
 import { listErrandQueue, QueueMemberSchema, type QueueMember } from "./queue.js";
 import { leavingReceipt } from "./receipts.js";
 import { failure, withProvenance } from "./refusals.js";
-import { divideInbox, MalformedEntrySchema, ReadableEntrySchema, SetApartReasonSchema, type DividedInbox, type SetApartReads } from "./set-apart.js";
+import { divideInbox, MalformedEntrySchema, ReadableEntrySchema, SetApartReasonSchema, warnOfUnreadPartial, type DividedInbox, type SetApartReads } from "./set-apart.js";
 import { InboxWarningSchema, type InboxContext, type InboxOutcome, type InboxRefusal, type InboxRow, type InboxWarning } from "./types.js";
 
 const DAY_MS = 86_400_000;
@@ -76,7 +75,7 @@ export async function readInboxTriage({ reviewAfterDays }: { reviewAfterDays: nu
   if (described.status === "refused") return refuseTriage(described.refusal);
   const named = await readNamedUnits(inbox.result.rows, reads.work);
   if (named.status === "refused") return refuseTriage(named.refusal);
-  const warnings = [...unreadPartial(partial), ...found.result.warnings, ...named.result.warnings];
+  const warnings = [...warnOfUnreadPartial(partial), ...found.result.warnings, ...named.result.warnings];
   return { schemaVersion: 1, mode: "inbox-triage", state: "read", list: "personal",
     ...withQueued(divided.result, described.result, found.result.removals), queue: described.result,
     removalsSince: found.result.since.toISOString(), units: named.result.units, ...(warnings.length === 0 ? {} : { warnings }) };
@@ -145,9 +144,4 @@ function withQueued({ open, apart }: DividedInbox, queue: TriageRead["queue"], r
   return { undecided: open.filter(row => !isQueued(row)).map(row => ({ ...row, pastRemovals: removals.filter(({ id }) => id === row.id) })),
     setApart: [...open.filter(isQueued).map(row => ({ ...row, reasons: [place] })),
       ...apart.map(entry => isQueued(entry) ? { ...entry, reasons: [place, ...entry.reasons] } : entry)] };
-}
-
-function unreadPartial(partial: PartialErrandRead): InboxWarning[] {
-  return partial.kind !== "unreadable" ? [] : [{ code: "partial-errand-unread",
-    reason: `${partial.reason}. A partial Errand open in this clone may hold one of these entries.` }];
 }

@@ -75,6 +75,7 @@ export const PRODUCTION_SCHEMA_IDS = [
   "orphan-branch-sweep",
   "paused-work",
   "priority",
+  "project-inbox-result",
   "project-routing-promotion",
   "proposed-disposition-set",
   "recovery-audit-report",

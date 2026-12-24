@@ -6,9 +6,9 @@ import { expect, onTestFinished, vi } from "vitest";
 import type { Store } from "../../src/lib/store/contract.js";
 import type { StoreRecord } from "../../src/lib/store/read.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
-import { InboxResultSchema } from "../../src/lib/inbox/types.js";
 import { createTempRepo, cleanupTempDir, makeGitExec } from "./integration.js";
 import { createInboxHarness } from "./inbox-harness.js";
+import { parseInboxListing } from "./inbox-listing.js";
 import { seed, success } from "./store/suite-tools.js";
 import { runArc } from "../e2e/helpers.js";
 import { dispatchRegisteredCli } from "./registered-cli.js";
@@ -67,7 +67,7 @@ export async function repairCli(f: RepairCliFixture, args: readonly string[], op
 }
 export async function cliRows(f: RepairCliFixture, list: string) {
   const output = await repairCli(f, ["inbox", list, "--json"]);
-  const result = InboxResultSchema.parse(output.result);
+  const result = parseInboxListing(list, output.result);
   if (result.state === "refused") throw new Error(`${result.reason} ${result.remedy.text}`);
   return result.entries;
 }

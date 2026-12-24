@@ -6,10 +6,10 @@ import { TransientIdentityRecordSchema } from "../../src/lib/errand/identity-rec
 import { readWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { withoutEntry } from "../../src/lib/inbox/entry-text.js";
 import { ErrandQueueResultSchema } from "../../src/lib/inbox/queue.js";
-import { InboxResultSchema } from "../../src/lib/inbox/types.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { parseEntryList } from "../../src/lib/store/kinds/entry-list.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
+import { parseInboxListing } from "../helpers/inbox-listing.js";
 import { errandQueue, identity, invoke, personalInbox, projectInbox, refSnapshot, repository } from "../helpers/store-locus-inbox-fixture.js";
 import { git } from "./helpers.js";
 
@@ -31,7 +31,7 @@ async function setQueue(root: string, members: Member[], exitCode = 0, expectedV
   if (listed?.state === "refused") throw new Error(listed.reason);
   const seen = new Map<string, string>();
   for (const list of ["personal", "project"] as const) {
-    const inbox = InboxResultSchema.parse(JSON.parse((await invoke(root, ["inbox", list, "--json"])).stdout));
+    const inbox = parseInboxListing(list, JSON.parse((await invoke(root, ["inbox", list, "--json"])).stdout));
     if (inbox.state === "refused") throw new Error(inbox.reason);
     for (const { id, version } of inbox.entries) seen.set(`${list}:${id}`, version);
   }
@@ -91,7 +91,7 @@ it("refuses duplicate IDs unchanged, accepts repaired stdin, and starts only the
   expect(stored).toEqual(expect.arrayContaining(members));
   for (const [list, expected] of [["personal", [collision, conflicted, later]], ["project", [chosen]]] as const) {
     const listed = await invoke(root, ["inbox", list, "--json"]);
-    const inbox = InboxResultSchema.parse(JSON.parse(listed.stdout));
+    const inbox = parseInboxListing(list, JSON.parse(listed.stdout));
     expect(inbox).toMatchObject({ state: "listed", entries: expected.map(({ id }) => ({ id })) });
   }
 

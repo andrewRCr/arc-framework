@@ -2,7 +2,8 @@
 export { listInbox, rowsInList } from "./listing.js";
 export { InboxResultSchema, InboxRowSchema, InboxWarningSchema, type InboxContext, type InboxResult, type InboxRow, type InboxOutcome, type InboxRefusal, type InboxWarning } from "./types.js";
 export { readInboxTriage, InboxTriageResultSchema, type InboxTriageResult } from "./triage.js";
-export { divideInbox, SetApartReasonSchema, type DividedInbox, type SetApartEntry, type SetApartReads, type SetApartReason } from "./set-apart.js";
+export { ProjectEntrySchema, ProjectInboxResultSchema, readProjectInbox, type ProjectEntry, type ProjectInboxResult } from "./project-inbox.js";
+export { divideInbox, SetApartReasonSchema, warnOfUnreadPartial, type DividedInbox, type SetApartEntry, type SetApartReads, type SetApartReason } from "./set-apart.js";
 export { NamedUnitSchema, readNamedUnits, type NamedUnit } from "./named-units.js";
 export { firstSentence, OPENING_MAX_CHARACTERS, openingSentence, readOpening } from "./opening.js";
 export { areasIn, unlistedAreaWarnings } from "./area-warnings.js";
@@ -14,7 +15,7 @@ export { latestRoutingReceipt, readRoutingReceipts, readSavedReceipts, latestRec
 export { listErrandQueue, setErrandQueue, ErrandQueueResultSchema, ErrandQueueSetRequestSchema, type ErrandQueueResult, type QueueMember } from "./queue.js";
 export { resolveQueueExecutionOffer, type QueueExecutionOffer, type QueueOfferProblem } from "./offer.js";
 export { openErrandHolding, type EntryErrandHome } from "./errand-home.js";
-export { inboundPendingFigures } from "./pending.js";
+export { entryAgeDays, inboundPendingFigures, isDueForReview } from "./pending.js";
 export { prepareErrandAdoption, type ErrandAdoption } from "./errand-adoption.js";
 export { prepareErrandReturn, type ErrandReturn } from "./errand-return.js";
 export { removePartialOrigin, type EntryRemoval } from "./partial-origin.js";
@@ -36,5 +37,5 @@ export { readMoveRequests, RouteRequestSchema } from "./route-request.js";
 export type { MoveRequest } from "./route-place.js";
 export { removeEntries, readEntryRemoval, readEntryRemovals, EntryRemoveRequestSchema, EntryRemoveResultSchema, type EntryRemovalRequest, type EntryRemoveResult } from "./remove.js";
 export { describeHome, EntryHomeSchema, readOpenUnit, shareEntryReadings, type EndedErrand, type EntryHome, type EntryReadings, type OpenUnitRead, type OpenWorkReader } from "./entry-readings.js";
-export { describeWaitValues, readReadiness, readWait, type EntryReadiness, type EntryWait, type WaitTarget, type WaitValue } from "./readiness.js";
+export { describeWaitValues, EntryStatusSchema, EntryWaitSchema, readReadiness, readWait, type EntryReadiness, type EntryStatus, type EntryWait, type WaitTarget, type WaitValue } from "./readiness.js";
 export { warnOfWaits, type WrittenWait } from "./wait-warnings.js";

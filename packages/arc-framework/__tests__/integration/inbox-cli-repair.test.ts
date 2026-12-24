@@ -389,10 +389,11 @@ it("abandons a partial Errand without changing its capture or queue", async () =
   const seen = (await cliRows(f, "project"))[0]?.version;
   expect(await repairCli(f, ["errand", "queue", "set", "-"], { stdin: JSON.stringify({ schemaVersion: 1, members: [{ inbox: "project", id: "12345678", expectedVersion: seen }], expectedVersion: null }) })).toMatchObject({ result: { state: "set" } });
   expect(await repairCli(f, ["errand", "open", "partial-abandon", "--from-inbox", "project:12345678", "--json"])).toMatchObject({ result: { outcome: "applied" } });
-  const before = await cliRows(f, "project"), queue = await repairCli(f, ["errand", "queue", "--json"]);
+  const kept = async () => (await cliRows(f, "project")).map(({ id, version, raw }) => ({ id, version, raw })), before = await kept(), queue = await repairCli(f, ["errand", "queue", "--json"]);
   const abandoned = await repairCli(f, ["errand", "abandon", "partial-abandon", "--json"]);
   expect(abandoned, JSON.stringify(abandoned)).toMatchObject({ result: { outcome: "applied" } });
-  expect(await cliRows(f, "project")).toEqual(before);
+  expect(await kept()).toEqual(before);
+  expect(await cliRows(f, "project"), "nothing sets it apart any more").toMatchObject([{ status: "ready" }]);
   expect((await repairCli(f, ["errand", "queue", "--json"])).result).toEqual(queue.result);
   expect(await readWorktreeMarker(f.cwd)).toEqual({ kind: "absent" });
   expect((await f.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(f.head);

@@ -8,7 +8,7 @@ import { errandInFlight } from "./in-flight-check.js";
 import type { PartialErrandRead } from "./in-flight-entry.js";
 import type { ResolvedEntryList } from "./lists.js";
 import { leavingReceipt } from "./receipts.js";
-import { InboxRowSchema, type InboxContext, type InboxOutcome, type InboxRow } from "./types.js";
+import { InboxRowSchema, type InboxContext, type InboxOutcome, type InboxRow, type InboxWarning } from "./types.js";
 
 /** one reason: a partial Errand open in this clone works on the entry, an edit made after it moved brought it back, it has
  * an open conflict, or its list's grammar refuses it */
@@ -60,6 +60,15 @@ export async function divideInbox({ rows, malformed }: { rows: readonly InboxRow
   divided.apart.push(...malformed.map(({ id, section, title, bytes, reason }) => ({ ...(id === undefined ? {} : { id }), section, title, raw: bytes,
     reasons: [{ kind: "malformed" as const, reason }] })));
   return { status: "ok", result: divided };
+}
+
+/** warn that no entry could be set apart as in flight, because the clone's partial Errand could not be looked for
+ * @param partial - the reading that a listing's entries were divided by
+ * @returns one warning, or none when the reading was complete
+ */
+export function warnOfUnreadPartial(partial: PartialErrandRead): InboxWarning[] {
+  return partial.kind !== "unreadable" ? [] : [{ code: "partial-errand-unread",
+    reason: `${partial.reason}. A partial Errand open in this clone may hold one of these entries.` }];
 }
 
 /** the place an entry that is listed again had gone to, while that place takes entries or cannot say that it does not */

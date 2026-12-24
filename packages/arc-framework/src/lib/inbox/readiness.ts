@@ -1,29 +1,35 @@
 /** whether an entry can start, by its kind and what it waits for: one answer wherever an entry is shown, offered or reviewed */
+import { z } from "zod";
 import { SlugSchema } from "../kernel/index.js";
-import type { OpenWorkType } from "../store/open-work.js";
 import type { EntryReadings } from "./entry-readings.js";
 import { errandHome } from "./errand-home.js";
 import { rowsInList } from "./listing.js";
 import type { InboxRefusal, InboxRow } from "./types.js";
 
 /** what a value on a wait was found to name: open work by its present name, or the inbox an entry is in */
-export interface WaitTarget { readonly type: OpenWorkType | "partial-errand" | "inbox"; readonly name: string }
+export const WaitTargetSchema = z.strictObject({ type: z.enum(["work-unit", "cohort", "errand", "partial-errand", "inbox"]), name: z.string() });
+/** one such thing */
+export type WaitTarget = z.infer<typeof WaitTargetSchema>;
 
 /** one value in backticks on a wait. `found` holds what it names, so it is empty for a date, for a value that matches
  * nothing, and for one that cannot be checked. `reason` says why it has its state, and reads on from the value itself. */
-export interface WaitValue {
-  readonly value: string;
-  readonly kind: "date" | "entry" | "name" | "unchecked";
-  readonly state: "open" | "over" | "unknown";
-  readonly found: readonly WaitTarget[];
-  readonly reason: string;
-}
+export const WaitValueSchema = z.strictObject({ value: z.string(), kind: z.enum(["date", "entry", "name", "unchecked"]),
+  state: z.enum(["open", "over", "unknown"]), found: z.array(WaitTargetSchema), reason: z.string() });
+/** one such value */
+export type WaitValue = z.infer<typeof WaitValueSchema>;
 
 /** a wait: its line as it was written, words included, and each value in backticks on it */
-export interface EntryWait { readonly line: string; readonly values: readonly WaitValue[] }
+export const EntryWaitSchema = z.strictObject({ line: z.string(), values: z.array(WaitValueSchema) });
+/** one entry's wait */
+export type EntryWait = z.infer<typeof EntryWaitSchema>;
+
+/** whether an entry can start: it can, something it waits for is open, someone has to decide first, or its wait has to be checked */
+export const EntryStatusSchema = z.enum(["ready", "waiting", "needs-decision", "needs-look"]);
+/** one such status */
+export type EntryStatus = z.infer<typeof EntryStatusSchema>;
 
 /** an entry's one status, with its wait if it has one. a ready entry that has a wait is one whose wait looks over. */
-export interface EntryReadiness { readonly status: "ready" | "waiting" | "needs-decision" | "needs-look"; readonly wait: EntryWait | null }
+export interface EntryReadiness { readonly status: EntryStatus; readonly wait: EntryWait | null }
 
 /** decide whether an entry can start. that it is in flight, in conflict or back from a move is no part of this.
  * @param entry - the entry as its list shows it

@@ -53,3 +53,5 @@ export const InboxResultSchema = z.discriminatedUnion("state", [
 ]);
 /** the complete registered listing result */
 export type InboxResult = z.infer<typeof InboxResultSchema>;
+/** a listing that could not be made */
+export type RefusedInboxResult = Extract<InboxResult, { state: "refused" }>;
