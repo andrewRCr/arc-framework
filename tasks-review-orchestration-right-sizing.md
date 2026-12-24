@@ -866,9 +866,6 @@ continuation, session start follows the split, and the asks read what they show 
   input, in one vocabulary for both vehicles, and the CLI carries a fix round from fixing to re-entry with the caller
   supplying judgments only.
 
-- _Note:_ Re-checked at this phase's entry: `notes-review-orchestration-right-sizing.md` § Phase 6's entry re-check.
-  Each builder gets the re-check's report.
-
     - `[x]` **6.1.a One vocabulary for the head-bound vehicles**
         - Every printed review result whose next action is not terminal carries `continuation`
           (`review-continuation.ts`): the remedies' argv and exact stdin, the members only the caller supplies, and an
@@ -896,16 +893,18 @@ continuation, session start follows the split, and the asks read what they show 
           Errand's round carries no answers (notes § Task 6.1.c). The older-head disposal runs through the reference.
 
     - `[ ]` **6.1.d Waits, pauses and readings**
-        - Build `test-first` (one behavior at a time):
-            - a status that says review is owed states the obligation level
-            - a hosted wait returns the check state, and a machine wait a handle with a deadline and progress
-            - an Owner decision is a typed pause answered by reference, Task 5.2.b's ask reference, not by echoing
-              the offer
-            - every result in 6.1.a's inventory gives a short reading first, with JSON behind a flag, the checkpoint
-              and the merges included, which refuse `--json` today; their help, schema queries and the tests that
-              parse their output change with them
-        - An Errand's entry request is composed as now until `review-request-contracts` lands; the dispatch carries
-          every request after it.
+        - A status that says review is owed states its obligation level; a hosted wait returns the check state, and a
+          machine wait a handle with a deadline and progress (`hosted/await-checks.ts`); an Owner decision is an
+          `owner-decision` pause answered by the offer's reference. Every result in 6.1.a's inventory, the checkpoint
+          and the merges included, prints a short reading first (`command-result-reading.ts`), with its JSON behind
+          `--json` on the same exit status. A singleton's code read owed on its pull request is named, by status and by
+          the checkpoint's closure arm, as a code-only follow-up hosted request from one composer
+          (`owed-hosted-read-request.ts`; notes § Task 6.1.d's second half). An Errand's entry request is composed as
+          now until `review-request-contracts` lands.
+
+- _Outcome:_ A head-bound review result names what runs next as a command line with its input, reads first as text,
+  and carries a fix round by one reference. Publication's first hosted request on a singleton read only by a hosted
+  source, which looped before, now discharges the read it owes.
 
 ### `[x]` **6.2 Publication, the change request and the landing asks — D1.2, D2.4, D2.9, D2.12**
 
