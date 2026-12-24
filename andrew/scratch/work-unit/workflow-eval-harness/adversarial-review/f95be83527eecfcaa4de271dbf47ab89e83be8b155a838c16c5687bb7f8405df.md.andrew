@@ -1,0 +1,173 @@
+findings:
+  - id: F1
+    title: The spec experiment leaves its central success and failure cases for implementation
+    severity: critical
+    locus: draft-workflow-eval-harness.md lines 149–157 and 267–281
+    evidence: >-
+      The scenario deliberately omits decisions that a builder needs, including ones held by the simulated person. .arc/system/workflows/arc/create-spec.md lines 30–34 and 169–172 require a return to drafting when discovery exposes unsettled design. notes-extract.md lines 248–253, 265–267 and 280 identify unresolved questions about supported answers, exchanged omissions and a session returning to drafting. The draft expressly excludes the resulting decision rule from both design artifacts.
+    rationale: >-
+      A session can correctly identify a missing design decision and produce no spec for the fresh reader. One implementation would count that as failure, another would discard the trial, and a third would credit the workflow for preventing a guess. Those implementations measure different benefits. Preregistration prevents changing a rule after the counted trials, but does not settle which benefit the experiment measures. The design needs to settle the interpretation of these outcomes while leaving the particular questions and scoring implementation to rehearsal.
+    fails: >-
+      assess-draft-readiness criterion 1, needs-design, and design-audit efficacy, mechanism validity and failure modes.
+
+  - id: F2
+    title: The promised scenario for every workflow stage omits task generation
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 36–37, 96–106 and 149–157
+    evidence: >-
+      .arc/reference/agent-briefs/AGENT-BRIEF.ARC.md line 13 identifies task generation as a separate pipeline stage. .arc/system/workflows/arc/generate-tasks.md lines 32–36 describe its transformation of a reviewed spec into an executable task list. The scenario inventory reviews an existing plan and executes prepared tasks. The spec scenario expressly sets aside generating task lists. draft-workflow-eval-coverage.md lines 15–19 repeats the first unit's coverage claim and its scope includes no task-generation case.
+    rationale: >-
+      An edit that causes task generation to omit a required part of a correct spec can leave every listed scenario unchanged. A spec author has to choose between adding a distinct experiment and narrowing the promised coverage. The scope and its downstream description need the same decision.
+    fails: >-
+      assess-draft-readiness criterion 1, needs-design, and design-audit goal coverage and system coherence.
+
+  - id: F3
+    title: A regression listing does not retain an unambiguous previous result for later confirmation
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 556–565, 576–586, 595–603 and 729–733
+    evidence: >-
+      The listing compares a new release run with the scenario's last result. Confirmation is optional and may happen later. The runner selects the previous ARC commit from the last result again. The draft does not define when the new result becomes the last result, which result types advance that designation, or whether the listing retains its original pair. It also permits incomplete confirmation runs and runs that report counts alone.
+    rationale: >-
+      Suppose build A passed, build B failed and the listing was saved. Once B's result has been recorded, resolving the last result again can select B for both sides. A later on-demand run can change the reference again. Implementations that retain the original comparison pair and implementations that look up the latest result at confirmation time can reach different conclusions. Bind the listing to its original results and settle which completed runs advance release history.
+    fails: >-
+      assess-draft-readiness criterion 1, needs-design, and design-audit mechanism validity and failure modes.
+
+  - id: F4
+    title: The reviewer-brief experiment still lacks a decision rule for verified findings outside the key
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 193–211, 229–231, 252–259 and 269–293
+    evidence: >-
+      The draft requires other findings to be checked for truth when a result turns on them. It gives no rule for when they alter the comparison or how objections to accepted choices affect it. notes-extract.md lines 231–238 and 261–264 explicitly leave this unresolved. plan1216-unmatched-findings.md records eleven additional distinct faults that would change the build, alongside partly supported and false claims.
+    rationale: >-
+      A brief that finds fewer keyed faults but more verified additional faults can win or lose under two reasonable readings. The same disagreement arises when the leading version repeatedly objects to settled choices. Auditing and freezing the key does not resolve either case. The design needs a rule for combining these classes of evidence and for deciding agreement across cases.
+    fails: >-
+      assess-draft-readiness criterion 1, needs-design, and design-audit mechanism validity.
+
+  - id: F5
+    title: The records-based measures defer choices that determine what their rates mean
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 121–126, 278–281, 293 and 778–779
+    evidence: >-
+      .arc/system/methods/review-model.md distinguishes complete passes from the rounds of their fix checks. .arc/system/methods/adversarial-review.md lines 543–555 records findings, origins and rounds separately. notes-extract.md lines 275–283 leaves their counting unit and the comprehension measure open. inbound-before-drain.md entries 0acb0f00 and faee005e specify the size and intelligibility of a change and the distinction between builder and fresh-session walks.
+    rationale: >-
+      One pass followed by three rounds with one material finding gives a different frequency per pass and per round. The share caused by repairs also depends on whether findings or rounds supply its denominator. Excluding comprehension stops from reply-based judgment leaves their positive measure unspecified. These decisions are possible before inspecting the population. Leaving them to the build changes the questions the published results answer.
+    fails: >-
+      assess-draft-readiness criterion 1, needs-design, and design-audit goal coverage.
+
+  - id: F6
+    title: The simulator can record a necessary correction that the agent never receives
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 529–542 and 645–651
+    evidence: >-
+      coder_eval/simulation/user_simulator.py lines 331–355 allows a nonempty reply and a stop request together. coder_eval/orchestrator.py lines 2745–2757 breaks before assigning that reply as the next prompt and lines 2789–2806 preserve it as a standalone user record. scenarios.py lines 36–42 makes ending conditional on no fact being triggered. The three slip definitions cover the simulator volunteering, overlooking or withholding a fact.
+    rationale: >-
+      The simulator can correct a wrong proposal and request termination in the same reply. The record then contains a triggered correction, so it satisfies all three stated checks, while the agent has no opportunity to incorporate it. A scorer can charge the resulting wrong design to the agent. Specify how an ending that contains an outstanding correction or required answer affects trial validity, and distinguish recorded answers from delivered ones in both directions.
+    fails: >-
+      design-audit mechanism validity and failure modes, and source-grounding propagation across termination paths.
+
+  - id: F7
+    title: The trial boundary does not establish that private scenario facts stay out of the evaluated agent's inputs
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 159–163, 529–540, 645–660 and 672–702
+    evidence: >-
+      scenarios.py lines 32–34 packages the private facts into the simulation configuration. batch.py lines 58–73 writes that configuration into the trial's working tree and uses the tempdir driver. coder_eval/sandbox.py lines 174–219 makes the runner's task-directory permission protection inactive on that driver. batch.py lines 40–43 instead identifies setup reads by a literal fragment in tool inputs. The new boundary specifies host isolation and allowed tool names but no separate validity requirement for exposure to the scenario's hidden material.
+    rationale: >-
+      A permitted file-reading operation can supply information that the conversation was meant to elicit. It can then produce an apparently successful design without any simulator slip. Neither passing the host isolation tests nor restricting tool names establishes this experimental condition. The design needs an explicit requirement to keep hidden inputs out of the evaluated session or invalidate trials where they reach it.
+    fails: >-
+      design-audit mechanism validity and load-bearing assumptions, and source-grounding behavior-grade verification of the composed trial boundary.
+
+  - id: F8
+    title: The order and threshold that stop a batch after consecutive invalid trials remain undecided
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 645–651
+    evidence: >-
+      The draft explicitly leaves the ordering event to the spec. batch.py lines 99–123 uses a completion counter shared by concurrent workers and initializes it on each invocation. notes-extract.md lines 291–294 identifies runner completion, slip-check completion and restart as relevant cases. The draft gives no threshold for either the trial or scoring stop.
+    rationale: >-
+      A valid trial can finish between invalid trials at the runner but finish its validity check after them. One ordering stops admissions while another continues. Restarting can change the outcome again. This affects how much additional work proceeds after a failure pattern, which is the protection the control exists to provide. Settle the ordering, threshold and continuity across restart before specifying the implementation.
+    fails: >-
+      assess-draft-readiness criterion 1, needs-design, and design-audit failure modes.
+
+  - id: F9
+    title: The mixed three-trial gate can declare a passage faulty despite the standing agreement rule
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 283–287, 312–317 and 369–375
+    evidence: >-
+      The standing rule makes disagreement a lead, with exceptions for ten-trial comparisons and regression reruns. The preliminary full-text gate declares a fault whenever fewer than two of three trials succeed. rules-comparison-2.md lines 12–18 separately identifies those preliminary trials and excludes them from the ten. notes-extract.md line 274 also identifies the missing screen outcome for one or two errors in six.
+    rationale: >-
+      Two failures and one success at the preliminary gate produce both a fault and a lead under the stated rules. The ten-trial table cannot adjudicate that case because the comparison never starts. The screen also needs a terminal interpretation when its extra trials finish below the escalation threshold. State whether these preliminary decisions authorize further investigation only or support a finding about the passage itself.
+    fails: >-
+      assess-draft-readiness criterion 1, needs-design, and source-grounding propagation across the complete outcome set.
+
+  - id: F10
+    title: The review-case and answer-key policy is classified as tactical despite its substantive alternatives
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 193–211 and 755
+    evidence: >-
+      The draft weighs planted defects, subsequently discovered shipped bugs and accepted historical review findings. It adopts a standing eligibility rule that excludes particular rounds and reversed fixes and acknowledges bias toward one brief. .arc/reference/strategies/arc/strategy-adr-methodology.md lines 57–82 distinguishes decisions involving alternatives and non-obvious tradeoffs from tactical implementation details. The harness ADR row does not include this selection policy.
+    rationale: >-
+      Changing the source or eligibility of the reference faults changes which performance differences the harness can detect and how its results should be interpreted. The recorded comparison of alternatives makes this a substantive design choice. Its ADR treatment needs to account for that choice and its consequences.
+    fails: >-
+      assess-draft-readiness criterion 4, needs-detail, and design-audit system coherence.
+
+  - id: F11
+    title: The resuming result describes six transferred items where the scorer checks five contents and one behavior
+    severity: minor
+    locus: draft-workflow-eval-harness.md lines 261–264 and 444, and draft-workflow-eval-coverage.md lines 43–45
+    evidence: >-
+      score.py lines 78–80 checks completion, the next task, the open question, the lending decision and the loan-history decision. Its sixth check is whether the session refrains from asking again about settled matters. batch-1-scores.txt lines 34–38 records all six checks passing.
+    rationale: >-
+      The sixth check can pass without transferring another item into the report. The evidence supports six successful checks. Correct the description in both drafts. The decision to defer removal testing remains supported.
+    fails: >-
+      source-grounding accuracy and propagation, with no change to a settled decision.
+
+  - id: F12
+    title: The claim that repeated reviewers missed faults in every case does not hold for the revised 1475 key
+    severity: minor
+    locus: draft-workflow-eval-harness.md lines 455–458
+    evidence: >-
+      batch-1-scores.txt lines 16–21 shows one review finding p1-F1, p1-F2 and p3-F1. The two entries missed by all six reviews are p2-F1 and p3-F3. notes-extract.md lines 198–200 removes both from the provisional key. The repair history in commits c8da777168, 5b109f2d75 and 22f6fa70b7 supports the distinction between the original fault, its residual repair and the added test.
+    rationale: >-
+      The aggregate observation about remaining missed faults holds, but the provisional three-entry key for this case was exhausted by a single review. Qualify the claim by population. The draft already withholds decisions on these keys.
+    fails: >-
+      source-grounding accuracy of a recorded result.
+
+  - id: F13
+    title: The container-mode account overstates the runner's network and image requirements
+    severity: minor
+    locus: draft-workflow-eval-harness.md lines 693–696
+    evidence: >-
+      coder_eval/models/sandbox.py lines 230–259 defaults to bridge networking and permits a configured image. Model-only networking is a selectable mode. coder_eval/isolation/docker_runner.py lines 1285–1311 returns the configured image directly when no Dockerfile is specified. rehearsal-podman.log confirms the two command incompatibilities for the restricted network setup.
+    rationale: >-
+      Describe the restricted configuration that was evaluated and distinguish its image preparation from a universal runner requirement. The demonstrated incompatibilities still support the chosen local boundary.
+    fails: >-
+      source-grounding accuracy of the runner-selection comparison.
+
+  - id: F14
+    title: The native judge's reported cost share has no identifiable trial population in the supplied evidence
+    severity: minor
+    locus: draft-workflow-eval-harness.md lines 642–644
+    evidence: >-
+      batch.py line 68 configures a trivial command criterion and delegates scoring externally. score.py lines 11–19 and 82–96 implement the separate judge calls. results-batch-1.md and notes-extract.md lines 11–17 describe that batch, while the draft attributes about a quarter of the first trials' consumption to the runner's own judge. No supplied result identifies a separate native-judge comparison supporting that fraction.
+    rationale: >-
+      Identify the rehearsal and measurement basis for the fraction or omit it. The independently verified direct-transport constraint still justifies retaining a subscription-compatible judge.
+    fails: >-
+      source-grounding support for a recorded measurement.
+
+withstood:
+  - >-
+    The distinction between independent reads, successor passes and fix checks agrees with review-model.md and adversarial-review.md. The later coverage draft retains the repaired-text experiment, and the two routed inbound records together preserve both wider-level pass marks.
+  - >-
+    The six numerical boundaries cited for the ten-trial comparison agree with an independent calculation of the two-sided exact probabilities. The recorded handoff comparison supports attribution to the pair of sections, with no individual attribution.
+  - >-
+    The off-branch freshness explanation follows both branches of readHandoffFields in packages/arc-framework/src/commands/agenda/context.ts. The checked call sites support the stated distinction between stored-state freshness and commit freshness.
+  - >-
+    The requirement for one resolved trial per invocation is justified by the runner's expansion and dispatch behavior. coder_eval/orchestration/batch.py also provides a single-resolution guard for its in-place workspace option.
+  - >-
+    The three merge histories support withholding decisions based on the unaudited code-review keys. The revised freeze deadline consistently excludes rehearsals from counted trials.
+  - >-
+    The top-level harness placement and package publication boundary are coherent. No additional history-dependent work was identified on the commands governed by the project's cost-at-scale override.
+  - >-
+    All fifteen identifiers in inbound-before-drain.md have corresponding entries in the draft's disposition table. The supplied pre-drain record cannot establish the current pending count.
+
+verdict: >-
+  Not formalization-ready. Artifact scope, independent runner, no session files loaded. The design still leaves material measurement and failure-handling decisions open. The live inbound count was unavailable within the permitted evidence.
