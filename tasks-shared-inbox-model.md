@@ -534,18 +534,11 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
 - _Goal:_ Housekeeping can say how the pool is moving, and a list says that it is filling up before a write is refused.
 
     - `[ ]` **5.2.a Four reports with the review**
-        - `--review` also returns how many entries arrived and left in the last 30 days; the reader's captures that
-          someone else declined in that time; how many entries wait on unstarted design units, with the age of the
-          oldest; and the entries set apart, with their reasons. Each is read once. The list as it stood then is a store
-          read of its own, passed on by the same wrappers: the newest version of a record saved by a given time, found
-          by following the first parent of each commit on its ref.
-        - Build `test-first` (one behavior at a time):
-            - movement compares the list with its newest version at least 30 days old, and in a list where two clones'
-              histories meet, entries that came in from the other line since then count as arrivals
-            - a younger list is compared with its first version, and the report says so
-            - someone else's decline is reported from the project inbox and from an open unit's list, and the reader's
-              own is not
-            - a unit that has started is not counted among the unstarted ones
+        - `readReviewReports` in `review-reports.ts` uses the review's own readings, a new store read, `pastVersion`,
+          and a form of `pastRemovals` that covers the project inbox and open units' lists. One that cannot be made is
+          `null`, with a warning.
+        - An entry that moved elsewhere counts as having left. A parked unit, and one being planned, count as started.
+        - The dates are those of the clones that saved, so a wrong clock shifts what counts as 30 days ago.
 
     - `[ ]` **5.2.b A list nearing its cap says so**
         - A write that leaves any inbox or inbound list over 80% of the cap says so and names the list. That covers
