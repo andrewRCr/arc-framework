@@ -53,7 +53,23 @@
   the session did not recommend is brought a plan first.
 - **Folds outside the spec, round 1:** `errand-merge-release`'s inbound list has the same gap in its first step (F3),
   and `6b9c5287` names the full rebuild (F10).
-- **Round 1's report:** `653f2d0a7d814cf3ed0eb3e7a31ac351d73cebfc307c72417a6f491e18b69b82.md`, with the look files below.
+- **Fix check, round 2,** over the spec at `aabf4b0a98baba53fb109d42245d8acc7262d5895a1e5e3ce8f8da478535ffb9`: 8 findings by
+  an independent reader, graded by the reader as 3 critical and 5 major, and verified as 2 critical, 3 major and 3
+  minor. None was refuted. Nothing from this round is in the spec yet. Proposed:
+    - F1 and F2 (`cross-clone-authority`, seventh look): entry IDs could repeat across clones, and two differing answers
+      could never be settled. One clone runs a granted Errand at a time, named in the grant by its machine ID
+      (`getOrCreateMachineId`), and a run moves by leaving and resuming or on the person's word.
+    - F3 and F8 (`head-evidence`, second look): the condition that the log holds an act on the exact head is met by the
+      newer build's own review, and contradicts a merge given at a change gate, which has no log. Take it out and state
+      the limit.
+    - F6: the prerequisite on the change request says only the outcome this design needs.
+    - F4, F5 and F7: not fixed. F4 equals a change made just after a start. F5, an old confirmation replayed after a
+      withdrawal, falls under the limit D2.8 states. F7 is the two file names D2.10 already states, 164 bytes for each
+      finished Errand.
+- **The question round 1 left open is reopened:** round 2 found critical and major problems in D2.3 to D2.5 and D3.11.
+- **Round 1's report:** `653f2d0a7d814cf3ed0eb3e7a31ac351d73cebfc307c72417a6f491e18b69b82.md`, with the look files below. **Round 2's prompt and
+  report:** `97ca6ebdb04734a01e1f4f036607fefa06f35dcc5627ef5ba421d76edd272b05.md` and
+  `993f6fc966ab8aaf4b14fcaec154b720d1a4a31e999f3f6fb5397dca8ffaacfb.md`.
 - **Kept look files,** in this unit's `adversarial-review/` scratch folder: the pass's prompt
   `6588faae995f99a2c32d70a55b121bd17e63c8b6b66b423a049494c04fabec8a.md` and report
   `736bc64caed56879e5d7a5f77d1bb6f5561364f8150a917d17f87738d6fcc25d.md`; round 1's prompt
