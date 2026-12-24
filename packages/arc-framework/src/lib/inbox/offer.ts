@@ -1,15 +1,18 @@
 /** queue offers are read-only selections with separate left-out and conflict reports */
 import { z } from "zod";
 import { readQueueState, type QueueState } from "./queue-storage.js";
-import { resolveEntryList } from "./lists.js";
+import type { ResolvedEntryList } from "./lists.js";
 import { rowsInList } from "./listing.js";
-import { listCoordinate } from "./receipts.js";
+import { latestReceiptFrom, listCoordinate } from "./receipts.js";
 import { findCameBack, leaveCameBack } from "./came-back.js";
-import { openErrandHolding } from "./errand-home.js";
+import { shareEntryReadings, type EntryReadings } from "./entry-readings.js";
+import { errandHome } from "./errand-home.js";
 import { entryConflictReason } from "./conflicts.js";
+import { leaveInFlight } from "./in-flight-check.js";
+import { describeWaitValues, readReadiness, type EntryReadiness } from "./readiness.js";
 import type { StoreRecord } from "../store/read.js";
 import type { QueueReference } from "./queue-ranks.js";
-import type { InboxContext, InboxOutcome } from "./types.js";
+import type { InboxContext, InboxOutcome, InboxRefusal } from "./types.js";
 /** one queue member which cannot currently start */
 export const QueueOfferProblemSchema = z.strictObject({ inbox: z.enum(["personal", "project"]), id: z.string(), reason: z.string(), remedy: z.strictObject({ text: z.string() }) });
 /** a typed queue problem shared by startup and close contracts */
@@ -21,7 +24,7 @@ export interface QueueExecutionOffer {
   skipped: QueueOfferProblem[];
 }
 /** find the first member eligible for an execution offer without changing queue state
- * @param context - store and identity
+ * @param context - store, identity, clock and the worktree whose clone may hold an entry in flight
  * @param parentCheckoutPath - warm parent checkout for a continuation
  * @returns first offer and individual reports, or unreadable queue evidence
  */
@@ -31,11 +34,12 @@ export async function resolveQueueExecutionOffer(context: InboxContext, parentCh
   return { status: "ok", result: await selectQueueExecutionOffer(queue.result, context, parentCheckoutPath) };
 }
 
-/** select an offer from the validated queue using the current inbox entries */
+/** select an offer from the validated queue using the current inbox entries. it stops at the first ready member, and what
+ * the members before it have in common is read once. */
 export async function selectQueueExecutionOffer(queue: QueueState, context: InboxContext, parentCheckoutPath: string | null): Promise<QueueExecutionOffer> {
-  const result: QueueExecutionOffer = { nextOffer: null, leftOut: [], skipped: [] };
+  const result: QueueExecutionOffer = { nextOffer: null, leftOut: [], skipped: [] }, readings = shareEntryReadings(context);
   for (const member of queue.members) {
-    const inspected = await inspectMember(member, queue.saved, context);
+    const inspected = await inspectMember(member, queue.saved, readings, context);
     if (inspected.kind === "ready") {
       result.nextOffer = { kind: "errand", key: `${member.inbox}:${member.id}`, parentCheckoutPath };
       break;
@@ -46,27 +50,59 @@ export async function selectQueueExecutionOffer(queue: QueueState, context: Inbo
   return result;
 }
 
-type MemberInspection = { kind: "ready" } | { kind: "skipped" | "left-out"; reason: string; remedy?: string };
-async function inspectMember(member: QueueReference, queue: StoreRecord | null, context: InboxContext): Promise<MemberInspection> {
+type PassedOver = { kind: "skipped" | "left-out"; reason: string; remedy?: string };
+type MemberInspection = { kind: "ready" } | PassedOver;
+async function inspectMember(member: QueueReference, queue: StoreRecord | null, readings: EntryReadings, context: InboxContext): Promise<MemberInspection> {
   const queueConflict = await entryConflictReason(queue, member.id, context);
   if (queueConflict !== null) return { kind: "skipped", reason: queueConflict, remedy: "Read the queue with `arc errand queue --json`, which lists its `conflicts`. Repair any that cannot be read, "
     + "then set the queue with `arc errand queue set`, naming every conflict's `id` in `settles`." };
-  const source = await resolveEntryList(member.inbox, context);
+  const source = await readings.list(member.inbox);
   if (source.status === "refused") return { kind: "left-out", reason: source.refusal.condition };
   const conflict = await entryConflictReason(source.result.saved, member.id, context);
   if (conflict !== null) return { kind: "skipped", reason: conflict };
   const rows = rowsInList(source.result);
-  if (rows.status === "refused") return { kind: "left-out", reason: rows.refusal.condition, remedy: rows.refusal.remedy.text };
-  const home = await openErrandHolding(member.id, listCoordinate(source.result), context);
-  if (home.status === "refused") return { kind: "left-out", reason: home.refusal.condition };
-  const row = rows.result.find((entry) => entry.id === member.id), { held } = home.result;
-  const holder = held === null ? null : `Open Errand ${held.slug} holds this entry; resume it in its checkout.`;
-  if (row === undefined) return holder !== null ? { kind: "left-out", reason: holder } : { kind: "left-out", reason: "The queued entry is gone from its inbox; inspect arc inbox before starting it." };
-  const back = await findCameBack(row, source.result, context);
-  if (back.status === "refused") return { kind: "left-out", reason: back.refusal.condition, remedy: back.refusal.remedy.text };
-  if (back.result === null) return holder === null ? { kind: "ready" } : { kind: "left-out", reason: holder };
-  const { refusal } = leaveCameBack({ list: member.inbox, id: row.id, version: row.version }, back.result);
+  if (rows.status === "refused") return leftOut(rows.refusal);
+  const row = rows.result.find((entry) => entry.id === member.id), entry = { list: member.inbox, id: member.id };
+  if (row === undefined) return inspectMissing(member, source.result, readings);
+  const inFlight = leaveInFlight(entry, { row, inbox: member.inbox }, await readings.partial());
+  if (inFlight !== null) return leftOut(inFlight.refusal);
+  const back = await findCameBack(row, source.result, context, readings.receipts, readings.home);
+  if (back.status === "refused") return unknownHome(back.refusal);
+  if (back.result === null) return inspectReadiness(member, await readReadiness(row, readings));
+  const { refusal } = leaveCameBack({ ...entry, version: row.version }, back.result), { held, place } = back.result;
   // a queued personal entry does not move, so it leaves the queue before its edit is carried
-  return { kind: "left-out", reason: holder ?? `The queued entry survived a move to ${back.result.place.coordinate.list}.`,
+  return { kind: "left-out", reason: held === null ? `The queued entry survived a move to ${place.coordinate.list}.` : heldBy(held),
     remedy: `Take this member off the queue first, with \`arc errand queue set\`. ${refusal.remedy.text}` };
+}
+
+function leftOut({ condition, remedy }: InboxRefusal): PassedOver { return { kind: "left-out", reason: condition, remedy: remedy.text }; }
+
+/** a receipt or the open work that says whether an entry has a home elsewhere could not be read */
+function unknownHome(refusal: InboxRefusal): PassedOver {
+  return leftOut({ ...refusal, condition: `Whether this entry has moved to other open work could not be read. ${refusal.condition}` });
+}
+
+function heldBy({ slug }: { slug: string }): string { return `Open Errand ${slug} holds this entry; resume it in its checkout.`; }
+
+/** an entry that is not in its inbox may be in the open Errand that its latest receipt names */
+async function inspectMissing({ id }: QueueReference, list: ResolvedEntryList, { receipts, home }: EntryReadings): Promise<PassedOver> {
+  const read = await receipts();
+  if (read.status === "refused") return unknownHome(read.refusal);
+  const place = latestReceiptFrom(read.result, id, listCoordinate(list))?.destination.list;
+  const found = place === undefined || place === "personal" || place === "project" ? null : await home(place);
+  if (found?.status === "refused") return unknownHome(found.refusal);
+  const held = found === null || found.result === null ? null : errandHome(found.result).held;
+  return { kind: "left-out", reason: held === null ? "The queued entry is gone from its inbox; inspect arc inbox before starting it." : heldBy(held) };
+}
+
+/** pass over an entry that is not ready, which a person may start by its name all the same */
+function inspectReadiness({ inbox, id }: QueueReference, { status, wait }: EntryReadiness): MemberInspection {
+  const start = `To start it all the same, name it with \`arc errand open <slug> --from-inbox ${inbox}:${id}\`.`, values = wait?.values ?? [];
+  switch (status) {
+    case "ready": return { kind: "ready" };
+    case "needs-decision": return { kind: "left-out", reason: "The entry needs a decision, because its kind is Decide.", remedy: `Decide it, then give it another kind or another home. ${start}` };
+    case "waiting": return { kind: "left-out", reason: `The entry waits: ${describeWaitValues(values.filter(({ state }) => state === "open"))}.`, remedy: `It is offered once that is over. ${start}` };
+    case "needs-look": return { kind: "left-out", remedy: `Check the wait, then correct or clear it with \`arc entry edit\`. ${start}`,
+      reason: `Whether the entry's wait is over is not known: ${values.length === 0 ? `"${wait?.line ?? ""}" has nothing in backticks to check` : describeWaitValues(values.filter(({ state }) => state === "unknown"))}.` };
+  }
 }

@@ -82,7 +82,8 @@ export function buildErrandNextResult(
       state: "empty",
       nextAction: "none",
       nextOffer: null,
-      recommendedPromptText: "No execute-bound Errand is queued.",
+      recommendedPromptText: (resolution.leftOut ?? []).length + (resolution.skipped ?? []).length === 0
+        ? "No execute-bound Errand is queued." : "No queued Errand is ready to start.",
     });
   }
   return ErrandNextResultSchema.parse({
@@ -123,7 +124,8 @@ async function resolveCurrentExecutionStartupOffer(options: {
 }): Promise<ExecutionStartupOfferResolution> {
   const store = options.store ?? openDefaultStore(options.cwd, options.io.exec);
   if (store.capabilities.stateOffBranch) {
-    const offer = await resolveQueueExecutionOffer({ store, identity: options.identity, now: () => new Date() }, options.parentCheckoutPath);
+    const offer = await resolveQueueExecutionOffer({ store, identity: options.identity, now: () => new Date(),
+      checkout: { root: options.cwd, exec: options.io.exec } }, options.parentCheckoutPath);
     return offer.status === "refused" ? { kind: "refused", reason: offer.refusal.condition, remedy: offer.refusal.remedy.text } : { kind: "resolved", ...offer.result };
   }
   const { postImage } = await withLockedUserInbox(

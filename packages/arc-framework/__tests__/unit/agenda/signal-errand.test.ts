@@ -82,6 +82,21 @@ describe("Errand signal entry", () => {
     }, args: { mode: "launch", fromInbox: "personal:11111111", isolate: true } });
   });
 
+  it("names every member passed over before the one offered, and stops when none is ready", async () => {
+    const waits = entry("22222222", "Waits").replace("- _Id:_", "- _Waits on:_ `9999-01-01`\n- _Id:_");
+    const { input, inbox } = await createSignalAgendaFixture([entry("11111111", "Which way").replace("- _Id:_", "- _Kind:_ `Decide`\n- _Id:_"), waits, entry("33333333", "Ready")].join("\n\n"));
+    const surface = async () => {
+      const agenda = await compile(input), step = agenda.steps.find(step => step.type === "render" && step.surface === "errand-next");
+      return { text: step?.type === "render" ? step.text.split("\n") : [], last: agenda.steps.at(-1) };
+    };
+    const passedOver = [expect.stringMatching(/^Left out personal:11111111: The entry needs a decision/u), expect.stringMatching(/^Left out personal:22222222: The entry waits/u)];
+    input.signals = { errand: true, next: true };
+    expect(await setQueue(inbox.context, personal("11111111", "22222222", "33333333"))).toMatchObject({ state: "set" });
+    expect(await surface()).toMatchObject({ text: ["Next execute-bound Errand: personal:33333333.", ...passedOver], last: { type: "fragment", args: { fromInbox: "personal:33333333" } } });
+    expect(await setQueue(inbox.context, personal("11111111", "22222222"))).toMatchObject({ state: "set" });
+    expect(await surface()).toMatchObject({ text: ["No queued Errand is ready to start.", ...passedOver], last: { type: "gate", kind: "stop" } });
+  });
+
   it("renders an empty queue and stops", async () => {
     const { input } = await createSignalAgendaFixture();
     input.signals = { errand: true, next: true };

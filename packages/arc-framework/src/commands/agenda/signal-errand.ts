@@ -3,6 +3,7 @@ import { RUN_ERRAND_WORKFLOW_PATH } from "../../lib/recover/locus-context.js";
 import { SlugSchema } from "../../lib/kernel/index.js";
 import { basename } from "node:path";
 import { resolveArcPath } from "../../lib/layout/index.js";
+import { formatErrandQueueReport } from "../../handlers/errand-queue-report.js";
 import { resolveErrandNext } from "../errand-next.js";
 import { describeMalformedEntry, MALFORMED_ENTRY_REMEDY } from "../../lib/store/kinds/entry-list.js";
 import { projectErrandCaptures, resolveErrandCapture, type ErrandCapture } from "./errand-captures.js";
@@ -67,7 +68,7 @@ async function compileQueueHead(input: AgendaCompileInput): Promise<SessionInitA
   }, args: { mode: "launch", fromInbox: key, isolate: input.signals.isolate === true } }
     : { type: "gate", kind: "stop", autoProceed: false };
   return createSessionInitAgenda(input, { shape: "subject", subject: { kind: "errand", key } }, carryAgendaAnswers(input, [
-    ...await compileUniversalReads(input), { type: "render", surface: "errand-next", text: result.recommendedPromptText },
+    ...await compileUniversalReads(input), { type: "render", surface: "errand-next", text: formatErrandQueueReport(result) },
     ...orderOrientationSurfaces(compileCheckoutSessionOrientation(input, "none", { next: true })), tail,
   ]));
 }

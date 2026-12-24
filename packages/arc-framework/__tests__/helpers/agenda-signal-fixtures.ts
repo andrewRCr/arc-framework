@@ -17,6 +17,8 @@ export async function createSignalAgendaFixture(content?: string, probes: Sessio
   const input: AgendaCompileInput = { ...createAgendaFixtureInput(envelope, { read: {
     exists: async () => true, size: async () => 1000, read: async () => "",
     git: async () => { throw new Error("Unexpected signal Git read"); },
-  } }), entry: { ...context, store: stateOffBranch ? context.store : undefined } };
+  } }),
+    // the checkout's marker is looked for through the user commands' executor, which would start Git here
+    entry: { ...context, io: { ...context.io, exec: context.exec }, store: stateOffBranch ? context.store : undefined } };
   return { input, inbox };
 }
