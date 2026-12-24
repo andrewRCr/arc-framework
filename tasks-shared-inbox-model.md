@@ -278,7 +278,7 @@ refusal fails without the observation wherever the store alone would merge the o
         - A member listed under another inbox than the queue has counts as joining. One already there keeps its title and
           needs no version.
 
-    - `[ ]` **3.1.b Show conflicts and settle them by name**
+    - `[x]` **3.1.b Show conflicts and settle them by name**
         - `readQueueConflicts` in `queue-conflicts.ts` lists them, and a start can filter that list by entry. One that
           cannot be read stops a set even when it is named.
         - A conflict about a queue that has no record shows only once a set creates the queue. No command removes that
