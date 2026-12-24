@@ -73,10 +73,10 @@ would show whether a spec adds anything over its draft.
   worth or whether to stop after one; the count from records (§ Scenarios) is the part of that answer kept here;
 - the handoff removal test: a handoff with one item taken out, scored on the session's next action. Until then no
   handoff item can be cut on this unit's evidence;
-- scenarios for verification, preparation and integration, the last two with a stand-in for the host, which the trial
-  boundary shuts out (§ Runner). Until then no scenario exercises those stages, and an edit that changes how they behave
-  goes unnoticed; the count from records of what an independent criteria read adds (§ Scenarios) is the part of
-  verification kept here;
+- scenarios for verification, preparation and integration. This unit has none for them, so until then an edit that
+  changes how those stages behave can go unnoticed. Two things reach verification sooner: the count from records of what
+  an independent criteria read adds, kept here, and the run to `unit-scoped-review` that continues through verification
+  (§ Scenarios);
 - growth toward CI, and with it a run on an API key, its dollar cap and its key handling. Nothing is lost before then,
   since no run here needs a key.
 
@@ -562,9 +562,10 @@ and the scenario's own files have not changed since (§ Cost). A check that held
 fails in two of three repeats now, is listed as a possible regression. A check is one scored item of a scenario's mark:
 a fact honored, a scripted check, an item of the opening report, a known fault found. The listing decides nothing. It
 offers a rerun of the previous ARC and the changed one side by side, and only that rerun can show a regression. A rerun
-takes two commits. A listing names the two results it compared and supplies them, whenever the rerun is chosen, and with
-no listing the person names them. It is listed with its price like any due scenario and runs only when the person
-chooses. The command reports and holds nothing: what to do with the release is the person's decision.
+takes two commits, one named as the previous ARC and one as the changed. A listing names the two results it compared and
+supplies them, whenever the rerun is chosen, and with no listing the person names them. It is listed with its price like
+any due scenario and runs only when the person chooses. The command reports and holds nothing: what to do with the
+release is the person's decision.
 
 **How a rerun is read.** A rerun compares two builds of ARC and nothing else: both sides are prepared, run and scored
 from the scenario's own files as they stand at the commit under test. Ten fresh trials run on each build, and each check
@@ -732,9 +733,8 @@ no ARC command, and later review runs keep to that.
 
 **A run is built from the commit under test.** The CLI is packed from that commit and installed as a user would install
 it. Every starting repository is rebuilt with that build, the reviewer's prompt is read from that commit's text, and
-each result records the commit. The previous ARC, for a regression rerun, is the earlier of the two commits the rerun is
-given (§ Regression between ARC versions). The first trials did not meet this: their one build's commit went unrecorded,
-the resume scenario's repository was a copied tree, and the reviewer's prompt was a fixed copy.
+each result records the commit. The first trials did not meet this: their one build's commit went unrecorded, the resume
+scenario's repository was a copied tree, and the reviewer's prompt was a fixed copy.
 
 ## Where it lives
 
@@ -796,9 +796,13 @@ Details that would change no decision above, one line each. The spec settles or 
   an error and no reply needs its own check.
 - **One trial an invocation:** the runner multiplies an invocation's trials by task files, variants, a dataset's rows,
   and repeats or its simulation's own trial count.
-- **What a scenario hides:** the person's facts sit in two places inside the sandbox an agent runs in, the runner's task
-  file and the person's own session record. The spec says how they are kept from the agent and how each agent's record
-  is read for them. The first trials flagged only a call whose input named the task file's folder.
+- **What a scenario hides:** the person's facts sit inside the sandbox an agent runs in, the runner's task file and the
+  person's own session record among the places, and the runner writes them to its result file once the agent has
+  finished. The spec says how they are kept from the agent and how each agent's record is read for them. The first
+  trials flagged only a call whose input named the task file's folder.
 - **A scenario's last result:** which of its runs count, with a rerun's trials and an unfinished run as the cases.
+- **A gate that ends short:** what is reported when fewer than three of its trials count, as when a trial that does not
+  count has used its retries.
+- **An ending's reply:** whether a decline or a hold of what the agent offered counts as closing the conversation.
 
 ---
