@@ -43,7 +43,7 @@ it("reads a set from a file and from standard input, lands what it can and exits
   expect(await projectRow(f)).toMatchObject({ version: row.version });
 }, 30000);
 
-it("replaces an entry's text from a file, from standard input and in a set", async () => {
+it("replaces an entry's text from a file and from standard input", async () => {
   const f = await repairCliFixture(), row = await projectRow(f), path = join(f.cwd, "text.md");
   await writeFile(path, "From a file.\n");
   const edit = async (args: readonly string[], stdin?: string) => {
@@ -53,12 +53,18 @@ it("replaces an entry's text from a file, from standard input and in a set", asy
   expect(await edit(["--text", path])).toMatchObject({ exitCode: 0, result: { entries: [{ outcome: "edited" }] } });
   expect(await projectRow(f)).toMatchObject({ raw: row.raw.replace("Prose", "From a file.") });
   expect(await edit(["--text", "-", "--opening", "Settle this first."], "From standard input.\n")).toMatchObject({ exitCode: 0 });
-  const { raw, version } = await projectRow(f);
-  expect(raw).toBe(row.raw.replace("Prose", "Settle this first.\n\nFrom standard input."));
-  const stdin = JSON.stringify({ schemaVersion: 1, entries: [{ id: row.id, in: "project", expectedVersion: version, text: "Prose" }] });
+  expect((await projectRow(f)).raw).toBe(row.raw.replace("Prose", "Settle this first.\n\nFrom standard input."));
+}, 30000);
+
+it("replaces an entry's text in a set, and refuses a text file it cannot read", async () => {
+  const f = await repairCliFixture(), row = await projectRow(f);
+  const stdin = JSON.stringify({ schemaVersion: 1, entries: [{ id: row.id, in: "project", expectedVersion: row.version, text: "From a set." }] });
   expect(await repairCli(f, ["entry", "edit", "--file", "-", "--json"], { stdin })).toMatchObject({ exitCode: 0 });
-  expect(await projectRow(f)).toMatchObject({ version: row.version });
-  expect(await edit(["--text", join(f.cwd, "missing.md")])).toMatchObject({ exitCode: 1, result: { state: "refused", code: "input-unavailable" } });
+  const { raw, version } = await projectRow(f);
+  expect(raw).toBe(row.raw.replace("Prose", "From a set."));
+  expect(await repairCli(f, ["entry", "edit", row.id, "--in", "project", "--expected-version", version, "--text", join(f.cwd, "missing.md"), "--json"]))
+    .toMatchObject({ exitCode: 1, result: { state: "refused", code: "input-unavailable" } });
+  expect(await projectRow(f)).toMatchObject({ version });
 }, 30000);
 
 it("refuses a request that mixes the two forms, names no entry, or cannot be read", async () => {
