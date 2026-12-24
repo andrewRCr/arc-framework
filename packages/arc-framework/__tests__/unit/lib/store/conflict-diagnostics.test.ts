@@ -8,22 +8,24 @@ const conflict = (key: string, owner: object = { type: "work-item", name: "desig
   RecordReferenceSchema.parse({ owner, kind: "work-item/conflict-record", key });
 const archived = { kind: "completed", quarter: "2026-q4", sequence: "01" } as never;
 
-it("sends an archived unit's other versions to inspection and discard, naming every one and the way to correct the archive", () => {
-  const text = describeConflictExit({ conflicts: [conflict(first), conflict(second)], placement: archived });
-  expect(text).toContain(`arc store conflict ${uid} work-item/conflict-record ${first}; arc store conflict ${uid} work-item/conflict-record ${second}`);
-  expect(text).toMatch(/Keep any text you still need, run the same command with --discard, then arc sync\..*arc edit and arc save/u);
-  expect(text).not.toContain("--resolve");
+const token = (key: string) => `work-item/work-item/design/${key}`;
+const discard = (key: string) => `arc store conflict ${uid} work-item/conflict-record ${key} --discard`;
+
+it("offers an archived unit's other versions two ways out, naming every one", () => {
+  expect(describeConflictExit({ conflicts: [conflict(first), conflict(second)], placement: archived })).toBe("The unit is archived."
+    + ` View both versions: arc status --conflicts ${token(first)}; arc status --conflicts ${token(second)}.`
+    + ` To keep the archive as it is, run ${discard(first)}; ${discard(second)} and arc sync.`
+    + ` To change it, run arc edit on its meta file, make the change, then run arc save --resolve ${token(first)}; arc save --resolve ${token(second)} and arc sync.`);
 });
 
 it.each([
-  { placement: { kind: "active" }, place: "In the unit's own checkout, edit" },
-  { placement: { kind: "backlog", commitment: "planned" }, place: "In any checkout, edit" },
-])("asks for a chosen result when the unit is $placement.kind, where its file can be edited, never a discard", ({ placement, place }) => {
-  const text = describeConflictExit({ conflicts: [conflict(first)], placement: placement as never });
-  expect(text).toContain(place);
-  expect(text).toContain(`arc status --conflicts work-item/work-item/design/${first}`);
-  expect(text).toContain(`arc save --resolve work-item/work-item/design/${first} and arc sync`);
-  expect(text).not.toContain("--discard");
+  { placement: { kind: "active" }, place: "the unit's own checkout", gone: ` If no checkout holds the unit, keep any text you need, run ${discard(first)},`
+    + " arc sync and arc materialize design, then edit the file there." },
+  { placement: { kind: "backlog", commitment: "planned" }, place: "the primary checkout", gone: "" },
+])("asks for a chosen result when the unit is $placement.kind, where its file can be edited", ({ placement, place, gone }) => {
+  expect(describeConflictExit({ conflicts: [conflict(first)], placement: placement as never })).toBe(
+    `View both versions: arc status --conflicts ${token(first)}. In ${place}, edit its meta file to the result you want,`
+    + ` then run arc save --resolve ${token(first)} and arc sync.${gone}`);
 });
 
 it("names no command when a conflict lacks its owner's UID", () => {

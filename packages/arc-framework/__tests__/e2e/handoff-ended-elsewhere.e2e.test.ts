@@ -60,57 +60,74 @@ it.each(["archive", "abandon"] as const)("stops a handoff after another clone's 
   expectLifecycleResult(await h.run([...quoted(remedy.text, /arc (teardown \S+)\.$/u)]), 0, /design|torn|removed/iu);
 }, LIFECYCLE_TIMEOUT_MS);
 
-it("hands off offline, and the clash it leaves names the commands that clear it from any clone", async () => {
-  const { h, held, clone } = await twoClones();
-  expectLifecycleResult(await h.run([...END.archive], clone), 0, /design/u);
-  await sync(h, clone);
+/** hand off in the first clone while its remote is out of reach, then publish the handoff */
+async function offlineHandoff({ h, held }: Awaited<ReturnType<typeof twoClones>>, sessionContext: string) {
   await git(held, ["remote", "set-url", "origin", `${h.origin}.gone`]);
-  expect(await handoff(held, "Late notes.")).toMatchObject({ exitCode: 0, value: { status: "written",
-    diagnostics: [expect.stringContaining("without checking the remote")] } });
+  const result = await handoff(held, sessionContext);
   await git(held, ["remote", "set-url", "origin", h.origin]);
   await sync(h, held);
+  return result;
+}
+
+it.each(["keep", "change"] as const)("hands off offline, and the clash it leaves names the commands that %s the archive from any clone", async (choice) => {
+  const clones = await twoClones();
+  const { h, held, clone } = clones;
+  expectLifecycleResult(await h.run([...END.archive], clone), 0, /design/u);
+  await sync(h, clone);
+  expect(await offlineHandoff(clones, "Late notes.")).toMatchObject({ exitCode: 0, value: { status: "written",
+    diagnostics: [expect.stringContaining("without checking the remote")] } });
   await sync(h, clone);
 
   const blocked = await h.run(["start", "third", "--new"], clone);
   expect(blocked.exitCode, blocked.output).toBe(1);
-  const inspect = quoted(blocked.output, /arc (store conflict \S+ \S+ [\w-]+)/u);
-  expectLifecycleResult(await h.run(inspect, clone), 0, /Late notes\./u);
-  expectLifecycleResult(await h.run([...inspect, "--discard"], clone), 0, /discarded/u);
+  expectLifecycleResult(await h.run(quoted(blocked.output, /arc (status --conflicts [\w/-]+)/u), clone), 0, /Late notes\./u);
+  if (choice === "keep") {
+    expectLifecycleResult(await h.run(quoted(blocked.output, /arc (store conflict \S+ \S+ [\w-]+ --discard)/u), clone), 0, /discarded/u);
+  } else {
+    const shown = await h.run(["view", "meta", "--for", "design", "--path"], clone);
+    const file = shown.output.split("\n").find((line) => line.trim().endsWith("meta-design.md"))?.trim();
+    if (file === undefined) throw new Error(`No archived meta file in: ${shown.output}`);
+    expectLifecycleResult(await h.run(["edit", file], clone), 0, /meta-design/u);
+    await writeFile(file, `${await readFile(file, "utf8")}\nLate notes, kept in the archive.\n`);
+    expectLifecycleResult(await h.run(quoted(blocked.output, /arc (save --resolve [\w/-]+)/u), clone), 0, /[0-9a-f]{40}/u);
+  }
   await sync(h, clone);
   expectLifecycleResult(await h.run(["start", "third", "--new"], clone), 0, /third/u);
   await sync(h, held);
-  expect(await readLifecycleMeta(h.repo, "design")).toMatchObject({ placement: { kind: "completed" }, conflicts: [] });
-
-  const shown = await h.run(["view", "meta", "--for", "design", "--path"], clone);
-  const file = shown.output.split("\n").find((line) => line.trim().endsWith("meta-design.md"))?.trim();
-  if (file === undefined) throw new Error(`No archived meta file in: ${shown.output}`);
-  expectLifecycleResult(await h.run(["edit", file], clone), 0, /meta-design/u);
-  await writeFile(file, `${await readFile(file, "utf8")}\nLate notes, kept in the archive.\n`);
-  expectLifecycleResult(await h.run(["save"], clone), 0, /[0-9a-f]{40}/u);
-  expect(await readLifecycleMeta(clone, "design")).toMatchObject({ placement: { kind: "completed" }, conflicts: [],
-    content: expect.stringContaining("Late notes, kept in the archive.") });
+  const settled = await readLifecycleMeta(h.repo, "design");
+  expect(settled).toMatchObject({ placement: { kind: "completed" }, conflicts: [] });
+  expect((settled as { content: string }).content.includes("Late notes")).toBe(choice === "change");
 }, LIFECYCLE_TIMEOUT_MS);
 
-it("names the commands that settle a clash between two handoffs of a live unit", async () => {
-  const { h, held, clone } = await twoClones();
+it.each(["in its own checkout", "with that checkout gone"])("names the commands that settle a clash between two handoffs of a live unit %s", async (where) => {
+  const clones = await twoClones();
+  const { h, held, clone } = clones;
   expectLifecycleResult(await h.run(["materialize", "design"], clone), 0, /design/u);
   const elsewhere = (await git(clone, ["worktree", "list", "--porcelain"])).split(/\r?\n\r?\n/u)
     .find((entry) => entry.includes("branch refs/heads/feat/design"))?.match(/^worktree (.+)$/mu)?.[1];
   if (elsewhere === undefined) throw new Error("The second clone holds no design checkout");
   expect(await handoff(elsewhere, "Notes from the second clone.")).toMatchObject({ exitCode: 0 });
   await sync(h, elsewhere);
-  await git(held, ["remote", "set-url", "origin", `${h.origin}.gone`]);
-  expect(await handoff(held, "Notes from the first clone.")).toMatchObject({ exitCode: 0 });
-  await git(held, ["remote", "set-url", "origin", h.origin]);
-  await sync(h, held);
+  expect(await offlineHandoff(clones, "Notes from the first clone.")).toMatchObject({ exitCode: 0 });
 
-  const blocked = await h.run(["start", "other", "--new"]);
+  if (where === "in its own checkout") {
+    const blocked = await h.run(["start", "other", "--new"]);
+    expect(blocked.exitCode, blocked.output).toBe(1);
+    expectLifecycleResult(await h.run(quoted(blocked.output, /arc (status --conflicts [\w/-]+)/u), held), 0, /Notes from the first clone\./u);
+    expectLifecycleResult(await h.run(quoted(blocked.output, /arc (save --resolve [\w/-]+)/u), held), 0, /resolved/u);
+    await sync(h, held);
+    expectLifecycleResult(await h.run(["start", "other", "--new"]), 0, /other/u);
+    h.checkoutPath("other");
+    return;
+  }
+  await git(clone, ["worktree", "unlock", elsewhere]);
+  await git(clone, ["worktree", "remove", "--force", elsewhere]);
+  await sync(h, clone);
+  const blocked = await h.run(["materialize", "design"], clone);
   expect(blocked.exitCode, blocked.output).toBe(1);
-  expect(blocked.output).not.toContain("--discard");
-  expect(blocked.output).toContain("In the unit's own checkout, edit its meta file");
-  expectLifecycleResult(await h.run(quoted(blocked.output, /arc (status --conflicts [\w/-]+)/u), held), 0, /Notes from the first clone\./u);
-  expectLifecycleResult(await h.run(quoted(blocked.output, /arc (save --resolve [\w/-]+)/u), held), 0, /resolved/u);
-  await sync(h, held);
-  expectLifecycleResult(await h.run(["start", "other", "--new"]), 0, /other/u);
-  h.checkoutPath("other");
+  expectLifecycleResult(await h.run(quoted(blocked.output, /arc (status --conflicts [\w/-]+)/u), clone), 0, /Notes from the first clone\./u);
+  expectLifecycleResult(await h.run(quoted(blocked.output, /arc (store conflict \S+ \S+ [\w-]+ --discard)/u), clone), 0, /discarded/u);
+  await sync(h, clone);
+  expectLifecycleResult(await h.run(quoted(blocked.output, /arc (materialize [\w-]+)/u), clone), 0, /design/u);
+  expect(await readLifecycleMeta(clone, "design")).toMatchObject({ placement: { kind: "active" }, conflicts: [] });
 }, LIFECYCLE_TIMEOUT_MS);
