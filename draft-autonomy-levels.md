@@ -14,8 +14,8 @@ without the agent judging what it may do or the Owner being surprised.
 
 ## Grooming Status
 
-- **Readiness:** maturing, at the readiness checks. The October model stands, every item opened since is folded into its
-  sections, the inbound list is empty and the cut has run.
+- **Readiness:** formalization-ready. The October model stands, every item opened since is folded into its sections, the
+  inbound list is empty and the cut has run.
 - **Depth:** `high`, `Novel` — the model is invented, not composed; the prior-art search served as the research
   sub-phase.
 - **Boundary fit:** cut by two extractions (`cohort-approval-flow-refinement.md`, § Coordination). The whole model is
