@@ -3013,6 +3013,13 @@ unanswered look at the head stays open on an empty source list, old attempts on 
   follow-up at the owed launch's head carries that launch's criteria. Decided: one composer gives that request, at the
   owed head only, to status's singleton action (and so to publication) and to the checkpoint's closure arm; at a moved
   head it composes nothing and the arm falls back. No admission rule, check order or stored record changes.
+- **As built (`owed-hosted-read-request.ts`).** Status's singleton action and the checkpoint's `code-read-owed` arm
+  both name that request; the arm takes the repository and pull request from the observed change request, and falls
+  back to rerunning the checkpoint wherever the composer gives none. Two walks run every printed step in a fresh process
+  and end past closure, from publication's `change-request open` and from the checkpoint; both failed before the
+  composer. No existing status test changed. Left as it is: the `code-read-pending` arm names no await, since its
+  blocker carries no handle (status names the await, and the owed request is not named again while one is pending);
+  the Candidate-record status path, which reads no closure; and a follow-up at a moved head.
 
 #### Task 6.5, second pass, and its stops (2026-12-23)
 
